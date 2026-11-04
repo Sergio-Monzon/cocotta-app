@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas de producto ni web.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas de producto ni web.
 
 ## Stack previsto
 
@@ -28,10 +28,12 @@ packages/domain      Reglas de negocio en TypeScript puro
 packages/contracts   Esquemas compartidos entre API y web
 packages/tokens      Tokens de diseño
 docs/adr             Decisiones de arquitectura
+docker               Imágenes propias del entorno local
 tools                Comprobaciones propias de las puertas de calidad
+compose.yaml         Entorno local con Docker Compose
 ```
 
-De todo esto, ya existen `apps/api`, `packages/domain`, `packages/contracts`, `docs/adr` y `tools`. Lo demás se crea durante M0.
+De todo esto, ya existen `apps/api`, `packages/domain`, `packages/contracts`, `docs/adr`, `docker`, `tools` y `compose.yaml`. Lo demás se crea durante M0.
 
 ## Instalación
 
@@ -67,6 +69,34 @@ pnpm --filter @cocotta/api start
 ```
 
 Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`.
+
+## Entorno local
+
+Solo hace falta Docker con Compose, ni siquiera un `.env`. Este comando construye las imágenes, arranca todo y espera a que esté listo:
+
+```sh
+docker compose up -d --build --wait
+```
+
+| Servicio        | Qué es                                                    | En esta máquina  |
+| --------------- | --------------------------------------------------------- | ---------------- |
+| `postgres`      | PostgreSQL 18                                             | `127.0.0.1:5432` |
+| `minio`         | Almacenamiento compatible con S3                          | `127.0.0.1:9000` |
+| `firebase-auth` | Emulador de Firebase Auth, con el proyecto `demo-cocotta` | `127.0.0.1:9099` |
+| `migrate`       | Aplica las migraciones pendientes y termina               | —                |
+| `seed`          | Aplica las semillas de demo y termina                     | —                |
+| `api`           | La API, en `GET /health`                                  | `127.0.0.1:3000` |
+
+Si la migración o las semillas fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
+
+Las contraseñas son de usar y tirar, y los puertos solo escuchan en esta máquina. Para cambiarlos, copia `.env.example` en `.env`.
+
+```sh
+docker compose down     # Para todo y conserva los datos
+docker compose down -v  # Para todo y borra los datos
+```
+
+Para ejecutar los comandos `db:*` desde esta máquina contra ese Postgres, define `DATABASE_URL` con el valor que aparece en `.env.example`.
 
 ## Licencia
 

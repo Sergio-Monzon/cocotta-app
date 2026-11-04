@@ -89,6 +89,33 @@ Decidido en T4. La API todavía no usa la base de datos: este tramo deja listas 
 - **Las semillas se aplican enteras en cada `up`, y por eso cada archivo se puede repetir** (`ON CONFLICT DO NOTHING`). Lo garantiza una convención, no el ejecutor, y lo comprueba una prueba de integración que aplica `seeds/demo` dos veces y falla si cambia el número de filas. Una tabla que recordara lo aplicado evitaría la convención, pero habría que explicarla y decidir qué pasa cuando cambia un archivo.
 - **Toda la carpeta va en una transacción.** Si un archivo falla, no queda nada aplicado y el proceso termina con error. Un `COMMIT` dentro de un archivo rompería esa garantía, y nada lo impide: es una regla de revisión.
 
+## Entorno local
+
+Decidido en T4. `docker compose up -d --build --wait` funciona en un clon recién hecho, sin `.env`.
+
+| Pieza | Decisión | Motivo |
+| --- | --- | --- |
+| Migración en Compose | `migrate` usa la imagen de la API y solo cambia el comando (`npm run migrate`) | T10 puede hacer lo mismo, y los argumentos se escriben una sola vez, en `apps/api/package.json` |
+| Semillas en Compose | `seed` usa una etapa propia del `Dockerfile`, que añade `seeds/demo` sobre los mismos archivos | La etapa por defecto, la que llegará a producción, no contiene datos de demo |
+| Orden de arranque | `postgres` sano → `migrate` terminado → `seed` terminado → `api` | Si un paso falla, la API no arranca y `up --wait` termina con error |
+| Datos de Postgres 18 | Volumen en `/var/lib/postgresql`, no en `.../data` | Desde la 18, `PGDATA` incluye la versión (`18/docker`), para poder actualizar con `pg_upgrade --link` |
+| Parada | `init: true` en `api` | Node como proceso 1 ignora SIGTERM si no instala un manejador. Medido con `docker compose stop api`: con `init`, 0,8 s y código 143; sin él, 3,9 s y código 137, porque Docker lo mata. El emulador instala su propio manejador y no lo necesita (0,9 s y código 0). El apagado ordenado de la API es de T10 |
+| Imagen de la API | Varias etapas, usuario `node`, y `pnpm deploy` con `injectWorkspacePackages` solo en ese comando | Con `--legacy`, como anotó T3, `@cocotta/contracts` queda como enlace a `/repo/packages/contracts`, que no existe en la imagen final, y la API no arranca. Activarlo para todo el repositorio también cambiaría cómo se enlazan los paquetes en desarrollo |
+| Emulador | Imagen propia sobre `node`, con `firebase-tools` fijado y el proyecto `demo-cocotta` | No hay imagen oficial. Un proyecto `demo-` no tiene recursos reales. El emulador de Auth no necesita Java |
+
+### MinIO ya no publica imágenes
+
+Comprobado el 4/11/2026: `minio/minio` no existe en Docker Hub (`pull access denied`), `quay.io/minio/minio` responde 401 sin cuenta, `bitnami/minio` no tiene etiquetas, y el [repositorio oficial](https://github.com/minio/minio) está archivado desde el 25/4/2026 y dice que la edición comunitaria solo se distribuye como código fuente.
+
+| Opción | Por qué sí o por qué no |
+| --- | --- |
+| **`pgsty/minio`, fijado por digest** | **Elegida.** Fork comunitario, AGPL como el original: es el mismo programa, con las mismas variables y la misma API de S3. Son 54 MB comprimidos, y el digest impide que cambie sin querer |
+| Compilar el código archivado | Funciona (comprobado: 78 s con `golang:1.24.13-trixie`) y no depende de terceros, así que es la salida si el fork desaparece. Pero nadie lo corrige, añade otro `Dockerfile` y esa espera se repite en cada clon y en cada CI sin caché |
+| AIStor Free, de MinIO | Exige una licencia, así que un clon nuevo ya no arrancaría sin pasos extra |
+| Otro almacenamiento S3 | Contradiría ADR-0001, que dice MinIO en local. Aun así, cambiarlo sería poco trabajo: está detrás del puerto `ObjectStorage` |
+
+**El riesgo:** es de terceros, y el proyecto ya publica sus versiones nuevas con otro nombre, `pgsty/silo`, así que esta imagen no cambia desde el 4/8/2026. Se acepta porque solo se ejecuta en local, en `127.0.0.1`, con contraseñas de usar y tirar, y nunca llega a producción, donde se usa R2.
+
 ## Web
 
 - **Por funcionalidad:** cada funcionalidad agrupa sus pantallas, contenedores y lógica.

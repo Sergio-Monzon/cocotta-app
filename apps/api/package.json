@@ -5,6 +5,10 @@
   "description": "Cocotta HTTP API: NestJS on Fastify, with ports and adapters.",
   "license": "MIT",
   "type": "module",
+  "files": [
+    "dist",
+    "migrations"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
