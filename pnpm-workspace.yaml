@@ -9,3 +9,9 @@ savePrefix: ''
 allowBuilds:
   # Install-time analytics, pulled in by swagger-ui-dist through @nestjs/swagger. Never needed.
   '@scarf/scarf': false
+  # Testcontainers talks to the local Docker socket. These native speed-ups are for Docker over SSH,
+  # which it does not use here, and `ssh2` falls back to plain JavaScript without them.
+  cpu-features: false
+  ssh2: false
+  # Only checks its own version scheme after installing. Nothing is built.
+  protobufjs: false

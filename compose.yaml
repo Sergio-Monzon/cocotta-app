@@ -1,0 +1,29 @@
+# Local development only. Nothing here runs in production, and every password is a throwaway.
+name: cocotta
+
+services:
+  postgres:
+    # The integration tests read this line: it is the only place that names the version (ADR-0005).
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cocotta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cocotta-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-cocotta}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      # From version 18, the image keeps its data in a subfolder named after the major version
+      # (`18/docker`), so the volume goes on the parent folder, not on `.../data` as before.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP on purpose. While the image initialises the database, a temporary server answers
+      # only on the Unix socket, and a check through that socket would pass too early.
+      test:
+        - CMD-SHELL
+        - pg_isready --host=127.0.0.1 --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

@@ -29,8 +29,10 @@ paths:
 
 ## Migraciones y semillas
 
-- Migraciones en SQL plano, en `apps/api/migrations`. También la lista curada de ingredientes.
+- Migraciones en SQL plano, en `apps/api/migrations`. También la lista curada de ingredientes. Se crean con `pnpm --filter @cocotta/api exec node-pg-migrate create <nombre>`, y cada una lleva su bajada.
 - Datos de demo solo en `apps/api/seeds/demo`, y nunca en una migración: las migraciones pasan al producto. Los cargan Compose y la restauración nocturna.
+- Cada archivo de semillas se tiene que poder repetir (`ON CONFLICT DO NOTHING`), porque se aplica en cada `up`, y no lleva `BEGIN` ni `COMMIT`, porque el ejecutor ya abre una transacción. Detalle en [`seeds/demo`](../../apps/api/seeds/demo/README.md).
+- Solo los adaptadores de persistencia usan `shared/database`. `application` llega a la base de datos por un puerto.
 
 ## El «hoy» de las marcas
 

@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, y las puertas de lint y cobertura del dominio. Todavía no hay base de datos ni web.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas de producto ni web.
 
 ## Stack previsto
 
@@ -48,12 +48,16 @@ pnpm install
 | `pnpm lint` | Pasa ESLint, con las reglas de capas y de pureza |
 | `pnpm lint:control` | Comprueba que esas reglas siguen saltando con código que las incumple |
 | `pnpm typecheck` | Comprueba los tipos, también que el dominio no ve DOM ni Node |
-| `pnpm test` | Ejecuta todas las pruebas, sin medir cobertura |
+| `pnpm test` | Ejecuta las pruebas que no necesitan Docker, sin medir cobertura |
 | `pnpm test:domain` | Prueba el dominio y falla si la cobertura baja del 100 % |
-| `pnpm test:api` | Prueba la API, con peticiones HTTP a través de Fastify |
+| `pnpm test:api` | Prueba la API sin Docker, con peticiones HTTP a través de Fastify |
+| `pnpm test:integration` | Prueba migraciones y semillas contra un Postgres real. Necesita Docker, y falla si no lo encuentra |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
+| `pnpm db:migrate` | Aplica las migraciones pendientes a la base de datos de `DATABASE_URL` |
+| `pnpm db:migrate:down` | Deshace la última migración de esa base de datos |
+| `pnpm db:seed` | Compila la API y aplica `apps/api/seeds/demo` a esa base de datos |
 | `pnpm check:no-coverage-ignore` | Falla si el dominio tiene comentarios que ignoran cobertura |
 
 Para arrancar la API compilada, después de `pnpm build:api`:

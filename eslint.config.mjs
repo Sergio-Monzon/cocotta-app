@@ -135,8 +135,13 @@ export default defineConfig(
         {
           patterns: [
             {
-              group: ['@nestjs/*', 'kysely', 'kysely/*'],
-              message: 'The application layer does not depend on NestJS or Kysely (ADR-0004).',
+              group: ['@nestjs/*', 'kysely', 'kysely/*', 'pg', 'pg/*'],
+              message:
+                'The application layer does not depend on NestJS or the database (ADR-0004).',
+            },
+            {
+              group: ['**/shared/database', '**/shared/database/**'],
+              message: 'The application layer reaches the database through a port (ADR-0004).',
             },
             {
               group: ['**/adapters', '**/adapters/**'],

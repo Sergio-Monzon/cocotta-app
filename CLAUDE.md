@@ -30,11 +30,17 @@ pnpm typecheck
 pnpm test
 pnpm test:domain
 pnpm test:api
+pnpm test:integration
 pnpm build:api
 pnpm openapi:generate
 pnpm openapi:check
+pnpm db:migrate
+pnpm db:migrate:down
+pnpm db:seed
 pnpm check:no-coverage-ignore
 ```
+
+`pnpm test:integration` necesita Docker, y falla si no lo encuentra. `pnpm test` no lo necesita. Los tres `db:*` leen `DATABASE_URL` del entorno.
 
 No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 
