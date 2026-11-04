@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Save exact versions, so that an upgrade is always a deliberate change.
+savePrefix: ''
