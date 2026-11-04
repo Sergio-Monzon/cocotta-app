@@ -1,6 +1,6 @@
 # ADR-0004 · Capas del código y ubicación de los datos
 
-**Estado:** propuesta · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
+**Estado:** aceptada · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
 
 ## Decisión
 

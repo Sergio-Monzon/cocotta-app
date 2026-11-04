@@ -51,7 +51,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | --- | --- | --- | --- |
 | D-ID | **Resuelta (4/11/2026):** el PO decide usar su correo personal en los commits, sabiendo que quedará visible al publicar el historial | — | — |
 | D-GH | Repositorio privado en GitHub (TFM-11), con `develop` por defecto (P-37) | Antes de T8 | T8 y los PR |
-| D-GL | Instalar _gitleaks_ (P-35): `winget install --id Gitleaks.Gitleaks` | Antes de T7 | T7 |
+| D-GL | **Resuelta (4/11/2026):** _gitleaks_ 8.30.1 instalado y comprobado (P-35). Las terminales nuevas lo encuentran; una sesión anterior a la instalación necesita su ruta completa | — | — |
 | D-SS | Cuentas de Sentry y Snyk, y sus secretos (P-38) | Durante T9 | Activar T9, no escribirla |
 | D-P02 | Cuentas de GCP, Neon y Cloudflare (P-02) | Antes de T10 | T10 |
 
@@ -83,7 +83,9 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - 2026-11-04 · Documento creado; repositorio local iniciado, todavía sin commits. Delegación: T1-T10 cumplen el criterio de 2 o más archivos no triviales.
 - 2026-11-04 · **T1 hecha** (ruta delegada), commits `6bc539f` y `7831d7c`. Sin rojo posible: es configuración y documentación. Comprobado: `pnpm install --frozen-lockfile` y `pnpm format:check` pasan, también en un clon limpio; `tsc --showConfig` lee la configuración base; un archivo de prueba que la extiende falla con `noUncheckedIndexedAccess`, como debe; `CLAUDE.md` tiene 85 líneas; la búsqueda de rutas personales, correos y wikilinks no encuentra nada, con control positivo. Sin comprobar: ninguna puerta automática existe aún (T2, T7 y T8). ADR-0004 y ADR-0005 quedan en _propuesta_ hasta que el PO los apruebe.
 - 2026-11-04 · **Decisiones de T1:** TypeScript fijado en 5.9.3 y no en 7.0.2, porque typescript-eslint admite `<6.1.0` y openapi-typescript `^5.x`. Sin `.npmrc`: pnpm 11 solo lee de él autenticación, registro, TLS y proxy; las versiones exactas se fijan con `savePrefix` en `pnpm-workspace.yaml`. El pre-push compara con `origin/develop`, no con `origin/main` como decía la revisión, anterior a TFM-13.
+- 2026-11-04 · **ADR-0004 y ADR-0005 aceptados por el PO**, incluida la decisión de que los casos de uso no usen `@Injectable()`.
+- 2026-11-04 · **Revisión nativa de T1:** riesgo medio, consentida por el PO, aprobada sin hallazgos con la lente de fiabilidad (`review-9955bd829694694e`, autoridad consumida). Cubre hasta `d5bd7f5`, que pasa a ser la frontera revisada. Alcance real: T1 no tiene código ejecutable, así que no dice nada sobre comportamiento. El primer intento falló porque el comando `claude` del equipo no tenía sesión; se relanzó tras iniciarla el PO.
 
 ## Siguiente paso
 
-T2, dominio aislado y puertas, con un redactor delegado. Antes, el PO revisa ADR-0004 y ADR-0005. Abierto para T7: `origin/develop` no existe hasta crear el remoto (D-GH), y el pre-push lo necesita.
+T2, dominio aislado y puertas, con un redactor delegado. Abierto para T7: `origin/develop` no existe hasta crear el remoto (D-GH), y el pre-push lo necesita.

@@ -1,6 +1,6 @@
 # ADR-0005 · Puertas de calidad, revisión y ramas
 
-**Estado:** propuesta · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-6, TFM-10, TFM-11, TFM-12, TFM-13
+**Estado:** aceptada · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-6, TFM-10, TFM-11, TFM-12, TFM-13
 
 ## Decisión
 

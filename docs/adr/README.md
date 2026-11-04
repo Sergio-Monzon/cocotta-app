@@ -9,8 +9,8 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0001](0001-backend-propio-nestjs-postgresql.md) | Backend propio (NestJS/Fastify + PostgreSQL, hexagonal) en lugar de Supabase | aceptada | 2026-11-01 | PL-10 |
 | [ADR-0002](0002-frontend-react-vite-pwa.md) | Frontend React + Vite como PWA, solo web para el TFM | aceptada | 2026-11-01 | TFM-2 |
 | [ADR-0003](0003-login-google-identity-platform.md) | Login con Google Identity Platform detrás de un puerto | aceptada | 2026-11-01 | TFM-3 |
-| [ADR-0004](0004-capas-y-datos.md) | Capas del código y ubicación de los datos | propuesta | 2026-11-04 | TFM-10 |
-| [ADR-0005](0005-puertas-de-calidad.md) | Puertas de calidad, revisión y ramas | propuesta | 2026-11-04 | TFM-10, TFM-11, TFM-13 |
+| [ADR-0004](0004-capas-y-datos.md) | Capas del código y ubicación de los datos | aceptada | 2026-11-04 | TFM-10 |
+| [ADR-0005](0005-puertas-de-calidad.md) | Puertas de calidad, revisión y ramas | aceptada | 2026-11-04 | TFM-10, TFM-11, TFM-13 |
 
 ## Referencias
 
