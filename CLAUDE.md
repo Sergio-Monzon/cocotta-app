@@ -24,6 +24,8 @@ Las capas están en [ADR-0004](docs/adr/0004-capas-y-datos.md).
 pnpm install
 pnpm format
 pnpm format:check
+pnpm lint
+pnpm lint:control
 pnpm typecheck
 pnpm test:domain
 pnpm check:no-coverage-ignore
