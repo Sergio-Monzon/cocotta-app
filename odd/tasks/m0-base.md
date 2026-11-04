@@ -75,9 +75,10 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - **Previsión:** unas 3.000-4.500 líneas escritas a mano, sin lockfile ni código generado. Supera con creces las 400 por PR.
 - **Estrategia:** `ask-on-risk`. **Cadena:** tramos independientes, cada uno con su PR contra `develop` (Git Flow reducido, TFM-13). Equivale a `stacked-to-main` con `develop` como base.
 - **Ramas:** ramas cortas desde `develop`. Cada versión es un PR de `develop` a `main` con su tag (`v0.1.0` al cerrar M0). Un arreglo urgente sale de `main`, entra en `main` y se lleva a `develop`. Nunca _squash_.
+- **Autorización del PO (4/11/2026):** Claude sube la rama y abre un PR por tramo hasta cerrar M0, sin preguntar cada vez. Como máximo 2 PR sin fusionar: con 2 abiertos, el tramo siguiente espera. Fusionar es decisión del PO. Claude no toca `main` ni crea tags o versiones sin que se lo pida.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `chore/m0-foundations` (T1): `6bc539f` y `7831d7c`, más el commit que anota este progreso. PR #1 contra `develop`, abierto con estos commits y con el de cierre del remoto.
-  - Tramo 2, rama `feat/m0-domain-gates` (T2), apilada sobre el tramo 1 hasta que se fusione el PR #1: `29b430c` y `e25bc59`, más el commit que anota este progreso. PR contra `develop`, pendiente de abrir.
+  - Tramo 2, rama `feat/m0-domain-gates` (T2), apilada sobre el tramo 1 hasta que se fusione el PR #1: `29b430c` y `e25bc59`, más el commit que anota este progreso. PR contra `chore/m0-foundations` mientras el PR #1 siga abierto, para que muestre solo este tramo; al fusionarse el #1 pasa a `develop`.
 
 ## Progreso
 
@@ -95,4 +96,4 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 ## Siguiente paso
 
-T3, API con NestJS sobre Fastify, con un redactor delegado. Rama apilada o desde `develop`, según se haya fusionado el tramo anterior. Para T7: esta sesión no tiene _gitleaks_ en el PATH y necesita su ruta completa.
+T3, API con NestJS sobre Fastify, con un redactor delegado. **Espera a que el PO fusione el PR #1**, porque hay 2 PR abiertos. Para T7: esta sesión no tiene _gitleaks_ en el PATH y necesita su ruta completa.
