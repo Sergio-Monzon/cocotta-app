@@ -47,6 +47,17 @@ Si el dominio se midiera dentro del conjunto, las pruebas de integración que lo
 
 Por eso el dominio lleva su propia configuración, con `thresholds: { 100: true }`. `coverage.include` debe estar definido, porque por defecto solo cuentan los archivos importados durante las pruebas y los que nadie prueba quedarían fuera.
 
+### Cómo conviven las dos ejecuciones
+
+Decidido en T3 y comprobado ejecutándolo.
+
+| Comando | Qué configuración manda | Cobertura |
+| --- | --- | --- |
+| `pnpm test:domain` | `packages/domain/vitest.config.ts` | La mide y exige el 100 % |
+| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'apps/api']` | No la mide. T8 añadirá aquí el umbral global |
+
+El archivo del dominio hace los dos papeles: manda cuando el dominio se ejecuta solo, y es un proyecto más cuando se ejecuta desde la raíz. Vitest no admite `coverage` en un proyecto, así que nada en la raíz puede aflojar el 100 %. Comprobado con un archivo sin pruebas: `pnpm test:domain` falla y `pnpm test` sigue en verde.
+
 ### La trampa de la cobertura
 
 La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por un umbral tiende a repetir la implementación en las pruebas, a añadir comentarios de ignorar o a excluir archivos. Por eso:
@@ -56,6 +67,40 @@ La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por 
 - hay mutación con Stryker en alérgenos: manual, al cerrar M3, sin bloquear la CI (TFM-12);
 - los comentarios de ignorar están prohibidos en el dominio, y la CI los busca;
 - no se escriben pruebas de relleno para llegar al 80.
+
+## Cómo se consumen los paquetes del espacio de trabajo
+
+Decidido en T3. Cada paquete expone el código fuente con una condición propia y la compilación con las condiciones estándar:
+
+```json
+"exports": {
+  ".": {
+    "@cocotta/source": "./src/index.ts",
+    "types": "./dist/index.d.ts",
+    "default": "./dist/index.js"
+  }
+}
+```
+
+| Quién lee el paquete | Qué lee | Cómo |
+| --- | --- | --- |
+| `tsc` de `pnpm typecheck` y ESLint | Código fuente | `customConditions` en `apps/api/tsconfig.json` |
+| Vitest | Código fuente | `ssr.resolve.conditions` en `apps/api/vitest.config.ts` |
+| `tsc` de producción | `dist/*.d.ts` | `customConditions: []` en `apps/api/tsconfig.build.json` |
+| `node` en producción | `dist/*.js` | No conoce la condición propia y usa `default` |
+
+- **Comprobar tipos y probar no exigen compilar antes,** y nunca leen una compilación antigua. Comprobado borrando todos los `dist`.
+- **La cobertura global de T8 medirá `src`,** no código compilado.
+- **`node` no puede ejecutar el código fuente.** Con `exports` apuntando a `src`, el arranque falla con `ERR_MODULE_NOT_FOUND`, porque los imports relativos terminan en `.js`.
+- **El coste:** hay que compilar los paquetes antes de la API. `pnpm build:api` lo hace en orden. Cada consumidor nuevo, como la web en T5, debe declarar la condición.
+
+Comprobado con `@cocotta/contracts` y, de forma temporal, con `@cocotta/domain` importado desde la API: en `tsc`, en Vitest y en la compilación de producción arrancada con `node`.
+
+## El compilador de las pruebas de la API
+
+Las pruebas de la API se compilan con `unplugin-swc`, como indica la receta de NestJS. NestJS descubre las dependencias con los metadatos de tipos que emite el compilador (`emitDecoratorMetadata`). En producción compila `tsc`.
+
+**Comprobado en T3:** quitar `unplugin-swc` no hace fallar las pruebas. Vitest 5 usa Vite 8, cuyo transformador propio (Oxc) emite los mismos metadatos: fueron idénticos en todas las formas de tipos comparadas. Lo que sí hace fallar las pruebas es apagar `emitDecoratorMetadata`, con cualquiera de los dos compiladores. Por tanto, estas pruebas demuestran la inyección de dependencias, pero no demuestran que SWC sea necesario. `unplugin-swc` sigue porque lo fija el Plan del TFM, y quitarlo es una decisión aparte.
 
 ## Del código escrito al despliegue
 
@@ -133,6 +178,9 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 | Integración en el pre-push | Tiempo y Docker en cada push |
 | Stryker en la CI | El PO lo decidió manual y acotado a los alérgenos (TFM-12) |
 | Trabajar solo con `main` | El PO eligió Git Flow reducido: `develop` integra y `main` es lo que se despliega (TFM-13) |
+| `exports` solo a `dist` | Obliga a compilar antes de cada comprobación de tipos o prueba, y una compilación antigua daría resultados falsos |
+| `exports` solo a `src` | `node` no arranca: `ERR_MODULE_NOT_FOUND` |
+| Empaquetar la API con un _bundler_ | Otra herramienta que aprender y explicar, para resolver lo que ya resuelven las condiciones de `exports` |
 
 ## Consecuencias
 
@@ -145,7 +193,6 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 - Todos los tiempos y costes son estimaciones.
-- Cómo se combina la configuración propia del dominio con `projects` en la raíz, y si la API importa el dominio desde el código fuente o desde la compilación. Afecta a la cobertura global.
 - Posibles ramas falsas de cobertura por los decoradores compilados con SWC. La receta de NestJS usa `unplugin-swc` para compilar las pruebas con Vitest.
 - Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
@@ -153,7 +200,8 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 ## Fuentes
 
-- Vitest: [coverage](https://vitest.dev/config/coverage), [projects](https://vitest.dev/guide/projects), [changed](https://vitest.dev/config/changed)
+- Vitest: [coverage](https://vitest.dev/config/coverage), [projects](https://vitest.dev/guide/projects), [changed](https://vitest.dev/config/changed), [condiciones propias](https://vitest.dev/guide/common-errors)
+- TypeScript: [`customConditions`](https://www.typescriptlang.org/tsconfig/#customConditions)
 - Husky: [how-to](https://typicode.github.io/husky/how-to.html)
 - gitleaks: [`cmd/git.go`](https://github.com/gitleaks/gitleaks/blob/master/cmd/git.go), [gitleaks-action](https://github.com/gitleaks/gitleaks-action)
 - NestJS: [SWC](https://docs.nestjs.com/recipes/swc)

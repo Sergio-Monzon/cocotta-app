@@ -4,3 +4,8 @@ packages:
 
 # Save exact versions, so that an upgrade is always a deliberate change.
 savePrefix: ''
+
+# pnpm runs no dependency's install script unless it is listed here.
+allowBuilds:
+  # Its script checks that the native binary for this platform works. Only Vitest uses it.
+  '@swc/core': true

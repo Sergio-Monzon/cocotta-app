@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), y las puertas de lint y cobertura del dominio. Todavía no hay aplicación que arrancar.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, y las puertas de lint y cobertura del dominio. Todavía no hay base de datos ni web.
 
 ## Stack previsto
 
@@ -31,7 +31,7 @@ docs/adr             Decisiones de arquitectura
 tools                Comprobaciones propias de las puertas de calidad
 ```
 
-De todo esto, ya existen `packages/domain`, `docs/adr` y `tools`. Lo demás se crea durante M0.
+De todo esto, ya existen `apps/api`, `packages/domain`, `packages/contracts`, `docs/adr` y `tools`. Lo demás se crea durante M0.
 
 ## Instalación
 
@@ -48,8 +48,19 @@ pnpm install
 | `pnpm lint` | Pasa ESLint, con las reglas de capas y de pureza |
 | `pnpm lint:control` | Comprueba que esas reglas siguen saltando con código que las incumple |
 | `pnpm typecheck` | Comprueba los tipos, también que el dominio no ve DOM ni Node |
+| `pnpm test` | Ejecuta todas las pruebas, sin medir cobertura |
 | `pnpm test:domain` | Prueba el dominio y falla si la cobertura baja del 100 % |
+| `pnpm test:api` | Prueba la API, con peticiones HTTP a través de Fastify |
+| `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
 | `pnpm check:no-coverage-ignore` | Falla si el dominio tiene comentarios que ignoran cobertura |
+
+Para arrancar la API compilada, después de `pnpm build:api`:
+
+```sh
+pnpm --filter @cocotta/api start
+```
+
+Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`.
 
 ## Licencia
 

@@ -8,9 +8,15 @@ paths:
 ## Capas (ADR-0004)
 
 - Módulos por capacidad de negocio: `apps/api/src/<módulo>/application/{use-cases,ports}` y `apps/api/src/<módulo>/adapters/{http,persistence,...}`. En `apps/api/src/shared/` solo lo que es de verdad transversal.
-- `application` no importa `@nestjs/*` ni Kysely. El módulo de NestJS conecta adaptadores y puertos con `useFactory`.
+- `application` no importa `@nestjs/*`, Kysely ni `packages/contracts`. El módulo de NestJS conecta adaptadores y puertos con `useFactory`.
 - Los casos de uso no son dominio: las reglas puras van a `packages/domain`, y los casos de uso cuentan para el 80 %.
-- Los esquemas Zod van a `packages/contracts`.
+- Los esquemas Zod van a `packages/contracts`. El caso de uso devuelve su propio tipo, y el adaptador HTTP lo entrega como contrato.
+
+## Endpoints
+
+- Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
+- Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`.
+- Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 
 ## Autorización
 

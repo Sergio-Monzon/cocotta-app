@@ -1,0 +1,10 @@
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+
+import { AppModule } from './app.module.js';
+
+const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
+
+// Docker and Cloud Run reach the server from outside the container, so it cannot listen only on
+// localhost, and Cloud Run chooses the port through `PORT`.
+await app.listen(process.env.PORT ?? 3000, '0.0.0.0');

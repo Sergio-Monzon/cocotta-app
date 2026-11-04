@@ -3,7 +3,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 // Layers and purity come from ADR-0004. `tools/lint-control.mjs` proves that these rules fire.
-// Limit of `no-restricted-imports`: it only sees static imports, not `import()` (ADR-0004).
+// Limit of `@typescript-eslint/no-restricted-imports`: it only sees static imports, not `import()`
+// (ADR-0004).
 
 /** Other workspace packages, apps and adapters, by name or by relative path. */
 const OUTSIDE_THE_DOMAIN = {
@@ -115,7 +116,16 @@ export default defineConfig(
     },
   },
 
-  // Use cases and ports: the application layer knows neither the framework nor its adapters.
+  // A NestJS module is an empty class: all it says is in its decorator.
+  {
+    files: ['apps/api/src/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
+    },
+  },
+
+  // Use cases and ports: the application layer knows neither the framework, nor its adapters, nor
+  // the shape of the HTTP contract.
   {
     files: ['apps/api/src/*/application/**/*.ts'],
     rules: {
@@ -130,6 +140,15 @@ export default defineConfig(
             {
               group: ['**/adapters', '**/adapters/**'],
               message: 'Nothing in the application layer knows its adapters (ADR-0004).',
+            },
+            {
+              group: [
+                '@cocotta/contracts',
+                '@cocotta/contracts/*',
+                '**/contracts',
+                '**/contracts/**',
+              ],
+              message: 'The HTTP adapter translates to the contract, not the use case (ADR-0004).',
             },
           ],
         },
