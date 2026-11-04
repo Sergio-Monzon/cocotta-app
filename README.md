@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio solo contiene convenciones, documentación y decisiones. Todavía no hay aplicación que arrancar.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), y las puertas de lint y cobertura del dominio. Todavía no hay aplicación que arrancar.
 
 ## Stack previsto
 
@@ -28,9 +28,10 @@ packages/domain      Reglas de negocio en TypeScript puro
 packages/contracts   Esquemas compartidos entre API y web
 packages/tokens      Tokens de diseño
 docs/adr             Decisiones de arquitectura
+tools                Comprobaciones propias de las puertas de calidad
 ```
 
-`apps/` y `packages/` todavía no existen: se crean durante M0.
+De todo esto, ya existen `packages/domain`, `docs/adr` y `tools`. Lo demás se crea durante M0.
 
 ## Instalación
 
@@ -40,10 +41,15 @@ Requisitos: Node.js 24 (`.node-version`) y pnpm 11.21.0 (fijado en `package.json
 pnpm install
 ```
 
-| Comando             | Qué hace                              |
-| ------------------- | ------------------------------------- |
-| `pnpm format`       | Formatea el repositorio con Prettier  |
+| Comando | Qué hace |
+| --- | --- |
+| `pnpm format` | Formatea el repositorio con Prettier |
 | `pnpm format:check` | Comprueba el formato sin cambiar nada |
+| `pnpm lint` | Pasa ESLint, con las reglas de capas y de pureza |
+| `pnpm lint:control` | Comprueba que esas reglas siguen saltando con código que las incumple |
+| `pnpm typecheck` | Comprueba los tipos, también que el dominio no ve DOM ni Node |
+| `pnpm test:domain` | Prueba el dominio y falla si la cobertura baja del 100 % |
+| `pnpm check:no-coverage-ignore` | Falla si el dominio tiene comentarios que ignoran cobertura |
 
 ## Licencia
 

@@ -9,11 +9,12 @@ Aplicación web de recetas en comunidad. Es el TFM de un máster de IA y lo hace
 | `docs/adr/`          | Decisiones de arquitectura. Fuente de verdad       | Existe |
 | `.claude/rules/`     | Reglas que se cargan al tocar cada zona            | Existe |
 | `odd/tasks/`         | Documento de cada funcionalidad: tareas y progreso | Existe |
-| `packages/domain`    | Reglas puras, sin dependencias                     | M0, T2 |
+| `packages/domain`    | Reglas puras, sin dependencias                     | Existe |
 | `packages/contracts` | Esquemas Zod compartidos                           | M0, T3 |
 | `apps/api`           | NestJS sobre Fastify                               | M0, T3 |
 | `apps/web`           | React + Vite, PWA                                  | M0, T5 |
 | `packages/tokens`    | Tokens de diseño                                   | M0, T5 |
+| `tools/`             | Comprobaciones de las puertas de calidad           | Existe |
 
 Las capas están en [ADR-0004](docs/adr/0004-capas-y-datos.md).
 
@@ -23,6 +24,11 @@ Las capas están en [ADR-0004](docs/adr/0004-capas-y-datos.md).
 pnpm install
 pnpm format
 pnpm format:check
+pnpm lint
+pnpm lint:control
+pnpm typecheck
+pnpm test:domain
+pnpm check:no-coverage-ignore
 ```
 
 No inventes otros. Cuando una tarea añada uno, lo añade también aquí.

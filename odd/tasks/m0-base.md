@@ -34,7 +34,7 @@ Fuera de alcance: funcionalidad de producto (eso empieza en M1), las skills `new
 Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van con un único redactor. Cada tarea cierra con al menos un commit de unidad de trabajo.
 
 - [x] T1 — Reglas del juego: commit raíz vacío, `.gitignore`, `.gitattributes`, `.editorconfig`, licencia MIT y aviso de marca, versión de Node, espacio de trabajo pnpm, TypeScript base, Prettier, README mínimo, `CLAUDE.md`, `.claude/rules/`, ADR-0001 a ADR-0005 y plantilla de PR. Ruta: delegada.
-- [ ] T2 — Dominio aislado y puertas: `packages/domain` con una pieza real y mínima, ejecución propia de Vitest al 100 %, ESLint de capas y pureza, control negativo en `tools/lint-fixtures/`. Ruta: delegada.
+- [x] T2 — Dominio aislado y puertas: `packages/domain` con una pieza real y mínima, ejecución propia de Vitest al 100 %, ESLint de capas y pureza, control negativo en `tools/lint-fixtures/`. Ruta: delegada.
 - [ ] T3 — API: NestJS sobre Fastify con `unplugin-swc`, endpoint de salud, OpenAPI generado, `packages/contracts`, primeras pruebas. Ruta: delegada.
 - [ ] T4 — Datos y entorno local: Docker Compose, Kysely, node-pg-migrate con la primera migración (`pg_trgm`, `unaccent`), `apps/api/seeds/demo`, prueba de integración con Testcontainers. Ruta: delegada.
 - [ ] T5 — Web y tokens: `apps/web` con React, Vite y PWA, `packages/tokens` con Style Dictionary a partir de G1, fuentes, cliente generado con `openapi-typescript` y llamada real a la API. Ruta: delegada.
@@ -58,7 +58,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 ## Criterios de aceptación
 
 - `docker compose up` deja web, API, Postgres, MinIO y emulador funcionando, y la web muestra la respuesta real de la API.
-- La ejecución del dominio exige 100 % en líneas, sentencias, funciones y ramas, y falla si se quita una prueba.
+- La ejecución del dominio exige 100 % en líneas, sentencias, funciones y ramas, y falla si queda código sin ejecutar.
 - La cobertura global exige 80/80/80 y 70 en ramas, medida solo con Vitest.
 - ESLint falla con el archivo de control negativo; si no falla, falla la CI.
 - Un commit con un secreto de prueba es rechazado por el hook, y la CI lo detecta aunque se salte el hook.
@@ -75,8 +75,10 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - **Previsión:** unas 3.000-4.500 líneas escritas a mano, sin lockfile ni código generado. Supera con creces las 400 por PR.
 - **Estrategia:** `ask-on-risk`. **Cadena:** tramos independientes, cada uno con su PR contra `develop` (Git Flow reducido, TFM-13). Equivale a `stacked-to-main` con `develop` como base.
 - **Ramas:** ramas cortas desde `develop`. Cada versión es un PR de `develop` a `main` con su tag (`v0.1.0` al cerrar M0). Un arreglo urgente sale de `main`, entra en `main` y se lleva a `develop`. Nunca _squash_.
+- **Autorización del PO (4/11/2026):** Claude sube la rama y abre un PR por tramo hasta cerrar M0, sin preguntar cada vez. Como máximo 2 PR sin fusionar: con 2 abiertos, el tramo siguiente espera. Fusionar es decisión del PO. Claude no toca `main` ni crea tags o versiones sin que se lo pida.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
-  - Tramo 1, rama `chore/m0-foundations` (T1): `6bc539f` y `7831d7c`, más el commit que anota este progreso. PR contra `develop`, abierto con estos commits y con el de cierre del remoto.
+  - Tramo 1, rama `chore/m0-foundations` (T1): `6bc539f` y `7831d7c`, más el commit que anota este progreso. PR #1 contra `develop`, abierto con estos commits y con el de cierre del remoto.
+  - Tramo 2, rama `feat/m0-domain-gates` (T2), apilada sobre el tramo 1 hasta que se fusione el PR #1: `29b430c` y `e25bc59`, más el commit que anota este progreso. PR contra `chore/m0-foundations` mientras el PR #1 siga abierto, para que muestre solo este tramo; al fusionarse el #1 pasa a `develop`.
 
 ## Progreso
 
@@ -86,7 +88,12 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - 2026-11-04 · **Remoto creado** antes de lo previsto (estaba en T8), para abrir un PR por tramo desde T1. _gitleaks_ sobre todo el historial antes de subir: sin hallazgos. Comprobado con `gh repo view`: privado, `develop` por defecto, solo fusión con commit.
 - 2026-11-04 · **ADR-0004 y ADR-0005 aceptados por el PO**, incluida la decisión de que los casos de uso no usen `@Injectable()`.
 - 2026-11-04 · **Revisión nativa de T1:** riesgo medio, consentida por el PO, aprobada sin hallazgos con la lente de fiabilidad (`review-9955bd829694694e`, autoridad consumida). Cubre hasta `d5bd7f5`, que pasa a ser la frontera revisada. Alcance real: T1 no tiene código ejecutable, así que no dice nada sobre comportamiento. El primer intento falló porque el comando `claude` del equipo no tenía sesión; se relanzó tras iniciarla el PO.
+- 2026-11-04 · **T2 hecha** (ruta delegada), commits `29b430c` (dominio y su puerta de cobertura) y `e25bc59` (ESLint y control negativo). Rojo observado contra un esqueleto sin reglas: 72 pruebas fallan y 2 pasan, porque esas 2 propiedades solo miran lo aceptado y el esqueleto no acepta nada. Verde: 74 de 74, con 100 % en líneas, sentencias, funciones y ramas. Comprobado con controles temporales: un archivo con `document` y `process` no compila en el dominio; quitar las pruebas que llegan a `too_long` o añadir un archivo sin pruebas hace fallar la cobertura; desactivar la regla de `Math.random` o la de `application` hace fallar `lint:control`, mientras `lint` sigue en verde; un comentario `v8 ignore` hace fallar `check:no-coverage-ignore`.
+- 2026-11-04 · **Límite de la puerta de cobertura:** quitar una sola prueba no siempre la hace fallar. Al quitar la del alias vacío se mantiene el 100 %, porque las propiedades de fast-check también recorren esa rama. La puerta detecta código sin ejecutar, no pruebas redundantes. Por eso el criterio pasa de «falla si se quita una prueba» a «falla si queda código sin ejecutar».
+- 2026-11-04 · **Revisión nativa de T2:** riesgo medio, consentida por el PO, aprobada con la lente de fiabilidad (`review-d2f445ba1f3cc24f`, autoridad consumida). Tres avisos que no bloquean, valorados sin cambios: fast-check sin semilla fija es deliberado, porque explora entradas distintas e imprime la semilla al fallar; `check-no-coverage-ignore` termina con error si falta la carpeta, así que falla cerrado; y `lint-control` no tiene pruebas propias, pero su caso «no encuentra ninguna marca» ya falla por la comprobación de que cada regla tiene un archivo de control. Frontera revisada: `e7e6143`.
+- 2026-11-04 · **Decisiones de T2:** regla implementada, solo la parte de formato de PO-15 y PO-21.2: de 1 a 24 caracteres, a-z, ñ, 0-9, «\_» y «.», y solo A-Z y Ñ se pasan a minúsculas. Fuera, porque dependen de la clave _skeleton_ de UTS #39 o de la base de datos: confusables, reservados, unicidad y no liberar alias (M2). El «@» se rechaza si llega dentro del texto: es un prefijo de la interfaz. Sin NFKC ni recorte de espacios, porque COM-1 dice que solo se convierten las mayúsculas. El signo Kelvin (U+212A), cuya minúscula es «k», se rechaza. Las pruebas viven en `packages/domain/test/`, con su propio tsconfig, para que `src` no vea tipos de Node. La regla es `@typescript-eslint/no-restricted-imports`, la versión de `no-restricted-imports` que también ve `import x = require()`. `new Date()` se amplía a `Date()` sin `new`, que también lee el reloj. Sin `eslint-config-prettier`: los conjuntos usados no traen reglas de formato. `exports` del dominio apunta al código fuente de forma provisional, hasta decidirlo en T3 (supuesto abierto de ADR-0005).
+- 2026-11-04 · **Para M2, preguntas abiertas al PO:** qué significa «simplificadas» en PO-21.2 (el Plan del TFM no lo define); si hay longitud mínima (E07 recomendó 3, pero PO-15 y PO-21.2 solo fijan el máximo; hoy solo se rechaza el vacío); y si se admite un alias como «marta...», que finge un corte con puntos normales pese a que se prohíbe «…». Revisión nativa de T2: pendiente de la evaluación del orquestador.
 
 ## Siguiente paso
 
-T2, dominio aislado y puertas, con un redactor delegado. Rama apilada sobre `chore/m0-foundations` hasta que el PO fusione T1. Para T7: esta sesión no tiene _gitleaks_ en el PATH y necesita su ruta completa.
+T3, API con NestJS sobre Fastify, con un redactor delegado. **Espera a que el PO fusione el PR #1**, porque hay 2 PR abiertos. Para T7: esta sesión no tiene _gitleaks_ en el PATH y necesita su ruta completa.

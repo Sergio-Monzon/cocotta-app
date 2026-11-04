@@ -10,10 +10,18 @@
   },
   "scripts": {
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
+    "lint:control": "node tools/lint-control.mjs",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test:domain": "pnpm --filter @cocotta/domain run test",
+    "check:no-coverage-ignore": "node tools/check-no-coverage-ignore.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.14.0",
     "prettier": "3.9.10",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.1"
   }
 }
