@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Test output and reports
+coverage/
+reports/
+playwright-report/
+test-results/
+storybook-static/
+
+# Environment files: only examples are tracked
+.env*
+!.env.example
+!.env.*.example
+
+# Local tool state
+.claude/settings.local.json
+CLAUDE.local.md
+.codegraph/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
