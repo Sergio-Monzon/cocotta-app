@@ -16,6 +16,7 @@ paths:
 
 - Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
 - Cada respuesta se documenta desde el mismo esquema, con `@ApiOkResponse({ standardSchema })`. Si cambia una ruta o un contrato, ejecuta `pnpm openapi:generate` y sube `apps/api/openapi.json`.
+- Ese interceptor solo valida objetos: un texto o `null` pasan sin validar. En una lista valida cada elemento, así que el esquema es el del elemento, no el de la lista.
 - Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`.
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 

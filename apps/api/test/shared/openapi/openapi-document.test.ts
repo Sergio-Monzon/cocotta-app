@@ -20,7 +20,7 @@ describe('createOpenApiDocument', () => {
     });
   });
 
-  it('gives the same bytes every time, so the committed file only changes with the API', async () => {
+  it('gives the same bytes every time, so the file only changes with the API', async () => {
     const first = renderOpenApiDocument(await createOpenApiDocument(AppModule));
     const second = renderOpenApiDocument(await createOpenApiDocument(AppModule));
 

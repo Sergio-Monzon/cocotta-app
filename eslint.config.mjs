@@ -52,8 +52,9 @@ export default defineConfig(
     },
   },
 
-  // Plain settings, checked by `tsc`. They are outside the pure tsconfig of their package, so
-  // typed linting cannot find them, and it would add nothing here.
+  // Plain settings, checked by `tsc` in each package and by running them in the root, which has no
+  // tsconfig to compile. They are outside the pure tsconfig of their package, so typed linting
+  // cannot find them, and it would add nothing here.
   {
     files: ['**/vitest.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],

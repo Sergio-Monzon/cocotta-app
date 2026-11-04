@@ -100,7 +100,7 @@ Comprobado con `@cocotta/contracts` y, de forma temporal, con `@cocotta/domain` 
 
 Las pruebas de la API se compilan con `unplugin-swc`, como indica la receta de NestJS. NestJS descubre las dependencias con los metadatos de tipos que emite el compilador (`emitDecoratorMetadata`). En producción compila `tsc`.
 
-**Comprobado en T3:** quitar `unplugin-swc` no hace fallar las pruebas. Vitest 5 usa Vite 8, cuyo transformador propio (Oxc) emite los mismos metadatos: fueron idénticos en todas las formas de tipos comparadas. Lo que sí hace fallar las pruebas es apagar `emitDecoratorMetadata`, con cualquiera de los dos compiladores. Por tanto, estas pruebas demuestran la inyección de dependencias, pero no demuestran que SWC sea necesario. `unplugin-swc` sigue porque lo fija el Plan del TFM, y quitarlo es una decisión aparte.
+**Comprobado en T3:** quitar `unplugin-swc` no hace fallar las pruebas. Aquí Vitest 5 corre sobre Vite 8, cuyo transformador propio (Oxc) emite los mismos metadatos: fueron idénticos en todas las formas de tipos comparadas. Lo que sí hace fallar las pruebas es apagar `emitDecoratorMetadata`, con cualquiera de los dos compiladores. Por tanto, estas pruebas demuestran la inyección de dependencias, pero no demuestran que SWC sea necesario. `unplugin-swc` sigue porque lo fija el Plan del TFM, y quitarlo es una decisión aparte.
 
 ## El contrato OpenAPI
 
