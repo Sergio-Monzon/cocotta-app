@@ -31,6 +31,8 @@ pnpm test
 pnpm test:domain
 pnpm test:api
 pnpm build:api
+pnpm openapi:generate
+pnpm openapi:check
 pnpm check:no-coverage-ignore
 ```
 

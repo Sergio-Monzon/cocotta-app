@@ -9,13 +9,16 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "openapi:generate": "node dist/shared/openapi/generate.js",
+    "openapi:check": "node dist/shared/openapi/check.js"
   },
   "dependencies": {
     "@cocotta/contracts": "workspace:*",
     "@nestjs/common": "12.3.2",
     "@nestjs/core": "12.3.2",
     "@nestjs/platform-fastify": "12.3.2",
+    "@nestjs/swagger": "12.1.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },

@@ -9,3 +9,5 @@ savePrefix: ''
 allowBuilds:
   # Its script checks that the native binary for this platform works. Only Vitest uses it.
   '@swc/core': true
+  # Install-time analytics, pulled in by swagger-ui-dist through @nestjs/swagger. Never needed.
+  '@scarf/scarf': false

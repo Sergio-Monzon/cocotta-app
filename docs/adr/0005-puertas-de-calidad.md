@@ -102,6 +102,16 @@ Las pruebas de la API se compilan con `unplugin-swc`, como indica la receta de N
 
 **Comprobado en T3:** quitar `unplugin-swc` no hace fallar las pruebas. Vitest 5 usa Vite 8, cuyo transformador propio (Oxc) emite los mismos metadatos: fueron idénticos en todas las formas de tipos comparadas. Lo que sí hace fallar las pruebas es apagar `emitDecoratorMetadata`, con cualquiera de los dos compiladores. Por tanto, estas pruebas demuestran la inyección de dependencias, pero no demuestran que SWC sea necesario. `unplugin-swc` sigue porque lo fija el Plan del TFM, y quitarlo es una decisión aparte.
 
+## El contrato OpenAPI
+
+Decidido en T3. El documento se genera desde el código con `@nestjs/swagger`, así que sus rutas son las rutas reales, y sus esquemas salen de `packages/contracts` con `@ApiOkResponse({ standardSchema })`. NestJS 12 entiende Standard Schema y Zod 4 lo implementa, así que no hace falta ningún puente entre ellos.
+
+- **Se guarda en `apps/api/openapi.json`,** y de ese archivo sale el cliente de la web en T5. Un cambio en la API se ve en el diff del PR.
+- **Sin servidor ni secretos.** El modo `preview` de NestJS lee las rutas sin ejecutar ningún proveedor. Una prueba lo comprueba con un proveedor que simula conectarse a la base de datos.
+- **`pnpm openapi:check` falla si el archivo no coincide con el código.** Compila antes la API, porque solo la compilación se puede ejecutar con `node`.
+- **`@nestjs/swagger` va a producción,** porque los decoradores se ejecutan al cargar cada controlador. Por eso la imagen incluirá también `swagger-ui-dist`, aunque no se expone Swagger UI ni ninguna ruta de documentación.
+- **El script de instalación de `@scarf/scarf` queda denegado** en `allowBuilds`: es analítica de instalación que llega con `swagger-ui-dist`.
+
 ## Del código escrito al despliegue
 
 Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa cuando existe la pieza que comprueba.
@@ -180,6 +190,8 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 | Trabajar solo con `main` | El PO eligió Git Flow reducido: `develop` integra y `main` es lo que se despliega (TFM-13) |
 | `exports` solo a `dist` | Obliga a compilar antes de cada comprobación de tipos o prueba, y una compilación antigua daría resultados falsos |
 | `exports` solo a `src` | `node` no arranca: `ERR_MODULE_NOT_FOUND` |
+| `nestjs-zod` para el OpenAPI | La versión 5.5.0 solo declara compatibilidad con NestJS 10 y 11, y ya no hace falta |
+| `zod-openapi` con las rutas escritas a mano | El documento y las rutas reales podrían separarse sin que nadie lo notara |
 | Empaquetar la API con un _bundler_ | Otra herramienta que aprender y explicar, para resolver lo que ya resuelven las condiciones de `exports` |
 
 ## Consecuencias
@@ -204,5 +216,5 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - TypeScript: [`customConditions`](https://www.typescriptlang.org/tsconfig/#customConditions)
 - Husky: [how-to](https://typicode.github.io/husky/how-to.html)
 - gitleaks: [`cmd/git.go`](https://github.com/gitleaks/gitleaks/blob/master/cmd/git.go), [gitleaks-action](https://github.com/gitleaks/gitleaks-action)
-- NestJS: [SWC](https://docs.nestjs.com/recipes/swc)
+- NestJS: [SWC](https://docs.nestjs.com/recipes/swc), [OpenAPI y Standard Schema](https://docs.nestjs.com/openapi/introduction)
 - GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github)

@@ -118,7 +118,7 @@ export default defineConfig(
 
   // A NestJS module is an empty class: all it says is in its decorator.
   {
-    files: ['apps/api/src/**/*.ts'],
+    files: ['apps/api/**/*.ts'],
     rules: {
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
     },

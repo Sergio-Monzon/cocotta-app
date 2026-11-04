@@ -52,6 +52,8 @@ pnpm install
 | `pnpm test:domain` | Prueba el dominio y falla si la cobertura baja del 100 % |
 | `pnpm test:api` | Prueba la API, con peticiones HTTP a través de Fastify |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
+| `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
+| `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
 | `pnpm check:no-coverage-ignore` | Falla si el dominio tiene comentarios que ignoran cobertura |
 
 Para arrancar la API compilada, después de `pnpm build:api`:

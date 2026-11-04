@@ -6,6 +6,7 @@ import {
   StandardSchemaSerializerInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
+import { ApiOkResponse } from '@nestjs/swagger';
 
 import { GetHealth } from '../../application/use-cases/get-health.js';
 
@@ -15,6 +16,11 @@ export class HealthController {
   constructor(private readonly getHealth: GetHealth) {}
 
   @Get()
+  // Documents the response in OpenAPI from the same schema that validates it below.
+  @ApiOkResponse({
+    description: 'The process is up and answering.',
+    standardSchema: healthResponseSchema,
+  })
   // Checks each response against the contract at run time, and answers 500 if it does not match.
   @UseInterceptors(StandardSchemaSerializerInterceptor)
   @SerializeOptions({ schema: healthResponseSchema })
