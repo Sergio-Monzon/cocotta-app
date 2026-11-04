@@ -60,6 +60,6 @@ El código es [MIT](LICENSE). El nombre «Cocotta», el logotipo, la mascota y l
 El máster es de IA y permite su uso completo. Este proyecto lo hacen una persona, el Product Owner, y Claude Code, sin más equipo.
 
 - **Qué hace la IA:** ayuda a decidir, escribe código, pruebas y documentación, y revisa cambios.
-- **Qué hace el Product Owner:** decide, revisa lo que se incorpora y debe poder explicar cada parte. Por eso cada PR indica qué debe saber explicar.
+- **Qué hace el Product Owner:** decide, revisa lo que se incorpora y debe poder explicar cada parte.
 - **Commits:** no llevan atribución de IA, por decisión del proyecto. Este apartado es la declaración de uso.
 - **Instrucciones:** las que recibe la IA son públicas junto al código, en [`CLAUDE.md`](CLAUDE.md) y [`.claude/rules/`](.claude/rules/).

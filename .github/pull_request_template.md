@@ -10,9 +10,9 @@
 
 <!-- Comandos ejecutados y resultado observado. Lo que no se pudo probar, y por qué. -->
 
-## Qué debe saber explicar el PO
+## Cómo revisarlo
 
-<!-- Lo que hay que poder contar en el vídeo y en la defensa, y por dónde empezar a leer. -->
+<!-- Por dónde empezar a leer y qué conviene mirar con más atención. -->
 
 ## Cadena
 
