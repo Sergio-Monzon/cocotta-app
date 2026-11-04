@@ -33,7 +33,7 @@ Fuera de alcance: funcionalidad de producto (eso empieza en M1), las skills `new
 
 Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van con un único redactor. Cada tarea cierra con al menos un commit de unidad de trabajo.
 
-- [ ] T1 — Reglas del juego: commit raíz vacío, `.gitignore`, `.gitattributes`, `.editorconfig`, licencia MIT y aviso de marca, versión de Node, espacio de trabajo pnpm, TypeScript base, Prettier, README mínimo, `CLAUDE.md`, `.claude/rules/`, ADR-0001 a ADR-0005 y plantilla de PR. Ruta: delegada.
+- [x] T1 — Reglas del juego: commit raíz vacío, `.gitignore`, `.gitattributes`, `.editorconfig`, licencia MIT y aviso de marca, versión de Node, espacio de trabajo pnpm, TypeScript base, Prettier, README mínimo, `CLAUDE.md`, `.claude/rules/`, ADR-0001 a ADR-0005 y plantilla de PR. Ruta: delegada.
 - [ ] T2 — Dominio aislado y puertas: `packages/domain` con una pieza real y mínima, ejecución propia de Vitest al 100 %, ESLint de capas y pureza, control negativo en `tools/lint-fixtures/`. Ruta: delegada.
 - [ ] T3 — API: NestJS sobre Fastify con `unplugin-swc`, endpoint de salud, OpenAPI generado, `packages/contracts`, primeras pruebas. Ruta: delegada.
 - [ ] T4 — Datos y entorno local: Docker Compose, Kysely, node-pg-migrate con la primera migración (`pg_trgm`, `unaccent`), `apps/api/seeds/demo`, prueba de integración con Testcontainers. Ruta: delegada.
@@ -76,11 +76,14 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - **Estrategia:** `ask-on-risk`. **Cadena:** tramos independientes, cada uno con su PR contra `develop` (Git Flow reducido, TFM-13). Equivale a `stacked-to-main` con `develop` como base.
 - **Ramas:** ramas cortas desde `develop`. Cada versión es un PR de `develop` a `main` con su tag (`v0.1.0` al cerrar M0). Un arreglo urgente sale de `main`, entra en `main` y se lleva a `develop`. Nunca _squash_. Sin remoto todavía (P-37): los tramos quedan en ramas locales hasta entonces.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
+  - Tramo 1, rama `chore/m0-foundations` (T1): `6bc539f` y `7831d7c`, más el commit que anota este progreso. PR pendiente de que exista el remoto (D-GH).
 
 ## Progreso
 
 - 2026-11-04 · Documento creado; repositorio local iniciado, todavía sin commits. Delegación: T1-T10 cumplen el criterio de 2 o más archivos no triviales.
+- 2026-11-04 · **T1 hecha** (ruta delegada), commits `6bc539f` y `7831d7c`. Sin rojo posible: es configuración y documentación. Comprobado: `pnpm install --frozen-lockfile` y `pnpm format:check` pasan, también en un clon limpio; `tsc --showConfig` lee la configuración base; un archivo de prueba que la extiende falla con `noUncheckedIndexedAccess`, como debe; `CLAUDE.md` tiene 85 líneas; la búsqueda de rutas personales, correos y wikilinks no encuentra nada, con control positivo. Sin comprobar: ninguna puerta automática existe aún (T2, T7 y T8). ADR-0004 y ADR-0005 quedan en _propuesta_ hasta que el PO los apruebe.
+- 2026-11-04 · **Decisiones de T1:** TypeScript fijado en 5.9.3 y no en 7.0.2, porque typescript-eslint admite `<6.1.0` y openapi-typescript `^5.x`. Sin `.npmrc`: pnpm 11 solo lee de él autenticación, registro, TLS y proxy; las versiones exactas se fijan con `savePrefix` en `pnpm-workspace.yaml`. El pre-push compara con `origin/develop`, no con `origin/main` como decía la revisión, anterior a TFM-13.
 
 ## Siguiente paso
 
-T1 en la rama `chore/m0-foundations`, con un redactor delegado.
+T2, dominio aislado y puertas, con un redactor delegado. Antes, el PO revisa ADR-0004 y ADR-0005. Abierto para T7: `origin/develop` no existe hasta crear el remoto (D-GH), y el pre-push lo necesita.
