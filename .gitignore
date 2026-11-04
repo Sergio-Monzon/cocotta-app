@@ -23,6 +23,7 @@ storybook-static/
 .claude/settings.local.json
 CLAUDE.local.md
 .codegraph/
+.idea/
 *.log
 
 # OS files
