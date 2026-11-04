@@ -138,7 +138,7 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 
 - El PO tiene que respetar la regla de no fusionar en rojo sin ayuda técnica.
 - Fusionar `develop` en `main` deja un historial con commits de fusión, menos lineal pero fiel a lo ocurrido.
-- `origin/develop` no existe hasta crear el remoto. T7 tiene que resolver el pre-push mientras tanto.
+- Solo está activa la fusión con commit: GitHub no ofrece _squash_ ni _rebase_ en este repositorio (comprobado al crearlo, 4/11/2026).
 
 ## Supuestos sin verificar
 
@@ -150,7 +150,6 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
-- Que se pueda dejar activa solo la fusión con commit en un repositorio privado de GitHub Free, para que el _squash_ tampoco se pueda elegir por error. Se comprueba al crear el repositorio.
 
 ## Fuentes
 
