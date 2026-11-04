@@ -1,0 +1,43 @@
+---
+paths:
+  - 'apps/api/**'
+---
+
+# Reglas de la API
+
+## Capas (ADR-0004)
+
+- Módulos por capacidad de negocio: `apps/api/src/<módulo>/application/{use-cases,ports}` y `apps/api/src/<módulo>/adapters/{http,persistence,...}`. En `apps/api/src/shared/` solo lo que es de verdad transversal.
+- `application` no importa `@nestjs/*` ni Kysely. El módulo de NestJS conecta adaptadores y puertos con `useFactory`.
+- Los casos de uso no son dominio: las reglas puras van a `packages/domain`, y los casos de uso cuentan para el 80 %.
+- Los esquemas Zod van a `packages/contracts`.
+
+## Autorización
+
+- **Desde M2:** un guard global deniega por defecto, y lo público se marca con `@Public()`.
+- **Desde M2:** una prueba recorre el OpenAPI y falla si un endpoint no está en la matriz de autorización.
+- En cada caso de uso se comprueba quién es el dueño y qué es público. No se usan políticas por fila en la base de datos.
+- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno.
+
+## Migraciones y semillas
+
+- Migraciones en SQL plano, en `apps/api/migrations`. También la lista curada de ingredientes.
+- Datos de demo solo en `apps/api/seeds/demo`, y nunca en una migración: las migraciones pasan al producto. Los cargan Compose y la restauración nocturna.
+
+## El «hoy» de las marcas
+
+- «Hoy» lo define la **zona horaria de la cuenta**, nunca la del servidor ni UTC. La cuenta la guarda desde M2.
+- Una sola marca por receta y día, hasta la medianoche local de la cuenta. Es regla de servidor: la API rechaza la segunda (PO-22.1).
+- Quitar una marca se rechaza pasados los 30 minutos que siguen a esa medianoche.
+- El instante sale del puerto `Clock`, para poder probar el cambio de día.
+
+## Fotos
+
+- Toda foto se recodifica con `sharp` antes de guardarse, para quitar el EXIF, que puede incluir la ubicación.
+- No uses `keepMetadata()`, `keepExif()` ni `withMetadata()`, porque conservan metadatos.
+- `sharp` también elimina por defecto la orientación del EXIF: aplícala antes de escribir o la foto saldrá girada.
+- Se guardan detrás de `ObjectStorage` y se sirven con URL firmadas.
+
+## Antipatrones vistos
+
+Se añade un antipatrón cuando el mismo error aparece dos veces en código real.

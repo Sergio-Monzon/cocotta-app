@@ -1,0 +1,28 @@
+# Registros de decisiones de arquitectura (ADR)
+
+Un **ADR** guarda una decisión técnica con su contexto, las alternativas que se valoraron y sus consecuencias, para que dentro de unos meses se entienda por qué el código es como es. Esta carpeta es la fuente de verdad de las decisiones técnicas.
+
+## Índice
+
+| ADR | Decisión | Estado | Fecha | Registro |
+| --- | --- | --- | --- | --- |
+| [ADR-0001](0001-backend-propio-nestjs-postgresql.md) | Backend propio (NestJS/Fastify + PostgreSQL, hexagonal) en lugar de Supabase | aceptada | 2026-11-01 | PL-10 |
+| [ADR-0002](0002-frontend-react-vite-pwa.md) | Frontend React + Vite como PWA, solo web para el TFM | aceptada | 2026-11-01 | TFM-2 |
+| [ADR-0003](0003-login-google-identity-platform.md) | Login con Google Identity Platform detrás de un puerto | aceptada | 2026-11-01 | TFM-3 |
+| [ADR-0004](0004-capas-y-datos.md) | Capas del código y ubicación de los datos | propuesta | 2026-11-04 | TFM-10 |
+| [ADR-0005](0005-puertas-de-calidad.md) | Puertas de calidad, revisión y ramas | propuesta | 2026-11-04 | TFM-10, TFM-11, TFM-13 |
+
+## Referencias
+
+Los ADR citan identificadores como `TFM-3`, `PL-10`, `PRD-2` o `P-02`, y documentos como el Plan del TFM. Pertenecen a la documentación privada del proyecto, que no está en este repositorio. Cada ADR se entiende sin ella.
+
+G1 y G2 son las dos partes de la guía de marca: G1 define los tokens de diseño, y G2 las láminas de producto y el catálogo de textos.
+
+## Cómo se escribe uno
+
+1. Crea `docs/adr/000n-titulo-corto.md`, con el siguiente número libre.
+2. Rellena contexto, decisión, alternativas y consecuencias. El estado empieza en _propuesta_ y pasa a _aceptada_ cuando el PO lo aprueba.
+3. Un ADR aceptado no se reescribe: si la decisión cambia, se escribe uno nuevo y el antiguo pasa a _sustituida por ADR-000m_.
+4. Añade la fila al índice.
+
+**Estados:** propuesta · aceptada · sustituida por ADR-000m · obsoleta.
