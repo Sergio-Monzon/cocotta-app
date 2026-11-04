@@ -10,7 +10,10 @@
   },
   "scripts": {
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test:domain": "pnpm --filter @cocotta/domain run test",
+    "check:no-coverage-ignore": "node tools/check-no-coverage-ignore.mjs"
   },
   "devDependencies": {
     "prettier": "3.9.10",
