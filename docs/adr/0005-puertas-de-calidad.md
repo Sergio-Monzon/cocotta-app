@@ -98,9 +98,9 @@ Comprobado con `@cocotta/contracts` y, de forma temporal, con `@cocotta/domain` 
 
 ## El compilador de las pruebas de la API
 
-Las pruebas de la API se compilan con `unplugin-swc`, como indica la receta de NestJS. NestJS descubre las dependencias con los metadatos de tipos que emite el compilador (`emitDecoratorMetadata`). En producción compila `tsc`.
+NestJS descubre las dependencias con los metadatos de tipos que emite el compilador (`emitDecoratorMetadata`), así que las pruebas de la API necesitan un compilador que los emita. Las compila el transformador propio de Vite 8 (Oxc), que Vitest 5 usa por defecto y que lee esa opción de `tsconfig.json`. En producción compila `tsc`.
 
-**Comprobado en T3:** quitar `unplugin-swc` no hace fallar las pruebas. Aquí Vitest 5 corre sobre Vite 8, cuyo transformador propio (Oxc) emite los mismos metadatos: fueron idénticos en todas las formas de tipos comparadas. Lo que sí hace fallar las pruebas es apagar `emitDecoratorMetadata`, con cualquiera de los dos compiladores. Por tanto, estas pruebas demuestran la inyección de dependencias, pero no demuestran que SWC sea necesario. `unplugin-swc` sigue porque lo fija el Plan del TFM, y quitarlo es una decisión aparte.
+**Decidido en T3:** no se usa `unplugin-swc`, aunque lo indica la receta de NestJS y el plan lo fijaba. Sin él, las pruebas siguen en verde y Oxc emite los mismos metadatos que SWC en todas las formas de tipos comparadas. Apagar `emitDecoratorMetadata` hace fallar 2 pruebas, así que estas pruebas sí ejercitan la inyección de dependencias. Se ahorran dos dependencias de desarrollo y un script de instalación nativo. Si Oxc dejara de emitir esos metadatos, las pruebas fallarían, y volver a añadir el plugin es un cambio pequeño.
 
 ## El contrato OpenAPI
 
@@ -205,7 +205,7 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 - Todos los tiempos y costes son estimaciones.
-- Posibles ramas falsas de cobertura por los decoradores compilados con SWC. La receta de NestJS usa `unplugin-swc` para compilar las pruebas con Vitest.
+- Posibles ramas falsas de cobertura por los decoradores compilados con Oxc.
 - Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
