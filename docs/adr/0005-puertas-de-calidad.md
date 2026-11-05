@@ -47,6 +47,17 @@ Si el dominio se midiera dentro del conjunto, las pruebas de integración que lo
 
 Por eso el dominio lleva su propia configuración, con `thresholds: { 100: true }`. `coverage.include` debe estar definido, porque por defecto solo cuentan los archivos importados durante las pruebas y los que nadie prueba quedarían fuera.
 
+### Cómo conviven las dos ejecuciones
+
+Decidido en T3 y comprobado ejecutándolo.
+
+| Comando | Qué configuración manda | Cobertura |
+| --- | --- | --- |
+| `pnpm test:domain` | `packages/domain/vitest.config.ts` | La mide y exige el 100 % |
+| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'apps/api']` | No la mide. T8 añadirá aquí el umbral global |
+
+El archivo del dominio hace los dos papeles: manda cuando el dominio se ejecuta solo, y es un proyecto más cuando se ejecuta desde la raíz. Vitest no admite `coverage` en un proyecto, así que nada en la raíz puede aflojar el 100 %. Comprobado con un archivo sin pruebas: `pnpm test:domain` falla y `pnpm test` sigue en verde.
+
 ### La trampa de la cobertura
 
 La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por un umbral tiende a repetir la implementación en las pruebas, a añadir comentarios de ignorar o a excluir archivos. Por eso:
@@ -56,6 +67,50 @@ La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por 
 - hay mutación con Stryker en alérgenos: manual, al cerrar M3, sin bloquear la CI (TFM-12);
 - los comentarios de ignorar están prohibidos en el dominio, y la CI los busca;
 - no se escriben pruebas de relleno para llegar al 80.
+
+## Cómo se consumen los paquetes del espacio de trabajo
+
+Decidido en T3. Cada paquete expone el código fuente con una condición propia y la compilación con las condiciones estándar:
+
+```json
+"exports": {
+  ".": {
+    "@cocotta/source": "./src/index.ts",
+    "types": "./dist/index.d.ts",
+    "default": "./dist/index.js"
+  }
+}
+```
+
+| Quién lee el paquete | Qué lee | Cómo |
+| --- | --- | --- |
+| `tsc` de `pnpm typecheck` y ESLint | Código fuente | `customConditions` en `apps/api/tsconfig.json` |
+| Vitest | Código fuente | `ssr.resolve.conditions` en `apps/api/vitest.config.ts` |
+| `tsc` de producción | `dist/*.d.ts` | `customConditions: []` en `apps/api/tsconfig.build.json` |
+| `node` en producción | `dist/*.js` | No conoce la condición propia y usa `default` |
+
+- **Comprobar tipos y probar no exigen compilar antes,** y nunca leen una compilación antigua. Comprobado borrando todos los `dist`.
+- **La cobertura global de T8 medirá `src`,** no código compilado.
+- **`node` no puede ejecutar el código fuente.** Con `exports` apuntando a `src`, el arranque falla con `ERR_MODULE_NOT_FOUND`, porque los imports relativos terminan en `.js`.
+- **El coste:** hay que compilar los paquetes antes de la API. `pnpm build:api` lo hace en orden. Cada consumidor nuevo, como la web en T5, debe declarar la condición.
+
+Comprobado con `@cocotta/contracts` y, de forma temporal, con `@cocotta/domain` importado desde la API: en `tsc`, en Vitest y en la compilación de producción arrancada con `node`.
+
+## El compilador de las pruebas de la API
+
+NestJS descubre las dependencias con los metadatos de tipos que emite el compilador (`emitDecoratorMetadata`), así que las pruebas de la API necesitan un compilador que los emita. Las compila el transformador propio de Vite 8 (Oxc), que Vitest 5 usa por defecto y que lee esa opción de `tsconfig.json`. En producción compila `tsc`.
+
+**Decidido en T3:** no se usa `unplugin-swc`, aunque lo indica la receta de NestJS y el plan lo fijaba. Sin él, las pruebas siguen en verde y Oxc emite los mismos metadatos que SWC en todas las formas de tipos comparadas. Apagar `emitDecoratorMetadata` hace fallar 2 pruebas, así que estas pruebas sí ejercitan la inyección de dependencias. Se ahorran dos dependencias de desarrollo y un script de instalación nativo. Si Oxc dejara de emitir esos metadatos, las pruebas fallarían, y volver a añadir el plugin es un cambio pequeño.
+
+## El contrato OpenAPI
+
+Decidido en T3. El documento se genera desde el código con `@nestjs/swagger`, así que sus rutas son las rutas reales, y sus esquemas salen de `packages/contracts` con `@ApiOkResponse({ standardSchema })`. NestJS 12 entiende Standard Schema y Zod 4 lo implementa, así que no hace falta ningún puente entre ellos.
+
+- **Se guarda en `apps/api/openapi.json`,** y de ese archivo sale el cliente de la web en T5. Un cambio en la API se ve en el diff del PR.
+- **Sin servidor ni secretos.** El modo `preview` de NestJS lee las rutas sin ejecutar ningún proveedor. Una prueba lo comprueba con un proveedor que simula conectarse a la base de datos.
+- **`pnpm openapi:check` falla si el archivo no coincide con el código.** Compila antes la API, porque solo la compilación se puede ejecutar con `node`.
+- **`@nestjs/swagger` va a producción,** porque los decoradores se ejecutan al cargar cada controlador. Por eso la imagen incluirá también `swagger-ui-dist`, aunque no se expone Swagger UI ni ninguna ruta de documentación.
+- **El script de instalación de `@scarf/scarf` queda denegado** en `allowBuilds`: es analítica de instalación que llega con `swagger-ui-dist`.
 
 ## Del código escrito al despliegue
 
@@ -133,6 +188,11 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 | Integración en el pre-push | Tiempo y Docker en cada push |
 | Stryker en la CI | El PO lo decidió manual y acotado a los alérgenos (TFM-12) |
 | Trabajar solo con `main` | El PO eligió Git Flow reducido: `develop` integra y `main` es lo que se despliega (TFM-13) |
+| `exports` solo a `dist` | Obliga a compilar antes de cada comprobación de tipos o prueba, y una compilación antigua daría resultados falsos |
+| `exports` solo a `src` | `node` no arranca: `ERR_MODULE_NOT_FOUND` |
+| `nestjs-zod` para el OpenAPI | La versión 5.5.0 solo declara compatibilidad con NestJS 10 y 11, y ya no hace falta |
+| `zod-openapi` con las rutas escritas a mano | El documento y las rutas reales podrían separarse sin que nadie lo notara |
+| Empaquetar la API con un _bundler_ | Otra herramienta que aprender y explicar, para resolver lo que ya resuelven las condiciones de `exports` |
 
 ## Consecuencias
 
@@ -145,16 +205,16 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 - Todos los tiempos y costes son estimaciones.
-- Cómo se combina la configuración propia del dominio con `projects` en la raíz, y si la API importa el dominio desde el código fuente o desde la compilación. Afecta a la cobertura global.
-- Posibles ramas falsas de cobertura por los decoradores compilados con SWC. La receta de NestJS usa `unplugin-swc` para compilar las pruebas con Vitest.
+- Posibles ramas falsas de cobertura por los decoradores compilados con Oxc.
 - Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
 
 ## Fuentes
 
-- Vitest: [coverage](https://vitest.dev/config/coverage), [projects](https://vitest.dev/guide/projects), [changed](https://vitest.dev/config/changed)
+- Vitest: [coverage](https://vitest.dev/config/coverage), [projects](https://vitest.dev/guide/projects), [changed](https://vitest.dev/config/changed), [condiciones propias](https://vitest.dev/guide/common-errors)
+- TypeScript: [`customConditions`](https://www.typescriptlang.org/tsconfig/#customConditions)
 - Husky: [how-to](https://typicode.github.io/husky/how-to.html)
 - gitleaks: [`cmd/git.go`](https://github.com/gitleaks/gitleaks/blob/master/cmd/git.go), [gitleaks-action](https://github.com/gitleaks/gitleaks-action)
-- NestJS: [SWC](https://docs.nestjs.com/recipes/swc)
+- NestJS: [SWC](https://docs.nestjs.com/recipes/swc), [OpenAPI y Standard Schema](https://docs.nestjs.com/openapi/introduction)
 - GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github)

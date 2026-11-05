@@ -4,6 +4,7 @@
   "private": true,
   "description": "Recipe community web app.",
   "license": "MIT",
+  "type": "module",
   "packageManager": "pnpm@11.21.0",
   "engines": {
     "node": ">=24"
@@ -14,7 +15,12 @@
     "lint": "eslint . --max-warnings=0",
     "lint:control": "node tools/lint-control.mjs",
     "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "vitest run",
     "test:domain": "pnpm --filter @cocotta/domain run test",
+    "test:api": "pnpm --filter @cocotta/api run test",
+    "build:api": "pnpm --filter @cocotta/api... run build",
+    "openapi:generate": "pnpm build:api && pnpm --filter @cocotta/api run openapi:generate",
+    "openapi:check": "pnpm build:api && pnpm --filter @cocotta/api run openapi:check",
     "check:no-coverage-ignore": "node tools/check-no-coverage-ignore.mjs"
   },
   "devDependencies": {
@@ -22,6 +28,7 @@
     "eslint": "10.14.0",
     "prettier": "3.9.10",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.72.1"
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.1.0"
   }
 }

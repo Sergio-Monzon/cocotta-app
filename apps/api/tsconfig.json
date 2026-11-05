@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    // NestJS reads constructor types at run time. Only this package needs these two options.
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    // Workspace packages resolve to their source here, so no build is needed first (ADR-0005).
+    "customConditions": ["@cocotta/source"],
+    "noEmit": true
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

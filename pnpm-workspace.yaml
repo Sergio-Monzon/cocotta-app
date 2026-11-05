@@ -4,3 +4,8 @@ packages:
 
 # Save exact versions, so that an upgrade is always a deliberate change.
 savePrefix: ''
+
+# pnpm runs no dependency's install script unless it is listed here.
+allowBuilds:
+  # Install-time analytics, pulled in by swagger-ui-dist through @nestjs/swagger. Never needed.
+  '@scarf/scarf': false

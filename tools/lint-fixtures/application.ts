@@ -1,11 +1,23 @@
-// Linted by `lint:control` as if it were a use case. No code exists there until T3.
+// Linted by `lint:control` as if it were a use case.
 import { Injectable } from '@nestjs/common'; // lint-control: @typescript-eslint/no-restricted-imports
 import { Kysely } from 'kysely'; // lint-control: @typescript-eslint/no-restricted-imports
 import { sql } from 'kysely/helpers/postgres'; // lint-control: @typescript-eslint/no-restricted-imports
 import { KyselyRepository } from '../../adapters/persistence/repository.js'; // lint-control: @typescript-eslint/no-restricted-imports
 import { adapters } from '../../adapters'; // lint-control: @typescript-eslint/no-restricted-imports
+import { healthResponseSchema } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
+import type { HealthResponse } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
+import { schema } from '../../../../../../packages/contracts/src/index.js'; // lint-control: @typescript-eslint/no-restricted-imports
 import { parseAliasFormat } from '@cocotta/domain';
 import type { RecipeRepository } from '../ports/recipe-repository.js';
 
-export const imported = [Injectable, Kysely, sql, KyselyRepository, adapters, parseAliasFormat];
-export type Imported = RecipeRepository;
+export const imported = [
+  Injectable,
+  Kysely,
+  sql,
+  KyselyRepository,
+  adapters,
+  healthResponseSchema,
+  schema,
+  parseAliasFormat,
+];
+export type Imported = RecipeRepository | HealthResponse;
