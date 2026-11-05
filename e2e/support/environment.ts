@@ -18,15 +18,39 @@ async function compose(...args: string[]): Promise<void> {
   });
 }
 
+/** Starts a service again. A passing Docker error should not leave it stopped for the whole run. */
+async function restart(service: string, attempts = 3): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await compose('up', '--detach', '--no-deps', '--wait', service);
+      return;
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+    }
+  }
+}
+
 /**
  * Stops one Compose service while `body` runs, and starts it again afterwards, also when `body`
- * fails, so that no other test finds it stopped. `--wait` returns once the service is healthy.
+ * fails, so that no other test finds it stopped. `--wait` returns once the service is healthy. If
+ * the restart fails too, both errors are reported, so it never hides why the test failed.
  */
 export async function whileServiceIsStopped(service: string, body: () => Promise<void>) {
   await compose('stop', service);
+  let failure: { error: unknown } | undefined;
   try {
     await body();
-  } finally {
-    await compose('up', '--detach', '--no-deps', '--wait', service);
+  } catch (error) {
+    failure = { error };
   }
+  try {
+    await restart(service);
+  } catch (restartError) {
+    throw new AggregateError(
+      failure ? [failure.error, restartError] : [restartError],
+      `Could not start "${service}" again, so the rest of the run will find it stopped.`,
+      { cause: restartError },
+    );
+  }
+  if (failure) throw failure.error;
 }
