@@ -34,7 +34,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 ## Red y caché
 
-- El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002).
+- El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002). `e2e/tests/service-worker.spec.ts` falla si lo hace.
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 
 ## Antipatrones vistos

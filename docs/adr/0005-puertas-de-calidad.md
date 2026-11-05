@@ -141,12 +141,15 @@ Decidido en T3. El documento se genera desde el código con `@nestjs/swagger`, a
 
 Decidido en T6 y comprobado ejecutándolo.
 
-- **Qué prueban:** la web en un navegador real, el Chromium de Playwright, contra el Compose completo y tal como la ve una persona. La página enseña la respuesta real de la API, y axe no encuentra fallos en ninguno de los cuatro temas ni en ningún estado de la página.
+- **Qué prueban:** la web en un navegador real, el Chromium de Playwright, contra el Compose completo y tal como la ve una persona. La página enseña la respuesta real de la API, y axe no encuentra fallos en ninguno de los cuatro temas ni en ningún estado de la página. El _service worker_ no guarda ni responde nada de la API, la página abre sin red y avisa del fallo, y CORS deja leer la respuesta a la web y no a otro origen.
 - **Dónde viven:** en el paquete `e2e/`. `pnpm test` no las recoge, porque el `vitest.config.ts` de la raíz nombra sus proyectos uno a uno, y no suman a la cobertura.
 - **`pnpm test:e2e` arranca el entorno y lo deja en marcha.** Ejecuta `docker compose up -d --build --wait` y después Playwright. Con `--build` prueba siempre el código del directorio de trabajo, nunca una imagen antigua. No lo para al terminar, para no cortar ni borrar el entorno de quien lo esté usando. Se para con `docker compose down -v`.
 - **Sin entorno, falla.** Sin Docker, el `up` termina con error y Playwright no llega a ejecutarse. Si Playwright se lanza sin Compose, su preparación global lo dice y termina con 1. Ninguna prueba se omite.
 - **La API inaccesible es la API parada** (`docker compose stop api`), porque así la conexión se rechaza de verdad. Interceptar la petición en el navegador solo lo simularía.
 - **Una prueba cada vez** (`workers: 1`), porque la de la API parada detiene un servicio que las demás necesitan. Lo vuelve a arrancar al terminar, también si falla, y espera a que esté sano.
+- **Sin red es el modo sin conexión del navegador** (`context.setOffline`), que es como está una persona sin red. La prueba enseña antes una respuesta real, para que sea eso lo que no puede volver.
+- **El _service worker_ se comprueba en una carga en la que ya controla la página.** Antes de tomar el control no ve sus peticiones, así que en la primera carga la prueba pasaría aunque guardara la API. Se comprueban dos cosas: la Cache Storage no contiene nada de la API, y su respuesta no llega del worker (`fromServiceWorker()`).
+- **El otro origen es `127.0.0.1:8081`:** la misma máquina con otro puerto, que ya es otro origen. Un origen público que llamara a esta máquina chocaría además con las reglas de red local de Chromium, y la prueba dejaría de ser solo de CORS. Con `mode: 'no-cors'` la petición llega y vuelve opaca, lo que demuestra que la API responde y que el navegador solo impide leerla.
 - **Las pruebas de axe** activan `color-contrast-enhanced` en los dos temas a 7:1 y comprueban que la regla llegó a ejecutarse. Para tener quieto cada estado mientras axe lo mira, `page.route` retiene o rechaza la petición a la API. Lo que significa cada estado se prueba aparte y sin simular nada: la respuesta real y la API parada aquí, y la espera en `pnpm test:web`.
 - **El navegador** se descarga una vez por máquina con `pnpm test:e2e:install`, desde la distribución de Playwright.
 
