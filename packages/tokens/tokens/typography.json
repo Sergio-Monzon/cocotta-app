@@ -1,0 +1,366 @@
+{
+  "font": {
+    "family": {
+      "heading": {
+        "$type": "fontFamily",
+        "$value": ["Alacena Serif", "Iowan Old Style", "Georgia", "serif"]
+      },
+      "body": {
+        "$type": "fontFamily",
+        "$value": ["Figtree", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"]
+      }
+    },
+    "weight": {
+      "heading-display": {
+        "$type": "fontWeight",
+        "$value": 600
+      },
+      "heading": {
+        "$type": "fontWeight",
+        "$value": 600
+      },
+      "regular": {
+        "$type": "fontWeight",
+        "$value": 400
+      },
+      "medium": {
+        "$type": "fontWeight",
+        "$value": 500
+      },
+      "semibold": {
+        "$type": "fontWeight",
+        "$value": 600
+      },
+      "bold": {
+        "$type": "fontWeight",
+        "$value": 700
+      },
+      "extrabold": {
+        "$type": "fontWeight",
+        "$value": 800
+      }
+    }
+  },
+  "typography": {
+    "display": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.heading}",
+        "fontWeight": "{font.weight.heading-display}",
+        "fontSize": {
+          "value": 3,
+          "unit": "rem"
+        },
+        "lineHeight": 1.1,
+        "letterSpacing": {
+          "value": -0.03,
+          "unit": "rem"
+        }
+      }
+    },
+    "h1": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.heading}",
+        "fontWeight": "{font.weight.heading}",
+        "fontSize": {
+          "value": 2.25,
+          "unit": "rem"
+        },
+        "lineHeight": 1.15,
+        "letterSpacing": {
+          "value": -0.0225,
+          "unit": "rem"
+        }
+      }
+    },
+    "h2": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.heading}",
+        "fontWeight": "{font.weight.heading}",
+        "fontSize": {
+          "value": 1.75,
+          "unit": "rem"
+        },
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": -0.0088,
+          "unit": "rem"
+        }
+      }
+    },
+    "h3": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.heading}",
+        "fontWeight": "{font.weight.heading}",
+        "fontSize": {
+          "value": 1.375,
+          "unit": "rem"
+        },
+        "lineHeight": 1.3,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "body-lg": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.regular}",
+        "fontSize": {
+          "value": 1.125,
+          "unit": "rem"
+        },
+        "lineHeight": 1.55,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.regular}",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "lineHeight": 1.5,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "body-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.regular}",
+        "fontSize": {
+          "value": 0.875,
+          "unit": "rem"
+        },
+        "lineHeight": 1.45,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "caption": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.regular}",
+        "fontSize": {
+          "value": 0.8125,
+          "unit": "rem"
+        },
+        "lineHeight": 1.4,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "label": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 0.875,
+          "unit": "rem"
+        },
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0.0088,
+          "unit": "rem"
+        }
+      }
+    },
+    "quantity": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "lineHeight": 1.5,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "cook-step": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.medium}",
+        "fontSize": {
+          "value": 2,
+          "unit": "rem"
+        },
+        "lineHeight": 1.35,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "cook-quantity": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.bold}",
+        "fontSize": {
+          "value": 2.75,
+          "unit": "rem"
+        },
+        "lineHeight": 1.1,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "cook-timer": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.bold}",
+        "fontSize": {
+          "value": 4.5,
+          "unit": "rem"
+        },
+        "lineHeight": 1,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "card-title": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.heading}",
+        "fontWeight": "{font.weight.heading}",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "lineHeight": 1.22,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "photo-caption": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 0.8125,
+          "unit": "rem"
+        },
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "badge": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 0.8125,
+          "unit": "rem"
+        },
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "tab": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 0.8125,
+          "unit": "rem"
+        },
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "button": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "lineHeight": 1.25,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "button-cook": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 1.125,
+          "unit": "rem"
+        },
+        "lineHeight": 1.25,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    },
+    "quantity-lg": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.body}",
+        "fontWeight": "{font.weight.semibold}",
+        "fontSize": {
+          "value": 1.375,
+          "unit": "rem"
+        },
+        "lineHeight": 1.27,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "rem"
+        }
+      }
+    }
+  }
+}

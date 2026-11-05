@@ -1,0 +1,205 @@
+{
+  "card": {
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.card}"
+    },
+    "padding": {
+      "$type": "dimension",
+      "$value": "{space.inset-card}"
+    },
+    "title": {
+      "$type": "typography",
+      "$value": "{typography.card-title}"
+    },
+    "title-gap": {
+      "$type": "dimension",
+      "$value": "{space.stack-xs}"
+    },
+    "background": {
+      "$type": "color",
+      "$value": "{color.surface.raised}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{color.card.border}"
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": "{border-width.card}"
+    },
+    "elevation": {
+      "$type": "shadow",
+      "$value": "{elevation.card}"
+    }
+  },
+  "ai-chip": {
+    "min-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "padding-start": {
+      "$type": "dimension",
+      "$value": {
+        "value": 7,
+        "unit": "px"
+      }
+    },
+    "padding-end": {
+      "$type": "dimension",
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      }
+    },
+    "gap": {
+      "$type": "dimension",
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "icon-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.badge}"
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": "{border-width.ai-chip}"
+    },
+    "typography": {
+      "$type": "typography",
+      "$value": "{typography.badge}"
+    },
+    "background": {
+      "$type": "color",
+      "$value": "{color.ai.badge.bg}"
+    },
+    "foreground": {
+      "$type": "color",
+      "$value": "{color.ai.badge.fg}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{color.ai.badge.border}"
+    },
+    "print": {
+      "background": {
+        "$type": "color",
+        "$value": "{color.surface.raised}"
+      },
+      "foreground": {
+        "$type": "color",
+        "$value": "{color.ai.badge.bg}"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "{color.ai.badge.bg}"
+      },
+      "border-width": {
+        "$type": "dimension",
+        "$value": "{border-width.ai-chip}"
+      }
+    },
+    "eu-slot": {
+      "size": {
+        "$type": "dimension",
+        "$value": "{ai-chip.icon-size}"
+      }
+    },
+    "sizing": {},
+    "cook-header-gap": {
+      "$type": "dimension",
+      "$value": "{space.stack-sm}"
+    }
+  },
+  "button": {
+    "height": {
+      "$type": "dimension",
+      "$value": "{size.touch.min}"
+    },
+    "height-detail": {
+      "$type": "dimension",
+      "$value": "{size.touch.detail}"
+    },
+    "height-cook": {
+      "$type": "dimension",
+      "$value": "{size.touch.cook}"
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.control}"
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": "{border-width.control}"
+    },
+    "typography": {
+      "$type": "typography",
+      "$value": "{typography.button}"
+    },
+    "typography-cook": {
+      "$type": "typography",
+      "$value": "{typography.button-cook}"
+    },
+    "pressed-offset": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    }
+  },
+  "tabbar": {
+    "label": {
+      "$type": "typography",
+      "$value": "{typography.tab}"
+    },
+    "indicator-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    },
+    "indicator-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    }
+  },
+  "licences": {
+    "row-min-height": {
+      "$type": "dimension",
+      "$value": "{size.touch.min}"
+    },
+    "section-title": {
+      "$type": "typography",
+      "$value": "{typography.h3}"
+    },
+    "row-title": {
+      "$type": "typography",
+      "$value": "{typography.body}"
+    },
+    "row-meta": {
+      "$type": "typography",
+      "$value": "{typography.body-sm}"
+    },
+    "licence-text": {
+      "$type": "typography",
+      "$value": "{typography.body-sm}"
+    }
+  }
+}

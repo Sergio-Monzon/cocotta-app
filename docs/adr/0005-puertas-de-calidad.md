@@ -106,6 +106,14 @@ Decidido en T3. Cada paquete expone el código fuente con una condición propia 
 
 Comprobado con `@cocotta/contracts` y, de forma temporal, con `@cocotta/domain` importado desde la API: en `tsc`, en Vitest y en la compilación de producción arrancada con `node`.
 
+## Lo generado: qué se sube y qué se compila
+
+Decidido en T5. Depende de quién lee el resultado.
+
+| Salida | Decisión | Motivo |
+| --- | --- | --- |
+| `packages/tokens/dist` | Se compila y no se sube | Solo lo lee Vite, así que comprobar tipos y probar no necesitan compilar antes. La fuente que se revisa son los JSON de `tokens/`, y subir también la salida duplicaría cada cambio en 600 líneas. Una prueba comprueba que dos compilaciones dan los mismos bytes |
+
 ## El compilador de las pruebas de la API
 
 NestJS descubre las dependencias con los metadatos de tipos que emite el compilador (`emitDecoratorMetadata`), así que las pruebas de la API necesitan un compilador que los emita. Las compila el transformador propio de Vite 8 (Oxc), que Vitest 5 usa por defecto y que lee esa opción de `tsconfig.json`. En producción compila `tsc`.

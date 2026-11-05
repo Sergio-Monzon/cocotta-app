@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas de producto ni web.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas de producto ni web.
 
 ## Stack previsto
 
@@ -33,7 +33,7 @@ tools                Comprobaciones propias de las puertas de calidad
 compose.yaml         Entorno local con Docker Compose
 ```
 
-De todo esto, ya existen `apps/api`, `packages/domain`, `packages/contracts`, `docs/adr`, `docker`, `tools` y `compose.yaml`. Lo demás se crea durante M0.
+De todo esto, ya existen `apps/api`, `packages/domain`, `packages/contracts`, `packages/tokens`, `docs/adr`, `docker`, `tools` y `compose.yaml`. Lo demás se crea durante M0.
 
 ## Instalación
 
@@ -54,7 +54,9 @@ pnpm install
 | `pnpm test:domain` | Prueba el dominio y falla si la cobertura baja del 100 % |
 | `pnpm test:api` | Prueba la API sin Docker, con peticiones HTTP a través de Fastify |
 | `pnpm test:integration` | Prueba migraciones y semillas contra un Postgres real. Necesita Docker, y falla si no lo encuentra |
+| `pnpm test:tokens` | Compila los tokens de diseño en memoria y comprueba los cuatro temas |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
+| `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
 | `pnpm db:migrate` | Aplica las migraciones pendientes a la base de datos de `DATABASE_URL` |
