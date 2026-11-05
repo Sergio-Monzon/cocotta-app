@@ -58,6 +58,16 @@ Decidido en T3 y comprobado ejecutándolo.
 
 El archivo del dominio hace los dos papeles: manda cuando el dominio se ejecuta solo, y es un proyecto más cuando se ejecuta desde la raíz. Vitest no admite `coverage` en un proyecto, así que nada en la raíz puede aflojar el 100 %. Comprobado con un archivo sin pruebas: `pnpm test:domain` falla y `pnpm test` sigue en verde.
 
+### Las pruebas de integración
+
+Decidido en T4 y comprobado ejecutándolo.
+
+- **Ejecución propia:** `pnpm test:integration`, con `apps/api/vitest.integration.config.ts`. Viven en `apps/api/test/integration`, y `apps/api/vitest.config.ts` las excluye, así que `pnpm test`, `pnpm test:api` y el pre-push no necesitan Docker.
+- **Sin Docker, fallan.** Testcontainers lanza un error en `beforeAll` y el proceso termina con código 1. El resumen de Vitest cuenta esas pruebas como omitidas, pero marca sus archivos como fallidos: nada se salta en silencio. Comprobado con `DOCKER_HOST` inalcanzable y en un contenedor Linux sin Docker.
+- **Listas para la cobertura de T8.** Ese archivo es un proyecto más de Vitest, llamado `api-integration`. Una configuración de la raíz con `projects: ['packages/domain', 'apps/api', 'apps/api/vitest.integration.config.ts']` y `coverage` mide unitarias e integración en una sola ejecución (comprobado con una configuración temporal: 103 pruebas). No se añade al `vitest.config.ts` de la raíz, porque entonces `pnpm test` pediría Docker.
+- **Una sola versión de Postgres.** Solo se escribe en `compose.yaml`. Las pruebas leen de ahí la imagen y fallan si no encuentran exactamente una, y una de ellas compara el número con el `server_version` real. Un archivo aparte con la versión sería una pieza más para guardar una línea.
+- **`ssr.resolve.conditions` no nombra `import`.** Vitest pasa esa lista a Node como `--conditions`, así que un `require()` de CommonJS recibía la versión ES de los paquetes duales. `pg` no cargaba: `Class extends value [object Module]`.
+
 ### La trampa de la cobertura
 
 La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por un umbral tiende a repetir la implementación en las pruebas, a añadir comentarios de ignorar o a excluir archivos. Por eso:

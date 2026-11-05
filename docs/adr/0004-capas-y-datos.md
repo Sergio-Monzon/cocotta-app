@@ -80,6 +80,42 @@ check(): HealthResponse {
 - **Una sola regla, sin excepciones, que ESLint comprueba.** Permitir solo tipos también se puede comprobar, pero deja el caso de uso escrito con las formas de HTTP.
 - **El coste es pequeño.** TypeScript compara por forma: si el resultado y el contrato coinciden, basta con declarar el tipo, sin código de traducción. Si dejan de coincidir, no compila.
 
+## Migraciones y semillas
+
+Decidido en T4. La API todavía no usa la base de datos: este tramo deja listas las herramientas, no la conexión.
+
+- **`node-pg-migrate` es dependencia de producción de la API.** T10 tiene que migrar al desplegar, y así la misma imagen arranca la API o aplica las migraciones que lleva dentro, sin una segunda imagen que construir y publicar. Cuesta lo medido: 13 MB y 25 paquetes más sobre 102 MB de `node_modules`, que el servidor nunca importa. La alternativa, migrar desde la CI, obligaría a darle acceso a la base de datos de producción.
+- **Las extensiones se crean sin `IF NOT EXISTS`,** porque la migración de bajada las elimina y solo debe eliminar lo que creó la de subida. `pg_trgm` y `unaccent` son de confianza (_trusted_), así que el dueño de la base de datos puede crearlas sin ser superusuario.
+- **Las semillas se aplican enteras en cada `up`, y por eso cada archivo se puede repetir** (`ON CONFLICT DO NOTHING`). Lo garantiza una convención, no el ejecutor, y lo comprueba una prueba de integración que aplica `seeds/demo` dos veces y falla si cambia el número de filas. Una tabla que recordara lo aplicado evitaría la convención, pero habría que explicarla y decidir qué pasa cuando cambia un archivo.
+- **Toda la carpeta va en una transacción.** Si un archivo falla, no queda nada aplicado y el proceso termina con error. Un `COMMIT` dentro de un archivo rompería esa garantía, y nada lo impide: es una regla de revisión.
+
+## Entorno local
+
+Decidido en T4. `docker compose up -d --build --wait` funciona en un clon recién hecho, sin `.env`.
+
+| Pieza | Decisión | Motivo |
+| --- | --- | --- |
+| Migración en Compose | `migrate` usa la imagen de la API y solo cambia el comando (`npm run migrate`) | T10 puede hacer lo mismo, y los argumentos se escriben una sola vez, en `apps/api/package.json` |
+| Semillas en Compose | `seed` usa una etapa propia del `Dockerfile`, que añade `seeds/demo` sobre los mismos archivos | La etapa por defecto, la que llegará a producción, no contiene datos de demo |
+| Orden de arranque | `postgres` sano → `migrate` terminado → `seed` terminado → `api` | Si un paso falla, la API no arranca y `up --wait` termina con error |
+| Datos de Postgres 18 | Volumen en `/var/lib/postgresql`, no en `.../data` | Desde la 18, `PGDATA` incluye la versión (`18/docker`), para poder actualizar con `pg_upgrade --link` |
+| Parada | `init: true` en `api` | Node como proceso 1 ignora SIGTERM si no instala un manejador. Medido con `docker compose stop api`: con `init`, 0,8 s y código 143; sin él, 3,9 s y código 137, porque Docker lo mata. El emulador instala su propio manejador y no lo necesita (0,9 s y código 0). El apagado ordenado de la API es de T10 |
+| Imagen de la API | Varias etapas, usuario `node`, y `pnpm deploy` con `injectWorkspacePackages` solo en ese comando | Con `--legacy`, como anotó T3, `@cocotta/contracts` queda como enlace a `/repo/packages/contracts`, que no existe en la imagen final, y la API no arranca. Activarlo para todo el repositorio también cambiaría cómo se enlazan los paquetes en desarrollo |
+| Emulador | Imagen propia sobre `node`, con `firebase-tools` fijado y el proyecto `demo-cocotta` | No hay imagen oficial. Un proyecto `demo-` no tiene recursos reales. El emulador de Auth no necesita Java |
+
+### MinIO ya no publica imágenes
+
+Comprobado el 4/11/2026: `minio/minio` no existe en Docker Hub (`pull access denied`), `quay.io/minio/minio` responde 401 sin cuenta, `bitnami/minio` no tiene etiquetas, y el [repositorio oficial](https://github.com/minio/minio) está archivado desde el 25/4/2026 y dice que la edición comunitaria solo se distribuye como código fuente.
+
+| Opción | Por qué sí o por qué no |
+| --- | --- |
+| **`pgsty/minio`, fijado por digest** | **Elegida.** Fork comunitario, AGPL como el original: es el mismo programa, con las mismas variables y la misma API de S3. Son 54 MB comprimidos, y el digest impide que cambie sin querer |
+| Compilar el código archivado | Funciona (comprobado: 78 s con `golang:1.24.13-trixie`) y no depende de terceros, así que es la salida si el fork desaparece. Pero nadie lo corrige, añade otro `Dockerfile` y esa espera se repite en cada clon y en cada CI sin caché |
+| AIStor Free, de MinIO | Exige una licencia, así que un clon nuevo ya no arrancaría sin pasos extra |
+| Otro almacenamiento S3 | Contradiría ADR-0001, que dice MinIO en local. Aun así, cambiarlo sería poco trabajo: está detrás del puerto `ObjectStorage` |
+
+**El riesgo:** es de terceros, y el proyecto ya publica sus versiones nuevas con otro nombre, `pgsty/silo`, así que esta imagen no cambia desde el 4/8/2026. Se acepta porque solo se ejecuta en local, en `127.0.0.1`, con contraseñas de usar y tirar, y nunca llega a producción, donde se usa R2.
+
 ## Web
 
 - **Por funcionalidad:** cada funcionalidad agrupa sus pantallas, contenedores y lógica.
@@ -93,9 +129,10 @@ check(): HealthResponse {
 | `packages/domain` no importa nada de fuera | ESLint, con control negativo | T2 |
 | Prohibidos `Date.now()`, `new Date()` sin argumentos y `Math.random()` en el dominio | ESLint, con control negativo | T2 |
 | El dominio no tiene dependencias de ejecución ni tipos de DOM o Node | `package.json` y `tsconfig.json` del paquete, no ESLint | T2 |
-| `application` no importa `@nestjs/*`, Kysely, sus adaptadores ni `packages/contracts` | ESLint, con control negativo. La regla se escribe en T2 y empieza a aplicarse sobre código real en T3 | T2-T3 |
+| `application` no importa `@nestjs/*`, Kysely, `pg`, `shared/database`, sus adaptadores ni `packages/contracts` | ESLint, con control negativo. La regla se escribe en T2, empieza a aplicarse sobre código real en T3, y T4 añade `pg` y `shared/database`, que llegan con ese tramo | T2-T4 |
 | Un átomo no pide datos | ESLint | M1 |
-| Las migraciones funcionan desde cero | CI, no ESLint | T8 |
+| Las migraciones funcionan desde cero | Prueba de integración, y la CI desde T8 | T4 |
+| Las semillas se pueden repetir | Prueba de integración, y la CI desde T8 | T4 |
 | Esquemas en `packages/contracts`, semillas fuera de las migraciones, organización de la web | Nadie: convención, revisión del PO y reglas de `.claude/rules/` | — |
 
 **Límite conocido:** `@typescript-eslint/no-restricted-imports` solo cubre importaciones estáticas, no `import()` dinámico (documentación de ESLint, y comprobado en T3). Una violación por esa vía la tendría que ver la revisión. Si se cuela alguna, se reabre el uso de `eslint-plugin-boundaries`.

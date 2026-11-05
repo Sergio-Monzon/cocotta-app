@@ -1,0 +1,1 @@
+Not SQL. If the runner sent this file to Postgres, the fixture would fail.

@@ -1,0 +1,117 @@
+# Local development only. Nothing here runs in production, and every password is a throwaway.
+# Works with no `.env`: the defaults are below, and `.env.example` documents how to change them.
+name: cocotta
+
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+
+x-database-url: &database-url postgres://${POSTGRES_USER:-cocotta}:${POSTGRES_PASSWORD:-cocotta-dev-only}@postgres:5432/${POSTGRES_DB:-cocotta}
+
+services:
+  postgres:
+    # The integration tests read this line: it is the only place that names the version (ADR-0005).
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cocotta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cocotta-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-cocotta}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      # From version 18, the image keeps its data in a subfolder named after the major version
+      # (`18/docker`), so the volume goes on the parent folder, not on `.../data` as before.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP on purpose. While the image initialises the database, a temporary server answers
+      # only on the Unix socket, and a check through that socket would pass too early.
+      test:
+        - CMD-SHELL
+        - pg_isready --host=127.0.0.1 --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  minio:
+    # MinIO no longer publishes images, so this is a community fork, pinned by digest (ADR-0004).
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    command: ['server', '/data']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cocotta-dev-only}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-cocotta-dev-only}
+    ports:
+      - '127.0.0.1:${MINIO_PORT:-9000}:9000'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '--fail', '--silent', 'http://127.0.0.1:9000/minio/health/live']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  firebase-auth:
+    build: docker/firebase-auth
+    ports:
+      - '127.0.0.1:${FIREBASE_AUTH_PORT:-9099}:9099'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --eval
+        - "fetch('http://127.0.0.1:9099/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-shot step: applies the pending migrations and exits. Same image as the API.
+  migrate:
+    build:
+      <<: *api-build
+      target: api
+    command: ['npm', 'run', '--silent', 'migrate']
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-shot step: applies the demo seeds and exits. The only image that contains them.
+  seed:
+    build:
+      <<: *api-build
+      target: seed
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      <<: *api-build
+      target: api
+    # Node as PID 1 ignores SIGTERM unless it installs a handler, and that is T10's work. With this
+    # small init process the API stops on the signal. Without it, Docker ends up killing it.
+    init: true
+    environment:
+      PORT: '3000'
+    ports:
+      - '127.0.0.1:${API_PORT:-3000}:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --eval
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  minio-data:

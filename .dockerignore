@@ -1,0 +1,21 @@
+# Built inside the image, and a local copy would be for the wrong platform or out of date.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/coverage
+
+# Secrets stay out of the build context, including examples, which no image needs.
+**/.env*
+
+# Local tools and everything an image does not run.
+.git
+.github
+.claude
+.codegraph
+.idea
+.vscode
+docs
+odd
+tools
+**/*.log
+**/*.md

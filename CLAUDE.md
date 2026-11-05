@@ -15,6 +15,8 @@ Aplicación web de recetas en comunidad. Es el TFM de un máster de IA y lo hace
 | `apps/web`           | React + Vite, PWA                                  | M0, T5 |
 | `packages/tokens`    | Tokens de diseño                                   | M0, T5 |
 | `tools/`             | Comprobaciones de las puertas de calidad           | Existe |
+| `compose.yaml`       | Entorno local con Docker Compose                   | Existe |
+| `docker/`            | Imágenes propias del entorno local                 | Existe |
 
 Las capas están en [ADR-0004](docs/adr/0004-capas-y-datos.md).
 
@@ -30,11 +32,19 @@ pnpm typecheck
 pnpm test
 pnpm test:domain
 pnpm test:api
+pnpm test:integration
 pnpm build:api
 pnpm openapi:generate
 pnpm openapi:check
+pnpm db:migrate
+pnpm db:migrate:down
+pnpm db:seed
 pnpm check:no-coverage-ignore
+docker compose up -d --build --wait
+docker compose down -v
 ```
+
+`pnpm test:integration` necesita Docker, y falla si no lo encuentra. `pnpm test` no lo necesita. Los tres `db:*` leen `DATABASE_URL` del entorno. `docker compose down -v` borra los datos locales, y solo los de este proyecto.
 
 No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 

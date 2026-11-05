@@ -2,6 +2,8 @@
 import { Injectable } from '@nestjs/common'; // lint-control: @typescript-eslint/no-restricted-imports
 import { Kysely } from 'kysely'; // lint-control: @typescript-eslint/no-restricted-imports
 import { sql } from 'kysely/helpers/postgres'; // lint-control: @typescript-eslint/no-restricted-imports
+import { Pool } from 'pg'; // lint-control: @typescript-eslint/no-restricted-imports
+import { createDatabase } from '../../../shared/database/database.js'; // lint-control: @typescript-eslint/no-restricted-imports
 import { KyselyRepository } from '../../adapters/persistence/repository.js'; // lint-control: @typescript-eslint/no-restricted-imports
 import { adapters } from '../../adapters'; // lint-control: @typescript-eslint/no-restricted-imports
 import { healthResponseSchema } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
@@ -14,6 +16,8 @@ export const imported = [
   Injectable,
   Kysely,
   sql,
+  Pool,
+  createDatabase,
   KyselyRepository,
   adapters,
   healthResponseSchema,

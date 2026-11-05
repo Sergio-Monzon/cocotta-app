@@ -1,0 +1,1 @@
+A folder with no .sql files. The runner has nothing to do here.
