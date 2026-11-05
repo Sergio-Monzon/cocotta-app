@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    // No Node here: `process` or `node:fs` in code that runs in the browser must not compile.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    // Workspace packages resolve to their source here, so no build is needed first (ADR-0005).
+    "customConditions": ["@cocotta/source"],
+    "noEmit": true
+  },
+  "include": ["src"]
+}

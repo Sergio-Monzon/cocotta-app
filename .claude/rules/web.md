@@ -28,7 +28,13 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 - Por funcionalidad, con diseño atómico para la interfaz compartida y separación entre contenedor y presentación (ADR-0004).
 - Un átomo nunca pide datos: los recibe por props. Los pide el contenedor de la funcionalidad.
-- El cliente de la API se genera desde el OpenAPI. No se escribe a mano.
+- El cliente de la API se genera desde el OpenAPI. No se escribe a mano. Si cambia el contrato, ejecuta `pnpm client:generate` y sube `schema.d.ts`.
+- Las rutas de `apps/web/src` están en ADR-0004. Las pruebas repiten esa estructura en `apps/web/test`.
+
+## Red y caché
+
+- El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002).
+- Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 
 ## Antipatrones vistos
 

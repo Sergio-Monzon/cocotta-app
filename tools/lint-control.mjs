@@ -20,6 +20,7 @@ const CONTROLS = [
     fixture: 'application.ts',
     lintedAs: 'apps/api/src/recipes/application/use-cases/lint-control.ts',
   },
+  { fixture: 'web-component.tsx', lintedAs: 'apps/web/src/features/rule/lint-control.tsx' },
 ];
 
 const RULES_UNDER_CONTROL = [

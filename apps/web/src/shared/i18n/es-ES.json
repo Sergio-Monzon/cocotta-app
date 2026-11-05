@@ -1,0 +1,9 @@
+{
+  "app.name": "Cocotta",
+  "api.estado.cargando": "comprobando si la API responde…",
+  "api.estado.disponible": "la API responde: {estado}.",
+  "api.estado.no_disponible": "no hemos podido conectar con la API. Comprueba que está en marcha y recarga la página.",
+  "estado.prefijo.error": "Error:",
+  "estado.prefijo.hecho": "Hecho:",
+  "estado.prefijo.info": "Info:"
+}

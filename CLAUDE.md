@@ -12,7 +12,7 @@ Aplicación web de recetas en comunidad. Es el TFM de un máster de IA y lo hace
 | `packages/domain`    | Reglas puras, sin dependencias                     | Existe |
 | `packages/contracts` | Esquemas Zod compartidos                           | Existe |
 | `apps/api`           | NestJS sobre Fastify                               | Existe |
-| `apps/web`           | React + Vite, PWA                                  | M0, T5 |
+| `apps/web`           | React + Vite, PWA                                  | Existe |
 | `packages/tokens`    | Tokens de diseño                                   | Existe |
 | `tools/`             | Comprobaciones de las puertas de calidad           | Existe |
 | `compose.yaml`       | Entorno local con Docker Compose                   | Existe |
@@ -34,10 +34,15 @@ pnpm test:domain
 pnpm test:api
 pnpm test:integration
 pnpm test:tokens
+pnpm test:web
+pnpm dev:web
 pnpm build:api
+pnpm build:web
 pnpm tokens:build
 pnpm openapi:generate
 pnpm openapi:check
+pnpm client:generate
+pnpm client:check
 pnpm db:migrate
 pnpm db:migrate:down
 pnpm db:seed
@@ -46,7 +51,7 @@ docker compose up -d --build --wait
 docker compose down -v
 ```
 
-`pnpm test:integration` necesita Docker, y falla si no lo encuentra. `pnpm test` no lo necesita. Los tres `db:*` leen `DATABASE_URL` del entorno. `docker compose down -v` borra los datos locales, y solo los de este proyecto.
+`pnpm test:integration` necesita Docker, y falla si no lo encuentra. `pnpm test` no lo necesita. Los tres `db:*` leen `DATABASE_URL` del entorno. `pnpm build:web` falla sin `VITE_API_BASE_URL`, que es pública. `docker compose down -v` borra los datos locales, y solo los de este proyecto.
 
 No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 

@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas de producto ni web.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
 ## Stack previsto
 
@@ -19,7 +19,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 El motivo de cada elección está en [`docs/adr/`](docs/adr/README.md).
 
-## Estructura prevista
+## Estructura
 
 ```text
 apps/api             API (NestJS)
@@ -33,7 +33,7 @@ tools                Comprobaciones propias de las puertas de calidad
 compose.yaml         Entorno local con Docker Compose
 ```
 
-De todo esto, ya existen `apps/api`, `packages/domain`, `packages/contracts`, `packages/tokens`, `docs/adr`, `docker`, `tools` y `compose.yaml`. Lo demás se crea durante M0.
+Las capas de cada carpeta están en [ADR-0004](docs/adr/0004-capas-y-datos.md).
 
 ## Instalación
 
@@ -55,10 +55,15 @@ pnpm install
 | `pnpm test:api` | Prueba la API sin Docker, con peticiones HTTP a través de Fastify |
 | `pnpm test:integration` | Prueba migraciones y semillas contra un Postgres real. Necesita Docker, y falla si no lo encuentra |
 | `pnpm test:tokens` | Compila los tokens de diseño en memoria y comprueba los cuatro temas |
+| `pnpm test:web` | Prueba la web con Testing Library, sin navegador y sin Docker |
+| `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
+| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
+| `pnpm client:generate` | Genera los tipos del cliente de la web desde `apps/api/openapi.json` |
+| `pnpm client:check` | Falla si esos tipos no coinciden con ese archivo |
 | `pnpm db:migrate` | Aplica las migraciones pendientes a la base de datos de `DATABASE_URL` |
 | `pnpm db:migrate:down` | Deshace la última migración de esa base de datos |
 | `pnpm db:seed` | Compila la API y aplica `apps/api/seeds/demo` a esa base de datos |
@@ -74,7 +79,7 @@ Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`.
 
 ## Entorno local
 
-Solo hace falta Docker con Compose, ni siquiera un `.env`. Este comando construye las imágenes, arranca todo y espera a que esté listo:
+Solo hace falta Docker con Compose, ni siquiera un `.env`. Este comando construye las imágenes, arranca todo y espera a que esté listo. Después, abre `http://127.0.0.1:8080`:
 
 ```sh
 docker compose up -d --build --wait
@@ -88,6 +93,7 @@ docker compose up -d --build --wait
 | `migrate`       | Aplica las migraciones pendientes y termina               | —                |
 | `seed`          | Aplica las semillas de demo y termina                     | —                |
 | `api`           | La API, en `GET /health`                                  | `127.0.0.1:3000` |
+| `web`           | La web, compilada y servida como archivos estáticos       | `127.0.0.1:8080` |
 
 Si la migración o las semillas fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
 
