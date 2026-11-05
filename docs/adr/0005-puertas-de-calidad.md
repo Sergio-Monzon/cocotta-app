@@ -137,6 +137,19 @@ Decidido en T3. El documento se genera desde el código con `@nestjs/swagger`, a
 - **`@nestjs/swagger` va a producción,** porque los decoradores se ejecutan al cargar cada controlador. Por eso la imagen incluirá también `swagger-ui-dist`, aunque no se expone Swagger UI ni ninguna ruta de documentación.
 - **El script de instalación de `@scarf/scarf` queda denegado** en `allowBuilds`: es analítica de instalación que llega con `swagger-ui-dist`.
 
+## Las pruebas de extremo a extremo
+
+Decidido en T6 y comprobado ejecutándolo.
+
+- **Qué prueban:** la web en un navegador real, el Chromium de Playwright, contra el Compose completo y tal como la ve una persona. La página enseña la respuesta real de la API, y axe no encuentra fallos en ninguno de los cuatro temas ni en ningún estado de la página.
+- **Dónde viven:** en el paquete `e2e/`. `pnpm test` no las recoge, porque el `vitest.config.ts` de la raíz nombra sus proyectos uno a uno, y no suman a la cobertura.
+- **`pnpm test:e2e` arranca el entorno y lo deja en marcha.** Ejecuta `docker compose up -d --build --wait` y después Playwright. Con `--build` prueba siempre el código del directorio de trabajo, nunca una imagen antigua. No lo para al terminar, para no cortar ni borrar el entorno de quien lo esté usando. Se para con `docker compose down -v`.
+- **Sin entorno, falla.** Sin Docker, el `up` termina con error y Playwright no llega a ejecutarse. Si Playwright se lanza sin Compose, su preparación global lo dice y termina con 1. Ninguna prueba se omite.
+- **La API inaccesible es la API parada** (`docker compose stop api`), porque así la conexión se rechaza de verdad. Interceptar la petición en el navegador solo lo simularía.
+- **Una prueba cada vez** (`workers: 1`), porque la de la API parada detiene un servicio que las demás necesitan. Lo vuelve a arrancar al terminar, también si falla, y espera a que esté sano.
+- **Las pruebas de axe** activan `color-contrast-enhanced` en los dos temas a 7:1 y comprueban que la regla llegó a ejecutarse. Para tener quieto cada estado mientras axe lo mira, `page.route` retiene o rechaza la petición a la API. Lo que significa cada estado se prueba aparte y sin simular nada: la respuesta real y la API parada aquí, y la espera en `pnpm test:web`.
+- **El navegador** se descarga una vez por máquina con `pnpm test:e2e:install`, desde la distribución de Playwright.
+
 ## Del código escrito al despliegue
 
 Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa cuando existe la pieza que comprueba.
@@ -147,7 +160,7 @@ Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa c
 | **commit-msg** | _commitlint_ | Menos de 1 s | T7 |
 | **pre-push** | Tipos; dominio al 100 %; pruebas afectadas sin Docker y sin cobertura | 30-90 s | T7 |
 | **CI en cada push** | Lint, tipos, control negativo, búsqueda de comentarios de ignorar, _gitleaks_ con todo el historial, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero, contrato OpenAPI, cliente generado y, desde M1, contraste | 6-10 min | T8 |
-| **CI en PR y `main`** | Playwright y axe, en los cuatro temas desde M1; Snyk | 6-12 min más | T8-T9 |
+| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); Snyk | 6-12 min más | T8-T9 |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
 | **Programado** | Snyk semanal; Dependabot | Sin intervención | T8-T9 |
 

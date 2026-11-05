@@ -23,6 +23,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 - Claro, oscuro y sus dos versiones a 7:1 de contraste. Todo componente se comprueba en los cuatro.
 - La regla `color-contrast-enhanced` de axe está desactivada por defecto: hay que activarla en los dos temas a 7:1.
+- `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Un componente nuevo entra ahí con sus estados.
 
 ## Componentes y datos
 

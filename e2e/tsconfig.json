@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    // The tests run in Node, and the functions they hand to `page.evaluate` run in the browser, so
+    // both sets of types are needed. Playwright compiles these files itself.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["playwright.config.ts", "global-setup.ts", "support", "tests"]
+}

@@ -1,6 +1,8 @@
 packages:
   - apps/*
   - packages/*
+  # Playwright and axe against the Compose environment. `pnpm test` never runs them (ADR-0005).
+  - e2e
 
 # Save exact versions, so that an upgrade is always a deliberate change.
 savePrefix: ''
