@@ -19,6 +19,7 @@ paths:
 - Ese interceptor solo valida objetos: un texto o `null` pasan sin validar. En una lista valida cada elemento, así que el esquema es el del elemento, no el de la lista.
 - Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`.
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
+- CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`, y un endpoint con un método nuevo lo añade en `shared/http/cors.ts` (ADR-0002).
 
 ## Autorización
 

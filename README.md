@@ -70,7 +70,7 @@ Para arrancar la API compilada, después de `pnpm build:api`:
 pnpm --filter @cocotta/api start
 ```
 
-Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`.
+Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`. Solo autoriza por CORS los orígenes de `CORS_ALLOWED_ORIGINS`, separados por comas, y sin esa variable no autoriza ninguno ([ADR-0002](docs/adr/0002-frontend-react-vite-pwa.md)).
 
 ## Entorno local
 
