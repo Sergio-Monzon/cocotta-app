@@ -20,12 +20,41 @@
 - Componentes base de G2 en Storybook.
 - Cliente de la API generado desde OpenAPI (`openapi-typescript`).
 
+## Cómo llega el navegador a la API
+
+Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Cloud Run: son **orígenes distintos**, y un navegador no deja a una página leer la respuesta de otro origen salvo que el servidor la autorice. Eso es CORS.
+
+- **Se usa CORS con una lista explícita, también en local.** En Compose, la web y la API tienen puertos distintos y, por tanto, orígenes distintos, así que un error de CORS aparece en local antes de desplegar.
+- **La API lee la lista de `CORS_ALLOWED_ORIGINS`,** separada por comas. Sin la variable, no se autoriza ningún origen. Un `*` o un origen mal escrito (con ruta, barra final o mayúsculas) hacen que la API no arranque, porque abriría la API o no coincidiría nunca con lo que envía el navegador.
+- **Solo `GET` y `HEAD`, sin credenciales.** Cada método nuevo se añade con su endpoint.
+- **La web llama a la URL completa de la API,** que se fija al compilar con `VITE_API_BASE_URL`. Va dentro del JavaScript público, así que nunca es un secreto.
+- **CORS no es control de acceso.** Solo lo aplica el navegador, y `curl` lee la respuesta igual. La autorización llega en M2.
+
+## Qué guarda el _service worker_
+
+Decidido en T5. Un _service worker_ es un programa que el navegador instala y que puede responder en lugar de la red.
+
+- **Solo la estructura de la aplicación:** HTML, JavaScript, CSS, fuentes e iconos de la propia compilación, para que la página abra sin red.
+- **Nada de la API.** No hay `runtimeCaching`, así que ninguna ruta coincide con otro origen y la petición va directa a la red. Además, el cliente pide `cache: 'no-store'`, para que tampoco responda la caché HTTP del navegador.
+- **Sin red, la página muestra su estado de fallo,** nunca una respuesta antigua como si fuera actual. Comprobado en Edge sin interfaz: con la API parada, y con la API y la web paradas a la vez, la página abre y avisa del fallo. La caché tiene 12 entradas, y ninguna es de la API.
+- **Se actualiza sola** (`autoUpdate`): la versión nueva se aplica en la siguiente carga, sin pedir nada a la persona.
+
+## Fuentes e iconos
+
+Decidido en T5.
+
+- **Fuentes autoalojadas** desde `@fontsource-variable/figtree` y `@fontsource-variable/fraunces`, con versión fijada. Ninguna petición a un CDN. La licencia OFL de cada una se copia a `licenses/` en la compilación.
+- **`Alacena Serif` apunta hoy al archivo de Fraunces tal como se publica.** Es el nombre que dan los tokens de G1, y Fraunces no declara nombre reservado. La instancia propia que pide G1 todavía no existe. Cuando exista, solo cambia una línea de `fonts.css`, y la web dejará de cargar los ejes que no usa: hoy son 121 KB, frente a los 20 KB de Figtree.
+- **Solo el subconjunto `latin`,** que cubre el español y el portugués. El resto de caracteres cae en la siguiente fuente del token.
+- **Los iconos son las exportaciones de G3** (`G3/web`), sin retocar. Son marca reservada, fuera de la licencia MIT ([`TRADEMARKS.md`](../../TRADEMARKS.md)).
+
 ## Alternativas
 
 | Alternativa | Por qué no |
 | --- | --- |
 | **Next.js ahora** | Evita migrar después, pero suma 1-2 semanas de aprendizaje a las de NestJS |
 | **Expo Router** (propuesta de septiembre) | Daría también el móvil, pero el TFM no va a las tiendas y el PO no conoce React Native |
+| **Proxy en el origen de la web** (Pages Functions, o el servidor de Vite en local) | Evita CORS, pero añade una pieza al camino de cada petición, y local dejaría de comportarse como producción |
 
 ## Consecuencias
 
@@ -33,3 +62,5 @@
 - La tarjeta tipográfica de las recetas sin foto (MKT-5) se hace solo en CSS.
 - Las apps nativas, COM-7, la publicación en tiendas y la mascota en móvil quedan para después del TFM.
 - **Solo mientras dure el TFM** sustituye a la web de Next.js; el roadmap del producto no cambia.
+- La lista de CORS compara orígenes exactos, así que cada URL de vista previa de Pages tiene un origen propio y no puede llamar a la API si no se añade.
+- **Los iconos no se pueden hacer públicos todavía.** G3 los da por terminados, pero solo permite publicarlos cuando llegue el informe de color y silueta, salvo en la prueba cerrada. Hay que resolverlo antes de publicar el repositorio, o retirarlos de su historial.

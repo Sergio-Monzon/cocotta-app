@@ -97,11 +97,12 @@ Decidido en T4. `docker compose up -d --build --wait` funciona en un clon recié
 | --- | --- | --- |
 | Migración en Compose | `migrate` usa la imagen de la API y solo cambia el comando (`npm run migrate`) | T10 puede hacer lo mismo, y los argumentos se escriben una sola vez, en `apps/api/package.json` |
 | Semillas en Compose | `seed` usa una etapa propia del `Dockerfile`, que añade `seeds/demo` sobre los mismos archivos | La etapa por defecto, la que llegará a producción, no contiene datos de demo |
-| Orden de arranque | `postgres` sano → `migrate` terminado → `seed` terminado → `api` | Si un paso falla, la API no arranca y `up --wait` termina con error |
+| Orden de arranque | `postgres` sano → `migrate` terminado → `seed` terminado → `api` sana → `web` | Si un paso falla, la API no arranca y `up --wait` termina con error |
 | Datos de Postgres 18 | Volumen en `/var/lib/postgresql`, no en `.../data` | Desde la 18, `PGDATA` incluye la versión (`18/docker`), para poder actualizar con `pg_upgrade --link` |
 | Parada | `init: true` en `api` | Node como proceso 1 ignora SIGTERM si no instala un manejador. Medido con `docker compose stop api`: con `init`, 0,8 s y código 143; sin él, 3,9 s y código 137, porque Docker lo mata. El emulador instala su propio manejador y no lo necesita (0,9 s y código 0). El apagado ordenado de la API es de T10 |
 | Imagen de la API | Varias etapas, usuario `node`, y `pnpm deploy` con `injectWorkspacePackages` solo en ese comando | Con `--legacy`, como anotó T3, `@cocotta/contracts` queda como enlace a `/repo/packages/contracts`, que no existe en la imagen final, y la API no arranca. Activarlo para todo el repositorio también cambiaría cómo se enlazan los paquetes en desarrollo |
 | Emulador | Imagen propia sobre `node`, con `firebase-tools` fijado y el proyecto `demo-cocotta` | No hay imagen oficial. Un proyecto `demo-` no tiene recursos reales. El emulador de Auth no necesita Java |
+| Web | `docker/web`: compila con `node` y sirve los archivos con `nginxinc/nginx-unprivileged`, fijada por digest | Decidido en T5. Son archivos estáticos, como en Cloudflare Pages. La imagen ya corre sin ser root. `vite preview` no está pensado para servir, y una imagen de Node cargaría un servidor que no hace falta |
 
 ### MinIO ya no publica imágenes
 
@@ -121,6 +122,20 @@ Comprobado el 4/11/2026: `minio/minio` no existe en Docker Hub (`pull access den
 - **Por funcionalidad:** cada funcionalidad agrupa sus pantallas, contenedores y lógica.
 - **Diseño atómico** solo para la interfaz compartida: átomos, moléculas y organismos sin conocimiento de negocio.
 - **Contenedor y presentación:** el contenedor obtiene los datos con el cliente generado, y el componente de presentación solo recibe props. Un átomo nunca pide datos.
+
+Las rutas se fijan en T5, y las pruebas repiten esta estructura en `apps/web/test`:
+
+```text
+apps/web/src/
+  main.tsx                    Solo arranca la aplicación
+  app/                        La página y sus proveedores
+  features/<funcionalidad>/   Contenedor, vista y lógica de cada funcionalidad
+  shared/api/                 Cliente de la API y sus tipos generados
+  shared/i18n/                Catálogo ICU y proveedor de react-intl
+  shared/styles/              Fuentes y estilos de base
+```
+
+`shared/ui/`, con los átomos, moléculas y organismos, se crea en M1 con el primer componente compartido. Todavía no hay ninguno: el estado de `api-status` se queda en su funcionalidad hasta que otra lo necesite.
 
 ## Qué impone cada regla
 
@@ -152,4 +167,3 @@ Comprobado el 4/11/2026: `minio/minio` no existe en Docker Hub (`pull access den
 
 - Añadir un endpoint exige tocar varias carpetas. La skill `new-endpoint` (M2) lo guiará, cuando haya dos endpoints reales que copiar.
 - La lista curada de ingredientes sigue en migraciones. En M3 se revisa si debe pasar al producto, por la revisión nutricional.
-- Las rutas exactas dentro de `apps/web` se fijan en T5.

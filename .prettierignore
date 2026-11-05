@@ -1,6 +1,8 @@
 pnpm-lock.yaml
 # Generated, and checked byte for byte by `pnpm openapi:check`.
 apps/api/openapi.json
+# Generated from that file, and checked byte for byte by `pnpm client:check`.
+apps/web/src/shared/api/schema.d.ts
 dist/
 build/
 coverage/

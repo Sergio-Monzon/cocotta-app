@@ -25,8 +25,15 @@ const OUTSIDE_THE_DOMAIN = {
 };
 
 export default defineConfig(
-  // The fixtures break the rules on purpose. Only `lint:control` reads them.
-  globalIgnores(['**/node_modules/', '**/coverage/', '**/dist/', 'tools/lint-fixtures/']),
+  // The fixtures break the rules on purpose, and only `lint:control` reads them. The API types are
+  // generated, and `client:check` compares them byte for byte.
+  globalIgnores([
+    '**/node_modules/',
+    '**/coverage/',
+    '**/dist/',
+    'tools/lint-fixtures/',
+    'apps/web/src/shared/api/schema.d.ts',
+  ]),
 
   js.configs.recommended,
 
@@ -35,8 +42,17 @@ export default defineConfig(
     languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
   },
 
+  // A plain script that the browser runs before the first paint (`apps/web/index.html`).
   {
-    files: ['**/*.ts'],
+    files: ['apps/web/public/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { document: 'readonly', window: 'readonly' },
+    },
+  },
+
+  {
+    files: ['**/*.ts', '**/*.tsx'],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -56,7 +72,7 @@ export default defineConfig(
   // tsconfig to compile. They are outside the pure tsconfig of their package, so typed linting
   // cannot find them, and it would add nothing here.
   {
-    files: ['**/vitest.config.ts'],
+    files: ['**/vitest.config.ts', '**/vite.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 

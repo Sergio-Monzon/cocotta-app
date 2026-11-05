@@ -54,7 +54,7 @@ Decidido en T3 y comprobado ejecutándolo.
 | Comando | Qué configuración manda | Cobertura |
 | --- | --- | --- |
 | `pnpm test:domain` | `packages/domain/vitest.config.ts` | La mide y exige el 100 % |
-| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'apps/api']` | No la mide. T8 añadirá aquí el umbral global |
+| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'packages/tokens', 'apps/api', 'apps/web']` | No la mide. T8 añadirá aquí el umbral global |
 
 El archivo del dominio hace los dos papeles: manda cuando el dominio se ejecuta solo, y es un proyecto más cuando se ejecuta desde la raíz. Vitest no admite `coverage` en un proyecto, así que nada en la raíz puede aflojar el 100 %. Comprobado con un archivo sin pruebas: `pnpm test:domain` falla y `pnpm test` sigue en verde.
 
@@ -98,7 +98,11 @@ Decidido en T3. Cada paquete expone el código fuente con una condición propia 
 | Vitest | Código fuente | `ssr.resolve.conditions` en `apps/api/vitest.config.ts` |
 | `tsc` de producción | `dist/*.d.ts` | `customConditions: []` en `apps/api/tsconfig.build.json` |
 | `node` en producción | `dist/*.js` | No conoce la condición propia y usa `default` |
+| `tsc` de la web y ESLint | Código fuente | `customConditions` en `apps/web/tsconfig.json` |
+| Vitest en la web | Código fuente | `resolve.conditions` en `apps/web/vitest.config.ts`. Con jsdom, el entorno es `client`, no `ssr` |
+| Vite, en desarrollo y al compilar | Código fuente | `resolve.conditions` en `apps/web/vite.config.ts` |
 
+- **La web compila desde el código fuente, también para producción.** Vite ya transforma TypeScript y empaqueta el resultado, así que no necesita el `dist` de `packages/contracts`. Decidido en T5.
 - **Comprobar tipos y probar no exigen compilar antes,** y nunca leen una compilación antigua. Comprobado borrando todos los `dist`.
 - **La cobertura global de T8 medirá `src`,** no código compilado.
 - **`node` no puede ejecutar el código fuente.** Con `exports` apuntando a `src`, el arranque falla con `ERR_MODULE_NOT_FOUND`, porque los imports relativos terminan en `.js`.
@@ -112,7 +116,10 @@ Decidido en T5. Depende de quién lee el resultado.
 
 | Salida | Decisión | Motivo |
 | --- | --- | --- |
-| `packages/tokens/dist` | Se compila y no se sube | Solo lo lee Vite, así que comprobar tipos y probar no necesitan compilar antes. La fuente que se revisa son los JSON de `tokens/`, y subir también la salida duplicaría cada cambio en 600 líneas. Una prueba comprueba que dos compilaciones dan los mismos bytes |
+| `packages/tokens/dist` | Se compila y no se sube | Solo lo lee Vite, así que comprobar tipos y probar no necesitan compilar antes. La fuente que se revisa son los JSON de `tokens/`, y subir también la salida repetiría cada cambio en otro archivo. Una prueba comprueba que dos compilaciones dan los mismos bytes |
+| `apps/web/src/shared/api/schema.d.ts` | Se sube, y `pnpm client:check` falla si no coincide con `apps/api/openapi.json` | `tsc` lo necesita, y comprobar tipos no debe exigir compilar antes. Como `openapi.json`, hace visible en el diff del PR un cambio de contrato |
+
+La comprobación del cliente solo compara con `openapi.json`. Que ese archivo coincida con el código lo comprueba `pnpm openapi:check`, así que la CI necesita las dos.
 
 ## El compilador de las pruebas de la API
 
@@ -139,7 +146,7 @@ Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa c
 | **pre-commit** | `gitleaks git --pre-commit --staged`; _lint-staged_ con ESLint, Prettier y, desde M1, Stylelint | 5-15 s | T7 |
 | **commit-msg** | _commitlint_ | Menos de 1 s | T7 |
 | **pre-push** | Tipos; dominio al 100 %; pruebas afectadas sin Docker y sin cobertura | 30-90 s | T7 |
-| **CI en cada push** | Lint, tipos, control negativo, búsqueda de comentarios de ignorar, _gitleaks_ con todo el historial, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero, contrato OpenAPI y, desde M1, contraste | 6-10 min | T8 |
+| **CI en cada push** | Lint, tipos, control negativo, búsqueda de comentarios de ignorar, _gitleaks_ con todo el historial, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero, contrato OpenAPI, cliente generado y, desde M1, contraste | 6-10 min | T8 |
 | **CI en PR y `main`** | Playwright y axe, en los cuatro temas desde M1; Snyk | 6-12 min más | T8-T9 |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
 | **Programado** | Snyk semanal; Dependabot | Sin intervención | T8-T9 |

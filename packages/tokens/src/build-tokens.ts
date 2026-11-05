@@ -161,7 +161,8 @@ export async function buildTokens(): Promise<BuiltTokens> {
     sharedBlocks.add(shared);
     themeBlocks.push(own);
     const surface = tokens.find(({ name }) => name === SURFACE_COLOR_NAME);
-    surfaceColors.set(file, String(surface?.$value));
+    if (surface === undefined) throw new Error(`Missing token ${SURFACE_COLOR_NAME} in ${file}.`);
+    surfaceColors.set(file, String(surface.$value));
   }
 
   // Each theme compiles the shared block on its own. If the results differ, a value of one theme
