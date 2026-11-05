@@ -102,7 +102,7 @@ brew install gitleaks                           # macOS
 
 En Linux, con los binarios de sus [versiones publicadas](https://github.com/gitleaks/gitleaks#installing).
 
-Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook, con `--no-verify` o con `HUSKY=0`, está prohibido en este proyecto.
+Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook, con `--no-verify` o con `HUSKY=0`, está prohibido en este proyecto. Claude Code tampoco puede hacerlo: `.claude/settings.json` registra un hook suyo que rechaza esos comandos antes de ejecutarlos, en Bash y en PowerShell. Sus pruebas están en `.claude/hooks/` y forman parte de `pnpm test`.
 
 ## Entorno local
 

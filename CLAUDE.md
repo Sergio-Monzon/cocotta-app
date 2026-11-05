@@ -17,6 +17,7 @@ Aplicación web de recetas en comunidad. Es el TFM de un máster de IA y lo hace
 | `e2e`                | Pruebas de extremo a extremo: Playwright y axe     | Existe |
 | `tools/`             | Comprobaciones de las puertas de calidad           | Existe |
 | `.husky/`            | Hooks de Git: pre-commit, commit-msg y pre-push    | Existe |
+| `.claude/hooks/`     | Hook de Claude Code que impide saltarse los de Git | Existe |
 | `compose.yaml`       | Entorno local con Docker Compose                   | Existe |
 | `docker/`            | Imágenes propias del entorno local                 | Existe |
 
@@ -62,7 +63,7 @@ No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 ## Prohibido
 
 - Bajar un umbral de cobertura sin un ADR.
-- Usar `--no-verify` o `HUSKY=0`.
+- Usar `--no-verify` o `HUSKY=0`. Un hook de Claude Code rechaza esos comandos: si un hook de Git falla, arregla lo que dice; si el hook está roto, para y avisa al PO.
 - Añadir comentarios que ignoren cobertura (`v8 ignore`, `c8 ignore`, `istanbul ignore`).
 - Excluir archivos de la cobertura sin escribir el motivo en la configuración.
 - Escribir pruebas de relleno para llegar a un umbral.
