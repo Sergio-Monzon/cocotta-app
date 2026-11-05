@@ -9,7 +9,12 @@ export type Database = object;
 
 /** The pool opens connections on the first query. Call `destroy()` to close them. */
 export function createDatabase(connectionString: string): Kysely<Database> {
-  return new Kysely<Database>({
-    dialect: new PostgresDialect({ pool: new Pool({ connectionString }) }),
+  const pool = new Pool({ connectionString });
+  // Postgres can drop a connection while it sits idle, for example when it restarts. `pg` reports
+  // that here and discards the connection, so the next query opens a new one. Without a listener,
+  // the `error` event would crash the whole process.
+  pool.on('error', (error) => {
+    console.error(`Lost an idle database connection: ${error.message}`);
   });
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
