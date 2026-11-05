@@ -1,0 +1,23 @@
+{
+  "name": "@cocotta/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "G1 design tokens compiled to CSS variables with Style Dictionary.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./dist/tokens.css",
+    "./surface-colors.json": "./dist/surface-colors.json"
+  },
+  "scripts": {
+    "build": "node src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "style-dictionary": "5.8.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

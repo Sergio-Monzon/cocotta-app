@@ -13,7 +13,7 @@ Aplicación web de recetas en comunidad. Es el TFM de un máster de IA y lo hace
 | `packages/contracts` | Esquemas Zod compartidos                           | Existe |
 | `apps/api`           | NestJS sobre Fastify                               | Existe |
 | `apps/web`           | React + Vite, PWA                                  | M0, T5 |
-| `packages/tokens`    | Tokens de diseño                                   | M0, T5 |
+| `packages/tokens`    | Tokens de diseño                                   | Existe |
 | `tools/`             | Comprobaciones de las puertas de calidad           | Existe |
 | `compose.yaml`       | Entorno local con Docker Compose                   | Existe |
 | `docker/`            | Imágenes propias del entorno local                 | Existe |
@@ -33,7 +33,9 @@ pnpm test
 pnpm test:domain
 pnpm test:api
 pnpm test:integration
+pnpm test:tokens
 pnpm build:api
+pnpm tokens:build
 pnpm openapi:generate
 pnpm openapi:check
 pnpm db:migrate

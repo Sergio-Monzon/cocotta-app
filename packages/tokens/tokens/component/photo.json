@@ -1,0 +1,146 @@
+{
+  "photo": {
+    "aspect": {
+      "$type": "string",
+      "$value": "4/5"
+    },
+    "detail-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 350,
+        "unit": "px"
+      }
+    },
+    "scrim": {
+      "start": {
+        "$type": "number",
+        "$value": 0.45
+      },
+      "full": {
+        "$type": "number",
+        "$value": 0.82
+      }
+    },
+    "caption": {
+      "inset-inline": {
+        "$type": "dimension",
+        "$value": {
+          "value": 10,
+          "unit": "px"
+        }
+      },
+      "inset-bottom": {
+        "$type": "dimension",
+        "$value": {
+          "value": 9,
+          "unit": "px"
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": {
+          "value": 6,
+          "unit": "px"
+        }
+      },
+      "icon-size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "icon-size-max": {
+        "$type": "dimension",
+        "$value": {
+          "value": 28,
+          "unit": "px"
+        }
+      },
+      "layout-top-min": {
+        "$type": "number",
+        "$value": 0.79
+      },
+      "guard-top-min": {
+        "$type": "number",
+        "$value": 0.785
+      },
+      "typography": {
+        "$type": "typography",
+        "$value": "{typography.photo-caption}"
+      },
+      "color-on-photo": {
+        "$type": "color",
+        "$value": "{color.photo.caption-on-photo}"
+      },
+      "below": {
+        "card": {
+          "margin-top": {
+            "$type": "dimension",
+            "$value": "{space.stack-sm}"
+          },
+          "inset-inline": {
+            "$type": "dimension",
+            "$value": "{space.inset-card}"
+          },
+          "gap-after": {
+            "$type": "dimension",
+            "$value": "{space.stack-sm}"
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.text.primary}"
+          }
+        },
+        "detail": {
+          "margin-top": {
+            "$type": "dimension",
+            "$value": "{space.stack-sm}"
+          },
+          "inset-inline": {
+            "$type": "dimension",
+            "$value": "{space.gutter}"
+          },
+          "gap-after": {
+            "$type": "dimension",
+            "$value": "{space.stack-md}"
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.text.secondary}"
+          }
+        }
+      }
+    },
+    "placeholder": {
+      "aspect-two-columns": {
+        "$type": "string",
+        "$value": "4/5"
+      },
+      "aspect-one-column": {
+        "$type": "string",
+        "$value": "3/2"
+      },
+      "background": {
+        "$type": "color",
+        "$value": "{color.photo.placeholder}"
+      },
+      "caption-color": {
+        "$type": "color",
+        "$value": "{color.photo.caption-on-placeholder}"
+      },
+      "title-two-columns": {
+        "$type": "typography",
+        "$value": "{typography.h3}"
+      },
+      "title-one-column": {
+        "$type": "typography",
+        "$value": "{typography.h2}"
+      },
+      "inset": {
+        "$type": "dimension",
+        "$value": "{space.inset-card}"
+      }
+    }
+  }
+}

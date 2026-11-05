@@ -1,0 +1,285 @@
+{
+  "color": {
+    "surface": {
+      "default": {
+        "$type": "color",
+        "$value": "{ref.color.white}"
+      },
+      "alt": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.94a}"
+      },
+      "raised": {
+        "$type": "color",
+        "$value": "{ref.color.white}"
+      }
+    },
+    "border": {
+      "subtle": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.51}"
+      },
+      "strong": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.22a}"
+      }
+    },
+    "text": {
+      "primary": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.7}"
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.27}"
+      },
+      "disabled": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.41}"
+      },
+      "inverse": {
+        "$type": "color",
+        "$value": "{ref.color.white}"
+      }
+    },
+    "brand": {
+      "primary": {
+        "$type": "color",
+        "$value": "{ref.color.terracota.33a}"
+      },
+      "primary-hover": {
+        "$type": "color",
+        "$value": "{ref.color.terracota.29}"
+      },
+      "primary-pressed": {
+        "$type": "color",
+        "$value": "{ref.color.terracota.24}"
+      },
+      "on-primary": {
+        "$type": "color",
+        "$value": "{ref.color.white}"
+      },
+      "primary-text": {
+        "$type": "color",
+        "$value": "{ref.color.terracota.33a}"
+      },
+      "primary-border": {
+        "$type": "color",
+        "$value": "{ref.color.terracota.33a}"
+      },
+      "celebrate": {
+        "$type": "color",
+        "$value": "{ref.color.azafran.77}"
+      },
+      "on-celebrate": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.7}"
+      },
+      "celebrate-border": {
+        "$type": "color",
+        "$value": "{ref.color.azafran.34}"
+      },
+      "reserve": {
+        "$type": "color",
+        "$value": "{ref.color.lavanda.32}"
+      }
+    },
+    "status": {
+      "success": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.laurel.32}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.laurel.95}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.laurel.42}"
+        }
+      },
+      "warning": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.ocre.28}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.ocre.96}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.ocre.38}"
+        }
+      },
+      "error": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.granate.22}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.granate.94}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.granate.26}"
+        }
+      },
+      "info": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.anil.29}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.anil.94a}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.anil.37}"
+        }
+      }
+    },
+    "trust": {
+      "verified": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.laurel.32}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.laurel.95}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.laurel.42}"
+        }
+      },
+      "estimated": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.anil.29}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.anil.94a}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.anil.37}"
+        }
+      },
+      "unverified": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.ocre.28}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.ocre.96}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.ocre.38}"
+        }
+      }
+    },
+    "ai": {
+      "badge": {
+        "fg": {
+          "$type": "color",
+          "$value": "{ref.color.white}"
+        },
+        "bg": {
+          "$type": "color",
+          "$value": "{ref.color.pizarra.24}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{ref.color.pizarra.24}"
+        }
+      }
+    },
+    "allergen": {
+      "fg": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.7}"
+      },
+      "bg": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.94a}"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.22a}"
+      }
+    },
+    "focus": {
+      "ring": {
+        "$type": "color",
+        "$value": "{ref.color.black}"
+      },
+      "ring-inner": {
+        "$type": "color",
+        "$value": "{ref.color.white}"
+      }
+    },
+    "scrim": {
+      "photo": {
+        "$type": "color",
+        "$value": "{ref.color.scrim.72}"
+      }
+    },
+    "shadow": {
+      "block": {
+        "$type": "color",
+        "$value": "{ref.color.transparent}"
+      }
+    },
+    "photo": {
+      "caption-on-photo": {
+        "$type": "color",
+        "$value": "{ref.color.white}"
+      },
+      "caption-on-placeholder": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.7}"
+      },
+      "placeholder": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.94a}"
+      }
+    },
+    "card": {
+      "border": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.22a}"
+      }
+    }
+  },
+  "border-width": {
+    "card": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    }
+  },
+  "photo": {
+    "caption": {
+      "max-lines": {
+        "$type": "number",
+        "$value": 1
+      }
+    }
+  },
+  "elevation": {
+    "card": {
+      "$type": "shadow",
+      "$value": []
+    }
+  }
+}
