@@ -176,6 +176,17 @@ Por qué está cada cosa donde está:
 - **El historial completo en la CI (`fetch-depth: 0`):** un hook se salta con `--no-verify` o `HUSKY=0`. La CI detecta el secreto aunque se salte el hook.
 - **Un hook de Git no lanza revisión de IA:** es lenta, gasta tokens y solo existe en la máquina del PO.
 
+### Los hooks de Git
+
+Decidido en T7 y comprobado ejecutándolo en un clon aparte.
+
+- **Husky los instala con `pnpm install`,** desde el script `prepare`, y apunta `core.hooksPath` a `.husky/_`. Las imágenes de Docker no copian `.git`, así que allí Husky avisa de que no lo encuentra y la instalación sigue: comprobado con las dos imágenes.
+- **Sin _gitleaks_, el commit se detiene** con un mensaje que dice cómo instalarlo. Saltarse el análisis en silencio dejaría pasar justo lo que tiene que parar. Con `--redact`, el secreto no aparece en la terminal ni en ningún registro que la guarde.
+- **_lint-staged_ solo comprueba:** `eslint --max-warnings=0` y `prettier --check`, sin `--fix` ni `--write`. El commit lleva exactamente lo que se preparó, y lo revisado es lo que se sube. Arreglarlo es un comando: `pnpm format` o `eslint --fix`.
+- **_commitlint_ usa `@commitlint/config-conventional`, sin reglas propias.** Los 50 commits que había al añadirlo la cumplen, con sus cuerpos de varias líneas; las fusiones de GitHub las ignora.
+- **Sin `origin/develop`, el pre-push ejecuta todas las pruebas,** no ninguna. Sin la rama de partida no se puede saber qué está afectado, y un push nunca debe llevar menos pruebas de las debidas. Un cambio en `package.json` o en la configuración de Vitest también hace que `--changed` las ejecute todas.
+- **El pre-push prueba el directorio de trabajo,** no exactamente los commits que se suben: un cambio sin commit cuenta, y un push de otra rama prueba la actual. Lo subido lo probará la CI (T8).
+
 ## Revisión con IA
 
 **Una sola revisión por tramo de código.** Las herramientas son globales de la máquina del PO, así que nada obligatorio depende de ellas. Todos los costes son estimaciones.
@@ -255,7 +266,7 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 - Vitest: [coverage](https://vitest.dev/config/coverage), [projects](https://vitest.dev/guide/projects), [changed](https://vitest.dev/config/changed), [condiciones propias](https://vitest.dev/guide/common-errors)
 - TypeScript: [`customConditions`](https://www.typescriptlang.org/tsconfig/#customConditions)
-- Husky: [how-to](https://typicode.github.io/husky/how-to.html)
+- Husky: [how-to](https://typicode.github.io/husky/how-to.html); [_lint-staged_](https://github.com/lint-staged/lint-staged); [_commitlint_](https://commitlint.js.org/)
 - gitleaks: [`cmd/git.go`](https://github.com/gitleaks/gitleaks/blob/master/cmd/git.go), [gitleaks-action](https://github.com/gitleaks/gitleaks-action)
 - NestJS: [SWC](https://docs.nestjs.com/recipes/swc), [OpenAPI y Standard Schema](https://docs.nestjs.com/openapi/introduction)
 - GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github)

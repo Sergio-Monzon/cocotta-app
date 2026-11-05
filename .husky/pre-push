@@ -1,0 +1,15 @@
+# Runs before every push: types, the domain at 100 %, and the tests that the changes can reach.
+# Nothing here needs Docker or measures global coverage (ADR-0005).
+pnpm typecheck
+pnpm test:domain
+
+# Branches start from `develop`, so the affected tests are those reachable from what changed since
+# then. Without that branch there is nothing to compare against, and every test runs instead: a push
+# never gets fewer tests than it should.
+base=origin/develop
+if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+  vitest run --changed "$base"
+else
+  echo "pre-push: $base is not available, so every test runs instead of only the affected ones." >&2
+  vitest run
+fi

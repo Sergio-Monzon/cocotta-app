@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura del dominio, y los hooks de Git que las aplican antes de cada commit y cada push. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
 ## Stack previsto
 
@@ -31,6 +31,7 @@ e2e                  Pruebas de extremo a extremo con Playwright y axe
 docs/adr             Decisiones de arquitectura
 docker               Imágenes propias del entorno local
 tools                Comprobaciones propias de las puertas de calidad
+.husky               Hooks de Git
 compose.yaml         Entorno local con Docker Compose
 ```
 
@@ -38,11 +39,13 @@ Las capas de cada carpeta están en [ADR-0004](docs/adr/0004-capas-y-datos.md).
 
 ## Instalación
 
-Requisitos: Node.js 24 (`.node-version`) y pnpm 11.21.0 (fijado en `package.json`).
+Requisitos: Node.js 24 (`.node-version`), pnpm 11.21.0 (fijado en `package.json`) y _gitleaks_, que necesita el hook de pre-commit (probado con la 8.30.1; véase [Hooks de Git](#hooks-de-git)).
 
 ```sh
 pnpm install
 ```
+
+Además de instalar las dependencias, instala los hooks de Git.
 
 | Comando | Qué hace |
 | --- | --- |
@@ -79,6 +82,27 @@ pnpm --filter @cocotta/api start
 ```
 
 Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`. Solo autoriza por CORS los orígenes de `CORS_ALLOWED_ORIGINS`, separados por comas, y sin esa variable no autoriza ninguno ([ADR-0002](docs/adr/0002-frontend-react-vite-pwa.md)).
+
+## Hooks de Git
+
+`pnpm install` los instala con Husky, que hace que Git ejecute los scripts de `.husky/`. Paran en esta máquina lo que, si no, se descubriría más tarde ([ADR-0005](docs/adr/0005-puertas-de-calidad.md)).
+
+| Hook | Cuándo | Qué hace |
+| --- | --- | --- |
+| `pre-commit` | Antes de cada commit | Busca secretos en los cambios preparados con _gitleaks_, y pasa ESLint y Prettier sobre los archivos preparados con _lint-staged_. Solo comprueba: no cambia ningún archivo |
+| `commit-msg` | Al terminar el mensaje | Exige [Conventional Commits](https://www.conventionalcommits.org/es/) con _commitlint_ |
+| `pre-push` | Antes de cada push | Comprueba los tipos, el dominio al 100 % y las pruebas afectadas por los cambios desde `origin/develop`, sin Docker y sin medir cobertura. Si esa rama no existe, ejecuta todas las pruebas |
+
+Si falta _gitleaks_, el commit se detiene y dice cómo instalarlo. Después hay que abrir una terminal nueva, para que esté en el `PATH`:
+
+```sh
+winget install --id Gitleaks.Gitleaks --exact   # Windows
+brew install gitleaks                           # macOS
+```
+
+En Linux, con los binarios de sus [versiones publicadas](https://github.com/gitleaks/gitleaks#installing).
+
+Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook, con `--no-verify` o con `HUSKY=0`, está prohibido en este proyecto.
 
 ## Entorno local
 
