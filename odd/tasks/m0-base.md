@@ -83,7 +83,8 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 4, rama `feat/m0-data` (T4): `1a67910`, `3c6787e` y `d1c90ff`, más los commits que anotan el progreso. PR #5 contra `develop`, que GitHub cambió solo al fusionarse el #4.
   - Tramo 5, rama `feat/m0-tokens` (T5, tokens): `5148c7b`. PR #6, fusionado en `develop` el 5/11/2026 (`9b93ed6`).
   - Tramo 6, rama `feat/m0-web` (T5, CORS y web): `bdbff0b`, `1f1b747` y `07b5905`, más los commits que anotan el progreso. PR #7, fusionado en `develop` el 5/11/2026 (`340bd1d`). Se dividió porque T5 rondaba las 1.700 líneas y había sitio para 2 PR.
-  - Tramo 7, rama `feat/m0-e2e` (T6): `0f9b079`, `ecd8cc3` y `0277424`, más los commits que anotan el progreso. PR contra `develop`.
+  - Tramo 7, rama `feat/m0-e2e` (T6): `0f9b079`, `ecd8cc3` y `0277424`, más los commits que anotan el progreso. PR #8 contra `develop`.
+  - Tramo 8, rama `feat/m0-hooks` (T7), apilada sobre el tramo 7 mientras #8 siga abierto: en curso.
 
 ## Progreso
 
@@ -142,4 +143,4 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 ## Siguiente paso
 
-T7, hooks, con un redactor delegado. Frontera revisada: `0277424`. Para T7: esta sesión no tiene _gitleaks_ en el PATH y necesita su ruta completa.
+T7, hooks, con un redactor delegado, en la rama `feat/m0-hooks`. Frontera revisada: `0277424`. Para T7: esta sesión no tiene _gitleaks_ en el PATH y necesita su ruta completa.
