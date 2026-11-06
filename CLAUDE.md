@@ -53,11 +53,13 @@ pnpm db:migrate
 pnpm db:migrate:down
 pnpm db:seed
 pnpm check:no-coverage-ignore
+pnpm check:vendored-skills
+pnpm check:setup-failure
 docker compose up -d --build --wait
 docker compose down -v
 ```
 
-`pnpm test:integration` y `pnpm test:coverage` necesitan Docker, y fallan si no lo encuentran. `pnpm test` no lo necesita. `pnpm test:e2e` levanta Compose con `--build`, lo deja en marcha y necesita el Chromium de `pnpm test:e2e:install`. Los tres `db:*` leen `DATABASE_URL` del entorno. `pnpm build:web` falla sin `VITE_API_BASE_URL`, que es pública. `docker compose down -v` borra los datos locales, y solo los de este proyecto. `pnpm install` instala también los hooks de Git; el pre-commit necesita _gitleaks_ en el `PATH` y se detiene sin él.
+`pnpm test:integration` y `pnpm test:coverage` necesitan Docker, y fallan si no lo encuentran. `pnpm test` no lo necesita. `pnpm test:e2e` levanta Compose con `--build`, lo deja en marcha y necesita el Chromium de `pnpm test:e2e:install`. Los tres `db:*` leen `DATABASE_URL` del entorno. `pnpm build:web` falla sin `VITE_API_BASE_URL`, que es pública. `docker compose down -v` borra los datos locales, y solo los de este proyecto. `pnpm check:vendored-skills` necesita red, y `pnpm check:setup-failure` necesita Docker y el proyecto parado. `pnpm install` instala también los hooks de Git; el pre-commit necesita _gitleaks_ en el `PATH` y se detiene sin él.
 
 No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 

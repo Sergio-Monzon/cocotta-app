@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => ({
       'apps/web',
       // The Claude Code hook that refuses to skip the Git hooks. Plain scripts, with no config.
       { test: { name: 'claude-hooks', include: ['.claude/hooks/**/*.test.mjs'] } },
+      // The checks behind the quality gates (`tools/`). Plain scripts too.
+      { test: { name: 'tools', include: ['tools/test/**/*.test.mjs'] } },
       ...(mode === 'coverage' ? ['apps/api/vitest.integration.config.ts'] : []),
     ],
     coverage: {

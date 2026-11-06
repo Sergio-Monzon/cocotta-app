@@ -40,7 +40,7 @@ Estas skills no las escribe el proyecto. Están copiadas sin cambiar ni un byte,
 
 1. Elegir el commit nuevo de `emilkowalski/skills` y leer enteros los archivos que cambian y los de cada skill nueva.
 2. Copiar cada carpeta incluida, de `skills/<nombre>/` a `.claude/skills/<nombre>/`, sin cambios.
-3. Comprobar que cada archivo coincide byte a byte: `git hash-object --no-filters <archivo>` debe dar el identificador de ese archivo en el commit de origen, que lista `gh api "repos/emilkowalski/skills/git/trees/<commit>?recursive=1"`.
-4. Actualizar el commit, las fechas y las tablas de este archivo, y `.prettierignore` si entra o sale una skill.
+3. Actualizar el commit, las fechas y las tablas de este archivo, y `.prettierignore` si entra o sale una skill.
+4. Comprobar que cada archivo coincide byte a byte con `pnpm check:vendored-skills`. Lee de este archivo el origen, el commit, la licencia y la tabla de incluidas, y compara cada archivo con el identificador de Git de la misma ruta en el commit de origen, que lista la API de GitHub. Falla también si sobra o falta un archivo.
 
 Lo que haya que adaptar a Cocotta va en las reglas del proyecto, nunca en estos archivos.

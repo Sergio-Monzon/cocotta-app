@@ -75,6 +75,8 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm db:migrate:down` | Deshace la última migración de esa base de datos |
 | `pnpm db:seed` | Compila la API y aplica `apps/api/seeds/demo` a esa base de datos |
 | `pnpm check:no-coverage-ignore` | Falla si el código que mide una puerta de cobertura tiene comentarios que la ignoran |
+| `pnpm check:vendored-skills` | Falla si una skill de terceros de `.claude/skills/` ya no coincide byte a byte con su commit de origen. Necesita red |
+| `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones o las semillas. Necesita Docker y el proyecto parado, y borra lo que arranca |
 
 Para arrancar la API compilada, después de `pnpm build:api`:
 
