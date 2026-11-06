@@ -105,8 +105,12 @@ function checkCommand(words, shell) {
     return REASONS.husky;
   }
 
-  const nested = nestedCommand(name, texts.slice(1), shell);
-  if (nested !== undefined) {
+  // A shell or `eval` may also come after a wrapper, as in `env bash -c '...'` or `sudo sh -c '...'`,
+  // so every word up to `git` is tried as the program.
+  const programs = gitAt === -1 ? texts.length : gitAt;
+  for (let at = 0; at < programs; at += 1) {
+    const nested = nestedCommand(programName(texts[at]), texts.slice(at + 1), shell);
+    if (nested === undefined) continue;
     const reason = findHookBypass(nested.command, nested.shell);
     if (reason !== undefined) return reason;
   }

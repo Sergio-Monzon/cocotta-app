@@ -63,6 +63,11 @@ describe('findHookBypass refuses what skips the Git hooks', () => {
     ['a bypass inside eval', 'eval "git push --no-verify"'],
     ['a bypass inside PowerShell', 'pwsh -Command "git commit --no-verify -m x"'],
     ['a bypass inside cmd', 'cmd /c "set HUSKY=0&& git commit -m x"'],
+    ['bash -c after env', 'env bash -c "git commit --no-verify -m x"'],
+    ['sh -c after sudo', "sudo sh -c 'git push --no-verify'"],
+    ['bash -lc after command', 'command bash -lc "HUSKY=0 git commit -m x"'],
+    ['eval after nice', 'nice eval "git push --no-verify"'],
+    ['PowerShell after env', 'env pwsh -Command "git commit -n -m x"'],
   ])('%s', (_, command) => {
     expect(findHookBypass(command)).toBeDefined();
   });
@@ -109,6 +114,7 @@ describe('findHookBypass lets ordinary commands through', () => {
     ['a comment', 'git status # never git commit --no-verify'],
     ['a here-document with an unquoted delimiter', 'cat <<EOF\ngit push --no-verify\nEOF'],
     ['other variables', 'CI=1 git commit -m x'],
+    ['a harmless shell after a wrapper', 'env bash -c "git commit -m x"'],
   ])('%s', (_, command) => {
     expect(findHookBypass(command)).toBeUndefined();
   });
