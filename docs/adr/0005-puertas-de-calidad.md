@@ -176,6 +176,28 @@ Por qué está cada cosa donde está:
 - **El historial completo en la CI (`fetch-depth: 0`):** un hook se salta con `--no-verify` o `HUSKY=0`. La CI detecta el secreto aunque se salte el hook.
 - **Un hook de Git no lanza revisión de IA:** es lenta, gasta tokens y solo existe en la máquina del PO.
 
+### Los hooks de Git
+
+Decidido en T7 y comprobado ejecutándolo en un clon aparte.
+
+- **Husky los instala con `pnpm install`,** desde el script `prepare`, y apunta `core.hooksPath` a `.husky/_`. Las imágenes de Docker no copian `.git`, así que allí Husky avisa de que no lo encuentra y la instalación sigue: comprobado con las dos imágenes.
+- **Sin _gitleaks_, el commit se detiene** con un mensaje que dice cómo instalarlo. Saltarse el análisis en silencio dejaría pasar justo lo que tiene que parar. Con `--redact`, el secreto no aparece en la terminal ni en ningún registro que la guarde.
+- **_lint-staged_ solo comprueba:** `eslint --max-warnings=0` y `prettier --check`, sin `--fix` ni `--write`. El commit lleva exactamente lo que se preparó, y lo revisado es lo que se sube. Arreglarlo es un comando: `pnpm format` o `eslint --fix`.
+- **_commitlint_ usa `@commitlint/config-conventional`, sin reglas propias.** Los 50 commits que había al añadirlo la cumplen, con sus cuerpos de varias líneas; las fusiones de GitHub las ignora.
+- **Sin `origin/develop`, el pre-push ejecuta todas las pruebas,** no ninguna. Sin la rama de partida no se puede saber qué está afectado, y un push nunca debe llevar menos pruebas de las debidas. Un cambio en `package.json` o en la configuración de Vitest también hace que `--changed` las ejecute todas.
+- **El pre-push prueba el directorio de trabajo,** no exactamente los commits que se suben: un cambio sin commit cuenta, y un push de otra rama prueba la actual. Lo subido lo probará la CI (T8).
+
+### El hook de Claude Code
+
+Decidido en T7. Quien más commits hace es Claude, y un hook de Git se salta con una opción. `.claude/settings.json` registra un hook `PreToolUse`, que Claude Code ejecuta antes de cada comando de sus herramientas Bash y PowerShell. En `.claude/hooks/`, `split-commands.mjs` separa el comando y `find-hook-bypass.mjs` decide. Sus pruebas van en `pnpm test`.
+
+- **Qué rechaza:** `--no-verify` en cualquier subcomando de `git`, también abreviado, porque Git acepta cualquier comienzo sin ambigüedad (`--no-veri`); `-n` en `git commit`, también agrupado (`-anm`), pero no en `git push`, donde es una prueba en seco; dar valor a `HUSKY`; y cambiar `core.hooksPath`.
+- **Lee el comando como un shell, no como texto:** quita las comillas, separa en `;`, `&&`, `||`, `|`, saltos de línea y paréntesis, revisa lo que hay dentro de `$(...)`, de las comillas invertidas, de `bash -c`, `pwsh -Command`, `cmd /c` y `eval`, y se salta el cuerpo de los _here-documents_. Así pasa un mensaje que solo menciona `--no-verify`, también el que Claude escribe con `$(cat <<'EOF' ...)`. Como control, una búsqueda de texto rechaza 14 de los 22 comandos legítimos de las pruebas.
+- **Si no sabe, rechaza.** Una entrada que no puede leer termina con código 2, que también bloquea: un guardián roto no debe dejar pasar nada. Un _here-document_ sin cierre se lee como comandos.
+- **La respuesta** es la decisión `deny` en JSON, con código 0. Su motivo le dice a Claude qué hacer: arreglar lo que dice el hook o, si el hook está roto, parar y avisar.
+- **Se registra en la forma con shell,** `node "$CLAUDE_PROJECT_DIR/..."`, que Claude Code ejecuta con Git Bash en Windows. La forma sin shell (`args`) y `onFailure: "block"`, que bloquea también si el hook no arranca, no se usan: no se han podido probar, y `onFailure` pide Claude Code 2.1.295, más nuevo que el de esta máquina (2.1.261).
+- **No lo cubre todo:** un alias de Git (`git ci -n`), un script que haga el commit, `git` dentro de una variable, `pwsh -EncodedCommand`, editar `.git/config` o borrar `.husky/_`, y `~/.config/husky/init.sh`, que Husky ejecuta antes de mirar `HUSKY`. Por eso la CI repetirá las comprobaciones (T8).
+
 ## Revisión con IA
 
 **Una sola revisión por tramo de código.** Las herramientas son globales de la máquina del PO, así que nada obligatorio depende de ellas. Todos los costes son estimaciones.
@@ -234,6 +256,8 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 | `nestjs-zod` para el OpenAPI | La versión 5.5.0 solo declara compatibilidad con NestJS 10 y 11, y ya no hace falta |
 | `zod-openapi` con las rutas escritas a mano | El documento y las rutas reales podrían separarse sin que nadie lo notara |
 | Empaquetar la API con un _bundler_ | Otra herramienta que aprender y explicar, para resolver lo que ya resuelven las condiciones de `exports` |
+| `eslint --fix` y `prettier --write` en el pre-commit | El commit dejaría de llevar exactamente lo que se preparó y se revisó |
+| Buscar `--no-verify` en el texto del comando | Rechazaría también los mensajes de commit que solo lo mencionan |
 
 ## Consecuencias
 
@@ -250,12 +274,14 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
+- Que Claude Code ejecute el hook de `.claude/settings.json` tal como está registrado. Se probó su comando con Git Bash y la entrada que documenta Claude Code, no dentro de una sesión.
 
 ## Fuentes
 
 - Vitest: [coverage](https://vitest.dev/config/coverage), [projects](https://vitest.dev/guide/projects), [changed](https://vitest.dev/config/changed), [condiciones propias](https://vitest.dev/guide/common-errors)
 - TypeScript: [`customConditions`](https://www.typescriptlang.org/tsconfig/#customConditions)
-- Husky: [how-to](https://typicode.github.io/husky/how-to.html)
+- Husky: [how-to](https://typicode.github.io/husky/how-to.html); [_lint-staged_](https://github.com/lint-staged/lint-staged); [_commitlint_](https://commitlint.js.org/)
+- Claude Code: [hooks](https://code.claude.com/docs/en/hooks)
 - gitleaks: [`cmd/git.go`](https://github.com/gitleaks/gitleaks/blob/master/cmd/git.go), [gitleaks-action](https://github.com/gitleaks/gitleaks-action)
 - NestJS: [SWC](https://docs.nestjs.com/recipes/swc), [OpenAPI y Standard Schema](https://docs.nestjs.com/openapi/introduction)
 - GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github)
