@@ -18,6 +18,7 @@ Aplicación web de recetas en comunidad. Es el TFM de un máster de IA y lo hace
 | `tools/`             | Comprobaciones de las puertas de calidad           | Existe |
 | `.husky/`            | Hooks de Git: pre-commit, commit-msg y pre-push    | Existe |
 | `.claude/hooks/`     | Hook de Claude Code que impide saltarse los de Git | Existe |
+| `.github/`           | CI, Dependabot y plantilla de PR                   | Existe |
 | `compose.yaml`       | Entorno local con Docker Compose                   | Existe |
 | `docker/`            | Imágenes propias del entorno local                 | Existe |
 

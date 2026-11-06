@@ -1,0 +1,92 @@
+# Dependabot (ADR-0005): npm every week, GitHub Actions and Docker images every month, so that the
+# Actions minutes of a private repository go to code. The pull requests target `develop`, the
+# default branch, and CI checks them like any other.
+version: 2
+
+updates:
+  # pnpm, which Dependabot supports up to version 12. One entry at the root, next to
+  # `pnpm-workspace.yaml` and the lockfile, which list every package of the workspace.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Madrid
+    # pnpm refuses versions published less than a day ago, so Dependabot waits longer than that.
+    cooldown:
+      default-days: 3
+    # "build(deps): bump ..." and "build(deps-dev): bump ...", in Conventional Commits.
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # Minor and patch updates share one pull request. A major one comes alone: it can break.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint and openapi-typescript do not accept TypeScript 7 yet (CLAUDE.md).
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Node's types follow Node 24, the version of `.node-version`.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: '06:00'
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 3
+    # The actions are pinned to a commit with the version in a comment, and Dependabot updates both.
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /docker/web
+      - /docker/firebase-auth
+    schedule:
+      interval: monthly
+      time: '06:00'
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      images:
+        patterns: ['*']
+        # The same image in several Dockerfiles, such as `node`, moves in one pull request.
+        group-by: dependency-name
+    ignore:
+      # Node follows `.node-version`, which Dependabot does not update, so a new major is a decision.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+      time: '06:00'
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      compose-images:
+        patterns: ['*']
+    ignore:
+      # A new major of Postgres changes its data folder, and must match production (T10).
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

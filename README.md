@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura del dominio, y los hooks de Git que las aplican antes de cada commit y cada push. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, y una CI en GitHub Actions que las repite. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
 ## Stack previsto
 
@@ -32,6 +32,7 @@ docs/adr             Decisiones de arquitectura
 docker               Imágenes propias del entorno local
 tools                Comprobaciones propias de las puertas de calidad
 .husky               Hooks de Git
+.github              CI, Dependabot y plantilla de PR
 compose.yaml         Entorno local con Docker Compose
 ```
 
@@ -105,7 +106,20 @@ brew install gitleaks                           # macOS
 
 En Linux, con los binarios de sus [versiones publicadas](https://github.com/gitleaks/gitleaks#installing).
 
+Un comentario `gitleaks:allow` no silencia un hallazgo, ni aquí ni en la CI. Un falso positivo se anota en `.gitleaksignore` ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+
 Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook, con `--no-verify` o con `HUSKY=0`, está prohibido en este proyecto. Claude Code tampoco puede hacerlo: `.claude/settings.json` registra un hook suyo que rechaza esos comandos antes de ejecutarlos, en Bash y en PowerShell. Sus pruebas están en `.claude/hooks/` y forman parte de `pnpm test`.
+
+## Integración continua
+
+GitHub Actions ejecuta `.github/workflows/ci.yml`, sin secretos. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+
+| Cuándo | Trabajo | Qué comprueba |
+| --- | --- | --- |
+| Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
+| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
+
+Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de las acciones y las imágenes de Docker (`.github/dependabot.yml`).
 
 ## Entorno local
 
