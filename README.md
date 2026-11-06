@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, y las puertas de lint y cobertura del dominio. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
 ## Stack previsto
 
@@ -27,6 +27,7 @@ apps/web             Web (React + Vite)
 packages/domain      Reglas de negocio en TypeScript puro
 packages/contracts   Esquemas compartidos entre API y web
 packages/tokens      Tokens de diseño
+e2e                  Pruebas de extremo a extremo con Playwright y axe
 docs/adr             Decisiones de arquitectura
 docker               Imágenes propias del entorno local
 tools                Comprobaciones propias de las puertas de calidad
@@ -56,6 +57,8 @@ pnpm install
 | `pnpm test:integration` | Prueba migraciones y semillas contra un Postgres real. Necesita Docker, y falla si no lo encuentra |
 | `pnpm test:tokens` | Compila los tokens de diseño en memoria y comprueba los cuatro temas |
 | `pnpm test:web` | Prueba la web con Testing Library, sin navegador y sin Docker |
+| `pnpm test:e2e` | Arranca o actualiza el entorno local y prueba la web en Chromium, con Playwright y axe. Necesita Docker, falla sin él y deja el entorno en marcha |
+| `pnpm test:e2e:install` | Descarga el Chromium de Playwright que usa `pnpm test:e2e`. Basta una vez por máquina |
 | `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
 | `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API |
@@ -105,6 +108,8 @@ docker compose down -v  # Para todo y borra los datos
 ```
 
 Para ejecutar los comandos `db:*` desde esta máquina contra ese Postgres, define `DATABASE_URL` con el valor que aparece en `.env.example`.
+
+`pnpm test:e2e` usa este mismo entorno: lo arranca con `--build`, para probar siempre el código actual, y no lo para al terminar ([ADR-0005](docs/adr/0005-puertas-de-calidad.md)).
 
 ## Licencia
 

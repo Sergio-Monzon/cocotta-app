@@ -29,6 +29,7 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 - **Solo `GET` y `HEAD`, sin credenciales.** Cada método nuevo se añade con su endpoint.
 - **La web llama a la URL completa de la API,** que se fija al compilar con `VITE_API_BASE_URL`. Va dentro del JavaScript público, así que nunca es un secreto.
 - **CORS no es control de acceso.** Solo lo aplica el navegador, y `curl` lee la respuesta igual. La autorización llega en M2.
+- **`pnpm test:e2e` lo comprueba en Chromium:** la web lee la respuesta, y una página de otro origen no puede.
 
 ## Qué guarda el _service worker_
 
@@ -36,7 +37,7 @@ Decidido en T5. Un _service worker_ es un programa que el navegador instala y qu
 
 - **Solo la estructura de la aplicación:** HTML, JavaScript, CSS, fuentes e iconos de la propia compilación, para que la página abra sin red.
 - **Nada de la API.** No hay `runtimeCaching`, así que ninguna ruta coincide con otro origen y la petición va directa a la red. Además, el cliente pide `cache: 'no-store'`, para que tampoco responda la caché HTTP del navegador.
-- **Sin red, la página muestra su estado de fallo,** nunca una respuesta antigua como si fuera actual. Comprobado en Edge sin interfaz: con la API parada, y con la API y la web paradas a la vez, la página abre y avisa del fallo. La caché tiene 12 entradas, y ninguna es de la API.
+- **Sin red, la página muestra su estado de fallo,** nunca una respuesta antigua como si fuera actual. Comprobado en Edge sin interfaz: con la API parada, y con la API y la web paradas a la vez, la página abre y avisa del fallo. La caché tiene 12 entradas, y ninguna es de la API. Desde T6 lo comprueba `pnpm test:e2e` en cada ejecución ([ADR-0005](0005-puertas-de-calidad.md)).
 - **Se actualiza sola** (`autoUpdate`): la versión nueva se aplica en la siguiente carga, sin pedir nada a la persona.
 
 ## Fuentes e iconos

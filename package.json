@@ -21,6 +21,8 @@
     "test:integration": "pnpm --filter @cocotta/api run test:integration",
     "test:tokens": "pnpm --filter @cocotta/tokens run test",
     "test:web": "pnpm --filter @cocotta/web run test",
+    "test:e2e": "docker compose up -d --build --wait && pnpm --filter @cocotta/e2e run test",
+    "test:e2e:install": "pnpm --filter @cocotta/e2e exec playwright install chromium",
     "dev:web": "pnpm tokens:build && pnpm --filter @cocotta/web run dev",
     "build:api": "pnpm --filter @cocotta/api... run build",
     "build:web": "pnpm --filter @cocotta/web... run build",
