@@ -85,6 +85,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 6, rama `feat/m0-web` (T5, CORS y web): `bdbff0b`, `1f1b747` y `07b5905`, más los commits que anotan el progreso. PR #7, fusionado en `develop` el 5/11/2026 (`340bd1d`). Se dividió porque T5 rondaba las 1.700 líneas y había sitio para 2 PR.
   - Tramo 7, rama `feat/m0-e2e` (T6): `0f9b079`, `ecd8cc3` y `0277424`, más los commits que anotan el progreso. PR #8, fusionado en `develop` el 6/11/2026 (`97b1b70`).
   - Tramo 8, rama `feat/m0-hooks` (T7), apilada sobre el tramo 7 mientras #8 siga abierto: `ad2fd7b`, `8eaf321` y `d0724af`, más los commits que anotan el progreso. PR #9, fusionado en `develop` el 6/11/2026 (`d14d6e4`); GitHub lo cambió solo a `develop` al fusionarse el #8.
+  - Tramo 9, rama `feat/m0-ci` (T8), apilada sobre `chore/design-skills` (PR #10) mientras siga abierto: en curso.
 
 ## Progreso
 
@@ -154,4 +155,4 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 ## Siguiente paso
 
-T8, CI, con un redactor delegado. Frontera revisada: `d0724af`. Desde T7, los commits de esta sesión necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+T8, CI, con un redactor delegado, en la rama `feat/m0-ci`. Frontera revisada: `d0724af`. Desde T7, los commits de esta sesión necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
