@@ -58,6 +58,7 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm test:domain` | Prueba el dominio y falla si la cobertura baja del 100 % |
 | `pnpm test:api` | Prueba la API sin Docker, con peticiones HTTP a través de Fastify |
 | `pnpm test:integration` | Prueba migraciones y semillas contra un Postgres real. Necesita Docker, y falla si no lo encuentra |
+| `pnpm test:coverage` | Ejecuta las pruebas unitarias y las de integración, y falla si la cobertura global baja del 80 % (70 % en ramas). Necesita Docker |
 | `pnpm test:tokens` | Compila los tokens de diseño en memoria y comprueba los cuatro temas |
 | `pnpm test:web` | Prueba la web con Testing Library, sin navegador y sin Docker |
 | `pnpm test:e2e` | Arranca o actualiza el entorno local y prueba la web en Chromium, con Playwright y axe. Necesita Docker, falla sin él y deja el entorno en marcha |
@@ -73,7 +74,7 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm db:migrate` | Aplica las migraciones pendientes a la base de datos de `DATABASE_URL` |
 | `pnpm db:migrate:down` | Deshace la última migración de esa base de datos |
 | `pnpm db:seed` | Compila la API y aplica `apps/api/seeds/demo` a esa base de datos |
-| `pnpm check:no-coverage-ignore` | Falla si el dominio tiene comentarios que ignoran cobertura |
+| `pnpm check:no-coverage-ignore` | Falla si el código que mide una puerta de cobertura tiene comentarios que la ignoran |
 
 Para arrancar la API compilada, después de `pnpm build:api`:
 

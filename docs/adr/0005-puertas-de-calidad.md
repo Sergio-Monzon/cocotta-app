@@ -23,17 +23,19 @@ Bajar un umbral requiere un ADR nuevo.
 
 ### Conjunto: 80 % y ramas al 70 %
 
-- **Qué mide:** unitarias e integración, con Vitest. Las e2e de Playwright no suman, porque son otro proceso.
+- **Qué mide:** el `src` de cada app y paquete, con las pruebas unitarias y las de integración, en una sola ejecución de Vitest: `pnpm test:coverage`. Las e2e de Playwright no suman, porque son otro proceso. Las comprobaciones de `tools/` y `.claude/hooks/` tampoco, porque revisan el repositorio y no forman parte de la aplicación.
 - **Por qué ramas al 70 %:** detecta caídas sin forzar pruebas de relleno. El 100 % del dominio ya cubre lo crítico.
-- **Desde cuándo:** bloquea desde el cierre de M0.
+- **Desde cuándo:** bloquea desde T8, en la CI de cada push. Se adelanta al cierre de M0 porque el código ya cumple los umbrales.
 
 Queda excluido, con el motivo escrito en la configuración:
 
 | Excluido | Motivo |
 | --- | --- |
 | Código generado: cliente OpenAPI, salida de tokens, _service worker_ | No lo escribe nadie a mano |
+| Declaraciones de tipos (`*.d.ts`) | No contienen código que se ejecute. El cliente OpenAPI es una de ellas |
 | `*.stories.tsx` | Son documentación de componentes |
 | `main.ts` y `main.tsx` | Solo arrancan la aplicación |
+| Otros puntos de entrada: `seed.ts`, `generate.ts` y `check.ts` de la API, y `cli.ts` de los tokens | Solo arrancan un comando, y lo que arrancan tiene pruebas. Se ejecutan de verdad en otro sitio: Compose aplica las semillas, la imagen de la web compila los tokens y la CI pasa `pnpm openapi:check` en cada push. Añadido en T8 |
 | Envoltorios finos de APIs de navegador (_wake lock_, audio) | Se prueban con Playwright |
 
 Las migraciones SQL no entran, porque no son código que mida Vitest.
@@ -54,7 +56,8 @@ Decidido en T3 y comprobado ejecutándolo.
 | Comando | Qué configuración manda | Cobertura |
 | --- | --- | --- |
 | `pnpm test:domain` | `packages/domain/vitest.config.ts` | La mide y exige el 100 % |
-| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'packages/tokens', 'apps/api', 'apps/web']` | No la mide. T8 añadirá aquí el umbral global |
+| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'packages/tokens', 'apps/api', 'apps/web', ...]` | No la mide |
+| `pnpm test:coverage` | El mismo archivo, en modo `coverage` (`vitest run --mode coverage`), que añade el proyecto `api-integration` | La mide y exige el 80 % y el 70 % en ramas |
 
 El archivo del dominio hace los dos papeles: manda cuando el dominio se ejecuta solo, y es un proyecto más cuando se ejecuta desde la raíz. Vitest no admite `coverage` en un proyecto, así que nada en la raíz puede aflojar el 100 %. Comprobado con un archivo sin pruebas: `pnpm test:domain` falla y `pnpm test` sigue en verde.
 
@@ -64,7 +67,7 @@ Decidido en T4 y comprobado ejecutándolo.
 
 - **Ejecución propia:** `pnpm test:integration`, con `apps/api/vitest.integration.config.ts`. Viven en `apps/api/test/integration`, y `apps/api/vitest.config.ts` las excluye, así que `pnpm test`, `pnpm test:api` y el pre-push no necesitan Docker.
 - **Sin Docker, fallan.** Testcontainers lanza un error en `beforeAll` y el proceso termina con código 1. El resumen de Vitest cuenta esas pruebas como omitidas, pero marca sus archivos como fallidos: nada se salta en silencio. Comprobado con `DOCKER_HOST` inalcanzable y en un contenedor Linux sin Docker.
-- **Listas para la cobertura de T8.** Ese archivo es un proyecto más de Vitest, llamado `api-integration`. Una configuración de la raíz con `projects: ['packages/domain', 'apps/api', 'apps/api/vitest.integration.config.ts']` y `coverage` mide unitarias e integración en una sola ejecución (comprobado con una configuración temporal: 103 pruebas). No se añade al `vitest.config.ts` de la raíz, porque entonces `pnpm test` pediría Docker.
+- **Suman a la cobertura global.** Ese archivo es un proyecto más de Vitest, llamado `api-integration`. El `vitest.config.ts` de la raíz solo lo añade en modo `coverage`, el de `pnpm test:coverage`, así que `pnpm test` y el pre-push siguen sin pedir Docker. Se eligió el modo de Vite, una opción documentada de Vitest, en lugar de una variable de entorno propia o de un segundo archivo de configuración que repetiría la lista de proyectos (T8).
 - **Una sola versión de Postgres.** Solo se escribe en `compose.yaml`. Las pruebas leen de ahí la imagen y fallan si no encuentran exactamente una, y una de ellas compara el número con el `server_version` real. Un archivo aparte con la versión sería una pieza más para guardar una línea.
 - **`ssr.resolve.conditions` no nombra `import`.** Vitest pasa esa lista a Node como `--conditions`, así que un `require()` de CommonJS recibía la versión ES de los paquetes duales. `pg` no cargaba: `Class extends value [object Module]`.
 
@@ -75,7 +78,7 @@ La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por 
 - las pruebas del dominio salen de la especificación y citan su regla;
 - hay propiedades con fast-check en alias, marcas y alérgenos;
 - hay mutación con Stryker en alérgenos: manual, al cerrar M3, sin bloquear la CI (TFM-12);
-- los comentarios de ignorar están prohibidos en el dominio, y la CI los busca;
+- los comentarios de ignorar están prohibidos en todo lo que mide una puerta de cobertura: el dominio entero y el `src` de cada app y paquete. `pnpm check:no-coverage-ignore` los busca;
 - no se escriben pruebas de relleno para llegar al 80.
 
 ## Cómo se consumen los paquetes del espacio de trabajo
