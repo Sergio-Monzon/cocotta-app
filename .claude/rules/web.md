@@ -8,7 +8,7 @@ paths:
 ## Tokens
 
 - Solo tokens de G1 (la guía de marca), compilados en `packages/tokens` como variables CSS.
-- Ningún color escrito a mano. Si falta un valor, se añade el token, no el color.
+- Ningún color escrito a mano. Si falta un valor, se propone el token al PO, no se escribe el color.
 
 ## Textos
 
@@ -36,6 +36,15 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 - El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002). `e2e/tests/service-worker.spec.ts` falla si lo hace.
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
+
+## Skills de diseño de terceros
+
+Las de [`THIRD-PARTY.md`](../skills/THIRD-PARTY.md) dan criterio: si algo debe animarse, qué propiedad mover, qué revisar. Los valores no salen de ellas.
+
+- Todo valor sale de los tokens de G1 o de G2: color, fuente, tamaño, espacio, duración, curva y texto. Los ejemplos de una skill no se copian con sus valores.
+- Si una skill recomienda un valor que los tokens no tienen, se propone el token al PO. Nunca se escribe a mano.
+- El movimiento reducido ya está en los tokens de `[data-motion="reduce"]`. Se usan esos tokens, no valores propios dentro de `@media (prefers-reduced-motion)`.
+- Si una skill propone una biblioteca, o remite a una skill que no está instalada, no se instala nada: una dependencia nueva necesita un ADR.
 
 ## Antipatrones vistos
 

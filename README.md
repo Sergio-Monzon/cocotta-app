@@ -147,3 +147,4 @@ El máster es de IA y permite su uso completo. Este proyecto lo hacen una person
 - **Qué hace el Product Owner:** decide, revisa lo que se incorpora y debe poder explicar cada parte.
 - **Commits:** no llevan atribución de IA, por decisión del proyecto. Este apartado es la declaración de uso.
 - **Instrucciones:** las que recibe la IA son públicas junto al código, en [`CLAUDE.md`](CLAUDE.md) y [`.claude/rules/`](.claude/rules/).
+- **Skills de terceros:** la IA usa ocho skills de diseño de Emil Kowalski, con licencia MIT, copiadas sin cambios en [`.claude/skills/`](.claude/skills/THIRD-PARTY.md). Aportan criterio sobre el movimiento y la interfaz; los valores siguen saliendo de la guía de marca.

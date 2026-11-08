@@ -115,4 +115,5 @@ Sin bucles: una corrección como máximo por hallazgo, lo que quede abierto pasa
 
 - Decisiones: [`docs/adr/`](docs/adr/README.md). Una decisión técnica nueva necesita un ADR.
 - Reglas por zona: [`domain`](.claude/rules/domain.md), [`api`](.claude/rules/api.md) y [`web`](.claude/rules/web.md).
+- Skills de diseño de terceros: dan criterio, y los valores salen de G1 y G2 ([regla](.claude/rules/web.md), [origen y licencia](.claude/skills/THIRD-PARTY.md)).
 - Trabajo en curso: `odd/tasks/`.
