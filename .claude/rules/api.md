@@ -21,6 +21,13 @@ paths:
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 - CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`, y un endpoint con un método nuevo lo añade en `shared/http/cors.ts` (ADR-0002).
 
+## Errores y Sentry (ADR-0006)
+
+- Un caso de uso lanza el error y no informa de él. `ReportServerErrorsFilter` envía a Sentry lo que termina en 5xx. ESLint impide importar `@sentry/*` o `shared/observability` en `application`.
+- **Un mensaje de error nunca lleva datos de una persona:** ni alérgenos, ni dieta, ni alias, ni el valor que no pasó una validación. El mensaje es lo único del error que sale entero hacia Sentry.
+- Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
+- Sin DSN, Sentry no arranca. Las pruebas que lo necesitan usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
+
 ## Autorización
 
 - **Desde M2:** un guard global deniega por defecto, y lo público se marca con `@Public()`.

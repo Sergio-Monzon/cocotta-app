@@ -1,6 +1,7 @@
 # Continuous integration (ADR-0005). The quality gates run on every push, and the end-to-end tests
-# on pull requests and on `main`. Nothing here needs a secret: every step works with the read-only
-# token that GitHub gives each run.
+# and the dependency test on pull requests and on `main`, which also runs every week. Only that last
+# job uses a secret, `SNYK_TOKEN`, and it is skipped with a notice while the secret does not exist.
+# Every other step works with the read-only token that GitHub gives each run.
 name: CI
 
 on:
@@ -8,13 +9,18 @@ on:
     # Branches only: a tag points at a commit that its branch already checked.
     branches: ['**']
   pull_request:
+  schedule:
+    # Mondays at 06:00 UTC, on the default branch: a vulnerability can be published while nobody
+    # pushes. Only the dependency job runs then.
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request cancels the run that it makes obsolete.
+# A newer push to the same branch or pull request cancels the run that it makes obsolete. The event
+# is part of the group, so the weekly run and a push to the default branch never cancel each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +28,9 @@ jobs:
     name: Quality gates
     # A pull request from a branch of this repository was already checked by the push of that
     # branch. One from a fork has no push here, so it runs them too.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    if: >-
+      github.event_name == 'push' || (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -113,7 +121,7 @@ jobs:
 
   e2e:
     name: End-to-end
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     # Building the images without a cache takes most of it. A slow runner gets room, not a retry.
     timeout-minutes: 30
@@ -171,3 +179,53 @@ jobs:
       - name: Show the Compose logs of a failed run
         if: failure()
         run: docker compose logs --no-color --timestamps
+
+  dependencies:
+    name: Dependency vulnerabilities
+    # On pull requests and `main`, like the end-to-end tests, and every week (ADR-0005).
+    if: >-
+      github.event_name == 'pull_request' || github.event_name == 'schedule' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is the Snyk token set?
+        id: token
+        env:
+          # Only whether the secret exists, never its value.
+          AVAILABLE: ${{ secrets.SNYK_TOKEN != '' }}
+        # Without it the job is skipped, never failed and never passed in silence: the notice shows on
+        # the run and in its summary. A pull request from a fork gets no secrets, and one from
+        # Dependabot only the Dependabot secrets, so they are skipped too unless it is there (ADR-0005).
+        run: |
+          echo "available=$AVAILABLE" >> "$GITHUB_OUTPUT"
+          if [ "$AVAILABLE" != true ]; then
+            message='Snyk did not run, so no dependency was tested: this run has no SNYK_TOKEN secret. ADR-0005 says how to add it.'
+            echo "::notice title=Snyk skipped::$message"
+            {
+              echo '### Snyk skipped'
+              echo
+              echo "$message"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up the Snyk CLI
+        if: steps.token.outputs.available == 'true'
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
+        with:
+          # Pinned, as everything else here. The action checks the download against its checksum.
+          snyk-version: v1.1308.4
+
+      - name: No high or critical vulnerability in the production dependencies
+        if: steps.token.outputs.available == 'true'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        # Every project of the workspace, read from pnpm-lock.yaml with no install, so no dependency
+        # script runs next to the token. `packages` and `e2e` are left out: the apps already include
+        # what those packages ship, and each project counts against the free plan (ADR-0005).
+        run: snyk test --all-projects --exclude=packages,e2e --severity-threshold=high

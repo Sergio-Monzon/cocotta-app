@@ -9,6 +9,8 @@ import { adapters } from '../../adapters'; // lint-control: @typescript-eslint/n
 import { healthResponseSchema } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
 import type { HealthResponse } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
 import { schema } from '../../../../../../packages/contracts/src/index.js'; // lint-control: @typescript-eslint/no-restricted-imports
+import { captureException } from '@sentry/nestjs'; // lint-control: @typescript-eslint/no-restricted-imports
+import { startSentry } from '../../../shared/observability/start-sentry.js'; // lint-control: @typescript-eslint/no-restricted-imports
 import { parseAliasFormat } from '@cocotta/domain';
 import type { RecipeRepository } from '../ports/recipe-repository.js';
 
@@ -22,6 +24,8 @@ export const imported = [
   adapters,
   healthResponseSchema,
   schema,
+  captureException,
+  startSentry,
   parseAliasFormat,
 ];
 export type Imported = RecipeRepository | HealthResponse;

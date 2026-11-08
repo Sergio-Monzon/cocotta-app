@@ -133,6 +133,33 @@ export default defineConfig(
     },
   },
 
+  // Sentry only reaches the browser in the chunk of `shared/observability/sentry.ts`, which `main.tsx`
+  // loads with `import()` when the build has a DSN (ADR-0006). A static import anywhere else would
+  // put it in everyone's bundle. The rule does not see `import()`, and here that is the point.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/shared/observability/sentry.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@sentry/*'],
+              allowTypeImports: true,
+              message: 'Only shared/observability/sentry.ts loads Sentry (ADR-0006).',
+            },
+            {
+              regex: '(^|/)sentry(\\.[jt]sx?)?$',
+              allowTypeImports: true,
+              message: 'Load it with import(), and only with a DSN, as main.tsx does (ADR-0006).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // A NestJS module is an empty class: all it says is in its decorator.
   {
     files: ['apps/api/**/*.ts'],
@@ -162,6 +189,11 @@ export default defineConfig(
             {
               group: ['**/adapters', '**/adapters/**'],
               message: 'Nothing in the application layer knows its adapters (ADR-0004).',
+            },
+            {
+              group: ['@sentry/*', '**/shared/observability', '**/shared/observability/**'],
+              message:
+                'A use case throws, and the global filter reports what ends in a 5xx (ADR-0006).',
             },
             {
               group: [

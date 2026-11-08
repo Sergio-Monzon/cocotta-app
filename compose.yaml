@@ -98,6 +98,12 @@ services:
       # The origins that a browser can read the API from: the web below, under the two names of this
       # machine, and the development server of `pnpm dev:web` (ADR-0002).
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://127.0.0.1:${WEB_PORT:-8080},http://localhost:${WEB_PORT:-8080},http://localhost:5173}
+      # Sentry stays off with an empty DSN, which is the default (ADR-0006). `.env.example` says how
+      # to turn it on for a test.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_SAMPLE_RATE: ${SENTRY_SAMPLE_RATE:-}
     ports:
       - '127.0.0.1:${API_PORT:-3000}:3000'
     depends_on:
@@ -123,6 +129,11 @@ services:
         # Where the browser finds the API: this machine, not the name of a service in this network.
         # It ends up inside the public JavaScript, so it is never a secret.
         VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-3000}
+        # Empty by default, so the web is built without Sentry (ADR-0006).
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-}
+        VITE_SENTRY_RELEASE: ${VITE_SENTRY_RELEASE:-}
+        VITE_SENTRY_SAMPLE_RATE: ${VITE_SENTRY_SAMPLE_RATE:-}
     ports:
       - '127.0.0.1:${WEB_PORT:-8080}:8080'
     depends_on:

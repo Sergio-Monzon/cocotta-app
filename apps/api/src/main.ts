@@ -1,3 +1,6 @@
+// First, so that Sentry starts before anything else loads, when it has a DSN (ADR-0006).
+import './instrument.js';
+
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 

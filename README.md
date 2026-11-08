@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, y una CI en GitHub Actions que las repite. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, una CI en GitHub Actions que las repite, y Sentry en la API y en la web, apagado mientras no tenga DSN. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
 ## Stack previsto
 
@@ -66,7 +66,7 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm test:e2e:install` | Descarga el Chromium de Playwright que usa `pnpm test:e2e`. Basta una vez por máquina |
 | `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
-| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API |
+| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, o con un DSN de Sentry sin el resto de su configuración |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
@@ -86,6 +86,21 @@ pnpm --filter @cocotta/api start
 ```
 
 Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`. Solo autoriza por CORS los orígenes de `CORS_ALLOWED_ORIGINS`, separados por comas, y sin esa variable no autoriza ninguno ([ADR-0002](docs/adr/0002-frontend-react-vite-pwa.md)).
+
+## Errores en Sentry
+
+Sentry está apagado mientras no tenga DSN: el SDK no se inicializa y no sale nada, y una web compilada sin DSN ni siquiera lo contiene. Cuando se activa, la API envía los errores que terminan en un 5xx, y la web los que React no puede manejar y los que nadie captura, siempre sin datos de la persona ni de la petición: ni cuerpo, ni parámetros, ni cookies, ni cabeceras, ni IP ([ADR-0006](docs/adr/0006-observabilidad.md)).
+
+Cada una necesita cuatro variables. Con DSN, las cuatro son obligatorias: la API no arranca y la web no se compila si falta una.
+
+| API | Web | Qué es |
+| --- | --- | --- |
+| `SENTRY_DSN` | `VITE_SENTRY_DSN` | La dirección del proyecto de Sentry. Vacía, Sentry queda apagado |
+| `SENTRY_ENVIRONMENT` | `VITE_SENTRY_ENVIRONMENT` | El entorno, como `local` o `production` |
+| `SENTRY_RELEASE` | `VITE_SENTRY_RELEASE` | La versión, como el commit |
+| `SENTRY_SAMPLE_RATE` | `VITE_SENTRY_SAMPLE_RATE` | La proporción de errores que se envían, de 0 a 1 |
+
+La API las lee al arrancar, del entorno. La web, al compilarse, y acaban en su JavaScript público: el DSN de la web es público por diseño, porque solo permite enviar eventos. Con Compose, se escriben en `.env`, que Git ignora, y la web se vuelve a compilar con `docker compose up -d --build --wait`; `.env.example` las lista vacías. Qué hay que crear en Sentry y dónde va cada valor está en [ADR-0006](docs/adr/0006-observabilidad.md#para-activarlo-p-38).
 
 ## Hooks de Git
 
@@ -112,14 +127,17 @@ Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook,
 
 ## Integración continua
 
-GitHub Actions ejecuta `.github/workflows/ci.yml`, sin secretos. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+GitHub Actions ejecuta `.github/workflows/ci.yml`. Solo Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
 
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
 | Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
 
 Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de las acciones y las imágenes de Docker (`.github/dependabot.yml`).
+
+Para activar Snyk, el PO crea el _token_ en Snyk y lo da de alta como secreto `SNYK_TOKEN` en **Settings → Secrets and variables**, en **Actions** y en **Dependabot**, porque los PR de Dependabot solo reciben los secretos de Dependabot.
 
 ## Entorno local
 
