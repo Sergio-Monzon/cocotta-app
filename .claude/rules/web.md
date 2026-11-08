@@ -37,6 +37,13 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002). `e2e/tests/service-worker.spec.ts` falla si lo hace.
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 
+## Errores y Sentry (ADR-0006)
+
+- Sentry solo entra en la web por `shared/observability/sentry.ts`, y `main.tsx` lo carga con `import()` cuando la compilación tiene DSN. No importes `@sentry/*` ni ese archivo en ningún otro sitio: ESLint lo rechaza, porque metería Sentry en el JavaScript de todos. Los tipos sí se pueden importar.
+- **Un mensaje de error nunca lleva datos de una persona:** ni alérgenos, ni dieta, ni alias, ni lo que escribió.
+- Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
+- Las pruebas usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
+
 ## Skills de diseño de terceros
 
 Las de [`THIRD-PARTY.md`](../skills/THIRD-PARTY.md) dan criterio: si algo debe animarse, qué propiedad mover, qué revisar. Los valores no salen de ellas.

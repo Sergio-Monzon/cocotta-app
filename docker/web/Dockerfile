@@ -18,8 +18,13 @@ COPY apps/web apps/web
 COPY packages/contracts packages/contracts
 COPY packages/tokens packages/tokens
 
-# It ends up inside the public JavaScript, so a build argument is enough, and it is never a secret.
+# They end up inside the public JavaScript, so build arguments are enough, and none is a secret.
+# Without a Sentry DSN, the build leaves Sentry out (ADR-0006).
 ARG VITE_API_BASE_URL
+ARG VITE_SENTRY_DSN
+ARG VITE_SENTRY_ENVIRONMENT
+ARG VITE_SENTRY_RELEASE
+ARG VITE_SENTRY_SAMPLE_RATE
 RUN pnpm --filter @cocotta/web... run build
 
 # This image already runs as a non-root user and listens on 8080.

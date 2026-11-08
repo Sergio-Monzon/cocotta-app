@@ -21,6 +21,10 @@ const CONTROLS = [
     lintedAs: 'apps/api/src/recipes/application/use-cases/lint-control.ts',
   },
   { fixture: 'web-component.tsx', lintedAs: 'apps/web/src/features/rule/lint-control.tsx' },
+  {
+    fixture: 'web-observability.ts',
+    lintedAs: 'apps/web/src/features/rule/lint-control-observability.ts',
+  },
 ];
 
 const RULES_UNDER_CONTROL = [
