@@ -1,6 +1,6 @@
 # ADR-0006 · Observabilidad: errores en Sentry sin datos de salud
 
-**Estado:** propuesta · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** regla 21, D-SS (P-38)
+**Estado:** aceptada · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** regla 21, D-SS (P-38)
 
 ## Contexto
 
@@ -39,7 +39,7 @@ Se cumple la intención de la regla con su equivalente en la 11: **cada categor�
 | `stackFrameVariables`, los valores de las variables locales | `false` |
 | `graphQL`, `genAI`, `mcp`, `databaseQueryData`, `queues` | Todo `false`. Hoy no se usan, y así no empiezan a recogerse solas |
 
-**Para el PO:** la regla 21, tal como está escrita en la bóveda, nombra una opción que ya no existe. Conviene reescribirla en términos de `dataCollection` (P-38).
+**Regla reescrita:** el 8/11/2026, al aceptar este ADR, el PO reescribió la regla 21 de la bóveda en términos de `dataCollection`, y le añadió que un mensaje de error nunca lleva datos de una persona.
 
 ## Qué sale en un evento
 
