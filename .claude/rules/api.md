@@ -21,6 +21,10 @@ paths:
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 - CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`, y un endpoint con un método nuevo lo añade en `shared/http/cors.ts` (ADR-0002).
 
+## Configuración
+
+- Cada variable de entorno se lee al arrancar con una función pura y probada, como `parsePort` en `shared/http/port.ts`. Un valor que no puede ser correcto impide arrancar, con un mensaje que nombra la variable. El mensaje repite el valor solo si no es un secreto.
+
 ## Errores y Sentry (ADR-0006)
 
 - Un caso de uso lanza el error y no informa de él. `ReportServerErrorsFilter` envía a Sentry lo que termina en 5xx. ESLint impide importar `@sentry/*` o `shared/observability` en `application`.
