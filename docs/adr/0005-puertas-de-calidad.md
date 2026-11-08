@@ -167,9 +167,9 @@ Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa c
 | **commit-msg** | _commitlint_ | Menos de 1 s | T7 |
 | **pre-push** | Tipos; dominio al 100 %; pruebas afectadas sin Docker y sin cobertura | 30-90 s | T7 |
 | **CI en cada push** | _commitlint_, _gitleaks_ con todo el historial, formato, lint, control negativo, tipos, búsqueda de comentarios de ignorar, skills de terceros, contrato OpenAPI, cliente generado, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero y, desde M1, contraste | 6-10 min | T8 |
-| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); un fallo en `migrate` o `seed` deja la API parada; Snyk | 6-12 min más | T8-T9 |
+| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); un fallo en `migrate` o `seed` deja la API parada; Snyk sobre las dependencias de producción, que bloquea con una vulnerabilidad alta o crítica | 6-12 min más | T8-T9 |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
-| **Programado** | Snyk semanal; Dependabot: npm cada semana, Actions e imágenes cada mes | Sin intervención | T8-T9 |
+| **Programado** | Snyk cada lunes, sobre `develop`; Dependabot: npm cada semana, Actions e imágenes cada mes | Sin intervención | T8-T9 |
 
 Por qué está cada cosa donde está:
 
@@ -204,7 +204,7 @@ Decidido en T7. Quien más commits hace es Claude, y un hook de Git se salta con
 
 ### La CI
 
-Decidido en T8. Está en `.github/workflows/ci.yml` y no necesita ningún secreto.
+Decidido en T8. Está en `.github/workflows/ci.yml`. Desde T9, el único paso que usa un secreto es el de Snyk, y sin él se omite con un aviso.
 
 - **Dos trabajos.** `Quality gates` se ejecuta en cada push a cualquier rama, con todo lo de la fila «CI en cada push». `End-to-end` se ejecuta en cada PR y en cada push a `main`. Un PR desde una rama de este repositorio no repite las puertas, porque ya pasaron con el push de esa rama; uno desde un _fork_ sí, porque aquí no hay push.
 - **Migraciones desde cero, sin paso propio.** Las pruebas de integración aplican todas las migraciones a una base de datos vacía con el mismo script que ejecuta Compose, las deshacen y las vuelven a aplicar. Van dentro de `pnpm test:coverage`.
@@ -218,6 +218,18 @@ Decidido en T8. Está en `.github/workflows/ci.yml` y no necesita ningún secret
 - **Coste estimado:** unos 4-5 min por push y unos 11-13 min por actualización de un PR (push más e2e), sin caché de capas de Docker. Se mide con la primera ejecución real y en T11.
 - **Dependabot:** npm cada lunes, con las versiones menores y de parche en un solo PR y cada mayor aparte; Actions, Dockerfiles y Compose una vez al mes. Espera 3 días tras cada versión, más que el día que exige pnpm. No propone TypeScript 7, ni una versión mayor de Node, de sus tipos o de Postgres, porque cada una es una decisión.
 - **Sin insignia en el README** mientras el repositorio sea privado: GitHub no las sirve fuera de él.
+
+### Snyk
+
+Decidido en T9. Snyk compara las dependencias con su base de datos de vulnerabilidades conocidas. Va en un trabajo propio, `Dependency vulnerabilities`, en cada PR, en cada push a `main` y cada lunes a las 06:00 UTC sobre la rama por defecto, porque una vulnerabilidad se publica aunque nadie haga push. En la ejecución semanal solo corre este trabajo.
+
+- **Qué prueba:** las dependencias de producción de cada proyecto del espacio de trabajo, leídas de `pnpm-lock.yaml` con `snyk test --all-projects`. No instala nada, así que ningún script de una dependencia se ejecuta junto al _token_. Las de desarrollo quedan para Dependabot: no llegan a nadie, y Snyk no las mira por defecto.
+- **`packages` y `e2e` quedan fuera** (`--exclude=packages,e2e`). Las apps ya incluyen lo que esos paquetes llevan a producción, como Zod a través de `contracts`, y cada proyecto cuenta como una prueba en el plan gratuito, que da 200 pruebas de código abierto. Así cada ejecución cuesta 3 pruebas en lugar de 7: unas 80 al mes con la previsión de la CI, y unas 100 con los PR de Dependabot.
+- **Bloquea con una vulnerabilidad alta o crítica** (`--severity-threshold=high`). Son las que Snyk considera explotables con un efecto serio. Las medias y bajas aparecen a menudo sin arreglo publicado, y bloquear por ellas enseñaría a ignorar la puerta. Dependabot ya propone cada semana las versiones nuevas. Una excepción iría en `.snyk`, con su motivo y su fecha de caducidad, como un falso positivo de _gitleaks_ va en `.gitleaksignore`. Hoy no hay ninguna.
+- **Sin _token_, se omite con un aviso.** Un paso mira si existe el secreto `SNYK_TOKEN`, sin leer su valor. Si falta, el trabajo termina en verde, pero escribe un aviso en la ejecución y en su resumen, y los pasos de Snyk aparecen como omitidos. Con el _token_, cualquier código de salida de Snyk distinto de 0 hace fallar el trabajo: una vulnerabilidad, un error o no encontrar ningún proyecto. El _token_ solo llega, como variable, al paso que lo usa, y nunca se imprime.
+- **Un PR desde un _fork_ no recibe secretos, y uno de Dependabot solo los de Dependabot.** Para que Snyk pruebe también los PR de Dependabot, el mismo _token_ debe darse de alta en los dos sitios (P-38).
+- **La CLI de Snyk se instala con `snyk/actions/setup`,** fijada por commit, y su versión, también: v1.1308.4. La acción comprueba la descarga con su suma de control.
+- **Admite este espacio de trabajo,** comprobado sin red hacia Snyk: la v1.1308.4 analiza pnpm con `snyk-nodejs-lockfile-parser` 2.10.4, y esa versión lee nuestro `pnpm-lock.yaml` como formato 9, con la comprobación estricta de que coincide con cada `package.json`, y encuentra los 7 proyectos. Con `--exclude=packages,e2e` quedan la raíz, la API (197 paquetes de producción) y la web (28). La documentación de Snyk lista pnpm de la 7 a la 10 y los formatos 5.4, 6 y 9. pnpm 11 no aparece, pero escribe el formato 9.
 
 ## Revisión con IA
 
@@ -281,6 +293,10 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 | Buscar `--no-verify` en el texto del comando | Rechazaría también los mensajes de commit que solo lo mencionan |
 | `gitleaks-action` en la CI | Desde la versión 2 no tiene licencia MIT, sino una propia, y pediría una clave si el repositorio pasara a una organización. La imagen oficial hace lo mismo que el hook |
 | Repetir las puertas en cada PR desde una rama propia | Su push ya las pasó: costaría unos 5 min más por actualización |
+| `snyk/actions/node` | Ejecuta la imagen `snyk/snyk:node`, cuya etiqueta cambia sin aviso: fijar la acción no fija lo que se ejecuta |
+| El paquete `snyk` de npm como dependencia | Descarga la CLI en un script de instalación, que habría que permitir en `allowBuilds`, y depende de paquetes con la versión `*` |
+| Snyk en cada push | Gastaría la cuota gratuita en unas semanas. Los PR y la ejecución semanal cubren lo que llega a `develop` y a `main` |
+| Bloquear también con las vulnerabilidades medias | Ruido sin arreglo publicado, que acostumbra a ignorar la puerta |
 
 ## Consecuencias
 
@@ -299,6 +315,7 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
 - Que Dependabot actualice todos los paquetes del espacio de trabajo desde la entrada de la raíz. Lo dirán sus primeros PR.
 - Que Claude Code ejecute el hook de `.claude/settings.json` tal como está registrado. Se probó su comando con Git Bash y la entrada que documenta Claude Code, no dentro de una sesión.
+- Que Snyk funcione en el ejecutor con un _token_ real: la descarga de la CLI, la lectura del espacio de trabajo por la CLI y no solo por su analizador, `--exclude` con pnpm, y cómo cuenta las pruebas el plan gratuito. Solo lo dirá la primera ejecución con el secreto.
 
 ## Fuentes
 
@@ -310,4 +327,5 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - NestJS: [SWC](https://docs.nestjs.com/recipes/swc), [OpenAPI y Standard Schema](https://docs.nestjs.com/openapi/introduction)
 - GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github), [insignias](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge)
 - Dependabot: [ecosistemas](https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories) (pnpm de la 7 a la 12; `docker://` no), [opciones](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)
-- Acciones: [checkout](https://github.com/actions/checkout), [setup-node](https://github.com/actions/setup-node), [pnpm/action-setup](https://github.com/pnpm/action-setup), [upload-artifact](https://github.com/actions/upload-artifact)
+- Acciones: [checkout](https://github.com/actions/checkout), [setup-node](https://github.com/actions/setup-node), [pnpm/action-setup](https://github.com/pnpm/action-setup), [upload-artifact](https://github.com/actions/upload-artifact), [snyk/actions](https://github.com/snyk/actions)
+- Snyk: [JavaScript y pnpm](https://docs.snyk.io/supported-languages/supported-languages-list/javascript/javascript-for-open-source), [planes](https://snyk.io/plans/), [CLI](https://github.com/snyk/cli) (`package.json` de la v1.1308.4); GitHub: [secretos de Dependabot](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions)
