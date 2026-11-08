@@ -36,6 +36,7 @@ Queda excluido, con el motivo escrito en la configuración:
 | `*.stories.tsx` | Son documentación de componentes |
 | `main.ts` y `main.tsx` | Solo arrancan la aplicación |
 | Otros puntos de entrada: `seed.ts`, `generate.ts` y `check.ts` de la API, y `cli.ts` de los tokens | Solo arrancan un comando, y lo que arrancan tiene pruebas. Se ejecutan de verdad en otro sitio: Compose aplica las semillas, la imagen de la web compila los tokens y la CI pasa `pnpm openapi:check` en cada push. Añadido en T8 |
+| `instrument.ts` de la API | Solo pasa el entorno a `startSentry`, que tiene sus pruebas, con DSN y sin él ([ADR-0006](0006-observabilidad.md)). Añadido en T9 |
 | Envoltorios finos de APIs de navegador (_wake lock_, audio) | Se prueban con Playwright |
 
 Las migraciones SQL no entran, porque no son código que mida Vitest.

@@ -9,6 +9,7 @@ import { repository } from '../adapters/persistence/repository.js'; // lint-cont
 import { far } from '../../../elsewhere.js'; // lint-control: @typescript-eslint/no-restricted-imports
 import { readFile } from 'node:fs'; // lint-control: @typescript-eslint/no-restricted-imports
 import { z } from 'zod'; // lint-control: @typescript-eslint/no-restricted-imports
+import { captureException } from '@sentry/core'; // lint-control: @typescript-eslint/no-restricted-imports
 import nodePath = require('node:path'); // lint-control: @typescript-eslint/no-restricted-imports
 export { contract as reexported } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
 
@@ -21,6 +22,7 @@ export const imported = [
   far,
   readFile,
   z,
+  captureException,
   nodePath,
 ];
 export type Imported = Contract;

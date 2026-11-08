@@ -34,8 +34,10 @@ export default defineConfig(({ mode }) => ({
         '**/*.d.ts',
         // Entry points: they only start the app or a command, and what they start is tested. They
         // run for real elsewhere: Compose starts the API, the web and the seeds, the web image
-        // compiles the tokens, and CI runs `pnpm openapi:check` on every push.
+        // compiles the tokens, and CI runs `pnpm openapi:check` on every push. `instrument.ts`
+        // only hands the environment to `startSentry`, which has its own tests.
         'apps/api/src/main.ts',
+        'apps/api/src/instrument.ts',
         'apps/web/src/main.tsx',
         'apps/api/src/shared/database/seed.ts',
         'apps/api/src/shared/openapi/generate.ts',

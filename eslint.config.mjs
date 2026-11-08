@@ -164,6 +164,11 @@ export default defineConfig(
               message: 'Nothing in the application layer knows its adapters (ADR-0004).',
             },
             {
+              group: ['@sentry/*', '**/shared/observability', '**/shared/observability/**'],
+              message:
+                'A use case throws, and the global filter reports what ends in a 5xx (ADR-0006).',
+            },
+            {
               group: [
                 '@cocotta/contracts',
                 '@cocotta/contracts/*',

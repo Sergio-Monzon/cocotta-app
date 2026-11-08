@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, y una CI en GitHub Actions que las repite. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
+**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, una CI en GitHub Actions que las repite, y Sentry en la API, apagado mientras no tenga DSN. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
 ## Stack previsto
 
@@ -86,6 +86,21 @@ pnpm --filter @cocotta/api start
 ```
 
 Lee el puerto de `PORT` (3000 si no está definido) y responde en `GET /health`. Solo autoriza por CORS los orígenes de `CORS_ALLOWED_ORIGINS`, separados por comas, y sin esa variable no autoriza ninguno ([ADR-0002](docs/adr/0002-frontend-react-vite-pwa.md)).
+
+## Errores en Sentry
+
+Sentry está apagado mientras no tenga DSN: el SDK no se inicializa y no sale nada. Cuando se activa, solo envía los errores que terminan en un 5xx, sin datos de la persona ni de la petición: ni cuerpo, ni parámetros, ni cookies, ni cabeceras, ni IP ([ADR-0006](docs/adr/0006-observabilidad.md)).
+
+Para activarlo en la API hacen falta cuatro variables de entorno. Con DSN, las cuatro son obligatorias, y la API no arranca si falta una:
+
+| Variable             | Qué es                                                           |
+| -------------------- | ---------------------------------------------------------------- |
+| `SENTRY_DSN`         | La dirección del proyecto de Sentry. Vacía, Sentry queda apagado |
+| `SENTRY_ENVIRONMENT` | El entorno, como `local` o `production`                          |
+| `SENTRY_RELEASE`     | La versión, como el commit                                       |
+| `SENTRY_SAMPLE_RATE` | La proporción de errores que se envían, de 0 a 1                 |
+
+Con Compose, se escriben en `.env`, que Git ignora; `.env.example` las lista vacías. Qué hay que crear en Sentry y dónde va cada valor está en [ADR-0006](docs/adr/0006-observabilidad.md#para-activarlo-p-38).
 
 ## Hooks de Git
 
