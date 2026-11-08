@@ -1,7 +1,7 @@
 # Continuous integration (ADR-0005) and the deploy of the demo (ADR-0007). The quality gates run on
 # every push, and the end-to-end tests and the dependency test on pull requests and on `main`, which
 # also runs every week. A push to `main` that passes all three deploys the API to Cloud Run and the
-# web to Cloudflare Pages, and checks both.
+# web to Cloudflare Pages, checks both, and measures the web with Lighthouse.
 #
 # Two secrets exist, and each job that needs one is skipped with a notice while its setup does not
 # exist: `SNYK_TOKEN` for the dependency test, and `CLOUDFLARE_API_TOKEN` for the web. Google Cloud
@@ -294,8 +294,8 @@ jobs:
       # token. It grants nothing on GitHub.
       id-token: write
     # This job holds Google credentials, so it installs no npm package: the image installs its own
-    # inside Docker, before signing in, and the check at the end is plain Node. Wrangler runs in the
-    # next job, which has no Google credential (ADR-0007).
+    # inside Docker, before signing in, and the check at the end is plain Node. Wrangler and
+    # Lighthouse run in the next job, which has no Google credential (ADR-0007).
     env:
       # The names that docs/despliegue.md creates.
       REGION: europe-west1
@@ -510,3 +510,24 @@ jobs:
             echo "- Address: $WEB_ORIGIN"
             echo "- Commit: \`$GITHUB_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lighthouse on the public web
+        # Three runs, and the median of each category against the thresholds of ADR-0007. It runs
+        # after the deploy: a failure fails the run, but cannot undo the deploy, so the new version
+        # stays online. @lhci/cli at an exact version, outside the workspace, with the Chrome of the
+        # runner. It sends no report anywhere: they stay in the folder that the next step keeps.
+        working-directory: ${{ runner.temp }}
+        run: >-
+          npx --yes @lhci/cli@0.15.1 autorun
+          --config="$GITHUB_WORKSPACE/tools/lighthouse/lighthouserc.json"
+          --collect.url="$WEB_ORIGIN/"
+
+      - name: Keep the Lighthouse reports
+        # Also when an assertion failed: LHCI writes the reports before it ends with an error.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-report
+          path: ${{ runner.temp }}/lighthouse-report
+          if-no-files-found: ignore
+          retention-days: 30
