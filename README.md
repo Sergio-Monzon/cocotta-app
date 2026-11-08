@@ -78,6 +78,8 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm check:no-coverage-ignore` | Falla si el código que mide una puerta de cobertura tiene comentarios que la ignoran |
 | `pnpm check:vendored-skills` | Falla si una skill de terceros de `.claude/skills/` ya no coincide byte a byte con su commit de origen. Necesita red |
 | `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones o las semillas. Necesita Docker y el proyecto parado, y borra lo que arranca |
+| `pnpm check:deploy-config` | Decide si la CI de `main` puede desplegar: con ninguna variable del despliegue lo omite, y con solo algunas, o con una de otra forma, falla y las nombra ([ADR-0007](docs/adr/0007-despliegue.md)) |
+| `pnpm check:deployment` | Comprueba la demo desplegada: la revisión de Cloud Run, `/health` con CORS, y que Pages sirve la compilación nueva con las cabeceras de `_headers`. Necesita red |
 
 Para arrancar la API compilada, después de `pnpm build:api`:
 
