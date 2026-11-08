@@ -42,7 +42,12 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T7 — Hooks: Husky (pre-commit, commit-msg, pre-push), _lint-staged_, _commitlint_, _gitleaks_ con mensaje claro si falta, y `.claude/settings.json` con el hook que impide usar `--no-verify`. Ruta: delegada. Necesita D-GL.
 - [x] T8 — CI: `.github/workflows/ci.yml` según el flujo aprobado, cobertura global 80/70 que bloquea, _gitleaks_ con historial completo, Dependabot. Ruta: delegada. Necesita D-GH.
 - [x] T9 — Observabilidad y seguridad: Sentry en web y API, inactivo sin DSN; Snyk en la CI, omitido sin token. Ruta: delegada. Para activarlos necesita D-SS.
-- [ ] T10 — Despliegue: imagen de la API, Cloud Run, Neon, R2 y Pages con Workload Identity Federation, alertas de presupuesto y máximo de instancias. Ruta: delegada. Necesita D-P02.
+- [ ] T10 — Despliegue: imagen de la API, Cloud Run, Neon y Pages con Workload Identity Federation, alertas de presupuesto y máximo de instancias. R2 queda para M3 (progreso del 8/11/2026). Ruta: delegada. Necesita D-P02 y D-REG.
+  - [ ] T10.1 — API lista para Cloud Run: un `PORT` vacío o no válido impide arrancar, `enableShutdownHooks()`, y el pool con tiempo límite de conexión y 5 conexiones como máximo (regla 12). Ruta: delegada, con T10.2. Tramo 11.
+  - [ ] T10.2 — Web lista para Pages: `apps/web/public/_headers` con la política de caché de `docker/web/nginx.conf`, y una prueba. Ruta: delegada, con T10.1. Tramo 11.
+  - [ ] T10.3 — Despliegue desde la CI: un trabajo `deploy` en `ci.yml`, solo en los push a `main` y después de las tres puertas. Usa WIF sin claves; sube la imagen a Artifact Registry con el commit como etiqueta; migra con un Cloud Run Job de la misma imagen (ADR-0004); despliega el servicio con 0 a 3 instancias; compila la web con sus variables y la sube a Pages con Wrangler; y comprueba que la API y la web responden. Ruta: delegada, con T10.4 y T10.5. Tramo 12. Necesita D-REG.
+  - [ ] T10.4 — Lighthouse después de cada despliegue, contra la URL pública, con los umbrales en ADR-0007. Ruta: delegada. Tramo 12.
+  - [ ] T10.5 — ADR-0007 «Despliegue» y la guía de alta `docs/despliegue.md`: los comandos de `gcloud` que ejecuta el PO (proyecto, API, Artifact Registry con limpieza, cuentas de servicio, WIF, Secret Manager y presupuesto a 1, 5 y 10 €), los pasos de Neon, Cloudflare, Sentry y GitHub, el primer despliegue y cómo volver atrás. Ruta: delegada. Tramo 12.
 - [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline.
 
 ## Dependencias del PO
@@ -52,8 +57,9 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | D-ID | **Resuelta (4/11/2026):** el PO decide usar su correo personal en los commits, sabiendo que quedará visible al publicar el historial | — | — |
 | D-GH | **Resuelta (4/11/2026):** repositorio privado creado con el OK del PO (P-37), con `develop` por defecto y solo fusión con commit | — | — |
 | D-GL | **Resuelta (4/11/2026):** _gitleaks_ 8.30.1 instalado y comprobado (P-35). Las terminales nuevas lo encuentran; una sesión anterior a la instalación necesita su ruta completa | — | — |
-| D-SS | Cuentas de Sentry y Snyk, y sus secretos (P-38) | Durante T9 | Activar T9, no escribirla |
-| D-P02 | Cuentas de GCP, Neon y Cloudflare (P-02) | Antes de T10 | T10 |
+| D-SS | Cuentas de Sentry y Snyk, y sus secretos (P-38). La de Sentry existe desde el 8/11/2026, y sus DSN se dan de alta en T10.5 | Durante T9 | Activar T9, no escribirla |
+| D-P02 | **Resuelta (8/11/2026):** el PO tiene las cuentas de GCP, Neon y Cloudflare. Los proyectos y los secretos se crean con la guía de T10.5 | — | — |
+| D-REG | Región de la demo para Cloud Run, Artifact Registry y Neon. La de Neon no se puede cambiar después | Antes del tramo 12 | T10.3-T10.5 |
 
 ## Criterios de aceptación
 
@@ -86,7 +92,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 7, rama `feat/m0-e2e` (T6): `0f9b079`, `ecd8cc3` y `0277424`, más los commits que anotan el progreso. PR #8, fusionado en `develop` el 6/11/2026 (`97b1b70`).
   - Tramo 8, rama `feat/m0-hooks` (T7), apilada sobre el tramo 7 mientras #8 siga abierto: `ad2fd7b`, `8eaf321` y `d0724af`, más los commits que anotan el progreso. PR #9, fusionado en `develop` el 6/11/2026 (`d14d6e4`); GitHub lo cambió solo a `develop` al fusionarse el #8.
   - Tramo 9, rama `feat/m0-ci` (T8), apilada sobre `chore/design-skills` (PR #10) mientras siga abierto: `246ec53`, `eaa1282` y `2b160c5`, más los commits que anotan el progreso. PR #11, fusionado en `develop` el 8/11/2026 (`3429434`), después del #10 (`9a457d7`).
-  - Tramo 10, rama `feat/m0-observability` (T9): `79dce71` (Sentry en la API), `7567131` (Sentry en la web) y `4754e08` (Snyk en la CI, que también anota este progreso), más el commit que anota la revisión. PR abierto contra `develop`.
+  - Tramo 10, rama `feat/m0-observability` (T9): `79dce71` (Sentry en la API), `7567131` (Sentry en la web) y `4754e08` (Snyk en la CI, que también anota este progreso), más el commit que anota la revisión. PR #13, fusionado en `develop` el 8/11/2026 (`0b7d2ad`), con la fusión de `develop` en la rama (`87d13b8`) y la aceptación de ADR-0006 (`4f3913d`).
 
 ## Progreso
 
@@ -178,7 +184,18 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - 2026-11-08 · **Para tareas siguientes.** T10: las variables de Sentry en Cloud Run y en Pages, con el commit como versión; subir los _source maps_ de la web necesita un _token_ de Sentry, y si usa identificadores de depuración, `debug_meta` entra en la lista de ADR-0006; la imagen de la API crece unos 71 MB. **Sigue abierto el aviso de T5 para T9:** el contenedor de `api-status` convierte cualquier error en el estado de fallo sin informar de la causa, así que una respuesta fuera del contrato no llega a Sentry; ese archivo quedaba fuera de esta tarea, y la propuesta es pasarle una función que informe, solo para los errores de contrato y no para la red. Después: la configuración, la lista de lo permitido y el Sentry falso están repetidos en la API y en la web; un paquete compartido los juntaría. T11: medir el trabajo de Snyk y comprobar el aviso de omisión en la primera ejecución real.
 - 2026-11-08 · **Revisión nativa del tramo 10:** riesgo alto, por los scripts de shell de `ci.yml`. Consentida por el PO, aprobada sin correcciones con las cuatro lentes (`review-0c6bf3e5c9a0f98b`, autoridad consumida). Cubre hasta `4754e08`. Siete avisos que no bloquean. **Riesgo:** el texto de un error (`value`) llega a Sentry sin filtrar, en la API y en la web; solo lo protege la regla escrita de `.claude/rules/`, sin ninguna comprobación en el código. **Legibilidad:** la lista de lo permitido y la lectura de la configuración están repetidas en la API y en la web, y una puede cambiar sin la otra. **Fiabilidad:** ninguna prueba automática cubre la llamada a `readSentryConfig` desde `vite.config.ts`, que hace fallar la compilación y quita el trozo sin DSN, ni el cableado de `main.tsx` a los tres avisos de error de React; la exclusión de cobertura de `main.tsx` ya no coincide con su motivo, porque ahora decide algo. **Resiliencia:** en `report-errors.ts`, si `startSentry` o un aviso de la cola lanza un error, la promesa queda rechazada sin capturar y la web deja de informar hasta recargar. Todo queda para después; lo más urgente es el texto de los errores, antes de que lleguen datos reales.
 - 2026-11-08 · **El PO acepta ADR-0006** y reescribe la regla 21 de la bóveda en términos de `dataCollection`, con la frase de que un mensaje de error nunca lleva datos de una persona. Al fusionarse el PR #12 de Dependabot (NestJS 12.3.3 y Vite 8.3.6), el PR del tramo 10 chocaba con `develop` solo en `pnpm-lock.yaml`: se fusionó `develop` en la rama (`87d13b8`), conservando el lockfile de la rama y dejando que `pnpm install` aplicara las subidas. Frente a `develop`, el lockfile resultante solo añade Sentry. Comprobado tras la fusión: `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `pnpm test` (334 de 334), `build:api`, `build:web`, `openapi:check` y `client:check`.
+- 2026-11-08 · **Plan de T10**, tras un mapa delegado de la bóveda y del código, porque abarca más de 4 archivos. Se parte en dos tramos: el 11 (T10.1 y T10.2) prepara la API y la web, y el 12 (T10.3 a T10.5) despliega y documenta. **Decisiones por defecto, que el PO puede cambiar:**
+  - R2 queda para M3. El alcance de M0 y el Plan del TFM (§ 4) solo nombran Cloud Run, Neon y Pages, las fotos llegan en M3, y la regla 18 pide la jurisdicción UE desde el primer cubo.
+  - `DATABASE_URL` va en Secret Manager, por la regla 17, aunque el Plan lo deja para el producto. El plan gratuito cubre 6 versiones activas y 10.000 accesos al mes por cuenta de facturación. Los DSN de Sentry no son secretos, porque el de la web va en el JavaScript publicado, así que van como variables de GitHub.
+  - Sin _environments_ de GitHub: en GitHub Free solo existen en los repositorios públicos. Los secretos y las variables son del repositorio, y WIF solo acepta la rama `main` de este repositorio.
+  - Pages recibe una subida directa con Wrangler desde el trabajo de `main`, sin la integración con Git, así que ninguna otra rama compila ni publica una vista previa.
+  - Las migraciones usan la conexión directa de Neon, no la agrupada. En M0 no se cargan semillas: la demo arranca vacía, como pide el criterio de aceptación.
+  - Las URL son las de `run.app` y `pages.dev`; el dominio propio espera a P-05.
+  - De 0 a 3 instancias con un pool de 5 conexiones: 15, por debajo de las 85 de la regla 12.
+  - Se despliega en cada push a `main`, y la concurrencia del flujo deja de cancelar las ejecuciones de `main`, para no cortar un despliegue a medias.
+  - Quedan para después: los _source maps_ de la web, que necesitan un _token_ de Sentry y `debug_meta` en la lista de ADR-0006; la restauración nocturna (M6); e Identity Platform (M2).
+  - **Previsión:** unas 300 líneas el tramo 11 y unas 700 el 12, casi todo la guía y el ADR.
 
 ## Siguiente paso
 
-Fusionar el PR del tramo 10, que es decisión del PO. Para activar Sentry y Snyk hacen falta las cuentas y los secretos de P-38. Después, T10, el despliegue. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+Tramo 11 (T10.1 y T10.2), en la rama `feat/m0-deploy-readiness`. Para el tramo 12 hace falta la región (D-REG). Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
