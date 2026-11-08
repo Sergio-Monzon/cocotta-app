@@ -23,17 +23,19 @@ Bajar un umbral requiere un ADR nuevo.
 
 ### Conjunto: 80 % y ramas al 70 %
 
-- **Qué mide:** unitarias e integración, con Vitest. Las e2e de Playwright no suman, porque son otro proceso.
+- **Qué mide:** el `src` de cada app y paquete, con las pruebas unitarias y las de integración, en una sola ejecución de Vitest: `pnpm test:coverage`. Las e2e de Playwright no suman, porque son otro proceso. Las comprobaciones de `tools/` y `.claude/hooks/` tampoco, porque revisan el repositorio y no forman parte de la aplicación.
 - **Por qué ramas al 70 %:** detecta caídas sin forzar pruebas de relleno. El 100 % del dominio ya cubre lo crítico.
-- **Desde cuándo:** bloquea desde el cierre de M0.
+- **Desde cuándo:** bloquea desde T8, en la CI de cada push. Se adelanta al cierre de M0 porque el código ya cumple los umbrales.
 
 Queda excluido, con el motivo escrito en la configuración:
 
 | Excluido | Motivo |
 | --- | --- |
 | Código generado: cliente OpenAPI, salida de tokens, _service worker_ | No lo escribe nadie a mano |
+| Declaraciones de tipos (`*.d.ts`) | No contienen código que se ejecute. El cliente OpenAPI es una de ellas |
 | `*.stories.tsx` | Son documentación de componentes |
 | `main.ts` y `main.tsx` | Solo arrancan la aplicación |
+| Otros puntos de entrada: `seed.ts`, `generate.ts` y `check.ts` de la API, y `cli.ts` de los tokens | Solo arrancan un comando, y lo que arrancan tiene pruebas. Se ejecutan de verdad en otro sitio: Compose aplica las semillas, la imagen de la web compila los tokens y la CI pasa `pnpm openapi:check` en cada push. Añadido en T8 |
 | Envoltorios finos de APIs de navegador (_wake lock_, audio) | Se prueban con Playwright |
 
 Las migraciones SQL no entran, porque no son código que mida Vitest.
@@ -54,7 +56,8 @@ Decidido en T3 y comprobado ejecutándolo.
 | Comando | Qué configuración manda | Cobertura |
 | --- | --- | --- |
 | `pnpm test:domain` | `packages/domain/vitest.config.ts` | La mide y exige el 100 % |
-| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'packages/tokens', 'apps/api', 'apps/web']` | No la mide. T8 añadirá aquí el umbral global |
+| `pnpm test` | `vitest.config.ts` de la raíz, con `projects: ['packages/domain', 'packages/tokens', 'apps/api', 'apps/web', ...]` | No la mide |
+| `pnpm test:coverage` | El mismo archivo, en modo `coverage` (`vitest run --mode coverage`), que añade el proyecto `api-integration` | La mide y exige el 80 % y el 70 % en ramas |
 
 El archivo del dominio hace los dos papeles: manda cuando el dominio se ejecuta solo, y es un proyecto más cuando se ejecuta desde la raíz. Vitest no admite `coverage` en un proyecto, así que nada en la raíz puede aflojar el 100 %. Comprobado con un archivo sin pruebas: `pnpm test:domain` falla y `pnpm test` sigue en verde.
 
@@ -64,7 +67,7 @@ Decidido en T4 y comprobado ejecutándolo.
 
 - **Ejecución propia:** `pnpm test:integration`, con `apps/api/vitest.integration.config.ts`. Viven en `apps/api/test/integration`, y `apps/api/vitest.config.ts` las excluye, así que `pnpm test`, `pnpm test:api` y el pre-push no necesitan Docker.
 - **Sin Docker, fallan.** Testcontainers lanza un error en `beforeAll` y el proceso termina con código 1. El resumen de Vitest cuenta esas pruebas como omitidas, pero marca sus archivos como fallidos: nada se salta en silencio. Comprobado con `DOCKER_HOST` inalcanzable y en un contenedor Linux sin Docker.
-- **Listas para la cobertura de T8.** Ese archivo es un proyecto más de Vitest, llamado `api-integration`. Una configuración de la raíz con `projects: ['packages/domain', 'apps/api', 'apps/api/vitest.integration.config.ts']` y `coverage` mide unitarias e integración en una sola ejecución (comprobado con una configuración temporal: 103 pruebas). No se añade al `vitest.config.ts` de la raíz, porque entonces `pnpm test` pediría Docker.
+- **Suman a la cobertura global.** Ese archivo es un proyecto más de Vitest, llamado `api-integration`. El `vitest.config.ts` de la raíz solo lo añade en modo `coverage`, el de `pnpm test:coverage`, así que `pnpm test` y el pre-push siguen sin pedir Docker. Se eligió el modo de Vite, una opción documentada de Vitest, en lugar de una variable de entorno propia o de un segundo archivo de configuración que repetiría la lista de proyectos (T8).
 - **Una sola versión de Postgres.** Solo se escribe en `compose.yaml`. Las pruebas leen de ahí la imagen y fallan si no encuentran exactamente una, y una de ellas compara el número con el `server_version` real. Un archivo aparte con la versión sería una pieza más para guardar una línea.
 - **`ssr.resolve.conditions` no nombra `import`.** Vitest pasa esa lista a Node como `--conditions`, así que un `require()` de CommonJS recibía la versión ES de los paquetes duales. `pg` no cargaba: `Class extends value [object Module]`.
 
@@ -75,7 +78,7 @@ La cobertura dice qué se ejecutó, no qué se comprobó. Una IA presionada por 
 - las pruebas del dominio salen de la especificación y citan su regla;
 - hay propiedades con fast-check en alias, marcas y alérgenos;
 - hay mutación con Stryker en alérgenos: manual, al cerrar M3, sin bloquear la CI (TFM-12);
-- los comentarios de ignorar están prohibidos en el dominio, y la CI los busca;
+- los comentarios de ignorar están prohibidos en todo lo que mide una puerta de cobertura: el dominio entero y el `src` de cada app y paquete. `pnpm check:no-coverage-ignore` los busca;
 - no se escriben pruebas de relleno para llegar al 80.
 
 ## Cómo se consumen los paquetes del espacio de trabajo
@@ -162,10 +165,10 @@ Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa c
 | **pre-commit** | `gitleaks git --pre-commit --staged`; _lint-staged_ con ESLint, Prettier y, desde M1, Stylelint | 5-15 s | T7 |
 | **commit-msg** | _commitlint_ | Menos de 1 s | T7 |
 | **pre-push** | Tipos; dominio al 100 %; pruebas afectadas sin Docker y sin cobertura | 30-90 s | T7 |
-| **CI en cada push** | Lint, tipos, control negativo, búsqueda de comentarios de ignorar, _gitleaks_ con todo el historial, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero, contrato OpenAPI, cliente generado y, desde M1, contraste | 6-10 min | T8 |
-| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); Snyk | 6-12 min más | T8-T9 |
+| **CI en cada push** | _commitlint_, _gitleaks_ con todo el historial, formato, lint, control negativo, tipos, búsqueda de comentarios de ignorar, skills de terceros, contrato OpenAPI, cliente generado, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero y, desde M1, contraste | 6-10 min | T8 |
+| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); un fallo en `migrate` o `seed` deja la API parada; Snyk | 6-12 min más | T8-T9 |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
-| **Programado** | Snyk semanal; Dependabot | Sin intervención | T8-T9 |
+| **Programado** | Snyk semanal; Dependabot: npm cada semana, Actions e imágenes cada mes | Sin intervención | T8-T9 |
 
 Por qué está cada cosa donde está:
 
@@ -185,7 +188,7 @@ Decidido en T7 y comprobado ejecutándolo en un clon aparte.
 - **_lint-staged_ solo comprueba:** `eslint --max-warnings=0` y `prettier --check`, sin `--fix` ni `--write`. El commit lleva exactamente lo que se preparó, y lo revisado es lo que se sube. Arreglarlo es un comando: `pnpm format` o `eslint --fix`.
 - **_commitlint_ usa `@commitlint/config-conventional`, sin reglas propias.** Los 50 commits que había al añadirlo la cumplen, con sus cuerpos de varias líneas; las fusiones de GitHub las ignora.
 - **Sin `origin/develop`, el pre-push ejecuta todas las pruebas,** no ninguna. Sin la rama de partida no se puede saber qué está afectado, y un push nunca debe llevar menos pruebas de las debidas. Un cambio en `package.json` o en la configuración de Vitest también hace que `--changed` las ejecute todas.
-- **El pre-push prueba el directorio de trabajo,** no exactamente los commits que se suben: un cambio sin commit cuenta, y un push de otra rama prueba la actual. Lo subido lo probará la CI (T8).
+- **El pre-push prueba el directorio de trabajo,** no exactamente los commits que se suben: un cambio sin commit cuenta, y un push de otra rama prueba la actual. Lo subido lo prueba la CI.
 
 ### El hook de Claude Code
 
@@ -196,7 +199,24 @@ Decidido en T7. Quien más commits hace es Claude, y un hook de Git se salta con
 - **Si no sabe, rechaza.** Una entrada que no puede leer termina con código 2, que también bloquea: un guardián roto no debe dejar pasar nada. Un _here-document_ sin cierre se lee como comandos.
 - **La respuesta** es la decisión `deny` en JSON, con código 0. Su motivo le dice a Claude qué hacer: arreglar lo que dice el hook o, si el hook está roto, parar y avisar.
 - **Se registra en la forma con shell,** `node "$CLAUDE_PROJECT_DIR/..."`, que Claude Code ejecuta con Git Bash en Windows. La forma sin shell (`args`) y `onFailure: "block"`, que bloquea también si el hook no arranca, no se usan: no se han podido probar, y `onFailure` pide Claude Code 2.1.295, más nuevo que el de esta máquina (2.1.261).
-- **No lo cubre todo:** un alias de Git (`git ci -n`), un script que haga el commit, `git` dentro de una variable, `pwsh -EncodedCommand`, editar `.git/config` o borrar `.husky/_`, y `~/.config/husky/init.sh`, que Husky ejecuta antes de mirar `HUSKY`. Por eso la CI repetirá las comprobaciones (T8).
+- **No lo cubre todo:** un alias de Git (`git ci -n`), un script que haga el commit, `git` dentro de una variable, `pwsh -EncodedCommand`, editar `.git/config` o borrar `.husky/_`, y `~/.config/husky/init.sh`, que Husky ejecuta antes de mirar `HUSKY`. Por eso la CI repite las comprobaciones.
+
+### La CI
+
+Decidido en T8. Está en `.github/workflows/ci.yml` y no necesita ningún secreto.
+
+- **Dos trabajos.** `Quality gates` se ejecuta en cada push a cualquier rama, con todo lo de la fila «CI en cada push». `End-to-end` se ejecuta en cada PR y en cada push a `main`. Un PR desde una rama de este repositorio no repite las puertas, porque ya pasaron con el push de esa rama; uno desde un _fork_ sí, porque aquí no hay push.
+- **Migraciones desde cero, sin paso propio.** Las pruebas de integración aplican todas las migraciones a una base de datos vacía con el mismo script que ejecuta Compose, las deshacen y las vuelven a aplicar. Van dentro de `pnpm test:coverage`.
+- **Un fallo en `migrate` o `seed` deja la API parada.** Tras las e2e, `pnpm check:setup-failure` cambia el comando de cada paso por uno que falla, con un archivo de Compose temporal, y exige que `up --wait` falle y que la API no llegue a arrancar. Reutiliza las imágenes ya construidas y tarda unos 15 s. Comprobado: falla si la API depende de `service_started` o si no tiene `depends_on`.
+- **_commitlint_ sobre los commits del push,** porque los commits hechos en la web de GitHub no pasan por el hook: desde el commit anterior del push o, en una rama nueva, desde donde sale de `develop`; en un PR desde un _fork_, desde su base. Los de Dependabot no se comprueban: su título sigue la convención (`.github/dependabot.yml`), pero los enlaces de su cuerpo pueden pasar de los 100 caracteres por línea que exige la configuración.
+- **_gitleaks_ con la imagen oficial de la misma versión que el hook,** fijada por _digest_, sobre todo el historial (`fetch-depth: 0`). Dependabot no actualiza imágenes usadas en un `run`, así que se sube a mano, junto con la del hook.
+- **`gitleaks:allow` no silencia nada,** ni en el hook ni en la CI (`--ignore-gitleaks-allow`). Ese comentario es un salto que cualquiera escribe en la misma línea del secreto, y en un diff pasa desapercibido. Un falso positivo va en `.gitleaksignore`, con su huella exacta: es un archivo aparte que se ve en el PR, y es la única forma de excluir un hallazgo de un commit antiguo. Hoy no hace falta: el historial no tiene hallazgos con la opción activa.
+- **Skills de terceros:** `pnpm check:vendored-skills` compara cada archivo copiado con su commit de origen, con la API de GitHub. Usa el _token_ de solo lectura de la ejecución, que solo sirve para no chocar con el límite de peticiones anónimas.
+- **Linux para las e2e:** Chromium se instala con `--with-deps`, que añade las bibliotecas del sistema. Un paso comprueba antes que los puertos de Compose y el 8081 de la prueba de CORS están libres. Si algo falla, se guardan las trazas de `e2e/test-results` 7 días y se imprimen los registros de Compose.
+- **Seguridad del flujo:** cada acción de terceros fijada por commit, con la versión en un comentario; permisos `contents: read`; `persist-credentials: false`; y un push nuevo a la misma rama cancela la ejecución anterior.
+- **Coste estimado:** unos 4-5 min por push y unos 11-13 min por actualización de un PR (push más e2e), sin caché de capas de Docker. Se mide con la primera ejecución real y en T11.
+- **Dependabot:** npm cada lunes, con las versiones menores y de parche en un solo PR y cada mayor aparte; Actions, Dockerfiles y Compose una vez al mes. Espera 3 días tras cada versión, más que el día que exige pnpm. No propone TypeScript 7, ni una versión mayor de Node, de sus tipos o de Postgres, porque cada una es una decisión.
+- **Sin insignia en el README** mientras el repositorio sea privado: GitHub no las sirve fuera de él.
 
 ## Revisión con IA
 
@@ -258,6 +278,8 @@ feature ──PR──> develop ──PR + tag──> main ──> despliegue
 | Empaquetar la API con un _bundler_ | Otra herramienta que aprender y explicar, para resolver lo que ya resuelven las condiciones de `exports` |
 | `eslint --fix` y `prettier --write` en el pre-commit | El commit dejaría de llevar exactamente lo que se preparó y se revisó |
 | Buscar `--no-verify` en el texto del comando | Rechazaría también los mensajes de commit que solo lo mencionan |
+| `gitleaks-action` en la CI | Desde la versión 2 no tiene licencia MIT, sino una propia, y pediría una clave si el repositorio pasara a una organización. La imagen oficial hace lo mismo que el hook |
+| Repetir las puertas en cada PR desde una rama propia | Su push ya las pasó: costaría unos 5 min más por actualización |
 
 ## Consecuencias
 
@@ -274,6 +296,7 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
+- Que Dependabot actualice todos los paquetes del espacio de trabajo desde la entrada de la raíz. Lo dirán sus primeros PR.
 - Que Claude Code ejecute el hook de `.claude/settings.json` tal como está registrado. Se probó su comando con Git Bash y la entrada que documenta Claude Code, no dentro de una sesión.
 
 ## Fuentes
@@ -284,4 +307,6 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 - Claude Code: [hooks](https://code.claude.com/docs/en/hooks)
 - gitleaks: [`cmd/git.go`](https://github.com/gitleaks/gitleaks/blob/master/cmd/git.go), [gitleaks-action](https://github.com/gitleaks/gitleaks-action)
 - NestJS: [SWC](https://docs.nestjs.com/recipes/swc), [OpenAPI y Standard Schema](https://docs.nestjs.com/openapi/introduction)
-- GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github)
+- GitHub: [planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [métodos de fusión](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github), [insignias](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge)
+- Dependabot: [ecosistemas](https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories) (pnpm de la 7 a la 12; `docker://` no), [opciones](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)
+- Acciones: [checkout](https://github.com/actions/checkout), [setup-node](https://github.com/actions/setup-node), [pnpm/action-setup](https://github.com/pnpm/action-setup), [upload-artifact](https://github.com/actions/upload-artifact)
