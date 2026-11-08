@@ -1,0 +1,249 @@
+# ADR-0007 · Despliegue de la demo en Cloud Run, Neon y Cloudflare Pages
+
+**Estado:** propuesta · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** D-P02, D-REG · **Completa:** [ADR-0004](0004-capas-y-datos.md) (migraciones), [ADR-0005](0005-puertas-de-calidad.md) (la CI) y [ADR-0006](0006-observabilidad.md) (Sentry)
+
+## Contexto
+
+- M0 termina con la demo vacía en una URL pública (criterio de aceptación del hito). La API va en Cloud Run, la base de datos en Neon y la web en Cloudflare Pages, como dice el Plan del TFM.
+- T10.1 y T10.2 dejaron lista cada pieza: la API lee `PORT`, se apaga con SIGTERM y limita su pool; la web lleva su política de caché en `apps/web/public/_headers`.
+- El repositorio es privado en GitHub Free, y se hará público. GitHub Free no tiene _environments_ ni ramas protegidas en un repositorio privado.
+- Todo va en planes gratuitos. Las cuentas y los secretos los crea el PO; Claude no introduce credenciales. La guía de alta es [`docs/despliegue.md`](../despliegue.md).
+
+Vocabulario:
+
+- **Revisión:** cada versión desplegada de un servicio de Cloud Run. El tráfico se reparte entre revisiones, y volver atrás es mover el tráfico a una anterior.
+- **Job de Cloud Run:** un contenedor que se ejecuta hasta terminar y no atiende peticiones. Aquí aplica las migraciones.
+- **Cuenta de servicio:** una identidad de Google para un programa, con sus propios permisos.
+- **Workload Identity Federation (WIF):** Google acepta el token OIDC que GitHub firma para cada ejecución y, si cumple una condición, entrega a cambio un token de Google de corta duración. No hay ninguna clave guardada.
+- **Subida directa:** Pages recibe los archivos ya compilados, sin conectarse al repositorio.
+
+## Decisión
+
+| Pieza | Decisión |
+| --- | --- |
+| Región | Cloud Run y Artifact Registry en `europe-west1` (Bélgica, tarifa 1 de Cloud Run); Neon en `aws-eu-central-1` (Fráncfort). Decidido en D-REG |
+| Entornos | Uno solo, la demo cerrada, con variables y secretos del repositorio |
+| Cuándo | En cada push a `main`, solo si pasan `Quality gates`, `End-to-end` y `Dependency vulnerabilities` |
+| Identidad | WIF sin claves, limitado a la rama `main` de este repositorio por sus identificadores numéricos, y dos cuentas de servicio |
+| Imagen | La etapa `api` de `apps/api/Dockerfile`, con el commit como etiqueta, en Artifact Registry con una política de limpieza |
+| Migraciones | Un job de Cloud Run con la misma imagen y `npm run --silent migrate`, que lee `DATABASE_URL` de Secret Manager. Se ejecuta, y se espera, antes de desplegar el servicio |
+| API | Servicio público de 0 a 3 instancias, con CPU extra al arrancar, CORS limitado al origen de Pages, y Sentry solo con DSN |
+| Web | Compilada en la CI contra la URL del servicio y subida a Pages con Wrangler |
+| Comprobación | La revisión nueva recibe todo el tráfico, `/health` responde, Pages sirve la compilación nueva con las cabeceras de `_headers`, y Lighthouse mide la página |
+
+Queda fuera: R2 (M3), semillas (la demo arranca vacía), _source maps_ de la web, la restauración nocturna (M6), Identity Platform (M2) y un dominio propio (P-05). Las direcciones son las de `*.run.app` y `*.pages.dev`.
+
+## El flujo
+
+```text
+push a main ─┬─ Quality gates ──────────────┐
+             ├─ End-to-end ─────────────────┤
+             ├─ Dependency vulnerabilities ─┼─> Deploy the API ─> Deploy the web
+             └─ Deploy settings ────────────┘    (Google, WIF)     (Cloudflare, Lighthouse)
+```
+
+| Trabajo | Qué hace | Credenciales |
+| --- | --- | --- |
+| `Deploy settings` | Comprueba que existen las variables y el secreto, y su forma (`tools/check-deploy-config.mjs`) | Ninguna. Del secreto solo sabe si existe |
+| `Deploy the API` | Construye la imagen, inicia sesión, la sube, migra, despliega el servicio y comprueba la revisión y `/health` | Google, por WIF |
+| `Deploy the web` | Compila la web, la sube a Pages, comprueba el sitio real y pasa Lighthouse | El _token_ de Cloudflare, solo en el paso que sube |
+
+**Por qué la web va en otro trabajo.** `google-github-actions/auth` deja un archivo de credenciales en la carpeta del repositorio, y `id-token: write` permite a cualquier paso del trabajo pedir un token OIDC nuevo. Wrangler y Lighthouse se descargan con sus dependencias en cada ejecución (véase «La web»), así que van en un trabajo sin ninguna credencial de Google. El trabajo de la API no instala ningún paquete de npm: la imagen instala los suyos dentro de Docker, y se construye antes de iniciar sesión; la comprobación del final es Node sin dependencias.
+
+**Concurrencia.** En `main`, un push nuevo ya no cancela la ejecución en curso, porque podría cortarla a mitad de una migración: espera, y sustituye a la que estuviera esperando. Cada trabajo de despliegue tiene además su propio grupo, sin cancelación. Volver a ejecutar una ejecución antigua despliega su commit antiguo, así que solo se vuelve a ejecutar la última.
+
+## Identidad: WIF y dos cuentas de servicio
+
+**La condición del proveedor** solo acepta tokens de este repositorio y de `main`:
+
+```text
+assertion.repository_id == '<id del repositorio>' &&
+assertion.repository_owner_id == '<id del propietario>' &&
+assertion.ref == 'refs/heads/main'
+```
+
+Usa los identificadores numéricos y no los nombres, como recomienda Google: un nombre se puede volver a registrar tras borrar o renombrar una cuenta, y los `*_id` «son únicos y no se pueden reutilizar». Un PR (`refs/pull/…`), otra rama o un _fork_ no obtienen ningún token. La cuenta de despliegue se concede al conjunto de identidades con ese `repository_id`.
+
+| Cuenta | Rol | Sobre | Para qué |
+| --- | --- | --- | --- |
+| `cocotta-deploy`, la de la CI | `roles/run.developer` | El proyecto | Crear y actualizar el servicio y el job, ejecutar el job y esperarlo, y leer el servicio. No incluye `run.services.setIamPolicy`, así que no puede hacer público nada ni dar acceso a nadie |
+|  | `roles/artifactregistry.writer` | El repositorio `cocotta` | Subir imágenes. Incluye leerlas, que Cloud Run exige a quien despliega |
+|  | `roles/iam.serviceAccountUser` | La cuenta `cocotta-runtime` | Desplegar con esa identidad. Equivale a poder usar sus permisos, que se limitan a leer un secreto |
+| `cocotta-runtime`, la del servicio y el job | `roles/secretmanager.secretAccessor` | El secreto `cocotta-database-url` | Que el job lea `DATABASE_URL` |
+| El conjunto de WIF | `roles/iam.workloadIdentityUser` | La cuenta `cocotta-deploy` | Que la CI actúe como esa cuenta |
+
+- **Sin cuenta propia,** Cloud Run usaría la cuenta por defecto de Compute Engine, que puede tener el rol de editor sobre todo el proyecto.
+- **El servicio se hace público una sola vez, en la guía,** al crearlo con una imagen de ejemplo de Google y `--no-invoker-iam-check`. Las dos formas de hacerlo público exigen `run.services.setIamPolicy`, que solo está en `roles/run.admin`, y desactivar la comprobación del invocador es la que recomienda Google. La CI nunca lo cambia, y la comprobación del final falla si el servicio deja de ser público.
+- **El _token_ de Cloudflare** solo tiene el permiso Account · Cloudflare Pages · Edit, en esta cuenta.
+
+**El límite honesto.** La CI nunca ve `DATABASE_URL`, pero elige la imagen que el job ejecuta con ella. Quien puede hacer push a `main` puede ejecutar cualquier código con acceso a la base de datos. La protección de los datos es, por tanto, quién escribe en `main`: hoy, el PO, y Claude con su OK.
+
+## La imagen y Artifact Registry
+
+**Medida en local** con `docker build -f apps/api/Dockerfile --target api .` y `docker save`:
+
+| Capa | Comprimida |
+| --- | --- |
+| Debian (`trixie-slim`) | 29,9 MB |
+| Node 24 y sus herramientas | 52,8 MB |
+| La aplicación: `dist`, migraciones y dependencias de producción | 31,1 MB |
+| **Total** | **113,8 MB** (572 MB sin comprimir, según `docker image ls`) |
+
+Las capas iguales se guardan una vez por repositorio, así que cada versión nueva añade unos 31 MB mientras no cambie la imagen de Node.
+
+**Limpieza** ([`tools/deploy/artifact-registry-cleanup.json`](../../tools/deploy/artifact-registry-cleanup.json)): se borra lo que tiene más de un día, salvo las 5 versiones más recientes, que siempre se quedan. Son unos 83 + 5 × 31 ≈ 240 MB, y unos 320 MB si la imagen de Node cambia dentro de esas 5 versiones: por debajo de los 0,5 GB gratuitos. La política se aplica una vez al día, así que un día de muchos despliegues puede pasar de 5 durante unas horas.
+
+- **Ventana de vuelta atrás:** Cloud Run necesita la imagen para arrancar una instancia de una revisión antigua, que con 0 instancias mínimas arranca en la primera petición. Solo se puede volver a las revisiones de esas 5 imágenes.
+- **Sin etiquetas inmutables:** volver a ejecutar el mismo commit sube otra vez su etiqueta, y con etiquetas inmutables la limpieza no podría borrar las imágenes etiquetadas.
+
+## Las migraciones
+
+- **Un job, `cocotta-migrate`,** con la misma imagen y el mismo comando que `migrate` en Compose: `--command=npm --args=run,--silent,migrate`. Una sola tarea, sin reintentos y con 10 minutos como máximo. Comprobado en local: el comando, en la imagen `api`, aplica la migración a una base vacía, la segunda vez no hace nada, y con una contraseña mal termina con 1 sin escribirla en la salida.
+- **`DATABASE_URL` sale de Secret Manager** y la lee la cuenta `cocotta-runtime`. Nunca está en GitHub.
+- **La versión `latest` del secreto.** Google recomienda fijar una versión en las variables de entorno, porque cada instancia la lee al arrancar y dos instancias podrían ver valores distintos. Un job de una sola tarea arranca una instancia por ejecución, así que toda una migración ve el mismo valor, y cambiar la URL solo exige añadir una versión.
+- **La conexión directa de Neon, no la agrupada.** `node-pg-migrate` usa un bloqueo de sesión (_advisory lock_), y PgBouncer en modo transacción no conserva la sesión entre transacciones. Neon pide la conexión directa para las migraciones.
+- **Se ejecuta y se espera antes de desplegar el servicio.** Si falla, el paso falla y el servicio sigue con su revisión. Las migraciones solo van hacia delante: el despliegue nunca ejecuta una bajada.
+- **Consecuencia del orden:** durante unos segundos, la API anterior trabaja con el esquema nuevo. Cada migración tiene que ser compatible con la versión anterior de la API: primero se añade, y se quita en una versión posterior.
+
+## El servicio
+
+- **De 0 a 3 instancias** (`--min=0 --max=3`, para todo el servicio): ninguna mientras nadie usa la demo, y como mucho 3 × 5 = 15 conexiones cuando la API abra su pool, por debajo de las 85 de la regla 12 y de las 97 libres de un cómputo de 0,25 CU de Neon.
+- **CPU extra al arrancar** (`--cpu-boost`) y segunda generación (`gen2`), la del proceso 1 de Linux con el que T10.1 midió el apagado.
+- **Público y sin autenticación,** desde la guía.
+- **`CORS_ALLOWED_ORIGINS`** es exactamente el origen de Pages.
+- **Sentry solo con `SENTRY_API_DSN`:** entonces se definen `SENTRY_DSN`, `SENTRY_ENVIRONMENT=demo`, `SENTRY_RELEASE` con el commit y `SENTRY_SAMPLE_RATE=1`. `--set-env-vars` sustituye todas las variables, así que quitar el DSN apaga Sentry en el siguiente despliegue.
+- **Sin secreto de base de datos:** la API no usa la base de datos en M0. M1 añadirá un segundo secreto con la conexión agrupada.
+- **El nombre de la revisión** lleva el commit, el número de la ejecución y el intento (`cocotta-api-1a2b3c4-57-1`), para que la comprobación busque exactamente esa.
+- **El tráfico vuelve a la última revisión** (`update-traffic --to-latest`). Tras una vuelta atrás, el tráfico queda fijo en la revisión elegida, y un push a `main` significa que ese commit es la demo.
+
+## La web
+
+- **Se compila en la CI** con `VITE_API_BASE_URL` igual a la URL que Cloud Run devuelve, y con `VITE_SENTRY_*` solo si existe `SENTRY_WEB_DSN`.
+- **Se sube con Wrangler 4.152.0** (`npx --yes wrangler@4.152.0 pages deploy`), desde una carpeta fuera del espacio de trabajo y sin `--branch`: fuera de Git, Wrangler despliega en la dirección de producción.
+- **Sin `cloudflare/wrangler-action`.** Su versión 4.1.3 elige el gestor de paquetes por el lockfile de la carpeta de trabajo, y aquí ejecutaría `pnpm add wrangler@…` en este espacio de trabajo (`src/packageManagers.ts`). Evitarlo exige `packageManager: npm` y una carpeta de trabajo fuera del repositorio, y entonces la acción solo añade una capa entre el _token_ y Wrangler.
+- **Sin Wrangler en el lockfile.** Arrastra `workerd`, un binario nativo, a la instalación de cada desarrollador y de cada trabajo de la CI.
+- **Lo que se cede en integridad.** La versión de Wrangler es exacta, y npm comprueba cada paquete con la suma que publica el registro. Pero el árbol se resuelve en cada ejecución, sin lockfile: las dependencias directas de Wrangler 4.152.0 y de su Miniflare están fijadas, y las de más abajo pueden llevar rangos. npm, además, ejecuta los scripts de instalación de `esbuild` y `workerd`, que pnpm deniega en el espacio de trabajo. Por eso Wrangler se instala en un paso sin el _token_, y el paso que lo usa encuentra el paquete ya instalado; el código de Wrangler sí se ejecuta con el _token_, que solo puede editar Pages en esta cuenta. Lo mismo vale para `@lhci/cli` 0.15.1, que se ejecuta sin ningún secreto.
+
+## Las comprobaciones después del despliegue
+
+`tools/check-deployment.mjs`, con pruebas contra servidores HTTP locales en `tools/test/`. Solo hace peticiones GET, y repite durante un minuto lo que tarda en estar listo: una instancia que arranca desde cero y el cambio de despliegue en Pages.
+
+| Qué | Dónde | Qué aviso de la revisión del tramo 11 cierra |
+| --- | --- | --- |
+| La revisión de esta ejecución es la última, está lista y recibe el 100 % del tráfico | `Deploy the API` | El del apagado, en parte: demuestra que la revisión nueva sustituyó a la anterior. No observa la señal que recibe la instancia antigua, que con 0 instancias mínimas puede estar ya parada |
+| `/health` responde 200 con `{"status":"ok"}` sin autenticación, y CORS deja leerlo al origen de Pages | `Deploy the API` | — |
+| `/` carga los archivos con _hash_ de esta compilación | `Deploy the web` | — |
+| `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest` y una ruta de la aplicación (`/recetas`) llegan con `Cache-Control: no-cache`, y el _script_ de entrada de `/assets/` con `public, max-age=31536000, immutable` | `Deploy the web` | El de `_headers`: se comprueba el sitio real, no un modelo. `/index.html` redirige a `/`, y se comprueba la respuesta final |
+
+Comprobado en local contra Compose, con la API en 3000 y la web en 8080: pasa; con una revisión que no es la esperada y un `index.html` de otra compilación, falla y nombra las tres diferencias de la revisión y el archivo que falta.
+
+## Lighthouse
+
+- **Tres ejecuciones y la mediana de cada categoría,** con `@lhci/cli` 0.15.1 (Lighthouse 12.6.1) contra la dirección pública, después de las comprobaciones. Usa la emulación de móvil y la red simulada por defecto. La configuración está en [`tools/lighthouse/lighthouserc.json`](../../tools/lighthouse/lighthouserc.json), y los informes se guardan 30 días como artefacto de la ejecución, sin subirlos a ningún servidor.
+- **Un fallo hace fallar la ejecución, pero no deshace el despliegue:** Lighthouse mide lo que ya está publicado. Volver atrás es manual (véase abajo).
+- **Umbrales nuevos,** medidos con el mismo comando contra la web de Compose. No se baja ninguno: no existían. Subirlos es cambiar este ADR; bajarlos exige uno nuevo, como en ADR-0005.
+
+| Categoría        | Medido en local (mediana de 3, dos veces) | Umbral | Margen |
+| ---------------- | ----------------------------------------- | ------ | ------ |
+| Rendimiento      | 77                                        | 70     | 7      |
+| Accesibilidad    | 100                                       | 95     | 5      |
+| Buenas prácticas | 100                                       | 90     | 10     |
+| SEO              | 82                                        | 75     | 7      |
+
+- **Por qué esos márgenes.** El rendimiento varía entre máquinas, y nginx en local sirve el JavaScript sin comprimir (341 kB), mientras Pages lo comprime; en Pages debería medir más. El elemento más grande de la página es el estado de la API, que espera su respuesta: la comprobación de `/health` ya ha despertado una instancia antes de Lighthouse. SEO pierde por la falta de `meta description` y porque `/robots.txt` responde con `index.html`, igual en Pages. Accesibilidad y buenas prácticas no dependen del tiempo, y su margen cubre un aviso nuevo, no una regresión seria; axe sigue siendo la puerta de accesibilidad.
+- **Control:** con un umbral de rendimiento de 90, el mismo comando termina con 1 y dice qué categoría falla.
+
+## Sin configuración
+
+`Deploy settings` comprueba las variables y el secreto antes de nada:
+
+| Estado | Resultado |
+| --- | --- |
+| No existe ninguno | Los despliegues se omiten, con un aviso en la ejecución y en su resumen, como Snyk sin su _token_ |
+| Existen solo algunos, o uno tiene otra forma | Falla y nombra cada uno. No repite un DSN |
+| Existen todos | Despliega |
+
+Los dos DSN de Sentry son opcionales y no cuentan.
+
+## Volver atrás
+
+| Qué | Cómo |
+| --- | --- |
+| La API | `gcloud run services update-traffic cocotta-api --region=europe-west1 --to-revisions=<revisión>=100`, con una de las revisiones de `gcloud run revisions list`. El siguiente push a `main` devuelve el tráfico a la última |
+| La web | En Cloudflare, el proyecto de Pages, **Deployments**, y en el despliegue anterior, **Rollback to this deployment** |
+| La base de datos | Las migraciones solo van hacia delante: una migración rota se corrige con otra nueva. Como último recurso, el plan gratuito de Neon guarda 6 horas de historia para restaurar la rama |
+
+Los pasos exactos están en la guía.
+
+## Lo que cuesta
+
+| Servicio | Gratis cada mes | Uso previsto |
+| --- | --- | --- |
+| Cloud Run | 180.000 vCPU-segundos, 360.000 GiB-segundos y 2 millones de peticiones, por cuenta de facturación, a precio de tarifa 1 | Una demo con pocas visitas, y un job de segundos por despliegue |
+| Salida de datos de Cloud Run | 1 GB, solo desde Norteamérica | Lo que salga de Bélgica, también hacia Neon, se paga desde el primer byte: céntimos con este tráfico |
+| Artifact Registry | 0,5 GB | Unos 240 MB, y 320 como mucho |
+| Secret Manager | 6 versiones activas y 10.000 accesos | 1 versión y un acceso por despliegue |
+| Cloud Logging | 50 GiB por proyecto | Muy por debajo |
+| Neon | 100 CU-horas y 1 GB por proyecto, 5 GB de salida; se suspende a los 5 minutos sin uso, y no se puede evitar | Una base vacía |
+| Cloudflare Pages | 20.000 archivos, 25 MiB por archivo y 100 proyectos; los límites no fijan un máximo para el tráfico de archivos estáticos | Unos 30 archivos por despliegue |
+
+**Alertas de presupuesto a 1, 5 y 10 €,** en un solo presupuesto de 10 € con avisos al 10, al 50 y al 100 %. Avisan por correo; no cortan el gasto.
+
+## Alternativas
+
+| Alternativa | Por qué no |
+| --- | --- |
+| Una clave JSON de una cuenta de servicio | Un secreto en GitHub que no caduca nunca |
+| WIF directo, sin cuenta de servicio | Es lo que prefiere la acción de Google, pero no todos los recursos aceptan un `principalSet`, y con dos cuentas los permisos de la CI están en una identidad que se lee en IAM |
+| `roles/run.admin` para la CI | Solo hace falta para hacer público el servicio, y permitiría cambiar el acceso a cualquier recurso de Cloud Run, como hacer público el job |
+| `--allow-unauthenticated` | Exige el mismo permiso, y falla con la política de organización que restringe compartir por dominio |
+| Migrar desde la CI | Rechazado en ADR-0004: la CI necesitaría acceso a la base de datos |
+| Migrar al arrancar la API | Cada instancia migraría, varias a la vez, y un fallo dejaría el servicio a medias |
+| _Environments_ de GitHub | No existen en GitHub Free para un repositorio privado |
+| Pages conectado a Git | Compilaría y publicaría una vista previa de cada rama; y un proyecto de subida directa no se puede pasar a Git después |
+| `cloudflare/wrangler-action` | Aquí ejecutaría `pnpm add wrangler` en el espacio de trabajo |
+| Wrangler en el lockfile | `workerd` en cada instalación |
+| Una acción de Lighthouse | Otra acción de terceros entre el flujo y `@lhci/cli` |
+| Subir los informes a `temporary-public-storage` | Quedarían en un servidor público de terceros |
+| Lighthouse contra Compose | Mediría nginx, no Pages |
+| Fijar la versión del secreto | Cambiar la URL obligaría a cambiar el flujo |
+| Guardar todas las imágenes | Los 0,5 GB se acabarían en unos 13 despliegues |
+| El `gcloud` instalado en el ejecutor | Su versión cambia con la imagen del ejecutor. `setup-gcloud` fija la 590.0.1 |
+
+## Consecuencias
+
+- Cada migración tiene que funcionar con la versión anterior de la API.
+- Quien controla `main` controla los datos.
+- Solo se puede volver a las revisiones de las 5 imágenes que guarda la limpieza.
+- Solo se vuelve a ejecutar la última ejecución de `main`.
+- Si Lighthouse falla, la versión nueva sigue publicada.
+- La primera visita tras un rato sin uso espera unos segundos a que arranque una instancia, y Neon tarda otro poco en despertar cuando la API lo use.
+- Sin `SNYK_TOKEN`, `Dependency vulnerabilities` pasa con un aviso y no frena el despliegue (ADR-0005).
+- Cuando el repositorio sea público, sus registros también: mostrarán el proyecto, las cuentas de servicio y las URL. Son identificadores, no credenciales.
+- M1 añade el secreto de la conexión agrupada y su permiso para `cocotta-runtime`.
+
+## Supuestos sin verificar
+
+Solo se pueden comprobar con las cuentas reales, en el primer despliegue.
+
+- Que Google acepte la condición del proveedor tal como está escrita, y que el token de un push a `main` la cumpla.
+- Que `roles/run.developer` baste para desplegar el job con un secreto, ejecutarlo y esperarlo. La página de secretos de Cloud Run nombra `roles/run.admin`; la de roles da a `run.developer` todos los permisos de jobs y ejecuciones.
+- Que `gcloud run deploy` conserve la comprobación del invocador desactivada al crear el servicio. Si no, la comprobación de `/health` falla con 403 y lo dice.
+- Que `gcloud` 590.0.1 acepte `--min`, `--max` y `--args=run,--silent,migrate` como tres argumentos.
+- Que `pg` lea la cadena de Neon tal como se copia, con `sslmode=require`, y que Neon ofrezca Postgres 18 al crear el proyecto.
+- Que Wrangler despliegue en producción sin `--branch` fuera de Git, como dice la documentación, y que Pages aplique `_headers` como lo modela T10.2. Lo comprueba el primer despliegue.
+- Que el Chrome del ejecutor arranque con Lighthouse sin `--no-sandbox`, y que los valores en Pages se parezcan a los de local.
+- Que Artifact Registry guarde una vez las capas comunes, y cuánto ocupa de verdad.
+- Que el job escriba sus registros sin un rol de registro, y que la CI no necesite `roles/serviceusage.serviceUsageConsumer`.
+- El consumo real frente al plan gratuito, y el nombre y el formato de **Allowed Domains** en Sentry (ya anotado en ADR-0006).
+
+## Fuentes
+
+- Google Cloud, identidad: [WIF con GitHub Actions](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) (condición obligatoria y campos `*_id`), [`google-github-actions/auth`](https://github.com/google-github-actions/auth) (v3.0.0) y [`setup-gcloud`](https://github.com/google-github-actions/setup-gcloud) (v3.0.1); GitHub: [token OIDC](https://docs.github.com/en/actions/reference/security/oidc) (`repository_id`, `repository_owner_id`, `ref`).
+- Cloud Run: [roles de IAM](https://docs.cloud.google.com/run/docs/reference/iam/roles), [acceso público](https://docs.cloud.google.com/run/docs/authenticating/public), [secretos en jobs](https://docs.cloud.google.com/run/docs/configuring/jobs/secrets), [`gcloud run deploy`](https://docs.cloud.google.com/sdk/gcloud/reference/run/deploy), [`gcloud run jobs deploy`](https://docs.cloud.google.com/sdk/gcloud/reference/run/jobs/deploy), [precios](https://cloud.google.com/run/pricing) y [notas de versión de `gcloud`](https://docs.cloud.google.com/sdk/docs/release-notes).
+- Artifact Registry: [políticas de limpieza](https://docs.cloud.google.com/artifact-registry/docs/repositories/cleanup-policy). Plan gratuito de Google Cloud: [límites](https://docs.cloud.google.com/free/docs/free-cloud-features#free-tier-usage-limits). Presupuestos: [cómo funcionan](https://docs.cloud.google.com/billing/docs/how-to/budgets) y [`gcloud billing budgets create`](https://docs.cloud.google.com/sdk/gcloud/reference/billing/budgets/create).
+- Neon: [planes](https://neon.com/docs/introduction/plans) (actualizada el 4/11/2026), [regiones](https://neon.com/docs/introduction/regions), [conexión agrupada](https://neon.com/docs/connect/connection-pooling) y [extensiones](https://neon.com/docs/extensions/pg-extensions).
+- Cloudflare: [subida directa](https://developers.cloudflare.com/pages/get-started/direct-upload/), [subida directa desde una CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/), [comandos de Wrangler para Pages](https://developers.cloudflare.com/workers/wrangler/commands/pages/), [límites de Pages](https://developers.cloudflare.com/pages/platform/limits/), [identificador de la cuenta](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/) y el código de [`wrangler-action`](https://github.com/cloudflare/wrangler-action) v4.1.3 (`src/packageManagers.ts`).
+- GitHub Actions: [concurrencia](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) y [variables](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables).
+- Lighthouse CI: [configuración](https://github.com/GoogleChrome/lighthouse-ci/blob/main/docs/configuration.md) (`aggregationMethod`, `minScore`, `filesystem`) y el código de `autorun` en la v0.15.1, que sube los informes antes de terminar con error.
+- Sentry: [dominios permitidos](https://docs.sentry.io/concepts/data-management/filtering/).

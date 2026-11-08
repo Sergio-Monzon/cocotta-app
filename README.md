@@ -139,6 +139,10 @@ Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de la
 
 Para activar Snyk, el PO crea el _token_ en Snyk y lo da de alta como secreto `SNYK_TOKEN` en **Settings → Secrets and variables**, en **Actions** y en **Dependabot**, porque los PR de Dependabot solo reciben los secretos de Dependabot.
 
+## Despliegue
+
+La demo se despliega desde `main`: la API en Cloud Run, la base de datos en Neon y la web en Cloudflare Pages ([ADR-0007](docs/adr/0007-despliegue.md)). Lo que hay que crear una sola vez, en orden, está en [`docs/despliegue.md`](docs/despliegue.md).
+
 ## Entorno local
 
 Solo hace falta Docker con Compose, ni siquiera un `.env`. Este comando construye las imágenes, arranca todo y espera a que esté listo. Después, abre `http://127.0.0.1:8080`:
