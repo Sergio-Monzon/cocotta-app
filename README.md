@@ -129,13 +129,14 @@ Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook,
 
 ## Integración continua
 
-GitHub Actions ejecuta `.github/workflows/ci.yml`. Solo Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. El despliegue usa otro, `CLOUDFLARE_API_TOKEN`, y se omite igual mientras no exista ninguna de sus variables. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
 
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
 | Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
+| Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo y comprueba lo publicado. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
 Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de las acciones y las imágenes de Docker (`.github/dependabot.yml`).
 
