@@ -228,7 +228,19 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - **Rojo y verde:** `check-deployment.test.mjs` con 28 pruebas nuevas. Contra el código anterior, las 28 en rojo y las 32 de antes en verde; con el cambio, 60 de 60. La del `modulepreload` falló por comportamiento: el código anterior comprobaba el trozo precargado y no veía la caché del módulo de entrada.
   - **Comprobado:** `format:check`, `lint` y `typecheck` pasan; el proyecto `tools` de Vitest, 117 de 117; `pnpm test`, 452 de 452; `@action-validator/cli` 0.6.0, en una carpeta temporal, da el flujo por válido y rechaza una copia rota a propósito. Las dos líneas del paso, copiadas de `ci.yml` y ejecutadas con `bash -e`: con una URL `https://` terminan con 0 y escriben `url=https://…`; sin `status.url` y con `http://`, terminan con 1, muestran el error y dejan `$GITHUB_OUTPUT` vacío.
   - **Para después:** ADR-0007 dice que la comprobación «repite durante un minuto», lo que vale para las esperas pero no para el peor caso; quedaba fuera de esta tarea. `escapeAnnotation` está repetida en `check-deploy-config.mjs` y en `check-deployment.mjs`. Con `--service`, una `status.url` que no es una URL todavía termina con la traza de Node, en `checkApi`; en la CI no llega a pasar, porque `--print-url` la rechaza en el paso anterior.
+- 2026-11-09 · ADR-0007 ya dice el peor caso real de las comprobaciones: 12 intentos separados por 5 s, cerca de un minuto si cada uno falla enseguida y unos 5 minutos si cada petición agota sus 20 s (`875436a`).
+- 2026-11-09 · **Revisión nativa de las correcciones del tramo 12:** riesgo alto, por `ci.yml`. Consentida por el PO, con cuatro lentes, y aprobada sin correcciones (`review-09a5429edb0cd81a`, autoridad consumida). Cubre desde `2d9d912` hasta `875436a`, que pasa a ser la frontera revisada. La lente de riesgo no encontró nada. **Avisos que no bloquean:**
+  - **Ya anotados:** la API y la web siguen desplegándose en trabajos separados, una decisión de ADR-0007; el peor caso de 5 minutos; y `escapeAnnotation`, que está repetida.
+  - **Legibilidad:**
+    - `printUrl` mezcla dos formas de resultado que solo comparten la clave `problem`.
+    - La prueba tiene una función auxiliar con el mismo nombre, `printUrl`, que hace otra cosa.
+  - **Fiabilidad:**
+    - `entryModule` corta la etiqueta en el primer `>`, así que un atributo con `>` escondería el módulo de entrada.
+    - Con varios módulos de entrada, toma el primero, y ninguna prueba lo cubre.
+    - La comprobación de la URL no rechaza los separadores de línea U+2028 y U+2029.
+    - Que `bash -e` corte el paso antes del `echo` solo se comprobó a mano.
+  - Ninguno cambia el primer despliegue. Se revisan en T11 o si el despliegue los hace notar.
 
 ## Siguiente paso
 
-El PO sigue [`docs/despliegue.md`](../../docs/despliegue.md), en orden, y acepta o no ADR-0007. Después, el PR de la versión, de `develop` a `main`, es suyo: lo abre y lo fusiona cuando decida, y ese push hace el primer despliegue. Antes tienen que entrar en `develop` el PR del tramo 11 (#14) y el del tramo 12, desde `feat/m0-deploy`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PO sigue [`docs/despliegue.md`](../../docs/despliegue.md), en orden, y acepta o no ADR-0007. Después, el PR de la versión, de `develop` a `main`, es suyo: lo abre y lo fusiona cuando decida, y ese push hace el primer despliegue. Antes tienen que entrar en `develop` el PR del tramo 11 (#14) y el del tramo 12 (#17), desde `feat/m0-deploy`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
