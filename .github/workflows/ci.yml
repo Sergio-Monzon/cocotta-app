@@ -407,7 +407,9 @@ jobs:
           gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-latest
           gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
             > "$RUNNER_TEMP/service.json"
-          url=$(node --print 'require(process.argv[1]).status.url' "$RUNNER_TEMP/service.json")
+          # Only an https:// URL reaches the output, and the build of the web. Otherwise the check
+          # prints an error for GitHub and ends with 1, and `bash -e` stops here, before the echo.
+          url=$(node tools/check-deployment.mjs --print-url --service="$RUNNER_TEMP/service.json")
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: The new revision serves the API, to anyone, for the web
@@ -443,6 +445,7 @@ jobs:
       contents: read
     env:
       WEB_ORIGIN: ${{ vars.PAGES_ORIGIN }}
+      # The same as in `deploy-api`, for the web when SENTRY_WEB_DSN exists (ADR-0006).
       SENTRY_ENVIRONMENT: demo
       SENTRY_SAMPLE_RATE: '1'
     steps:
