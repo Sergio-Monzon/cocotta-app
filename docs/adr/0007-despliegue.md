@@ -126,7 +126,7 @@ Las capas iguales se guardan una vez por repositorio, así que cada versión nue
 
 ## Las comprobaciones después del despliegue
 
-`tools/check-deployment.mjs`, con pruebas contra servidores HTTP locales en `tools/test/`. Solo hace peticiones GET, y repite durante un minuto lo que tarda en estar listo: una instancia que arranca desde cero y el cambio de despliegue en Pages.
+`tools/check-deployment.mjs`, con pruebas contra servidores HTTP locales en `tools/test/`. Solo hace peticiones GET, y repite lo que tarda en estar listo: una instancia que arranca desde cero y el cambio de despliegue en Pages. Hace 12 intentos separados por 5 s. Son cerca de un minuto si cada intento falla enseguida, y unos 5 minutos en el peor caso, con cada petición agotando sus 20 s.
 
 | Qué | Dónde | Qué aviso de la revisión del tramo 11 cierra |
 | --- | --- | --- |
