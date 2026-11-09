@@ -218,6 +218,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
     - El tiempo límite de 20 s por petición no explica su motivo.
     - `SENTRY_SAMPLE_RATE` se repite en el trabajo de la web sin su comentario.
   - **Cuándo se corrigen:** la de la URL y la de los archivos, antes del primer despliegue real o con él. Las demás, si el primer despliegue las hace notar, o en T11.
+- 2026-11-09 · **Nombre en las URL de la demo:** el PO decide mantener «cocotta», tanto en el servicio de Cloud Run (`cocotta-api`, fijo en el flujo) como en el proyecto de Pages, cuyo nombre se elige en la guía. Para la demo queda descartado el nombre en clave que P-05 ofrecía como alternativa. P-05 sigue abierto en la bóveda para el registro de la marca.
 
 ## Siguiente paso
 
