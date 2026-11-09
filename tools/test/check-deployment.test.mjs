@@ -11,10 +11,12 @@ import {
   assetPaths,
   checkApi,
   checkWeb,
+  entryModule,
   IMMUTABLE,
   judgeService,
   NO_CACHE,
   NO_CACHE_PATHS,
+  serviceUrl,
 } from '../check-deployment.mjs';
 
 const SCRIPT = join(import.meta.dirname, '..', 'check-deployment.mjs');
@@ -24,13 +26,30 @@ const PREVIOUS = 'cocotta-api-9f8e7d6-11-1';
 const FAST = { attempts: 3, delayMs: 5 };
 const quiet = () => undefined;
 
-/** The `index.html` of a build, as Vite writes it, trimmed. */
-function indexHtml(hash) {
+/** Runs the script as the workflow does, and returns how it ended and what it printed. */
+async function run(...args) {
+  try {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [SCRIPT, ...args]);
+    return { code: 0, stdout, stderr };
+  } catch (error) {
+    return { code: error.code, stdout: error.stdout, stderr: error.stderr };
+  }
+}
+
+/**
+ * The `index.html` of a build, as Vite writes it, trimmed. With `preload`, a `modulepreload` link
+ * of another chunk comes before the entry script.
+ */
+function indexHtml(hash, { preload = false } = {}) {
+  const chunk = preload
+    ? `<link rel="modulepreload" crossorigin href="/assets/vendor-${hash}.js">`
+    : '';
   return `<!doctype html>
 <html lang="es">
   <head>
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <script src="/theme.js"></script>
+    ${chunk}
     <script type="module" crossorigin src="/assets/index-${hash}.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-${hash}.css">
   <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
@@ -141,6 +160,36 @@ describe('judgeService', () => {
   });
 });
 
+describe('serviceUrl', () => {
+  it('gives the URL of the service when it is an https:// URL', () => {
+    expect(serviceUrl(service())).toEqual({
+      url: 'https://cocotta-api-123456789012.europe-west1.run.app',
+    });
+  });
+
+  it.each([
+    ['nothing', null],
+    ['no status', {}],
+    ['no URL', { status: {} }],
+    ['an empty URL', service({ url: '' })],
+    ['a URL that is not text', { status: { url: 42 } }],
+  ])('says that the service has no URL when it has %s', (_, answer) => {
+    expect(serviceUrl(answer)).toEqual({ problem: 'The service has no URL' });
+  });
+
+  it.each([
+    'http://cocotta-api-123456789012.europe-west1.run.app',
+    'cocotta-api-123456789012.europe-west1.run.app',
+    ' https://cocotta-api-123456789012.europe-west1.run.app',
+    // A second line, which `$GITHUB_OUTPUT` would read as another output.
+    'https://cocotta-api-123456789012.europe-west1.run.app\nurl=https://example.com',
+  ])('refuses %j, which is not an https:// URL that the web can call', (url) => {
+    expect(serviceUrl(service({ url }))).toEqual({
+      problem: `The URL of the service is ${JSON.stringify(url)}, not an https:// URL`,
+    });
+  });
+});
+
 describe('assetPaths', () => {
   it('reads the hashed files that index.html loads, once each', () => {
     const html = `${indexHtml('DOu6-DF4')}<link rel="modulepreload" href="/assets/index-DOu6-DF4.js">`;
@@ -150,6 +199,24 @@ describe('assetPaths', () => {
 
   it('reads nothing from a page without assets', () => {
     expect(assetPaths('<html><script src="/theme.js"></script></html>')).toEqual([]);
+  });
+});
+
+describe('entryModule', () => {
+  it('finds the entry script of the build', () => {
+    expect(entryModule(indexHtml('DOu6-DF4'))).toBe('/assets/index-DOu6-DF4.js');
+  });
+
+  it('finds the entry script after a modulepreload of another chunk', () => {
+    expect(entryModule(indexHtml('DOu6-DF4', { preload: true }))).toBe('/assets/index-DOu6-DF4.js');
+  });
+
+  it('finds nothing in a page without a module script from /assets/', () => {
+    const html =
+      '<html><script src="/theme.js"></script><script type="module" src="/main.js"></script>' +
+      '<link rel="modulepreload" href="/assets/vendor-DOu6-DF4.js"></html>';
+
+    expect(entryModule(html)).toBeUndefined();
   });
 });
 
@@ -279,6 +346,7 @@ describe('checkWeb', () => {
   const NEW = indexHtml('n3w-bu1ld');
   const OLD = indexHtml('0ld-bu1ld');
   const assets = assetPaths(NEW);
+  const entry = '/assets/index-n3w-bu1ld.js';
   let server;
 
   afterEach(() => {
@@ -303,19 +371,19 @@ describe('checkWeb', () => {
   it('passes when / serves this build and every header is as _headers says', async () => {
     const webOrigin = await site({ builds: [NEW] });
 
-    expect(await checkWeb({ webOrigin, assets, ...FAST, log: quiet })).toEqual([]);
+    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([]);
   });
 
   it('waits while / still serves the previous build', async () => {
     const webOrigin = await site({ builds: [OLD, OLD, NEW] });
 
-    expect(await checkWeb({ webOrigin, assets, ...FAST, log: quiet })).toEqual([]);
+    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([]);
   });
 
   it('fails when / never serves this build', async () => {
     const webOrigin = await site({ builds: [OLD] });
 
-    expect(await checkWeb({ webOrigin, assets, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
       `${webOrigin}/ does not serve this build: it does not load /assets/index-n3w-bu1ld.js, /assets/index-n3w-bu1ld.css`,
     ]);
   });
@@ -327,7 +395,7 @@ describe('checkWeb', () => {
       override: { '/assets/index-n3w-bu1ld.js': { headers: { 'cache-control': joined } } },
     });
 
-    expect(await checkWeb({ webOrigin, assets, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
       `/assets/index-n3w-bu1ld.js answered with Cache-Control: ${joined}, not ${IMMUTABLE}`,
     ]);
   });
@@ -338,7 +406,7 @@ describe('checkWeb', () => {
       override: { '/sw.js': { headers: { 'cache-control': 'max-age=3600' } } },
     });
 
-    expect(await checkWeb({ webOrigin, assets, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
       `/sw.js answered with Cache-Control: max-age=3600, not ${NO_CACHE}`,
     ]);
   });
@@ -349,7 +417,7 @@ describe('checkWeb', () => {
       override: { '/manifest.webmanifest': { status: 404 }, '/recetas': { body: NEW } },
     });
 
-    expect(await checkWeb({ webOrigin, assets, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
       '/manifest.webmanifest answered 404, not 200',
       `/recetas answered with Cache-Control: none, not ${NO_CACHE}`,
     ]);
@@ -360,6 +428,26 @@ describe('checkWeb', () => {
 
     expect(await checkWeb({ webOrigin, assets: [], ...FAST, log: quiet })).toEqual([
       'The index.html of this build loads no file from /assets/',
+    ]);
+  });
+
+  it('checks the long cache on the entry script, not on a chunk preloaded before it', async () => {
+    const html = indexHtml('n3w-bu1ld', { preload: true });
+    const webOrigin = await site({
+      builds: [html],
+      override: { [entry]: { headers: { 'cache-control': NO_CACHE } } },
+    });
+
+    expect(
+      await checkWeb({ webOrigin, assets: assetPaths(html), entry, ...FAST, log: quiet }),
+    ).toEqual([`${entry} answered with Cache-Control: ${NO_CACHE}, not ${IMMUTABLE}`]);
+  });
+
+  it('fails when the build has no entry script, because no asset is then sure to load', async () => {
+    const webOrigin = await site({ builds: [NEW] });
+
+    expect(await checkWeb({ webOrigin, assets, entry: undefined, ...FAST, log: quiet })).toEqual([
+      'The index.html of this build has no <script type="module"> from /assets/',
     ]);
   });
 });
@@ -386,21 +474,15 @@ describe('the script, as the workflow runs it', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  async function run(...args) {
-    try {
-      const { stdout, stderr } = await promisify(execFile)(process.execPath, [SCRIPT, ...args]);
-      return { code: 0, stdout, stderr };
-    } catch (error) {
-      return { code: error.code, stdout: error.stdout, stderr: error.stderr };
-    }
-  }
-
-  const apiArgs = (revision) => [
-    `--service=${join(folder, 'service.json')}`,
+  const apiArgs = (revision, service = join(folder, 'service.json')) => [
+    `--service=${service}`,
     `--revision=${revision}`,
     `--web-origin=${web.origin}`,
   ];
-  const webArgs = () => [`--web-origin=${web.origin}`, `--index=${join(folder, 'index.html')}`];
+  const webArgs = (index = join(folder, 'index.html')) => [
+    `--web-origin=${web.origin}`,
+    `--index=${index}`,
+  ];
 
   it('checks the service and the API alone, as the job that deploys the API does', async () => {
     const { code, stdout } = await run(...apiArgs(REVISION));
@@ -446,5 +528,107 @@ describe('the script, as the workflow runs it', () => {
 
     expect(code).toBe(1);
     expect(stderr).toContain(`Missing ${missing}.`);
+  });
+
+  it.each([
+    ['--service', 'missing', 'ENOENT'],
+    ['--service', 'a folder', 'EISDIR'],
+    ['--index', 'missing', 'ENOENT'],
+    ['--index', 'a folder', 'EISDIR'],
+  ])(
+    'ends with 1 and one line, not a stack, when the file of %s is %s',
+    async (option, kind, reason) => {
+      const path = kind === 'missing' ? join(folder, 'absent') : folder;
+      const args = option === '--service' ? apiArgs(REVISION, path) : webArgs(path);
+
+      const { code, stdout, stderr } = await run(...args);
+
+      expect(code).toBe(1);
+      expect(stderr).toBe(`Cannot read ${option}=${path} (${reason})\n`);
+      expect(stdout).toBe('');
+    },
+  );
+
+  it('ends with 1 and one line, not a stack, when the file of --service is not JSON', async () => {
+    const path = join(folder, 'service.json');
+    await writeFile(path, '{"status": {"url": ');
+
+    const { code, stdout, stderr } = await run(...apiArgs(REVISION));
+
+    expect(code).toBe(1);
+    expect(stderr).toBe(`Cannot read --service=${path} (not JSON)\n`);
+    expect(stdout).toBe('');
+  });
+
+  it('ends with 1 and says why, not a stack, when the file of --service is JSON but no service', async () => {
+    await writeFile(join(folder, 'service.json'), 'null');
+
+    const { code, stderr } = await run(...apiArgs(REVISION));
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('The service has no URL');
+    expect(stderr).not.toMatch(/^\s+at /m);
+  });
+});
+
+describe('the address of the API, as the step that deploys it prints it', () => {
+  let folder;
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'cocotta-api-url-'));
+  });
+
+  afterEach(async () => {
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  /** Runs the line of the workflow on a `service.json` with `content`, or on none. */
+  async function printUrl(content) {
+    const path = join(folder, 'service.json');
+    if (content !== undefined) await writeFile(path, content);
+    return { path, ...(await run('--print-url', `--service=${path}`)) };
+  }
+
+  it('prints the URL of the service and nothing else, for $GITHUB_OUTPUT', async () => {
+    const { code, stdout, stderr } = await printUrl(JSON.stringify(service()));
+
+    expect(code).toBe(0);
+    expect(stdout).toBe('https://cocotta-api-123456789012.europe-west1.run.app\n');
+    expect(stderr).toBe('');
+  });
+
+  const withUrl = (url) => JSON.stringify(service({ url }));
+  const withoutUrl = JSON.stringify({ status: { latestReadyRevisionName: REVISION } });
+
+  it.each([
+    ['has no URL', withoutUrl, () => 'The service has no URL'],
+    [
+      'has an http:// URL',
+      withUrl('http://cocotta-api.run.app'),
+      () => 'The URL of the service is "http://cocotta-api.run.app", not an https:// URL',
+    ],
+    [
+      'has a % in its URL, which GitHub would read as an escape',
+      withUrl('http://cocotta-api.run.app/100%'),
+      () => 'The URL of the service is "http://cocotta-api.run.app/100%25", not an https:// URL',
+    ],
+    ['is not JSON', '{"status":', (path) => `Cannot read --service=${path} (not JSON)`],
+    ['does not exist', undefined, (path) => `Cannot read --service=${path} (ENOENT)`],
+  ])(
+    'ends with 1, an error for GitHub and no output when the file %s',
+    async (_, content, problem) => {
+      const { path, code, stdout, stderr } = await printUrl(content);
+
+      expect(code).toBe(1);
+      expect(stdout).toBe('');
+      expect(stderr).toBe(`::error title=No address for the API::${problem(path)}\n`);
+    },
+  );
+
+  it('ends with 1 and names what is missing without --service', async () => {
+    const { code, stderr } = await run('--print-url');
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('Missing --service.');
   });
 });
