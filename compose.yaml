@@ -90,8 +90,9 @@ services:
     build:
       <<: *api-build
       target: api
-    # Node as PID 1 ignores SIGTERM unless it installs a handler, and that is T10's work. With this
-    # small init process the API stops on the signal. Without it, Docker ends up killing it.
+    # The API handles SIGTERM itself, because `main.ts` enables the shutdown hooks of NestJS. This
+    # small init process still passes the signal on and collects ended child processes, which Node
+    # does not do when it runs as PID 1.
     init: true
     environment:
       PORT: '3000'
