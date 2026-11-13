@@ -44,7 +44,10 @@ SERVICE=cocotta-api
 DATABASE_SECRET=cocotta-database-url
 DEPLOY_SA="cocotta-deploy@$PROJECT_ID.iam.gserviceaccount.com"
 RUNTIME_SA="cocotta-runtime@$PROJECT_ID.iam.gserviceaccount.com"
+echo "$DEPLOY_SA" "$RUNTIME_SA"              # Las dos con tu PROJECT_ID
 ```
+
+**Si cambias `PROJECT_ID`, vuelve a pegar el bloque entero.** `DEPLOY_SA` y `RUNTIME_SA` se calculan al pegarlo, con el `PROJECT_ID` de ese momento, y no cambian si después solo cambias `PROJECT_ID`. La última línea enseña las dos direcciones: comprueba que llevan tu proyecto y no el del ejemplo antes del paso 5, que les da sus permisos, y del paso 11, que las copia en GitHub.
 
 ## 1. El proyecto y su facturación
 
