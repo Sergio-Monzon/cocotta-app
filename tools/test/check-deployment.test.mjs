@@ -84,14 +84,20 @@ async function serve(respond) {
   return { origin: `http://127.0.0.1:${String(port)}`, close: () => server.close() };
 }
 
+/** What Cloudflare's edge gave `/index.html` right after the first deployment (ADR-0007). */
+const STALE = 'public, s-maxage=604800';
+
 /**
  * Pages as `_headers` and its documentation describe it: every file outside `/assets` with
  * `no-cache`, the hashed assets kept for a year, `/index.html` sent to `/`, and any route of the app
  * answered with `index.html`. `builds` is what `/` serves on each request, the last one repeated.
+ * `stale` counts, for a path, the first requests that get a 200 with the `Cache-Control` of the
+ * previous deployment instead, as the edge gave right after the switch.
  */
-function pages({ builds, override = {} }) {
+function pages({ builds, override = {}, stale = {} }) {
   let served = 0;
-  return (path) => {
+  const left = { ...stale };
+  const fresh = (path) => {
     if (path in override) return override[path];
     if (path === '/index.html') return { status: 308, headers: { location: '/' } };
     if (path.startsWith('/assets/')) {
@@ -103,6 +109,12 @@ function pages({ builds, override = {} }) {
     const html = builds[Math.min(served, builds.length - 1)];
     if (path === '/') served += 1;
     return { headers: { 'cache-control': NO_CACHE, 'content-type': 'text/html' }, body: html };
+  };
+  return (path) => {
+    const answer = fresh(path);
+    if ((left[path] ?? 0) === 0) return answer;
+    left[path] -= 1;
+    return { headers: { 'cache-control': STALE }, body: answer.body };
   };
 }
 
@@ -348,13 +360,20 @@ describe('checkWeb', () => {
   const assets = assetPaths(NEW);
   const entry = '/assets/index-n3w-bu1ld.js';
   let server;
+  /** The path of every request that the site got, in order. */
+  let requested;
 
   afterEach(() => {
     server?.close();
   });
 
   async function site(options) {
-    server = await serve(pages(options));
+    const respond = pages(options);
+    requested = [];
+    server = await serve((path, request) => {
+      requested.push(path);
+      return respond(path, request);
+    });
     return server.origin;
   }
 
@@ -386,6 +405,41 @@ describe('checkWeb', () => {
     expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
       `${webOrigin}/ does not serve this build: it does not load /assets/index-n3w-bu1ld.js, /assets/index-n3w-bu1ld.css`,
     ]);
+  });
+
+  it.each([...NO_CACHE_PATHS, entry])(
+    'waits while %s still comes with the Cache-Control of the previous deployment',
+    async (path) => {
+      const lines = [];
+      const webOrigin = await site({ builds: [NEW], stale: { [path]: 2 } });
+
+      expect(
+        await checkWeb({ webOrigin, assets, entry, ...FAST, log: (line) => lines.push(line) }),
+      ).toEqual([]);
+      // Once each, after the attempt that found everything right.
+      expect(lines).toEqual([
+        `ok   ${webOrigin}/ serves this build`,
+        ...NO_CACHE_PATHS.map((each) => `ok   ${each}: ${NO_CACHE}`),
+        `ok   ${entry}: ${IMMUTABLE}`,
+      ]);
+    },
+  );
+
+  it('fails when a header stays wrong on every attempt, and names the last value', async () => {
+    const respond = pages({ builds: [NEW] });
+    let asked = 0;
+    server = await serve((path) => {
+      if (path !== '/sw.js') return respond(path);
+      asked += 1;
+      return { headers: { 'cache-control': `max-age=${String(asked)}` } };
+    });
+
+    expect(
+      await checkWeb({ webOrigin: server.origin, assets, entry, ...FAST, log: quiet }),
+    ).toEqual([
+      `/sw.js answered with Cache-Control: max-age=${String(FAST.attempts)}, not ${NO_CACHE}`,
+    ]);
+    expect(asked).toBe(FAST.attempts);
   });
 
   it('fails when an asset gets both policies, as Pages does without `! Cache-Control`', async () => {
@@ -429,6 +483,8 @@ describe('checkWeb', () => {
     expect(await checkWeb({ webOrigin, assets: [], ...FAST, log: quiet })).toEqual([
       'The index.html of this build loads no file from /assets/',
     ]);
+    // A later attempt would read the same index.html, so the check does not ask the site.
+    expect(requested).toEqual([]);
   });
 
   it('checks the long cache on the entry script, not on a chunk preloaded before it', async () => {
@@ -449,6 +505,7 @@ describe('checkWeb', () => {
     expect(await checkWeb({ webOrigin, assets, entry: undefined, ...FAST, log: quiet })).toEqual([
       'The index.html of this build has no <script type="module"> from /assets/',
     ]);
+    expect(requested).toEqual([]);
   });
 });
 

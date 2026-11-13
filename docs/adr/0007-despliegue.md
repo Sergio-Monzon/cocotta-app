@@ -1,6 +1,6 @@
 # ADR-0007 · Despliegue de la demo en Cloud Run, Neon y Cloudflare Pages
 
-**Estado:** propuesta · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** D-P02, D-REG · **Completa:** [ADR-0004](0004-capas-y-datos.md) (migraciones), [ADR-0005](0005-puertas-de-calidad.md) (la CI) y [ADR-0006](0006-observabilidad.md) (Sentry)
+**Estado:** aceptada el 2026-11-13, tras el primer despliegue · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** D-P02, D-REG · **Completa:** [ADR-0004](0004-capas-y-datos.md) (migraciones), [ADR-0005](0005-puertas-de-calidad.md) (la CI) y [ADR-0006](0006-observabilidad.md) (Sentry)
 
 ## Contexto
 
@@ -141,17 +141,24 @@ Comprobado en local contra Compose, con la API en 3000 y la web en 8080: pasa; c
 
 - **Tres ejecuciones y la mediana de cada categoría,** con `@lhci/cli` 0.15.1 (Lighthouse 12.6.1) contra la dirección pública, después de las comprobaciones. Usa la emulación de móvil y la red simulada por defecto. La configuración está en [`tools/lighthouse/lighthouserc.json`](../../tools/lighthouse/lighthouserc.json), y los informes se guardan 30 días como artefacto de la ejecución, sin subirlos a ningún servidor.
 - **Un fallo hace fallar la ejecución, pero no deshace el despliegue:** Lighthouse mide lo que ya está publicado. Volver atrás es manual (véase abajo).
-- **Umbrales nuevos,** medidos con el mismo comando contra la web de Compose. No se baja ninguno: no existían. Subirlos es cambiar este ADR; bajarlos exige uno nuevo, como en ADR-0005.
+- **Umbrales:** subirlos es cambiar este ADR; bajarlos exige uno nuevo, como en ADR-0005.
+  - **Al proponerlo,** se midieron con el mismo comando contra la web de Compose, porque todavía no había despliegue. Eran 70, 95, 90 y 75.
+  - **El 2026-11-13, el PO los sube** con las medidas reales de Pages del primer despliegue (ejecución 43492976863, artefacto `lighthouse-report`). Los de entonces dejaban pasar una caída de 25 puntos en rendimiento.
 
-| Categoría        | Medido en local (mediana de 3, dos veces) | Umbral | Margen |
-| ---------------- | ----------------------------------------- | ------ | ------ |
-| Rendimiento      | 77                                        | 70     | 7      |
-| Accesibilidad    | 100                                       | 95     | 5      |
-| Buenas prácticas | 100                                       | 90     | 10     |
-| SEO              | 82                                        | 75     | 7      |
+| Categoría | En Pages (tres pasadas; mediana) | En local (mediana de 3) | Umbral | Margen en Pages |
+| --- | --- | --- | --- | --- |
+| Rendimiento | 71, 97 y 96; 96 | 77 | 90 | 6 |
+| Accesibilidad | 100 en las tres | 100 | 100 | 0 |
+| Buenas prácticas | 100 en las tres | 100 | 95 | 5 |
+| SEO | 82 en las tres | 82 | 80 | 2 |
 
-- **Por qué esos márgenes.** El rendimiento varía entre máquinas, y nginx en local sirve el JavaScript sin comprimir (341 kB), mientras Pages lo comprime; en Pages debería medir más. El elemento más grande de la página es el estado de la API, que espera su respuesta: la comprobación de `/health` ya ha despertado una instancia antes de Lighthouse. SEO pierde por la falta de `meta description` y porque `/robots.txt` responde con `index.html`, igual en Pages. Accesibilidad y buenas prácticas no dependen del tiempo, y su margen cubre un aviso nuevo, no una regresión seria; axe sigue siendo la puerta de accesibilidad.
-- **Control:** con un umbral de rendimiento de 90, el mismo comando termina con 1 y dice qué categoría falla.
+- **Por qué estos umbrales:**
+  - **Rendimiento:** la primera pasada en Pages (71) es el arranque en frío del ejecutor, con 1,45 s de bloqueo del hilo principal. La mediana de tres lo absorbe.
+  - **Accesibilidad:** se exige el 100, el mismo resultado que ya garantizan axe y las e2e. Cualquier aviso nuevo debe corregirse, no tolerarse.
+  - **SEO:** sube cuando la web tenga `meta description` y un `robots.txt` propio (M1).
+- **Por qué los márgenes de la primera versión.** El rendimiento varía entre máquinas, y nginx en local sirve el JavaScript sin comprimir (341 kB), mientras Pages lo comprime; en Pages debería medir más. El elemento más grande de la página es el estado de la API, que espera su respuesta: la comprobación de `/health` ya ha despertado una instancia antes de Lighthouse. SEO pierde por la falta de `meta description` y porque `/robots.txt` responde con `index.html`, igual en Pages. Accesibilidad y buenas prácticas no dependen del tiempo, y su margen cubre un aviso nuevo, no una regresión seria; axe sigue siendo la puerta de accesibilidad.
+- **Control, en la primera versión:** contra Compose, con un umbral de rendimiento de 90, el mismo comando termina con 1 y dice qué categoría falla.
+- **Solo se mide contra Pages.** Con los umbrales de ahora, la web de Compose (77 en rendimiento) no pasaría, porque nginx sirve el JavaScript sin comprimir. Lighthouse solo corre en la CI, después de desplegar.
 
 ## Sin configuración
 
@@ -222,19 +229,29 @@ Los pasos exactos están en la guía.
 - Cuando el repositorio sea público, sus registros también: mostrarán el proyecto, las cuentas de servicio y las URL. Son identificadores, no credenciales.
 - M1 añade el secreto de la conexión agrupada y su permiso para `cocotta-runtime`.
 
-## Supuestos sin verificar
+## Supuestos
 
-Solo se pueden comprobar con las cuentas reales, en el primer despliegue.
+Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ejecución 43492976863 de la CI, el 2026-11-13, sobre `9c6008a`, la fusión del PR #18 en `main`.
 
-- Que Google acepte la condición del proveedor tal como está escrita, y que el token de un push a `main` la cumpla.
-- Que `roles/run.developer` baste para desplegar el job con un secreto, ejecutarlo y esperarlo. La página de secretos de Cloud Run nombra `roles/run.admin`; la de roles da a `run.developer` todos los permisos de jobs y ejecuciones.
-- Que `gcloud run deploy` conserve la comprobación del invocador desactivada al crear el servicio. Si no, la comprobación de `/health` falla con 403 y lo dice.
-- Que `gcloud` 590.0.1 acepte `--min`, `--max` y `--args=run,--silent,migrate` como tres argumentos.
-- Que `pg` lea la cadena de Neon tal como se copia, con `sslmode=require`, y que Neon ofrezca Postgres 18 al crear el proyecto.
-- Que Wrangler despliegue en producción sin `--branch` fuera de Git, como dice la documentación, y que Pages aplique `_headers` como lo modela T10.2. Lo comprueba el primer despliegue.
-- Que el Chrome del ejecutor arranque con Lighthouse sin `--no-sandbox`, y que los valores en Pages se parezcan a los de local.
+**Comprobados en el primer despliegue:**
+
+- Google acepta la condición del proveedor tal como está escrita, y el _token_ de un push a `main` la cumple: el paso de autenticación pasó.
+- `roles/run.developer` basta para desplegar el job con su secreto, ejecutarlo y esperarlo. El job `cocotta-migrate` se desplegó y terminó su ejecución.
+- `gcloud run deploy` conserva desactivada la comprobación del invocador. `/health` responde 200 desde fuera, y la comprobación lo lee desde el origen de Pages.
+- `gcloud` 590.0.1 acepta `--min`, `--max` y `--args=run,--silent,migrate`.
+- `pg` lee la cadena de Neon tal como se copia, con `sslmode=require` y `channel_binding=require`: la migración terminó.
+- Wrangler despliega en producción sin `--branch`, y Pages aplica `_headers` como lo modela T10.2. `/index.html` redirige a `/` con un 308 que lleva `no-cache`.
+- El Chrome del ejecutor arranca Lighthouse sin `--no-sandbox`: tres pasadas, y se cumplen los cuatro umbrales.
+- Lighthouse mide mejor en Pages que en local: 96 de mediana en rendimiento, frente a 77, porque Pages comprime el JavaScript. Las otras tres categorías dan lo mismo (T11.3).
+- La CI no necesita `roles/serviceusage.serviceUsageConsumer`.
+
+**Comprobado y no previsto:** justo después de subir la web, el borde de Cloudflare puede servir durante unos segundos una respuesta anterior. En el primer intento, `/index.html` respondió `public, s-maxage=604800`, y la comprobación falló. Minutos después respondía `no-cache`, y el segundo intento pasó entero. Las comprobaciones de cabeceras deben repetirse dentro de la misma ventana que la de «sirve esta compilación» (T11).
+
+**Sin comprobar todavía:**
+
+- Que Neon use Postgres 18.
 - Que Artifact Registry guarde una vez las capas comunes, y cuánto ocupa de verdad.
-- Que el job escriba sus registros sin un rol de registro, y que la CI no necesite `roles/serviceusage.serviceUsageConsumer`.
+- Que el job escriba sus registros sin un rol de registro.
 - El consumo real frente al plan gratuito, y el nombre y el formato de **Allowed Domains** en Sentry (ya anotado en ADR-0006).
 
 ## Fuentes

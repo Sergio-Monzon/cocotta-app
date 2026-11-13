@@ -12,7 +12,7 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0004](0004-capas-y-datos.md) | Capas del código y ubicación de los datos | aceptada | 2026-11-04 | TFM-10 |
 | [ADR-0005](0005-puertas-de-calidad.md) | Puertas de calidad, revisión y ramas | aceptada | 2026-11-04 | TFM-10, TFM-11, TFM-13 |
 | [ADR-0006](0006-observabilidad.md) | Observabilidad: errores en Sentry sin datos de salud | aceptada | 2026-11-08 | Regla 21, P-38 |
-| [ADR-0007](0007-despliegue.md) | Despliegue de la demo en Cloud Run, Neon y Cloudflare Pages | propuesta | 2026-11-08 | D-P02, D-REG |
+| [ADR-0007](0007-despliegue.md) | Despliegue de la demo en Cloud Run, Neon y Cloudflare Pages | aceptada | 2026-11-13 | D-P02, D-REG |
 
 ## Referencias
 
