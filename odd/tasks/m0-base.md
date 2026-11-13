@@ -51,7 +51,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline, salvo T11.2.
   - [x] T11.1 — El primer despliegue y ADR-0007 aceptado, con sus supuestos comprobados; índices de ADR en el repositorio y en la bóveda; P-02 cerrado. Ruta: inline.
   - [ ] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
-  - [ ] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
+  - [x] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
   - [ ] T11.4 — Avisos abiertos de las revisiones de M0, en una sola lista con su destino. Lo de Sentry y el texto de los errores va lo primero en M1, antes de que lleguen datos reales. Ruta: inline.
   - [ ] T11.5 — Nota del hito en la bóveda e índices; después, el PR de la versión y el tag `v0.1.0`, que decide el PO. Ruta: inline.
 
@@ -274,7 +274,20 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - **Comprobado.** `format:check`, `lint` y `typecheck` pasan. El proyecto `tools` de Vitest da 124 de 124, y `pnpm test`, 459 de 459 en 29 archivos.
   - **Sin Compose.** Docker Desktop 4.91.0 no arrancó: su servicio falló al empezar porque no pudo renombrar un _socket_ antiguo de su carpeta `run` (`sailor-ingest.sock`), y quedó en un diálogo de error. No se tocó, porque queda fuera de la tarea; lo resuelve el PO.
   - **En su lugar, sin sustituir esa prueba.** La mitad de la web se ejecutó tal como la llama `ci.yml` (`pnpm check:deployment --web-origin=… --index=apps/web/dist/index.html`). Se ejecutó contra la compilación real de `pnpm build:web`, servida por un servidor temporal fuera del repositorio con la política de `_headers`, y pasa en 1 s. Con las dos primeras respuestas de `/index.html` como en el primer despliegue, el código anterior termina con 1 y el mismo mensaje, y el nuevo pasa en 11 s, tras 3 peticiones. Si esa cabecera no se arregla nunca, termina con 1 a los 56 s, tras 12 intentos, y nombra la ruta y el valor. La mitad de la API no cambia en esta tarea y no se ejecutó.
+- 2026-11-13 · **T11.3 hecha** (ruta inline).
+  - **Tiempos reales,** en una sección nueva de ADR-0005, «Tiempos medidos», junto a los estimados. Todo queda por debajo de lo previsto:
+    - `Quality gates`: 2 min 19 s de mediana.
+    - `End-to-end`: 3 min 1 s.
+    - Snyk: 24 s.
+    - El despliegue: 8 s, 2 min 16 s y 2 min 4 s.
+    - Los hooks, medidos el 6/11: 5,7-5,9 s, 1,0 s y 11,9-13,7 s.
+  - **Minutos de Actions:** unos 156 facturables del 7 al 13/11, en 44 ejecuciones. Son unos 720 al mes a este ritmo de cierre, frente a 2.000 gratuitos. La API de facturación de GitHub pide un permiso más de `gh` (`user`), que no se solicitó; la cifra sale de sumar los trabajos, redondeando cada uno al minuto.
+  - **Lighthouse en Pages,** del artefacto de la ejecución 43492976863, descargado con permiso del PO a la carpeta temporal:
+    - rendimiento 71, 97 y 96, con mediana 96 (la primera pasada es el arranque en frío del ejecutor);
+    - accesibilidad y buenas prácticas, 100 en las tres;
+    - SEO 82, por la falta de `meta description` y de `robots.txt`.
+  - **El PO sube los umbrales a 90, 100, 95 y 80** (`68eff39`, ADR-0007), desde 70, 95, 90 y 75. Con la mediana medida, los cuatro pasan. Contra Compose, el rendimiento (77) ya no pasaría, pero Lighthouse solo corre en la CI contra Pages.
 
 ## Siguiente paso
 
-Cerrar T11.2 con Docker Desktop en marcha. Primero `docker compose up -d --build --wait`. Después, las dos mitades de `check-deployment`, como las llama `ci.yml`, contra `http://127.0.0.1:3000` y `http://127.0.0.1:8080`. Por último, `docker compose down --volumes`. Si pasan, se marca T11.2. Después, T11.3 en la misma rama `chore/m0-close`: los tiempos reales de la CI y de los hooks frente a ADR-0005, los minutos de Actions, las puntuaciones de Lighthouse en Pages y la decisión del PO sobre sus umbrales. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+T11.4 en la rama `chore/m0-close`: los avisos abiertos de las revisiones de M0, en una sola lista con su destino. T11.2 sigue sin marcar hasta comprobar las dos mitades de `check-deployment` contra Compose, con Docker Desktop en marcha: `docker compose up -d --build --wait`, las dos mitades como las llama `ci.yml` contra `http://127.0.0.1:3000` y `http://127.0.0.1:8080`, y `docker compose down --volumes`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
