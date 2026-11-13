@@ -1,0 +1,6 @@
+{
+  // Separate from the domain's tsconfig because test libraries can pull in Node types.
+  // Editors and typed linting pick this file up for everything under `test/`.
+  "extends": "../tsconfig.json",
+  "include": [".", "../src", "../vitest.config.ts"]
+}

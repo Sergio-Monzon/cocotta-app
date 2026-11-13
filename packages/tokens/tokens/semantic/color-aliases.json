@@ -1,0 +1,76 @@
+{
+  "color": {
+    "action": {
+      "serious": {
+        "bg": {
+          "$type": "color",
+          "$value": "{color.text.primary}"
+        },
+        "fg": {
+          "$type": "color",
+          "$value": "{color.surface.raised}"
+        }
+      }
+    },
+    "progress": {
+      "fill": {
+        "$type": "color",
+        "$value": "{color.text.secondary}"
+      },
+      "track": {
+        "$type": "color",
+        "$value": "{color.surface.alt}"
+      },
+      "track-border": {
+        "$type": "color",
+        "$value": "{color.border.subtle}"
+      }
+    },
+    "scrim": {
+      "modal": {
+        "$type": "color",
+        "$value": "{color.scrim.photo}"
+      }
+    },
+    "ai": {
+      "notice": {
+        "border": {
+          "$type": "color",
+          "$value": "{color.ai.badge.border}"
+        }
+      }
+    },
+    "badge": {
+      "level": {
+        "fill": {
+          "$type": "color",
+          "$value": "{color.brand.celebrate}"
+        },
+        "contour": {
+          "$type": "color",
+          "$value": "{color.brand.celebrate-border}"
+        },
+        "glyph": {
+          "$type": "color",
+          "$value": "{color.brand.on-celebrate}"
+        },
+        "ribbon": {
+          "$type": "color",
+          "$value": "{color.brand.primary}"
+        },
+        "ribbon-border": {
+          "$type": "color",
+          "$value": "{color.brand.primary-border}"
+        },
+        "contour-unearned": {
+          "$type": "color",
+          "$value": "{color.border.strong}"
+        },
+        "glyph-unearned": {
+          "$type": "color",
+          "$value": "{color.text.secondary}"
+        }
+      }
+    }
+  }
+}

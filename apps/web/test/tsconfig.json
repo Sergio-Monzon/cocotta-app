@@ -1,0 +1,9 @@
+{
+  // Separate because tests run in Node and use its types, which browser code must not see.
+  // Editors and typed linting pick this file up for everything under `test/`.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": [".", "../src"]
+}

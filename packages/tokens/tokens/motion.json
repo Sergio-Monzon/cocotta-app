@@ -1,0 +1,129 @@
+{
+  "motion": {
+    "duration": {
+      "cook-step": {
+        "$type": "duration",
+        "$value": {
+          "value": 150,
+          "unit": "ms"
+        }
+      },
+      "reduce-crossfade": {
+        "$type": "duration",
+        "$value": {
+          "value": 150,
+          "unit": "ms"
+        }
+      },
+      "fast": {
+        "$type": "duration",
+        "$value": {
+          "value": 200,
+          "unit": "ms"
+        }
+      },
+      "base": {
+        "$type": "duration",
+        "$value": {
+          "value": 260,
+          "unit": "ms"
+        }
+      },
+      "slow": {
+        "$type": "duration",
+        "$value": {
+          "value": 320,
+          "unit": "ms"
+        }
+      },
+      "error": {
+        "$type": "duration",
+        "$value": {
+          "value": 500,
+          "unit": "ms"
+        }
+      },
+      "curious": {
+        "$type": "duration",
+        "$value": {
+          "value": 600,
+          "unit": "ms"
+        }
+      },
+      "celebrate-brief": {
+        "$type": "duration",
+        "$value": {
+          "value": 600,
+          "unit": "ms"
+        }
+      },
+      "welcome": {
+        "$type": "duration",
+        "$value": {
+          "value": 900,
+          "unit": "ms"
+        }
+      },
+      "celebrate": {
+        "$type": "duration",
+        "$value": {
+          "value": 900,
+          "unit": "ms"
+        }
+      },
+      "doze-cycle": {
+        "$type": "duration",
+        "$value": {
+          "value": 2400,
+          "unit": "ms"
+        }
+      },
+      "toast-min": {
+        "$type": "duration",
+        "$value": {
+          "value": 6000,
+          "unit": "ms"
+        }
+      }
+    },
+    "easing": {
+      "standard": {
+        "$type": "cubicBezier",
+        "$value": [0.2, 0.8, 0.2, 1]
+      },
+      "breathe": {
+        "$type": "cubicBezier",
+        "$value": [0.37, 0, 0.63, 1]
+      }
+    },
+    "distance": {
+      "screen-enter": {
+        "$type": "dimension",
+        "$value": {
+          "value": 8,
+          "unit": "px"
+        }
+      }
+    },
+    "limit": {
+      "loop-max": {
+        "$type": "duration",
+        "$value": {
+          "value": 5000,
+          "unit": "ms"
+        }
+      },
+      "luminance-interval-min": {
+        "$type": "duration",
+        "$value": {
+          "value": 800,
+          "unit": "ms"
+        }
+      },
+      "doze-cycles": {
+        "$type": "number",
+        "$value": 2
+      }
+    }
+  }
+}

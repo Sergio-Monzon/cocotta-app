@@ -1,0 +1,281 @@
+{
+  "button-serious": {
+    "background": {
+      "$type": "color",
+      "$value": "{color.action.serious.bg}"
+    },
+    "foreground": {
+      "$type": "color",
+      "$value": "{color.action.serious.fg}"
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.control}"
+    },
+    "height": {
+      "$type": "dimension",
+      "$value": "{size.touch.detail}"
+    }
+  },
+  "toast": {
+    "background": {
+      "$type": "color",
+      "$value": "{color.action.serious.bg}"
+    },
+    "foreground": {
+      "$type": "color",
+      "$value": "{color.action.serious.fg}"
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.control}"
+    }
+  },
+  "allergen-tag": {
+    "pattern-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      }
+    },
+    "min-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      }
+    }
+  },
+  "celebrate-pill": {
+    "min-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.chip}"
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": "{border-width.control}"
+    },
+    "background": {
+      "$type": "color",
+      "$value": "{color.brand.celebrate}"
+    },
+    "foreground": {
+      "$type": "color",
+      "$value": "{color.brand.on-celebrate}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{color.brand.celebrate-border}"
+    }
+  },
+  "badge-level": {
+    "size-award": {
+      "$type": "dimension",
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      }
+    },
+    "size-list": {
+      "$type": "dimension",
+      "$value": {
+        "value": 72,
+        "unit": "px"
+      }
+    },
+    "size-inline": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "glyph-min-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    }
+  },
+  "cook": {
+    "mascot-rest-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 72,
+        "unit": "px"
+      }
+    },
+    "timer-end-border-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2.5,
+        "unit": "px"
+      }
+    },
+    "strip-min-height": {
+      "$type": "dimension",
+      "$value": "{size.touch.cook}"
+    },
+    "compact-from-scale": {
+      "$type": "number",
+      "$value": 1.5,
+      "$extensions": {
+        "cocotta": {
+          "platforms": ["ts"]
+        }
+      }
+    }
+  },
+  "onboarding-option": {
+    "min-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.card}"
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": "{border-width.control}"
+    },
+    "border-width-selected": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2.5,
+        "unit": "px"
+      }
+    }
+  },
+  "chat-bubble": {
+    "user-background": {
+      "$type": "color",
+      "$value": "{color.surface.alt}"
+    },
+    "ai-background": {
+      "$type": "color",
+      "$value": "{color.surface.raised}"
+    },
+    "ai-border": {
+      "$type": "color",
+      "$value": "{color.border.subtle}"
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      }
+    },
+    "radius-tail": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    }
+  },
+  "avatar": {
+    "size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      }
+    },
+    "size-profile": {
+      "$type": "dimension",
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      }
+    }
+  },
+  "progress": {
+    "height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": {
+        "value": 5,
+        "unit": "px"
+      }
+    }
+  },
+  "switch": {
+    "width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 52,
+        "unit": "px"
+      }
+    },
+    "height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    },
+    "hit-height": {
+      "$type": "dimension",
+      "$value": "{size.touch.min}"
+    }
+  },
+  "checkbox": {
+    "size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "hit-min-height": {
+      "$type": "dimension",
+      "$value": "{size.touch.min}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{color.border.strong}"
+    },
+    "background": {
+      "$type": "color",
+      "$value": "{color.surface.raised}"
+    },
+    "check": {
+      "$type": "color",
+      "$value": "{color.text.primary}"
+    }
+  }
+}

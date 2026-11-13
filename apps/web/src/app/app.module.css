@@ -1,0 +1,22 @@
+.page {
+  display: grid;
+  gap: var(--cc-space-stack-lg);
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: var(--cc-space-section) var(--cc-space-gutter);
+}
+
+.title {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h1-font-family);
+  font-size: var(--cc-typography-h1-font-size);
+  font-weight: var(--cc-typography-h1-font-weight);
+  line-height: var(--cc-typography-h1-line-height);
+  letter-spacing: var(--cc-typography-h1-letter-spacing);
+  /* The soft, non-quirky cut of the serif (G1). These axes are not tokens. */
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 0;
+  font-optical-sizing: auto;
+}

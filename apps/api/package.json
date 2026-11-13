@@ -1,0 +1,45 @@
+{
+  "name": "@cocotta/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cocotta HTTP API: NestJS on Fastify, with ports and adapters.",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "migrate": "node-pg-migrate up --migrations-dir migrations",
+    "migrate:down": "node-pg-migrate down --migrations-dir migrations",
+    "seed": "node dist/shared/database/seed.js seeds/demo",
+    "openapi:generate": "node dist/shared/openapi/generate.js",
+    "openapi:check": "node dist/shared/openapi/check.js"
+  },
+  "dependencies": {
+    "@cocotta/contracts": "workspace:*",
+    "@nestjs/common": "12.3.3",
+    "@nestjs/core": "12.3.3",
+    "@nestjs/platform-fastify": "12.3.3",
+    "@nestjs/swagger": "12.1.0",
+    "@sentry/nestjs": "11.11.0",
+    "kysely": "0.29.8",
+    "node-pg-migrate": "9.0.0",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "12.3.3",
+    "@testcontainers/postgresql": "12.2.1",
+    "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

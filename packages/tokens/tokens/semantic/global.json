@@ -1,0 +1,182 @@
+{
+  "space": {
+    "gutter": {
+      "$type": "dimension",
+      "$value": "{ref.space.16}"
+    },
+    "gap-mosaic": {
+      "$type": "dimension",
+      "$value": "{ref.space.12}"
+    },
+    "inset-card": {
+      "$type": "dimension",
+      "$value": "{ref.space.12}"
+    },
+    "section": {
+      "$type": "dimension",
+      "$value": "{ref.space.28}"
+    },
+    "stack-2xs": {
+      "$type": "dimension",
+      "$value": "{ref.space.4}"
+    },
+    "stack-xs": {
+      "$type": "dimension",
+      "$value": "{ref.space.6}"
+    },
+    "stack-sm": {
+      "$type": "dimension",
+      "$value": "{ref.space.8}"
+    },
+    "stack-md": {
+      "$type": "dimension",
+      "$value": "{ref.space.12}"
+    },
+    "stack-lg": {
+      "$type": "dimension",
+      "$value": "{ref.space.16}"
+    },
+    "stack-xl": {
+      "$type": "dimension",
+      "$value": "{ref.space.24}"
+    }
+  },
+  "radius": {
+    "card": {
+      "$type": "dimension",
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      }
+    },
+    "photo": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "control": {
+      "$type": "dimension",
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      }
+    },
+    "chip": {
+      "$type": "dimension",
+      "$value": {
+        "value": 999,
+        "unit": "px"
+      }
+    },
+    "badge": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    }
+  },
+  "border-width": {
+    "control": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.5,
+        "unit": "px"
+      }
+    },
+    "ai-chip": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.5,
+        "unit": "px"
+      }
+    }
+  },
+  "focus": {
+    "width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "width-contrast-more": {
+      "$type": "dimension",
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    },
+    "offset": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "size": {
+    "touch": {
+      "min": {
+        "$type": "dimension",
+        "$value": {
+          "value": 44,
+          "unit": "px"
+        }
+      },
+      "detail": {
+        "$type": "dimension",
+        "$value": {
+          "value": 52,
+          "unit": "px"
+        }
+      },
+      "cook": {
+        "$type": "dimension",
+        "$value": {
+          "value": 60,
+          "unit": "px"
+        }
+      }
+    },
+    "mascot": {
+      "min": {
+        "$type": "dimension",
+        "$value": {
+          "value": 48,
+          "unit": "px"
+        }
+      },
+      "face": {
+        "$type": "dimension",
+        "$value": {
+          "value": 64,
+          "unit": "px"
+        }
+      },
+      "cook-min": {
+        "$type": "dimension",
+        "$value": {
+          "value": 64,
+          "unit": "px"
+        }
+      },
+      "cook-max": {
+        "$type": "dimension",
+        "$value": {
+          "value": 96,
+          "unit": "px"
+        }
+      },
+      "celebrate-max": {
+        "$type": "dimension",
+        "$value": {
+          "value": 200,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

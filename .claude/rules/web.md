@@ -1,0 +1,59 @@
+---
+paths:
+  - 'apps/web/**'
+---
+
+# Reglas de la web
+
+## Tokens
+
+- Solo tokens de G1 (la guía de marca), compilados en `packages/tokens` como variables CSS.
+- Ningún color escrito a mano. Si falta un valor, se propone el token al PO, no se escribe el color.
+
+## Textos
+
+- Todo texto visible sale del catálogo ICU, con `react-intl`. Sin cadenas literales en JSX.
+- Los mensajes se reutilizan por su clave, como `receta.marca.otro_dia`. No se redactan de nuevo en el componente.
+
+## Nada solo con color
+
+Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma, marca o texto. Quitar el color no puede quitar la información.
+
+## Cuatro temas
+
+- Claro, oscuro y sus dos versiones a 7:1 de contraste. Todo componente se comprueba en los cuatro.
+- La regla `color-contrast-enhanced` de axe está desactivada por defecto: hay que activarla en los dos temas a 7:1.
+- `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Un componente nuevo entra ahí con sus estados.
+
+## Componentes y datos
+
+- Por funcionalidad, con diseño atómico para la interfaz compartida y separación entre contenedor y presentación (ADR-0004).
+- Un átomo nunca pide datos: los recibe por props. Los pide el contenedor de la funcionalidad.
+- El cliente de la API se genera desde el OpenAPI. No se escribe a mano. Si cambia el contrato, ejecuta `pnpm client:generate` y sube `schema.d.ts`.
+- Las rutas de `apps/web/src` están en ADR-0004. Las pruebas repiten esa estructura en `apps/web/test`.
+
+## Red y caché
+
+- El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002). `e2e/tests/service-worker.spec.ts` falla si lo hace.
+- Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
+- La política de caché está en dos sitios: `public/_headers` para Cloudflare Pages y `docker/web/nginx.conf` para el entorno local. Cambiar uno exige cambiar el otro y `test/hosting/pages-headers.test.ts`.
+
+## Errores y Sentry (ADR-0006)
+
+- Sentry solo entra en la web por `shared/observability/sentry.ts`, y `main.tsx` lo carga con `import()` cuando la compilación tiene DSN. No importes `@sentry/*` ni ese archivo en ningún otro sitio: ESLint lo rechaza, porque metería Sentry en el JavaScript de todos. Los tipos sí se pueden importar.
+- **Un mensaje de error nunca lleva datos de una persona:** ni alérgenos, ni dieta, ni alias, ni lo que escribió.
+- Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
+- Las pruebas usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
+
+## Skills de diseño de terceros
+
+Las de [`THIRD-PARTY.md`](../skills/THIRD-PARTY.md) dan criterio: si algo debe animarse, qué propiedad mover, qué revisar. Los valores no salen de ellas.
+
+- Todo valor sale de los tokens de G1 o de G2: color, fuente, tamaño, espacio, duración, curva y texto. Los ejemplos de una skill no se copian con sus valores.
+- Si una skill recomienda un valor que los tokens no tienen, se propone el token al PO. Nunca se escribe a mano.
+- El movimiento reducido ya está en los tokens de `[data-motion="reduce"]`. Se usan esos tokens, no valores propios dentro de `@media (prefers-reduced-motion)`.
+- Si una skill propone una biblioteca, o remite a una skill que no está instalada, no se instala nada: una dependencia nueva necesita un ADR.
+
+## Antipatrones vistos
+
+Se añade un antipatrón cuando el mismo error aparece dos veces en código real.

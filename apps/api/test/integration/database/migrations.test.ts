@@ -1,0 +1,136 @@
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { sql, type Kysely } from 'kysely';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { createDatabase, type Database } from '../../../src/shared/database/database.js';
+import {
+  composePostgresImage,
+  createEmptyDatabase,
+  extensionNames,
+  migrateAllTheWayDown,
+  migrateUp,
+  rowCounts,
+  startPostgres,
+} from '../support/postgres.js';
+
+const ONLY_THE_DEFAULT_EXTENSION = ['plpgsql'];
+const WITH_THE_SEARCH_EXTENSIONS = ['pg_trgm', 'plpgsql', 'unaccent'];
+
+describe('migrations, on a real Postgres', () => {
+  let container: StartedPostgreSqlContainer | undefined;
+  let databaseUrl: string;
+  let db: Kysely<Database> | undefined;
+  let databases = 0;
+
+  function connected(): Kysely<Database> {
+    if (db === undefined) throw new Error('No database: beforeEach did not finish.');
+    return db;
+  }
+
+  async function appliedMigrations(): Promise<string | undefined> {
+    const { rows } = await sql<{ count: string }>`
+      select count(*) as count from pgmigrations
+    `.execute(connected());
+    return rows[0]?.count;
+  }
+
+  beforeAll(async () => {
+    container = await startPostgres();
+  });
+
+  afterAll(async () => {
+    await container?.stop();
+  });
+
+  beforeEach(async () => {
+    if (container === undefined) throw new Error('No container: beforeAll did not finish.');
+    databases += 1;
+    databaseUrl = await createEmptyDatabase(container, `migrations_${String(databases)}`);
+    db = createDatabase(databaseUrl);
+  });
+
+  afterEach(async () => {
+    await db?.destroy();
+  });
+
+  it('runs on the Postgres version that compose.yaml pins', async () => {
+    // `postgres:18.6-trixie` means version 18.6.
+    const [, pinned] = /^postgres:(\d+\.\d+)-/.exec(await composePostgresImage()) ?? [];
+
+    const { rows } = await sql<{ server_version: string }>`
+      show server_version
+    `.execute(connected());
+
+    expect(pinned).toBeDefined();
+    expect(rows[0]?.server_version.split(' ')[0]).toBe(pinned);
+  });
+
+  it('applies from an empty database and enables both extensions', async () => {
+    expect(await extensionNames(connected())).toEqual(ONLY_THE_DEFAULT_EXTENSION);
+
+    await migrateUp(databaseUrl);
+
+    expect(await extensionNames(connected())).toEqual(WITH_THE_SEARCH_EXTENSIONS);
+  });
+
+  it('makes unaccent work through Kysely', async () => {
+    await migrateUp(databaseUrl);
+
+    const { rows } = await sql<{ plain: string }>`
+      select unaccent('Piñón en cocción') as plain
+    `.execute(connected());
+
+    expect(rows).toEqual([{ plain: 'Pinon en coccion' }]);
+  });
+
+  it('makes similarity work through Kysely', async () => {
+    await migrateUp(databaseUrl);
+
+    const { rows } = await sql<{ close: number; unrelated: number }>`
+      select similarity('tomate', 'tomates') as close, similarity('tomate', 'arroz') as unrelated
+    `.execute(connected());
+
+    // 'tomate' and 'tomates' share 6 of the 9 different trigrams in the two words.
+    expect(rows[0]?.close).toBeCloseTo(6 / 9, 5);
+    expect(rows[0]?.unrelated).toBe(0);
+  });
+
+  it('loads no demo data', async () => {
+    await migrateUp(databaseUrl);
+
+    expect(await rowCounts(connected())).toEqual({});
+  });
+
+  it('does nothing when applied a second time', async () => {
+    await migrateUp(databaseUrl);
+    const afterFirstRun = await appliedMigrations();
+
+    const output = await migrateUp(databaseUrl);
+
+    expect(output).toContain('No migrations to run');
+    expect(await appliedMigrations()).toBe(afterFirstRun);
+  });
+
+  it('removes both extensions on the way down', async () => {
+    await migrateUp(databaseUrl);
+    expect(await extensionNames(connected())).toEqual(WITH_THE_SEARCH_EXTENSIONS);
+
+    await migrateAllTheWayDown(databaseUrl);
+
+    expect(await extensionNames(connected())).toEqual(ONLY_THE_DEFAULT_EXTENSION);
+    expect(await appliedMigrations()).toBe('0');
+    await expect(sql`select unaccent('a')`.execute(connected())).rejects.toThrow(/unaccent/);
+    await expect(sql`select similarity('a', 'b')`.execute(connected())).rejects.toThrow(
+      /similarity/,
+    );
+  });
+
+  it('applies again after going down', async () => {
+    await migrateUp(databaseUrl);
+    await migrateAllTheWayDown(databaseUrl);
+
+    await migrateUp(databaseUrl);
+
+    expect(await extensionNames(connected())).toEqual(WITH_THE_SEARCH_EXTENSIONS);
+  });
+});

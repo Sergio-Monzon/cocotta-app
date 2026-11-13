@@ -1,0 +1,21 @@
+# Runs before every commit, on what is staged (ADR-0005). Husky runs it with `sh -e`, so the first
+# command that fails stops the commit.
+
+# Secrets first. Without gitleaks the commit stops: skipping the scan in silence would let a secret
+# through, and the repository will be public.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the staged changes cannot be scanned for secrets." >&2
+  echo "Install it, open a new terminal so that it is on PATH, and commit again:" >&2
+  echo "  Windows: winget install --id Gitleaks.Gitleaks --exact" >&2
+  echo "  macOS:   brew install gitleaks" >&2
+  echo "  Linux:   https://github.com/gitleaks/gitleaks#installing" >&2
+  exit 1
+fi
+# `--redact` keeps the secret itself out of the terminal and of any log that records it.
+# `--ignore-gitleaks-allow`: a `gitleaks:allow` comment does not silence a finding, here or in CI.
+# A false positive goes in `.gitleaksignore`, where review sees it (ADR-0005).
+gitleaks git --pre-commit --staged --redact --verbose --no-banner --ignore-gitleaks-allow
+
+# ESLint and Prettier on the staged files. Both only check, so the commit holds exactly what was
+# staged, and the configuration is in `package.json`.
+lint-staged

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "delete-images-older-than-a-day",
+    "action": { "type": "Delete" },
+    "condition": { "tagState": "any", "olderThan": "1d" }
+  },
+  {
+    "name": "keep-the-five-latest-images",
+    "action": { "type": "Keep" },
+    "mostRecentVersions": { "keepCount": 5 }
+  }
+]

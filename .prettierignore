@@ -1,0 +1,23 @@
+pnpm-lock.yaml
+# Generated, and checked byte for byte by `pnpm openapi:check`.
+apps/api/openapi.json
+# Generated from that file, and checked byte for byte by `pnpm client:check`.
+apps/web/src/shared/api/schema.d.ts
+dist/
+build/
+coverage/
+reports/
+playwright-report/
+test-results/
+storybook-static/
+# Third-party skills, kept byte for byte as upstream (`.claude/skills/THIRD-PARTY.md`). Only these
+# folders: the project's own skills in `.claude/skills/` are formatted.
+.claude/skills/emil-design-eng/
+.claude/skills/animate/
+.claude/skills/animation-performance/
+.claude/skills/animation-vocabulary/
+.claude/skills/choreograph/
+.claude/skills/find-animation-opportunities/
+.claude/skills/review-animations/
+.claude/skills/break-ui/
+.claude/skills/LICENSE-emilkowalski-skills

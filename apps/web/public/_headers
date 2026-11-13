@@ -1,0 +1,16 @@
+# The headers that Cloudflare Pages sends with the web. Pages reads this file and does not publish it.
+# Keep the same cache policy as docker/web/nginx.conf, which serves the same files locally.
+
+# Every file outside /assets keeps its name between versions: index.html and sw.js above all. The
+# browser must ask each time, or a new version of the app would never arrive. This also covers the
+# routes of the app, which Pages answers with index.html, and manifest.webmanifest, which Pages
+# already serves with its type, so unlike nginx it needs no rule of its own.
+/*
+  Cache-Control: no-cache
+
+# The name of each of these files includes a hash of its content, so it can be kept for good. Pages
+# applies every rule that matches, in this order, and joins the values of a header that two rules
+# set, so this one first detaches the value of the rule above.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
