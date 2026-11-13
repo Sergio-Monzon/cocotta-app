@@ -141,17 +141,24 @@ Comprobado en local contra Compose, con la API en 3000 y la web en 8080: pasa; c
 
 - **Tres ejecuciones y la mediana de cada categoría,** con `@lhci/cli` 0.15.1 (Lighthouse 12.6.1) contra la dirección pública, después de las comprobaciones. Usa la emulación de móvil y la red simulada por defecto. La configuración está en [`tools/lighthouse/lighthouserc.json`](../../tools/lighthouse/lighthouserc.json), y los informes se guardan 30 días como artefacto de la ejecución, sin subirlos a ningún servidor.
 - **Un fallo hace fallar la ejecución, pero no deshace el despliegue:** Lighthouse mide lo que ya está publicado. Volver atrás es manual (véase abajo).
-- **Umbrales nuevos,** medidos con el mismo comando contra la web de Compose. No se baja ninguno: no existían. Subirlos es cambiar este ADR; bajarlos exige uno nuevo, como en ADR-0005.
+- **Umbrales:** subirlos es cambiar este ADR; bajarlos exige uno nuevo, como en ADR-0005.
+  - **Al proponerlo,** se midieron con el mismo comando contra la web de Compose, porque todavía no había despliegue. Eran 70, 95, 90 y 75.
+  - **El 2026-11-13, el PO los sube** con las medidas reales de Pages del primer despliegue (ejecución 43492976863, artefacto `lighthouse-report`). Los de entonces dejaban pasar una caída de 25 puntos en rendimiento.
 
-| Categoría        | Medido en local (mediana de 3, dos veces) | Umbral | Margen |
-| ---------------- | ----------------------------------------- | ------ | ------ |
-| Rendimiento      | 77                                        | 70     | 7      |
-| Accesibilidad    | 100                                       | 95     | 5      |
-| Buenas prácticas | 100                                       | 90     | 10     |
-| SEO              | 82                                        | 75     | 7      |
+| Categoría | En Pages (tres pasadas; mediana) | En local (mediana de 3) | Umbral | Margen en Pages |
+| --- | --- | --- | --- | --- |
+| Rendimiento | 71, 97 y 96; 96 | 77 | 90 | 6 |
+| Accesibilidad | 100 en las tres | 100 | 100 | 0 |
+| Buenas prácticas | 100 en las tres | 100 | 95 | 5 |
+| SEO | 82 en las tres | 82 | 80 | 2 |
 
-- **Por qué esos márgenes.** El rendimiento varía entre máquinas, y nginx en local sirve el JavaScript sin comprimir (341 kB), mientras Pages lo comprime; en Pages debería medir más. El elemento más grande de la página es el estado de la API, que espera su respuesta: la comprobación de `/health` ya ha despertado una instancia antes de Lighthouse. SEO pierde por la falta de `meta description` y porque `/robots.txt` responde con `index.html`, igual en Pages. Accesibilidad y buenas prácticas no dependen del tiempo, y su margen cubre un aviso nuevo, no una regresión seria; axe sigue siendo la puerta de accesibilidad.
-- **Control:** con un umbral de rendimiento de 90, el mismo comando termina con 1 y dice qué categoría falla.
+- **Por qué estos umbrales:**
+  - **Rendimiento:** la primera pasada en Pages (71) es el arranque en frío del ejecutor, con 1,45 s de bloqueo del hilo principal. La mediana de tres lo absorbe.
+  - **Accesibilidad:** se exige el 100, el mismo resultado que ya garantizan axe y las e2e. Cualquier aviso nuevo debe corregirse, no tolerarse.
+  - **SEO:** sube cuando la web tenga `meta description` y un `robots.txt` propio (M1).
+- **Por qué los márgenes de la primera versión.** El rendimiento varía entre máquinas, y nginx en local sirve el JavaScript sin comprimir (341 kB), mientras Pages lo comprime; en Pages debería medir más. El elemento más grande de la página es el estado de la API, que espera su respuesta: la comprobación de `/health` ya ha despertado una instancia antes de Lighthouse. SEO pierde por la falta de `meta description` y porque `/robots.txt` responde con `index.html`, igual en Pages. Accesibilidad y buenas prácticas no dependen del tiempo, y su margen cubre un aviso nuevo, no una regresión seria; axe sigue siendo la puerta de accesibilidad.
+- **Control, en la primera versión:** contra Compose, con un umbral de rendimiento de 90, el mismo comando termina con 1 y dice qué categoría falla.
+- **Solo se mide contra Pages.** Con los umbrales de ahora, la web de Compose (77 en rendimiento) no pasaría, porque nginx sirve el JavaScript sin comprimir. Lighthouse solo corre en la CI, después de desplegar.
 
 ## Sin configuración
 
