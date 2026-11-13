@@ -254,15 +254,23 @@ Para cambiar la cadena más adelante, repite el bloque de `read` con una versió
 
 Apunta la dirección que muestra al terminar, como `https://cocotta.pages.dev`. Si el nombre estaba ocupado, Cloudflare le añade unos caracteres, y vale la que muestre: es `PAGES_ORIGIN`.
 
-**El identificador de la cuenta:** en **Workers & Pages**, en **Account Details**, copia **Account ID**. Son 32 caracteres hexadecimales.
+**El identificador de la cuenta:** son 32 caracteres hexadecimales.
 
-**El _token_ de la CI,** con el único permiso de publicar en Pages:
+- Está en la propia dirección del panel, justo después de `dash.cloudflare.com/`.
+- También aparece como **Account ID** en la columna derecha de **Workers & Pages**.
 
-1. En **My Profile**, **API Tokens**, **Create Token** y **Create Custom Token**.
-2. Nombre: `Cocotta Pages, GitHub Actions`.
-3. **Permissions:** Account · Cloudflare Pages · Edit. Ningún otro.
-4. **Account Resources:** Include, tu cuenta.
-5. Crea el _token_ y cópialo: Cloudflare solo lo enseña una vez. Va directamente al paso 11.
+**El _token_ de la CI,** con el único permiso de publicar en Pages. Es un _token_ de la cuenta, no de tu perfil, como en la [guía de Cloudflare para subir desde la CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/): así no depende de tu usuario.
+
+1. En el menú de la cuenta, **Manage Account**, entra en **Account API Tokens**.
+2. Pulsa **Create Token**, y en **Custom Token**, **Get started**. No hay plantilla para Pages.
+3. **Token name:** `Cocotta Pages, GitHub Actions`.
+4. **Permissions:** una sola fila, con los tres desplegables en **Account**, **Cloudflare Pages** y **Edit**. Ningún otro permiso.
+5. Si aparece **Account Resources**, elige **Include** y tu cuenta.
+6. **Client IP Address Filtering** y **Token expiration** se dejan vacíos: las IP de los ejecutores de GitHub cambian. Si le pones caducidad, apunta la fecha, porque ese día el despliegue de la web fallará hasta sustituirlo.
+7. Pulsa **Continue to summary** y después **Create Token**.
+8. Copia el _token_: Cloudflare lo enseña una sola vez. Va directamente al paso 11, a la página de secretos de GitHub o a `gh secret set`, que lo pide sin enseñarlo. No lo pegues en ningún otro sitio.
+
+Esa pantalla final también propone un `curl` para probar el _token_. No hace falta, y el comando lleva el _token_ dentro, así que se quedaría en el historial del shell. El primer despliegue ya lo prueba.
 
 ## 10. Sentry
 
