@@ -12,7 +12,21 @@ Mientras no exista ninguna variable de las del paso 11, la CI omite el despliegu
 | [Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install) (`gcloud`) y la CLI de GitHub (`gh`), con sesión iniciada | Copiar los comandos de esta guía |
 | Git Bash, en la raíz de este repositorio | Los comandos están escritos para un shell POSIX |
 
-Inicia sesión con tu cuenta en las dos CLI. Es lo único que se introduce a mano:
+Usa una sola terminal de Git Bash para toda la guía. Las variables que se definen abajo solo existen en esa terminal: ni cmd ni otra ventana las ven.
+
+**`gcloud` en Git Bash.** El instalador de Windows añade `gcloud` al PATH de cmd y PowerShell, pero no siempre al de Git Bash. Además, el lanzador de bash de `gcloud` busca un `python`, y en Windows puede encontrar el acceso directo de Microsoft Store. Si `gcloud --version` no responde, apunta Git Bash a la carpeta del SDK y a su propio Python. La ruta va en formato de Git Bash, con `/c/` y no con `C:\`, o el lanzador no encuentra sus archivos:
+
+```sh
+SDK="$(cygpath -u "$LOCALAPPDATA")/Google/Cloud SDK/google-cloud-sdk"   # Instalación por usuario
+# SDK="/c/Program Files (x86)/Google/Cloud SDK/google-cloud-sdk"          # Instalación para todos
+export PATH="$SDK/bin:$PATH"
+export CLOUDSDK_PYTHON="$SDK/platform/bundledpython/python.exe"
+gcloud --version
+```
+
+No definas `MSYS_NO_PATHCONV`: el lanzador de `gcloud` necesita que Git Bash convierta su propia ruta, y ningún argumento de esta guía empieza por `/`, así que Git Bash los pasa sin cambios.
+
+Inicia sesión con tu cuenta en las dos CLI. Es lo único que se introduce a mano. Si ya iniciaste la sesión de `gcloud` desde cmd o PowerShell, Git Bash la comparte:
 
 ```sh
 gcloud auth login
@@ -22,7 +36,6 @@ gh auth status
 **Las variables de la guía.** Abre una terminal, define estas y deja la terminal abierta hasta el final. `PROJECT_ID` lo eliges tú: es único en todo Google Cloud, de 6 a 30 letras minúsculas, cifras o guiones. Los demás nombres los usa el flujo de la CI tal cual, así que no los cambies.
 
 ```sh
-export MSYS_NO_PATHCONV=1                   # Git Bash: que no convierta los argumentos con «/» en rutas
 PROJECT_ID=cocotta-demo-123456               # El tuyo
 GITHUB_REPOSITORY=propietario/cocotta        # El repositorio en GitHub, como en su URL
 REGION=europe-west1
