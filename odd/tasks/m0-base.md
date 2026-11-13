@@ -42,13 +42,18 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T7 — Hooks: Husky (pre-commit, commit-msg, pre-push), _lint-staged_, _commitlint_, _gitleaks_ con mensaje claro si falta, y `.claude/settings.json` con el hook que impide usar `--no-verify`. Ruta: delegada. Necesita D-GL.
 - [x] T8 — CI: `.github/workflows/ci.yml` según el flujo aprobado, cobertura global 80/70 que bloquea, _gitleaks_ con historial completo, Dependabot. Ruta: delegada. Necesita D-GH.
 - [x] T9 — Observabilidad y seguridad: Sentry en web y API, inactivo sin DSN; Snyk en la CI, omitido sin token. Ruta: delegada. Para activarlos necesita D-SS.
-- [ ] T10 — Despliegue: imagen de la API, Cloud Run, Neon y Pages con Workload Identity Federation, alertas de presupuesto y máximo de instancias. R2 queda para M3 (progreso del 8/11/2026). Ruta: delegada. Necesita D-P02 y D-REG.
+- [x] T10 — Despliegue: imagen de la API, Cloud Run, Neon y Pages con Workload Identity Federation, alertas de presupuesto y máximo de instancias. R2 queda para M3 (progreso del 8/11/2026). Ruta: delegada. Necesita D-P02 y D-REG. Primer despliegue en verde el 13/11/2026 (progreso de ese día).
   - [x] T10.1 — API lista para Cloud Run: un `PORT` vacío o no válido impide arrancar, `enableShutdownHooks()`, y el pool con tiempo límite de conexión y 5 conexiones como máximo (regla 12). Ruta: delegada, con T10.2. Tramo 11.
   - [x] T10.2 — Web lista para Pages: `apps/web/public/_headers` con la política de caché de `docker/web/nginx.conf`, y una prueba. Ruta: delegada, con T10.1. Tramo 11.
   - [x] T10.3 — Despliegue desde la CI: un trabajo `deploy` en `ci.yml`, solo en los push a `main` y después de las tres puertas. Usa WIF sin claves; sube la imagen a Artifact Registry con el commit como etiqueta; migra con un Cloud Run Job de la misma imagen (ADR-0004); despliega el servicio con 0 a 3 instancias; compila la web con sus variables y la sube a Pages con Wrangler; y comprueba que la API y la web responden. Ruta: delegada, con T10.4 y T10.5. Tramo 12. Necesita D-REG.
   - [x] T10.4 — Lighthouse después de cada despliegue, contra la URL pública, con los umbrales en ADR-0007. Ruta: delegada. Tramo 12.
   - [x] T10.5 — ADR-0007 «Despliegue» y la guía de alta `docs/despliegue.md`: los comandos de `gcloud` que ejecuta el PO (proyecto, API, Artifact Registry con limpieza, cuentas de servicio, WIF, Secret Manager y presupuesto a 1, 5 y 10 €), los pasos de Neon, Cloudflare, Sentry y GitHub, el primer despliegue y cómo volver atrás. Ruta: delegada. Tramo 12.
-- [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline.
+- [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline, salvo T11.2.
+  - [x] T11.1 — El primer despliegue y ADR-0007 aceptado, con sus supuestos comprobados; índices de ADR en el repositorio y en la bóveda; P-02 cerrado. Ruta: inline.
+  - [ ] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
+  - [ ] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
+  - [ ] T11.4 — Avisos abiertos de las revisiones de M0, en una sola lista con su destino. Lo de Sentry y el texto de los errores va lo primero en M1, antes de que lleguen datos reales. Ruta: inline.
+  - [ ] T11.5 — Nota del hito en la bóveda e índices; después, el PR de la versión y el tag `v0.1.0`, que decide el PO. Ruta: inline.
 
 ## Dependencias del PO
 
@@ -93,8 +98,10 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 8, rama `feat/m0-hooks` (T7), apilada sobre el tramo 7 mientras #8 siga abierto: `ad2fd7b`, `8eaf321` y `d0724af`, más los commits que anotan el progreso. PR #9, fusionado en `develop` el 6/11/2026 (`d14d6e4`); GitHub lo cambió solo a `develop` al fusionarse el #8.
   - Tramo 9, rama `feat/m0-ci` (T8), apilada sobre `chore/design-skills` (PR #10) mientras siga abierto: `246ec53`, `eaa1282` y `2b160c5`, más los commits que anotan el progreso. PR #11, fusionado en `develop` el 8/11/2026 (`3429434`), después del #10 (`9a457d7`).
   - Tramo 10, rama `feat/m0-observability` (T9): `79dce71` (Sentry en la API), `7567131` (Sentry en la web) y `4754e08` (Snyk en la CI, que también anota este progreso), más el commit que anota la revisión. PR #13, fusionado en `develop` el 8/11/2026 (`0b7d2ad`), con la fusión de `develop` en la rama (`87d13b8`) y la aceptación de ADR-0006 (`4f3913d`).
-  - Tramo 11, rama `feat/m0-deploy-readiness` (T10.1 y T10.2): `562769e` (la API), `bedbad3` (la web, que también anota este progreso) y `d5f885d` (el comentario de Compose), más los commits que anotan el plan, la región y la revisión. PR #14, abierto contra `develop`.
-  - Tramo 12, rama `feat/m0-deploy` (T10.3 a T10.5), apilada sobre el tramo 11 mientras #14 siga abierto: `48e2b79` (ADR-0007 y la guía, que también anota T10.5), `5d70397` (las comprobaciones), `fbaed85` (el despliegue, que anota T10.3) y `bac3322` (Lighthouse, que anota T10.4), más los commits que anotan Snyk y la revisión. PR abierto contra `feat/m0-deploy-readiness` mientras #14 siga abierto.
+  - Tramo 11, rama `feat/m0-deploy-readiness` (T10.1 y T10.2): `562769e` (la API), `bedbad3` (la web, que también anota este progreso) y `d5f885d` (el comentario de Compose), más los commits que anotan el plan, la región y la revisión. PR #14, fusionado en `develop` el 12/11/2026 (`caa83df`).
+  - Tramo 12, rama `feat/m0-deploy` (T10.3 a T10.5), apilada sobre el tramo 11 mientras #14 siga abierto: `48e2b79` (ADR-0007 y la guía, que también anota T10.5), `5d70397` (las comprobaciones), `fbaed85` (el despliegue, que anota T10.3) y `bac3322` (Lighthouse, que anota T10.4), más los commits que anotan Snyk y la revisión, las correcciones de la revisión (`9e49e6b`, `4ba5eec` y `875436a`) y los arreglos de la guía durante el alta (`cf3b917`, `dc5a656` y `b46de94`). PR #17, fusionado en `develop` el 13/11/2026 (`dbd3a9a`).
+  - Versión, de `develop` a `main`: PR #18, abierto por Claude a petición del PO y fusionado por el PO el 13/11/2026 (`9c6008a`), sin tag. Es el primer despliegue.
+  - Tramo 13, rama `chore/m0-close` (T11).
 
 ## Progreso
 
@@ -240,7 +247,25 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
     - La comprobación de la URL no rechaza los separadores de línea U+2028 y U+2029.
     - Que `bash -e` corte el paso antes del `echo` solo se comprobó a mano.
   - Ninguno cambia el primer despliegue. Se revisan en T11 o si el despliegue los hace notar.
+- 2026-11-12 · El PO fusiona el #14 y los PR de Dependabot #15 (jsdom 31) y #16 (Playwright 1.65). Al fusionarse el #16, el #15 chocaba en `pnpm-lock.yaml`; Dependabot lo rehízo solo a los dos minutos, sin que nadie tocara su rama. Su trabajo de Snyk había fallado con un `500` (SNYK-9999) del servidor de Snyk, ajeno al cambio. Los dos cambios incompatibles de jsdom 31 (`canvas` y la pausa ante scripts bloqueantes en `new JSDOM()`) no afectan a la web, que no usa ninguno.
+- 2026-11-13 · **El alta, siguiendo `docs/despliegue.md`.** Tres arreglos de la guía, en el #17 antes de fusionarse:
+  - **`gcloud` desde Git Bash (`cf3b917`):** Git Bash no lo encontraba, porque su carpeta no estaba en el PATH. Además, el lanzador de bash de `gcloud` daba con el acceso directo de Microsoft Store a `python`. La guía añade la carpeta del SDK al PATH, con la ruta en formato de Git Bash, y apunta `CLOUDSDK_PYTHON` al Python del propio SDK. Quita `MSYS_NO_PATHCONV`, que rompía el lanzador. Se comprobó que todos los argumentos de la guía llegan intactos sin él, también `principalSet://`, los roles y la condición con `&&`.
+  - **El secreto de Neon (`dc5a656`):** la cadena se pegó dentro del comando `read`. Quedó en el historial del shell y en el chat, y el `&` partió el comando, así que no se guardó nada. El PO cambió la contraseña de `neondb_owner` y guardó la cadena nueva. La guía separa ahora el paso en dos, con una pregunta visible, y explica qué hacer si la cadena se filtra.
+  - **El _token_ de Pages (`b46de94`):** ahora es un _token_ de la cuenta (**Manage Account → Account API Tokens**), como en la guía de Cloudflare. El panel cambió: los permisos se eligen en **Permission policies**, buscando `Pages`, y se marca solo el de escritura.
+- 2026-11-13 · **Comprobación antes del primer despliegue.** `tools/check-deploy-config.mjs`, ejecutado en local con las variables reales de GitHub, encontró que `GCP_DEPLOY_SERVICE_ACCOUNT` y `GCP_RUNTIME_SERVICE_ACCOUNT` apuntaban al proyecto de ejemplo de la guía. La causa: `DEPLOY_SA` y `RUNTIME_SA` se calculan al pegar el bloque de variables, y `PROJECT_ID` se cambió después. El PO las corrigió, y la comprobación dio `ready=true`. Con su autorización, una revisión de solo consultas de `cocotta-app-demo` encontró bien todo lo creado en Google Cloud:
+  - el presupuesto de 10 € con avisos al 10, 50 y 100 %;
+  - Artifact Registry con su limpieza;
+  - los roles de las dos cuentas de servicio;
+  - el proveedor de WIF, limitado al repositorio 1446032518, a su dueño y a `main`;
+  - el servicio público con la imagen provisional;
+  - el secreto, en Bélgica y legible solo por `cocotta-runtime`.
+- 2026-11-13 · **Primer despliegue** (ejecución 43492976863, sobre `9c6008a`). Pasan las tres puertas, **Deploy settings** (8 s) y **Deploy the API** (2 min 16 s): imagen, job `cocotta-migrate` terminado, revisión `cocotta-api-9c6008a-38-1` con todo el tráfico, y `/health` legible desde el origen de Pages.
+  - **Primer intento de la web:** **Deploy the web** subió 19 archivos y `_headers`, y falló en la comprobación. `/index.html` respondió `public, s-maxage=604800`: una respuesta anterior del borde de Cloudflare, justo tras el cambio de despliegue. Minutos después, `/index.html` redirigía a `/` con un 308 y `no-cache`.
+  - **Segundo intento,** con el mismo trabajo relanzado: pasa entero en 2 min 4 s, con las seis cabeceras como se diseñaron y Lighthouse (tres pasadas) dentro de los cuatro umbrales.
+  - **Comprobado a mano:** la API responde 200 en 0,39 s; CORS solo acepta `https://cocotta.pages.dev`; y la web publicada apunta a la API desplegada.
+  - **Criterio de aceptación cumplido:** la demo vacía responde en la URL pública.
+- 2026-11-13 · **El PO acepta ADR-0007** tras el primer despliegue. El ADR separa los supuestos comprobados de los pendientes: Postgres 18 en Neon, Lighthouse en Pages frente a local, el tamaño real en Artifact Registry, los registros del job y el consumo real. Plan de T11 en cinco partes; la T11.2 va delegada porque cambia código con pruebas.
 
 ## Siguiente paso
 
-El PO sigue [`docs/despliegue.md`](../../docs/despliegue.md), en orden, y acepta o no ADR-0007. Después, el PR de la versión, de `develop` a `main`, es suyo: lo abre y lo fusiona cuando decida, y ese push hace el primer despliegue. Antes tienen que entrar en `develop` el PR del tramo 11 (#14) y el del tramo 12 (#17), desde `feat/m0-deploy`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+T11.2 en la rama `chore/m0-close`: las comprobaciones de cabeceras dentro de la ventana de espera, y el aviso de `PROJECT_ID` en la guía. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

@@ -1,6 +1,6 @@
 # ADR-0007 · Despliegue de la demo en Cloud Run, Neon y Cloudflare Pages
 
-**Estado:** propuesta · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** D-P02, D-REG · **Completa:** [ADR-0004](0004-capas-y-datos.md) (migraciones), [ADR-0005](0005-puertas-de-calidad.md) (la CI) y [ADR-0006](0006-observabilidad.md) (Sentry)
+**Estado:** aceptada el 2026-11-13, tras el primer despliegue · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** D-P02, D-REG · **Completa:** [ADR-0004](0004-capas-y-datos.md) (migraciones), [ADR-0005](0005-puertas-de-calidad.md) (la CI) y [ADR-0006](0006-observabilidad.md) (Sentry)
 
 ## Contexto
 
@@ -222,19 +222,29 @@ Los pasos exactos están en la guía.
 - Cuando el repositorio sea público, sus registros también: mostrarán el proyecto, las cuentas de servicio y las URL. Son identificadores, no credenciales.
 - M1 añade el secreto de la conexión agrupada y su permiso para `cocotta-runtime`.
 
-## Supuestos sin verificar
+## Supuestos
 
-Solo se pueden comprobar con las cuentas reales, en el primer despliegue.
+Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ejecución 43492976863 de la CI, el 2026-11-13, sobre `9c6008a`, la fusión del PR #18 en `main`.
 
-- Que Google acepte la condición del proveedor tal como está escrita, y que el token de un push a `main` la cumpla.
-- Que `roles/run.developer` baste para desplegar el job con un secreto, ejecutarlo y esperarlo. La página de secretos de Cloud Run nombra `roles/run.admin`; la de roles da a `run.developer` todos los permisos de jobs y ejecuciones.
-- Que `gcloud run deploy` conserve la comprobación del invocador desactivada al crear el servicio. Si no, la comprobación de `/health` falla con 403 y lo dice.
-- Que `gcloud` 590.0.1 acepte `--min`, `--max` y `--args=run,--silent,migrate` como tres argumentos.
-- Que `pg` lea la cadena de Neon tal como se copia, con `sslmode=require`, y que Neon ofrezca Postgres 18 al crear el proyecto.
-- Que Wrangler despliegue en producción sin `--branch` fuera de Git, como dice la documentación, y que Pages aplique `_headers` como lo modela T10.2. Lo comprueba el primer despliegue.
-- Que el Chrome del ejecutor arranque con Lighthouse sin `--no-sandbox`, y que los valores en Pages se parezcan a los de local.
+**Comprobados en el primer despliegue:**
+
+- Google acepta la condición del proveedor tal como está escrita, y el _token_ de un push a `main` la cumple: el paso de autenticación pasó.
+- `roles/run.developer` basta para desplegar el job con su secreto, ejecutarlo y esperarlo. El job `cocotta-migrate` se desplegó y terminó su ejecución.
+- `gcloud run deploy` conserva desactivada la comprobación del invocador. `/health` responde 200 desde fuera, y la comprobación lo lee desde el origen de Pages.
+- `gcloud` 590.0.1 acepta `--min`, `--max` y `--args=run,--silent,migrate`.
+- `pg` lee la cadena de Neon tal como se copia, con `sslmode=require` y `channel_binding=require`: la migración terminó.
+- Wrangler despliega en producción sin `--branch`, y Pages aplica `_headers` como lo modela T10.2. `/index.html` redirige a `/` con un 308 que lleva `no-cache`.
+- El Chrome del ejecutor arranca Lighthouse sin `--no-sandbox`: tres pasadas, y se cumplen los cuatro umbrales.
+- La CI no necesita `roles/serviceusage.serviceUsageConsumer`.
+
+**Comprobado y no previsto:** justo después de subir la web, el borde de Cloudflare puede servir durante unos segundos una respuesta anterior. En el primer intento, `/index.html` respondió `public, s-maxage=604800`, y la comprobación falló. Minutos después respondía `no-cache`, y el segundo intento pasó entero. Las comprobaciones de cabeceras deben repetirse dentro de la misma ventana que la de «sirve esta compilación» (T11).
+
+**Sin comprobar todavía:**
+
+- Que Neon use Postgres 18.
+- Que los valores de Lighthouse en Pages se parezcan a los de local.
 - Que Artifact Registry guarde una vez las capas comunes, y cuánto ocupa de verdad.
-- Que el job escriba sus registros sin un rol de registro, y que la CI no necesite `roles/serviceusage.serviceUsageConsumer`.
+- Que el job escriba sus registros sin un rol de registro.
 - El consumo real frente al plan gratuito, y el nombre y el formato de **Allowed Domains** en Sentry (ya anotado en ADR-0006).
 
 ## Fuentes
