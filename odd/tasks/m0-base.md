@@ -50,7 +50,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - [x] T10.5 — ADR-0007 «Despliegue» y la guía de alta `docs/despliegue.md`: los comandos de `gcloud` que ejecuta el PO (proyecto, API, Artifact Registry con limpieza, cuentas de servicio, WIF, Secret Manager y presupuesto a 1, 5 y 10 €), los pasos de Neon, Cloudflare, Sentry y GitHub, el primer despliegue y cómo volver atrás. Ruta: delegada. Tramo 12.
 - [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline, salvo T11.2.
   - [x] T11.1 — El primer despliegue y ADR-0007 aceptado, con sus supuestos comprobados; índices de ADR en el repositorio y en la bóveda; P-02 cerrado. Ruta: inline.
-  - [ ] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
+  - [x] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
   - [x] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
   - [x] T11.4 — Avisos abiertos de las revisiones de M0, en una sola lista con su destino. Lo de Sentry y el texto de los errores va lo primero en M1, antes de que lleguen datos reales. Ruta: delegada, un único redactor con T11.5.
   - [x] T11.5 — Nota del hito en la bóveda e índices; después, el PR de la versión y el tag `v0.1.0`, que decide el PO. Ruta: delegada, con T11.4. La marca solo cubre las notas: el PR de la versión y el tag siguen pendientes.
@@ -301,6 +301,11 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - **Siguen pendientes, y los decide el PO:** el PR de la versión de `develop` a `main` y el tag `v0.1.0`.
   - **Comprobado:** cada PR enlazado (#1, #2 y del #4 al #18) existe entre los fusionados de `gh pr list`; cada enlace interno de las dos notas apunta a una nota que existe; y en la bóveda solo queda modificado `.obsidian/graph.json`, que no es de esta tarea.
   - **Para después:** la defensa no tiene sección propia para T6 ni para T7; esta tarea cubría de T8 a T11.
+- 2026-11-13 · **T11.2 cerrada** con la prueba que faltaba contra Compose. Docker Desktop volvió a funcionar después de reiniciar Windows, que liberó el archivo `sailor-ingest.sock`. Primero `docker compose up -d --build --wait`. Después, las dos mitades de `check-deployment`:
+  - **La API,** con un `service.json` equivalente al de Cloud Run (URL `http://127.0.0.1:3000`, una revisión con todo el tráfico). La revisión está lista, y `/health` responde 200 y se puede leer desde `http://127.0.0.1:8080`. Termina con 0.
+  - **La web,** tal como la llama `ci.yml`, con el `index.html` que sirve el contenedor. Sirve la compilación, y las seis cabeceras son las esperadas. Termina con 0.
+  - **Control:** con otra revisión, la mitad de la API falla y nombra los tres problemas.
+  - Al final, `docker compose down --volumes`, sin contenedores en marcha.
 
 ## Avisos abiertos al cerrar M0
 
@@ -395,9 +400,8 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abie
 
 ## Siguiente paso
 
-1. **T11.2:** comprobar las dos mitades de `check-deployment` contra Compose, con Docker Desktop en marcha: `docker compose up -d --build --wait`, las dos mitades como las llama `ci.yml` contra `http://127.0.0.1:3000` y `http://127.0.0.1:8080`, y `docker compose down --volumes`. Después se marcan T11.2 y T11.
-2. **Tramo 13:** subir `chore/m0-close` y abrir su PR contra `develop`.
-3. **La versión, que decide el PO:** el PR de `develop` a `main` y el tag `v0.1.0`.
-4. **M1:** empieza por lo primero de «Avisos abiertos al cerrar M0», el texto de los errores que llega a Sentry.
+1. **Tramo 13:** revisión nativa, subir `chore/m0-close` y abrir su PR contra `develop`.
+2. **La versión, que decide el PO:** el PR de `develop` a `main` y el tag `v0.1.0`.
+3. **M1:** empieza por lo primero de «Avisos abiertos al cerrar M0», el texto de los errores que llega a Sentry.
 
 Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
