@@ -78,6 +78,8 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm check:no-coverage-ignore` | Falla si el código que mide una puerta de cobertura tiene comentarios que la ignoran |
 | `pnpm check:vendored-skills` | Falla si una skill de terceros de `.claude/skills/` ya no coincide byte a byte con su commit de origen. Necesita red |
 | `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones o las semillas. Necesita Docker y el proyecto parado, y borra lo que arranca |
+| `pnpm check:deploy-config` | Decide si la CI de `main` puede desplegar: con ninguna variable del despliegue lo omite, y con solo algunas, o con una de otra forma, falla y las nombra ([ADR-0007](docs/adr/0007-despliegue.md)) |
+| `pnpm check:deployment` | Comprueba la demo desplegada: la revisión de Cloud Run, `/health` con CORS, y que Pages sirve la compilación nueva con las cabeceras de `_headers`. Necesita red |
 
 Para arrancar la API compilada, después de `pnpm build:api`:
 
@@ -127,17 +129,22 @@ Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook,
 
 ## Integración continua
 
-GitHub Actions ejecuta `.github/workflows/ci.yml`. Solo Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. El despliegue usa otro, `CLOUDFLARE_API_TOKEN`, y se omite igual mientras no exista ninguna de sus variables. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
 
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
 | Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
+| Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
 Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de las acciones y las imágenes de Docker (`.github/dependabot.yml`).
 
 Para activar Snyk, el PO crea el _token_ en Snyk y lo da de alta como secreto `SNYK_TOKEN` en **Settings → Secrets and variables**, en **Actions** y en **Dependabot**, porque los PR de Dependabot solo reciben los secretos de Dependabot.
+
+## Despliegue
+
+La demo se despliega desde `main`: la API en Cloud Run, la base de datos en Neon y la web en Cloudflare Pages ([ADR-0007](docs/adr/0007-despliegue.md)). Lo que hay que crear una sola vez, en orden, está en [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Entorno local
 

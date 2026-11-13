@@ -38,6 +38,8 @@
     "check:no-coverage-ignore": "node tools/check-no-coverage-ignore.mjs",
     "check:vendored-skills": "node tools/check-vendored-skills.mjs",
     "check:setup-failure": "node tools/check-setup-failure.mjs",
+    "check:deploy-config": "node tools/check-deploy-config.mjs",
+    "check:deployment": "node tools/check-deployment.mjs",
     "prepare": "husky"
   },
   "lint-staged": {

@@ -1,7 +1,13 @@
-# Continuous integration (ADR-0005). The quality gates run on every push, and the end-to-end tests
-# and the dependency test on pull requests and on `main`, which also runs every week. Only that last
-# job uses a secret, `SNYK_TOKEN`, and it is skipped with a notice while the secret does not exist.
-# Every other step works with the read-only token that GitHub gives each run.
+# Continuous integration (ADR-0005) and the deploy of the demo (ADR-0007). The quality gates run on
+# every push, and the end-to-end tests and the dependency test on pull requests and on `main`, which
+# also runs every week. A push to `main` that passes all three deploys the API to Cloud Run and the
+# web to Cloudflare Pages, checks both, and measures the web with Lighthouse.
+#
+# Two secrets exist, and each job that needs one is skipped with a notice while its setup does not
+# exist: `SNYK_TOKEN` for the dependency test, and `CLOUDFLARE_API_TOKEN` for the web. Google Cloud
+# takes no secret: the job that deploys the API proves who it is with the OIDC token of the run,
+# through Workload Identity Federation. Every other step works with the read-only token that
+# GitHub gives each run.
 name: CI
 
 on:
@@ -17,11 +23,14 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request cancels the run that it makes obsolete. The event
-# is part of the group, so the weekly run and a push to the default branch never cancel each other.
+# A newer push to the same branch or pull request cancels the run that it makes obsolete. Not on
+# `main`, where a run may be deploying, and stopping it halfway could leave a migrated database
+# behind the previous API: there, the newer run waits, and replaces any run that is still waiting.
+# The event is part of the group, so the weekly run and a push to the default branch never cancel
+# each other.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
@@ -229,3 +238,299 @@ jobs:
         # script runs next to the token. `packages` and `e2e` are left out: the apps already include
         # what those packages ship, and each project counts against the free plan (ADR-0005).
         run: snyk test --all-projects --exclude=packages,e2e --severity-threshold=high
+
+  deploy-settings:
+    name: Deploy settings
+    # Only a push to `main` deploys, and only after the three gates above (ADR-0007).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.settings.outputs.ready }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js, from .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Are the deploy settings there, with their shape?
+        id: settings
+        # With none of them, the deploy is skipped, never failed and never passed in silence: the
+        # notice shows on the run and in its summary. With only some, or one with another shape, it
+        # fails and names each one, before anything reaches a cloud. Plain Node, with no install.
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          GCP_RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          PAGES_ORIGIN: ${{ vars.PAGES_ORIGIN }}
+          SENTRY_API_DSN: ${{ vars.SENTRY_API_DSN }}
+          SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}
+          # Only whether the secret exists, never its value.
+          CLOUDFLARE_API_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: node tools/check-deploy-config.mjs
+
+  deploy-api:
+    name: Deploy the API
+    needs: [checks, e2e, dependencies, deploy-settings]
+    # A failed or skipped need skips this job too.
+    if: needs.deploy-settings.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # One deploy at a time, and never cancelled halfway: the migration may be running.
+    concurrency:
+      group: deploy-demo-api
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # The OIDC token of the run, which Workload Identity Federation trades for a short-lived Google
+      # token. It grants nothing on GitHub.
+      id-token: write
+    # This job holds Google credentials, so it installs no npm package: the image installs its own
+    # inside Docker, before signing in, and the check at the end is plain Node. Wrangler and
+    # Lighthouse run in the next job, which has no Google credential (ADR-0007).
+    env:
+      # The names that docs/despliegue.md creates.
+      REGION: europe-west1
+      REPOSITORY: cocotta
+      SERVICE: cocotta-api
+      JOB: cocotta-migrate
+      DATABASE_SECRET: cocotta-database-url
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      WEB_ORIGIN: ${{ vars.PAGES_ORIGIN }}
+      SENTRY_API_DSN: ${{ vars.SENTRY_API_DSN }}
+      # Sentry, when SENTRY_API_DSN exists (ADR-0006): every error of the demo, which is few.
+      SENTRY_ENVIRONMENT: demo
+      SENTRY_SAMPLE_RATE: '1'
+    outputs:
+      api-url: ${{ steps.service.outputs.url }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js, from .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Name the image and the revision after this commit
+        id: names
+        # The revision name is unique also when a failed run is run again, because Cloud Run never
+        # reuses one, and the check at the end looks for exactly this one.
+        run: |
+          suffix="${GITHUB_SHA::7}-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          echo "image=$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/api:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          echo "revision=$SERVICE-$suffix" >> "$GITHUB_OUTPUT"
+
+      - name: Build the API image, before any credential exists in this job
+        # The `api` target, without demo data (ADR-0004).
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+        run: docker build --file apps/api/Dockerfile --target api --tag "$IMAGE" .
+
+      - name: Sign in to Google Cloud as the deploy account, with no key
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up the Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          # Pinned, as everything else here.
+          version: 590.0.1
+
+      - name: Push the image to Artifact Registry
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE"
+
+      - name: Apply the migrations with a Cloud Run job, and wait for it
+        # The same image with the command of `migrate` in compose.yaml (ADR-0004). The job reads
+        # DATABASE_URL from Secret Manager as the runtime account, so this workflow never sees it.
+        # One attempt: if it fails, this step fails and the service keeps its current revision.
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+        run: >-
+          gcloud run jobs deploy "$JOB"
+          --region="$REGION"
+          --image="$IMAGE"
+          --service-account="$RUNTIME_SERVICE_ACCOUNT"
+          --command=npm
+          --args=run,--silent,migrate
+          --set-secrets="DATABASE_URL=$DATABASE_SECRET:latest"
+          --tasks=1
+          --max-retries=0
+          --task-timeout=10m
+          --execute-now
+          --wait
+
+      - name: Deploy the API as a new revision that receives all the traffic
+        id: service
+        # From 0 to 3 instances: none while nobody uses the demo, and at most 3 × 5 connections to
+        # the database once the API opens its pool. The service is public since the setup, and this
+        # account cannot change that. Without SENTRY_API_DSN, the API runs with Sentry off. After a
+        # rollback the traffic stays on the chosen revision, so the deploy moves it back to the
+        # latest: a push to `main` means that this commit is the demo.
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+          SUFFIX: ${{ steps.names.outputs.suffix }}
+        run: |
+          env_vars="CORS_ALLOWED_ORIGINS=$WEB_ORIGIN"
+          if [ -n "$SENTRY_API_DSN" ]; then
+            env_vars="$env_vars,SENTRY_DSN=$SENTRY_API_DSN,SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT"
+            env_vars="$env_vars,SENTRY_RELEASE=$GITHUB_SHA,SENTRY_SAMPLE_RATE=$SENTRY_SAMPLE_RATE"
+          fi
+          gcloud run deploy "$SERVICE" \
+            --region="$REGION" \
+            --image="$IMAGE" \
+            --revision-suffix="$SUFFIX" \
+            --service-account="$RUNTIME_SERVICE_ACCOUNT" \
+            --execution-environment=gen2 \
+            --cpu-boost \
+            --min=0 \
+            --max=3 \
+            --set-env-vars="$env_vars"
+          gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-latest
+          gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
+            > "$RUNNER_TEMP/service.json"
+          # Only an https:// URL reaches the output, and the build of the web. Otherwise the check
+          # prints an error for GitHub and ends with 1, and `bash -e` stops here, before the echo.
+          url=$(node tools/check-deployment.mjs --print-url --service="$RUNNER_TEMP/service.json")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: The new revision serves the API, to anyone, for the web
+        env:
+          REVISION: ${{ steps.names.outputs.revision }}
+        run: >-
+          node tools/check-deployment.mjs --service="$RUNNER_TEMP/service.json"
+          --revision="$REVISION" --web-origin="$WEB_ORIGIN"
+
+      - name: Summary
+        env:
+          API_URL: ${{ steps.service.outputs.url }}
+          IMAGE: ${{ steps.names.outputs.image }}
+          REVISION: ${{ steps.names.outputs.revision }}
+        run: |
+          {
+            echo '### API deployed'
+            echo
+            echo "- Address: $API_URL"
+            echo "- Revision: \`$REVISION\`, with all the traffic"
+            echo "- Image: \`$IMAGE\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-web:
+    name: Deploy the web
+    needs: deploy-api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-demo-web
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      WEB_ORIGIN: ${{ vars.PAGES_ORIGIN }}
+      # The same as in `deploy-api`, for the web when SENTRY_WEB_DSN exists (ADR-0006).
+      SENTRY_ENVIRONMENT: demo
+      SENTRY_SAMPLE_RATE: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm, from `packageManager` in package.json
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js, from .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the web against the API that was just deployed
+        # Everything here ends up in the public JavaScript. Without SENTRY_WEB_DSN, the build leaves
+        # Sentry out (ADR-0006).
+        env:
+          VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.api-url }}
+          SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}
+        run: |
+          if [ -n "$SENTRY_WEB_DSN" ]; then
+            export VITE_SENTRY_DSN="$SENTRY_WEB_DSN" VITE_SENTRY_ENVIRONMENT="$SENTRY_ENVIRONMENT"
+            export VITE_SENTRY_RELEASE="$GITHUB_SHA" VITE_SENTRY_SAMPLE_RATE="$SENTRY_SAMPLE_RATE"
+          fi
+          pnpm build:web
+
+      - name: Install Wrangler, without the token
+        # At an exact version, from a folder outside the workspace: the official action would find
+        # pnpm-lock.yaml and run `pnpm add wrangler` in this workspace, and adding it to the lockfile
+        # would put its native `workerd` in every install (ADR-0007). npm runs the install scripts
+        # of `esbuild` and `workerd` here, where no secret exists, and the next step reuses the copy.
+        working-directory: ${{ runner.temp }}
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4.152.0 --version
+
+      - name: Upload the web to Cloudflare Pages
+        # Outside a Git folder and without --branch, Wrangler deploys to the production address. Only
+        # this step gets the token, which can only edit Pages in this account.
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: >-
+          npx --yes wrangler@4.152.0 pages deploy "$GITHUB_WORKSPACE/apps/web/dist"
+          --project-name="$PAGES_PROJECT" --commit-hash="$GITHUB_SHA"
+
+      - name: The public web serves this build, with the cache policy of _headers
+        run: pnpm check:deployment --web-origin="$WEB_ORIGIN" --index=apps/web/dist/index.html
+
+      - name: Summary
+        run: |
+          {
+            echo '### Web deployed'
+            echo
+            echo "- Address: $WEB_ORIGIN"
+            echo "- Commit: \`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lighthouse on the public web
+        # Three runs, and the median of each category against the thresholds of ADR-0007. It runs
+        # after the deploy: a failure fails the run, but cannot undo the deploy, so the new version
+        # stays online. @lhci/cli at an exact version, outside the workspace, with the Chrome of the
+        # runner. It sends no report anywhere: they stay in the folder that the next step keeps.
+        working-directory: ${{ runner.temp }}
+        run: >-
+          npx --yes @lhci/cli@0.15.1 autorun
+          --config="$GITHUB_WORKSPACE/tools/lighthouse/lighthouserc.json"
+          --collect.url="$WEB_ORIGIN/"
+
+      - name: Keep the Lighthouse reports
+        # Also when an assertion failed: LHCI writes the reports before it ends with an error.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-report
+          path: ${{ runner.temp }}/lighthouse-report
+          if-no-files-found: ignore
+          retention-days: 30
