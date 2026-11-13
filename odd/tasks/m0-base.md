@@ -306,7 +306,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abiertos, sin repetir y agrupados por destino. Cada línea dice qué es, dónde está y qué tarea o revisión lo anotó. El 13/11/2026 se comprobó en el código que siguen sin corregir.
 
-- **Ya resueltos:** 39 avisos y pendientes los cerró una tarea posterior, y no se listan. Por ejemplo, `enableShutdownHooks()`, el `PORT` vacío y el tiempo límite del pool (T10.1); seis avisos del tramo 12 (`9e49e6b` y `4ba5eec`); y la caché anterior del borde de Cloudflare (T11.2). Uno no aplicaba: `\s` ya rechaza U+2028 y U+2029 en la URL del servicio.
+- **Ya resueltos:** 40 avisos y pendientes los cerró una tarea posterior, y no se listan. Por ejemplo, `enableShutdownHooks()`, el `PORT` vacío y el tiempo límite del pool (T10.1); seis avisos del tramo 12 (`9e49e6b` y `4ba5eec`); y la caché anterior del borde de Cloudflare (T11.2). Uno no aplicaba: `\s` ya rechaza U+2028 y U+2029 en la URL del servicio.
 - **Aceptados tal cual:** 8, que su revisión dio por buenos. Son los tres de T2, los tres de entorno local de T4, el despliegue en dos trabajos (ADR-0007) y los límites del hook de Claude Code que documenta ADR-0005.
 - **Fuera de la lista:** la prueba de T11.2 contra Compose, que está en «Siguiente paso».
 
@@ -347,8 +347,6 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abie
   - El cierre ordenado no tiene prueba automática: nada detecta que alguien quite `enableShutdownHooks()`, y la comprobación del despliegue solo lo cubre en parte (`apps/api/src/main.ts`; revisión del tramo 11).
   - El segundo secreto, con la conexión agrupada de Neon, y su permiso para `cocotta-runtime` (`docs/despliegue.md`; ADR-0007, T10.5).
   - Ninguna prueba compara la política de caché de `_headers` con la de `nginx.conf`; solo lo pide una regla escrita (`apps/web/public/_headers` y `docker/web/nginx.conf`; revisión del tramo 11).
-- **Documentación:**
-  - ADR-0007 sigue dando como «sin comprobar» que Lighthouse en Pages se parezca a local, y T11.3 ya lo midió: 96 frente a 77 en rendimiento (`docs/adr/0007-despliegue.md`; detectado en T11.4).
 
 ### M2
 

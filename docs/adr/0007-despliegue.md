@@ -242,6 +242,7 @@ Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ej
 - `pg` lee la cadena de Neon tal como se copia, con `sslmode=require` y `channel_binding=require`: la migración terminó.
 - Wrangler despliega en producción sin `--branch`, y Pages aplica `_headers` como lo modela T10.2. `/index.html` redirige a `/` con un 308 que lleva `no-cache`.
 - El Chrome del ejecutor arranca Lighthouse sin `--no-sandbox`: tres pasadas, y se cumplen los cuatro umbrales.
+- Lighthouse mide mejor en Pages que en local: 96 de mediana en rendimiento, frente a 77, porque Pages comprime el JavaScript. Las otras tres categorías dan lo mismo (T11.3).
 - La CI no necesita `roles/serviceusage.serviceUsageConsumer`.
 
 **Comprobado y no previsto:** justo después de subir la web, el borde de Cloudflare puede servir durante unos segundos una respuesta anterior. En el primer intento, `/index.html` respondió `public, s-maxage=604800`, y la comprobación falló. Minutos después respondía `no-cache`, y el segundo intento pasó entero. Las comprobaciones de cabeceras deben repetirse dentro de la misma ventana que la de «sirve esta compilación» (T11).
@@ -249,7 +250,6 @@ Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ej
 **Sin comprobar todavía:**
 
 - Que Neon use Postgres 18.
-- Que los valores de Lighthouse en Pages se parezcan a los de local.
 - Que Artifact Registry guarde una vez las capas comunes, y cuánto ocupa de verdad.
 - Que el job escriba sus registros sin un rol de registro.
 - El consumo real frente al plan gratuito, y el nombre y el formato de **Allowed Domains** en Sentry (ya anotado en ADR-0006).
