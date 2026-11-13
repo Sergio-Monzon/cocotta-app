@@ -217,13 +217,27 @@ Un secreto en Bélgica, una sola copia:
 gcloud secrets create "$DATABASE_SECRET" --replication-policy=user-managed --locations="$REGION"
 ```
 
-Ahora la cadena de Neon. `read -rs` la lee sin enseñarla, y nada de ella queda en el historial del shell ni en un archivo:
+Ahora la cadena de Neon, en dos tiempos. **La cadena nunca se escribe dentro de un comando:** iría al historial del shell, y el `&` que lleva partiría el comando en dos.
 
-```sh
-read -rs DATABASE_URL_VALUE                  # Pega la cadena y pulsa Intro
-printf '%s' "$DATABASE_URL_VALUE" | gcloud secrets versions add "$DATABASE_SECRET" --data-file=-
-unset DATABASE_URL_VALUE
-```
+1. Escribe esta línea tal cual y pulsa Intro. La terminal muestra la pregunta y se queda esperando:
+
+   ```sh
+   read -rsp 'Pega la cadena de Neon y pulsa Intro: ' DATABASE_URL_VALUE; echo
+   ```
+
+2. Pega la cadena y pulsa Intro. No se ve nada mientras la pegas: es lo esperado.
+3. Guárdala en el secreto y bórrala de la terminal:
+
+   ```sh
+   printf '%s' "$DATABASE_URL_VALUE" | gcloud secrets versions add "$DATABASE_SECRET" --data-file=-
+   unset DATABASE_URL_VALUE
+   ```
+
+**Si la cadena acaba en un comando, un chat o un archivo,** cambia la contraseña:
+
+1. En Neon, en **Roles**, elige el rol y pulsa **Reset password**.
+2. En la misma terminal, ejecuta `history -c`, para que el comando no llegue a `~/.bash_history` al cerrarla.
+3. Repite este paso con la cadena nueva.
 
 Y el único rol de `cocotta-runtime`, leer este secreto y ningún otro:
 
