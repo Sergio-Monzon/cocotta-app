@@ -52,8 +52,8 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - [x] T11.1 — El primer despliegue y ADR-0007 aceptado, con sus supuestos comprobados; índices de ADR en el repositorio y en la bóveda; P-02 cerrado. Ruta: inline.
   - [ ] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
   - [x] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
-  - [ ] T11.4 — Avisos abiertos de las revisiones de M0, en una sola lista con su destino. Lo de Sentry y el texto de los errores va lo primero en M1, antes de que lleguen datos reales. Ruta: inline.
-  - [ ] T11.5 — Nota del hito en la bóveda e índices; después, el PR de la versión y el tag `v0.1.0`, que decide el PO. Ruta: inline.
+  - [x] T11.4 — Avisos abiertos de las revisiones de M0, en una sola lista con su destino. Lo de Sentry y el texto de los errores va lo primero en M1, antes de que lleguen datos reales. Ruta: delegada, un único redactor con T11.5.
+  - [x] T11.5 — Nota del hito en la bóveda e índices; después, el PR de la versión y el tag `v0.1.0`, que decide el PO. Ruta: delegada, con T11.4. La marca solo cubre las notas: el PR de la versión y el tag siguen pendientes.
 
 ## Dependencias del PO
 
@@ -287,7 +287,119 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
     - accesibilidad y buenas prácticas, 100 en las tres;
     - SEO 82, por la falta de `meta description` y de `robots.txt`.
   - **El PO sube los umbrales a 90, 100, 95 y 80** (`68eff39`, ADR-0007), desde 70, 95, 90 y 75. Con la mediana medida, los cuatro pasan. Contra Compose, el rendimiento (77) ya no pasaría, pero Lighthouse solo corre en la CI contra Pages.
+- 2026-11-13 · **T11.4 hecha** (ruta delegada, un único redactor con T11.5).
+  - **La lista:** la sección «Avisos abiertos al cerrar M0» junta los avisos y pendientes de T1 a T11, sin repetir y por destino. Son 59: 1 lo primero en M1, 28 en M1, 2 en M2, 2 en M3, 17 más adelante y 9 del PO.
+  - **Comprobado en el código antes de listar cada uno:** 39 ya estaban resueltos por una tarea posterior, y 8 se aceptaron tal cual en su revisión. Ninguno de los listados cambió después de la revisión que lo anotó.
+  - **Uno no aplicaba:** la revisión de las correcciones del tramo 12 decía que la URL no rechazaba U+2028 ni U+2029. `\s` ya los incluye: comprobado con Node, y la expresión es la misma desde `9e49e6b`.
+  - **Hallazgo nuevo:** ADR-0007 sigue dando como «sin comprobar» la comparación de Lighthouse entre Pages y local, que T11.3 ya midió. Queda en la lista, en M1.
+  - **Sin rojo posible:** es documentación. Comprobado con `prettier --check`.
+- 2026-11-13 · **T11.5, la parte de las notas** (ruta delegada, con T11.4), commit `cea9e8b` en la bóveda.
+  - **Nota del hito** (`07-Desarrollo/M0/M0_Base.md`): fecha de fin, estado y alcance marcado; dónde se comprobó cada criterio de aceptación; las decisiones y los riesgos del cierre; la defensa de T8 a T11 y los incidentes del alta, sin ningún secreto; y un cierre con los 17 PR fusionados, ADR-0001 a ADR-0007, la demo, los tiempos medidos, los umbrales de Lighthouse y el enlace a los avisos abiertos.
+  - **Índice de desarrollo:** M0 pasa de «en curso» a cerrado, salvo el tag.
+  - **Plan del TFM, sin cambios:** no lleva el estado de cada hito, solo sus semanas previstas.
+  - **Semanas reales:** no constan las horas, así que la nota da los 10 días de calendario y no compara semanas de trabajo.
+  - **Siguen pendientes, y los decide el PO:** el PR de la versión de `develop` a `main` y el tag `v0.1.0`.
+  - **Comprobado:** cada PR enlazado (#1, #2 y del #4 al #18) existe entre los fusionados de `gh pr list`; cada enlace interno de las dos notas apunta a una nota que existe; y en la bóveda solo queda modificado `.obsidian/graph.json`, que no es de esta tarea.
+  - **Para después:** la defensa no tiene sección propia para T6 ni para T7; esta tarea cubría de T8 a T11.
+
+## Avisos abiertos al cerrar M0
+
+Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abiertos, sin repetir y agrupados por destino. Cada línea dice qué es, dónde está y qué tarea o revisión lo anotó. El 13/11/2026 se comprobó en el código que siguen sin corregir.
+
+- **Ya resueltos:** 39 avisos y pendientes los cerró una tarea posterior, y no se listan. Por ejemplo, `enableShutdownHooks()`, el `PORT` vacío y el tiempo límite del pool (T10.1); seis avisos del tramo 12 (`9e49e6b` y `4ba5eec`); y la caché anterior del borde de Cloudflare (T11.2). Uno no aplicaba: `\s` ya rechaza U+2028 y U+2029 en la URL del servicio.
+- **Aceptados tal cual:** 8, que su revisión dio por buenos. Son los tres de T2, los tres de entorno local de T4, el despliegue en dos trabajos (ADR-0007) y los límites del hook de Claude Code que documenta ADR-0005.
+- **Fuera de la lista:** la prueba de T11.2 contra Compose, que está en «Siguiente paso».
+
+### Lo primero en M1
+
+- **El texto de los errores llega a Sentry sin filtrar.** El campo `value` de cada excepción sale tal cual, en la API y en la web, y solo lo protege una regla escrita (`CLAUDE.md` y `.claude/rules/`). Se corrige antes de que lleguen datos personales reales (`apps/api/src/shared/observability/scrub-event.ts` y `apps/web/src/shared/observability/scrub-event.ts`; revisión del tramo 10, T9).
+
+### M1
+
+- **Observabilidad y web:**
+  - La lista de lo permitido, la lectura de la configuración y el Sentry falso están repetidos en la API y en la web, y una copia puede cambiar sin la otra (`shared/observability/` de las dos apps; revisión del tramo 10).
+  - Si `startSentry` o un aviso de la cola lanza un error, la promesa queda rechazada sin capturar y la web deja de informar hasta recargar (`apps/web/src/shared/observability/report-errors.ts`; revisión del tramo 10).
+  - Sin prueba automática: la guarda de `VITE_API_BASE_URL` y la llamada a `readSentryConfig` en `vite.config.ts`, y el cableado de `main.tsx` a los tres avisos de error de React (`apps/web/`; revisiones de T5 y del tramo 10).
+  - El motivo para excluir `main.tsx` de la cobertura, que solo arranca la aplicación, ya no es cierto: ahora decide si carga Sentry (`vitest.config.ts`; revisión del tramo 10).
+  - El contenedor de `api-status` convierte cualquier error en el estado de fallo sin informar de la causa, así que una respuesta fuera del contrato no llega a Sentry (`apps/web/src/features/api-status/api-status-container.tsx`; T5, abierto aún en T9).
+  - El mismo contenedor no vuelve a «cargando» si cambian sus props, algo que hoy no ocurre (mismo archivo; revisión de T5).
+  - SEO 82 en Lighthouse: falta `meta description`, y `/robots.txt` responde con `index.html` (`apps/web/index.html` y `apps/web/public/`; T10.4 y T11.3, ADR-0007).
+  - La preferencia de ACC-1 debe mandar sobre la del sistema, y cambiará cómo alcanzan los temas las e2e (`apps/web/public/theme.js` y `e2e/tests/accessibility.spec.ts`; T5 y T6).
+  - Un icono propio en cada estado de aviso, como pide G1; hoy lo dicen el prefijo, el fondo y el borde (`apps/web`; T5).
+  - La pantalla «Licencias», con el aviso de la OFL de las fuentes (`apps/web`; T5).
+  - El subconjunto `latin-ext` de las fuentes (`apps/web`; T5).
+  - El peso del JavaScript: mirar `zod/mini` y precompilar los mensajes (`apps/web`; T5).
+- **Tokens:**
+  - Style Dictionary tiene desactivados todos los avisos, no solo el esperado (`packages/tokens/src/build-tokens.ts`; revisión de T5).
+  - El error de los tokens compartidos que difieren entre temas no tiene prueba (`packages/tokens/src/build-tokens.ts`; revisión de T5, cobertura medida en T8).
+  - Los tamaños fluidos de `$extensions` no salen como variables (`packages/tokens`; T5).
+  - Las demás pruebas que pide G1; el registro no las detalla (G1; T5).
+- **Pruebas y hooks:**
+  - Cada componente nuevo entra en `accessibility.spec.ts` con sus estados (`e2e/tests/`; T6).
+  - Los textos de la interfaz se repiten en las pruebas e2e en lugar de salir del catálogo, y el tiempo límite de 120 s de `docker compose` no dice por qué (`e2e/tests/` y `e2e/support/environment.ts`; revisión de T6).
+  - La prueba de comandos aleatorios del hook de Claude Code no está en la batería, solo en este registro (`.claude/hooks/`; revisión de T7).
+  - Sin comprobar: el hook de Claude Code no se ha visto en una sesión real dentro del repositorio. Si cambiara el formato de su entrada, bloquearía todas las órdenes de shell (`.claude/hooks/refuse-hook-bypass.mjs`; T7 y su revisión).
+  - Vigilar el fallo aislado de `pnpm test:domain`, que terminó una vez sin resumen y no se repitió (`packages/domain`; T3).
+  - Vigilar en la CI la prueba de la web que espera 50 ms reales y los 15 s que da la página a axe. No consta ningún fallo en M0 (`apps/web/test/` y `e2e/`; revisiones de T5 y T6).
+- **API y datos:**
+  - Cada tabla nueva entra en el tipo `Database`, hoy vacío (`apps/api/src/shared/database/database.ts`; T4).
+  - Cuando la API abra su pool, el módulo que lo cree tiene que llamar a `destroy()` al apagarse (`apps/api/src/shared/database/`; tramo 11).
+  - El cierre ordenado no tiene prueba automática: nada detecta que alguien quite `enableShutdownHooks()`, y la comprobación del despliegue solo lo cubre en parte (`apps/api/src/main.ts`; revisión del tramo 11).
+  - El segundo secreto, con la conexión agrupada de Neon, y su permiso para `cocotta-runtime` (`docs/despliegue.md`; ADR-0007, T10.5).
+  - Ninguna prueba compara la política de caché de `_headers` con la de `nginx.conf`; solo lo pide una regla escrita (`apps/web/public/_headers` y `docker/web/nginx.conf`; revisión del tramo 11).
+- **Documentación:**
+  - ADR-0007 sigue dando como «sin comprobar» que Lighthouse en Pages se parezca a local, y T11.3 ya lo midió: 96 frente a 77 en rendimiento (`docs/adr/0007-despliegue.md`; detectado en T11.4).
+
+### M2
+
+- `afterEach` llama a `app.close()` aunque `app` no llegue a existir, y añadiría un segundo fallo. Se corrige antes de la skill `new-endpoint`, para que el patrón no se copie (`apps/api/test/health/health.http.test.ts`; revisión de T3).
+- Nada impide un `COMMIT` dentro de un archivo de semillas, que rompería el todo o nada. Se resuelve antes de la primera semilla real (`apps/api/seeds/`; revisión de T4).
+
+### M3
+
+- La imagen de MinIO es `pgsty/minio`, un fork de terceros sin auditar; se revisa cuando algo la use (`compose.yaml`; T4 y su revisión, P-40).
+- Si la lista curada de ingredientes va en una migración, la prueba «loads no demo data» fallará y tendrá que nombrar esa tabla como excepción (pruebas de integración de `apps/api`; T4).
+
+### Más adelante
+
+- **Sentry y despliegue:**
+  - Los _source maps_ de la web: necesitan un _token_ de Sentry y, si usan identificadores de depuración, `debug_meta` en la lista de ADR-0006 (`.github/workflows/ci.yml`; T9 y plan de T10).
+  - Supuestos de ADR-0006 sin comprobar con la cuenta real: que Sentry respete `infer_ip: never`, que los datos queden en Fráncfort, la cuota y el nombre de sus ajustes (`docs/adr/0006-observabilidad.md`; T9).
+  - Supuestos de ADR-0007 sin comprobar: Postgres 18 en Neon, el tamaño real en Artifact Registry, los registros del job sin rol de registro y el consumo real (`docs/adr/0007-despliegue.md`; T10.5 y T11.1).
+  - Que `bash -e` corte el paso de la URL antes del `echo` solo se comprobó a mano (`Deploy the API` en `.github/workflows/ci.yml`; revisión de las correcciones del tramo 12).
+- **Herramientas:**
+  - `check-vendored-skills` consulta GitHub una sola vez, sin tiempo límite ni reintento, y una de sus expresiones regulares necesita un comentario (`tools/check-vendored-skills.mjs`; revisión de T8).
+  - `check-no-coverage-ignore` amplió su búsqueda a todos los `src` sin prueba propia (`tools/check-no-coverage-ignore.mjs`; revisión de T8).
+  - `check-setup-failure` pierde el detalle del error de `docker compose`, y su tiempo límite de 300 s no dice por qué (`tools/check-setup-failure.mjs`; revisión de T8).
+  - Si falta `openapi.json`, `check.ts` falla cerrado, pero con la traza de Node y sin mensaje propio (`apps/api/src/shared/openapi/check.ts`; revisión de T3).
+  - `escapeAnnotation` está repetida (`tools/check-deploy-config.mjs` y `tools/check-deployment.mjs`; correcciones del tramo 12).
+  - Con `--service`, una `status.url` que no es una URL termina con la traza de Node en `checkApi`. En la CI no llega, porque `--print-url` la rechaza antes (`tools/check-deployment.mjs`; correcciones del tramo 12).
+  - `printUrl` mezcla dos formas de resultado que solo comparten `problem`, y la prueba tiene una función auxiliar con el mismo nombre que hace otra cosa (`tools/check-deployment.mjs` y su prueba; revisión de las correcciones del tramo 12).
+  - `entryModule` corta la etiqueta en el primer `>`, y con varios módulos de entrada toma el primero, sin prueba que lo cubra (`tools/check-deployment.mjs`; revisión de las correcciones del tramo 12).
+- **Imágenes y dependencias:**
+  - Corepack llega con Node 24 y las dos imágenes lo usan. Node deja de incluirlo en versiones posteriores, así que se revisa al subir de Node (`apps/api/Dockerfile` y `docker/web/Dockerfile`; T4).
+  - `packages/contracts` no declara `files`, así que su `src` llega a la imagen de la API, sin efecto al ejecutar (`packages/contracts/package.json`; T4).
+  - Dependabot no actualiza las imágenes usadas en un flujo: la de _gitleaks_ se sube a mano, junto con la versión local del hook (`.github/workflows/ci.yml`; T8).
+  - nginx sirve `/_headers` como un archivo más, y Pages no; solo afecta al entorno local (`docker/web/nginx.conf`; tramo 11).
+  - `pnpm install --prod` en la raíz falla, porque `prepare` ejecuta Husky, que es de desarrollo. Hoy ninguna imagen lo usa (`package.json`; T7).
+
+### Del PO
+
+- Dar de alta los DSN de Sentry, `SENTRY_API_DSN` y `SENTRY_WEB_DSN`. No consta que estén cargados, y sin ellos la demo no informa de errores (variables de GitHub; P-38, D-SS, T9 y T10).
+- Renovar el _token_ de Snyk en los secretos de _Actions_ y de _Dependabot_ antes de que caduque: el 6/2/2027, si se creó con 90 días (P-38; progreso del 8/11).
+- Las reglas del alias: qué significa «simplificadas», si hay longitud mínima y si se admite «marta...» (P-39; T2).
+- Los iconos de G3: antes de publicar el repositorio, o llega el informe de color y silueta, o salen de todo el historial (`apps/web/public/`; TFM-15, P-41, T5).
+- Las 7 claves de texto nuevas de T5 entraron como provisionales (`apps/web/src/shared/i18n/es-ES.json`; T5).
+- Una regla de _commitlint_ que rechace la atribución de IA (`Co-Authored-By`), que hoy solo prohíbe `CLAUDE.md` (`commitlint.config.mjs`; T7).
+- Si _commitlint_ debe ignorar a Dependabot desde su configuración, y no por su autor (`commitlint.config.mjs` y `.github/workflows/ci.yml`; T8).
+- Marcar los trabajos de la CI como obligatorios cuando el repositorio sea público; en privado, GitHub Free no lo impone (ajustes del repositorio; T8).
+- El registro de la marca sigue abierto, aunque la demo mantiene «cocotta» en sus URL (P-05; progreso del 9/11).
 
 ## Siguiente paso
 
-T11.4 en la rama `chore/m0-close`: los avisos abiertos de las revisiones de M0, en una sola lista con su destino. T11.2 sigue sin marcar hasta comprobar las dos mitades de `check-deployment` contra Compose, con Docker Desktop en marcha: `docker compose up -d --build --wait`, las dos mitades como las llama `ci.yml` contra `http://127.0.0.1:3000` y `http://127.0.0.1:8080`, y `docker compose down --volumes`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+1. **T11.2:** comprobar las dos mitades de `check-deployment` contra Compose, con Docker Desktop en marcha: `docker compose up -d --build --wait`, las dos mitades como las llama `ci.yml` contra `http://127.0.0.1:3000` y `http://127.0.0.1:8080`, y `docker compose down --volumes`. Después se marcan T11.2 y T11.
+2. **Tramo 13:** subir `chore/m0-close` y abrir su PR contra `develop`.
+3. **La versión, que decide el PO:** el PR de `develop` a `main` y el tag `v0.1.0`.
+4. **M1:** empieza por lo primero de «Avisos abiertos al cerrar M0», el texto de los errores que llega a Sentry.
+
+Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
