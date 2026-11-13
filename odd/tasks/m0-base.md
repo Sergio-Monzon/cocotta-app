@@ -42,13 +42,18 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T7 — Hooks: Husky (pre-commit, commit-msg, pre-push), _lint-staged_, _commitlint_, _gitleaks_ con mensaje claro si falta, y `.claude/settings.json` con el hook que impide usar `--no-verify`. Ruta: delegada. Necesita D-GL.
 - [x] T8 — CI: `.github/workflows/ci.yml` según el flujo aprobado, cobertura global 80/70 que bloquea, _gitleaks_ con historial completo, Dependabot. Ruta: delegada. Necesita D-GH.
 - [x] T9 — Observabilidad y seguridad: Sentry en web y API, inactivo sin DSN; Snyk en la CI, omitido sin token. Ruta: delegada. Para activarlos necesita D-SS.
-- [ ] T10 — Despliegue: imagen de la API, Cloud Run, Neon y Pages con Workload Identity Federation, alertas de presupuesto y máximo de instancias. R2 queda para M3 (progreso del 8/11/2026). Ruta: delegada. Necesita D-P02 y D-REG.
+- [x] T10 — Despliegue: imagen de la API, Cloud Run, Neon y Pages con Workload Identity Federation, alertas de presupuesto y máximo de instancias. R2 queda para M3 (progreso del 8/11/2026). Ruta: delegada. Necesita D-P02 y D-REG. Primer despliegue en verde el 13/11/2026 (progreso de ese día).
   - [x] T10.1 — API lista para Cloud Run: un `PORT` vacío o no válido impide arrancar, `enableShutdownHooks()`, y el pool con tiempo límite de conexión y 5 conexiones como máximo (regla 12). Ruta: delegada, con T10.2. Tramo 11.
   - [x] T10.2 — Web lista para Pages: `apps/web/public/_headers` con la política de caché de `docker/web/nginx.conf`, y una prueba. Ruta: delegada, con T10.1. Tramo 11.
   - [x] T10.3 — Despliegue desde la CI: un trabajo `deploy` en `ci.yml`, solo en los push a `main` y después de las tres puertas. Usa WIF sin claves; sube la imagen a Artifact Registry con el commit como etiqueta; migra con un Cloud Run Job de la misma imagen (ADR-0004); despliega el servicio con 0 a 3 instancias; compila la web con sus variables y la sube a Pages con Wrangler; y comprueba que la API y la web responden. Ruta: delegada, con T10.4 y T10.5. Tramo 12. Necesita D-REG.
   - [x] T10.4 — Lighthouse después de cada despliegue, contra la URL pública, con los umbrales en ADR-0007. Ruta: delegada. Tramo 12.
   - [x] T10.5 — ADR-0007 «Despliegue» y la guía de alta `docs/despliegue.md`: los comandos de `gcloud` que ejecuta el PO (proyecto, API, Artifact Registry con limpieza, cuentas de servicio, WIF, Secret Manager y presupuesto a 1, 5 y 10 €), los pasos de Neon, Cloudflare, Sentry y GitHub, el primer despliegue y cómo volver atrás. Ruta: delegada. Tramo 12.
-- [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline.
+- [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline, salvo T11.2.
+  - [x] T11.1 — El primer despliegue y ADR-0007 aceptado, con sus supuestos comprobados; índices de ADR en el repositorio y en la bóveda; P-02 cerrado. Ruta: inline.
+  - [x] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
+  - [x] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
+  - [x] T11.4 — Avisos abiertos de las revisiones de M0, en una sola lista con su destino. Lo de Sentry y el texto de los errores va lo primero en M1, antes de que lleguen datos reales. Ruta: delegada, un único redactor con T11.5.
+  - [x] T11.5 — Nota del hito en la bóveda e índices; después, el PR de la versión y el tag `v0.1.0`, que decide el PO. Ruta: delegada, con T11.4. La marca solo cubre las notas: el PR de la versión y el tag siguen pendientes.
 
 ## Dependencias del PO
 
@@ -93,8 +98,10 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 8, rama `feat/m0-hooks` (T7), apilada sobre el tramo 7 mientras #8 siga abierto: `ad2fd7b`, `8eaf321` y `d0724af`, más los commits que anotan el progreso. PR #9, fusionado en `develop` el 6/11/2026 (`d14d6e4`); GitHub lo cambió solo a `develop` al fusionarse el #8.
   - Tramo 9, rama `feat/m0-ci` (T8), apilada sobre `chore/design-skills` (PR #10) mientras siga abierto: `246ec53`, `eaa1282` y `2b160c5`, más los commits que anotan el progreso. PR #11, fusionado en `develop` el 8/11/2026 (`3429434`), después del #10 (`9a457d7`).
   - Tramo 10, rama `feat/m0-observability` (T9): `79dce71` (Sentry en la API), `7567131` (Sentry en la web) y `4754e08` (Snyk en la CI, que también anota este progreso), más el commit que anota la revisión. PR #13, fusionado en `develop` el 8/11/2026 (`0b7d2ad`), con la fusión de `develop` en la rama (`87d13b8`) y la aceptación de ADR-0006 (`4f3913d`).
-  - Tramo 11, rama `feat/m0-deploy-readiness` (T10.1 y T10.2): `562769e` (la API), `bedbad3` (la web, que también anota este progreso) y `d5f885d` (el comentario de Compose), más los commits que anotan el plan, la región y la revisión. PR #14, abierto contra `develop`.
-  - Tramo 12, rama `feat/m0-deploy` (T10.3 a T10.5), apilada sobre el tramo 11 mientras #14 siga abierto: `48e2b79` (ADR-0007 y la guía, que también anota T10.5), `5d70397` (las comprobaciones), `fbaed85` (el despliegue, que anota T10.3) y `bac3322` (Lighthouse, que anota T10.4), más los commits que anotan Snyk y la revisión. PR abierto contra `feat/m0-deploy-readiness` mientras #14 siga abierto.
+  - Tramo 11, rama `feat/m0-deploy-readiness` (T10.1 y T10.2): `562769e` (la API), `bedbad3` (la web, que también anota este progreso) y `d5f885d` (el comentario de Compose), más los commits que anotan el plan, la región y la revisión. PR #14, fusionado en `develop` el 12/11/2026 (`caa83df`).
+  - Tramo 12, rama `feat/m0-deploy` (T10.3 a T10.5), apilada sobre el tramo 11 mientras #14 siga abierto: `48e2b79` (ADR-0007 y la guía, que también anota T10.5), `5d70397` (las comprobaciones), `fbaed85` (el despliegue, que anota T10.3) y `bac3322` (Lighthouse, que anota T10.4), más los commits que anotan Snyk y la revisión, las correcciones de la revisión (`9e49e6b`, `4ba5eec` y `875436a`) y los arreglos de la guía durante el alta (`cf3b917`, `dc5a656` y `b46de94`). PR #17, fusionado en `develop` el 13/11/2026 (`dbd3a9a`).
+  - Versión, de `develop` a `main`: PR #18, abierto por Claude a petición del PO y fusionado por el PO el 13/11/2026 (`9c6008a`), sin tag. Es el primer despliegue.
+  - Tramo 13, rama `chore/m0-close` (T11): `439345b` (ADR-0007 aceptado y plan de T11), `7e8d7be` y `e36d049` (T11.2), `68eff39` (umbrales de Lighthouse), `d88bf06` (tiempos medidos), `d18e946` (avisos abiertos), `b51305d` y `904a070`, más el commit que anota la revisión. PR abierto contra `develop`.
 
 ## Progreso
 
@@ -240,7 +247,167 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
     - La comprobación de la URL no rechaza los separadores de línea U+2028 y U+2029.
     - Que `bash -e` corte el paso antes del `echo` solo se comprobó a mano.
   - Ninguno cambia el primer despliegue. Se revisan en T11 o si el despliegue los hace notar.
+- 2026-11-12 · El PO fusiona el #14 y los PR de Dependabot #15 (jsdom 31) y #16 (Playwright 1.65). Al fusionarse el #16, el #15 chocaba en `pnpm-lock.yaml`; Dependabot lo rehízo solo a los dos minutos, sin que nadie tocara su rama. Su trabajo de Snyk había fallado con un `500` (SNYK-9999) del servidor de Snyk, ajeno al cambio. Los dos cambios incompatibles de jsdom 31 (`canvas` y la pausa ante scripts bloqueantes en `new JSDOM()`) no afectan a la web, que no usa ninguno.
+- 2026-11-13 · **El alta, siguiendo `docs/despliegue.md`.** Tres arreglos de la guía, en el #17 antes de fusionarse:
+  - **`gcloud` desde Git Bash (`cf3b917`):** Git Bash no lo encontraba, porque su carpeta no estaba en el PATH. Además, el lanzador de bash de `gcloud` daba con el acceso directo de Microsoft Store a `python`. La guía añade la carpeta del SDK al PATH, con la ruta en formato de Git Bash, y apunta `CLOUDSDK_PYTHON` al Python del propio SDK. Quita `MSYS_NO_PATHCONV`, que rompía el lanzador. Se comprobó que todos los argumentos de la guía llegan intactos sin él, también `principalSet://`, los roles y la condición con `&&`.
+  - **El secreto de Neon (`dc5a656`):** la cadena se pegó dentro del comando `read`. Quedó en el historial del shell y en el chat, y el `&` partió el comando, así que no se guardó nada. El PO cambió la contraseña de `neondb_owner` y guardó la cadena nueva. La guía separa ahora el paso en dos, con una pregunta visible, y explica qué hacer si la cadena se filtra.
+  - **El _token_ de Pages (`b46de94`):** ahora es un _token_ de la cuenta (**Manage Account → Account API Tokens**), como en la guía de Cloudflare. El panel cambió: los permisos se eligen en **Permission policies**, buscando `Pages`, y se marca solo el de escritura.
+- 2026-11-13 · **Comprobación antes del primer despliegue.** `tools/check-deploy-config.mjs`, ejecutado en local con las variables reales de GitHub, encontró que `GCP_DEPLOY_SERVICE_ACCOUNT` y `GCP_RUNTIME_SERVICE_ACCOUNT` apuntaban al proyecto de ejemplo de la guía. La causa: `DEPLOY_SA` y `RUNTIME_SA` se calculan al pegar el bloque de variables, y `PROJECT_ID` se cambió después. El PO las corrigió, y la comprobación dio `ready=true`. Con su autorización, una revisión de solo consultas de `cocotta-app-demo` encontró bien todo lo creado en Google Cloud:
+  - el presupuesto de 10 € con avisos al 10, 50 y 100 %;
+  - Artifact Registry con su limpieza;
+  - los roles de las dos cuentas de servicio;
+  - el proveedor de WIF, limitado al repositorio 1446032518, a su dueño y a `main`;
+  - el servicio público con la imagen provisional;
+  - el secreto, en Bélgica y legible solo por `cocotta-runtime`.
+- 2026-11-13 · **Primer despliegue** (ejecución 43492976863, sobre `9c6008a`). Pasan las tres puertas, **Deploy settings** (8 s) y **Deploy the API** (2 min 16 s): imagen, job `cocotta-migrate` terminado, revisión `cocotta-api-9c6008a-38-1` con todo el tráfico, y `/health` legible desde el origen de Pages.
+  - **Primer intento de la web:** **Deploy the web** subió 19 archivos y `_headers`, y falló en la comprobación. `/index.html` respondió `public, s-maxage=604800`: una respuesta anterior del borde de Cloudflare, justo tras el cambio de despliegue. Minutos después, `/index.html` redirigía a `/` con un 308 y `no-cache`.
+  - **Segundo intento,** con el mismo trabajo relanzado: pasa entero en 2 min 4 s, con las seis cabeceras como se diseñaron y Lighthouse (tres pasadas) dentro de los cuatro umbrales.
+  - **Comprobado a mano:** la API responde 200 en 0,39 s; CORS solo acepta `https://cocotta.pages.dev`; y la web publicada apunta a la API desplegada.
+  - **Criterio de aceptación cumplido:** la demo vacía responde en la URL pública.
+- 2026-11-13 · **El PO acepta ADR-0007** tras el primer despliegue. El ADR separa los supuestos comprobados de los pendientes: Postgres 18 en Neon, Lighthouse en Pages frente a local, el tamaño real en Artifact Registry, los registros del job y el consumo real. Plan de T11 en cinco partes; la T11.2 va delegada porque cambia código con pruebas.
+- 2026-11-13 · **T11.2, código y guía** (ruta delegada, un único redactor): commits `7e8d7be` (la comprobación) y el que anota este progreso (la guía). **Sigue abierta:** falta la prueba contra Compose, porque Docker Desktop no arrancó (abajo).
+  - **Las cabeceras, dentro de la ventana de espera.** Cada intento de `checkWeb` lee a la vez `/` y las seis rutas de las cabeceras: `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest`, `/recetas` y el módulo de entrada. La comprobación pasa cuando la compilación y todas las cabeceras están bien en el mismo intento. Una cabecera que sigue mal en el último intento falla como antes, con la ruta y el valor de ese intento.
+  - **El presupuesto no cambia.** Las peticiones de un intento salen a la vez, así que un intento espera como mucho un tiempo límite, y el peor caso sigue siendo 12 × 20 s + 11 × 5 s, unos 5 minutos, sin un segundo límite. El comentario de `check-deployment.mjs` lo explica. ADR-0007 no cambia, porque lo que dice de las comprobaciones y del peor caso sigue siendo cierto.
+  - **Lo que no se repite.** Lo que le falta al `index.html`, que no cargue nada de `/assets/` o que no tenga módulo de entrada, es igual en cada intento, así que falla antes de la primera petición. Las respuestas de la red se repiten todas: un código o una cabecera no distinguen una copia anterior de un error que dura.
+  - **La guía.** El bloque de variables termina con `echo "$DEPLOY_SA" "$RUNTIME_SA"`, y una nota pide volver a pegar el bloque entero si cambia `PROJECT_ID`, porque las dos direcciones se calculan al pegarlo. Comprobado en un shell: tras cambiar solo `PROJECT_ID`, `DEPLOY_SA` sigue con el proyecto del ejemplo, que es lo que pasó en el alta.
+  - **Rojo y verde.** `check-deployment.test.mjs` tiene 7 pruebas nuevas: una por cada ruta comprobada, que responde dos veces con `public, s-maxage=604800` y después con su cabecera, y otra con una cabecera que cambia en cada intento sin llegar a estar bien. Contra el código anterior, las 7 fallan por comportamiento y las 60 de antes pasan. La de `/index.html` da el mismo mensaje que el primer despliegue, y la otra nombra el primer valor en lugar del último. Con el cambio, 67 de 67, también en 8 ejecuciones seguidas. Las dos pruebas de un `index.html` incompleto comprueban además que no se hace ninguna petición.
+  - **Comprobado.** `format:check`, `lint` y `typecheck` pasan. El proyecto `tools` de Vitest da 124 de 124, y `pnpm test`, 459 de 459 en 29 archivos.
+  - **Sin Compose.** Docker Desktop 4.91.0 no arrancó: su servicio falló al empezar porque no pudo renombrar un _socket_ antiguo de su carpeta `run` (`sailor-ingest.sock`), y quedó en un diálogo de error. No se tocó, porque queda fuera de la tarea; lo resuelve el PO.
+  - **En su lugar, sin sustituir esa prueba.** La mitad de la web se ejecutó tal como la llama `ci.yml` (`pnpm check:deployment --web-origin=… --index=apps/web/dist/index.html`). Se ejecutó contra la compilación real de `pnpm build:web`, servida por un servidor temporal fuera del repositorio con la política de `_headers`, y pasa en 1 s. Con las dos primeras respuestas de `/index.html` como en el primer despliegue, el código anterior termina con 1 y el mismo mensaje, y el nuevo pasa en 11 s, tras 3 peticiones. Si esa cabecera no se arregla nunca, termina con 1 a los 56 s, tras 12 intentos, y nombra la ruta y el valor. La mitad de la API no cambia en esta tarea y no se ejecutó.
+- 2026-11-13 · **T11.3 hecha** (ruta inline).
+  - **Tiempos reales,** en una sección nueva de ADR-0005, «Tiempos medidos», junto a los estimados. Todo queda por debajo de lo previsto:
+    - `Quality gates`: 2 min 19 s de mediana.
+    - `End-to-end`: 3 min 1 s.
+    - Snyk: 24 s.
+    - El despliegue: 8 s, 2 min 16 s y 2 min 4 s.
+    - Los hooks, medidos el 6/11: 5,7-5,9 s, 1,0 s y 11,9-13,7 s.
+  - **Minutos de Actions:** unos 156 facturables del 7 al 13/11, en 44 ejecuciones. Son unos 720 al mes a este ritmo de cierre, frente a 2.000 gratuitos. La API de facturación de GitHub pide un permiso más de `gh` (`user`), que no se solicitó; la cifra sale de sumar los trabajos, redondeando cada uno al minuto.
+  - **Lighthouse en Pages,** del artefacto de la ejecución 43492976863, descargado con permiso del PO a la carpeta temporal:
+    - rendimiento 71, 97 y 96, con mediana 96 (la primera pasada es el arranque en frío del ejecutor);
+    - accesibilidad y buenas prácticas, 100 en las tres;
+    - SEO 82, por la falta de `meta description` y de `robots.txt`.
+  - **El PO sube los umbrales a 90, 100, 95 y 80** (`68eff39`, ADR-0007), desde 70, 95, 90 y 75. Con la mediana medida, los cuatro pasan. Contra Compose, el rendimiento (77) ya no pasaría, pero Lighthouse solo corre en la CI contra Pages.
+- 2026-11-13 · **T11.4 hecha** (ruta delegada, un único redactor con T11.5).
+  - **La lista:** la sección «Avisos abiertos al cerrar M0» junta los avisos y pendientes de T1 a T11, sin repetir y por destino. Son 59: 1 lo primero en M1, 28 en M1, 2 en M2, 2 en M3, 17 más adelante y 9 del PO.
+  - **Comprobado en el código antes de listar cada uno:** 39 ya estaban resueltos por una tarea posterior, y 8 se aceptaron tal cual en su revisión. Ninguno de los listados cambió después de la revisión que lo anotó.
+  - **Uno no aplicaba:** la revisión de las correcciones del tramo 12 decía que la URL no rechazaba U+2028 ni U+2029. `\s` ya los incluye: comprobado con Node, y la expresión es la misma desde `9e49e6b`.
+  - **Hallazgo nuevo:** ADR-0007 sigue dando como «sin comprobar» la comparación de Lighthouse entre Pages y local, que T11.3 ya midió. Queda en la lista, en M1.
+  - **Sin rojo posible:** es documentación. Comprobado con `prettier --check`.
+- 2026-11-13 · **T11.5, la parte de las notas** (ruta delegada, con T11.4), commit `cea9e8b` en la bóveda.
+  - **Nota del hito** (`07-Desarrollo/M0/M0_Base.md`): fecha de fin, estado y alcance marcado; dónde se comprobó cada criterio de aceptación; las decisiones y los riesgos del cierre; la defensa de T8 a T11 y los incidentes del alta, sin ningún secreto; y un cierre con los 17 PR fusionados, ADR-0001 a ADR-0007, la demo, los tiempos medidos, los umbrales de Lighthouse y el enlace a los avisos abiertos.
+  - **Índice de desarrollo:** M0 pasa de «en curso» a cerrado, salvo el tag.
+  - **Plan del TFM, sin cambios:** no lleva el estado de cada hito, solo sus semanas previstas.
+  - **Semanas reales:** no constan las horas, así que la nota da los 10 días de calendario y no compara semanas de trabajo.
+  - **Siguen pendientes, y los decide el PO:** el PR de la versión de `develop` a `main` y el tag `v0.1.0`.
+  - **Comprobado:** cada PR enlazado (#1, #2 y del #4 al #18) existe entre los fusionados de `gh pr list`; cada enlace interno de las dos notas apunta a una nota que existe; y en la bóveda solo queda modificado `.obsidian/graph.json`, que no es de esta tarea.
+  - **Para después:** la defensa no tiene sección propia para T6 ni para T7; esta tarea cubría de T8 a T11.
+- 2026-11-13 · **T11.2 cerrada** con la prueba que faltaba contra Compose. Docker Desktop volvió a funcionar después de reiniciar Windows, que liberó el archivo `sailor-ingest.sock`. Primero `docker compose up -d --build --wait`. Después, las dos mitades de `check-deployment`:
+  - **La API,** con un `service.json` equivalente al de Cloud Run (URL `http://127.0.0.1:3000`, una revisión con todo el tráfico). La revisión está lista, y `/health` responde 200 y se puede leer desde `http://127.0.0.1:8080`. Termina con 0.
+  - **La web,** tal como la llama `ci.yml`, con el `index.html` que sirve el contenedor. Sirve la compilación, y las seis cabeceras son las esperadas. Termina con 0.
+  - **Control:** con otra revisión, la mitad de la API falla y nombra los tres problemas.
+  - Al final, `docker compose down --volumes`, sin contenedores en marcha.
+- 2026-11-13 · **Revisión nativa del tramo 13:** riesgo medio, por `tools/check-deployment.mjs`, con 391 líneas, por debajo del presupuesto. Se pidió de todos modos porque el PR cierra el tramo. Consentida por el PO y aprobada sin correcciones con la lente de fiabilidad (`review-3dfa19f3ded2a110`, autoridad consumida). Cubre desde `dbd3a9a` hasta `904a070`. Sus cuatro avisos van a la lista de M1, en «Revisión del tramo 13».
+
+## Avisos abiertos al cerrar M0
+
+Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abiertos, sin repetir y agrupados por destino. Cada línea dice qué es, dónde está y qué tarea o revisión lo anotó. El 13/11/2026 se comprobó en el código que siguen sin corregir.
+
+- **Ya resueltos:** 40 avisos y pendientes los cerró una tarea posterior, y no se listan. Por ejemplo, `enableShutdownHooks()`, el `PORT` vacío y el tiempo límite del pool (T10.1); seis avisos del tramo 12 (`9e49e6b` y `4ba5eec`); y la caché anterior del borde de Cloudflare (T11.2). Uno no aplicaba: `\s` ya rechaza U+2028 y U+2029 en la URL del servicio.
+- **Aceptados tal cual:** 8, que su revisión dio por buenos. Son los tres de T2, los tres de entorno local de T4, el despliegue en dos trabajos (ADR-0007) y los límites del hook de Claude Code que documenta ADR-0005.
+- **Fuera de la lista:** la prueba de T11.2 contra Compose, que está en «Siguiente paso».
+
+### Lo primero en M1
+
+- **El texto de los errores llega a Sentry sin filtrar.** El campo `value` de cada excepción sale tal cual, en la API y en la web, y solo lo protege una regla escrita (`CLAUDE.md` y `.claude/rules/`). Se corrige antes de que lleguen datos personales reales (`apps/api/src/shared/observability/scrub-event.ts` y `apps/web/src/shared/observability/scrub-event.ts`; revisión del tramo 10, T9).
+
+### M1
+
+- **Observabilidad y web:**
+  - La lista de lo permitido, la lectura de la configuración y el Sentry falso están repetidos en la API y en la web, y una copia puede cambiar sin la otra (`shared/observability/` de las dos apps; revisión del tramo 10).
+  - Si `startSentry` o un aviso de la cola lanza un error, la promesa queda rechazada sin capturar y la web deja de informar hasta recargar (`apps/web/src/shared/observability/report-errors.ts`; revisión del tramo 10).
+  - Sin prueba automática: la guarda de `VITE_API_BASE_URL` y la llamada a `readSentryConfig` en `vite.config.ts`, y el cableado de `main.tsx` a los tres avisos de error de React (`apps/web/`; revisiones de T5 y del tramo 10).
+  - El motivo para excluir `main.tsx` de la cobertura, que solo arranca la aplicación, ya no es cierto: ahora decide si carga Sentry (`vitest.config.ts`; revisión del tramo 10).
+  - El contenedor de `api-status` convierte cualquier error en el estado de fallo sin informar de la causa, así que una respuesta fuera del contrato no llega a Sentry (`apps/web/src/features/api-status/api-status-container.tsx`; T5, abierto aún en T9).
+  - El mismo contenedor no vuelve a «cargando» si cambian sus props, algo que hoy no ocurre (mismo archivo; revisión de T5).
+  - SEO 82 en Lighthouse: falta `meta description`, y `/robots.txt` responde con `index.html` (`apps/web/index.html` y `apps/web/public/`; T10.4 y T11.3, ADR-0007).
+  - La preferencia de ACC-1 debe mandar sobre la del sistema, y cambiará cómo alcanzan los temas las e2e (`apps/web/public/theme.js` y `e2e/tests/accessibility.spec.ts`; T5 y T6).
+  - Un icono propio en cada estado de aviso, como pide G1; hoy lo dicen el prefijo, el fondo y el borde (`apps/web`; T5).
+  - La pantalla «Licencias», con el aviso de la OFL de las fuentes (`apps/web`; T5).
+  - El subconjunto `latin-ext` de las fuentes (`apps/web`; T5).
+  - El peso del JavaScript: mirar `zod/mini` y precompilar los mensajes (`apps/web`; T5).
+- **Tokens:**
+  - Style Dictionary tiene desactivados todos los avisos, no solo el esperado (`packages/tokens/src/build-tokens.ts`; revisión de T5).
+  - El error de los tokens compartidos que difieren entre temas no tiene prueba (`packages/tokens/src/build-tokens.ts`; revisión de T5, cobertura medida en T8).
+  - Los tamaños fluidos de `$extensions` no salen como variables (`packages/tokens`; T5).
+  - Las demás pruebas que pide G1; el registro no las detalla (G1; T5).
+- **Pruebas y hooks:**
+  - Cada componente nuevo entra en `accessibility.spec.ts` con sus estados (`e2e/tests/`; T6).
+  - Los textos de la interfaz se repiten en las pruebas e2e en lugar de salir del catálogo, y el tiempo límite de 120 s de `docker compose` no dice por qué (`e2e/tests/` y `e2e/support/environment.ts`; revisión de T6).
+  - La prueba de comandos aleatorios del hook de Claude Code no está en la batería, solo en este registro (`.claude/hooks/`; revisión de T7).
+  - Sin comprobar: el hook de Claude Code no se ha visto en una sesión real dentro del repositorio. Si cambiara el formato de su entrada, bloquearía todas las órdenes de shell (`.claude/hooks/refuse-hook-bypass.mjs`; T7 y su revisión).
+  - Vigilar el fallo aislado de `pnpm test:domain`, que terminó una vez sin resumen y no se repitió (`packages/domain`; T3).
+  - Vigilar en la CI la prueba de la web que espera 50 ms reales y los 15 s que da la página a axe. No consta ningún fallo en M0 (`apps/web/test/` y `e2e/`; revisiones de T5 y T6).
+- **API y datos:**
+  - Cada tabla nueva entra en el tipo `Database`, hoy vacío (`apps/api/src/shared/database/database.ts`; T4).
+  - Cuando la API abra su pool, el módulo que lo cree tiene que llamar a `destroy()` al apagarse (`apps/api/src/shared/database/`; tramo 11).
+  - El cierre ordenado no tiene prueba automática: nada detecta que alguien quite `enableShutdownHooks()`, y la comprobación del despliegue solo lo cubre en parte (`apps/api/src/main.ts`; revisión del tramo 11).
+  - El segundo secreto, con la conexión agrupada de Neon, y su permiso para `cocotta-runtime` (`docs/despliegue.md`; ADR-0007, T10.5).
+  - Ninguna prueba compara la política de caché de `_headers` con la de `nginx.conf`; solo lo pide una regla escrita (`apps/web/public/_headers` y `docker/web/nginx.conf`; revisión del tramo 11).
+- **Revisión del tramo 13** (`tools/check-deployment.mjs`, `tools/test/check-deployment.test.mjs` y `tools/lighthouse/lighthouserc.json`):
+  - La prueba de `/index.html` antiguo sirve un 200 con la cabecera vieja, no el 308 viejo que da el borde de Cloudflare. El reintento de una redirección antigua queda sin probar.
+  - Cada intento pide a la vez la portada y las seis rutas, así que un fallo dura hasta 12 × 7 peticiones. Ninguna prueba pone un límite a ese volumen.
+  - Un error de cabeceras que no es pasajero tarda ahora unos 55 s en salir, en lugar de fallar enseguida. Se aceptó al diseñar T11.2.
+  - El umbral de rendimiento de 90 tiene 6 puntos de margen sobre una sola medida en Pages. Si dos de las tres pasadas arrancan en frío, la mediana puede bajar de 90 sin ninguna regresión. Hay que vigilarlo en los próximos despliegues.
+
+### M2
+
+- `afterEach` llama a `app.close()` aunque `app` no llegue a existir, y añadiría un segundo fallo. Se corrige antes de la skill `new-endpoint`, para que el patrón no se copie (`apps/api/test/health/health.http.test.ts`; revisión de T3).
+- Nada impide un `COMMIT` dentro de un archivo de semillas, que rompería el todo o nada. Se resuelve antes de la primera semilla real (`apps/api/seeds/`; revisión de T4).
+
+### M3
+
+- La imagen de MinIO es `pgsty/minio`, un fork de terceros sin auditar; se revisa cuando algo la use (`compose.yaml`; T4 y su revisión, P-40).
+- Si la lista curada de ingredientes va en una migración, la prueba «loads no demo data» fallará y tendrá que nombrar esa tabla como excepción (pruebas de integración de `apps/api`; T4).
+
+### Más adelante
+
+- **Sentry y despliegue:**
+  - Los _source maps_ de la web: necesitan un _token_ de Sentry y, si usan identificadores de depuración, `debug_meta` en la lista de ADR-0006 (`.github/workflows/ci.yml`; T9 y plan de T10).
+  - Supuestos de ADR-0006 sin comprobar con la cuenta real: que Sentry respete `infer_ip: never`, que los datos queden en Fráncfort, la cuota y el nombre de sus ajustes (`docs/adr/0006-observabilidad.md`; T9).
+  - Supuestos de ADR-0007 sin comprobar: Postgres 18 en Neon, el tamaño real en Artifact Registry, los registros del job sin rol de registro y el consumo real (`docs/adr/0007-despliegue.md`; T10.5 y T11.1).
+  - Que `bash -e` corte el paso de la URL antes del `echo` solo se comprobó a mano (`Deploy the API` en `.github/workflows/ci.yml`; revisión de las correcciones del tramo 12).
+- **Herramientas:**
+  - `check-vendored-skills` consulta GitHub una sola vez, sin tiempo límite ni reintento, y una de sus expresiones regulares necesita un comentario (`tools/check-vendored-skills.mjs`; revisión de T8).
+  - `check-no-coverage-ignore` amplió su búsqueda a todos los `src` sin prueba propia (`tools/check-no-coverage-ignore.mjs`; revisión de T8).
+  - `check-setup-failure` pierde el detalle del error de `docker compose`, y su tiempo límite de 300 s no dice por qué (`tools/check-setup-failure.mjs`; revisión de T8).
+  - Si falta `openapi.json`, `check.ts` falla cerrado, pero con la traza de Node y sin mensaje propio (`apps/api/src/shared/openapi/check.ts`; revisión de T3).
+  - `escapeAnnotation` está repetida (`tools/check-deploy-config.mjs` y `tools/check-deployment.mjs`; correcciones del tramo 12).
+  - Con `--service`, una `status.url` que no es una URL termina con la traza de Node en `checkApi`. En la CI no llega, porque `--print-url` la rechaza antes (`tools/check-deployment.mjs`; correcciones del tramo 12).
+  - `printUrl` mezcla dos formas de resultado que solo comparten `problem`, y la prueba tiene una función auxiliar con el mismo nombre que hace otra cosa (`tools/check-deployment.mjs` y su prueba; revisión de las correcciones del tramo 12).
+  - `entryModule` corta la etiqueta en el primer `>`, y con varios módulos de entrada toma el primero, sin prueba que lo cubra (`tools/check-deployment.mjs`; revisión de las correcciones del tramo 12).
+- **Imágenes y dependencias:**
+  - Corepack llega con Node 24 y las dos imágenes lo usan. Node deja de incluirlo en versiones posteriores, así que se revisa al subir de Node (`apps/api/Dockerfile` y `docker/web/Dockerfile`; T4).
+  - `packages/contracts` no declara `files`, así que su `src` llega a la imagen de la API, sin efecto al ejecutar (`packages/contracts/package.json`; T4).
+  - Dependabot no actualiza las imágenes usadas en un flujo: la de _gitleaks_ se sube a mano, junto con la versión local del hook (`.github/workflows/ci.yml`; T8).
+  - nginx sirve `/_headers` como un archivo más, y Pages no; solo afecta al entorno local (`docker/web/nginx.conf`; tramo 11).
+  - `pnpm install --prod` en la raíz falla, porque `prepare` ejecuta Husky, que es de desarrollo. Hoy ninguna imagen lo usa (`package.json`; T7).
+
+### Del PO
+
+- Dar de alta los DSN de Sentry, `SENTRY_API_DSN` y `SENTRY_WEB_DSN`. No consta que estén cargados, y sin ellos la demo no informa de errores (variables de GitHub; P-38, D-SS, T9 y T10).
+- Renovar el _token_ de Snyk en los secretos de _Actions_ y de _Dependabot_ antes de que caduque: el 6/2/2027, si se creó con 90 días (P-38; progreso del 8/11).
+- Las reglas del alias: qué significa «simplificadas», si hay longitud mínima y si se admite «marta...» (P-39; T2).
+- Los iconos de G3: antes de publicar el repositorio, o llega el informe de color y silueta, o salen de todo el historial (`apps/web/public/`; TFM-15, P-41, T5).
+- Las 7 claves de texto nuevas de T5 entraron como provisionales (`apps/web/src/shared/i18n/es-ES.json`; T5).
+- Una regla de _commitlint_ que rechace la atribución de IA (`Co-Authored-By`), que hoy solo prohíbe `CLAUDE.md` (`commitlint.config.mjs`; T7).
+- Si _commitlint_ debe ignorar a Dependabot desde su configuración, y no por su autor (`commitlint.config.mjs` y `.github/workflows/ci.yml`; T8).
+- Marcar los trabajos de la CI como obligatorios cuando el repositorio sea público; en privado, GitHub Free no lo impone (ajustes del repositorio; T8).
+- El registro de la marca sigue abierto, aunque la demo mantiene «cocotta» en sus URL (P-05; progreso del 9/11).
 
 ## Siguiente paso
 
-El PO sigue [`docs/despliegue.md`](../../docs/despliegue.md), en orden, y acepta o no ADR-0007. Después, el PR de la versión, de `develop` a `main`, es suyo: lo abre y lo fusiona cuando decida, y ese push hace el primer despliegue. Antes tienen que entrar en `develop` el PR del tramo 11 (#14) y el del tramo 12 (#17), desde `feat/m0-deploy`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+1. **Tramo 13:** el PO fusiona su PR contra `develop`.
+2. **La versión, que decide el PO:** el PR de `develop` a `main` y el tag `v0.1.0`.
+3. **M1:** empieza por lo primero de «Avisos abiertos al cerrar M0», el texto de los errores que llega a Sentry.
+
+Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

@@ -8,11 +8,15 @@
 //   with `no-cache`, and a hashed asset with the long cache of `apps/web/public/_headers`.
 //
 // It reads what `gcloud run services describe --format=json` printed and the `index.html` of the
-// build, and only sends GET requests. A Cloud Run instance can take a few seconds to start, and
-// Pages a few more to serve a new deployment at its address, so those two are retried, and the rest
-// is checked once. A retried check that keeps failing ends after about a minute when each attempt
-// fails at once, and after about 5 minutes at worst, when each one waits for its time limit:
-// 12 × 20 s + 11 × 5 s. The `timeout-minutes` of each job bounds the whole step.
+// build, and only sends GET requests. A Cloud Run instance can take a few seconds to start, Pages a
+// few more to serve a new deployment at its address, and its edge can still answer a file as the
+// previous deployment did after that (ADR-0007). So `/health` is retried, and so is the whole web:
+// `/` with this build and every header, until all of them are right in the same attempt. What the
+// two files say cannot change, so it is judged once. A retried check that keeps failing ends after
+// about a minute when each attempt fails at once, and after about 5 minutes at worst, when each one
+// waits for its time limit: 12 × 20 s + 11 × 5 s. An attempt on the web sends all its requests at
+// the same time, so it also waits for one time limit at most. The `timeout-minutes` of each job
+// bounds the whole step.
 //
 // With `--print-url`, it only prints the URL of the service, for the step that deploys the API to
 // pass on to the build of the web.
@@ -28,7 +32,10 @@ export const IMMUTABLE = 'public, max-age=31536000, immutable';
  * `index.html`. `/index.html` itself is sent to `/`, and the check reads where it ends.
  */
 export const NO_CACHE_PATHS = ['/', '/index.html', '/sw.js', '/manifest.webmanifest', '/recetas'];
-/** 55 s of waits, for an instance that starts from zero and for Pages to switch deployments. */
+/**
+ * 55 s of waits, for an instance that starts from zero, and for Pages and its edge to switch
+ * deployments.
+ */
 const PATIENCE = { attempts: 12, delayMs: 5000 };
 /**
  * Long enough for the first request, which Cloud Run holds while an instance starts from zero.
@@ -166,22 +173,27 @@ export async function checkApi({ apiUrl, webOrigin, attempts, delayMs, log = con
   return problems;
 }
 
-/** One file of the site answers 200 with exactly this `Cache-Control`. */
-async function checkCache(webOrigin, path, expected, log) {
-  const answer = await get(new URL(path, webOrigin).href);
+/**
+ * What is wrong with the `answer` to `path`, if anything. It must be 200, with exactly `expected`
+ * as its `Cache-Control`.
+ */
+function cacheProblem({ path, expected, answer }) {
   if (answer.error !== undefined) return `${path} did not answer: ${answer.error}`;
   if (answer.status !== 200) return `${path} answered ${String(answer.status)}, not 200`;
   const value = answer.headers.get('cache-control');
   if (value !== expected) {
     return `${path} answered with Cache-Control: ${value ?? 'none'}, not ${expected}`;
   }
-  log(`ok   ${path}: ${value}`);
   return undefined;
 }
 
 /**
  * `/` serves this build, and the cache policy of `_headers` is the one that Pages applies. `entry`
  * is the entry script, which every visit loads, so it is the asset that gets the long cache check.
+ * Each attempt reads `/` and every one of those files again, and the problems are the ones of the
+ * last attempt. An answer from the network cannot tell a stale copy from a lasting mistake, so all
+ * of them are retried. What `index.html` lacks would be the same on every attempt, so it fails
+ * before any request.
  */
 export async function checkWeb({ webOrigin, assets, entry, attempts, delayMs, log = console.log }) {
   if (assets.length === 0) return ['The index.html of this build loads no file from /assets/'];
@@ -190,12 +202,29 @@ export async function checkWeb({ webOrigin, assets, entry, attempts, delayMs, lo
   }
 
   const home = new URL('/', webOrigin).href;
+  const files = [
+    ...NO_CACHE_PATHS.map((path) => ({ path, expected: NO_CACHE })),
+    { path: entry, expected: IMMUTABLE },
+  ];
   const notLoaded = ({ body }) => assets.filter((asset) => !(body ?? '').includes(`"${asset}"`));
-  const answer = await poll(
-    () => get(home),
-    (current) => current.status === 200 && notLoaded(current).length === 0,
+  const servesBuild = (answer) => answer.status === 200 && notLoaded(answer).length === 0;
+  // All at once, so that an attempt waits for one request time limit at most, as on the API.
+  const read = async () => {
+    const urls = [home, ...files.map(({ path }) => new URL(path, webOrigin).href)];
+    const [homeAnswer, ...fileAnswers] = await Promise.all(urls.map((url) => get(url)));
+    return {
+      home: homeAnswer,
+      files: files.map((file, index) => ({ ...file, answer: fileAnswers[index] })),
+    };
+  };
+  const last = await poll(
+    read,
+    (site) =>
+      servesBuild(site.home) && site.files.every((file) => cacheProblem(file) === undefined),
     { attempts, delayMs },
   );
+
+  const answer = last.home;
   if (answer.error !== undefined) return [`${home} did not answer: ${answer.error}`];
   if (answer.status !== 200) return [`${home} answered ${String(answer.status)}, not 200`];
   if (notLoaded(answer).length > 0) {
@@ -204,11 +233,12 @@ export async function checkWeb({ webOrigin, assets, entry, attempts, delayMs, lo
   log(`ok   ${home} serves this build`);
 
   const problems = [];
-  for (const path of NO_CACHE_PATHS) {
-    problems.push(await checkCache(webOrigin, path, NO_CACHE, log));
+  for (const file of last.files) {
+    const problem = cacheProblem(file);
+    if (problem === undefined) log(`ok   ${file.path}: ${file.expected}`);
+    else problems.push(problem);
   }
-  problems.push(await checkCache(webOrigin, entry, IMMUTABLE, log));
-  return problems.filter((problem) => problem !== undefined);
+  return problems;
 }
 
 const USAGE = `Usage: node tools/check-deployment.mjs --web-origin=<https://….pages.dev>

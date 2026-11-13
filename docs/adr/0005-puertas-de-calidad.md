@@ -159,7 +159,7 @@ Decidido en T6 y comprobado ejecutándolo.
 
 ## Del código escrito al despliegue
 
-Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa cuando existe la pieza que comprueba.
+Los tiempos de la tabla eran **estimaciones**. Los reales, medidos en M0, van debajo, en «Tiempos medidos». Un paso se activa cuando existe la pieza que comprueba.
 
 | Momento | Qué se ejecuta | Coste estimado | Tarea |
 | --- | --- | --- | --- |
@@ -170,6 +170,23 @@ Los tiempos son **estimaciones** hasta medirlos en M0 (T11). Un paso se activa c
 | **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); un fallo en `migrate` o `seed` deja la API parada; Snyk sobre las dependencias de producción, que bloquea con una vulnerabilidad alta o crítica | 6-12 min más | T8-T9 |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
 | **Programado** | Snyk cada lunes, sobre `develop`; Dependabot: npm cada semana, Actions e imágenes cada mes | Sin intervención | T8-T9 |
+
+### Tiempos medidos (T11, 13/11/2026)
+
+Los hooks se midieron en el equipo del PO con la traza de Git, el 6/11/2026. La CI, con las ejecuciones con éxito de GitHub Actions del 7 al 13/11/2026; cada trabajo corre en paralelo con los demás de su ejecución.
+
+| Momento | Estimado | Medido |
+| --- | --- | --- |
+| **pre-commit** | 5-15 s | 5,7-5,9 s en un commit típico; 2,3 s solo con documentación; 7,3 s tocando dominio, API, web y e2e |
+| **commit-msg** | Menos de 1 s | 1,0 s, casi todo el arranque de _commitlint_ |
+| **pre-push** | 30-90 s | 11,9 s en un push típico; 13,7 s si cambia `package.json` |
+| **CI en cada push** (`Quality gates`) | 6-10 min | 2 min 19 s de mediana (20 ejecuciones; de 1 min 39 s a 2 min 36 s) |
+| **CI en PR y `main`** | 6-12 min más | `End-to-end`, 3 min 1 s de mediana (15; hasta 3 min 34 s). `Dependency vulnerabilities`, 24 s (13; 5 s cuando se omite sin _token_) |
+| **Solo `main`** | Aparte | `Deploy settings`, 8 s; `Deploy the API`, 2 min 16 s; `Deploy the web`, con Lighthouse, 2 min 4 s. Es una sola ejecución, la primera |
+
+- **Todo queda por debajo de lo estimado.** Un push a `main` tarda unos 8 minutos de principio a fin, porque las puertas corren en paralelo y el despliegue va detrás.
+- **Minutos de Actions:** del 7 al 13/11/2026 hubo 44 ejecuciones, con unos 156 minutos facturables, redondeando cada trabajo al minuto. Es un ritmo de cierre de hito, con 11 PR en una semana; aun así serían unos 720 minutos al mes, por debajo de los 2.000 del plan gratuito.
+- **El pre-commit sigue por debajo de 15 s,** así que las reglas de ESLint con tipos se quedan en él.
 
 Por qué está cada cosa donde está:
 
