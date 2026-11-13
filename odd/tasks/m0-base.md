@@ -101,7 +101,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 11, rama `feat/m0-deploy-readiness` (T10.1 y T10.2): `562769e` (la API), `bedbad3` (la web, que también anota este progreso) y `d5f885d` (el comentario de Compose), más los commits que anotan el plan, la región y la revisión. PR #14, fusionado en `develop` el 12/11/2026 (`caa83df`).
   - Tramo 12, rama `feat/m0-deploy` (T10.3 a T10.5), apilada sobre el tramo 11 mientras #14 siga abierto: `48e2b79` (ADR-0007 y la guía, que también anota T10.5), `5d70397` (las comprobaciones), `fbaed85` (el despliegue, que anota T10.3) y `bac3322` (Lighthouse, que anota T10.4), más los commits que anotan Snyk y la revisión, las correcciones de la revisión (`9e49e6b`, `4ba5eec` y `875436a`) y los arreglos de la guía durante el alta (`cf3b917`, `dc5a656` y `b46de94`). PR #17, fusionado en `develop` el 13/11/2026 (`dbd3a9a`).
   - Versión, de `develop` a `main`: PR #18, abierto por Claude a petición del PO y fusionado por el PO el 13/11/2026 (`9c6008a`), sin tag. Es el primer despliegue.
-  - Tramo 13, rama `chore/m0-close` (T11).
+  - Tramo 13, rama `chore/m0-close` (T11): `439345b` (ADR-0007 aceptado y plan de T11), `7e8d7be` y `e36d049` (T11.2), `68eff39` (umbrales de Lighthouse), `d88bf06` (tiempos medidos), `d18e946` (avisos abiertos), `b51305d` y `904a070`, más el commit que anota la revisión. PR abierto contra `develop`.
 
 ## Progreso
 
@@ -306,6 +306,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - **La web,** tal como la llama `ci.yml`, con el `index.html` que sirve el contenedor. Sirve la compilación, y las seis cabeceras son las esperadas. Termina con 0.
   - **Control:** con otra revisión, la mitad de la API falla y nombra los tres problemas.
   - Al final, `docker compose down --volumes`, sin contenedores en marcha.
+- 2026-11-13 · **Revisión nativa del tramo 13:** riesgo medio, por `tools/check-deployment.mjs`, con 391 líneas, por debajo del presupuesto. Se pidió de todos modos porque el PR cierra el tramo. Consentida por el PO y aprobada sin correcciones con la lente de fiabilidad (`review-3dfa19f3ded2a110`, autoridad consumida). Cubre desde `dbd3a9a` hasta `904a070`. Sus cuatro avisos van a la lista de M1, en «Revisión del tramo 13».
 
 ## Avisos abiertos al cerrar M0
 
@@ -352,6 +353,11 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abie
   - El cierre ordenado no tiene prueba automática: nada detecta que alguien quite `enableShutdownHooks()`, y la comprobación del despliegue solo lo cubre en parte (`apps/api/src/main.ts`; revisión del tramo 11).
   - El segundo secreto, con la conexión agrupada de Neon, y su permiso para `cocotta-runtime` (`docs/despliegue.md`; ADR-0007, T10.5).
   - Ninguna prueba compara la política de caché de `_headers` con la de `nginx.conf`; solo lo pide una regla escrita (`apps/web/public/_headers` y `docker/web/nginx.conf`; revisión del tramo 11).
+- **Revisión del tramo 13** (`tools/check-deployment.mjs`, `tools/test/check-deployment.test.mjs` y `tools/lighthouse/lighthouserc.json`):
+  - La prueba de `/index.html` antiguo sirve un 200 con la cabecera vieja, no el 308 viejo que da el borde de Cloudflare. El reintento de una redirección antigua queda sin probar.
+  - Cada intento pide a la vez la portada y las seis rutas, así que un fallo dura hasta 12 × 7 peticiones. Ninguna prueba pone un límite a ese volumen.
+  - Un error de cabeceras que no es pasajero tarda ahora unos 55 s en salir, en lugar de fallar enseguida. Se aceptó al diseñar T11.2.
+  - El umbral de rendimiento de 90 tiene 6 puntos de margen sobre una sola medida en Pages. Si dos de las tres pasadas arrancan en frío, la mediana puede bajar de 90 sin ninguna regresión. Hay que vigilarlo en los próximos despliegues.
 
 ### M2
 
@@ -400,7 +406,7 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abie
 
 ## Siguiente paso
 
-1. **Tramo 13:** revisión nativa, subir `chore/m0-close` y abrir su PR contra `develop`.
+1. **Tramo 13:** el PO fusiona su PR contra `develop`.
 2. **La versión, que decide el PO:** el PR de `develop` a `main` y el tag `v0.1.0`.
 3. **M1:** empieza por lo primero de «Avisos abiertos al cerrar M0», el texto de los errores que llega a Sentry.
 
