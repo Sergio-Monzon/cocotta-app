@@ -103,6 +103,11 @@ export default defineConfig(({ command, mode }) => {
           // purpose: the API is on another origin, no route matches it, and its answers go straight
           // to the network. With no network, the page shows its failure state, never an old answer.
           globPatterns: ['**/*.{js,css,html,woff2}'],
+          // Without the `latin-ext` fonts: the interface text is Spanish, and what could need them,
+          // names and recipes, comes from the API, which never shows offline. Precaching them would
+          // add about 114 KiB to every install. Online, the browser fetches them when a page shows
+          // one of their characters, and keeps them a year, like every file in `/assets`.
+          globIgnores: ['**/*-latin-ext-*.woff2'],
           // The license texts open as they are. Any other address gets the app shell.
           navigateFallbackDenylist: [/^\/licenses\//],
         },

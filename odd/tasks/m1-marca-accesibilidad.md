@@ -67,7 +67,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
   Ruta: delegada.
 
-- [ ] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
+- [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [ ] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [ ] T5 — La skill `new-component`, a partir de esos tres componentes. Ruta: delegada.
 - [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. Ruta: delegada.
@@ -119,6 +119,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
+  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y el commit de `latin-ext`, que incluye este progreso. Sin PR todavía.
 
 ## Progreso
 
@@ -231,6 +232,62 @@ Decisiones por defecto, que el PO puede cambiar:
       - la regla «un átomo no llama al cliente» reconoce cualquier propiedad llamada `GET`, `POST`, etc., y puede dar falsos positivos;
       - ninguna prueba automática fija que `vite build` funcione con el cargador nativo de configuración; `build:web` de la CI lo cubre solo en parte.
 
+- 2026-11-14 · **T3, tramo 3, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en los tokens, la web y `tools/`. La rama `feat/m1-tokens` está apilada sobre la del tramo 2.
+
+  **Tamaños fluidos:** los cinco de G1 (`display`, `h1`, `cook-step`, `cook-quantity` y `cook-timer`) salen como `--cc-typography-<rol>-font-size-fluid`, copiados tal cual de `$extensions.cocotta.web.fontSizeFluid`. El tamaño fijo se queda, porque es el `$value` de G1. Un preprocesador de Style Dictionary crea un token por rol. Las variables comunes pasan de 367 a 372, y el CSS compilado solo gana esas cinco líneas. `.claude/rules/web.md` dice qué variable usa la web.
+
+  **Avisos de Style Dictionary:** todos detienen la compilación (`log.warnings: 'error'`). El único que daban los tokens, «filtered out token references», era el esperado: los tokens comunes apuntan a propósito al bloque del tema. No se apaga entero: el formato `cocotta/css/block` busca las referencias en los dos bloques de la pasada, así que ese caso ya no avisa, y una referencia a un token que no sale en el CSS sigue deteniendo la compilación.
+
+  **El aviso de M0 sobre los tokens comunes que difieren entre temas:** `buildTokens` recibe la carpeta de los tokens, y una prueba compila un token común que mezcla un primitivo y un color del tema. Otras tres le pasan un aviso, una referencia que no se resuelve y un ciclo.
+
+  **Pruebas de G1,** según la tabla «Pruebas en integración continua» del README de los tokens de G1. G1 dice que las validó con un script propio, pero no está en la bóveda, así que no había nada que portar: cada prueba cita su fila o su apartado de G1.
+  - **Automatizadas ahora:**
+    - capas;
+    - formato: tokens `color` y `$description` en la raíz;
+    - PR-27 en la web, con los tamaños fluidos;
+    - movimiento: el bucle de dormitar, y la superposición reducida sin claves nuevas, sin desplazamiento y sin fundidos de más de 150 ms;
+    - referencias: la compilación falla;
+    - T-7: el pie sobre la tarjeta sin foto a 13:1. Reproduce las cifras de G1: 13,07, 13,99, 15,94 y 17,17;
+    - la parte de T-8 que es un token: `photo.caption.max-lines`.
+  - **Ya estaban:** paridad de temas, referencias CSS, ninguna variable de marketing y los 22 pares de G2.
+  - **Pendientes:** T-1 a T-6 y la tabla de verdad de T-8, que miden la tarjeta dibujada; el intervalo de luminancia, del validador de la PoC de la mascota; la prueba de integración de que ninguna transición desplaza con «reducir movimiento»; y los pares de `G1_contraste.txt` y de E3. La parte móvil de PR-27 no aplica: no hay app nativa.
+
+  **`latin-ext`:** Figtree y Fraunces, que sigue sin modificar como «Alacena Serif», tienen ya los subconjuntos `latin` y `latin-ext`, con los rangos de `unicode.json` de cada paquete. ş y ő ya no caen en la fuente siguiente. Los dos archivos `latin-ext` no entran en el precache: sin red solo se ven los textos del catálogo, en español.
+
+  | Compilación de la web | Antes | Después |
+  | --- | --- | --- |
+  | Precache | 12 entradas, 502,20 KiB | 12 entradas, 503,28 KiB |
+  | CSS | 29,18 kB, 4,88 kB con gzip | 30,29 kB, 5,11 kB con gzip |
+  | JavaScript | 341,94 kB | Igual |
+  | Fuentes servidas | 141,16 kB | 256,68 kB. Los 115,52 kB nuevos (`latin-ext`) solo se descargan si la página los usa |
+
+  Con `latin-ext` en el precache serían 14 entradas y 616,10 KiB.
+
+  **De la revisión de T2:** `isHighContrast` busca el tema en una lista, como los oscuros, y un color con transparencia hace fallar su par con el aviso `TRANSLUCENT`, sin detener la comprobación.
+
+  **Rojo y verde:**
+  - Contraste: con `isHighContrast` exportada sin cambios, fallan 2 de 14. El sufijo aceptaba `notHighContrast`, y el velo de la foto lanzaba `Colour not supported`. Luego, 14 de 14.
+  - Compilación: fallan 6 de 17. Con solo la carpeta y los tamaños fluidos, la prueba del aviso sigue fallando; con los avisos activados, 17 de 17. Sin el formato `cocotta/css/block`, la compilación real se detiene con el aviso de referencias filtradas.
+  - Pruebas de G1: los tokens ya cumplen G1, así que el rojo sale de romperlos. Con una regla rota por archivo, fallan 10 de las 11, y la del `$description` en la raíz falla con su propia mutación. Los archivos se restauraron.
+  - Fuentes: fallan 3 de 3, y después pasan las 3.
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore` (53 archivos).
+  - `pnpm test:tokens`, con 2 archivos y 27 pruebas; `pnpm test`, con 37 y 575; `pnpm check:contrast`, 88 de 88.
+  - `pnpm test:coverage`, con 41 archivos y 595 pruebas: 99,71 % de sentencias, 95,37 % de ramas, 100 % de funciones y 100 % de líneas.
+  - `build:web`, con las medidas de la tabla.
+  - `pnpm test:e2e`, 18 de 18 con Docker Desktop, y después `docker compose down --volumes`.
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - `docs/adr/0002-frontend-react-vite-pwa.md` dice aún «Solo el subconjunto `latin`». Ese archivo estaba fuera del encargo.
+  - En `build-tokens.ts` queda sin cubrir la rama de respaldo `?? args.dictionary.tokens`, porque Style Dictionary siempre pasa `unfilteredTokens`. Las otras dos ramas sin cubrir del archivo ya lo estaban.
+  - **Preguntas para el PO sobre G1:**
+    - La tabla de § 4 solo marca como fluidos `display` y `cook-step`, pero los tokens dan también tamaño fluido a `h1`, `cook-quantity` y `cook-timer`. ¿Cuál manda?
+    - `elevation.card` del tema claro escribe sus colores con `rgba()`, y la regla de formato pide hexadecimal. ¿La regla cubre también los colores de una sombra?
+
+  **Tamaño:** unas 810 líneas escritas a mano, contando este progreso. De ellas, 35 son los tamaños copiados de G1 y unas 450 son pruebas. Supera la guía de 400 porque junta seis piezas, cada una con sus pruebas: tamaños fluidos, avisos, pruebas de G1, `latin-ext`, la revisión de T2 y la documentación.
+
 ## Siguiente paso
 
-El PR del tramo 2, contra `develop`. Después, T3 (tokens completos). T4 necesita antes D-COMP y D-ICON. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+Los PR del tramo 2 y del tramo 3, este apilado sobre el anterior, y la revisión nativa del tramo 3. T4 necesita antes D-COMP y D-ICON. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

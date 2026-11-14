@@ -40,6 +40,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 ## Red y caché
 
 - El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002). `e2e/tests/service-worker.spec.ts` falla si lo hace.
+- Las fuentes `latin-ext` se sirven, pero no entran en el precache (`globIgnores` de `vite.config.ts`): sin red solo se ven los textos del catálogo, en español, y el subconjunto `latin` los cubre. Si algún día se muestra sin red un contenido con otros caracteres, hay que revisarlo.
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 - La política de caché está en dos sitios: `public/_headers` para Cloudflare Pages y `docker/web/nginx.conf` para el entorno local. Cambiar uno exige cambiar el otro y `test/hosting/pages-headers.test.ts`.
 
