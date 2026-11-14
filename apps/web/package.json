@@ -21,6 +21,7 @@
     "@fontsource-variable/figtree": "5.3.0",
     "@fontsource-variable/fraunces": "5.3.0",
     "@sentry/react": "11.11.0",
+    "lucide-react": "1.72.0",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

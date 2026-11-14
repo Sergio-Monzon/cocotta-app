@@ -1,0 +1,11 @@
+/*
+ * The size of the text around it, which always comes from a G1 typography token: G1 has no icon
+ * sizes yet (ADR-0009). The stroke scales with it, as E4 asks.
+ */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+}

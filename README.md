@@ -181,6 +181,8 @@ Para ejecutar los comandos `db:*` desde esta máquina contra ese Postgres, defin
 
 El código es [MIT](LICENSE). El nombre «Cocotta», el logotipo, la mascota y la identidad visual están reservados: véase [`TRADEMARKS.md`](TRADEMARKS.md).
 
+Los 19 iconos propios de la guía de marca también son identidad visual reservada, fuera de la licencia MIT: los archivos de `apps/web/src/shared/ui/atoms/icon/own/` y su dibujo en `own-icons.tsx`. Los iconos de Lucide conservan su licencia ISC, con la parte que hereda de Feather bajo MIT.
+
 ## Uso de IA
 
 El máster es de IA y permite su uso completo. Este proyecto lo hacen una persona, el Product Owner, y Claude Code, sin más equipo.
