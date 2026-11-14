@@ -84,7 +84,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 | ID | Qué | Cuándo | Bloquea |
 | --- | --- | --- | --- |
-| D-SENTRY | Qué se envía en lugar del texto de los errores, y la enmienda a ADR-0006 | Antes de T1 | T1 |
+| D-SENTRY | **Resuelta (14/11/2026):** el texto de los errores no sale nunca. Se envían el tipo y la pila, y los errores de nuestro código llevan además un código fijo sin datos, como `RECIPE_NOT_FOUND`. Se descartan «solo el tipo» y «texto filtrado», porque un filtro nunca es completo frente a un dato de salud en texto libre | — | — |
 | D-COMP | Qué 12-15 componentes, porque ninguna nota de la bóveda los nombra. Propuesta: botón, campo, casilla, interruptor, enlace, estado, hoja o diálogo, aviso, icono, etiqueta de alérgeno, botón serio y barra de pestañas | Antes de T4 | T4 y T6 |
 | D-ACC | Qué incluye ACC-1. ¿También claro y oscuro (E5) o solo contraste, tamaño y movimiento (la historia)? ¿Contraste en dos niveles o solo normal y 7:1, como los tokens? ¿Qué pasos de tamaño? | Antes de T7 | T7 |
 | D-ICON | Los iconos propios de G1, que TFM-15 deja en el repositorio privado, frente a la publicación del repositorio (P-41) | Antes de T4 | Los iconos propios |
@@ -137,4 +137,4 @@ Decisiones por defecto, que el PO puede cambiar:
 
 ## Siguiente paso
 
-D-SENTRY, la decisión del PO, y después T1 en la rama `feat/m1-error-reporting`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+T1 en la rama `feat/m1-error-reporting`, con un redactor delegado. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
