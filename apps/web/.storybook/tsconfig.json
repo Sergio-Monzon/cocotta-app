@@ -1,0 +1,11 @@
+{
+  // Storybook's own files. `main.ts` and `vite.config.ts` run in Node, and `preview.tsx` and the
+  // control story in the browser, so both sets of types are here, as in `test/`. ESLint's typed
+  // rules find these files through this one. `tsc` skips folders whose name starts with a dot
+  // when it expands `.`, so the files are named by pattern, with the ids of the catalog.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": ["*.ts", "*.tsx", "../src/shared/i18n/message-ids.d.ts"]
+}

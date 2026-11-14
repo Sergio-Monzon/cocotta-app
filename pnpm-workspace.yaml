@@ -17,3 +17,7 @@ allowBuilds:
   ssh2: false
   # Only checks its own version scheme after installing. Nothing is built.
   protobufjs: false
+  # Pulled in by Storybook. Its script links the binary of the platform package, which pnpm installs
+  # as an optional dependency, over a JavaScript shim, and checks its version. Without the script,
+  # the shim runs that same binary. Only if that package were missing would it download one.
+  esbuild: false

@@ -59,11 +59,12 @@ const OUTSIDE_THE_DOMAIN = {
 
 export default defineConfig(
   // The fixtures break the rules on purpose, and only `lint:control` reads them. The API types are
-  // generated, and `client:check` compares them byte for byte.
+  // generated, and `client:check` compares them byte for byte. `storybook-static` is a build.
   globalIgnores([
     '**/node_modules/',
     '**/coverage/',
     '**/dist/',
+    '**/storybook-static/',
     'tools/lint-fixtures/',
     'apps/web/src/shared/api/schema.d.ts',
   ]),

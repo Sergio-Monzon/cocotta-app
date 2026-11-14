@@ -33,7 +33,7 @@ Queda excluido, con el motivo escrito en la configuración:
 | --- | --- |
 | Código generado: cliente OpenAPI, salida de tokens, _service worker_ | No lo escribe nadie a mano |
 | Declaraciones de tipos (`*.d.ts`) | No contienen código que se ejecute. El cliente OpenAPI es una de ellas |
-| `*.stories.tsx` | Son documentación de componentes |
+| `*.stories.tsx` | Muestran cada componente y sus estados en Storybook, y axe los revisa en un navegador. Vitest no las ejecuta: lo que hace un componente lo prueban las pruebas de Testing Library de `apps/web/test/shared/ui`, que sí cuentan. Decidido en M1 (T4, [ADR-0009](0009-storybook-iconos-y-componentes.md)) |
 | `main.ts` y `main.tsx` | Solo arrancan la aplicación. `main.tsx` busca el elemento raíz y monta la página con `rootOptions`, y los dos tienen pruebas. Su única condición, cargar Sentry o no, tiene que estar junto a su `import()` para que la compilación pueda quitarlo: la resuelve la compilación con `buildDefines`, que también tiene pruebas, y las e2e ejecutan la página compilada por Compose. Revisado en M1 (T1) |
 | Otros puntos de entrada: `seed.ts`, `generate.ts` y `check.ts` de la API, y `cli.ts` de los tokens | Solo arrancan un comando, y lo que arrancan tiene pruebas. Se ejecutan de verdad en otro sitio: Compose aplica las semillas, la imagen de la web compila los tokens y la CI pasa `pnpm openapi:check` en cada push. Añadido en T8 |
 | `instrument.ts` de la API | Solo pasa el entorno a `startSentry`, que tiene sus pruebas, con DSN y sin él ([ADR-0006](0006-observabilidad.md)). Añadido en T9 |
@@ -329,7 +329,6 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 - Todos los tiempos y costes son estimaciones.
 - Posibles ramas falsas de cobertura por los decoradores compilados con Oxc.
-- Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
 - Que Dependabot actualice todos los paquetes del espacio de trabajo desde la entrada de la raíz. Lo dirán sus primeros PR.
