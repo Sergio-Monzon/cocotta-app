@@ -118,8 +118,9 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0. El PR de la versión va de `develop` a `main`, con el tag `v0.2.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
-  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
-  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR abierto contra `feat/m1-web-gates` mientras el #23 siga abierto.
+  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR #23, fusionado en `develop` como `269ab2e`.
+  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
+  - Tramo 4, rama `feat/m1-storybook` (T4).
 
 ## Progreso
 
@@ -326,6 +327,15 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Esos dos commits no tienen revisión propia:** riesgo medio y 112 líneas, por debajo del presupuesto (`under_budget`). Según el protocolo, quedan pendientes y entran en la revisión del tramo siguiente, que sale de esta rama con `4f2590c` como frontera.
   - **Sigue abierta** la pregunta al PO sobre qué roles son fluidos. La recomendación es los cinco de los tokens, porque todos tienen límites en `rem` y el máximo no pasa de 1,6 veces el mínimo.
 
+- 2026-11-14 · **Tamaños fluidos, decisión del PO:** los cinco roles con tamaño fluido en los tokens de G1 lo son también en la web: `display`, `h1`, `cook-step`, `cook-quantity` y `cook-timer`. La tabla de § 4 de G1 solo marcaba dos, y se corrige en la bóveda (`2056b5a`). Los motivos:
+  - todos tienen los límites en `rem`, así que siguen al zoom y a ACC-1;
+  - el máximo es de 1,29 a 1,56 veces el mínimo, por debajo de la pauta de 2,5 para WCAG 1.4.4;
+  - en el móvil, los títulos se parten menos, y en una tableta, los números del modo cocina se leen a distancia.
+
+  **Para T7:** una e2e que compruebe que, con zoom al 200 %, esos cinco roles duplican su tamaño.
+
+- 2026-11-14 · El PO fusiona el #23 (`269ab2e`) y el #24 (`966b756`).
+
 ## Siguiente paso
 
-El PO fusiona el #23 (tramo 2) y el PR del tramo 3. Después, T4: Storybook, `shared/ui`, los iconos (Lucide y los 19 propios, D-ICON) y los tres primeros componentes de la base de 12 (D-COMP), con una fuente única para los códigos de `CodedError`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+T4 en la rama `feat/m1-storybook`. Su revisión incluye `20b5727` y `bdea0e8`, que quedaron pendientes del tramo 3, con `4f2590c` como frontera. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
