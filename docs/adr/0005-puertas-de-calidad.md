@@ -167,7 +167,7 @@ Los tiempos de la tabla eran **estimaciones**. Los reales, medidos en M0, van de
 | **commit-msg** | _commitlint_ | Menos de 1 s | T7 |
 | **pre-push** | Tipos; dominio al 100 %; pruebas afectadas sin Docker y sin cobertura | 30-90 s | T7 |
 | **CI en cada push** | _commitlint_, _gitleaks_ con todo el historial, formato, lint, Stylelint, control negativo de los dos, tipos, búsqueda de comentarios de ignorar, skills de terceros, contrato OpenAPI, cliente generado, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero, y el contraste de los pares de G2 dentro de las pruebas | 6-10 min | T8; Stylelint y contraste en M1 (T2, ADR-0008) |
-| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); un fallo en `migrate` o `seed` deja la API parada; Snyk sobre las dependencias de producción, que bloquea con una vulnerabilidad alta o crítica | 6-12 min más | T8-T9 |
+| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); Storybook compilado y axe en cada historia, en los cuatro temas (`pnpm test:stories`); un fallo en `migrate` o `seed` deja la API parada; Snyk sobre las dependencias de producción, que bloquea con una vulnerabilidad alta o crítica | 6-12 min más | T8-T9; las historias en M1 (T4, [ADR-0009](0009-storybook-iconos-y-componentes.md)) |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
 | **Programado** | Snyk cada lunes, sobre `develop`; Dependabot: npm cada semana, Actions e imágenes cada mes | Sin intervención | T8-T9 |
 

@@ -27,7 +27,8 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 - Claro, oscuro y sus dos versiones a 7:1 de contraste. Todo componente se comprueba en los cuatro.
 - La regla `color-contrast-enhanced` de axe está desactivada por defecto: hay que activarla en los dos temas a 7:1.
-- `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Un componente nuevo entra ahí con sus estados.
+- `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Una página nueva entra ahí con sus estados.
+- `pnpm test:stories` pasa axe por cada historia de Storybook en los cuatro temas, con la regla AAA a 7:1 ([ADR-0009](../../docs/adr/0009-storybook-iconos-y-componentes.md)). Un componente nuevo entra con una historia por estado, sin tocar la prueba. Si se pasan reglas a `AxeBuilder`, van todas en `options({ rules })`: `disableRules` sustituye esa opción y apaga la regla AAA.
 - `pnpm test` comprueba el contraste de los 22 pares de componente de G2 en los cuatro temas, con los tokens del repositorio (`tools/check-contrast.mjs`). Un par nuevo de G2 se añade a su lista, con su origen.
 
 ## Componentes y datos
@@ -36,6 +37,19 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Un átomo nunca pide datos: los recibe por props. Los pide el contenedor de la funcionalidad. ESLint lo comprueba en `shared/ui`: ni `shared/api`, ni `features`, ni `@cocotta/contracts`, ni `openapi-fetch`, ni `fetch`, ni los métodos de un cliente.
 - El cliente de la API se genera desde el OpenAPI. No se escribe a mano. Si cambia el contrato, ejecuta `pnpm client:generate` y sube `schema.d.ts`.
 - Las rutas de `apps/web/src` están en ADR-0004. Las pruebas repiten esa estructura en `apps/web/test`.
+
+## Componentes de `shared/ui`
+
+- **Dónde:** `shared/ui/atoms/<nombre>/` o `shared/ui/molecules/<nombre>/`, con el componente, su `.module.css` y su `<nombre>.stories.tsx`. Sus pruebas, en la misma ruta dentro de `apps/web/test`.
+- **Cada componente tiene:**
+  - sus textos por id del catálogo, en props como `labelId`, nunca `label`, que la regla de textos lee como texto visible;
+  - solo valores de los tokens de G1 y de G2;
+  - una historia por estado;
+  - pruebas de Testing Library de lo que hace, que son las que cuentan para la cobertura: las historias no cuentan.
+- **Catálogo:** el componente trae del catálogo de G2 solo las claves que usa, también las de sus historias, en el formato plano de `es-ES.json`.
+- **Iconos:** siempre con `Icon`. Un icono de Lucide nuevo es una línea en `lucide-icons.ts`; importar Lucide entero mete todos sus iconos en el JavaScript. Los 19 propios de G1 son marca reservada, y su archivo de `own/` no se toca: la prueba compara cada dibujo con él. Un icono junto a su texto es decorativo; uno que va solo lleva `labelId`.
+- **Estado:** `Status` pone el prefijo y el icono, así que el mensaje no los lleva. Una página lo deja montado y cambia su mensaje, porque sus dos regiones vivas tienen que estar en la página antes que el mensaje (G2 § 0.5). Por eso, en las pruebas, se espera al texto, no al rol `alert`.
+- **Botón:** el inactivo lleva `inactive`, que usa `aria-disabled` y deja el foco, y la página muestra el error con `onInactiveClick`. Nunca `disabled`.
 
 ## Red y caché
 

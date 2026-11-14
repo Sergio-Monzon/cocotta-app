@@ -20,7 +20,7 @@
 | Las reglas siguen disparando | `pnpm lint:control` | Una regla de las anteriores que deja de detectar su fixture | CI |
 | Contraste de los pares de G2 | `tools/check-contrast.mjs`, dentro de `pnpm test` | Un par por debajo de su umbral, un token que no se resuelve o que tiene transparencia, o el control negativo sin detectar | CI, y el pre-push si la prueba está afectada |
 | Las pruebas de G1 sobre los tokens | Vitest en `packages/tokens/test`, dentro de `pnpm test` (M1, T3) | Capas, referencias, formato, PR-27, movimiento y la parte de los pies de foto que es un token; un aviso de Style Dictionary | CI, y el pre-push si la prueba está afectada |
-| axe con AAA a 7:1 | Playwright y axe, en `pnpm test:e2e` | Un fallo de accesibilidad en cualquiera de los cuatro temas | CI en PR y `main` |
+| axe con AAA a 7:1 | Playwright y axe, en `pnpm test:e2e` y, por componente, en `pnpm test:stories` (M1, T4, [ADR-0009](0009-storybook-iconos-y-componentes.md)) | Un fallo de accesibilidad en cualquiera de los cuatro temas, en la página o en una historia de Storybook | CI en PR y `main` |
 
 Todas bloquean con error, sin avisos: `--max-warnings=0` en ESLint y en Stylelint, y `log.warnings: 'error'` en Style Dictionary.
 
@@ -130,6 +130,8 @@ Se trae de la bóveda, sin reescribirla, desde el commit `11b9217` de la bóveda
 ## axe con AAA en los temas a 7:1
 
 Ya estaba desde M0 (T6). `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página, activa `color-contrast-enhanced` en los dos temas a 7:1 y comprueba que esa regla llegó a ejecutarse. T2 no lo cambia.
+
+Desde M1 (T4), `e2e/stories/accessibility.spec.ts` hace lo mismo con cada historia de Storybook, con su propio control negativo ([ADR-0009](0009-storybook-iconos-y-componentes.md)).
 
 ## La extensión de las importaciones de `vite.config.ts`
 

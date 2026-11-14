@@ -131,13 +131,15 @@ apps/web/src/
   app/                        La página y sus proveedores
   features/<funcionalidad>/   Contenedor, vista y lógica de cada funcionalidad
   shared/api/                 Cliente de la API y sus tipos generados
-  shared/errors/              CodedError, el error de nuestro código (ADR-0006)
+  shared/errors/              CodedError, el error de nuestro código, y sus códigos (ADR-0006)
   shared/i18n/                Catálogo ICU y proveedor de react-intl
   shared/observability/       Sentry, cargado solo con DSN, y su filtro (ADR-0006)
   shared/styles/              Fuentes y estilos de base
+  shared/ui/atoms/<nombre>/      Átomos, como el icono y el botón (ADR-0009)
+  shared/ui/molecules/<nombre>/  Moléculas, como el estado, que junta un icono y un texto
 ```
 
-`shared/ui/`, con los átomos, moléculas y organismos, se crea en M1 con el primer componente compartido. Todavía no hay ninguno: el estado de `api-status` se queda en su funcionalidad hasta que otra lo necesite. ESLint ya aplica a esa carpeta la regla de que un átomo no pide datos ([ADR-0008](0008-puertas-de-la-web.md)).
+`shared/ui/` se crea en M1 (T4) con los tres primeros componentes. Cada uno tiene su carpeta, con el componente, sus estilos y sus historias de Storybook, y sus pruebas van en la misma ruta dentro de `apps/web/test`. `shared/ui/organisms/` llegará con el primer organismo. ESLint aplica a toda la carpeta la regla de que un átomo no pide datos ([ADR-0008](0008-puertas-de-la-web.md)).
 
 ## Qué impone cada regla
 
