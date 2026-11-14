@@ -2,13 +2,7 @@ import { healthResponseSchema } from '@cocotta/contracts';
 
 import type { ApiClient, HealthResponse } from '../../shared/api/client';
 import { CodedError } from '../../shared/errors/coded-error';
-
-/**
- * The code of an answer that the API sent as a success, but outside its contract. The errors below
- * write it again as a literal, because ESLint only accepts a literal in `new CodedError()`, and the
- * tests of the container fail if the two differ (ADR-0006).
- */
-export const OUTSIDE_THE_CONTRACT = 'API_CONTRACT_MISMATCH';
+import { CODES } from '../../shared/errors/codes';
 
 /**
  * Asks the API for its status. Rejects on anything but a live answer that matches the contract: no
@@ -16,7 +10,7 @@ export const OUTSIDE_THE_CONTRACT = 'API_CONTRACT_MISMATCH';
  * before the timeout. The API may be starting from zero on Cloud Run, so the timeout is generous.
  *
  * A success outside the contract, also one that is not even JSON, as from a wrong address, rejects
- * with a `CodedError` of code `OUTSIDE_THE_CONTRACT`, and what broke it as its cause: that one is a
+ * with a `CodedError` of code `API_CONTRACT_MISMATCH`, and what broke it as its cause: that one is a
  * bug. Every other failure is the state of the network or of the API.
  */
 export async function fetchApiStatus(
@@ -33,12 +27,12 @@ export async function fetchApiStatus(
     .catch((error: unknown) => {
       // The client reads a success as JSON: a `SyntaxError` means that its body was something else.
       throw error instanceof SyntaxError
-        ? new CodedError('API_CONTRACT_MISMATCH', { cause: error })
+        ? new CodedError(CODES.API_CONTRACT_MISMATCH, { cause: error })
         : error;
     });
-  if (!response.ok) throw new CodedError('API_ERROR_STATUS');
+  if (!response.ok) throw new CodedError(CODES.API_ERROR_STATUS);
 
   const health = healthResponseSchema.safeParse(data);
-  if (!health.success) throw new CodedError('API_CONTRACT_MISMATCH', { cause: health.error });
+  if (!health.success) throw new CodedError(CODES.API_CONTRACT_MISMATCH, { cause: health.error });
   return health.data;
 }

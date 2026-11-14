@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+
+// Every `new CodedError(...)` of the web takes its code from here, and ESLint refuses anything else
+// (ADR-0008). So this object is the one place where the codes that reach Sentry are written.
+describe('CODES', () => {
+  it('is frozen, so that no code can be replaced while the page runs', () => {
+    expect(Object.isFrozen(CODES)).toBe(true);
+  });
+
+  it('holds the codes that the web throws, each one named after itself', () => {
+    expect(Object.entries(CODES)).toEqual([
+      ['API_CONTRACT_MISMATCH', 'API_CONTRACT_MISMATCH'],
+      ['API_ERROR_STATUS', 'API_ERROR_STATUS'],
+      ['ROOT_ELEMENT_MISSING', 'ROOT_ELEMENT_MISSING'],
+    ]);
+  });
+
+  it('holds only codes that a CodedError accepts', () => {
+    for (const code of Object.values(CODES)) expect(new CodedError(code).code).toBe(code);
+  });
+});

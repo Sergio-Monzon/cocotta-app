@@ -24,11 +24,16 @@ const SENTRY_ONLY_BY_IMPORT = [
   },
 ];
 
-/** The code of a `CodedError` reaches Sentry, so no value may be inside it (ADR-0006). */
-const CODE_AS_A_LITERAL = {
-  selector: "NewExpression[callee.name='CodedError']:not([arguments.0.type='Literal'])",
+/**
+ * The code of a `CodedError` reaches Sentry, so no value may be inside it (ADR-0006). It comes from
+ * the frozen `CODES` of its app, as a member named in the code: one place writes each code, and the
+ * compiler checks it there (ADR-0008).
+ */
+const CODE_FROM_CODES = {
+  selector:
+    "NewExpression[callee.name='CodedError']:not([arguments.0.type='MemberExpression'][arguments.0.computed=false][arguments.0.object.type='Identifier'][arguments.0.object.name='CODES'])",
   message:
-    'Write the code of a CodedError as a string literal, never built from a value (ADR-0006).',
+    'Take the code of a CodedError from CODES, as in new CodedError(CODES.RECIPE_NOT_FOUND) (ADR-0008).',
 };
 
 /** An atom shows what it receives by props, and its feature's container asks for it (ADR-0004). */
@@ -172,12 +177,13 @@ export default defineConfig(
     },
   },
 
-  // Our own errors carry a fixed code, written where they are thrown (ADR-0006). A constant, a
-  // template or a sum could carry an id, an alias or an allergen to Sentry.
+  // Our own errors carry a fixed code from `shared/errors/codes.ts` (ADR-0006, ADR-0008). A variable,
+  // a template, a sum or a computed member could carry an id, an alias or an allergen to Sentry, and
+  // a literal would write the code a second time.
   {
     files: ['apps/api/src/**/*.ts', 'apps/web/src/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': ['error', CODE_AS_A_LITERAL],
+      'no-restricted-syntax': ['error', CODE_FROM_CODES],
     },
   },
 
@@ -225,7 +231,7 @@ export default defineConfig(
       'no-restricted-properties': ['error', { property: 'fetch', message: ATOM_MESSAGE }],
       'no-restricted-syntax': [
         'error',
-        CODE_AS_A_LITERAL,
+        CODE_FROM_CODES,
         {
           // A client passed by props is still a client: the methods of `openapi-fetch`.
           selector:

@@ -9,11 +9,11 @@ import { App } from './app/app';
 import { rootOptions } from './app/root-options';
 import { createApiClient } from './shared/api/client';
 import { CodedError } from './shared/errors/coded-error';
+import { CODES } from './shared/errors/codes';
 import { startErrorReporting } from './shared/observability/report-errors';
 
 const container = document.getElementById('root');
-// `index.html` has no element with the id "root".
-if (container === null) throw new CodedError('ROOT_ELEMENT_MISSING');
+if (container === null) throw new CodedError(CODES.ROOT_ELEMENT_MISSING);
 
 // Only a build with a DSN has Sentry in it (ADR-0006). Without one, the build writes an empty text
 // here, knows that the condition is false, and leaves out the import and the chunk it would load.

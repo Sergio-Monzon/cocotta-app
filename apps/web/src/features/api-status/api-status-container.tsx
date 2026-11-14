@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import { CodedError } from '../../shared/errors/coded-error';
+import { CODES } from '../../shared/errors/codes';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { ApiStatusView, type ApiStatus } from './api-status-view';
-import { fetchApiStatus, OUTSIDE_THE_CONTRACT } from './fetch-api-status';
+import { fetchApiStatus } from './fetch-api-status';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -35,7 +36,7 @@ export function ApiStatusContainer({
         // No network, an error status or no answer in time is the state of the API, and the view
         // says so. An answer outside the contract is a bug as well, so it also goes to Sentry,
         // as a code with no text (ADR-0006).
-        if (error instanceof CodedError && error.code === OUTSIDE_THE_CONTRACT)
+        if (error instanceof CodedError && error.code === CODES.API_CONTRACT_MISMATCH)
           reportError?.(error);
         setApiStatus({ state: 'unavailable' });
       },
