@@ -56,7 +56,7 @@ Plan del TFM, fila M1, y «Hueco 6» de `07-Desarrollo/Revision_Skills_y_Calidad
 Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van con un único redactor.
 
 - [x] T1 — Errores sin datos personales en Sentry: la API y la web dejan de enviar el texto de las excepciones (`value`), con la forma que decida el PO y una enmienda a ADR-0006. También los avisos de M0 sobre la web y Sentry: la promesa rechazada de `startSentry`, las pruebas de `readSentryConfig` en `vite.config.ts` y del cableado de `main.tsx`, y `api-status`, que se traga la causa. Ruta: delegada. Necesita D-SENTRY.
-- [ ] T2 — Puertas de la web:
+- [x] T2 — Puertas de la web:
   - Stylelint en el pre-commit y la CI;
   - la regla de textos de formatjs;
   - la regla «un átomo no pide datos»;
@@ -117,7 +117,8 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Previsión:** unas 4.000-6.000 líneas escritas a mano, sin lockfile ni código generado, casi la mitad de ellas pruebas e historias. Supera con creces las 400 por PR.
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0. El PR de la versión va de `develop` a `main`, con el tag `v0.2.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
-  - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR abierto contra `develop`.
+  - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
+  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1) y el commit de documentación que incluye este progreso. Sin PR todavía.
 
 ## Progreso
 
@@ -178,6 +179,43 @@ Decisiones por defecto, que el PO puede cambiar:
 
 - 2026-11-14 · **T1 cumplida:** las e2e pasan en la CI del PR #22 (`End-to-end`, 3 min 6 s, con Chromium instalado por la propia CI), junto a `Quality gates` y Snyk. El PO autoriza descargar en su equipo el Chromium 1254 de Playwright 1.65 (Chrome for Testing 158, desde `cdn.playwright.dev`), que sustituye al 1248. Las e2e en local quedan para T2, cuando Docker Desktop vuelva a estar en marcha.
 
+- 2026-11-14 · **T2, tramo 2, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en la web, la API, `tools/` y la CI. Las decisiones y sus motivos están en [ADR-0008](../../docs/adr/0008-puertas-de-la-web.md), en estado _propuesta_.
+
+  **Puertas nuevas,** todas en el pre-commit y en la CI, salvo el contraste, que va en `pnpm test`, y axe, en las e2e:
+  - Stylelint 18.0.0, sin preset: ningún color escrito a mano, y solo tokens en las propiedades de color, fuente, duración y curva. Se ejecuta con `pnpm lint:css`.
+  - `formatjs/no-literal-string-in-jsx`, de `eslint-plugin-formatjs` 8.1.4. La vista de `api-status` une el prefijo y el mensaje con la clave `estado.con_prefijo`, en lugar de un espacio literal.
+  - «Un átomo no pide datos» en `shared/ui`, con reglas que ya trae ESLint.
+  - Solo un literal en `new CodedError(...)`, en la API y en la web. `fetchApiStatus` escribe ahora `'API_CONTRACT_MISMATCH'`.
+  - La prueba de contraste de G2, portada desde el commit `11b9217` de la bóveda a `tools/check-contrast.mjs` y `tools/contrast/contrast.mjs`, con sus 22 pares y su control negativo, y leyendo `packages/tokens`. `pnpm check:contrast` imprime el informe.
+  - axe con AAA a 7:1 ya estaba desde M0 (T6), con la comprobación de que la regla se ejecutó. No cambia.
+
+  **Avisos de T1 cerrados:**
+  - una prueba fija cómo lee `openapi-fetch` un cuerpo de error con JSON roto;
+  - otra acepta un código de 64 caracteres, en las dos apps;
+  - el aviso de Vite, con las importaciones en `.ts` y `allowImportingTsExtensions`;
+  - `shared/errors/` y `shared/observability/` en el árbol de ADR-0004.
+
+  **Rojo y verde:**
+  - Stylelint: sin sus reglas, el control negativo no detecta ninguna de las 11 líneas marcadas; con ellas, las 11 y ninguna más. `pnpm lint:css` encontró 2 fallos reales, los nombres de `@font-face`, que se apagan con su motivo.
+  - ESLint: sin las reglas, el control no detecta 28 de las 29 líneas nuevas. La que sí detecta es la importación de Sentry desde un átomo, que ya cubría la regla de toda la web. Con ellas, todas. `pnpm lint` encontró 3 fallos reales: el espacio literal de la vista y los dos códigos escritos con una constante.
+  - Contraste: la suite falla sin el módulo; luego, 11 de 11. Las 92 líneas de contraste son idénticas byte a byte a las de la herramienta de la bóveda, y pasan los 88 pares.
+  - Pruebas de T1: fijan un comportamiento que ya existe, así que pasan a la primera. Con el límite cambiado de `<=` a `<`, fallan las 2 de 64 caracteres y ninguna otra. Las de JSON roto fijan lo que hace la biblioteca, y no tienen rojo posible sin cambiarla.
+  - Vite: el aviso aparecía en `build:web`. Ya no aparece, y `vite build --configLoader native` compila.
+
+  **Comprobaciones observadas:**
+  - `install --frozen-lockfile`, `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore`.
+  - `pnpm test`, con 35 archivos y 553 pruebas. `pnpm test:coverage`, con 39 y 573: 99,39 % de sentencias, 95,11 % de ramas, 100 % de funciones y 99,67 % de líneas.
+  - `build:web` sin el aviso de Vite, y `build:api`.
+  - `@action-validator/cli` 0.6.0 sobre `ci.yml`, desde una carpeta fuera del repositorio.
+  - `pnpm test:e2e`, 18 de 18 con Docker Desktop en marcha, y después `docker compose down --volumes`.
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - `packages/tokens/README.md` dice aún que la prueba de contraste queda para M1. Ese archivo estaba fuera del encargo, y T3, que toca los tokens, lo corrige.
+  - En el lockfile, pnpm unificó `parse5` en la 8.1.1, y una dependencia opcional de `@rollup/plugin-babel` encuentra ahora los tipos de Babel. Nada de eso llega al código de la web.
+
+  **Tamaño:** unas 1.230 líneas escritas a mano, sin el lockfile. Supera la guía de 400 porque junta cinco puertas, cada una con su fixture de control, y los avisos de T1. De ellas, 357 son la herramienta portada de la bóveda, sobre todo los 22 pares, y 189 son pruebas.
+
 ## Siguiente paso
 
-T2, las puertas de la web, en la rama `feat/m1-web-gates`, apilada sobre el tramo 1 mientras el PR #22 siga abierto. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+La revisión nativa del tramo 2 y su PR contra `develop`. Después, T3 (tokens completos). T4 necesita antes D-COMP y D-ICON. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
