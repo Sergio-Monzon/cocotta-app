@@ -86,9 +86,9 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | ID | Qué | Cuándo | Bloquea |
 | --- | --- | --- | --- |
 | D-SENTRY | **Resuelta (14/11/2026):** el texto de los errores no sale nunca. Se envían el tipo y la pila, y los errores de nuestro código llevan además un código fijo sin datos, como `RECIPE_NOT_FOUND`. Se descartan «solo el tipo» y «texto filtrado», porque un filtro nunca es completo frente a un dato de salud en texto libre | — | — |
-| D-COMP | Qué 12-15 componentes, porque ninguna nota de la bóveda los nombra. Propuesta: botón, campo, casilla, interruptor, enlace, estado, hoja o diálogo, aviso, icono, etiqueta de alérgeno, botón serio y barra de pestañas | Antes de T4 | T4 y T6 |
+| D-COMP | **Resuelta (14/11/2026):** la base de 12:<br>– botón con su variante seria;<br>– campo de texto, casilla e interruptor;<br>– enlace;<br>– estado con icono propio;<br>– hoja o diálogo, y aviso;<br>– icono;<br>– etiqueta de alérgeno;<br>– barra de pestañas;<br>– opción de onboarding.<br>Se descartan añadir tres piezas de recetas (15), que adelantaban M3, y la ola 0-1 sola (9) | — | — |
 | D-ACC | Qué incluye ACC-1. ¿También claro y oscuro (E5) o solo contraste, tamaño y movimiento (la historia)? ¿Contraste en dos niveles o solo normal y 7:1, como los tokens? ¿Qué pasos de tamaño? | Antes de T7 | T7 |
-| D-ICON | Los iconos propios de G1, que TFM-15 deja en el repositorio privado, frente a la publicación del repositorio (P-41) | Antes de T4 | Los iconos propios |
+| D-ICON | **Resuelta (14/11/2026):** los 19 iconos propios de G1 entran ya en el repositorio de la app, mientras es privado, y Lucide cubre el resto. Si al publicar no pueden ser públicos, hay que sacarlos de todo el historial de Git (anotado en P-41). Se descartan «solo Lucide» y cargarlos en la compilación desde un paquete privado aparte | — | — |
 
 Decisiones por defecto, que el PO puede cambiar:
 

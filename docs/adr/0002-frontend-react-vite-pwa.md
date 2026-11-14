@@ -46,7 +46,7 @@ Decidido en T5.
 
 - **Fuentes autoalojadas** desde `@fontsource-variable/figtree` y `@fontsource-variable/fraunces`, con versión fijada. Ninguna petición a un CDN. La licencia OFL de cada una se copia a `licenses/` en la compilación.
 - **`Alacena Serif` apunta hoy al archivo de Fraunces tal como se publica.** Es el nombre que dan los tokens de G1, y Fraunces no declara nombre reservado. La instancia propia que pide G1 todavía no existe. Cuando exista, solo cambia una línea de `fonts.css`, y la web dejará de cargar los ejes que no usa: hoy son 121 KB, frente a los 20 KB de Figtree.
-- **Solo el subconjunto `latin`,** que cubre el español y el portugués. El resto de caracteres cae en la siguiente fuente del token.
+- **Los subconjuntos `latin` y `latin-ext`** (desde T3 de M1): el primero cubre el español y el portugués, y el segundo, caracteres como ş u ő. El navegador solo descarga `latin-ext` cuando una página lo necesita, y no entra en la precaché. El resto de caracteres cae en la siguiente fuente del token.
 - **Los iconos son las exportaciones de G3** (`G3/web`), sin retocar. Son marca reservada, fuera de la licencia MIT ([`TRADEMARKS.md`](../../TRADEMARKS.md)).
 
 ## Alternativas
