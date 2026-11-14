@@ -5,13 +5,10 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+import { buildDefines } from './src/app/build-defines';
 import messages from './src/shared/i18n/es-ES.json' with { type: 'json' };
-import { readSentryConfig } from './src/shared/observability/sentry-config';
 
 const require = createRequire(import.meta.url);
-
-/** The address of the API that `pnpm dev:web` uses, the one where Compose publishes it. */
-const LOCAL_API_URL = 'http://127.0.0.1:3000';
 
 const FONT_LICENSES = {
   'figtree-OFL.txt': '@fontsource-variable/figtree/LICENSE',
@@ -53,24 +50,14 @@ function copyFontLicenses(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_');
-  const apiBaseUrl = env.VITE_API_BASE_URL;
-  // A build without it would quietly ship a site that calls the machine of each visitor.
-  if (command === 'build' && apiBaseUrl === undefined) {
-    throw new Error('VITE_API_BASE_URL is required to build the web, as in http://127.0.0.1:3000.');
-  }
-  // Throws on a DSN without the rest, or on a value that cannot be right (ADR-0006).
-  const sentry = readSentryConfig(env);
+  // Throws when the web cannot be built as it is, before anything else runs (ADR-0006).
+  const define = buildDefines(command, loadEnv(mode, process.cwd(), 'VITE_'));
 
   const surface = readSurfaceColors();
   const name = messages['app.name'];
 
   return {
-    define: {
-      'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl ?? LOCAL_API_URL),
-      // Empty without a DSN, also for one made of spaces, so the build leaves Sentry out.
-      'import.meta.env.VITE_SENTRY_DSN': JSON.stringify(sentry?.dsn ?? ''),
-    },
+    define,
     resolve: {
       // Workspace packages resolve to their source, because Vite compiles it anyway (ADR-0005).
       conditions: ['@cocotta/source', ...defaultClientConditions],

@@ -1,6 +1,6 @@
-import { init, reactErrorHandler, type BrowserOptions } from '@sentry/react';
+import { captureException, init, reactErrorHandler, type BrowserOptions } from '@sentry/react';
 
-import type { ReportError } from './report-errors';
+import type { ErrorReporter } from './report-errors';
 import { scrubBreadcrumb, scrubEvent } from './scrub-event';
 import type { SentryConfig } from './sentry-config';
 
@@ -26,8 +26,8 @@ const COLLECT_NOTHING: NonNullable<BrowserOptions['dataCollection']> = {
   stackFrameVariables: false,
 };
 
-/** Starts the SDK, and returns what the root of React calls with each error. */
-export function startSentry(config: SentryConfig): ReportError {
+/** Starts the SDK, and returns where the page hands it its errors. */
+export function startSentry(config: SentryConfig): ErrorReporter {
   init({
     dsn: config.dsn,
     environment: config.environment,
@@ -44,6 +44,12 @@ export function startSentry(config: SentryConfig): ReportError {
     // A session for each visit goes out without any error, and outside `beforeSend`.
     integrations: (defaults) => defaults.filter(({ name }) => name !== 'BrowserSession'),
   });
-  // Adds the component stack of React as the cause of each error.
-  return reactErrorHandler();
+  return {
+    // Adds the component stack of React as the cause of each error.
+    reactError: reactErrorHandler(),
+    // Marked as handled, which it was: the page showed its failure state.
+    handledError: (error) => {
+      captureException(error);
+    },
+  };
 }

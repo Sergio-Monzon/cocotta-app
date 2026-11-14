@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   NotFoundException,
   Post,
+  Query,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -13,14 +15,23 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../../../src/app.module.js';
 import { GetHealth } from '../../../src/health/application/use-cases/get-health.js';
+import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { startSentry } from '../../../src/shared/observability/start-sentry.js';
 import { startFakeSentry, type FakeSentry } from './fake-sentry.js';
 
+// Two of these errors put what the request carries in their text, the mistake that D-SENTRY guards
+// against (ADR-0006). The text is built at run time, so the source lines that the SDK sends around
+// each frame never hold it: only the text of the error could carry it to Sentry.
 @Controller('test')
 class FailingController {
   @Post('crash')
-  crash(): never {
-    throw new Error('The recipe could not be saved');
+  crash(@Body() body: { diet?: string }): never {
+    throw new Error(`No recipe fits a ${String(body.diet)} diet`);
+  }
+
+  @Get('coded')
+  coded(@Query('allergen') allergen: string): never {
+    throw new CodedError('RECIPE_NOT_SAVED', { cause: new Error(`Could not save ${allergen}`) });
   }
 
   @Get('unavailable')
@@ -96,7 +107,12 @@ describe('Sentry in the API, with a DSN', () => {
     return sentry.events();
   }
 
-  it('reports an unhandled error once, without the body, query string, cookies, headers or IP', async () => {
+  /** Each exception of the event: the errors linked as a cause first, the captured error last. */
+  function exceptionsOf(event: Record<string, unknown> | undefined): Record<string, unknown>[] {
+    return (event?.exception as { values: Record<string, unknown>[] }).values;
+  }
+
+  it('reports an unhandled error once, without its text, the body, query string, cookies, headers or IP', async () => {
     const response = await fetch(`${url}/test/crash?allergen=gluten`, {
       method: 'POST',
       headers: {
@@ -117,16 +133,12 @@ describe('Sentry in the API, with a DSN', () => {
       environment: 'test',
       release: 'cocotta-api@test',
       sdk: { settings: { infer_ip: 'never' } },
-      exception: {
-        values: [
-          {
-            type: 'Error',
-            value: 'The recipe could not be saved',
-            mechanism: { handled: false },
-          },
-        ],
-      },
+      exception: { values: [{ type: 'Error', mechanism: { handled: false } }] },
     });
+    // Its text took the diet from the body, so it never leaves (D-SENTRY). The source line around
+    // the frame still does: it is code, and it holds `body.diet`, not the diet.
+    expect(exceptionsOf(event)[0]).not.toHaveProperty('value');
+    expect(sentry.envelopes.join('\n')).not.toContain('a celiac diet');
     for (const key of ['request', 'user', 'server_name', 'contexts', 'tags', 'extra']) {
       expect(event).not.toHaveProperty(key);
     }
@@ -151,10 +163,21 @@ describe('Sentry in the API, with a DSN', () => {
     const events = await eventsAfter(fetch(`${url}/health`));
 
     expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      exception: { values: [{ value: expect.stringContaining('Serialization failed') as string }] },
-    });
+    expect(exceptionsOf(events[0]).at(-1)).toMatchObject({ type: 'Error' });
+    for (const exception of exceptionsOf(events[0])) expect(exception).not.toHaveProperty('value');
     expect(sentry.envelopes.join('\n')).not.toContain('celiac');
+  });
+
+  it('reports the code of a coded error, and not the text of the error that caused it', async () => {
+    const events = await eventsAfter(fetch(`${url}/test/coded?allergen=gluten`));
+
+    expect(events).toHaveLength(1);
+    expect(exceptionsOf(events[0])).toMatchObject([
+      { type: 'Error', mechanism: { source: 'cause' } },
+      { type: 'CodedError', value: 'RECIPE_NOT_SAVED', mechanism: { handled: false } },
+    ]);
+    expect(exceptionsOf(events[0])[0]).not.toHaveProperty('value');
+    expect(sentry.envelopes.join('\n')).not.toContain('gluten');
   });
 
   it('does not report a body that is not JSON, which Fastify answers with a 400', async () => {

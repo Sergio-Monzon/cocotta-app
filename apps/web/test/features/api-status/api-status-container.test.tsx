@@ -7,14 +7,30 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiStatusContainer } from '../../../src/features/api-status/api-status-container';
 import { createApiClient } from '../../../src/shared/api/client';
+import { CodedError } from '../../../src/shared/errors/coded-error';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
+import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
+
+/** Stands in for Sentry: what the container reports, and nothing else. */
+const reportError = vi.fn<ReportHandledError>();
 
 function renderContainer(baseUrl: string, timeoutMs?: number) {
   render(
     <AppIntlProvider>
-      <ApiStatusContainer client={createApiClient(baseUrl)} timeoutMs={timeoutMs} />
+      <ApiStatusContainer
+        client={createApiClient(baseUrl)}
+        timeoutMs={timeoutMs}
+        reportError={reportError}
+      />
     </AppIntlProvider>,
   );
+}
+
+/** An answer outside the contract is a bug, so it is reported with a code and no text. */
+function expectReportedOutsideTheContract() {
+  expect(reportError).toHaveBeenCalledOnce();
+  expect(reportError).toHaveBeenCalledWith(expect.any(CodedError));
+  expect(reportError.mock.calls[0]?.[0].code).toBe('API_CONTRACT_MISMATCH');
 }
 
 // A real server on a real socket: what is under test is what happens with a real response, or with
@@ -48,6 +64,7 @@ describe('ApiStatusContainer', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    reportError.mockClear();
     await stopServer();
   });
 
@@ -75,27 +92,46 @@ describe('ApiStatusContainer', () => {
     expect((await screen.findByText(/la API responde:/)).textContent).toContain(
       'Hecho: la API responde: ok.',
     );
+    expect(reportError).not.toHaveBeenCalled();
   });
 
-  it('shows the failure when nothing listens at that address', async () => {
+  // Without a network, with the API down or too slow, the failure state says it all: that is the
+  // state of the API, not a bug, so nothing reaches Sentry.
+  it('shows the failure, and reports nothing, when nothing listens at that address', async () => {
     renderContainer(await unreachableUrl());
 
     expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(reportError).not.toHaveBeenCalled();
   });
 
-  it('shows the failure when the API answers with an error', async () => {
+  it('shows the failure, and reports nothing, when the API answers with an error', async () => {
     renderContainer(await startServer(answerJson({ message: 'Internal' }, 500)));
 
     expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(reportError).not.toHaveBeenCalled();
   });
 
-  it('shows the failure when the answer is outside the contract', async () => {
+  it('shows the failure, and reports nothing, when the API never answers', async () => {
+    const url = await startServer(() => {
+      // Keeps the connection open and answers nothing.
+    });
+
+    renderContainer(url, 50);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  // A success outside the contract means that the API, or the address the web was built with, is
+  // wrong: a bug that someone has to fix, so it is reported.
+  it('shows the failure, and reports it, when the answer is outside the contract', async () => {
     renderContainer(await startServer(answerJson({ status: 'down' })));
 
     expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expectReportedOutsideTheContract();
   });
 
-  it('shows the failure when the answer is not even JSON, as with a page from a wrong address', async () => {
+  it('shows the failure, and reports it, when the answer is not even JSON, as with a page from a wrong address', async () => {
     const url = await startServer((response) => {
       response.writeHead(200, { 'content-type': 'text/html' });
       response.end('<!doctype html><title>Not the API</title>');
@@ -104,16 +140,16 @@ describe('ApiStatusContainer', () => {
     renderContainer(url);
 
     expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expectReportedOutsideTheContract();
   });
 
-  it('gives up and shows the failure when the API never answers', async () => {
-    const url = await startServer(() => {
-      // Keeps the connection open and answers nothing.
-    });
+  it('keeps the error that broke the contract as the cause, out of the code', async () => {
+    renderContainer(await startServer(answerJson({ status: 'down' })));
+    await screen.findByRole('alert');
 
-    renderContainer(url, 50);
-
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    const [reported] = reportError.mock.calls[0] ?? [];
+    expect(reported?.cause).toBeInstanceOf(Error);
+    expect(reported?.message).toBe('API_CONTRACT_MISMATCH');
   });
 
   it('asks past the HTTP cache of the browser, so that the answer is always live', async () => {
@@ -145,7 +181,7 @@ describe('ApiStatusContainer', () => {
 
     const { unmount } = render(
       <AppIntlProvider>
-        <ApiStatusContainer client={createApiClient('http://api.test')} />
+        <ApiStatusContainer client={createApiClient('http://api.test')} reportError={reportError} />
       </AppIntlProvider>,
     );
     unmount();
@@ -153,5 +189,6 @@ describe('ApiStatusContainer', () => {
     await vi.waitFor(() => {
       expect(aborted).toBe(true);
     });
+    expect(reportError).not.toHaveBeenCalled();
   });
 });

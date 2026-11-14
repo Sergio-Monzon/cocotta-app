@@ -1,6 +1,6 @@
 # ADR-0006 · Observabilidad: errores en Sentry sin datos de salud
 
-**Estado:** aceptada · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** regla 21, D-SS (P-38)
+**Estado:** aceptada, enmendada el 2026-11-14 · **Fecha:** 2026-11-08 · **Decide:** Product Owner · **Registro:** regla 21, D-SS (P-38), D-SENTRY (M1)
 
 ## Contexto
 
@@ -47,7 +47,7 @@ Se cumple la intención de la regla con su equivalente en la 11: **cada categor�
 
 | Se envía | Para qué |
 | --- | --- |
-| El error: tipo, mensaje, módulo y cómo se capturó, también los errores que lo causaron | Saber qué falló |
+| El error: tipo, módulo y cómo se capturó, también los errores que lo causaron. Su texto no; en su lugar, el código de un `CodedError` (ver la enmienda) | Saber qué falló |
 | La pila: archivo, función, línea y columna de cada paso y, en la API, las líneas de código de alrededor. En la web, las direcciones de los scripts, sin parámetros | Saber dónde. El código es público |
 | Las migas de peticiones salientes (método, estado y dirección) y, en la web, de los cambios de página (de dónde a dónde), siempre **sin parámetros ni fragmento** | Saber qué pasó antes. En una URL firmada, la firma va en los parámetros |
 | `environment` y `release` | Saber en qué entorno y en qué versión |
@@ -56,7 +56,44 @@ Se cumple la intención de la regla con su equivalente en la 11: **cada categor�
 
 No sale: la petición entera (URL, cuerpo, parámetros, cookies y cabeceras), el usuario y su IP, las etiquetas, los datos extra, los contextos (también el sistema, el nombre de la máquina y la zona horaria), la transacción, la lista de módulos, los valores de las variables y cualquier miga que no sea una petición o un cambio de página, como las líneas de registro o los clics, que pueden llevar cualquier texto. En la web, tampoco la dirección de la página, el navegador ni la página de origen.
 
-**El mensaje del error sí sale.** Por eso un mensaje de error nunca lleva datos de una persona; es una regla de `.claude/rules/api.md` y de `.claude/rules/web.md`. Se comprobó el caso que ya existe: cuando una respuesta no cumple su contrato, el serializador de NestJS lanza `Serialization failed:` con los mensajes de Zod, que no incluyen el valor recibido.
+Hasta el 14/11/2026 el texto del error sí salía, protegido solo por una regla escrita. La enmienda que sigue lo quita.
+
+## Enmienda del 14/11/2026: el texto de los errores no sale (D-SENTRY)
+
+**Decide:** el PO, el 14/11/2026, en la decisión D-SENTRY de `odd/tasks/m1-marca-accesibilidad.md`. Se aplica en la API y en la web desde T1 de M1.
+
+**Por qué:** un filtro nunca es completo frente a un dato de salud en texto libre. El texto de un error (`exception.values[].value`) lleva lo que el código pusiera en él, también lo que envió o escribió una persona, y ninguna lista de palabras lo detecta todo. Se descartaron:
+
+- **Solo el tipo:** no distingue dos fallos distintos con el mismo tipo, como dos `Error`.
+- **El texto filtrado:** es el filtro incompleto que motiva la decisión.
+
+**Qué se envía en su lugar:**
+
+- **El tipo y la pila, como hasta ahora.** El texto de cada excepción se quita, también el de los errores enlazados como causa y el de la copia que React enlaza en la web con la pila de componentes.
+- **El código de un `CodedError`.** Los errores de nuestro código son `CodedError`, de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `RECIPE_NOT_FOUND`. El código es todo su mensaje. El constructor rechaza lo que no tiene esa forma o pasa de 64 caracteres, sin repetirlo, porque lo rechazado puede ser un dato.
+- **El código va en `value`,** el campo del texto. Sentry ya lo muestra como título del problema, junto al tipo, y lo usa para agrupar, así que la lista de lo permitido no gana ninguna clave.
+
+**Cuándo sale el código.** `beforeSend` recibe, junto al evento, el error que se lanzó (`hint.originalException`). El código sale solo si se cumplen las cuatro condiciones:
+
+- ese error es un `CodedError` cuyo código sigue teniendo forma de código;
+- la excepción es la última del evento, la que el SDK construye a partir de ese error, porque pone antes las causas;
+- la excepción no está enlazada a otra como causa;
+- su texto es exactamente ese código.
+
+**Lo que no sale.** El texto de una causa enlazada no sale, aunque repita el código, porque nada demuestra de dónde viene. Un texto con forma de código que no viene de un `CodedError` tampoco sale, como `new Error('RECIPE_NOT_FOUND')`.
+
+**Lo que el constructor no puede impedir.** Un dato en mayúsculas, como un número pegado al código, tiene forma de código. Por eso la regla de `.claude/rules/api.md` y de `.claude/rules/web.md` cambia:
+
+- antes decía que un mensaje de error nunca lleva datos de una persona;
+- ahora dice que nuestros errores son `CodedError` y que el código se escribe literal, nunca compuesto con datos.
+
+**Los errores de configuración al arrancar,** como los de `parsePort` o de `readSentryConfig`, siguen con un mensaje que nombra la variable. Paran la API, o la compilación de la web, antes de atender a nadie, y su texto tampoco sale.
+
+**Las dos apps tienen el mismo archivo.** `coded-error.ts` es igual en la API y en la web, y una prueba de la web compara los dos. Un paquete compartido sería más pieza que el archivo, que tiene unas 50 líneas.
+
+**Lo que sigue saliendo de la pila.** En la API salen las líneas de código alrededor de cada paso de la pila. Un texto escrito tal cual en el código puede aparecer ahí. El valor de una variable no aparece, porque esas líneas son código y el código es público.
+
+**La regla 21 de la bóveda** pedía, desde el 8/11/2026, que un mensaje de error nunca llevara datos de una persona. Con esta enmienda el mensaje ya no sale. Actualizar el texto de la regla en la bóveda le corresponde al PO.
 
 ## La API
 
@@ -76,10 +113,12 @@ Medido con el mismo `pnpm deploy --prod` que usa la imagen: las dependencias de 
 ## La web
 
 - **Sentry va en un trozo propio, que solo existe con DSN.** `main.tsx` lo carga con `import()` si `VITE_SENTRY_DSN` no está vacía. `vite.config.ts` escribe esa variable en el código al compilar, y sin DSN escribe `''`: la compilación sabe entonces que la condición es falsa y deja fuera el `import()` y el trozo. Sin DSN, ningún archivo de la compilación menciona Sentry.
-- **La compilación comprueba los valores:** `vite.config.ts` llama a la misma función que lee la configuración, así que un DSN sin el resto hace fallar `pnpm build:web`, no la página de alguien.
+- **La compilación comprueba los valores:** `vite.config.ts` llama a `buildDefines` (`src/app/build-defines.ts`), que usa la misma función que lee la configuración, así que un DSN sin el resto hace fallar `pnpm build:web`, no la página de alguien. Desde T1 de M1, `buildDefines` tiene sus pruebas, también la de que sin DSN escribe `''`.
 - **ESLint lo protege:** ningún archivo de `apps/web/src` puede importar `@sentry/*` ni `sentry.ts` de forma estática, salvo los tipos, que no dejan nada en el JavaScript. La regla no ve `import()`, y aquí esa es la idea: es la única puerta. Tiene su control negativo en `tools/lint-fixtures/web-observability.ts`.
-- **Los errores de React** llegan por las tres funciones de `createRoot` (`onUncaughtError`, `onCaughtError` y `onRecoverableError`), que pasan el error a Sentry con la pila de componentes como causa. Con esas funciones React deja de escribir el error en la consola, así que lo escribe la nuestra. Los errores que nadie captura en la página llegan por los manejadores globales de Sentry.
-- **Mientras el trozo se descarga,** los errores de React esperan en una cola, en orden y como mucho 20. Si el trozo no llega, por ejemplo sin red, la página sigue funcionando y esos errores solo quedan en la consola. Un error fuera de React antes de que Sentry termine de cargar se pierde.
+- **Los errores de React** llegan por las tres funciones de `createRoot` (`onUncaughtError`, `onCaughtError` y `onRecoverableError`), que pasan el error a Sentry con la pila de componentes como causa. Con esas funciones React deja de escribir el error en la consola, así que lo escribe la nuestra. Los errores que nadie captura en la página llegan por los manejadores globales de Sentry. Las tres funciones salen de `rootOptions` (`src/app/root-options.ts`), probada con una raíz de React real.
+- **Los errores que la página maneja** y que son un fallo de código se informan como manejados (`handledError`). Hoy es uno: `api-status` informa de una respuesta correcta de la API que no cumple su contrato, también si no es JSON, como la de una dirección equivocada. Lo hace con el código `API_CONTRACT_MISMATCH` y con lo que rompió el contrato como causa. No informa de la falta de red, de un estado de error ni de una respuesta que no llega, porque eso es el estado de la API y la página ya lo muestra.
+- **Mientras el trozo se descarga,** los errores esperan en una cola, en orden y como mucho 20. Si el trozo no llega, por ejemplo sin red, la página sigue funcionando y esos errores solo quedan en la consola. Un error fuera de React antes de que Sentry termine de cargar se pierde.
+- **Si Sentry falla** al arrancar o al recibir un error, la web deja de informar hasta recargar, escribe el fallo en la consola y sigue funcionando. No queda ninguna promesa rechazada sin capturar (corregido en T1 de M1).
 - **El DSN es público por diseño:** acaba en el JavaScript, y solo permite enviar eventos. Un DSN con clave secreta se rechaza.
 - **Sin sesiones, sin recuentos de eventos descartados y sin cabeceras de Sentry hacia la API,** que CORS rechazaría.
 - **El _service worker_** guarda el trozo de Sentry en una compilación con DSN, así que se descarga una vez al instalarse. Sin DSN no cambia nada.
@@ -94,6 +133,8 @@ Medido con `pnpm build:web`, en kB como los da Vite.
 | Antes de T9 | 341,06 (104,26 con gzip) | — | 12 |
 | Sin DSN | 341,13 (104,30 con gzip) | No existe | 12 |
 | Con DSN | 344,17 (105,57 con gzip) | 93,53 (32,23 con gzip), aparte | 13 |
+| Sin DSN, tras T1 de M1 | 341,79 (104,58 con gzip) | No existe | 12 |
+| Con DSN, tras T1 de M1 | 345,26 (105,97 con gzip) | 93,71 (32,29 con gzip), aparte | 13 |
 
 Sin DSN, la página crece 0,07 kB: las opciones de `createRoot`. Con DSN, el JavaScript inicial crece 3 kB, el lector de la configuración y la cola, y el SDK llega después, sin retrasar la primera pintura.
 
@@ -109,6 +150,10 @@ Sin DSN, la página crece 0,07 kB: las opciones de `createRoot`. Con DSN, el Jav
 | En la web, sin DSN no se carga nada | Prueba de la cola: sin DSN no llama a la carga del trozo. Y la compilación sin DSN no contiene Sentry |
 | En la web, el evento no lleva la página, las cookies ni lo que se registró | Prueba con el SDK y su transporte reales en jsdom, contra el mismo Sentry falso: una página con parámetros, una cookie, una línea de registro, un cambio de página y una petición |
 | En la web, Sentry solo entra por `import()` | ESLint, con control negativo en `tools/lint-fixtures/web-observability.ts` |
+| El texto de un error no sale, y el código de un `CodedError` sí | Pruebas de `scrubEvent` en las dos apps: un texto con datos, una causa, una copia enlazada y un texto con forma de código que no viene de un `CodedError`. En la API, una petición real cuyo error lleva en su texto la dieta del cuerpo, y otra con un `CodedError` y una causa con un alérgeno. En la web, el SDK real con un error de React, uno con código y uno manejado |
+| Las dos copias de `coded-error.ts` son iguales | Una prueba de la web compara los dos archivos |
+| La web sigue funcionando si Sentry falla | Pruebas de `startErrorReporting`: falla al arrancar, al enviar un error que esperaba y al enviar uno después. Ninguna promesa queda rechazada |
+| `api-status` solo informa de lo que rompe el contrato | Pruebas del contenedor contra un servidor real: sin nada escuchando, con un 500, sin respuesta, fuera del contrato y con HTML |
 
 Ninguna prueba ni comprobación local llega a sentry.io.
 
@@ -126,9 +171,10 @@ Ninguna prueba ni comprobación local llega a sentry.io.
 ## Consecuencias
 
 - Un evento dice qué falló y dónde, pero no qué petición lo provocó ni en qué máquina. Si hace falta más, se añade a la lista, en este ADR, con su motivo.
-- Ningún mensaje de error lleva datos de una persona.
+- Ningún texto de error sale hacia Sentry. Un evento dice qué tipo de error fue y dónde ocurrió y, si el error es nuestro, su código.
+- El texto de un error sigue en los registros de la API, porque el filtro de NestJS escribe el texto y la pila de un error que no es una `HttpException`. Esos registros no salen hacia Sentry. Un `CodedError` tampoco lleva datos ahí.
 - Si una ruta llega a llevar datos de una persona, el filtro de las migas también tendrá que quitar la ruta.
-- La configuración, la lista de lo permitido y el Sentry falso de las pruebas están repetidos en la API y en la web, adaptados a cada una. Un paquete compartido los juntaría; queda fuera de T9.
+- La configuración, la lista de lo permitido y el Sentry falso de las pruebas están repetidos en la API y en la web, adaptados a cada una. Un paquete compartido los juntaría; queda fuera de T9 y de T1 de M1. `coded-error.ts` también está repetido, pero idéntico y comprobado por una prueba.
 - **T10** define las variables en Cloud Run y en la compilación de Pages, con el commit como versión. Subir los _source maps_ de la web, para leer su pila sin minificar, necesita un _token_ de Sentry; si se hace con identificadores de depuración, `debug_meta` tendrá que entrar en la lista, con su motivo.
 
 ## Para activarlo (P-38)
@@ -151,7 +197,7 @@ Solo se pueden comprobar con una cuenta real.
 
 ## Fuentes
 
-- Sentry JavaScript: [guía de migración de la 10 a la 11](https://github.com/getsentry/sentry-javascript/blob/develop/MIGRATION.md) (`sendDefaultPii` sustituida por `dataCollection`), y el código de `@sentry/nestjs` 11.11.0 (`setup.js`, `helpers.js`) y de `@sentry/core` 11.11.0 (`resolveDataCollectionOptions.js`), leídos en `node_modules`.
+- Sentry JavaScript: [guía de migración de la 10 a la 11](https://github.com/getsentry/sentry-javascript/blob/develop/MIGRATION.md) (`sendDefaultPii` sustituida por `dataCollection`), y el código de `@sentry/nestjs` 11.11.0 (`setup.js`, `helpers.js`) y de `@sentry/core` 11.11.0 (`resolveDataCollectionOptions.js`), leídos en `node_modules`. Para la enmienda: `utils/aggregate-errors.js` y `utils/eventbuilder.js` de `@sentry/core` 11.11.0, que ponen el error capturado el último y toman su texto de `message`, y `error.js` de `@sentry/react` 11.11.0, que enlaza como causa una copia del error con la pila de componentes.
 - Sentry: [NestJS](https://docs.sentry.io/platforms/javascript/guides/nestjs/), [región de datos](https://docs.sentry.io/organization/data-storage-location/), [datos sensibles](https://docs.sentry.io/security-legal-pii/scrubbing/).
 - React: [`createRoot`](https://react.dev/reference/react-dom/client/createRoot), con `onUncaughtError`, `onCaughtError` y `onRecoverableError`. Sentry: [React](https://docs.sentry.io/platforms/javascript/guides/react/).
 - [RGPD, art. 9](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679): categorías especiales de datos.

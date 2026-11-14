@@ -1,6 +1,7 @@
-import type { Breadcrumb, ErrorEvent } from '@sentry/react';
+import type { Breadcrumb, ErrorEvent, EventHint, Exception } from '@sentry/react';
 import { describe, expect, it } from 'vitest';
 
+import { CodedError } from '../../../src/shared/errors/coded-error';
 import { scrubBreadcrumb, scrubEvent } from '../../../src/shared/observability/scrub-event';
 
 // Everything here that is not part of a crash report stands for data about a person (rule 21).
@@ -31,7 +32,8 @@ function eventWithEverything(): ErrorEvent {
       values: [
         {
           type: 'TypeError',
-          value: 'Cannot read properties of undefined',
+          // The text of an error holds whatever the code put in it, also what a person wrote.
+          value: 'Cannot read properties of undefined (reading "marta")',
           mechanism: {
             type: 'auto.function.react.error_handler',
             handled: false,
@@ -76,13 +78,50 @@ function eventWithEverything(): ErrorEvent {
   };
 }
 
+/** What the SDK hands to `beforeSend` along with that event: the error that was thrown. */
+const HINT: EventHint = {
+  originalException: new TypeError('Cannot read properties of undefined (reading "marta")'),
+};
+
 function sent(value: ErrorEvent | Breadcrumb | null): Record<string, unknown> {
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 }
 
+/**
+ * An event as the SDK builds it: the errors linked to the captured one as its cause first, each one
+ * pointing at its parent, and the captured error last (`applyAggregateErrorsToEvent` in the SDK).
+ */
+function eventFrom(...exceptions: Exception[]): ErrorEvent {
+  return { type: undefined, event_id: 'a1', exception: { values: exceptions } };
+}
+
+/** The text of each exception, as it would leave the page. */
+function valuesSent(event: ErrorEvent, hint: EventHint): unknown[] {
+  const { exception } = sent(scrubEvent(event, hint)) as { exception: { values: Exception[] } };
+  return exception.values.map(({ value }) => value);
+}
+
+/** The exception that the SDK builds from the error it captured. */
+function captured(type: string, value: string): Exception {
+  return {
+    type,
+    value,
+    mechanism: { type: 'auto.function.react.error_handler', handled: false, exception_id: 0 },
+  };
+}
+
+/** An error linked to the captured one as its cause. */
+function linked(type: string, value: string): Exception {
+  return {
+    type,
+    value,
+    mechanism: { type: 'chained', handled: true, source: 'cause', exception_id: 1, parent_id: 0 },
+  };
+}
+
 describe('scrubEvent', () => {
   it('keeps only the keys of a crash report', () => {
-    expect(Object.keys(sent(scrubEvent(eventWithEverything()))).sort()).toEqual([
+    expect(Object.keys(sent(scrubEvent(eventWithEverything(), HINT))).sort()).toEqual([
       'breadcrumbs',
       'environment',
       'event_id',
@@ -96,17 +135,16 @@ describe('scrubEvent', () => {
   });
 
   it('sends nothing about the person, the page or the browser', () => {
-    const text = JSON.stringify(scrubEvent(eventWithEverything()));
+    const text = JSON.stringify(scrubEvent(eventWithEverything(), HINT));
 
     for (const value of PERSONAL) expect(text).not.toContain(value);
   });
 
   it('keeps the error and where it happened, with the script addresses cut before the query', () => {
-    expect(sent(scrubEvent(eventWithEverything())).exception).toEqual({
+    expect(sent(scrubEvent(eventWithEverything(), HINT)).exception).toEqual({
       values: [
         {
           type: 'TypeError',
-          value: 'Cannot read properties of undefined',
           mechanism: { type: 'auto.function.react.error_handler', handled: false },
           stacktrace: {
             frames: [
@@ -126,7 +164,7 @@ describe('scrubEvent', () => {
   });
 
   it('tells Sentry never to work out the IP address of the visitor', () => {
-    expect(sent(scrubEvent(eventWithEverything())).sdk).toEqual({
+    expect(sent(scrubEvent(eventWithEverything(), HINT)).sdk).toEqual({
       name: 'sentry.javascript.react',
       version: '11.11.0',
       settings: { infer_ip: 'never' },
@@ -134,7 +172,7 @@ describe('scrubEvent', () => {
   });
 
   it('keeps requests and page changes without their query string, and drops the rest', () => {
-    expect(sent(scrubEvent(eventWithEverything())).breadcrumbs).toEqual([
+    expect(sent(scrubEvent(eventWithEverything(), HINT)).breadcrumbs).toEqual([
       {
         type: 'http',
         category: 'fetch',
@@ -147,10 +185,57 @@ describe('scrubEvent', () => {
   });
 
   it('copes with an event that has no exception, no breadcrumbs and no SDK', () => {
-    expect(sent(scrubEvent({ type: undefined, event_id: 'a1' }))).toEqual({
+    expect(sent(scrubEvent({ type: undefined, event_id: 'a1' }, {}))).toEqual({
       event_id: 'a1',
       sdk: { settings: { infer_ip: 'never' } },
     });
+  });
+});
+
+// D-SENTRY (ADR-0006): no filter is complete against a health datum written in free text, so the
+// text of an error never leaves. A `CodedError` sends its fixed code instead.
+describe('scrubEvent and the text of an error', () => {
+  it('drops the text of the captured error and of the error that caused it', () => {
+    const error = new Error('No recipe fits marta, who is celiac', { cause: new Error('gluten') });
+    const event = eventFrom(linked('Error', 'gluten'), captured('Error', error.message));
+
+    expect(valuesSent(event, { originalException: error })).toEqual([undefined, undefined]);
+  });
+
+  it('sends the code of a coded error in place of its text', () => {
+    const event = eventFrom(captured('CodedError', 'API_CONTRACT_MISMATCH'));
+
+    expect(
+      valuesSent(event, { originalException: new CodedError('API_CONTRACT_MISMATCH') }),
+    ).toEqual(['API_CONTRACT_MISMATCH']);
+  });
+
+  it('drops a text that looks like a code when the error is not a coded one', () => {
+    const event = eventFrom(captured('Error', 'API_CONTRACT_MISMATCH'));
+
+    expect(valuesSent(event, { originalException: new Error('API_CONTRACT_MISMATCH') })).toEqual([
+      undefined,
+    ]);
+  });
+
+  it('sends the code, and not the copy that React links to it with the component stack', () => {
+    // `reactErrorHandler` links a copy of the error, with the same text, as its cause.
+    const copy = linked('React ErrorBoundary CodedError', 'API_CONTRACT_MISMATCH');
+    const hint = { originalException: new CodedError('API_CONTRACT_MISMATCH') };
+
+    expect(
+      valuesSent(eventFrom(copy, captured('CodedError', 'API_CONTRACT_MISMATCH')), hint),
+    ).toEqual([undefined, 'API_CONTRACT_MISMATCH']);
+    // Last, but linked to a parent: not the captured error either.
+    expect(valuesSent(eventFrom(copy), hint)).toEqual([undefined]);
+  });
+
+  it('drops the text of the captured exception when it is not the code of the coded error', () => {
+    const event = eventFrom(captured('CodedError', 'No recipe fits marta'));
+
+    expect(
+      valuesSent(event, { originalException: new CodedError('API_CONTRACT_MISMATCH') }),
+    ).toEqual([undefined]);
   });
 });
 

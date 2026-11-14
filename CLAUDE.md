@@ -74,7 +74,8 @@ No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 - Excluir archivos de la cobertura sin escribir el motivo en la configuración.
 - Escribir pruebas de relleno para llegar a un umbral.
 - Subir secretos, datos personales reales o rutas de una máquina concreta. El repositorio se hará público.
-- Poner datos de una persona en un mensaje de error, que sale hacia Sentry, o ampliar lo que se envía sin pasar por [ADR-0006](docs/adr/0006-observabilidad.md).
+- Lanzar desde nuestro código un error que no sea un `CodedError`, salvo los de configuración al arrancar, o componer su código con datos. El texto de los errores no sale hacia Sentry, y el código sí (D-SENTRY).
+- Ampliar lo que se envía a Sentry sin pasar por [ADR-0006](docs/adr/0006-observabilidad.md).
 - Añadir atribución de IA a los commits, incluido `Co-Authored-By`.
 - Fusionar con la CI en rojo.
 - Hacer _squash_ al fusionar.
