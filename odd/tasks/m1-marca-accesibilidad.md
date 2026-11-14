@@ -117,7 +117,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Previsión:** unas 4.000-6.000 líneas escritas a mano, sin lockfile ni código generado, casi la mitad de ellas pruebas e historias. Supera con creces las 400 por PR.
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0. El PR de la versión va de `develop` a `main`, con el tag `v0.2.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
-  - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y el commit de la enmienda de ADR-0006, que incluye este progreso.
+  - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR abierto contra `develop`.
 
 ## Progreso
 
@@ -171,6 +171,11 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 1.400 líneas escritas a mano, más de la mitad pruebas. Supera la guía de 400 porque junta D-SENTRY en dos apps y tres avisos de M0, cada uno con sus pruebas.
 
+- 2026-11-14 · **La regla 21 de la bóveda,** reescrita con D-SENTRY: el texto de un error no sale nunca; solo su tipo, su pila y, en los errores propios, un código fijo sin datos. Commit `0fb546f` en la bóveda.
+- 2026-11-14 · **Revisión nativa del tramo 1:** riesgo medio, por `.claude/rules/api.md`, con 1.541 líneas, así que había que revisarlo por tamaño. Consentida por el PO, aprobada sin correcciones con la lente de fiabilidad (`review-3d3d7c4f4f152b9a`, autoridad consumida). Cubre desde `fa98d53` hasta `2e20712`. Dos avisos:
+  - **Refutado:** que una respuesta de error con JSON roto se informe como error de contrato. `openapi-fetch` 0.17.0 solo convierte en JSON el cuerpo de una respuesta correcta sin protegerlo. El de una de error lo intenta dentro de un `try/catch` (`dist/index.mjs`, líneas 196-200), así que ahí nunca lanza `SyntaxError`, y el resultado es `API_ERROR_STATUS`, que no se informa. **Para T2:** una prueba que fije ese comportamiento, por si la biblioteca cambia.
+  - **Para T2:** ninguna prueba acepta un código de exactamente 64 caracteres, el límite de `CodedError`; solo hay una que rechaza el de 65.
+
 ## Siguiente paso
 
-Revisión nativa del tramo 1 y su PR contra `develop`. Las e2e de T1 las ejecuta la CI del PR, que instala su propio Chromium; T1 se marca cuando pasen. En local, Playwright 1.65 necesita descargar su Chromium nuevo con `pnpm test:e2e:install`, con el permiso del PO. Después, T2.
+PR del tramo 1 contra `develop`. Las e2e de T1 las ejecuta la CI del PR, que instala su propio Chromium; T1 se marca cuando pasen. En local, Playwright 1.65 necesita descargar su Chromium nuevo con `pnpm test:e2e:install`, con el permiso del PO. Después, T2.
