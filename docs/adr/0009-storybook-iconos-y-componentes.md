@@ -60,6 +60,7 @@
 | `Icon` | Un icono de Lucide o propio, a 1,75 de trazo y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 (trazo 1,75) |
 | `Button` | Principal, secundario, el secundario neutro y el serio. Tamaños de 44, 52 y 60 px, el anillo de foco de cada tema y un estado inactivo que sigue recibiendo el foco | G1 § 3.5 y § 4, G2 § 0.2 y su tablero |
 | `Status` | Información, hecho, aviso y error: fondo pálido, borde, un icono con forma propia y el prefijo escrito, que pone el componente | G1 § 3.4, G2 § 0.4 y § 0.5 |
+| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado, con 44 px de área táctil y el anillo de foco de cada tema | G1, anexo A (`brand.primary-text`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
 
 - **El tamaño del icono es el del texto que lo rodea** (`1em`), así que siempre sale de un token de tipografía. G1 no tiene tamaños de icono. Se propone al PO un token por tamaño.
 - **El botón inactivo lleva `aria-disabled`, no `disabled`,** para que reciba el foco. Al pulsarlo no hace su acción: llama a `onInactiveClick`, para que la página muestre el error encima y lo enlace con `aria-describedby` (G2 § 0.2, E03-3). El borde discontinuo lo distingue sin color.
@@ -100,6 +101,7 @@
   - `moderacion.bloquear.confirmar`, `moderacion.reporte.recibido` y `moderacion.aviso.estado`;
   - `onboarding.continuar` y `onboarding.error`;
   - `publicar.hecho`.
+- **En T5 entran dos más, con `Link`:** `onboarding.saltar` y `celebrar.comentar.enlace`.
 - **El catálogo de G2 no tiene claves para los prefijos.** Su cabecera dice que los pone el componente de estado. Por eso se quedan las provisionales de M0, `estado.prefijo.*` y `estado.con_prefijo`, y se añade `estado.prefijo.aviso`, «Aviso:», con el texto de G1 § 3.4. Ninguna clave provisional de M0 se sustituye: G2 no tiene equivalente para las de la API ni para los prefijos.
 
 ## Los códigos de `CodedError`
@@ -151,6 +153,9 @@ Con versión exacta, y todas con más de un día publicadas, el mínimo de pnpm 
 - **Prefijos en el catálogo:** ¿se añaden a G2 las claves de los cuatro prefijos, o se quedan las de la web?
 - **Colores al pasar el puntero y al pulsar:** solo existen para el botón principal. ¿El secundario, el neutro y el serio se quedan sin ellos?
 - **El secundario fuera de las superficies serias:** el texto de G2 solo define el neutro de esas superficies. Aquí se sigue el tablero: contorno y texto de marca. ¿Es así?
+- **Separación del subrayado del enlace** (T5): el tablero de G2 dibuja 3 px, y no hay token. Hoy usa el token de espacio más cercano, `space.stack-2xs`, de 4 px. ¿Se crea `link.underline-offset`?
+- **El enlace al pasar el puntero, al pulsarlo y ya visitado** (T5): ni G1 ni G2 lo definen, y hoy no cambia. ¿Debe cambiar?
+- **El enlace que sale de la app** (T5): G2 pide para «Cómo cancelar con Apple» el icono de enlace externo y el nombre accesible «Cómo cancelar con Apple (se abre fuera de la app)», pero el catálogo no tiene el texto «(se abre fuera de la app)». ¿Se añade una clave? Hasta entonces, `Link` no abre nada fuera de la app.
 
 ## Fuentes
 

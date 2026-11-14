@@ -52,6 +52,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - **Iconos:** siempre con `Icon`. Un icono de Lucide nuevo es una línea en `lucide-icons.ts`; importar Lucide entero mete todos sus iconos en el JavaScript. Los 19 propios de G1 son marca reservada, y su archivo de `own/` no se toca: la prueba compara cada dibujo con él. Un icono junto a su texto es decorativo; uno que va solo lleva `labelId`.
 - **Estado:** `Status` pone el prefijo y el icono, así que el mensaje no los lleva. Una página lo deja montado y cambia su mensaje, porque sus dos regiones vivas tienen que estar en la página antes que el mensaje (G2 § 0.5). Por eso, en las pruebas, se espera al texto, no al rol `alert`.
 - **Botón:** el inactivo lleva `inactive`, que usa `aria-disabled` y deja el foco, y la página muestra el error con `onInactiveClick`. Nunca `disabled`.
+- **Enlace:** `Link` solo lleva a otro sitio (`<a href>`). Lo que hace algo, como «Deshacer», es un botón, aunque G2 lo dibuje como un enlace. Un control que no es `<button>` necesita `box-sizing: border-box` para que sus 44 px incluyan el relleno.
 
 ## Red y caché
 

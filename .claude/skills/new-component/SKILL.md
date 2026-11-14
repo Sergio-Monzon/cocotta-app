@@ -4,7 +4,7 @@ description: 'Trigger: new UI component, atom, molecule, shared/ui, D-COMP, G2 s
 license: MIT
 metadata:
   author: 'cocotta'
-  version: '1.0'
+  version: '1.1'
 ---
 
 ## Activation Contract
@@ -28,8 +28,9 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 | Atom or molecule? | Atom: one element, maybe with an `Icon`. Molecule: atoms joined into one meaning, like `Status`. Larger: ask |
 | Needs data? | Not here: a `features/` container passes it down |
 | Navigates or acts? | `<a href>` navigates; anything else is a `<button>`, even if G2 draws it as a link |
-| Interactive? | 44 px (`--cc-size-touch-min`) and the focus ring of `button.module.css` |
+| Interactive? | 44 px (`--cc-size-touch-min`) with `box-sizing: border-box`, which only `<button>` has by default, and the focus ring of `button.module.css` |
 | Says something live? | `Status`, mounted before its message |
+| The board draws a variant whose text G2's catalog lacks? | Do not build it: record it as open, or as a PO question |
 
 ## Execution Steps
 
@@ -38,8 +39,8 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 3. Copy into `es-ES.json` the G2 keys that the component and its stories use, `es-ES` text byte for byte, sorted. `message-ids.d.ts` types them.
 4. Write the tests from the [skeletons](assets/skeletons.md) against an empty component, and run `pnpm exec vitest run --project web <test>`: RED.
 5. Write the component and its `.module.css` with tokens only: GREEN.
-6. Write `<name>.stories.tsx`: one story per variant and state, focus with `play`. `pnpm test:stories` runs axe on each one in the four themes, AAA at 7:1.
-7. With a browser, look at each story in `pnpm storybook` in the four themes and with reduced motion.
+6. Write `<name>.stories.tsx`: one story per variant and state, focus with `play`, and one on each surface G1 measures its colors on. `pnpm test:stories` runs axe on each one in the four themes, AAA at 7:1. To prove it, point a color at `--cc-color-border-subtle`: its stories must fail in the four themes. Then restore it.
+7. jsdom has no layout. With a browser, open each story of the build in the four themes (`/iframe.html?id=<story>&globals=theme:<light|dark|light-more|dark-more>`), and measure what tests cannot: size, colors, focus ring. See [sources](references/sources.md#in-a-browser).
 8. Run `pnpm lint`, `pnpm lint:css`, `pnpm typecheck`, `pnpm test`, `pnpm build:storybook` and `pnpm test:stories`.
 9. Record it in the feature document with the [entry](assets/feature-entry.md).
 
