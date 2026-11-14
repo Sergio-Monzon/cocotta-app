@@ -131,11 +131,13 @@ apps/web/src/
   app/                        La página y sus proveedores
   features/<funcionalidad>/   Contenedor, vista y lógica de cada funcionalidad
   shared/api/                 Cliente de la API y sus tipos generados
+  shared/errors/              CodedError, el error de nuestro código (ADR-0006)
   shared/i18n/                Catálogo ICU y proveedor de react-intl
+  shared/observability/       Sentry, cargado solo con DSN, y su filtro (ADR-0006)
   shared/styles/              Fuentes y estilos de base
 ```
 
-`shared/ui/`, con los átomos, moléculas y organismos, se crea en M1 con el primer componente compartido. Todavía no hay ninguno: el estado de `api-status` se queda en su funcionalidad hasta que otra lo necesite.
+`shared/ui/`, con los átomos, moléculas y organismos, se crea en M1 con el primer componente compartido. Todavía no hay ninguno: el estado de `api-status` se queda en su funcionalidad hasta que otra lo necesite. ESLint ya aplica a esa carpeta la regla de que un átomo no pide datos ([ADR-0008](0008-puertas-de-la-web.md)).
 
 ## Qué impone cada regla
 
@@ -145,7 +147,7 @@ apps/web/src/
 | Prohibidos `Date.now()`, `new Date()` sin argumentos y `Math.random()` en el dominio | ESLint, con control negativo | T2 |
 | El dominio no tiene dependencias de ejecución ni tipos de DOM o Node | `package.json` y `tsconfig.json` del paquete, no ESLint | T2 |
 | `application` no importa `@nestjs/*`, Kysely, `pg`, `shared/database`, sus adaptadores ni `packages/contracts` | ESLint, con control negativo. La regla se escribe en T2, empieza a aplicarse sobre código real en T3, y T4 añade `pg` y `shared/database`, que llegan con ese tramo | T2-T4 |
-| Un átomo no pide datos | ESLint | M1 |
+| Un átomo no pide datos | ESLint, con control negativo ([ADR-0008](0008-puertas-de-la-web.md)) | M1 (T2) |
 | Las migraciones funcionan desde cero | Prueba de integración, y la CI desde T8 | T4 |
 | Las semillas se pueden repetir | Prueba de integración, y la CI desde T8 | T4 |
 | Esquemas en `packages/contracts`, semillas fuera de las migraciones, organización de la web | Nadie: convención, revisión del PO y reglas de `.claude/rules/` | — |

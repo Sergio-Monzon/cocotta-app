@@ -27,6 +27,12 @@ describe('ApiStatusView', () => {
     expect(screen.getByRole('status').textContent).toBe('Hecho: la API responde: ok.');
   });
 
+  it('sets the prefix apart, as the catalog marks it', () => {
+    renderView({ state: 'unavailable' });
+
+    expect(screen.getByRole('alert').querySelector('strong')?.textContent).toBe('Error:');
+  });
+
   it('announces the failure at once, and says what to do', () => {
     renderView({ state: 'unavailable' });
 

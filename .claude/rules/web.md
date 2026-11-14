@@ -9,10 +9,13 @@ paths:
 
 - Solo tokens de G1 (la guía de marca), compilados en `packages/tokens` como variables CSS.
 - Ningún color escrito a mano. Si falta un valor, se propone el token al PO, no se escribe el color.
+- Stylelint lo comprueba en el pre-commit y en la CI (`pnpm lint:css`, [ADR-0008](../../docs/adr/0008-puertas-de-la-web.md)): ningún color hexadecimal, con nombre o hecho con una función, y las propiedades de color, fuente, duración y curva solo con `var(--cc-…)`. Apagar una regla en una línea exige escribir el motivo tras `--`.
+- Stylelint no ve los estilos en línea de JSX (`style={{…}}`). No se usan para ningún valor de G1.
 
 ## Textos
 
-- Todo texto visible sale del catálogo ICU, con `react-intl`. Sin cadenas literales en JSX.
+- Todo texto visible sale del catálogo ICU, con `react-intl`. Sin cadenas literales en JSX: `formatjs/no-literal-string-in-jsx` las rechaza entre etiquetas y en `alt`, `label`, `placeholder`, `title` y los `aria-*` de texto.
+- Un espacio o una puntuación entre dos mensajes también es texto. Se unen en el catálogo, como hace `estado.con_prefijo`.
 - Los mensajes se reutilizan por su clave, como `receta.marca.otro_dia`. No se redactan de nuevo en el componente.
 
 ## Nada solo con color
@@ -24,11 +27,12 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Claro, oscuro y sus dos versiones a 7:1 de contraste. Todo componente se comprueba en los cuatro.
 - La regla `color-contrast-enhanced` de axe está desactivada por defecto: hay que activarla en los dos temas a 7:1.
 - `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Un componente nuevo entra ahí con sus estados.
+- `pnpm test` comprueba el contraste de los 22 pares de componente de G2 en los cuatro temas, con los tokens del repositorio (`tools/check-contrast.mjs`). Un par nuevo de G2 se añade a su lista, con su origen.
 
 ## Componentes y datos
 
 - Por funcionalidad, con diseño atómico para la interfaz compartida y separación entre contenedor y presentación (ADR-0004).
-- Un átomo nunca pide datos: los recibe por props. Los pide el contenedor de la funcionalidad.
+- Un átomo nunca pide datos: los recibe por props. Los pide el contenedor de la funcionalidad. ESLint lo comprueba en `shared/ui`: ni `shared/api`, ni `features`, ni `@cocotta/contracts`, ni `openapi-fetch`, ni `fetch`, ni los métodos de un cliente.
 - El cliente de la API se genera desde el OpenAPI. No se escribe a mano. Si cambia el contrato, ejecuta `pnpm client:generate` y sube `schema.d.ts`.
 - Las rutas de `apps/web/src` están en ADR-0004. Las pruebas repiten esa estructura en `apps/web/test`.
 
@@ -43,7 +47,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Sentry solo entra en la web por `shared/observability/sentry.ts`, y `main.tsx` lo carga con `import()` cuando la compilación tiene DSN. No importes `@sentry/*` ni ese archivo en ningún otro sitio: ESLint lo rechaza, porque metería Sentry en el JavaScript de todos. Los tipos sí se pueden importar.
 - **El texto de un error no sale nunca hacia Sentry** (D-SENTRY): `scrubEvent` envía el tipo y la pila de cada excepción, y quita su texto, también el de la copia que React enlaza con la pila de componentes.
 - **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `API_CONTRACT_MISMATCH`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. El archivo es idéntico al de la API, y una prueba lo comprueba.
-- **El código se escribe literal y nunca se compone con datos:** ni alérgenos, ni dieta, ni alias, ni lo que escribió la persona. El constructor rechaza lo que no tiene forma de código, sin repetirlo.
+- **El código se escribe literal y nunca se compone con datos:** ni alérgenos, ni dieta, ni alias, ni lo que escribió la persona. El constructor rechaza lo que no tiene forma de código, sin repetirlo, y ESLint rechaza en `new CodedError(...)` todo lo que no sea un literal, también una constante.
 - Si Sentry falla al arrancar o al recibir un error, la web deja de informar hasta recargar, escribe el fallo en la consola y sigue funcionando (`shared/observability/report-errors.ts`).
 - **Un contenedor solo informa de lo que es un fallo de código,** como una respuesta correcta de la API que no cumple su contrato, con el `reportError` que recibe por props. La falta de red, un estado de error o una respuesta que no llega son el estado de la API: la vista los muestra y no se informan.
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.

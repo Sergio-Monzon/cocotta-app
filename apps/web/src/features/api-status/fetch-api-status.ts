@@ -3,7 +3,11 @@ import { healthResponseSchema } from '@cocotta/contracts';
 import type { ApiClient, HealthResponse } from '../../shared/api/client';
 import { CodedError } from '../../shared/errors/coded-error';
 
-/** The code of an answer that the API sent as a success, but outside its contract. */
+/**
+ * The code of an answer that the API sent as a success, but outside its contract. The errors below
+ * write it again as a literal, because ESLint only accepts a literal in `new CodedError()`, and the
+ * tests of the container fail if the two differ (ADR-0006).
+ */
 export const OUTSIDE_THE_CONTRACT = 'API_CONTRACT_MISMATCH';
 
 /**
@@ -29,12 +33,12 @@ export async function fetchApiStatus(
     .catch((error: unknown) => {
       // The client reads a success as JSON: a `SyntaxError` means that its body was something else.
       throw error instanceof SyntaxError
-        ? new CodedError(OUTSIDE_THE_CONTRACT, { cause: error })
+        ? new CodedError('API_CONTRACT_MISMATCH', { cause: error })
         : error;
     });
   if (!response.ok) throw new CodedError('API_ERROR_STATUS');
 
   const health = healthResponseSchema.safeParse(data);
-  if (!health.success) throw new CodedError(OUTSIDE_THE_CONTRACT, { cause: health.error });
+  if (!health.success) throw new CodedError('API_CONTRACT_MISMATCH', { cause: health.error });
   return health.data;
 }

@@ -40,4 +40,4 @@ Los archivos de `tokens/` son copias de G1, versión del 20/10/2026. Solo conser
 ## Límites
 
 - `$extensions.cocotta.web.fontSizeFluid` y `fontVariationSettings` no salen como variables, como pide G1. La web escribe aparte los ejes de la serif. Los tamaños fluidos se deciden en M1.
-- De las pruebas que G1 pide para la CI, aquí están la paridad de temas y las referencias CSS. Capas, formato, PR-27, contraste, pie de foto y movimiento quedan para M1, cuando haya componentes que comprobar (ADR-0005).
+- De las pruebas que G1 pide para la CI, aquí están la paridad de temas y las referencias CSS. El contraste de los pares de G2 está en `tools/check-contrast.mjs`, que lee estos tokens (ADR-0008). Capas, formato, PR-27, pie de foto y movimiento quedan para T3 de M1 (ADR-0005).

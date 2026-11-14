@@ -99,6 +99,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Styles only take G1 tokens
+        run: pnpm lint:css
+
       - name: Lint negative control
         run: pnpm lint:control
 

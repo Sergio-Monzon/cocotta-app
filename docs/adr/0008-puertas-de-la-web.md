@@ -1,0 +1,152 @@
+# ADR-0008 · Puertas de la web: tokens, textos, átomos y contraste
+
+**Estado:** propuesta · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** «Hueco 6» de la revisión de skills y calidad, M1 (T2) · **Completa:** [ADR-0004](0004-capas-y-datos.md) (la regla de los átomos), [ADR-0005](0005-puertas-de-calidad.md) (el pre-commit y la CI) y [ADR-0006](0006-observabilidad.md) (el código de `CodedError`)
+
+## Contexto
+
+- `.claude/rules/web.md` ya pedía tres cosas que nadie comprobaba: colores y valores solo de los tokens de G1, textos solo del catálogo ICU, y átomos que no piden datos. Una instrucción orienta, pero no impide nada (ADR-0005).
+- La revisión de calidad de la bóveda las convierte en comprobaciones de máquina, para M1: Stylelint con `color-no-hex`, la regla de textos de formatjs, la regla de los átomos, la prueba de contraste de los pares de G2 y axe con la regla AAA en los dos temas a 7:1.
+- T1 dejó avisos para T2: el código de un `CodedError` solo se escribía literal por convención, Vite avisaba de dos importaciones sin extensión, y su revisión nativa pidió dos pruebas más.
+- `shared/ui`, donde vivirán los átomos, todavía no existe. Llega en T4 con los primeros componentes, así que la regla de los átomos tiene que estar antes que ellos.
+
+## Decisión
+
+| Puerta | Herramienta | Bloquea | Dónde |
+| --- | --- | --- | --- |
+| Estilos solo con tokens | Stylelint, `pnpm lint:css` | Un color escrito a mano, o un color, fuente, duración o curva que no sea un token | Pre-commit y CI |
+| Textos solo del catálogo | ESLint, `formatjs/no-literal-string-in-jsx` | Un texto literal en JSX, entre etiquetas o en una prop que se lee o se oye | Pre-commit y CI |
+| Un átomo no pide datos | ESLint, con sus reglas de base y la de importaciones de typescript-eslint | En `shared/ui`: importar `shared/api`, `features`, `@cocotta/contracts` u `openapi-fetch`, usar `fetch` o llamar a un cliente | Pre-commit y CI |
+| Código literal en `CodedError` | ESLint, `no-restricted-syntax` | Un primer argumento de `new CodedError(...)` que no sea un literal, en `apps/api/src` y `apps/web/src` | Pre-commit y CI |
+| Las reglas siguen disparando | `pnpm lint:control` | Una regla de las anteriores que deja de detectar su fixture | CI |
+| Contraste de los pares de G2 | `tools/check-contrast.mjs`, dentro de `pnpm test` | Un par por debajo de su umbral, un token que no se resuelve, o el control negativo sin detectar | CI, y el pre-push si la prueba está afectada |
+| axe con AAA a 7:1 | Playwright y axe, en `pnpm test:e2e` | Un fallo de accesibilidad en cualquiera de los cuatro temas | CI en PR y `main` |
+
+Todas bloquean con error, sin avisos: `--max-warnings=0` en ESLint y en Stylelint.
+
+## Bibliotecas nuevas
+
+Dos dependencias de desarrollo de la raíz, con versión exacta. Las dos tenían más de un día publicadas, el mínimo que exige pnpm (comprobado el 14/11/2026: 11 y 6 días).
+
+| Paquete | Versión | Para qué | Por qué esta |
+| --- | --- | --- | --- |
+| `stylelint` | 18.0.0 | Comprobar los CSS | Es el _linter_ de CSS más extendido, y se mantiene activamente. Se usa **sin preset**: solo las reglas que trae, y solo las que pide G1. Trae 17 paquetes al lockfile, contándose a sí mismo |
+| `eslint-plugin-formatjs` | 8.1.4 | La regla de textos | Es del proyecto formatjs, el mismo de `react-intl`, y la nombra el Plan del TFM. Admite ESLint 10. Trae 13 paquetes, entre ellos los tipos de Babel que pide `@formatjs/ts-transformer` |
+
+Las otras dos reglas, la de los átomos y la de `CodedError`, usan reglas que ya trae ESLint (`no-restricted-globals`, `no-restricted-properties` y `no-restricted-syntax`) y la de importaciones de typescript-eslint. No añaden nada.
+
+Al añadir Stylelint, pnpm unificó `parse5` en la 8.1.1, que ya estaba en el lockfile, y el plugin cambió la resolución de una dependencia opcional de `@rollup/plugin-babel`, que ahora encuentra los tipos de Babel. Ninguno de los dos cambios llega al código de la web.
+
+## Stylelint
+
+La configuración está en `stylelint.config.mjs`.
+
+- **Ningún color escrito a mano, en ninguna propiedad:** `color-no-hex`, `color-named: "never"` y `function-disallowed-list` con las funciones de color (`rgb()`, `hsl()`, `oklch()`, `color-mix()`, `light-dark()` y las demás). Así también se detecta un color dentro de un atajo como `border` o `box-shadow`. `color-mix()` también se rechaza aunque mezcle tokens, porque el resultado ya no es un token.
+- **Solo un token en las propiedades de color, fuente, duración y curva:** `declaration-property-value-allowed-list` exige `var(--cc-…)`, sin valor de reserva, en las propiedades que terminan en `color`, en `fill` y `stroke`, en `font` y `font-family`, y en las duraciones, retrasos y curvas de `transition` y `animation`. Se admiten `currentcolor`, `transparent`, `inherit` y, en `fill` y `stroke`, `none`, porque no son colores propios.
+- **En los atajos `transition` y `animation`,** que mezclan nombres y valores, se rechaza solo lo escrito a mano: un tiempo como `200ms` o una curva como `ease-in` o `cubic-bezier()`. Una parte del nombre de un token nunca coincide.
+- **Apagar una regla exige el motivo:** `reportDescriptionlessDisables`, `reportInvalidScopeDisables` y `reportNeedlessDisables`. Hoy hay dos casos, en `shared/styles/fonts.css`: cada `@font-face` declara el nombre de la familia que usa el token de G1.
+- **Qué revisa:** `pnpm lint:css` revisa todos los `.css` del repositorio menos lo compilado o descargado, y el pre-commit, los `.css` preparados. Hoy son los cuatro de `apps/web/src`.
+
+Quedan fuera, a propósito, los tamaños, los espacios y los radios: los tamaños fluidos llegan con T3, y obligar a usar un token antes de tenerlo solo traería excepciones.
+
+## La regla de textos
+
+`formatjs/no-literal-string-in-jsx`, en los `.tsx` de `apps/web/src`.
+
+- **Qué detecta:** un texto entre etiquetas (`<p>Hola</p>`), una cadena o una plantilla en una expresión (`{'Hola'}`, ``{`Hola`}``), también dentro de una condición, y una cadena en una prop que se lee o se oye. El plugin ya revisa los `aria-*` de texto, `title` y `placeholder` de los elementos HTML y `alt` de `<img>`, y aquí se añaden `alt`, `label`, `placeholder` y `title` de cualquier componente.
+- **Un espacio también es texto.** La vista de `api-status` ponía `{' '}` entre el prefijo y el mensaje. Ahora los une la clave `estado.con_prefijo` del catálogo, `<strong>{prefijo}</strong> {mensaje}`, porque el espacio y el orden dependen del idioma. El texto que se ve no cambia, y una prueba comprueba que el prefijo sigue en negrita.
+- **Límite:** no ve una cadena que llega por una variable (`const titulo = 'Hola'`), ni una prop que no está en la lista. La revisión y `.claude/rules/web.md` cubren esos casos.
+
+## Un átomo no pide datos
+
+En `apps/web/src/shared/ui/**`, la regla de ADR-0004 pasa a ESLint:
+
+- **Importaciones:** ni `shared/api` ni `features`, por cualquier ruta relativa, ni `@cocotta/contracts` ni `openapi-fetch`. Tampoco sus tipos: un átomo que conoce la forma de una respuesta de la API ya depende de ella.
+- **`fetch`:** ni la función global (`no-restricted-globals`) ni como propiedad, como `window.fetch` (`no-restricted-properties`).
+- **El cliente:** tampoco se llaman sus métodos (`GET`, `POST` y los demás de `openapi-fetch`), aunque el cliente llegue por props.
+- **Límite:** como el resto de reglas de importación, no ve `import()` (ADR-0004).
+
+Una configuración plana de ESLint sustituye las opciones de una regla cuando otro bloque la vuelve a definir. Por eso el bloque de `shared/ui` repite los patrones de Sentry y la regla de `CodedError`, que se escriben una sola vez como constantes al principio de `eslint.config.mjs`.
+
+## El código de un `CodedError`, siempre literal
+
+ADR-0006 manda escribir el código literal, porque llega a Sentry. Ahora lo comprueba ESLint en `apps/api/src` y `apps/web/src`: el primer argumento de `new CodedError(...)` tiene que ser un literal. Se rechazan una constante, una plantilla, una suma y una variable, porque cualquiera de ellas puede llevar un identificador, un alias o un alérgeno. Las pruebas no entran: comprueban a propósito códigos inválidos.
+
+`fetchApiStatus` usaba una constante, `OUTSIDE_THE_CONTRACT`, y ahora escribe `'API_CONTRACT_MISMATCH'`. La constante sigue, porque el contenedor la usa para comparar, y las pruebas del contenedor fallan si los dos textos dejan de coincidir.
+
+**Límite:** la regla reconoce la clase por su nombre. Un alias o una subclase la esquivan, y eso lo ve la revisión.
+
+## Los controles negativos
+
+Una regla que deja de disparar no hace ruido. `pnpm lint:control` pasa cada fixture de `tools/lint-fixtures/` con la configuración real, como si estuviera en la zona que prueba, y falla si una línea marcada no se detecta o si se detecta una que no lo está.
+
+| Fixture | Se revisa como | Qué prueba |
+| --- | --- | --- |
+| `web-styles.css` | Un CSS de una funcionalidad | Las cinco reglas de Stylelint y el motivo obligatorio al apagar una, con un bloque de lo que sí se admite |
+| `web-text.tsx` | Un componente de una funcionalidad | Texto entre etiquetas, en expresiones y en props |
+| `web-atom.tsx` | Un átomo de `shared/ui` | Las importaciones, `fetch` y el cliente |
+| `coded-error.ts` | Código de la API y, otra vez, de la web | Constante, variable, plantillas y suma como código |
+
+El control de ESLint revisa ahora más de ocho rutas que no existen en disco, el límite de typescript-eslint para su proyecto por defecto. Se sube en `tools/lint-control.mjs`, porque son rutas exactas y no un patrón demasiado amplio.
+
+Rojo y verde: con las reglas sin escribir, el control falló en las 11 líneas de estilos y en 28 de las 29 líneas nuevas de ESLint. La que faltaba es la importación de Sentry desde un átomo, que ya detectaba la regla de toda la web.
+
+## La prueba de contraste de G2
+
+Se trae de la bóveda, sin reescribirla, desde el commit `11b9217` de la bóveda:
+
+| Origen en la bóveda | Destino |
+| --- | --- |
+| `03-Marca/06_Guia_Marca_A/G2/herramientas/contraste_componentes.mjs` (G2, parte B, E09-1) | `tools/check-contrast.mjs` |
+| `03-Marca/herramientas/contrast.mjs` | `tools/contrast/contrast.mjs` |
+
+- **Los 22 pares son los de G2,** con su orden, sus umbrales y su control negativo. Texto a 4,5:1, y a 7:1 en los temas a 7:1; formas a 3:1, y a 4,5:1 en los temas a 7:1. El control negativo pinta el botón serio con `color.text.inverse`, y tiene que fallar en los dos temas oscuros.
+- **Lee los tokens del repositorio,** `packages/tokens/tokens`, con la misma lista de archivos por tema que la compilación. Falta `brand.json`, que el repositorio no guarda y al que no apunta ningún color.
+- **Qué cambia:** cada umbral compara la razón exacta, y no la redondeada a dos decimales como en la bóveda, así que solo puede ser más estricta. Las razones se calculan importando `contrast.mjs`, en lugar de ejecutarlo una vez por tema. Los textos del informe están en inglés, como el resto del código, y la comprobación es una función, para que una prueba le pase pares y temas que deben fallar.
+- **Comprobado:** las 92 líneas de contraste, 23 por tema, son idénticas byte a byte a las de la herramienta de la bóveda, y pasan los 88 pares.
+- **Dónde corre:** `tools/test/check-contrast.test.mjs` va en `pnpm test`, así que la CI lo comprueba en cada push. Las pruebas también le pasan un par que falla, un token que no existe, un control negativo que no falla y unos temas falsos que separan los dos umbrales. `pnpm check:contrast` imprime el informe completo.
+- **El pre-push** solo la ejecuta si cambia su código: Vitest no sabe que lee los JSON de los tokens. La CI la ejecuta siempre.
+
+## axe con AAA en los temas a 7:1
+
+Ya estaba desde M0 (T6). `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página, activa `color-contrast-enhanced` en los dos temas a 7:1 y comprueba que esa regla llegó a ejecutarse. T2 no lo cambia.
+
+## La extensión de las importaciones de `vite.config.ts`
+
+Vite avisaba de que `vite.config.ts` y `src/app/build-defines.ts` importan archivos sin extensión, algo que su cargador nativo de configuración no admite. Vite prevé hacerlo el cargador por defecto. Las dos importaciones nombran ahora el archivo `.ts`, y los dos `tsconfig` de la web lo permiten con `allowImportingTsExtensions`, que exige `noEmit`, como ya tenían. `vite build` ya no avisa, y `vite build --configLoader native` compila.
+
+## Alternativas
+
+| Alternativa | Por qué no |
+| --- | --- |
+| `stylelint-config-standard` o `stylelint-config-recommended` | Añaden reglas de forma que ya cubre Prettier, o de errores que hoy no aparecen. Se pueden añadir después |
+| `stylelint-declaration-strict-value` | Expande los atajos y exigiría variables en ellos, pero es otra dependencia. Las reglas que trae Stylelint ya detectan cualquier color escrito a mano dentro de un atajo |
+| `react/jsx-no-literals`, de `eslint-plugin-react` | Hace lo mismo con un plugin mucho mayor, que la web no usa |
+| `eslint-plugin-boundaries` para los átomos | Deniega por defecto, pero ADR-0004 ya eligió las importaciones restringidas con su control negativo |
+| Una regla propia para `CodedError` que admita constantes | Admitiría también una constante compuesta con datos en otro archivo. Un literal se comprueba con un selector |
+| Reescribir la prueba de contraste en TypeScript, dentro de `packages/tokens` | Sería otra prueba, no la de G2. Portada, se puede comparar línea a línea con la original |
+| Silenciar el aviso de Vite con `VITE_CONFIG_NATIVE_IGNORE_WARNING` | El aviso volvería a ser un fallo el día que el cargador nativo sea el de por defecto |
+
+## Posibles añadidos
+
+No entran en T2 porque el plan no los nombra. Cada uno necesitaría su ADR:
+
+- `eslint-plugin-jsx-a11y`, para errores de accesibilidad que axe solo ve en ejecución.
+- Una regla para los estilos en línea de JSX (`style={{…}}`), que Stylelint no ve. Hoy no hay ninguno, y `.claude/rules/web.md` lo prohíbe para valores de G1.
+- Tokens obligatorios para tamaños, espacios y radios, después de T3.
+
+## Consecuencias
+
+- Un color, una fuente, una duración o una curva que falte en G1 no se puede escribir: hay que proponer el token al PO, como ya pedía la regla.
+- Cada texto nuevo de la interfaz pasa por `es-ES.json`, también la puntuación entre dos mensajes.
+- Un átomo que necesite datos los recibe por props. Si no puede, no es un átomo, y va a su funcionalidad.
+- Una prueba nueva de G2 se añade a `PAIRS` de `tools/check-contrast.mjs`, con su origen.
+- El pre-commit añade Stylelint solo cuando el commit lleva un CSS. Con los de hoy tarda unos 0,3 s, medido en el equipo del PO.
+
+## Fuentes
+
+- Stylelint: [reglas](https://stylelint.io/user-guide/rules), [configuración](https://stylelint.io/user-guide/configure)
+- formatjs: [`no-literal-string-in-jsx`](https://formatjs.github.io/docs/tooling/linter#no-literal-string-in-jsx)
+- ESLint: [`no-restricted-syntax`](https://eslint.org/docs/latest/rules/no-restricted-syntax), [configuración plana](https://eslint.org/docs/latest/use/configure/configuration-files)
+- typescript-eslint: [`allowDefaultProject`](https://typescript-eslint.io/packages/parser#allowdefaultproject)
+- Vite: [`configLoader`](https://vite.dev/guide/cli)
+- WCAG 2.2: [contraste mínimo](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum) y [mejorado](https://www.w3.org/WAI/WCAG22/Understanding/contrast-enhanced)
