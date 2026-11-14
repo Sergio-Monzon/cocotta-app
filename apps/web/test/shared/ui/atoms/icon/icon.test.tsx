@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { render, screen } from '@testing-library/react';
+import { AlertTriangle, TriangleAlert } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
@@ -100,6 +101,13 @@ describe('Icon', () => {
     const own = new Set(Object.keys(OWN_ICONS));
 
     expect(Object.keys(LUCIDE_ICONS).filter((name) => own.has(name))).toEqual([]);
+  });
+
+  it('draws the warning triangle from TriangleAlert, which is still the warning triangle', () => {
+    expect(LUCIDE_ICONS['triangle-alert']).toBe(TriangleAlert);
+    expect(TriangleAlert).toBe(AlertTriangle);
+
+    expect(renderIcon(<Icon name="triangle-alert" />).querySelector('svg')).not.toBeNull();
   });
 
   it('is hidden from assistive technology when it has no label, because the text beside it speaks', () => {

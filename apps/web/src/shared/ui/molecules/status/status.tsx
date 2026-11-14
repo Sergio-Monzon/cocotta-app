@@ -14,7 +14,7 @@ export type StatusTone = 'info' | 'success' | 'warning' | 'error';
 const TONES = {
   info: { prefix: 'estado.prefijo.info', icon: 'info' },
   success: { prefix: 'estado.prefijo.hecho', icon: 'circle-check' },
-  warning: { prefix: 'estado.prefijo.aviso', icon: 'triangle-exclamation-point' },
+  warning: { prefix: 'estado.prefijo.aviso', icon: 'triangle-alert' },
   error: { prefix: 'estado.prefijo.error', icon: 'octagon-x' },
 } as const satisfies Record<StatusTone, { prefix: MessageId; icon: IconName }>;
 
