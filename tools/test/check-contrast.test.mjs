@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkComponentContrast, PAIRS, readThemes } from '../check-contrast.mjs';
+import {
+  checkComponentContrast,
+  isHighContrast,
+  PAIRS,
+  readThemes,
+  THEMES,
+} from '../check-contrast.mjs';
 import { contrastLine, ratio } from '../contrast/contrast.mjs';
 
 describe('ratio', () => {
@@ -30,6 +36,20 @@ describe('contrastLine', () => {
   });
 });
 
+describe('G1 · T-7, the card without a photo', () => {
+  // `G1_Fundamentos.md` § 7.7 and the alias rule, § 5: the caption on the placeholder reaches 13:1
+  // in every theme (measured: 13.07, 13.99, 15.94 and, for the dark theme at 7:1, 17.17).
+  it('keeps the caption at 13:1 or more on the placeholder, in the four themes', () => {
+    const ratios = Object.entries(readThemes()).map(([theme, resolve]) => [
+      theme,
+      ratio(resolve('color.photo.caption-on-placeholder'), resolve('color.photo.placeholder')),
+    ]);
+
+    expect(ratios.filter(([, value]) => !(value >= 13))).toEqual([]);
+    expect(ratios).toHaveLength(4);
+  });
+});
+
 /** Four themes that answer with the same colors, so that only the thresholds tell them apart. */
 function themesOf(colors) {
   const resolve = (key) => colors[key];
@@ -41,6 +61,17 @@ const SAME_EVERYWHERE = themesOf({
   // 4.54:1 on white: enough for text at 4.5:1, not at 7:1.
   'color.text.secondary': '#767676',
   'color.text.primary': '#000000',
+});
+
+describe('isHighContrast', () => {
+  it('knows the 7:1 themes from the list of themes, not from the end of their name', () => {
+    expect(Object.keys(THEMES).filter(isHighContrast)).toEqual([
+      'highContrast',
+      'darkHighContrast',
+    ]);
+    // A theme added with a name that only ends like theirs would get the wrong thresholds.
+    expect(isHighContrast('notHighContrast')).toBe(false);
+  });
 });
 
 describe('checkComponentContrast', () => {
@@ -121,6 +152,31 @@ describe('checkComponentContrast', () => {
 
     // Every pair of every theme ends in one verdict, so the summary adds up.
     expect(report).toMatchObject({ passed: 88, total: 96, failures: 8 });
+    expect(
+      report.lines.filter((line) => line.includes('the canvas on itself') && line.endsWith('FAIL')),
+    ).toHaveLength(4);
+  });
+
+  it('fails a pair with a translucent color on its own, and says which, instead of stopping', () => {
+    // The photo veil has an alpha channel in every theme: its contrast depends on the photo.
+    const veil = ['the photo veil', 'color.scrim.photo', 'color.surface.default', 'text'];
+    const canvasOnItself = [
+      'the canvas on itself',
+      'color.surface.default',
+      'color.surface.default',
+      'text',
+    ];
+
+    const report = checkComponentContrast(readThemes(), {
+      pairs: [...PAIRS, veil, canvasOnItself],
+    });
+
+    expect(report).toMatchObject({ passed: 88, total: 96, failures: 8 });
+    expect(
+      report.lines.filter((line) =>
+        /^# the photo veil · TRANSLUCENT in .+: color\.scrim\.photo #[0-9A-F]{8}$/.test(line),
+      ),
+    ).toHaveLength(4);
     expect(
       report.lines.filter((line) => line.includes('the canvas on itself') && line.endsWith('FAIL')),
     ).toHaveLength(4);

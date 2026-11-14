@@ -11,6 +11,7 @@ paths:
 - Ningún color escrito a mano. Si falta un valor, se propone el token al PO, no se escribe el color.
 - Stylelint lo comprueba en el pre-commit y en la CI (`pnpm lint:css`, [ADR-0008](../../docs/adr/0008-puertas-de-la-web.md)): ningún color hexadecimal, con nombre o hecho con una función, y las propiedades de color, fuente, duración y curva solo con `var(--cc-…)`. Apagar una regla en una línea exige escribir el motivo tras `--`.
 - Stylelint no ve los estilos en línea de JSX (`style={{…}}`). No se usan para ningún valor de G1.
+- Los cinco roles con tamaño fluido de G1 (`display`, `h1`, `cook-step`, `cook-quantity` y `cook-timer`) usan `--cc-typography-<rol>-font-size-fluid`. `-font-size` es su tamaño fijo, el de la app nativa ([README de los tokens](../../packages/tokens/README.md)).
 
 ## Textos
 
@@ -39,6 +40,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 ## Red y caché
 
 - El _service worker_ guarda la estructura de la aplicación y nada de la API. No añadas `runtimeCaching` para la API: sin red, la página debe avisar del fallo, no enseñar una respuesta antigua (ADR-0002). `e2e/tests/service-worker.spec.ts` falla si lo hace.
+- Las fuentes `latin-ext` se sirven, pero no entran en el precache (`globIgnores` de `vite.config.ts`): sin red solo se ven los textos del catálogo, en español, y el subconjunto `latin` los cubre. Si algún día se muestra sin red un contenido con otros caracteres, hay que revisarlo.
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 - La política de caché está en dos sitios: `public/_headers` para Cloudflare Pages y `docker/web/nginx.conf` para el entorno local. Cambiar uno exige cambiar el otro y `test/hosting/pages-headers.test.ts`.
 

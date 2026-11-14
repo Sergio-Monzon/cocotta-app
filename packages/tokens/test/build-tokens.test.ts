@@ -1,6 +1,12 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-import { buildTokens, type BuiltTokens } from '../src/build-tokens.ts';
+import type { FormatFnArguments } from 'style-dictionary/types';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { blockFormat, buildTokens, type BuiltTokens } from '../src/build-tokens.ts';
 
 // The selectors and the values come from G1's token README, the reference for this build.
 const COMMON = ':root';
@@ -66,9 +72,25 @@ describe('buildTokens', () => {
     expect(block(blocks, DARK_HIGH_CONTRAST).get('--cc-color-scrim-photo')).toBe('#140F0CB8');
   });
 
-  it('emits the number of variables that G1 counted in its own compilation', () => {
-    expect(block(blocks, COMMON).size).toBe(367);
+  it('emits the number of variables that G1 counted in its own compilation, plus the fluid sizes', () => {
+    // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`. M1 adds those 5.
+    expect(block(blocks, COMMON).size).toBe(367 + 5);
     expect(block(blocks, LIGHT).size).toBe(57);
+  });
+
+  it('emits the fluid web size of the five roles that G1 gives one, as G1 writes it', () => {
+    const common = block(blocks, COMMON);
+    const fluid = [...common].filter(([name]) => name.endsWith('-font-size-fluid'));
+
+    expect(Object.fromEntries(fluid)).toEqual({
+      '--cc-typography-display-font-size-fluid': 'clamp(2.125rem, 1.5rem + 2.5vw, 3rem)',
+      '--cc-typography-h1-font-size-fluid': 'clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem)',
+      '--cc-typography-cook-step-font-size-fluid': 'clamp(2rem, 1.25rem + 2.5vw, 3rem)',
+      '--cc-typography-cook-quantity-font-size-fluid': 'clamp(2.75rem, 2rem + 2.5vw, 3.75rem)',
+      '--cc-typography-cook-timer-font-size-fluid': 'clamp(4.5rem, 3rem + 5vw, 7rem)',
+    });
+    // The fixed size stays: it is G1's `$value`, and the size of every other role.
+    expect(common.get('--cc-typography-display-font-size')).toBe('3rem');
   });
 
   it('emits one variable per typography property, because the `font` shorthand loses tracking', () => {
@@ -139,5 +161,107 @@ describe('buildTokens', () => {
     const again = await buildTokens();
 
     expect(again.css).toBe(built.css);
+  });
+});
+
+describe('buildTokens with tokens that break a rule of G1', () => {
+  const folders: string[] = [];
+
+  /** Writes token files to a new folder, with a canvas color in each theme, and returns its URL. */
+  async function tokenFolder(files: Record<string, unknown>): Promise<URL> {
+    const folder = await mkdtemp(join(tmpdir(), 'cocotta-tokens-'));
+    folders.push(folder);
+    const canvas = (hex: string) => ({
+      color: { surface: { default: { $type: 'color', $value: hex } } },
+    });
+    const all = {
+      'semantic/light.json': canvas('#FFFFFF'),
+      'semantic/dark.json': canvas('#000000'),
+      'semantic/high-contrast.json': canvas('#FFFFFF'),
+      'semantic/dark-high-contrast.json': canvas('#000000'),
+      ...files,
+    };
+    for (const [file, tokens] of Object.entries(all)) {
+      const path = join(folder, file);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, JSON.stringify(tokens));
+    }
+    return pathToFileURL(`${folder}/`);
+  }
+
+  afterAll(async () => {
+    await Promise.all(folders.map((folder) => rm(folder, { recursive: true, force: true })));
+  });
+
+  it('refuses a shared token that freezes the value of one theme', async () => {
+    // A primitive in the value makes the whole value resolve, the theme color included, so each
+    // theme writes a different shared block.
+    const folder = await tokenFolder({
+      'primitives/color.json': { ref: { 'line-style': { $type: 'string', $value: 'solid' } } },
+      'semantic/global.json': {
+        outline: { $type: 'string', $value: '2px {ref.line-style} {color.surface.default}' },
+      },
+    });
+
+    await expect(buildTokens(folder)).rejects.toThrow(
+      'The shared tokens differ between themes: one of them froze a theme value.',
+    );
+  });
+
+  it('fails on a warning of Style Dictionary, such as a CSS variable pointing outside the CSS', async () => {
+    // `scale.compact` only goes to TypeScript, so `var(--cc-scale-compact)` would never be defined.
+    const folder = await tokenFolder({
+      'semantic/global.json': {
+        scale: {
+          compact: {
+            $type: 'number',
+            $value: 1.3,
+            $extensions: { cocotta: { platforms: ['ts'] } },
+          },
+        },
+        size: { compact: { $type: 'number', $value: '{scale.compact}' } },
+      },
+    });
+
+    await expect(buildTokens(folder)).rejects.toThrow('filtered out token references');
+  });
+
+  it('fails on a reference that does not resolve (G1, references)', async () => {
+    const folder = await tokenFolder({
+      'semantic/global.json': { gap: { $type: 'number', $value: '{space.missing}' } },
+    });
+
+    // The build runs silent, so Style Dictionary names the reference only with `verbose`.
+    await expect(buildTokens(folder)).rejects.toThrow(
+      'Some token references (1) could not be found',
+    );
+  });
+
+  it('fails on references that form a cycle (G1, references)', async () => {
+    const folder = await tokenFolder({
+      'semantic/global.json': {
+        first: { $type: 'number', $value: '{second}' },
+        second: { $type: 'number', $value: '{first}' },
+      },
+    });
+
+    // Both references exist, so the cycle is the only error. Style Dictionary counts it as a
+    // reference that could not be found.
+    await expect(buildTokens(folder)).rejects.toThrow('Reference Errors');
+  });
+});
+
+describe('the format cocotta/css/block', () => {
+  it('stops without `unfilteredTokens`, instead of looking references up in one block only', () => {
+    // With only the tokens of the block it writes, the warning about filtered out references would
+    // come back for G1's design, in which a shared token points at the theme block.
+    const args: FormatFnArguments = {
+      dictionary: { tokens: {}, allTokens: [], tokenMap: new Map() },
+      file: { destination: 'own.css' },
+      options: {},
+      platform: {},
+    };
+
+    expect(() => blockFormat(args)).toThrow('cocotta/css/block needs `unfilteredTokens`');
   });
 });

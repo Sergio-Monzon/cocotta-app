@@ -1,6 +1,6 @@
 // Contrast of G2's component pairs in the four themes, read from the tokens of this repository
 // (ADR-0008). Exits with 1 if a pair falls below its threshold, if a token of a pair does not
-// resolve to a color, or if the negative control is not detected. `pnpm test` runs it through
+// resolve to a color or resolves to a translucent one, or if the negative control is not detected. `pnpm test` runs it through
 // `tools/test/check-contrast.test.mjs`, so the CI checks it on every push.
 //
 // Ported from the private vault of the project, at vault commit 11b9217:
@@ -30,10 +30,17 @@ export const THEMES = {
   darkHighContrast: ['dark-high-contrast', 'Dark at 7:1'],
 };
 
-/** The 7:1 themes ask for 7:1 for text and 4.5:1 for shapes. The others, for 4.5:1 and 3:1. */
-const isHighContrast = (theme) => theme.endsWith('ighContrast');
+/**
+ * The 7:1 themes ask for 7:1 for text and 4.5:1 for shapes. The others, for 4.5:1 and 3:1. Named one
+ * by one, like the dark themes, so that a new theme is never classified by the end of its name.
+ */
+const HIGH_CONTRAST_THEMES = new Set(['highContrast', 'darkHighContrast']);
+export const isHighContrast = (theme) => HIGH_CONTRAST_THEMES.has(theme);
 
 const DARK_THEMES = new Set(['dark', 'darkHighContrast']);
+
+const HEX = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
+const HEX_WITH_ALPHA = /^#[0-9A-Fa-f]{8}$/;
 
 /** G2's component pairs: [label, foreground token, background token, kind], kind `text` or `ui`. */
 export const PAIRS = [
@@ -175,7 +182,8 @@ export function readThemes(tokens = TOKENS) {
 /**
  * Checks each pair, and the negative control, in each theme of `themes`. Returns the lines of the
  * report, the pairs that passed out of the total, and the failures: pairs below their threshold,
- * tokens that do not resolve to a color, and a negative control that a dark theme did not detect.
+ * tokens that do not resolve to a color or resolve to a translucent one, and a negative control that
+ * a dark theme did not detect.
  */
 export function checkComponentContrast(
   themes,
@@ -183,8 +191,9 @@ export function checkComponentContrast(
 ) {
   const out = [
     '# Component pairs resolved from packages/tokens, in the four themes. Threshold: text 4.5:1, and',
-    '# 7:1 in the 7:1 themes; shapes 3:1, and 4.5:1 in the 7:1 themes. A pair below its threshold, or',
-    '# one that does not resolve, fails. At the end of each theme, a negative control.',
+    '# 7:1 in the 7:1 themes; shapes 3:1, and 4.5:1 in the 7:1 themes. A pair below its threshold, one',
+    '# that does not resolve or one with a translucent color fails. At the end of each theme, a',
+    '# negative control.',
   ];
   let fails = 0;
   let passed = 0;
@@ -199,15 +208,21 @@ export function checkComponentContrast(
     const list = [...pairs, negativeControl];
     for (const p of list) {
       // A pair that does not resolve fails on its own, and the rest of the theme is still checked,
-      // so one broken token cannot hide another regression. A color with transparency passes this
-      // filter, and then `parseHex` stops the whole check: its contrast depends on what lies under
-      // it, so it has no ratio of its own.
-      const unresolved = [p[1], p[2]].filter(
-        (k) => !/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(String(v(k))),
-      );
+      // so one broken token cannot hide another regression.
+      const unresolved = [p[1], p[2]].filter((k) => !HEX.test(String(v(k))));
       if (unresolved.length) {
         fails++;
         out.push(`# ${p[0]} · UNRESOLVED in ${THEMES[t][1]}: ${unresolved.join(', ')}`);
+        continue;
+      }
+      // A color with transparency has no ratio of its own: its contrast depends on what lies under
+      // it. It fails the same way, instead of letting `parseHex` stop the whole check.
+      const translucent = [p[1], p[2]].filter((k) => HEX_WITH_ALPHA.test(v(k)));
+      if (translucent.length) {
+        fails++;
+        out.push(
+          `# ${p[0]} · TRANSLUCENT in ${THEMES[t][1]}: ${translucent.map((k) => `${k} ${v(k)}`).join(', ')}`,
+        );
         continue;
       }
       const [fg, bg] = [v(p[1]), v(p[2])];

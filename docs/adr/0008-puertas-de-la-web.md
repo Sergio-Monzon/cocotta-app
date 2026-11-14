@@ -18,10 +18,20 @@
 | Un átomo no pide datos | ESLint, con sus reglas de base y la de importaciones de typescript-eslint | En `shared/ui`: importar `shared/api`, `features`, `@cocotta/contracts` u `openapi-fetch`, usar `fetch` o llamar a un cliente | Pre-commit y CI |
 | Código literal en `CodedError` | ESLint, `no-restricted-syntax` | Un primer argumento de `new CodedError(...)` que no sea un literal, en `apps/api/src` y `apps/web/src` | Pre-commit y CI |
 | Las reglas siguen disparando | `pnpm lint:control` | Una regla de las anteriores que deja de detectar su fixture | CI |
-| Contraste de los pares de G2 | `tools/check-contrast.mjs`, dentro de `pnpm test` | Un par por debajo de su umbral, un token que no se resuelve, o el control negativo sin detectar | CI, y el pre-push si la prueba está afectada |
+| Contraste de los pares de G2 | `tools/check-contrast.mjs`, dentro de `pnpm test` | Un par por debajo de su umbral, un token que no se resuelve o que tiene transparencia, o el control negativo sin detectar | CI, y el pre-push si la prueba está afectada |
+| Las pruebas de G1 sobre los tokens | Vitest en `packages/tokens/test`, dentro de `pnpm test` (M1, T3) | Capas, referencias, formato, PR-27, movimiento y la parte de los pies de foto que es un token; un aviso de Style Dictionary | CI, y el pre-push si la prueba está afectada |
 | axe con AAA a 7:1 | Playwright y axe, en `pnpm test:e2e` | Un fallo de accesibilidad en cualquiera de los cuatro temas | CI en PR y `main` |
 
-Todas bloquean con error, sin avisos: `--max-warnings=0` en ESLint y en Stylelint.
+Todas bloquean con error, sin avisos: `--max-warnings=0` en ESLint y en Stylelint, y `log.warnings: 'error'` en Style Dictionary.
+
+## Las pruebas de G1 sobre los tokens
+
+Añadidas en M1 (T3). La tabla «Pruebas en integración continua» del README de los tokens de G1 pide diez pruebas. El script con el que G1 las validó no está en la bóveda, así que se escriben desde esa tabla, y cada una cita su fila o su apartado de G1. Qué prueba cada una, dónde vive y qué queda pendiente está en el [README de los tokens](../../packages/tokens/README.md#pruebas-de-g1).
+
+- **En los JSON** (`g1-rules.test.ts`): capas, formato, PR-27 en la web con los tamaños fluidos, movimiento y `photo.caption.max-lines` por tema (T-8).
+- **En la compilación** (`build-tokens.test.ts`): paridad de temas, referencias CSS y, con conjuntos de tokens propios de cada prueba, una referencia que no se resuelve, un ciclo, un token común que congela el valor de un tema y un aviso de Style Dictionary.
+- **En el contraste** (`check-contrast.test.mjs`): T-7, el pie sobre la tarjeta sin foto a 13:1 en los cuatro temas.
+- **Pendientes,** porque miden lo que todavía no existe: T-1 a T-6 y la tabla de verdad de T-8 (la tarjeta dibujada), el intervalo de luminancia (las animaciones de la mascota), la prueba de integración de que ninguna transición desplaza con «reducir movimiento», y los pares de `G1_contraste.txt` y de E3. La parte móvil de PR-27 no aplica: no hay app nativa.
 
 ## Bibliotecas nuevas
 
@@ -43,7 +53,7 @@ La configuración está en `stylelint.config.mjs`.
 - **Ningún color escrito a mano, en ninguna propiedad:** `color-no-hex`, `color-named: "never"` y `function-disallowed-list` con las funciones de color (`rgb()`, `hsl()`, `oklch()`, `color-mix()`, `light-dark()` y las demás). Así también se detecta un color dentro de un atajo como `border` o `box-shadow`. `color-mix()` también se rechaza aunque mezcle tokens, porque el resultado ya no es un token.
 - **Solo un token en las propiedades de color, fuente, duración y curva:** `declaration-property-value-allowed-list` exige `var(--cc-…)`, sin valor de reserva, en las propiedades que terminan en `color`, en `fill` y `stroke`, en `font` y `font-family`, y en las duraciones, retrasos y curvas de `transition` y `animation`. Se admiten `currentcolor`, `transparent`, `inherit` y, en `fill` y `stroke`, `none`, porque no son colores propios.
 - **En los atajos `transition` y `animation`,** que mezclan nombres y valores, se rechaza solo lo escrito a mano: un tiempo como `200ms` o una curva como `ease-in` o `cubic-bezier()`. Una parte del nombre de un token nunca coincide.
-- **Apagar una regla exige el motivo:** `reportDescriptionlessDisables`, `reportInvalidScopeDisables` y `reportNeedlessDisables`. Hoy hay dos casos, en `shared/styles/fonts.css`: cada `@font-face` declara el nombre de la familia que usa el token de G1.
+- **Apagar una regla exige el motivo:** `reportDescriptionlessDisables`, `reportInvalidScopeDisables` y `reportNeedlessDisables`. Hoy hay cuatro casos, en `shared/styles/fonts.css`: cada `@font-face` declara el nombre de la familia que usa el token de G1, y desde M1 (T3) hay dos por familia, `latin` y `latin-ext`.
 - **Qué revisa:** `pnpm lint:css` revisa todos los `.css` del repositorio menos lo compilado o descargado, y el pre-commit, los `.css` preparados. Hoy son los cuatro de `apps/web/src`.
 
 Quedan fuera, a propósito, los tamaños, los espacios y los radios: los tamaños fluidos llegan con T3, y obligar a usar un token antes de tenerlo solo traería excepciones.
@@ -103,7 +113,9 @@ Se trae de la bóveda, sin reescribirla, desde el commit `11b9217` de la bóveda
 - **Lee los tokens del repositorio,** `packages/tokens/tokens`, con la misma lista de archivos por tema que la compilación. Falta `brand.json`, que el repositorio no guarda y al que no apunta ningún color.
 - **Qué cambia:** cada umbral compara la razón exacta, y no la redondeada a dos decimales como en la bóveda, así que solo puede ser más estricta. Las razones se calculan importando `contrast.mjs`, en lugar de ejecutarlo una vez por tema. Los textos del informe están en inglés, como el resto del código, y la comprobación es una función, para que una prueba le pase pares y temas que deben fallar.
 - **Comprobado:** las 92 líneas de contraste, 23 por tema, son idénticas byte a byte a las de la herramienta de la bóveda, y pasan los 88 pares.
-- **Dónde corre:** `tools/test/check-contrast.test.mjs` va en `pnpm test`, así que la CI lo comprueba en cada push. Las pruebas también le pasan un par que falla, un token que no existe, un control negativo que no falla y unos temas falsos que separan los dos umbrales. `pnpm check:contrast` imprime el informe completo.
+- **Dónde corre:** `tools/test/check-contrast.test.mjs` va en `pnpm test`, así que la CI lo comprueba en cada push. Las pruebas también le pasan un par que falla, un token que no existe, un color con transparencia, un control negativo que no falla y unos temas falsos que separan los dos umbrales. `pnpm check:contrast` imprime el informe completo.
+- **Un color con transparencia** no tiene razón de contraste propia, porque depende de lo que haya debajo. Su par falla con el aviso `TRANSLUCENT` de la herramienta, como uno que no se resuelve, y el resto del tema se sigue comprobando (M1, T3).
+- **Los temas a 7:1** se reconocen por su nombre exacto en una lista, como los oscuros, y no por cómo termina el nombre: un tema nuevo no recibe los umbrales de otro por llamarse parecido (M1, T3).
 - **El pre-push** solo la ejecuta si cambia su código: Vitest no sabe que lee los JSON de los tokens. La CI la ejecuta siempre.
 
 ## axe con AAA en los temas a 7:1
