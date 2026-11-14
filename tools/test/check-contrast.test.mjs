@@ -102,8 +102,28 @@ describe('checkComponentContrast', () => {
 
     const report = checkComponentContrast(readThemes(), { pairs: [...PAIRS, missing] });
 
-    expect(report.failures).toBe(4);
+    expect(report).toMatchObject({ passed: 88, total: 92, failures: 4 });
     expect(report.lines.filter((line) => line.includes('color.does-not-exist'))).toHaveLength(4);
+  });
+
+  it('keeps checking the other pairs of a theme when one of them does not resolve', () => {
+    const missing = ['missing', 'color.does-not-exist', 'color.surface.default', 'text'];
+    const canvasOnItself = [
+      'the canvas on itself',
+      'color.surface.default',
+      'color.surface.default',
+      'text',
+    ];
+
+    const report = checkComponentContrast(readThemes(), {
+      pairs: [...PAIRS, missing, canvasOnItself],
+    });
+
+    // Every pair of every theme ends in one verdict, so the summary adds up.
+    expect(report).toMatchObject({ passed: 88, total: 96, failures: 8 });
+    expect(
+      report.lines.filter((line) => line.includes('the canvas on itself') && line.endsWith('FAIL')),
+    ).toHaveLength(4);
   });
 
   it('fails when the negative control passes in a dark theme, because then it proves nothing', () => {

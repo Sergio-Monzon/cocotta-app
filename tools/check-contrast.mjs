@@ -197,17 +197,19 @@ export function checkComponentContrast(
       `### ${THEMES[t][1]} (text ${hc ? '7:1' : '4.5:1'}, shapes ${hc ? '4.5:1' : '3:1'})`,
     );
     const list = [...pairs, negativeControl];
-    // A color with transparency passes this filter, and then `parseHex` stops the whole check: its
-    // contrast depends on what lies under it, so it has no ratio of its own.
-    const bad = list
-      .flatMap((p) => [p[1], p[2]])
-      .filter((k) => !/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(String(v(k))));
-    if (bad.length) {
-      fails += bad.length;
-      out.push(`# UNRESOLVED in ${THEMES[t][1]}: ${[...new Set(bad)].join(', ')}`);
-      continue;
-    }
     for (const p of list) {
+      // A pair that does not resolve fails on its own, and the rest of the theme is still checked,
+      // so one broken token cannot hide another regression. A color with transparency passes this
+      // filter, and then `parseHex` stops the whole check: its contrast depends on what lies under
+      // it, so it has no ratio of its own.
+      const unresolved = [p[1], p[2]].filter(
+        (k) => !/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(String(v(k))),
+      );
+      if (unresolved.length) {
+        fails++;
+        out.push(`# ${p[0]} · UNRESOLVED in ${THEMES[t][1]}: ${unresolved.join(', ')}`);
+        continue;
+      }
       const [fg, bg] = [v(p[1]), v(p[2])];
       const r = ratio(fg, bg);
       const th = p[3] === 'text' ? (hc ? 7 : 4.5) : hc ? 4.5 : 3;
