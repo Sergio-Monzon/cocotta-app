@@ -69,8 +69,8 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
-- [ ] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. Ruta: delegada.
+- [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
+- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. `Link`, el primero de los nueve, ya se hizo en T5 con la skill; quedan ocho. Ruta: delegada.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -121,6 +121,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR #23, fusionado en `develop` como `269ab2e`.
   - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
   - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
+  - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. PR sin abrir.
 
 ## Progreso
 
@@ -407,6 +408,76 @@ Decisiones por defecto, que el PO puede cambiar:
     - **Avisos que no bloquean,** casi todos sobre el servidor estático de `pnpm test:stories`. Pasan a T5. Además, la prueba usa una clase interna de Storybook (`sb-show-errordisplay`) y no tiene reintentos.
   - **Frontera revisada:** `2fedf72`.
 
+- 2026-11-15 · **T5, tramo 5, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en la web, las e2e, `tools/` y `.claude/`.
+
+  **La skill `new-component`,** en `.claude/skills/new-component/`, es propia del proyecto y está en inglés, como instrucciones para la IA. Se escribió a partir de `Icon`, `Button` y `Status`, con la guía de estilo de `skill-creator`:
+  - parte de la lámina de G2 y de los tokens de G1, que mandan sobre cualquier skill de diseño, y nunca inventa un valor: lo pregunta al PO;
+  - toma los textos del catálogo, por `labelId`, y decide entre átomo y molécula;
+  - escribe primero las pruebas, después el componente y una historia por estado;
+  - termina con las comprobaciones del repositorio y axe en los cuatro temas;
+  - lleva las fuentes de la bóveda y del repositorio, los esqueletos de prueba, componente e historia, y la plantilla de esta entrada;
+  - está en `CLAUDE.md` y en las reglas de la web.
+
+  **`Link`, el primero de los nueve componentes de T6, hecho con la skill:**
+  - **Dónde:** `shared/ui/atoms/link/`, con sus pruebas en `apps/web/test/shared/ui/atoms/link/`. Es un enlace que va solo, como «Saltar» o «Ver mis insignias», y siempre un `<a href>`: lo que hace algo, como «Deshacer», es un botón.
+  - **De dónde salen sus valores:**
+    - el color de los enlaces, `brand.primary-text` (G1, anexo A; G2 § 0.2);
+    - la tipografía del rol `button` (G1 § 4, y la clase `.btn` del tablero);
+    - 44 px de área táctil, `size.touch.min` (G2 § 0.5, y la clase `.tap`);
+    - el relleno, `space.stack-sm`, y el radio, `radius.control` (`.btn-t`);
+    - el anillo de foco de G1 § 3.5;
+    - el subrayado del tablero.
+  - **Catálogo:** `onboarding.saltar` y `celebrar.comentar.enlace`.
+  - **Historias:** la de por defecto, una con un valor ICU, una con el foco, y otra sobre las tres superficies donde G1 mide el color de los enlaces.
+  - **En el navegador,** sobre la compilación de Storybook: el color de cada tema coincide con G1, y el enlace mide 44 px en los cuatro.
+  - **Fuera, a propósito:**
+    - el enlace dentro de una frase (`.lnk` del tablero), porque ningún mensaje del catálogo de G2 para la web lleva un enlace dentro;
+    - el enlace que sale de la app, porque falta su texto (ver las preguntas).
+
+  **Lo que cambió en la skill al usarla con `Link`:**
+  - Un `<a>` necesita `box-sizing: border-box` para que sus 44 px incluyan el relleno. Medía 60 px, porque solo `<button>` lo trae del navegador. jsdom no calcula medidas, así que la skill pide medir en el navegador, y explica cómo.
+  - Cómo pasar del tablero a los tokens: `--c-<nombre>` es `--cc-color-<nombre>`, y la tipografía es la del rol de G1, no la de otro componente.
+  - Una variante cuyo texto no está en el catálogo de G2 no se construye: queda abierta o como pregunta.
+  - Una historia sobre cada superficie, y la prueba de romper un color para ver que axe falla.
+
+  **De la revisión de T4:**
+  - **`Icon` y `Status`:** ante un nombre o un tono desconocidos lanzan un `CodedError` con `ICON_NAME_UNKNOWN` o `STATUS_TONE_UNKNOWN`. Antes fallaban con el error de React («Element type is invalid») o con uno de desestructuración. Los dos códigos están en `CODES`, y lo dicen ADR-0009 y las reglas de la web.
+  - **El servidor estático de `pnpm test:stories`:**
+    - sin carpeta o sin un puerto válido, termina con su uso y código 1. Antes se quedaba sirviendo la carpeta actual en un puerto cualquiera;
+    - con el puerto ocupado, termina con «Cannot listen on 127.0.0.1:…», sin traza;
+    - un archivo que no se puede leer recibe un 500, y uno que falla a medias corta la conexión.
+  - **Playwright muestra la salida del servidor** (`stdout` y `stderr` en `pipe`). Comprobado a mano: con el puerto 6007 ocupado, la ejecución para con `[WebServer] Cannot listen on 127.0.0.1:6007`.
+  - **Dónde vive la prueba del servidor:** en `tools/test/static-server.test.mjs`, dentro del proyecto `tools` de Vitest.
+    - `pnpm test` la ejecuta deprisa y sin navegador, como las demás comprobaciones de las puertas.
+    - El paquete `e2e` solo tiene Playwright, que necesita una compilación o Compose, y su `tsconfig` no incluye una carpeta de pruebas.
+    - `fileFor` y `createStaticServer` se exportan, y el arranque solo corre con `import.meta.main`, como en `tools/`.
+
+  **Rojo y verde:**
+  - `CODES`: sin los dos códigos nuevos, falla 1 de 3; luego, 3 de 3.
+  - `Icon` y `Status`: fallan 2 de 55, con los errores de React y de desestructuración; luego, todas.
+  - El servidor estático: fallan 19 de 20; luego, 20 de 20, tres veces seguidas.
+    - La que pasaba es la de la carpeta que no existe, que ya se comprobaba.
+    - La del puerto ocupado pasaba al principio, porque Node también termina con 1. Ahora exige el mensaje y que no haya traza, y falla con el código anterior.
+  - `Link`: con el componente vacío, fallan 5 de 5; luego, 5 de 5. Con el color de un borde decorativo, `pnpm test:stories` falla en las 16 ejecuciones de `Link`, 4 historias en 4 temas; con el real, pasan.
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore` (90 archivos).
+  - `pnpm test`, con 44 archivos y 659 pruebas.
+  - `pnpm test:coverage`, con 48 archivos y 679 pruebas: 99,75 % de sentencias, 96,3 % de ramas, 100 % de funciones y 100 % de líneas.
+  - `build:storybook` y `pnpm test:stories`, 81 de 81: 20 historias en 4 temas y la prueba de que hay historias.
+  - `pnpm test:e2e`, 18 de 18 con Docker Desktop, y después `docker compose down --volumes`.
+
+  **Preguntas para el PO sobre G1 y G2,** con detalle en ADR-0009:
+  - ¿Un token para la separación del subrayado? El tablero dibuja 3 px; hoy se usa `space.stack-2xs`, de 4 px, el token de espacio más cercano.
+  - ¿El enlace cambia al pasar el puntero, al pulsarlo o ya visitado? Ni G1 ni G2 lo dicen, y hoy no cambia.
+  - ¿Se añade al catálogo «(se abre fuera de la app)», el nombre accesible que G2 pide para un enlace que sale de la app? Hasta entonces, `Link` no abre nada fuera.
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - El enlace dentro de una frase, cuando G2 tenga un mensaje con el enlace dentro.
+
+  **Tamaño:** unas 750 líneas escritas a mano, sin contar este progreso. De ellas, 255 son pruebas, unas 240 la skill y 133 `Link` con sus historias. Supera la guía de 400 porque junta la skill, su primer componente y los avisos de la revisión de T4, cada uno con sus pruebas.
+
 ## Siguiente paso
 
-El PR del tramo 4 contra `develop`. Después, T5: la skill `new-component` y los avisos de la revisión de T4. Siguen abiertas para el PO seis preguntas sobre valores de G1 y G2 (en la entrada de T4), que conviene responder antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+Los PR de los tramos 4 y 5 contra `develop`: el del tramo 5 va apilado sobre el del 4, así que conviene fusionar antes el 4. Después, T6: los ocho componentes que quedan, con la skill. Siguen abiertas para el PO nueve preguntas sobre valores de G1 y G2, seis de T4 y tres de T5, todas en ADR-0009. Conviene responderlas antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
