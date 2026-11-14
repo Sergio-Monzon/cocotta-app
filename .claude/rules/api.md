@@ -29,8 +29,8 @@ paths:
 
 - Un caso de uso lanza el error y no informa de él. `ReportServerErrorsFilter` envía a Sentry lo que termina en 5xx. ESLint impide importar `@sentry/*` o `shared/observability` en `application`.
 - **El texto de un error no sale nunca hacia Sentry** (D-SENTRY): `scrubEvent` envía el tipo y la pila de cada excepción, y quita su texto. Ningún filtro es completo frente a un dato de salud escrito en texto libre.
-- **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `RECIPE_NOT_FOUND`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. ESLint rechaza un código que no sea un literal (ADR-0008).
-- **El código se escribe literal y nunca se compone con datos:** ni un identificador, ni alérgenos, ni dieta, ni alias, ni el valor que no pasó una validación. El constructor rechaza lo que no tiene forma de código, sin repetirlo.
+- **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `RECIPE_NOT_FOUND`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. ESLint solo acepta en `new CodedError(...)` un literal o un miembro de `CODES`, de `shared/errors/codes.ts` (ADR-0008 y ADR-0009).
+- **Cada código vive una vez en `CODES` y nunca se compone con datos:** ni un identificador, ni alérgenos, ni dieta, ni alias, ni el valor que no pasó una validación. El constructor rechaza lo que no tiene forma de código, sin repetirlo.
 - Los errores de configuración al arrancar, como el de `parsePort`, siguen con un mensaje que nombra la variable (ver «Configuración»): paran la API antes de que atienda a nadie, y su texto tampoco sale hacia Sentry.
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
 - Sin DSN, Sentry no arranca. Las pruebas que lo necesitan usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
