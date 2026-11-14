@@ -55,7 +55,7 @@ Plan del TFM, fila M1, y «Hueco 6» de `07-Desarrollo/Revision_Skills_y_Calidad
 
 Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van con un único redactor.
 
-- [ ] T1 — Errores sin datos personales en Sentry: la API y la web dejan de enviar el texto de las excepciones (`value`), con la forma que decida el PO y una enmienda a ADR-0006. También los avisos de M0 sobre la web y Sentry: la promesa rechazada de `startSentry`, las pruebas de `readSentryConfig` en `vite.config.ts` y del cableado de `main.tsx`, y `api-status`, que se traga la causa. Ruta: delegada. Necesita D-SENTRY.
+- [x] T1 — Errores sin datos personales en Sentry: la API y la web dejan de enviar el texto de las excepciones (`value`), con la forma que decida el PO y una enmienda a ADR-0006. También los avisos de M0 sobre la web y Sentry: la promesa rechazada de `startSentry`, las pruebas de `readSentryConfig` en `vite.config.ts` y del cableado de `main.tsx`, y `api-status`, que se traga la causa. Ruta: delegada. Necesita D-SENTRY.
 - [ ] T2 — Puertas de la web:
   - Stylelint en el pre-commit y la CI;
   - la regla de textos de formatjs;
@@ -176,6 +176,8 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Refutado:** que una respuesta de error con JSON roto se informe como error de contrato. `openapi-fetch` 0.17.0 solo convierte en JSON el cuerpo de una respuesta correcta sin protegerlo. El de una de error lo intenta dentro de un `try/catch` (`dist/index.mjs`, líneas 196-200), así que ahí nunca lanza `SyntaxError`, y el resultado es `API_ERROR_STATUS`, que no se informa. **Para T2:** una prueba que fije ese comportamiento, por si la biblioteca cambia.
   - **Para T2:** ninguna prueba acepta un código de exactamente 64 caracteres, el límite de `CodedError`; solo hay una que rechaza el de 65.
 
+- 2026-11-14 · **T1 cumplida:** las e2e pasan en la CI del PR #22 (`End-to-end`, 3 min 6 s, con Chromium instalado por la propia CI), junto a `Quality gates` y Snyk. El PO autoriza descargar en su equipo el Chromium 1254 de Playwright 1.65 (Chrome for Testing 158, desde `cdn.playwright.dev`), que sustituye al 1248. Las e2e en local quedan para T2, cuando Docker Desktop vuelva a estar en marcha.
+
 ## Siguiente paso
 
-PR del tramo 1 contra `develop`. Las e2e de T1 las ejecuta la CI del PR, que instala su propio Chromium; T1 se marca cuando pasen. En local, Playwright 1.65 necesita descargar su Chromium nuevo con `pnpm test:e2e:install`, con el permiso del PO. Después, T2.
+T2, las puertas de la web, en la rama `feat/m1-web-gates`, apilada sobre el tramo 1 mientras el PR #22 siga abierto. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
