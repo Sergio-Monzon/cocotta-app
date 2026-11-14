@@ -116,7 +116,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Previsión:** unas 4.000-6.000 líneas escritas a mano, sin lockfile ni código generado, casi la mitad de ellas pruebas e historias. Supera con creces las 400 por PR.
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0. El PR de la versión va de `develop` a `main`, con el tag `v0.2.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
-  - Tramo 1, rama `feat/m1-error-reporting` (T1).
+  - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y el commit de la enmienda de ADR-0006, que incluye este progreso.
 
 ## Progreso
 
@@ -135,6 +135,41 @@ Decisiones por defecto, que el PO puede cambiar:
   - **El catálogo de G2** vive solo en la bóveda, y con otra forma que el de la web.
   - **Los componentes de M1:** ninguna nota los nombra.
 
+- 2026-11-14 · **T1, tramo 1, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en la API y en la web.
+
+  **D-SENTRY aplicada en las dos apps:**
+  - El texto de los errores no sale hacia Sentry. Salen el tipo y la pila.
+  - Los errores de nuestro código son `CodedError`, de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos que comprueba el constructor. El archivo es idéntico en la API y en la web, y una prueba lo compara.
+  - `scrubEvent` envía ese código en `value`, y solo para el error capturado, nunca para una causa enlazada.
+  - Enmienda de ADR-0006. También se cambiaron las reglas de `.claude/rules/` y `CLAUDE.md`.
+
+  **Avisos de M0 cerrados:**
+  - `startErrorReporting` ya no deja promesas rechazadas: si Sentry falla, la web deja de informar y sigue funcionando.
+  - `buildDefines` (`src/app/build-defines.ts`) saca de `vite.config.ts` la guarda de `VITE_API_BASE_URL` y la llamada a `readSentryConfig`, con pruebas. No va en `apps/web/build/`, porque `.gitignore` y `.prettierignore` ignoran `build/`.
+  - `rootOptions` (`src/app/root-options.ts`) saca de `main.tsx` el cableado de los tres avisos de error de React, probado con una raíz de React real.
+  - El motivo para excluir `main.tsx` de la cobertura se reescribió en `vitest.config.ts` y en ADR-0005.
+  - `api-status` informa solo de una respuesta correcta fuera del contrato, también si no es JSON, con `API_CONTRACT_MISMATCH` y su causa. Nunca informa de un fallo de red, de un estado de error ni de una respuesta que no llega.
+
+  **Rojo y verde:**
+  - `CodedError`: la suite falla sin el módulo; luego, 21 pruebas en la API y 22 en la web en verde.
+  - API, observabilidad: 10 de 48 en rojo; luego, el proyecto `api` entero en verde, 115 de 115.
+  - Web, texto y Sentry: 11 de 46 en rojo; luego, el proyecto `web` en verde, 91 de 91.
+  - Web, `api-status` y cableado: 14 de 95 en rojo, más dos suites sin su módulo; luego, 110 de 110.
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:control`, `typecheck` y `check:no-coverage-ignore`.
+  - `pnpm test`, con 33 archivos y 537 pruebas, y `pnpm test:integration`, con 4 y 20.
+  - Cobertura: 99,39 % de sentencias, 95,11 % de ramas, 100 % de funciones y 99,66 % de líneas.
+  - `build:api`.
+  - `build:web` sin DSN, que no contiene Sentry. Con un DSN falso, Sentry va en un trozo aparte de 93,71 kB y `CodedError` está una sola vez, compartido con ese trozo. Con un DSN sin el entorno, la compilación falla.
+  - `openapi:check` y `client:check`.
+
+  **Pendiente:**
+  - `pnpm test:e2e` no ejecutó ninguna prueba: en esta máquina falta el Chromium 1254 que pide Playwright 1.65.0. Compose sí construyó las imágenes, y la API quedó sana. Por eso T1 sigue sin marcar.
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+
+  **Tamaño:** unas 1.400 líneas escritas a mano, más de la mitad pruebas. Supera la guía de 400 porque junta D-SENTRY en dos apps y tres avisos de M0, cada uno con sus pruebas.
+
 ## Siguiente paso
 
-T1 en la rama `feat/m1-error-reporting`, con un redactor delegado. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+Instalar el Chromium de Playwright (`pnpm test:e2e:install`) y pasar `pnpm test:e2e`, y después `docker compose down -v`. Si pasa, marcar T1, hacer la revisión nativa del tramo y abrir su PR contra `develop`. Después, T2.
