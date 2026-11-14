@@ -79,6 +79,7 @@
 ## axe en cada componente
 
 - **`pnpm test:stories`** compila Storybook y abre cada historia en Chromium, con Playwright y `@axe-core/playwright`, en los cuatro temas. Lo sirve un servidor estático mínimo, `e2e/support/static-server.ts`, en `127.0.0.1:6007`. No necesita Compose ni ningún paquete nuevo.
+- **El servidor falla con un mensaje claro** (M1, T5, de la revisión de T4): sin carpeta o sin puerto válido, sin compilación o con el puerto ocupado, termina con código 1 y dice por qué, y Playwright muestra esa salida. Un archivo que no se puede leer recibe un 500, y uno que falla a medias corta la conexión. Su defensa contra rutas fuera de la carpeta, también con `/` o `\` codificadas o hacia una carpeta hermana con el mismo prefijo, se prueba en `tools/test/static-server.test.mjs`, dentro de `pnpm test`.
 - **Cada prueba comprueba** que la historia se pintó sin error y en el tema pedido antes de pasar axe, como `tests/accessibility.spec.ts`.
 - **Las mismas reglas que en la página,** con `color-contrast-enhanced` en los dos temas a 7:1 y la comprobación de que esa regla se ejecutó. Solo se apagan las tres reglas que hablan de la página entera: `region`, `landmark-one-main` y `page-has-heading-one`. Esas siguen en las e2e de la página real.
 - **El control negativo** es una historia de `.storybook/` con el texto en el color de un borde decorativo, a unos 1,3:1. axe tiene que encontrarlo en los cuatro temas. Si deja de encontrarlo, la prueba falla.

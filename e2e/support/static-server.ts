@@ -1,9 +1,15 @@
 // Serves a folder of static files on 127.0.0.1, so that Playwright can open the static build of
 // Storybook with no Compose and no extra package. Node runs this file as it is:
 //   node support/static-server.ts <folder> <port>
+// It prints nothing while it works, and a clear message when it cannot: Playwright shows the
+// output of its web server, so a failure says what went wrong. `tools/test/static-server.test.mjs`
+// tests it.
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
+import type { Readable } from 'node:stream';
+
+const USAGE = 'Usage: node support/static-server.ts <folder> <port>';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -18,15 +24,12 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-const [folder = '', port = ''] = process.argv.slice(2);
-const root = resolve(folder);
-if (!existsSync(root)) {
-  console.error(`Nothing to serve: ${root} does not exist. Run "pnpm build:storybook" first.`);
-  process.exit(1);
-}
-
-/** The file that a path asks for, or nothing if it is outside the folder or does not exist. */
-function fileFor(url: string | undefined): string | undefined {
+/**
+ * The file of `root` that a request path asks for: a file, or the `index.html` of a folder. Nothing
+ * if it does not exist, if its encoding is not valid, or if it is outside `root`, also through an
+ * encoded `/` or `\`, or into a sibling folder whose name starts with the same text.
+ */
+export function fileFor(root: string, url: string | undefined): string | undefined {
   try {
     const path = decodeURIComponent(new URL(url ?? '/', 'http://localhost').pathname);
     const file = resolve(join(root, path));
@@ -38,12 +41,56 @@ function fileFor(url: string | undefined): string | undefined {
   }
 }
 
-createServer((request, response) => {
-  const file = fileFor(request.url);
-  if (file === undefined) {
-    response.writeHead(404).end();
-    return;
+/**
+ * A server for the files of `root`: 404 for what `fileFor` does not find, and 500 for a file that
+ * cannot be read. A file that fails halfway cuts the connection, so that it never looks complete.
+ * `read` opens each file, and only a test passes another one.
+ */
+export function createStaticServer(
+  root: string,
+  read: (file: string) => Readable = createReadStream,
+): Server {
+  return createServer((request, response) => {
+    const file = fileFor(root, request.url);
+    if (file === undefined) {
+      response.writeHead(404).end();
+      return;
+    }
+    const stream = read(file);
+    stream.on('error', (error) => {
+      console.error(`Cannot read ${file}: ${error.message}`);
+      if (response.headersSent) response.destroy();
+      else response.writeHead(500).end();
+    });
+    // Released when the browser goes away before the end, so that no file stays open.
+    response.on('close', () => stream.destroy());
+    // The status goes out with the first chunk, so a file that cannot even be opened gets its 500.
+    response.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream');
+    stream.pipe(response);
+  });
+}
+
+/** Stops at once with a message, because Playwright would otherwise wait for its whole timeout. */
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+function main(): void {
+  const [folder, portText] = process.argv.slice(2);
+  const port = Number(portText);
+  if (folder === undefined || !Number.isInteger(port) || port < 1 || port > 65_535) fail(USAGE);
+
+  const root = resolve(folder);
+  if (!existsSync(root)) {
+    fail(`Nothing to serve: ${root} does not exist. Run "pnpm build:storybook" first.`);
   }
-  response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-  createReadStream(file).pipe(response);
-}).listen(Number(port), '127.0.0.1');
+
+  createStaticServer(root)
+    .on('error', (error) => {
+      fail(`Cannot listen on 127.0.0.1:${String(port)}: ${error.message}`);
+    })
+    .listen(port, '127.0.0.1');
+}
+
+if (import.meta.main) main();
