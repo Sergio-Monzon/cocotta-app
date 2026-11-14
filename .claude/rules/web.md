@@ -40,6 +40,8 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 ## Componentes de `shared/ui`
 
+- **Cómo se crea uno:** con la skill [`new-component`](../skills/new-component/SKILL.md), que lleva de la lámina de G2 y los tokens de G1 a las pruebas, el componente, las historias y axe, con las comprobaciones de este repositorio.
+- **Un valor cerrado desconocido falla con su código:** una prop con un conjunto fijo de valores, como el nombre de `Icon` o el tono de `Status`, lanza un `CodedError` con su código de `CODES` ante un valor que no conoce, como `ICON_NAME_UNKNOWN`.
 - **Dónde:** `shared/ui/atoms/<nombre>/` o `shared/ui/molecules/<nombre>/`, con el componente, su `.module.css` y su `<nombre>.stories.tsx`. Sus pruebas, en la misma ruta dentro de `apps/web/test`.
 - **Cada componente tiene:**
   - sus textos por id del catálogo, en props como `labelId`, nunca `label`, que la regla de textos lee como texto visible;
