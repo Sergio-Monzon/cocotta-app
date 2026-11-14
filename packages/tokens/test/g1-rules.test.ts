@@ -54,6 +54,20 @@ function token(tokens: Map<string, Token>, path: string): Token {
   return found;
 }
 
+/**
+ * The colors inside a token's value: the `color` of each layer of a shadow, or of another composite
+ * value. A shadow written as one string, such as a reference, is read whole, so no color hides in it.
+ */
+function colorsInside({ $type, $value }: Token): unknown[] {
+  return (Array.isArray($value) ? $value : [$value]).flatMap((layer: unknown) => {
+    if (typeof layer === 'object' && layer !== null && 'color' in layer) return [layer.color];
+    return $type === 'shadow' && typeof layer === 'string' ? [layer] : [];
+  });
+}
+
+/** G1's format: six or eight hexadecimal digits, or a reference. */
+const HEX_OR_REFERENCE = /^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|\{[^{}]+\})$/;
+
 /** A duration of G1, `{ value, unit: 'ms' }`, in milliseconds. */
 function ms(found: Token): number {
   const { value, unit } = found.$value as Dimension;
@@ -86,11 +100,26 @@ describe('G1 · format', () => {
         .filter(([, found]) => found.$type === 'color')
         .map(([path, found]) => [`${file}: ${path}`, String(found.$value)] as const),
     );
-    const wrong = colors.filter(
-      ([, value]) => !/^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|\{[^{}]+\})$/.test(value),
-    );
+    const wrong = colors.filter(([, value]) => !HEX_OR_REFERENCE.test(value));
 
-    expect(colors.length).toBeGreaterThan(300);
+    // 128 primitives, the same 54 in each of the four themes (G1's token README), 14 aliases and 32
+    // in the components. Exact, so that a lost token fails too.
+    expect(colors).toHaveLength(390);
+    expect(wrong).toEqual([]);
+  });
+
+  it('writes every color inside a shadow, or another composite value, the same way', () => {
+    // The PO, 14/11/2026: the format rule of G1 also covers the colors inside a shadow.
+    const colors = FILES.flatMap((file) =>
+      [...tokensOf(read(file))].flatMap(([path, found]) =>
+        colorsInside(found).map((value) => [`${file}: ${path}`, String(value)] as const),
+      ),
+    );
+    const wrong = colors.filter(([, value]) => !HEX_OR_REFERENCE.test(value));
+
+    // The two layers of `elevation.card` in the light theme (the other themes have none), the plate
+    // of the OG image, and `card.elevation`, which points at `elevation.card`.
+    expect(colors).toHaveLength(4);
     expect(wrong).toEqual([]);
   });
 

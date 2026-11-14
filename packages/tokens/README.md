@@ -50,7 +50,7 @@ Todos los avisos de Style Dictionary detienen la compilación (`log.warnings: 'e
 
 ## Qué conjuntos entran
 
-Los archivos de `tokens/` son copias de G1, versión del 20/10/2026. Solo conservan lo que la compilación lee: `$value`, `$type`, `$extensions.cocotta.platforms` y `$extensions.cocotta.web.fontSizeFluid`. Las notas de cada token (`$description` y el resto de `$extensions`) se quedan en la guía, que es privada. Los valores no cambian. Para actualizarlos, se vuelve a copiar con el mismo criterio.
+Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos colores de la sombra `elevation.card` en hexadecimal, como G1 desde el 14/11/2026. Solo conservan lo que la compilación lee: `$value`, `$type`, `$extensions.cocotta.platforms` y `$extensions.cocotta.web.fontSizeFluid`. Las notas de cada token (`$description` y el resto de `$extensions`) se quedan en la guía, que es privada. Los valores no cambian. Para actualizarlos, se vuelve a copiar con el mismo criterio.
 
 | Conjunto de G1 | Entra | Motivo |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ G1 pide estas pruebas para la CI en la tabla «Pruebas en integración continua�
 | Capas | `g1-rules.test.ts`: ningún `{ref.` en `component/*`, `typography.json`, `motion.json` ni `motion-reduce.json` | — |
 | Referencias | `build-tokens.test.ts`: la compilación se detiene con una referencia que no se resuelve o con un ciclo | — |
 | Referencias CSS | `build-tokens.test.ts`: ningún `var()` sin definir y ningún color del tema congelado en un token común | — |
-| Formato | `g1-rules.test.ts`: todo token `color` es hexadecimal de 6 u 8 dígitos o una referencia, y ningún archivo tiene `$description` en la raíz | Los colores dentro de una sombra (`rgba()` en `elevation.card` del tema claro) no son tokens `color`, y no se comprueban |
+| Formato | `g1-rules.test.ts`: todo token `color` es hexadecimal de 6 u 8 dígitos o una referencia, y también cada color dentro de una sombra o de otro valor compuesto (decisión del PO, 14/11/2026). Ningún archivo tiene `$description` en la raíz | — |
 | PR-27 | `g1-rules.test.ts`: los 20 roles miden 13 px o más en la web, y los 5 tamaños fluidos también, con sus límites en `rem` | La parte móvil (`maxFontSizeMultiplier` y la fuente de cada rol): no hay app nativa y esos datos no se copian |
 | Contraste | `tools/check-contrast.mjs`: los 22 pares de G2 en los cuatro temas. `tools/test/check-contrast.test.mjs`: T-7, el pie sobre la tarjeta sin foto a 13:1 | Los pares de `G1_contraste.txt` y de `E3_Color/contraste.txt` |
 | Marketing | `build-tokens.test.ts`: ninguna variable `--cc-marketing-` | El archivo no se copia, así que no hay referencias que comprobar |
