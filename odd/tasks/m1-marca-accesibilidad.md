@@ -67,7 +67,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
   Ruta: delegada.
 
-- [ ] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. Ruta: delegada.
+- [ ] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [ ] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [ ] T5 — La skill `new-component`, a partir de esos tres componentes. Ruta: delegada.
 - [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. Ruta: delegada.
@@ -118,7 +118,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0. El PR de la versión va de `develop` a `main`, con el tag `v0.2.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
-  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1) y el commit de documentación que incluye este progreso. Sin PR todavía.
+  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
 
 ## Progreso
 
@@ -216,6 +216,21 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 1.230 líneas escritas a mano, sin el lockfile. Supera la guía de 400 porque junta cinco puertas, cada una con su fixture de control, y los avisos de T1. De ellas, 357 son la herramienta portada de la bóveda, sobre todo los 22 pares, y 189 son pruebas.
 
+- 2026-11-14 · **Revisión nativa del tramo 2:** riesgo alto, por el paso nuevo de `ci.yml`. El PO la consiente, con cuatro lentes (`review-389bb5f6bfa8890c`), y se aprueba tras una corrección. Cubre desde `2e20712` hasta `b4fa615`, autoridad consumida.
+  - **Hallazgo crítico (legibilidad):** si un token no se resolvía en un tema, `tools/check-contrast.mjs` saltaba todos los pares de ese tema, y el resumen daba los totales como si los hubiera revisado. La CI seguía fallando, pero el fallo escondía otras regresiones de ese tema.
+  - **Corrección (`b4fa615`, 44 líneas sobre las 60 previstas):** cada par se juzga por separado. Uno sin resolver falla por sí solo, el resto del tema se sigue comprobando y el resumen cuadra.
+    - **En rojo:** fallan 2 pruebas. Con un token roto se aprobaban 0 pares en lugar de 88, y el par malo quedaba escondido.
+    - **En verde:** pasan las 136 pruebas de `tools`, y la comprobación real sigue en 88 de 88.
+    - El validador de la revisión la aprueba.
+  - **Avisos que no bloquean:**
+    - **Para T4, cuando haya más códigos:** tres lentes señalan que la regla «solo un literal en `new CodedError`» obliga a escribir `'API_CONTRACT_MISMATCH'` tres veces en `fetch-api-status.ts`, sin nada que las mantenga iguales. Hay que buscarle una fuente única que la regla acepte, por ejemplo un objeto de códigos congelado.
+    - **Para T3:**
+      - `isHighContrast` reconoce los temas a 7:1 por un sufijo de su nombre;
+      - un color con transparencia hace saltar una excepción en `parseHex`, en lugar del aviso propio de la herramienta.
+    - **Sin destino fijo:**
+      - la regla «un átomo no llama al cliente» reconoce cualquier propiedad llamada `GET`, `POST`, etc., y puede dar falsos positivos;
+      - ninguna prueba automática fija que `vite build` funcione con el cargador nativo de configuración; `build:web` de la CI lo cubre solo en parte.
+
 ## Siguiente paso
 
-La revisión nativa del tramo 2 y su PR contra `develop`. Después, T3 (tokens completos). T4 necesita antes D-COMP y D-ICON. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 2, contra `develop`. Después, T3 (tokens completos). T4 necesita antes D-COMP y D-ICON. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
