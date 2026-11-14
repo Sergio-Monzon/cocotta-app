@@ -389,10 +389,7 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Pendiente:**
   - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye. Incluye `20b5727` y `bdea0e8`, pendientes del tramo 3.
-  - **Fuera del encargo:**
-    - `TRADEMARKS.md` no tiene aún la fila de los iconos propios: el encargo nombraba `TRADEMARK.md`, que no existe. El README ya lo dice.
-    - `.claude/rules/api.md` dice todavía que ESLint solo acepta un literal en `new CodedError`.
-    - `.dockerignore` no excluye `apps/web/storybook-static`, que entra en el contexto de la imagen de la web si existe en local. No cambia la imagen.
+  - **Fuera del encargo, ya resuelto en `64954f9`:** la fila de los iconos propios y la de Lucide en `TRADEMARKS.md`; la regla de `CodedError` en `.claude/rules/api.md`, que solo acepta un miembro de `CODES`; y `**/storybook-static` en `.dockerignore`.
   - D-ICON: si al publicar los iconos propios no pueden ser públicos, hay que sacarlos de todo el historial de Git (P-41).
 
   **Tamaño:** unas 2.000 líneas escritas a mano, sin el lockfile ni los SVG, contando este progreso. De ellas, unas 570 son pruebas, unas 210 historias, 131 el dibujo de los iconos copiado de E4 y 157 el ADR. Supera la guía de 400 porque junta Storybook, tres componentes con sus pruebas e historias, la prueba de axe por historia y los códigos de `CodedError`.
