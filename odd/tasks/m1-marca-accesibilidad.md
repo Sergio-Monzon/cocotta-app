@@ -62,7 +62,8 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - la regla «un átomo no pide datos»;
   - la prueba de contraste de G2 portada desde la bóveda a la CI;
   - axe en los cuatro temas, con AAA a 7:1;
-  - el ADR de las bibliotecas nuevas.
+  - el ADR de las bibliotecas nuevas;
+  - de T1: una regla de ESLint que solo acepte un literal en `new CodedError(...)`, con su caso en el control negativo; el aviso de Vite sobre importaciones sin extensión con `configLoader: 'native'`; y `shared/errors/` y `shared/observability/` en el árbol de la web de ADR-0004.
 
   Ruta: delegada.
 
@@ -172,4 +173,4 @@ Decisiones por defecto, que el PO puede cambiar:
 
 ## Siguiente paso
 
-Instalar el Chromium de Playwright (`pnpm test:e2e:install`) y pasar `pnpm test:e2e`, y después `docker compose down -v`. Si pasa, marcar T1, hacer la revisión nativa del tramo y abrir su PR contra `develop`. Después, T2.
+Revisión nativa del tramo 1 y su PR contra `develop`. Las e2e de T1 las ejecuta la CI del PR, que instala su propio Chromium; T1 se marca cuando pasen. En local, Playwright 1.65 necesita descargar su Chromium nuevo con `pnpm test:e2e:install`, con el permiso del PO. Después, T2.
