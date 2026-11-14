@@ -69,7 +69,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
-- [ ] T5 — La skill `new-component`, a partir de esos tres componentes. Ruta: delegada.
+- [ ] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
 - [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. Ruta: delegada.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
@@ -120,7 +120,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR #23, fusionado en `develop` como `269ab2e`.
   - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
-  - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso.
+  - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
 
 ## Progreso
 
@@ -394,6 +394,19 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 2.000 líneas escritas a mano, sin el lockfile ni los SVG, contando este progreso. De ellas, unas 570 son pruebas, unas 210 historias, 131 el dibujo de los iconos copiado de E4 y 157 el ADR. Supera la guía de 400 porque junta Storybook, tres componentes con sus pruebas e historias, la prueba de axe por historia y los códigos de `CodedError`.
 
+- 2026-11-15 · **Revisión nativa del tramo 4, en cuatro partes.** La revisión entera, de 3.626 líneas con el lockfile de Storybook, superaba el límite de contexto (`lens_context_budget_exceeded`), sin crear nada que deshacer. El PO elige partirla en cuatro, con un consentimiento para cada una. Cada parte se revisa con la rama situada en su último commit.
+  - **Parte 1** (`4f2590c` a `213d42c`, 289 líneas: lo pendiente de T3 y `CODES`): fiabilidad, aprobada sin correcciones (`review-eb748513300df9e5`). Dos sugerencias de pruebas: el tipo `SelfNamed` de `CODES` y el camino correcto de `blockFormat`.
+  - **Parte 2** (`213d42c` a `e835817`, 1.535 líneas: Storybook y su lockfile): fiabilidad, aprobada sin correcciones (`review-ca60425784cac15b`). Dos avisos: el decorador de temas de `preview.tsx` no tiene pruebas, y `esbuild: false` en `allowBuilds` solo lo respalda un comentario.
+  - **Parte 3** (`e835817` a `dc59f74`, `Icon`, `Button` y `Status`):
+    - **Primer intento** (`review-24d519dd09138342`): hallazgo crítico **falso**. Afirmaba que `TriangleExclamationPoint` no existe en `lucide-react`, pero en la 1.72.0 instalada es el nombre canónico, y `TriangleAlert` y `AlertTriangle` son alias del mismo componente, comprobado importándolos. La corrección obligatoria fue una prueba que fija el nombre (`7c83af3`, fuera de la rama), y el validador la rechazó con la misma premisa falsa: parada nativa, sin recibo.
+    - **Decisión del PO:** usar el alias `TriangleAlert`, que el revisor reconoce, y repetir la parte. `73ecaaa` cambia el mapa de iconos y `Status` a `triangle-alert`, con una prueba que falla si el alias deja de ser el triángulo de aviso.
+    - **Segundo intento** (`review-75e61f613b4a9e2c`): aprobada sin correcciones. Avisos: un nombre o un tono desconocidos en `Icon` y `Status` rompen al dibujar en vez de dar un error propio, y `vite.config.ts` resuelve las licencias al cargar la configuración.
+    - El cambio se lleva a la rama como `f92450f`.
+  - **Parte 4** (`dc59f74` a `f92450f`: axe por historia, la CI, ADR-0009 y el alias): cuatro lentes (`review-acd40f4f6a3f9c22`), aprobada tras **una corrección** (`2fedf72`, 7 líneas).
+    - **Los dos hallazgos eran ciertos:** las reglas de la API decían, por un error del commit `64954f9`, que ESLint acepta un literal en `new CodedError`, cuando la regla solo acepta un miembro de `CODES`, como dice ADR-0009; y este progreso daba por pendientes tres cosas ya resueltas en `64954f9`.
+    - **Avisos que no bloquean,** casi todos sobre el servidor estático de `pnpm test:stories`. Pasan a T5. Además, la prueba usa una clase interna de Storybook (`sb-show-errordisplay`) y no tiene reintentos.
+  - **Frontera revisada:** `2fedf72`.
+
 ## Siguiente paso
 
-La revisión nativa del tramo 4, con `4f2590c` como frontera, que incluye `20b5727` y `bdea0e8`. Después, el PR de `feat/m1-storybook` contra `develop`, y T5, la skill `new-component`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 4 contra `develop`. Después, T5: la skill `new-component` y los avisos de la revisión de T4. Siguen abiertas para el PO seis preguntas sobre valores de G1 y G2 (en la entrada de T4), que conviene responder antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
