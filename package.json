@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
+    "lint:css": "stylelint \"**/*.css\" --max-warnings=0",
     "lint:control": "node tools/lint-control.mjs",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "vitest run",
@@ -44,6 +45,7 @@
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,mts,cts,tsx}": "eslint --max-warnings=0 --no-warn-ignored",
+    "*.css": "stylelint --max-warnings=0",
     "*": "prettier --check --ignore-unknown"
   },
   "devDependencies": {
@@ -55,6 +57,7 @@
     "husky": "9.1.7",
     "lint-staged": "17.6.0",
     "prettier": "3.9.10",
+    "stylelint": "18.0.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.1",
     "vitest": "5.1.0"

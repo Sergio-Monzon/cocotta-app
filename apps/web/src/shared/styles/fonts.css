@@ -10,6 +10,7 @@
  * font in the token.
  */
 @font-face {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- Declares the name that G1's font token uses. */
   font-family: 'Alacena Serif';
   font-style: normal;
   font-display: swap;
@@ -22,6 +23,7 @@
 }
 
 @font-face {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- Declares the name that G1's font token uses. */
   font-family: 'Figtree';
   font-style: normal;
   font-display: swap;

@@ -31,6 +31,7 @@ pnpm install
 pnpm format
 pnpm format:check
 pnpm lint
+pnpm lint:css
 pnpm lint:control
 pnpm typecheck
 pnpm test
