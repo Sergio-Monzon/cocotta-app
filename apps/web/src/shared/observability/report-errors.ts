@@ -1,3 +1,4 @@
+import type { CodedError } from '../errors/coded-error';
 import { readSentryConfig, type SentryConfig, type SentryEnv } from './sentry-config';
 
 /** What the root of React calls with each error it catches (`createRoot` options). */
@@ -6,9 +7,20 @@ export type ReportError = (
   errorInfo: { componentStack?: string | undefined },
 ) => void;
 
+/** Reports an error that the page caught and showed, but that is still a bug to fix. */
+export type ReportHandledError = (error: CodedError) => void;
+
+/** Where the page hands its errors to Sentry. */
+export interface ErrorReporter {
+  /** For the three error callbacks of the React root. */
+  reactError: ReportError;
+  /** For an error that the page handled, such as an answer of the API outside its contract. */
+  handledError: ReportHandledError;
+}
+
 /** What the chunk of `sentry.ts` offers once it has loaded. */
 export interface SentryModule {
-  startSentry(config: SentryConfig): ReportError;
+  startSentry(config: SentryConfig): ErrorReporter;
 }
 
 /** How many errors wait while the chunk downloads. More would only repeat the same failure. */
@@ -26,14 +38,14 @@ const MAX_WAITING = 20;
 export function startErrorReporting(
   env: SentryEnv,
   load: () => Promise<SentryModule>,
-): ReportError | undefined {
+): ErrorReporter | undefined {
   const config = readSentryConfig(env);
   if (config === undefined) return undefined;
 
   /** Set once Sentry is ready, and cleared for good if it fails. */
-  let sentry: ReportError | undefined;
+  let sentry: ErrorReporter | undefined;
   /** What waits for Sentry, or `undefined` once nothing should wait any more. */
-  let waiting: ((ready: ReportError) => void)[] | undefined = [];
+  let waiting: ((ready: ErrorReporter) => void)[] | undefined = [];
 
   function stop(failure: unknown): void {
     sentry = undefined;
@@ -41,7 +53,7 @@ export function startErrorReporting(
     console.error(failure);
   }
 
-  function send(report: (ready: ReportError) => void): void {
+  function send(report: (ready: ErrorReporter) => void): void {
     if (sentry === undefined) {
       if (waiting !== undefined && waiting.length < MAX_WAITING) waiting.push(report);
       return;
@@ -70,11 +82,19 @@ export function startErrorReporting(
     },
   );
 
-  return (error, errorInfo) => {
-    // Once the root has a callback, React no longer logs the error, so it is logged here.
-    console.error(error);
-    send((ready) => {
-      ready(error, errorInfo);
-    });
+  return {
+    reactError: (error, errorInfo) => {
+      // Once the root has a callback, React no longer logs the error, so it is logged here.
+      console.error(error);
+      send((ready) => {
+        ready.reactError(error, errorInfo);
+      });
+    },
+    // The page already showed the failure, so there is nothing to log.
+    handledError: (error) => {
+      send((ready) => {
+        ready.handledError(error);
+      });
+    },
   };
 }

@@ -2,7 +2,7 @@ import { close, flush } from '@sentry/react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CodedError } from '../../../src/shared/errors/coded-error';
-import type { ReportError } from '../../../src/shared/observability/report-errors';
+import type { ErrorReporter } from '../../../src/shared/observability/report-errors';
 import { startSentry } from '../../../src/shared/observability/sentry';
 import { startFakeSentry, type FakeSentry } from './fake-sentry';
 
@@ -13,13 +13,13 @@ const PERSONAL = ['gluten', 'celiac', 'marta', 'cocotta-secret'];
 // leaves the machine. A Vitest file runs in its own process, so Sentry starts here only.
 describe('Sentry in the web, with a DSN', () => {
   let sentry: FakeSentry;
-  let report: ReportError;
+  let reporter: ErrorReporter;
 
   beforeAll(async () => {
     sentry = await startFakeSentry();
     window.history.replaceState({}, '', '/recetas?alergeno=gluten#marta');
     document.cookie = 'session=cocotta-secret';
-    report = startSentry({
+    reporter = startSentry({
       dsn: sentry.dsn,
       environment: 'test',
       release: 'cocotta-web@test',
@@ -48,7 +48,7 @@ describe('Sentry in the web, with a DSN', () => {
     const origin = new URL(sentry.dsn).origin;
     await fetch(`${origin}/recipes?allergens=gluten`);
 
-    report(new Error('No recipe fits marta, who is celiac'), {
+    reporter.reactError(new Error('No recipe fits marta, who is celiac'), {
       componentStack: '\n    at RecipeView',
     });
     await flush(5000);
@@ -81,7 +81,9 @@ describe('Sentry in the web, with a DSN', () => {
   });
 
   it('reports the code of a coded error that React caught, and no text', async () => {
-    report(new CodedError('RECIPE_NOT_SHOWN'), { componentStack: '\n    at RecipeView' });
+    reporter.reactError(new CodedError('RECIPE_NOT_SHOWN'), {
+      componentStack: '\n    at RecipeView',
+    });
     await flush(5000);
 
     const [event] = sentry.events();
@@ -90,5 +92,20 @@ describe('Sentry in the web, with a DSN', () => {
       { type: 'CodedError', value: 'RECIPE_NOT_SHOWN' },
     ]);
     expect(exceptionsOf(event)[0]).not.toHaveProperty('value');
+  });
+
+  it('reports an error that the page handled as handled, with its code and not its cause', async () => {
+    const cause = new Error('Unexpected value "marta" in the answer');
+
+    reporter.handledError(new CodedError('API_CONTRACT_MISMATCH', { cause }));
+    await flush(5000);
+
+    const [event] = sentry.events();
+    expect(exceptionsOf(event)).toMatchObject([
+      { type: 'Error', mechanism: { source: 'cause' } },
+      { type: 'CodedError', value: 'API_CONTRACT_MISMATCH', mechanism: { handled: true } },
+    ]);
+    expect(exceptionsOf(event)[0]).not.toHaveProperty('value');
+    for (const value of PERSONAL) expect(sentry.envelopes.join('\n')).not.toContain(value);
   });
 });

@@ -34,7 +34,7 @@ Queda excluido, con el motivo escrito en la configuración:
 | Código generado: cliente OpenAPI, salida de tokens, _service worker_ | No lo escribe nadie a mano |
 | Declaraciones de tipos (`*.d.ts`) | No contienen código que se ejecute. El cliente OpenAPI es una de ellas |
 | `*.stories.tsx` | Son documentación de componentes |
-| `main.ts` y `main.tsx` | Solo arrancan la aplicación |
+| `main.ts` y `main.tsx` | Solo arrancan la aplicación. `main.tsx` busca el elemento raíz y monta la página con `rootOptions`, y los dos tienen pruebas. Su única condición, cargar Sentry o no, tiene que estar junto a su `import()` para que la compilación pueda quitarlo: la resuelve la compilación con `buildDefines`, que también tiene pruebas, y las e2e ejecutan la página compilada por Compose. Revisado en M1 (T1) |
 | Otros puntos de entrada: `seed.ts`, `generate.ts` y `check.ts` de la API, y `cli.ts` de los tokens | Solo arrancan un comando, y lo que arrancan tiene pruebas. Se ejecutan de verdad en otro sitio: Compose aplica las semillas, la imagen de la web compila los tokens y la CI pasa `pnpm openapi:check` en cada push. Añadido en T8 |
 | `instrument.ts` de la API | Solo pasa el entorno a `startSentry`, que tiene sus pruebas, con DSN y sin él ([ADR-0006](0006-observabilidad.md)). Añadido en T9 |
 | Envoltorios finos de APIs de navegador (_wake lock_, audio) | Se prueban con Playwright |

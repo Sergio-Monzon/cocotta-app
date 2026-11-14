@@ -45,6 +45,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `API_CONTRACT_MISMATCH`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. El archivo es idéntico al de la API, y una prueba lo comprueba.
 - **El código se escribe literal y nunca se compone con datos:** ni alérgenos, ni dieta, ni alias, ni lo que escribió la persona. El constructor rechaza lo que no tiene forma de código, sin repetirlo.
 - Si Sentry falla al arrancar o al recibir un error, la web deja de informar hasta recargar, escribe el fallo en la consola y sigue funcionando (`shared/observability/report-errors.ts`).
+- **Un contenedor solo informa de lo que es un fallo de código,** como una respuesta correcta de la API que no cumple su contrato, con el `reportError` que recibe por props. La falta de red, un estado de error o una respuesta que no llega son el estado de la API: la vista los muestra y no se informan.
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
 - Las pruebas usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
 

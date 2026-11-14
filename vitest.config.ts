@@ -38,6 +38,10 @@ export default defineConfig(({ mode }) => ({
         // only hands the environment to `startSentry`, which has its own tests.
         'apps/api/src/main.ts',
         'apps/api/src/instrument.ts',
+        // `main.tsx` finds the root element and renders the app with `rootOptions`, both tested.
+        // Its one condition, whether to load Sentry, has to sit next to its `import()` so that the
+        // build can drop it: the build resolves it from `buildDefines`, which is tested too, and the
+        // e2e tests run the page from the Compose build.
         'apps/web/src/main.tsx',
         'apps/api/src/shared/database/seed.ts',
         'apps/api/src/shared/openapi/generate.ts',
