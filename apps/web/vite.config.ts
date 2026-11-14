@@ -5,7 +5,9 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-import { buildDefines } from './src/app/build-defines';
+// With their extension, so that Node can load them as they are: Vite plans to make its native
+// config loader the default, and that loader does not guess extensions.
+import { buildDefines } from './src/app/build-defines.ts';
 import messages from './src/shared/i18n/es-ES.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);

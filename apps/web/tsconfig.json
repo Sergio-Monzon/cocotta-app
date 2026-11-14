@@ -9,6 +9,9 @@
     "types": ["vite/client"],
     "jsx": "react-jsx",
     "resolveJsonModule": true,
+    // `src/app/build-defines.ts` names the `.ts` file of its import, because `vite.config.ts` loads
+    // it, and Node does not guess extensions. Vite and Vitest read it either way.
+    "allowImportingTsExtensions": true,
     // Workspace packages resolve to their source here, so no build is needed first (ADR-0005).
     "customConditions": ["@cocotta/source"],
     "noEmit": true

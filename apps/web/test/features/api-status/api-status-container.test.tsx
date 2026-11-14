@@ -111,6 +111,20 @@ describe('ApiStatusContainer', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  // `openapi-fetch` reads an error body as JSON without throwing, so broken JSON does not turn an
+  // error status into a broken contract (`fetch-api-status.test.ts` pins it).
+  it('shows the failure, and reports nothing, when an error status carries broken JSON', async () => {
+    const url = await startServer((response) => {
+      response.writeHead(500, { 'content-type': 'application/json' });
+      response.end('{"message":');
+    });
+
+    renderContainer(url);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it('shows the failure, and reports nothing, when the API never answers', async () => {
     const url = await startServer(() => {
       // Keeps the connection open and answers nothing.

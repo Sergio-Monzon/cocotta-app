@@ -1,7 +1,8 @@
-import { readSentryConfig, type SentryEnv } from '../shared/observability/sentry-config';
+import { readSentryConfig, type SentryEnv } from '../shared/observability/sentry-config.ts';
 
 // Only `vite.config.ts` imports this file, so it runs when the web is built and never reaches the
-// bundle. It lives in `src` to be linted and measured like the rest of the app.
+// bundle. It lives in `src` to be linted and measured like the rest of the app. Its import names the
+// `.ts` file, as in `vite.config.ts`, because Node may load it without a bundler.
 
 /** The address of the API that `pnpm dev:web` uses, the one where Compose publishes it. */
 const LOCAL_API_URL = 'http://127.0.0.1:3000';

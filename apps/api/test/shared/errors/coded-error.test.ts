@@ -18,6 +18,12 @@ describe('CodedError', () => {
     expect(new CodedError('HTTP2_STREAM_CLOSED').code).toBe('HTTP2_STREAM_CLOSED');
   });
 
+  it('accepts a code of 64 characters, the longest one', () => {
+    const longest = 'A'.repeat(64);
+
+    expect(new CodedError(longest).code).toBe(longest);
+  });
+
   it('keeps the error that caused it', () => {
     const cause = new Error('connection refused');
 
