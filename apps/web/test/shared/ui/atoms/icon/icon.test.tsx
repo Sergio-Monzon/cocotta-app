@@ -117,7 +117,7 @@ describe('Icon', () => {
   });
 
   it('takes its accessible name from the catalog when it stands alone', () => {
-    renderIcon(<Icon name="atras" label="cocinar.atras" />);
+    renderIcon(<Icon name="atras" labelId="cocinar.atras" />);
 
     expect(screen.getByRole('img', { name: 'Atrás' }).getAttribute('aria-hidden')).toBeNull();
   });

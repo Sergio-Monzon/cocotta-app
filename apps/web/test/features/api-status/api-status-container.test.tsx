@@ -26,6 +26,15 @@ function renderContainer(baseUrl: string, timeoutMs?: number) {
   );
 }
 
+/**
+ * The text of the alert, once the failure is on screen. The live region is on the page from the
+ * start, empty, so the test waits for the failure's text, not for the region (G2 § 0.5).
+ */
+async function failureShown(): Promise<string | null> {
+  await screen.findByText(/no hemos podido conectar/);
+  return screen.getByRole('alert').textContent;
+}
+
 /** An answer outside the contract is a bug, so it is reported with a code and no text. */
 function expectReportedOutsideTheContract() {
   expect(reportError).toHaveBeenCalledOnce();
@@ -100,14 +109,14 @@ describe('ApiStatusContainer', () => {
   it('shows the failure, and reports nothing, when nothing listens at that address', async () => {
     renderContainer(await unreachableUrl());
 
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expect(reportError).not.toHaveBeenCalled();
   });
 
   it('shows the failure, and reports nothing, when the API answers with an error', async () => {
     renderContainer(await startServer(answerJson({ message: 'Internal' }, 500)));
 
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -121,7 +130,7 @@ describe('ApiStatusContainer', () => {
 
     renderContainer(url);
 
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -132,7 +141,7 @@ describe('ApiStatusContainer', () => {
 
     renderContainer(url, 50);
 
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -141,7 +150,7 @@ describe('ApiStatusContainer', () => {
   it('shows the failure, and reports it, when the answer is outside the contract', async () => {
     renderContainer(await startServer(answerJson({ status: 'down' })));
 
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expectReportedOutsideTheContract();
   });
 
@@ -153,13 +162,13 @@ describe('ApiStatusContainer', () => {
 
     renderContainer(url);
 
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expectReportedOutsideTheContract();
   });
 
   it('keeps the error that broke the contract as the cause, out of the code', async () => {
     renderContainer(await startServer(answerJson({ status: 'down' })));
-    await screen.findByRole('alert');
+    await failureShown();
 
     const [reported] = reportError.mock.calls[0] ?? [];
     expect(reported?.cause).toBeInstanceOf(Error);

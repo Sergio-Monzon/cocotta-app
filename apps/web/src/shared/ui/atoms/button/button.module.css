@@ -1,0 +1,91 @@
+/* Values from G1's tokens and G2 § 0.2. The padding and the gap are those of G2's board. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-stack-sm);
+  min-height: var(--cc-button-height);
+  padding: var(--cc-space-stack-sm) var(--cc-space-stack-lg);
+  border: var(--cc-button-border-width) solid transparent;
+  border-radius: var(--cc-button-radius);
+  font-family: var(--cc-button-typography-font-family);
+  font-size: var(--cc-button-typography-font-size);
+  font-weight: var(--cc-button-typography-font-weight);
+  line-height: var(--cc-button-typography-line-height);
+  letter-spacing: var(--cc-button-typography-letter-spacing);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.button:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .button:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+.button:active:not([aria-disabled='true']) {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+.detail {
+  min-height: var(--cc-button-height-detail);
+}
+
+/* «Cocinar ahora»: the 60 px button, with its larger text (G1 § 4). */
+.cook {
+  min-height: var(--cc-button-height-cook);
+  font-family: var(--cc-button-typography-cook-font-family);
+  font-size: var(--cc-button-typography-cook-font-size);
+  font-weight: var(--cc-button-typography-cook-font-weight);
+  line-height: var(--cc-button-typography-cook-line-height);
+  letter-spacing: var(--cc-button-typography-cook-letter-spacing);
+}
+
+.primary {
+  border-color: var(--cc-color-brand-primary-border);
+  background: var(--cc-color-brand-primary);
+  color: var(--cc-color-brand-on-primary);
+}
+
+@media (hover: hover) {
+  .primary:hover:not([aria-disabled='true']) {
+    background: var(--cc-color-brand-primary-hover);
+  }
+}
+
+.primary:active:not([aria-disabled='true']) {
+  background: var(--cc-color-brand-primary-pressed);
+}
+
+.secondary {
+  border-color: var(--cc-color-brand-primary-border);
+  background: transparent;
+  color: var(--cc-color-brand-primary-text);
+}
+
+/* The secondary of the serious surfaces: no brand color next to the serious button (G2, R-1). */
+.neutral {
+  border-color: var(--cc-color-border-strong);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+}
+
+/* No shadow and no brand outline. Always at its own height and radius (G2 § 0.2). */
+.serious {
+  min-height: var(--cc-button-serious-height);
+  border-radius: var(--cc-button-serious-radius);
+  background: var(--cc-button-serious-background);
+  color: var(--cc-button-serious-foreground);
+}
+
+/* Inactive but focusable: a dashed border, so that it does not depend on color (G2 § 0.2). */
+.inactive {
+  border: var(--cc-button-border-width) dashed var(--cc-color-border-strong);
+  background: var(--cc-color-surface-alt);
+  color: var(--cc-color-text-secondary);
+  cursor: not-allowed;
+}

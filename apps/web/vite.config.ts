@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig, loadEnv, type Plugin } from 'vite';
@@ -12,9 +13,12 @@ import messages from './src/shared/i18n/es-ES.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
 
-const FONT_LICENSES = {
-  'figtree-OFL.txt': '@fontsource-variable/figtree/LICENSE',
-  'fraunces-OFL.txt': '@fontsource-variable/fraunces/LICENSE',
+/** Each license file that travels with the build, by its name in `licenses/` and its path. */
+const LICENSES = {
+  'figtree-OFL.txt': require.resolve('@fontsource-variable/figtree/LICENSE'),
+  'fraunces-OFL.txt': require.resolve('@fontsource-variable/fraunces/LICENSE'),
+  // `lucide-react` exports its `package.json` but not its `LICENSE`, which sits next to it.
+  'lucide-ISC.txt': join(dirname(require.resolve('lucide-react/package.json')), 'LICENSE'),
 };
 
 function readSurfaceColors(): { light: string; dark: string } {
@@ -34,17 +38,20 @@ function fillIndexHtml(values: Record<string, string>): Plugin {
   };
 }
 
-/** The Open Font License asks that its text travels with the fonts. */
-function copyFontLicenses(): Plugin {
+/**
+ * The Open Font License of the fonts, and the ISC license of Lucide's icons, ask that their text
+ * travels with every copy. The build drops the notice from Lucide's code, so the file goes instead.
+ */
+function copyLicenses(): Plugin {
   return {
-    name: 'cocotta:copy-font-licenses',
+    name: 'cocotta:copy-licenses',
     apply: 'build',
     generateBundle() {
-      for (const [fileName, specifier] of Object.entries(FONT_LICENSES)) {
+      for (const [fileName, path] of Object.entries(LICENSES)) {
         this.emitFile({
           type: 'asset',
           fileName: `licenses/${fileName}`,
-          source: readFileSync(require.resolve(specifier)),
+          source: readFileSync(path),
         });
       }
     },
@@ -68,7 +75,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       fillIndexHtml({ APP_NAME: name, SURFACE_LIGHT: surface.light, SURFACE_DARK: surface.dark }),
-      copyFontLicenses(),
+      copyLicenses(),
       VitePWA({
         registerType: 'autoUpdate',
         manifest: {

@@ -30,7 +30,7 @@ const meta = {
   args: { name: 'tiempo' },
   argTypes: {
     name: { control: 'select', options: [...OWN_NAMES, ...LUCIDE_NAMES] },
-    label: { control: false },
+    labelId: { control: false },
   },
 } satisfies Meta<typeof Icon>;
 
@@ -42,7 +42,7 @@ type Story = StoryObj<typeof meta>;
 export const Decorative: Story = {};
 
 /** Alone, with its accessible name from the catalog, as «Atrás» in the compact cooking mode. */
-export const Labelled: Story = { args: { name: 'atras', label: 'cocinar.atras' } };
+export const Labelled: Story = { args: { name: 'atras', labelId: 'cocinar.atras' } };
 
 /** The 19 own icons of G1, at stroke 1.75 and in the color of the text. */
 export const OwnIcons: Story = { render: () => <Gallery names={OWN_NAMES} /> };

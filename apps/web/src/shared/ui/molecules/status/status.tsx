@@ -1,0 +1,66 @@
+import { Children, type ReactNode } from 'react';
+import { FormattedMessage } from 'react-intl';
+
+import type { MessageId } from '../../../i18n/message-ids';
+import { Icon, type IconName } from '../../atoms/icon/icon';
+import styles from './status.module.css';
+
+export type StatusTone = 'info' | 'success' | 'warning' | 'error';
+
+/**
+ * The prefix and the icon of each state (G1 § 3.4). The prefix is the component's, never the
+ * message's (header of G2's catalog). Each icon has a shape of its own, as G2's board draws them.
+ */
+const TONES = {
+  info: { prefix: 'estado.prefijo.info', icon: 'info' },
+  success: { prefix: 'estado.prefijo.hecho', icon: 'circle-check' },
+  warning: { prefix: 'estado.prefijo.aviso', icon: 'triangle-exclamation-point' },
+  error: { prefix: 'estado.prefijo.error', icon: 'octagon-x' },
+} as const satisfies Record<StatusTone, { prefix: MessageId; icon: IconName }>;
+
+interface StatusProps {
+  tone: StatusTone;
+  /** The message, from the catalog. Without one, nothing shows, but the live regions stay. */
+  children?: ReactNode;
+  /** For the `aria-describedby` of a control that the message explains. */
+  id?: string;
+}
+
+/**
+ * A state of G1: pale fill, border, an icon with a shape of its own and a written prefix, so that
+ * the color is never alone. An error interrupts a screen reader (`role="alert"`), and the rest wait
+ * their turn (`role="status"`), as G2 § 0.5 asks.
+ *
+ * Both live regions are always on the page, also with no message, because a screen reader only
+ * announces a change in a region that was already there (G2 § 0.5). So the page keeps a `Status`
+ * mounted and changes its message, and an error that follows a polite message is announced too.
+ */
+export function Status({ tone, children, id }: StatusProps) {
+  const { prefix, icon } = TONES[tone];
+  const message =
+    Children.toArray(children).length === 0 ? null : (
+      <p id={id} className={[styles.status, styles[tone]].join(' ')}>
+        <span className={styles.mark}>
+          <Icon name={icon} />
+        </span>
+        <span>
+          <FormattedMessage
+            id="estado.con_prefijo"
+            values={{
+              prefijo: <FormattedMessage id={prefix} />,
+              mensaje: children,
+              strong: (chunks) => <strong>{chunks}</strong>,
+            }}
+          />
+        </span>
+      </p>
+    );
+  const interrupts = tone === 'error';
+
+  return (
+    <div>
+      <div role="status">{interrupts ? null : message}</div>
+      <div role="alert">{interrupts ? message : null}</div>
+    </div>
+  );
+}

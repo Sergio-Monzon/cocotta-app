@@ -14,10 +14,10 @@ export type IconName = LucideIconName | OwnIconName;
 interface IconProps {
   name: IconName;
   /**
-   * The accessible name, from the catalog, for an icon that stands alone. Without it the icon is
-   * decorative and hidden, because the text beside it already says what it means (E4 § 6.1).
+   * The id in the catalog of the accessible name, for an icon that stands alone. Without it the
+   * icon is decorative and hidden, because the text beside it already says what it means (E4 § 6.1).
    */
-  label?: MessageId;
+  labelId?: MessageId;
 }
 
 function isLucideName(name: IconName): name is LucideIconName {
@@ -28,12 +28,12 @@ function isLucideName(name: IconName): name is LucideIconName {
  * An icon of G1, in the color of the text around it and at its size: G1 has no icon sizes of its
  * own yet, so it follows the typography token of its context (ADR-0009).
  */
-export function Icon({ name, label }: IconProps) {
+export function Icon({ name, labelId }: IconProps) {
   const intl = useIntl();
   const a11y =
-    label === undefined
+    labelId === undefined
       ? { 'aria-hidden': true }
-      : { role: 'img', 'aria-label': intl.formatMessage({ id: label }) };
+      : { role: 'img', 'aria-label': intl.formatMessage({ id: labelId }) };
 
   if (isLucideName(name)) {
     const Drawing = LUCIDE_ICONS[name];
