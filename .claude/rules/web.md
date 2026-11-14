@@ -41,7 +41,10 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 ## Errores y Sentry (ADR-0006)
 
 - Sentry solo entra en la web por `shared/observability/sentry.ts`, y `main.tsx` lo carga con `import()` cuando la compilación tiene DSN. No importes `@sentry/*` ni ese archivo en ningún otro sitio: ESLint lo rechaza, porque metería Sentry en el JavaScript de todos. Los tipos sí se pueden importar.
-- **Un mensaje de error nunca lleva datos de una persona:** ni alérgenos, ni dieta, ni alias, ni lo que escribió.
+- **El texto de un error no sale nunca hacia Sentry** (D-SENTRY): `scrubEvent` envía el tipo y la pila de cada excepción, y quita su texto, también el de la copia que React enlaza con la pila de componentes.
+- **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `API_CONTRACT_MISMATCH`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. El archivo es idéntico al de la API, y una prueba lo comprueba.
+- **El código se escribe literal y nunca se compone con datos:** ni alérgenos, ni dieta, ni alias, ni lo que escribió la persona. El constructor rechaza lo que no tiene forma de código, sin repetirlo.
+- Si Sentry falla al arrancar o al recibir un error, la web deja de informar hasta recargar, escribe el fallo en la consola y sigue funcionando (`shared/observability/report-errors.ts`).
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
 - Las pruebas usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
 

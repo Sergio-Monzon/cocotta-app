@@ -123,4 +123,80 @@ describe('startErrorReporting', () => {
     expect(sentry.startSentry).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledTimes(2);
   });
+
+  // A failure inside Sentry must not break the page, nor leave a rejected promise that nobody
+  // handles. Reporting stops for the rest of the visit: the page goes on, and logs the failure.
+  describe('when Sentry itself fails', () => {
+    const unhandled = vi.fn();
+    const failure = new Error('Sentry failed');
+
+    beforeEach(() => {
+      unhandled.mockClear();
+      process.on('unhandledRejection', unhandled);
+    });
+
+    afterEach(() => {
+      process.off('unhandledRejection', unhandled);
+    });
+
+    /** Node reports an unhandled rejection once the microtasks run out, before the next timer. */
+    async function settled(): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    it('stops reporting when Sentry cannot start, and leaves no rejection unhandled', async () => {
+      const sentry = deferredSentry();
+      sentry.startSentry.mockImplementation(() => {
+        throw failure;
+      });
+      const report = startErrorReporting(ENV, sentry.load);
+      report?.(new Error('before'), {});
+
+      sentry.arrive();
+      await sentry.chunk;
+      await settled();
+      report?.(new Error('after'), {});
+
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(sentry.startSentry).toHaveBeenCalledOnce();
+      expect(console.error).toHaveBeenCalledWith(failure);
+    });
+
+    it('stops reporting when a waiting error fails to go out, and sends nothing more', async () => {
+      const sentry = deferredSentry();
+      const failing = vi.fn<ReportError>(() => {
+        throw failure;
+      });
+      sentry.startSentry.mockReturnValue(failing);
+      const report = startErrorReporting(ENV, sentry.load);
+      report?.(new Error('first'), {});
+      report?.(new Error('second'), {});
+
+      sentry.arrive();
+      await sentry.chunk;
+      await settled();
+
+      expect(() => report?.(new Error('third'), {})).not.toThrow();
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(failing).toHaveBeenCalledOnce();
+      expect(console.error).toHaveBeenCalledWith(failure);
+    });
+
+    it('stops reporting when an error fails to go out once Sentry is ready, without throwing to React', async () => {
+      const sentry = deferredSentry();
+      const failing = vi.fn<ReportError>(() => {
+        throw failure;
+      });
+      sentry.startSentry.mockReturnValue(failing);
+      const report = startErrorReporting(ENV, sentry.load);
+      sentry.arrive();
+      await sentry.chunk;
+
+      expect(() => report?.(new Error('first'), {})).not.toThrow();
+      report?.(new Error('second'), {});
+
+      expect(failing).toHaveBeenCalledOnce();
+      expect(console.error).toHaveBeenCalledWith(failure);
+    });
+  });
 });

@@ -19,6 +19,9 @@ const MAX_WAITING = 20;
  * and returns `undefined`, so React keeps its own handling. With one, it starts loading at once, and
  * the errors that arrive meanwhile wait, in order, until Sentry is ready. If the chunk never
  * arrives, because there is no network, the app goes on and those errors stay in the console.
+ *
+ * If Sentry fails to start, or to take an error, reporting stops for the rest of the visit: the
+ * failure goes to the console, nothing more is sent, and no promise is left rejected.
  */
 export function startErrorReporting(
   env: SentryEnv,
@@ -27,13 +30,40 @@ export function startErrorReporting(
   const config = readSentryConfig(env);
   if (config === undefined) return undefined;
 
-  let report: ReportError | undefined;
-  let waiting: Parameters<ReportError>[] | undefined = [];
+  /** Set once Sentry is ready, and cleared for good if it fails. */
+  let sentry: ReportError | undefined;
+  /** What waits for Sentry, or `undefined` once nothing should wait any more. */
+  let waiting: ((ready: ReportError) => void)[] | undefined = [];
+
+  function stop(failure: unknown): void {
+    sentry = undefined;
+    waiting = undefined;
+    console.error(failure);
+  }
+
+  function send(report: (ready: ReportError) => void): void {
+    if (sentry === undefined) {
+      if (waiting !== undefined && waiting.length < MAX_WAITING) waiting.push(report);
+      return;
+    }
+    try {
+      report(sentry);
+    } catch (failure) {
+      stop(failure);
+    }
+  }
+
   void load().then(
-    (sentry) => {
-      report = sentry.startSentry(config);
-      for (const args of waiting ?? []) report(...args);
+    (module) => {
+      try {
+        sentry = module.startSentry(config);
+      } catch (failure) {
+        stop(failure);
+        return;
+      }
+      const queued = waiting ?? [];
       waiting = undefined;
+      for (const report of queued) send(report);
     },
     () => {
       waiting = undefined;
@@ -43,8 +73,8 @@ export function startErrorReporting(
   return (error, errorInfo) => {
     // Once the root has a callback, React no longer logs the error, so it is logged here.
     console.error(error);
-    if (report !== undefined) report(error, errorInfo);
-    else if (waiting !== undefined && waiting.length < MAX_WAITING)
-      waiting.push([error, errorInfo]);
+    send((ready) => {
+      ready(error, errorInfo);
+    });
   };
 }

@@ -1,6 +1,7 @@
 import { close, flush } from '@sentry/react';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CodedError } from '../../../src/shared/errors/coded-error';
 import type { ReportError } from '../../../src/shared/observability/report-errors';
 import { startSentry } from '../../../src/shared/observability/sentry';
 import { startFakeSentry, type FakeSentry } from './fake-sentry';
@@ -31,31 +32,40 @@ describe('Sentry in the web, with a DSN', () => {
     await sentry.close();
   });
 
-  it('reports a React error without the page, cookies, headers, IP or the text of the logs', async () => {
+  beforeEach(() => {
+    sentry.envelopes.length = 0;
+  });
+
+  /** Each exception of the event: the errors linked as a cause first, the captured error last. */
+  function exceptionsOf(event: Record<string, unknown> | undefined): Record<string, unknown>[] {
+    return (event?.exception as { values: Record<string, unknown>[] }).values;
+  }
+
+  it('reports a React error without its text, the page, cookies, headers, IP or the logs', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     console.log('marta follows a celiac diet');
     window.history.pushState({}, '', '/perfil?dieta=celiac');
     const origin = new URL(sentry.dsn).origin;
     await fetch(`${origin}/recipes?allergens=gluten`);
 
-    report(new Error('The recipe could not be shown'), { componentStack: '\n    at RecipeView' });
+    report(new Error('No recipe fits marta, who is celiac'), {
+      componentStack: '\n    at RecipeView',
+    });
     await flush(5000);
 
     const events = sentry.events();
     expect(events).toHaveLength(1);
     const [event] = events;
+    // Its text never leaves (D-SENTRY), nor the copy that React links to it as its cause.
+    expect(exceptionsOf(event).at(-1)).toMatchObject({
+      type: 'Error',
+      mechanism: { handled: false },
+    });
+    for (const exception of exceptionsOf(event)) expect(exception).not.toHaveProperty('value');
     expect(event).toMatchObject({
       environment: 'test',
       release: 'cocotta-web@test',
       sdk: { settings: { infer_ip: 'never' } },
-      exception: {
-        values: expect.arrayContaining([
-          expect.objectContaining({
-            value: 'The recipe could not be shown',
-            mechanism: expect.objectContaining({ handled: false }) as unknown,
-          }),
-        ]) as unknown,
-      },
       breadcrumbs: [
         { category: 'navigation', data: { from: '/recetas', to: '/perfil' } },
         { category: 'fetch', data: { url: `${origin}/recipes`, method: 'GET', status_code: 200 } },
@@ -68,5 +78,17 @@ describe('Sentry in the web, with a DSN', () => {
     for (const value of PERSONAL) expect(sentry.envelopes.join('\n')).not.toContain(value);
     // Only the error: no session for the visit, no span and no count of discarded events.
     expect(sentry.itemTypes()).toEqual(['event']);
+  });
+
+  it('reports the code of a coded error that React caught, and no text', async () => {
+    report(new CodedError('RECIPE_NOT_SHOWN'), { componentStack: '\n    at RecipeView' });
+    await flush(5000);
+
+    const [event] = sentry.events();
+    expect(exceptionsOf(event)).toMatchObject([
+      { type: 'React ErrorBoundary CodedError', mechanism: { source: 'cause' } },
+      { type: 'CodedError', value: 'RECIPE_NOT_SHOWN' },
+    ]);
+    expect(exceptionsOf(event)[0]).not.toHaveProperty('value');
   });
 });
