@@ -1,6 +1,8 @@
 import { Children, type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import { CodedError } from '../../../errors/coded-error';
+import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
 import { Icon, type IconName } from '../../atoms/icon/icon';
 import styles from './status.module.css';
@@ -34,8 +36,10 @@ interface StatusProps {
  * Both live regions are always on the page, also with no message, because a screen reader only
  * announces a change in a region that was already there (G2 § 0.5). So the page keeps a `Status`
  * mounted and changes its message, and an error that follows a polite message is announced too.
+ * A tone that it does not know, which can only arrive untyped, throws `STATUS_TONE_UNKNOWN`.
  */
 export function Status({ tone, children, id }: StatusProps) {
+  if (!Object.hasOwn(TONES, tone)) throw new CodedError(CODES.STATUS_TONE_UNKNOWN);
   const { prefix, icon } = TONES[tone];
   const message =
     Children.toArray(children).length === 0 ? null : (

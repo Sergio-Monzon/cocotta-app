@@ -69,6 +69,7 @@
   - **La consecuencia para las pruebas:** buscar el rol `alert` ya no espera al fallo, porque la región está desde el principio. Las pruebas esperan al texto del fallo.
 - **`api-status`** usa `Status` en lugar de sus estilos propios. Eso cierra el aviso de M0 de que el estado no tenía un icono de forma propia.
 - **`labelId` y no `label`:** la regla de textos lee cualquier prop llamada `label` como un texto visible, y aquí la prop recibe un id del catálogo. Con otro nombre, la regla sigue protegiendo los `label` de verdad.
+- **Un valor desconocido falla con su código** (M1, T5, de la revisión de T4): un nombre que `Icon` no conoce lanza `ICON_NAME_UNKNOWN`, y un tono que `Status` no conoce, `STATUS_TONE_UNKNOWN`. Los tipos ya lo impiden, pero un valor puede llegar sin tipos, desde un control de Storybook o desde datos, y antes fallaba con un error de React o de desestructuración que no decía qué pasaba.
 
 ## Cobertura
 

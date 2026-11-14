@@ -5,6 +5,8 @@ import { render, screen } from '@testing-library/react';
 import { AlertTriangle, TriangleAlert } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
+import { CodedError } from '../../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Icon, type IconName } from '../../../../../src/shared/ui/atoms/icon/icon';
 import { LUCIDE_ICONS } from '../../../../../src/shared/ui/atoms/icon/lucide-icons';
@@ -128,6 +130,15 @@ describe('Icon', () => {
     renderIcon(<Icon name="atras" labelId="cocinar.atras" />);
 
     expect(screen.getByRole('img', { name: 'Atrás' }).getAttribute('aria-hidden')).toBeNull();
+  });
+
+  // A name can arrive untyped, from a story control or from data. It must fail with a code that
+  // says what went wrong, not with React's «Element type is invalid».
+  it('fails with a coded error for a name that it does not know', () => {
+    const unknown = 'no-such-icon' as IconName;
+
+    expect(() => renderIcon(<Icon name={unknown} />)).toThrow(CodedError);
+    expect(() => renderIcon(<Icon name={unknown} />)).toThrow(CODES.ICON_NAME_UNKNOWN);
   });
 
   it('gives each copy of the verified mark its own mask, so that two on a page do not share one', () => {

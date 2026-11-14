@@ -14,7 +14,9 @@ describe('CODES', () => {
     expect(Object.entries(CODES)).toEqual([
       ['API_CONTRACT_MISMATCH', 'API_CONTRACT_MISMATCH'],
       ['API_ERROR_STATUS', 'API_ERROR_STATUS'],
+      ['ICON_NAME_UNKNOWN', 'ICON_NAME_UNKNOWN'],
       ['ROOT_ELEMENT_MISSING', 'ROOT_ELEMENT_MISSING'],
+      ['STATUS_TONE_UNKNOWN', 'STATUS_TONE_UNKNOWN'],
     ]);
   });
 

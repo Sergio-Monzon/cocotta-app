@@ -11,8 +11,12 @@ const codes = {
   API_CONTRACT_MISMATCH: 'API_CONTRACT_MISMATCH',
   /** The API answered with an error status. */
   API_ERROR_STATUS: 'API_ERROR_STATUS',
+  /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
+  ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
   /** `index.html` has no element with the id "root". */
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
+  /** `Status` received a tone that is not one of the four states of G1 § 3.4. */
+  STATUS_TONE_UNKNOWN: 'STATUS_TONE_UNKNOWN',
 } as const;
 
 export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);
