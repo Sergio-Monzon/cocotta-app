@@ -1,0 +1,244 @@
+// Contrast of G2's component pairs in the four themes, read from the tokens of this repository
+// (ADR-0008). Exits with 1 if a pair falls below its threshold, if a token of a pair does not
+// resolve to a color, or if the negative control is not detected. `pnpm test` runs it through
+// `tools/test/check-contrast.test.mjs`, so the CI checks it on every push.
+//
+// Ported from the private vault of the project, at vault commit 11b9217:
+// `03-Marca/06_Guia_Marca_A/G2/herramientas/contraste_componentes.mjs` (G2, part B, E09-1), with
+// its dependency `03-Marca/herramientas/contrast.mjs`, now `tools/contrast/contrast.mjs`. The 22
+// pairs, their order, their thresholds and the negative control are the vault's. What changed:
+// - The tokens come from `packages/tokens/tokens`, not from the vault's copy of G1, with the same
+//   list of files per theme minus `brand.json`, which this repository does not keep and which no
+//   color refers to (`packages/tokens/README.md`).
+// - Each threshold compares the exact ratio, where the vault compared the one printed with two
+//   decimals. It can only be stricter, never looser.
+// - The ratios come from importing `contrast.mjs` instead of running it once per theme.
+// - The labels and messages are in English, like the rest of the code, and the check is a function,
+//   so that a test can feed it pairs and themes that must fail.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { contrastLine, ratio } from './contrast/contrast.mjs';
+
+const TOKENS = join(import.meta.dirname, '../packages/tokens/tokens');
+
+/** The four themes: the file of each, and its name in the report. */
+export const THEMES = {
+  light: ['light', 'Light'],
+  dark: ['dark', 'Dark'],
+  highContrast: ['high-contrast', 'Light at 7:1'],
+  darkHighContrast: ['dark-high-contrast', 'Dark at 7:1'],
+};
+
+/** The 7:1 themes ask for 7:1 for text and 4.5:1 for shapes. The others, for 4.5:1 and 3:1. */
+const isHighContrast = (theme) => theme.endsWith('ighContrast');
+
+const DARK_THEMES = new Set(['dark', 'darkHighContrast']);
+
+/** G2's component pairs: [label, foreground token, background token, kind], kind `text` or `ui`. */
+export const PAIRS = [
+  ['button-serious · text', 'button-serious.foreground', 'button-serious.background', 'text'],
+  [
+    'button-serious · shape against the canvas',
+    'button-serious.background',
+    'color.surface.default',
+    'ui',
+  ],
+  [
+    'button-serious · shape against a sheet or dialog',
+    'button-serious.background',
+    'color.surface.raised',
+    'ui',
+  ],
+  ['toast · text', 'toast.foreground', 'toast.background', 'text'],
+  ['toast · shape against the canvas', 'toast.background', 'color.surface.default', 'ui'],
+  ['ai-chip · text', 'ai-chip.foreground', 'ai-chip.background', 'text'],
+  ['ai-chip · border against the card', 'ai-chip.border', 'color.surface.raised', 'ui'],
+  ['ai-chip · border against the canvas', 'ai-chip.border', 'color.surface.default', 'ui'],
+  [
+    'ai.notice · border and icon against its background',
+    'color.ai.notice.border',
+    'color.surface.raised',
+    'ui',
+  ],
+  ['celebrate-pill · text', 'celebrate-pill.foreground', 'celebrate-pill.background', 'text'],
+  [
+    'celebrate-pill · border against surface.alt (brief celebration)',
+    'celebrate-pill.border',
+    'color.surface.alt',
+    'ui',
+  ],
+  [
+    'celebrate-pill · border against the canvas',
+    'celebrate-pill.border',
+    'color.surface.default',
+    'ui',
+  ],
+  ['badge.level · glyph on the fill', 'color.badge.level.glyph', 'color.badge.level.fill', 'ui'],
+  [
+    'badge.level · contour against the canvas',
+    'color.badge.level.contour',
+    'color.surface.default',
+    'ui',
+  ],
+  [
+    'badge.level · contour against the card',
+    'color.badge.level.contour',
+    'color.surface.raised',
+    'ui',
+  ],
+  [
+    'badge.level · ribbon border against the canvas',
+    'color.badge.level.ribbon-border',
+    'color.surface.default',
+    'ui',
+  ],
+  [
+    'badge.level · unearned: contour against the canvas',
+    'color.badge.level.contour-unearned',
+    'color.surface.default',
+    'ui',
+  ],
+  [
+    'badge.level · unearned: glyph on surface.alt',
+    'color.badge.level.glyph-unearned',
+    'color.surface.alt',
+    'ui',
+  ],
+  ['progress · fill against the track', 'color.progress.fill', 'color.progress.track', 'ui'],
+  ['progress · fill against the card', 'color.progress.fill', 'color.surface.raised', 'ui'],
+  ['checkbox · border against the canvas (15b)', 'checkbox.border', 'color.surface.default', 'ui'],
+  ['checkbox · check mark on its background', 'checkbox.check', 'checkbox.background', 'ui'],
+];
+
+/**
+ * The serious button painted with `color.text.inverse`, the mistake that its own token prevents. It
+ * must fail in the dark themes: if it passed, the check could not see that mistake. In the light
+ * themes it passes, which is why nobody would notice it there.
+ */
+export const NEGATIVE_CONTROL = [
+  'NEGATIVE CONTROL · text.inverse on action.serious.bg',
+  'color.text.inverse',
+  'color.action.serious.bg',
+  'text',
+];
+
+const flat = (o, p = [], acc = {}) => {
+  for (const [k, v] of Object.entries(o)) {
+    if (k.startsWith('$')) continue;
+    if (v && typeof v === 'object' && '$value' in v) acc[[...p, k].join('.')] = v;
+    else if (v && typeof v === 'object') flat(v, [...p, k], acc);
+  }
+  return acc;
+};
+const rd = (f) => JSON.parse(readFileSync(f, 'utf8'));
+
+/**
+ * Reads the tokens of each theme, as `packages/tokens/src/build-tokens.ts` does: the shared files and
+ * the file of the theme. Returns, per theme, a function that resolves a token to its final value, or
+ * to `undefined` if it does not exist or its references go nowhere.
+ */
+export function readThemes(tokens = TOKENS) {
+  const component = readdirSync(join(tokens, 'component'))
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => `component/${f}`);
+  const common = [
+    'primitives/color.json',
+    'primitives/dimension.json',
+    'semantic/global.json',
+    'semantic/color-aliases.json',
+    'typography.json',
+    'motion.json',
+    ...component,
+  ];
+
+  const ctx = {};
+  for (const [t, [file]] of Object.entries(THEMES)) {
+    const all = {};
+    for (const f of [...common, `semantic/${file}.json`])
+      Object.assign(all, flat(rd(join(tokens, f))));
+    const resolve = (v, depth = 0) => {
+      if (depth > 20) return undefined;
+      if (typeof v === 'string') {
+        const m = /^\{([^}]+)\}$/.exec(v);
+        if (!m) return v;
+        return m[1] in all ? resolve(all[m[1]].$value, depth + 1) : undefined;
+      }
+      return v;
+    };
+    ctx[t] = (k) => (k in all ? resolve(all[k].$value) : undefined);
+  }
+  return ctx;
+}
+
+/**
+ * Checks each pair, and the negative control, in each theme of `themes`. Returns the lines of the
+ * report, the pairs that passed out of the total, and the failures: pairs below their threshold,
+ * tokens that do not resolve to a color, and a negative control that a dark theme did not detect.
+ */
+export function checkComponentContrast(
+  themes,
+  { pairs = PAIRS, negativeControl = NEGATIVE_CONTROL } = {},
+) {
+  const out = [
+    '# Component pairs resolved from packages/tokens, in the four themes. Threshold: text 4.5:1, and',
+    '# 7:1 in the 7:1 themes; shapes 3:1, and 4.5:1 in the 7:1 themes. A pair below its threshold, or',
+    '# one that does not resolve, fails. At the end of each theme, a negative control.',
+  ];
+  let fails = 0;
+  let passed = 0;
+
+  for (const t of Object.keys(THEMES)) {
+    const v = themes[t],
+      hc = isHighContrast(t);
+    out.push(
+      '',
+      `### ${THEMES[t][1]} (text ${hc ? '7:1' : '4.5:1'}, shapes ${hc ? '4.5:1' : '3:1'})`,
+    );
+    const list = [...pairs, negativeControl];
+    // A color with transparency passes this filter, and then `parseHex` stops the whole check: its
+    // contrast depends on what lies under it, so it has no ratio of its own.
+    const bad = list
+      .flatMap((p) => [p[1], p[2]])
+      .filter((k) => !/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(String(v(k))));
+    if (bad.length) {
+      fails += bad.length;
+      out.push(`# UNRESOLVED in ${THEMES[t][1]}: ${[...new Set(bad)].join(', ')}`);
+      continue;
+    }
+    for (const p of list) {
+      const [fg, bg] = [v(p[1]), v(p[2])];
+      const r = ratio(fg, bg);
+      const th = p[3] === 'text' ? (hc ? 7 : 4.5) : hc ? 4.5 : 3;
+      const pass = r >= th;
+      let verdict;
+      if (p === negativeControl) {
+        const darkTheme = DARK_THEMES.has(t);
+        if (darkTheme) verdict = pass ? 'CONTROL NOT DETECTED' : 'fails, as it should';
+        else verdict = pass ? 'passes in this theme, which is why light hides it' : 'fails';
+        if (darkTheme && pass) fails++;
+      } else {
+        verdict = pass ? 'PASS' : 'FAIL';
+        if (pass) passed++;
+        else fails++;
+      }
+      out.push(
+        `# ${p[0]} · ${p[1]} / ${p[2]} [${p[3]}, ${th}:1] → ${verdict}`,
+        contrastLine(fg, bg),
+      );
+    }
+  }
+
+  const total = pairs.length * Object.keys(THEMES).length;
+  out.push('', `# ${passed} of ${total} pairs pass · ${fails} failures`);
+  return { lines: out, passed, total, failures: fails };
+}
+
+function main() {
+  const report = checkComponentContrast(readThemes());
+  console.log(report.lines.join('\n'));
+  process.exitCode = report.failures ? 1 : 0;
+}
+
+if (import.meta.main) main();
