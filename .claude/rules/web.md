@@ -11,6 +11,7 @@ paths:
 - Ningún color escrito a mano. Si falta un valor, se propone el token al PO, no se escribe el color.
 - Stylelint lo comprueba en el pre-commit y en la CI (`pnpm lint:css`, [ADR-0008](../../docs/adr/0008-puertas-de-la-web.md)): ningún color hexadecimal, con nombre o hecho con una función, y las propiedades de color, fuente, duración y curva solo con `var(--cc-…)`. Apagar una regla en una línea exige escribir el motivo tras `--`.
 - Stylelint no ve los estilos en línea de JSX (`style={{…}}`). No se usan para ningún valor de G1.
+- Los cinco roles con tamaño fluido de G1 (`display`, `h1`, `cook-step`, `cook-quantity` y `cook-timer`) usan `--cc-typography-<rol>-font-size-fluid`. `-font-size` es su tamaño fijo, el de la app nativa ([README de los tokens](../../packages/tokens/README.md)).
 
 ## Textos
 
