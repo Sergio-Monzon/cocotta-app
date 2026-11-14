@@ -64,4 +64,21 @@ Los archivos de `tokens/` son copias de G1, versión del 20/10/2026. Solo conser
 ## Límites
 
 - `fontVariationSettings` no sale como variable, como pide G1. La web escribe aparte los ejes de la serif.
-- De las pruebas que G1 pide para la CI, aquí están la paridad de temas y las referencias CSS. El contraste de los pares de G2 está en `tools/check-contrast.mjs`, que lee estos tokens (ADR-0008). Capas, formato, PR-27, pie de foto y movimiento quedan para T3 de M1 (ADR-0005).
+- Las pruebas de G1 que necesitan componentes, la mascota o la app nativa todavía no existen. Están en la tabla siguiente.
+
+## Pruebas de G1
+
+G1 pide estas pruebas para la CI en la tabla «Pruebas en integración continua» de su README. Dice que validó los tokens con un script propio, pero ese script no está en la bóveda, así que las pruebas se escriben desde la tabla y citan su fila o su apartado de `G1_Fundamentos.md`. Todas van en `pnpm test`.
+
+| Prueba de G1 | Dónde | Qué queda fuera |
+| --- | --- | --- |
+| Paridad de temas | `build-tokens.test.ts`: las mismas variables en los cuatro temas. `g1-rules.test.ts`: «reducir movimiento» solo trae claves de `motion.json`, con su tipo | — |
+| Capas | `g1-rules.test.ts`: ningún `{ref.` en `component/*`, `typography.json`, `motion.json` ni `motion-reduce.json` | — |
+| Referencias | `build-tokens.test.ts`: la compilación se detiene con una referencia que no se resuelve o con un ciclo | — |
+| Referencias CSS | `build-tokens.test.ts`: ningún `var()` sin definir y ningún color del tema congelado en un token común | — |
+| Formato | `g1-rules.test.ts`: todo token `color` es hexadecimal de 6 u 8 dígitos o una referencia, y ningún archivo tiene `$description` en la raíz | Los colores dentro de una sombra (`rgba()` en `elevation.card` del tema claro) no son tokens `color`, y no se comprueban |
+| PR-27 | `g1-rules.test.ts`: los 20 roles miden 13 px o más en la web, y los 5 tamaños fluidos también, con sus límites en `rem` | La parte móvil (`maxFontSizeMultiplier` y la fuente de cada rol): no hay app nativa y esos datos no se copian |
+| Contraste | `tools/check-contrast.mjs`: los 22 pares de G2 en los cuatro temas. `tools/test/check-contrast.test.mjs`: T-7, el pie sobre la tarjeta sin foto a 13:1 | Los pares de `G1_contraste.txt` y de `E3_Color/contraste.txt` |
+| Marketing | `build-tokens.test.ts`: ninguna variable `--cc-marketing-` | El archivo no se copia, así que no hay referencias que comprobar |
+| Pie de foto (T-1 a T-8) | `g1-rules.test.ts`: `photo.caption.max-lines`, 1 en los temas a 7:1 y 2 en los otros (la parte de T-8 que es un token). T-7, en el contraste | T-1 a T-6 y la tabla de verdad de T-8 miden la tarjeta dibujada: llegan con su componente |
+| Movimiento | `g1-rules.test.ts`: el único bucle, dormitar, cabe en `motion.limit.loop-max`; con «reducir movimiento», ninguna distancia y ningún fundido de más de `reduce-crossfade` | El intervalo de luminancia, que comprueba el validador de la PoC de la mascota, y la prueba de integración de que ninguna transición dibujada desplaza |

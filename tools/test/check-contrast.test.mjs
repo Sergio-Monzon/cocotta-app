@@ -36,6 +36,20 @@ describe('contrastLine', () => {
   });
 });
 
+describe('G1 · T-7, the card without a photo', () => {
+  // `G1_Fundamentos.md` § 7.7 and the alias rule, § 5: the caption on the placeholder reaches 13:1
+  // in every theme (measured: 13.07, 13.99, 15.94 and, for the dark theme at 7:1, 17.17).
+  it('keeps the caption at 13:1 or more on the placeholder, in the four themes', () => {
+    const ratios = Object.entries(readThemes()).map(([theme, resolve]) => [
+      theme,
+      ratio(resolve('color.photo.caption-on-placeholder'), resolve('color.photo.placeholder')),
+    ]);
+
+    expect(ratios.filter(([, value]) => !(value >= 13))).toEqual([]);
+    expect(ratios).toHaveLength(4);
+  });
+});
+
 /** Four themes that answer with the same colors, so that only the thresholds tell them apart. */
 function themesOf(colors) {
   const resolve = (key) => colors[key];
