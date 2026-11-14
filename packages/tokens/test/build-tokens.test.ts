@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import type { FormatFnArguments } from 'style-dictionary/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildTokens, type BuiltTokens } from '../src/build-tokens.ts';
+import { blockFormat, buildTokens, type BuiltTokens } from '../src/build-tokens.ts';
 
 // The selectors and the values come from G1's token README, the reference for this build.
 const COMMON = ':root';
@@ -247,5 +248,20 @@ describe('buildTokens with tokens that break a rule of G1', () => {
     // Both references exist, so the cycle is the only error. Style Dictionary counts it as a
     // reference that could not be found.
     await expect(buildTokens(folder)).rejects.toThrow('Reference Errors');
+  });
+});
+
+describe('the format cocotta/css/block', () => {
+  it('stops without `unfilteredTokens`, instead of looking references up in one block only', () => {
+    // With only the tokens of the block it writes, the warning about filtered out references would
+    // come back for G1's design, in which a shared token points at the theme block.
+    const args: FormatFnArguments = {
+      dictionary: { tokens: {}, allTokens: [], tokenMap: new Map() },
+      file: { destination: 'own.css' },
+      options: {},
+      platform: {},
+    };
+
+    expect(() => blockFormat(args)).toThrow('cocotta/css/block needs `unfilteredTokens`');
   });
 });

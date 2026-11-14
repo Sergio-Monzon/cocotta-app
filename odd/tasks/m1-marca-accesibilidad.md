@@ -119,7 +119,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
-  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y el commit de `latin-ext`, que incluye este progreso. Sin PR todavía.
+  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y el commit de `latin-ext`, que incluye este progreso. Después, `20b5727` (colores de sombra en hexadecimal) y el commit del formato `cocotta/css/block`, que incluye su progreso. Sin PR todavía.
 
 ## Progreso
 
@@ -287,6 +287,36 @@ Decisiones por defecto, que el PO puede cambiar:
     - `elevation.card` del tema claro escribe sus colores con `rgba()`, y la regla de formato pide hexadecimal. ¿La regla cubre también los colores de una sombra?
 
   **Tamaño:** unas 810 líneas escritas a mano, contando este progreso. De ellas, 35 son los tamaños copiados de G1 y unas 450 son pruebas. Supera la guía de 400 porque junta seis piezas, cada una con sus pruebas: tamaños fluidos, avisos, pruebas de G1, `latin-ext`, la revisión de T2 y la documentación.
+
+- 2026-11-14 · **T3, seguimiento: los colores de las sombras y dos avisos de la revisión.** Ruta: delegada, con un redactor para los tokens, sus pruebas, este documento y la copia de G1 en la bóveda.
+
+  **Decisión del PO:** la regla de formato de G1 («los colores, en hexadecimal») cubre también los colores dentro de una sombra. Responde a la segunda pregunta de T3 sobre G1. La de los tamaños fluidos de § 4 sigue abierta.
+
+  **Conversiones,** en `elevation.card` del tema claro, la única sombra con `rgba()` o `hsla()` en `packages/tokens/tokens/`. El RGB se copia, y la transparencia pasa a `round(a × 255)` en dos dígitos:
+  - `rgba(43, 33, 28, 0.07)` → `#2B211C12` (0,07 × 255 = 17,85 → 18);
+  - `rgba(43, 33, 28, 0.09)` → `#2B211C17` (0,09 × 255 = 22,95 → 23).
+
+  El mismo cambio, y nada más, va en la copia de G1 de la bóveda: `03-Marca/06_Guia_Marca_A/tokens/semantic/light.json`, commit `bc753e7`. Los 15 archivos de `packages/tokens/tokens/` siguen con los mismos `$value` y `$type` que G1. En `dist/tokens.css` solo cambia una línea, `--cc-elevation-card` del tema claro, y solo el formato de esos dos colores. `surface-colors.json` no cambia.
+
+  **Pruebas:**
+  - **Formato de las sombras:** una prueba nueva lee cada color dentro de una sombra o de otro valor compuesto, y pide hexadecimal de 6 u 8 dígitos o una referencia. Una sombra escrita como una sola cadena se lee entera. Encuentra exactamente 4: las dos capas de `elevation.card`, la placa de la imagen OG y `card.elevation`, que apunta a `elevation.card`.
+  - **R3-003:** la prueba de los tokens `color` pide exactamente 390, en lugar de más de 300: 128 primitivos, 54 por tema (README de los tokens de G1), 14 alias y 32 de componentes.
+  - **R3-001:** el formato `cocotta/css/block` ya no vuelve a `args.dictionary.tokens`. Sin `unfilteredTokens`, lanza un error que lo nombra. Una prueba llama al formato directamente sin ese campo. Queda cubierta la rama que T3 dejó sin cubrir.
+
+  **Rojo y verde:**
+  - Sombras: con los `rgba()`, falla 1 de las 11 pruebas de G1 y nombra los dos valores. Tras la conversión, pasan las 11.
+  - Recuento: con la cota de 300, quitar dos tokens `color` de `component/components.json` no hace fallar nada (10 de 10). Con el recuento exacto, falla con 388 en lugar de 390. El archivo se restauró.
+  - Formato sin `unfilteredTokens`: con la función exportada pero sin cambios, falla 1 de 29 («expected [Function] to throw an error»). Tras el cambio, pasan las 29.
+
+  **Comprobaciones observadas:**
+  - `pnpm format:check`, `pnpm lint` y `pnpm typecheck`.
+  - `pnpm test:tokens`, con 2 archivos y 29 pruebas; `pnpm test`, con 37 y 577; `pnpm check:contrast`, 88 de 88.
+  - `pnpm test:coverage`, con 41 archivos y 597 pruebas: 99,71 % de sentencias, 95,79 % de ramas, 100 % de funciones y 100 % de líneas.
+  - `VITE_API_BASE_URL=http://127.0.0.1:3000 pnpm build:web`: las mismas medidas que en T3, con el CSS en 30,29 kB y el precache en 12 entradas y 503,28 KiB.
+
+  **Pendiente:** la revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+
+  **Tamaño:** unas 120 líneas escritas a mano, contando este progreso.
 
 ## Siguiente paso
 

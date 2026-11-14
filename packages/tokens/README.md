@@ -44,7 +44,7 @@ G1 da a cinco roles un tamaño fluido para la web, un `clamp()` en `$extensions.
 
 Todos los avisos de Style Dictionary detienen la compilación (`log.warnings: 'error'`). Sin detalles, porque compila en silencio: con `log.verbosity: 'verbose'`, el error nombra cada token.
 
-- **Un único aviso no aplica, y no se emite:** «filtered out token references». Style Dictionary busca las referencias de cada bloque solo en ese bloque, y un token común apunta a propósito al bloque del tema con `var()` (G1). El formato `cocotta/css/block` busca las referencias en los dos bloques de la pasada. Una referencia a un token que no sale en el CSS, como uno solo de TypeScript, sigue deteniendo la compilación.
+- **Un único aviso no aplica, y no se emite:** «filtered out token references». Style Dictionary busca las referencias de cada bloque solo en ese bloque, y un token común apunta a propósito al bloque del tema con `var()` (G1). El formato `cocotta/css/block` busca las referencias en los dos bloques de la pasada. Una referencia a un token que no sale en el CSS, como uno solo de TypeScript, sigue deteniendo la compilación. Si Style Dictionary no le pasa los tokens sin filtrar (`unfilteredTokens`), el formato detiene la compilación en lugar de buscar solo en su bloque.
 - **Una referencia que no se resuelve o que forma un ciclo** también detiene la compilación. Las pruebas lo comprueban con sus propios tokens.
 - **Si los bloques comunes de los cuatro temas no son idénticos,** la compilación se detiene: un token común ha congelado el valor de un tema. Una prueba lo provoca con un token común que mezcla un primitivo y un color del tema.
 

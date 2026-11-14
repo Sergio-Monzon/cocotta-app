@@ -124,16 +124,21 @@ const cssVariables = StyleDictionary.hooks.formats[formats.cssVariables] as Form
  * these two blocks that is G1's design: a shared token points at the active theme with `var()`, and
  * a test checks that each variable exists. This silences that warning and nothing else: a reference
  * to a token that is not in the CSS, such as one limited to TypeScript, still fails the build.
+ * Without `unfilteredTokens` it stops, instead of falling back to the tokens of one block.
  */
 const BLOCK_FORMAT = 'cocotta/css/block';
-const blockFormat: FormatFn = (args) =>
-  cssVariables({
+export const blockFormat: FormatFn = (args) => {
+  const { unfilteredTokens } = args.dictionary;
+  if (unfilteredTokens === undefined) {
+    throw new Error(
+      `${BLOCK_FORMAT} needs \`unfilteredTokens\` to look references up in both blocks of the pass.`,
+    );
+  }
+  return cssVariables({
     ...args,
-    dictionary: {
-      ...args.dictionary,
-      tokens: cssTokens(args.dictionary.unfilteredTokens ?? args.dictionary.tokens),
-    },
+    dictionary: { ...args.dictionary, tokens: cssTokens(unfilteredTokens) },
   });
+};
 
 const dictionary = new StyleDictionary({
   // Every warning fails the build. Silent, so that a build that passes prints nothing: with
