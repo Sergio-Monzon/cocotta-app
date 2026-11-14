@@ -36,12 +36,17 @@ export function ApiStatusView({ apiStatus }: { apiStatus: ApiStatus }) {
   const values = apiStatus.state === 'available' ? { estado: apiStatus.status } : undefined;
 
   // The written prefix says the state as well as the color, so the state survives without color.
+  // The catalog joins the two, because the space and the order between them belong to the language.
   return (
     <p role={role} className={[styles.status, tone].join(' ')}>
-      <strong>
-        <FormattedMessage id={prefix} />
-      </strong>{' '}
-      <FormattedMessage id={message} values={values} />
+      <FormattedMessage
+        id="estado.con_prefijo"
+        values={{
+          prefijo: <FormattedMessage id={prefix} />,
+          mensaje: <FormattedMessage id={message} values={values} />,
+          strong: (chunks) => <strong>{chunks}</strong>,
+        }}
+      />
     </p>
   );
 }

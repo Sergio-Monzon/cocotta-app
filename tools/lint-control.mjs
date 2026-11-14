@@ -27,6 +27,11 @@ const CODE_CONTROLS = [
     fixture: 'web-observability.ts',
     lintedAs: 'apps/web/src/features/rule/lint-control-observability.ts',
   },
+  { fixture: 'web-text.tsx', lintedAs: 'apps/web/src/features/rule/lint-control-text.tsx' },
+  { fixture: 'web-atom.tsx', lintedAs: 'apps/web/src/shared/ui/atoms/rule/lint-control.tsx' },
+  // The same fixture in each app, at the same depth, so that its import resolves in both.
+  { fixture: 'coded-error.ts', lintedAs: 'apps/api/src/recipes/lint-control-coded-error.ts' },
+  { fixture: 'coded-error.ts', lintedAs: 'apps/web/src/features/lint-control-coded-error.ts' },
 ];
 
 const CODE_RULES_UNDER_CONTROL = [
@@ -34,8 +39,10 @@ const CODE_RULES_UNDER_CONTROL = [
   '@typescript-eslint/no-explicit-any',
   '@typescript-eslint/no-floating-promises',
   '@typescript-eslint/switch-exhaustiveness-check',
+  'no-restricted-globals',
   'no-restricted-properties',
   'no-restricted-syntax',
+  'formatjs/no-literal-string-in-jsx',
 ];
 
 const STYLE_CONTROLS = [
@@ -60,7 +67,11 @@ const eslint = new ESLint({
     files: ['**/*.ts'],
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: CODE_CONTROLS.map(({ lintedAs }) => lintedAs) },
+        projectService: {
+          allowDefaultProject: CODE_CONTROLS.map(({ lintedAs }) => lintedAs),
+          // The default limit of 8 guards against a glob that is too wide. These are exact paths.
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: CODE_CONTROLS.length,
+        },
       },
     },
   },

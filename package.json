@@ -54,6 +54,7 @@
     "@eslint/js": "10.0.1",
     "@vitest/coverage-v8": "5.1.0",
     "eslint": "10.14.0",
+    "eslint-plugin-formatjs": "8.1.4",
     "husky": "9.1.7",
     "lint-staged": "17.6.0",
     "prettier": "3.9.10",
