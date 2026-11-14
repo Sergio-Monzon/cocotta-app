@@ -103,7 +103,9 @@ Se trae de la bóveda, sin reescribirla, desde el commit `11b9217` de la bóveda
 - **Lee los tokens del repositorio,** `packages/tokens/tokens`, con la misma lista de archivos por tema que la compilación. Falta `brand.json`, que el repositorio no guarda y al que no apunta ningún color.
 - **Qué cambia:** cada umbral compara la razón exacta, y no la redondeada a dos decimales como en la bóveda, así que solo puede ser más estricta. Las razones se calculan importando `contrast.mjs`, en lugar de ejecutarlo una vez por tema. Los textos del informe están en inglés, como el resto del código, y la comprobación es una función, para que una prueba le pase pares y temas que deben fallar.
 - **Comprobado:** las 92 líneas de contraste, 23 por tema, son idénticas byte a byte a las de la herramienta de la bóveda, y pasan los 88 pares.
-- **Dónde corre:** `tools/test/check-contrast.test.mjs` va en `pnpm test`, así que la CI lo comprueba en cada push. Las pruebas también le pasan un par que falla, un token que no existe, un control negativo que no falla y unos temas falsos que separan los dos umbrales. `pnpm check:contrast` imprime el informe completo.
+- **Dónde corre:** `tools/test/check-contrast.test.mjs` va en `pnpm test`, así que la CI lo comprueba en cada push. Las pruebas también le pasan un par que falla, un token que no existe, un color con transparencia, un control negativo que no falla y unos temas falsos que separan los dos umbrales. `pnpm check:contrast` imprime el informe completo.
+- **Un color con transparencia** no tiene razón de contraste propia, porque depende de lo que haya debajo. Su par falla con el aviso `TRANSLUCENT` de la herramienta, como uno que no se resuelve, y el resto del tema se sigue comprobando (M1, T3).
+- **Los temas a 7:1** se reconocen por su nombre exacto en una lista, como los oscuros, y no por cómo termina el nombre: un tema nuevo no recibe los umbrales de otro por llamarse parecido (M1, T3).
 - **El pre-push** solo la ejecuta si cambia su código: Vitest no sabe que lee los JSON de los tokens. La CI la ejecuta siempre.
 
 ## axe con AAA en los temas a 7:1
