@@ -119,7 +119,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
-  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y el commit de `latin-ext`, que incluye este progreso. Después, `20b5727` (colores de sombra en hexadecimal) y el commit del formato `cocotta/css/block`, que incluye su progreso. Sin PR todavía.
+  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR abierto contra `feat/m1-web-gates` mientras el #23 siga abierto.
 
 ## Progreso
 
@@ -318,6 +318,14 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 120 líneas escritas a mano, contando este progreso.
 
+- 2026-11-14 · **Revisión nativa del tramo 3:** riesgo medio, por `.claude/rules/web.md`, con 831 líneas, así que había que revisarlo por tamaño. Consentida por el PO, aprobada sin correcciones con la lente de fiabilidad (`review-f36971692fd91a0d`, autoridad consumida). Cubre desde `b4fa615` hasta `4f2590c`.
+  - **Sus tres avisos los resuelven `20b5727` y `bdea0e8`:**
+    - la prueba de formato no miraba los colores de las sombras;
+    - el recuento de colores solo exigía «más de 300»;
+    - el formato `cocotta/css/block` podía volver en silencio al aviso de Style Dictionary.
+  - **Esos dos commits no tienen revisión propia:** riesgo medio y 112 líneas, por debajo del presupuesto (`under_budget`). Según el protocolo, quedan pendientes y entran en la revisión del tramo siguiente, que sale de esta rama con `4f2590c` como frontera.
+  - **Sigue abierta** la pregunta al PO sobre qué roles son fluidos. La recomendación es los cinco de los tokens, porque todos tienen límites en `rem` y el máximo no pasa de 1,6 veces el mínimo.
+
 ## Siguiente paso
 
-Los PR del tramo 2 y del tramo 3, este apilado sobre el anterior, y la revisión nativa del tramo 3. T4 necesita antes D-COMP y D-ICON. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PO fusiona el #23 (tramo 2) y el PR del tramo 3. Después, T4: Storybook, `shared/ui`, los iconos (Lucide y los 19 propios, D-ICON) y los tres primeros componentes de la base de 12 (D-COMP), con una fuente única para los códigos de `CodedError`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
