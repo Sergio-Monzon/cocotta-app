@@ -70,7 +70,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. `Link`, el primero de los nueve, ya se hizo en T5 con la skill; quedan ocho. Ruta: delegada.
+- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. `Link`, el primero de los nueve, ya se hizo en T5 con la skill; quedan ocho. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE). Ruta: delegada.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -477,6 +477,12 @@ Decisiones por defecto, que el PO puede cambiar:
   - El enlace dentro de una frase, cuando G2 tenga un mensaje con el enlace dentro.
 
   **Tamaño:** unas 750 líneas escritas a mano, sin contar este progreso. De ellas, 255 son pruebas, unas 240 la skill y 133 `Link` con sus historias. Supera la guía de 400 porque junta la skill, su primer componente y los avisos de la revisión de T4, cada uno con sus pruebas.
+
+- 2026-11-15 · **Tamaño de los iconos, decisión del PO (D-ICONSIZE):**
+  - **Junto a un texto,** el icono mide `1em`, como ahora: tiene el tamaño de su texto y crece con el zoom y con ACC-1.
+  - **Suelto, sin texto al lado** (barra de pestañas, botón solo con icono, estado vacío), usa tokens nuevos en `rem` con la escala de E4: 1, 1,25, 1,5, 2 y 3 rem, es decir, 16, 20, 24, 32 y 48 px.
+  - **Cuándo:** los tokens entran en G1 cuando los necesite el primer componente, la barra de pestañas de T6. Entonces se decide si sus 22 px de G2 pasan a 24, porque G2 usa 18 y 22, que no están en la escala.
+  - **Se descartan:** solo tokens, porque obligaría a elegir un tamaño en cada lugar con texto, y solo `1em`, porque no sirve sin un texto que marque el tamaño.
 
 ## Siguiente paso
 
