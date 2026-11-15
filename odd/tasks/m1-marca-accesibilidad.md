@@ -70,7 +70,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. `Link`, el primero de los nueve, ya se hizo en T5 con la skill; quedan ocho. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE). Ruta: delegada.
+- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. `Link`, el primero de los nueve, ya se hizo en T5 con la skill; quedan ocho. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE). De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Ruta: delegada.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -121,7 +121,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR #23, fusionado en `develop` como `269ab2e`.
   - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
   - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
-  - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. PR sin abrir.
+  - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. PR sin abrir. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR abierto contra `feat/m1-storybook` mientras el #25 siga abierto.
 
 ## Progreso
 
@@ -484,6 +484,11 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Cuándo:** los tokens entran en G1 cuando los necesite el primer componente, la barra de pestañas de T6. Entonces se decide si sus 22 px de G2 pasan a 24, porque G2 usa 18 y 22, que no están en la escala.
   - **Se descartan:** solo tokens, porque obligaría a elegir un tamaño en cada lugar con texto, y solo `1em`, porque no sirve sin un texto que marque el tamaño.
 
+- 2026-11-15 · **Revisión nativa del tramo 5:** riesgo medio, por `.claude/rules/web.md`, y 843 líneas, así que había que revisarlo por tamaño. Consentida por el PO, aprobada sin correcciones con la lente de fiabilidad (`review-8089da7b8b90eab2`, autoridad consumida). Cubre desde `2fedf72` hasta `e781d81`, que pasa a ser la frontera revisada. Sus tres avisos pasan a T6:
+  - solo se prueba la rama `propia` de `celebrar.comentar.enlace`;
+  - la prueba del flujo cortado del servidor estático depende de cuándo llega el primer trozo;
+  - ninguna prueba arranca el script del servidor con argumentos válidos.
+
 ## Siguiente paso
 
-Los PR de los tramos 4 y 5 contra `develop`: el del tramo 5 va apilado sobre el del 4, así que conviene fusionar antes el 4. Después, T6: los ocho componentes que quedan, con la skill. Siguen abiertas para el PO nueve preguntas sobre valores de G1 y G2, seis de T4 y tres de T5, todas en ADR-0009. Conviene responderlas antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+Los PR de los tramos 4 y 5 contra `develop`: el del tramo 5 va apilado sobre el del 4, así que conviene fusionar antes el 4. Después, T6: los ocho componentes que quedan, con la skill. Siguen abiertas para el PO ocho preguntas sobre valores de G1 y G2, cinco de T4 y tres de T5, todas en ADR-0009; la del tamaño de los iconos ya está resuelta (D-ICONSIZE). Conviene responderlas antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
