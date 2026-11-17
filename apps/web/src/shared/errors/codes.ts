@@ -17,6 +17,10 @@ const codes = {
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
   /** `Status` received a tone that is not one of the four states of G1 § 3.4. */
   STATUS_TONE_UNKNOWN: 'STATUS_TONE_UNKNOWN',
+  /** `TextField` received the text that it holds and a text to start with, which cannot both rule. */
+  TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
+  /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */
+  TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE: 'TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE',
 } as const;
 
 export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);

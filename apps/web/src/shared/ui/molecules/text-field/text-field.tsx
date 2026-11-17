@@ -1,11 +1,34 @@
 import { useId } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { CodedError } from '../../../errors/coded-error';
+import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
 import { Status } from '../status/status';
 import styles from './text-field.module.css';
 
-interface TextFieldProps {
+/**
+ * The text that it holds comes in one of two ways. A page that keeps the text gives `value` and
+ * `onChange`; one that only reads it at the end gives, at most, `defaultValue`. Never both: with both,
+ * one of the two texts is lost, and a `value` without `onChange` could never change.
+ */
+type ValueProps =
+  | {
+      /** What it holds, for a page that keeps the text. */
+      value: string;
+      /** Receives the text after each change. */
+      onChange: (value: string) => void;
+      defaultValue?: never;
+    }
+  | {
+      value?: never;
+      /** What it starts with, for a page that only reads the text at the end. */
+      defaultValue?: string;
+      /** Receives the text after each change. */
+      onChange?: (value: string) => void;
+    };
+
+interface CommonProps {
   /**
    * The id in the catalog of its label, which is always its accessible name (D-FIELDLABEL), also
    * when it is out of sight. The hint never is.
@@ -35,12 +58,26 @@ interface TextFieldProps {
    * says. The browser stops there, so the limit cannot be passed and needs no error (D-FIELDLIMIT).
    */
   maxLength?: number;
-  /** What it holds, for a page that keeps the text. */
+}
+
+export type TextFieldProps = CommonProps & ValueProps;
+
+/**
+ * The two mistakes that `ValueProps` refuses, for props that arrive untyped, such as from a control
+ * of Storybook or from data: so they are read here as loosely as such a caller can send them.
+ */
+function checkValueProps({
+  value,
+  defaultValue,
+  onChange,
+}: {
   value?: string;
-  /** What it starts with, for a page that only reads the text at the end. */
   defaultValue?: string;
-  /** Receives the text after each change. */
-  onChange?: (value: string) => void;
+  onChange?: unknown;
+}): void {
+  if (value === undefined) return;
+  if (defaultValue !== undefined) throw new CodedError(CODES.TEXT_FIELD_VALUE_AND_DEFAULT_VALUE);
+  if (onChange === undefined) throw new CodedError(CODES.TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE);
 }
 
 /**
@@ -48,7 +85,9 @@ interface TextFieldProps {
  * (G2 § 1 and annex B, the board's `.field`; the PO's decisions of 17/11/2026). Its height comes from
  * its content: the line of `body`, its padding and its border. The field of several lines waits for
  * its first screen, the report sheet (14b). The error is mounted from the start, as a `Status` with
- * no message, so that a screen reader announces it when it arrives (G2 § 0.5).
+ * no message, so that a screen reader announces it when it arrives (G2 § 0.5). Given its text in
+ * both ways at once, which can only arrive untyped, it throws `TEXT_FIELD_VALUE_AND_DEFAULT_VALUE`
+ * or `TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE`.
  */
 export function TextField({
   labelId,
@@ -66,6 +105,7 @@ export function TextField({
 }: TextFieldProps) {
   const intl = useIntl();
   const id = useId();
+  checkValueProps({ value, defaultValue, onChange });
   const inputId = `${id}-input`;
   const helpTextId = `${id}-help`;
   const errorTextId = `${id}-error`;
