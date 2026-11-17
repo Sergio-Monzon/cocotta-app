@@ -164,14 +164,25 @@ for (const theme of THEMES) {
       await expect(field).toHaveAttribute('aria-invalid', 'true');
     });
 
-    test('keeps the dashed border of the inactive text field on hover', async ({ page }) => {
+    // D-INACTIVE: the text of every focusable inactive control is text.secondary on surface.alt.
+    test('draws the inactive text field as every inactive control, also on hover', async ({
+      page,
+    }) => {
       await openStory(page, 'molecules-textfield--inactive', theme);
       const field = page.getByRole('textbox');
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
 
       await field.hover();
       expect(await style(field, 'border-top-style')).toBe('dashed');
       expect(await style(field, 'border-top-color')).toBe(
         await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await style(field, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+      );
+      expect(await style(field, 'color')).toBe(secondary);
+      expect(await field.evaluate((node) => getComputedStyle(node, '::placeholder').color)).toBe(
+        secondary,
       );
     });
 

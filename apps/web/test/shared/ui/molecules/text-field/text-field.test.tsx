@@ -114,14 +114,17 @@ describe('TextField', () => {
       expect((input as HTMLInputElement).readOnly).toBe(true);
     });
 
-    it('looks as G2 draws it in 15e: a dashed border on surface.alt, with text.disabled', () => {
+    // D-INACTIVE (PO, 17/11/2026): like every focusable inactive control, the button among them.
+    it('looks like every inactive control: a dashed border on surface.alt, with text.secondary', () => {
       const inactive = declared('.input[aria-disabled="true"]');
 
       expect(inactive?.getPropertyValue('border-style')).toBe('dashed');
       expect(inactive?.getPropertyValue('background')).toBe('var(--cc-color-surface-alt)');
-      expect(inactive?.getPropertyValue('color')).toBe('var(--cc-color-text-disabled)');
-      expect(declared('.input[aria-disabled="true"]::placeholder')?.getPropertyValue('color')).toBe(
-        'var(--cc-color-text-disabled)',
+      expect(inactive?.getPropertyValue('color')).toBe('var(--cc-color-text-secondary)');
+      // The hint keeps its own color, which is already text.secondary.
+      expect(declared('.input[aria-disabled="true"]::placeholder')).toBeUndefined();
+      expect(declared('.input::placeholder')?.getPropertyValue('color')).toBe(
+        'var(--cc-color-text-secondary)',
       );
     });
   });

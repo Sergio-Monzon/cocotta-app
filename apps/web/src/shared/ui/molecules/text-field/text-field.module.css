@@ -85,18 +85,15 @@
 }
 
 /*
- * Inactive, as G2 draws the field in 15e: a dashed border, so that it does not depend on color, on
- * `surface.alt`, with `text.disabled` (G2, annex B: exempt, as inactive).
+ * Inactive, as every focusable inactive control of G2 (D-INACTIVE, 15e): a dashed border, so that it
+ * does not depend on color, on `surface.alt`, with `text.secondary` (5.83:1). The hint keeps its own
+ * `text.secondary`.
  */
 .input[aria-disabled='true'] {
   border-style: dashed;
   background: var(--cc-color-surface-alt);
-  color: var(--cc-color-text-disabled);
+  color: var(--cc-color-text-secondary);
   cursor: not-allowed;
-}
-
-.input[aria-disabled='true']::placeholder {
-  color: var(--cc-color-text-disabled);
 }
 
 /* `caption` in `text.secondary`, with `space.stack-2xs` above it, as the board's help text in 14b. */
