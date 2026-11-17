@@ -22,7 +22,7 @@ pnpm test:tokens    # Compila en memoria y comprueba el resultado
 
 `surface-colors.json` lleva el color de superficie claro y oscuro para lo que no puede leer una variable CSS: el manifiesto de la PWA y `<meta name="theme-color">`.
 
-La compilación da los números que G1 anota en su compilación de referencia: 57 variables por tema, y 44 comunes que apuntan a una variable del tema. Las comunes son 374: las 369 de G1 más los 5 tamaños fluidos, que G1 deja en `$extensions`. Una prueba los comprueba.
+La compilación da los números que G1 anota en su compilación de referencia: 59 variables por tema, y 44 comunes que apuntan a una variable del tema. Las comunes son 383: las 378 de G1 más los 5 tamaños fluidos, que G1 deja en `$extensions`. Una prueba los comprueba.
 
 ## Tamaños fluidos
 
@@ -50,7 +50,7 @@ Todos los avisos de Style Dictionary detienen la compilación (`log.warnings: 'e
 
 ## Qué conjuntos entran
 
-Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos colores de la sombra `elevation.card` en hexadecimal, como G1 desde el 14/11/2026. Solo conservan lo que la compilación lee: `$value`, `$type`, `$extensions.cocotta.platforms` y `$extensions.cocotta.web.fontSizeFluid`. Las notas de cada token (`$description` y el resto de `$extensions`) se quedan en la guía, que es privada. Los valores no cambian. Para actualizarlos, se vuelve a copiar con el mismo criterio.
+Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos colores de la sombra `elevation.card` en hexadecimal, como G1 desde el 14/11/2026, y con los tokens que G1 gana en M1: el trazo de los iconos y la separación del subrayado (15/11/2026), y los de los controles de formulario (17/11/2026), como los tamaños del icono suelto y los bordes de un control al pasar el puntero y al pulsarlo. Solo conservan lo que la compilación lee: `$value`, `$type`, `$extensions.cocotta.platforms` y `$extensions.cocotta.web.fontSizeFluid`. Las notas de cada token (`$description` y el resto de `$extensions`) se quedan en la guía, que es privada. Los valores no cambian. Para actualizarlos, se vuelve a copiar con el mismo criterio.
 
 | Conjunto de G1 | Entra | Motivo |
 | --- | --- | --- |

@@ -234,6 +234,13 @@
         "unit": "px"
       }
     },
+    "thumb-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 26,
+        "unit": "px"
+      }
+    },
     "hit-height": {
       "$type": "dimension",
       "$value": "{size.touch.min}"
@@ -243,8 +250,8 @@
     "size": {
       "$type": "dimension",
       "$value": {
-        "value": 24,
-        "unit": "px"
+        "value": 1.5,
+        "unit": "rem"
       }
     },
     "radius": {
@@ -276,6 +283,29 @@
     "check": {
       "$type": "color",
       "$value": "{color.text.primary}"
+    }
+  },
+  "radio": {
+    "size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.375,
+        "unit": "rem"
+      }
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.125,
+        "unit": "rem"
+      }
+    },
+    "dot-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.625,
+        "unit": "rem"
+      }
     }
   }
 }
