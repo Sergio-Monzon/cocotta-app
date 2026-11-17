@@ -104,6 +104,16 @@ function switchParts(control: Locator): { track: Locator; thumb: Locator } {
   return { track, thumb: track.locator(':scope > span').last() };
 }
 
+/** The radio of an onboarding option, its title and its help text. */
+function optionParts(option: Locator): { dot: Locator; title: Locator; help: Locator } {
+  const texts = option.locator(':scope > span').last().locator(':scope > span');
+  return {
+    dot: option.locator(':scope > span').first().locator(':scope > span'),
+    title: texts.first(),
+    help: texts.last(),
+  };
+}
+
 /** The sizes of the switch, of its touch area, of its thumb and of its check, in px. */
 async function switchSizes(page: Page) {
   const px = async (name: string) => Number.parseFloat(await token(page, 'width', name));
@@ -597,8 +607,223 @@ for (const theme of THEMES) {
         await token(page, 'outline-offset', '--cc-focus-offset'),
       );
     });
+
+    // G2 § 0.2 and § 4, D-CONTROLSIZES, D-CONTROLSCALE and D-SPACING14: a card of 96 at least
+    // with its padding and border, and a radio of 22 with its ring of 2, on the first line of the
+    // title and `space.stack-md` before the text.
+    test('draws each onboarding option as a card at its sizes, with its radio on the first line', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--default', theme);
+      const option = page.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' });
+      const { dot, title } = optionParts(option);
+      const radioSize = await token(page, 'width', '--cc-radio-size');
+      const lineHeight = Number.parseFloat(await style(title, 'line-height'));
+
+      expect(await style(option, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-onboarding-option-min-height'),
+      );
+      expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(96);
+      expect(await style(option, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-lg'),
+      );
+      expect(await style(option, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-onboarding-option-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(option, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await style(option, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-onboarding-option-radius'),
+      );
+      expect(await style(option, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-raised'),
+      );
+      expect(await style(option, 'column-gap')).toBe(
+        await token(page, 'column-gap', '--cc-space-stack-md'),
+      );
+      expect(await dot.boundingBox()).toMatchObject({
+        width: Number.parseFloat(radioSize),
+        height: Number.parseFloat(radioSize),
+      });
+      expect(radioSize).toBe('22px');
+      expect(await style(dot, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-radio-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect((await offsetWithin(dot, title)).y).toBe(
+        (lineHeight - Number.parseFloat(radioSize)) / 2,
+      );
+      expect(await pseudoStyle(dot, '::after', 'content')).toBe('none');
+    });
+
+    // G2 § 0.2 and the board's `.opt.on` (17b): a border of 2.5 in the brand, less padding, so the
+    // card keeps its size and the text stays put, and the dot in `brand.primary-text`.
+    test('draws the chosen onboarding option with its brand border and its dot, at the same size', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const other = page.getByRole('radio', { checked: false });
+      const px = async (name: string) => Number.parseFloat(await token(page, 'width', name));
+      const padding =
+        (await px('--cc-space-stack-lg')) -
+        ((await px('--cc-onboarding-option-border-width-selected')) -
+          (await px('--cc-onboarding-option-border-width')));
+      const { dot } = optionParts(chosen);
+
+      await expect(chosen).toHaveAccessibleName('Cocino a diario o de forma profesional');
+      expect(await style(chosen, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-onboarding-option-border-width-selected', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(chosen, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-brand-primary-border'),
+      );
+      expect(await style(chosen, 'padding-top')).toBe(`${String(padding)}px`);
+      expect(padding).toBe(15);
+      const [chosenBox, otherBox] = await Promise.all([chosen.boundingBox(), other.boundingBox()]);
+      expect([chosenBox?.width, chosenBox?.height]).toEqual([otherBox?.width, otherBox?.height]);
+      expect(await offsetWithin(optionParts(chosen).title, chosen)).toEqual(
+        await offsetWithin(optionParts(other).title, other),
+      );
+      expect(await style(dot, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-brand-primary-border'),
+      );
+      expect(await pseudoStyle(dot, '::after', 'width')).toBe(
+        await token(page, 'width', '--cc-radio-dot-size'),
+      );
+      expect(await pseudoStyle(dot, '::after', 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary-text'),
+      );
+    });
+
+    // D-CONTROLSTATES and D-STATETOKENS.
+    test('gives an onboarding option the border of a control on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--default', theme);
+      const option = page.getByRole('radio').first();
+
+      await option.hover();
+      expect(await style(option, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(
+        await whilePressed(page, option, () =>
+          Promise.all([style(option, 'border-top-color'), style(option, 'transform')]),
+        ),
+      ).toEqual([
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    test('keeps the brand border of the chosen onboarding option on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const brand = await token(page, 'color', '--cc-color-brand-primary-border');
+
+      await chosen.hover();
+      expect(await style(chosen, 'border-top-color')).toBe(brand);
+      expect(
+        await whilePressed(page, chosen, () =>
+          Promise.all([style(chosen, 'border-top-color'), style(chosen, 'transform')]),
+        ),
+      ).toEqual([brand, await sunk(page)]);
+    });
+
+    // D-INACTIVE.
+    test('draws the inactive onboarding options as every inactive control, also on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--inactive-chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const { dot, title, help } = optionParts(chosen);
+      const looks = () =>
+        Promise.all([
+          style(chosen, 'border-top-style'),
+          style(chosen, 'border-top-width'),
+          style(chosen, 'border-top-color'),
+          style(chosen, 'background-color'),
+          style(title, 'color'),
+          style(help, 'color'),
+          pseudoStyle(dot, '::after', 'background-color'),
+          style(chosen, 'transform'),
+        ]);
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+
+      await chosen.hover();
+      expect(await looks()).toEqual([
+        'dashed',
+        await token(page, 'border-top-width', '--cc-onboarding-option-border-width', {
+          'border-top-style': 'solid',
+        }),
+        await token(page, 'color', '--cc-color-border-strong'),
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        secondary,
+        secondary,
+        secondary,
+        'none',
+      ]);
+      expect(await whilePressed(page, chosen, looks)).toEqual(await looks());
+      await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
+      await expect(chosen).toHaveAccessibleName('Cocino a diario o de forma profesional');
+    });
+
+    test('draws the focus ring of the theme on an onboarding option', async ({ page }) => {
+      await openStory(page, 'molecules-onboardingoptions--focused', theme);
+      const option = page.getByRole('radio').first();
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(option).toBeFocused();
+      expect(await style(option, 'outline-style')).toBe('solid');
+      expect(await style(option, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(option, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
   });
 }
+
+// WAI-ARIA's radio group, with the real keys of Chromium: the Tab key stops once in the group, on
+// the chosen option or on the first while there is none, and the arrows move and choose (G2 § 4).
+// Theme does not matter.
+test('lets a person answer the onboarding question with the keyboard alone', async ({ page }) => {
+  await openStory(page, 'molecules-onboardingoptions--default', THEMES[0]);
+  const [leisure, daily] = [
+    page.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' }),
+    page.getByRole('radio', { name: 'Cocino a diario o de forma profesional' }),
+  ];
+
+  await page.keyboard.press('Tab');
+  await expect(leisure).toBeFocused();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+
+  await page.keyboard.press('ArrowDown');
+  await expect(daily).toBeFocused();
+  await expect(daily).toHaveAttribute('aria-checked', 'true');
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(leisure).not.toBeFocused();
+  await expect(daily).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(daily).toBeFocused();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(leisure).toBeFocused();
+  await expect(leisure).toHaveAttribute('aria-checked', 'true');
+  await expect(daily).toHaveAttribute('aria-checked', 'false');
+});
 
 // D-FIELDLIMIT, from the review of M1 tramo 7: the browser stops the details of 14b at their 500
 // characters, whether a person types or pastes, so the limit needs no error. Theme does not matter.
