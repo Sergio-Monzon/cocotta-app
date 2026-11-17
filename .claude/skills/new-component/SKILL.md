@@ -4,7 +4,7 @@ description: 'Trigger: new UI component, atom, molecule, shared/ui, D-COMP, G2 s
 license: MIT
 metadata:
   author: 'cocotta'
-  version: '1.1'
+  version: '1.2'
 ---
 
 ## Activation Contract
@@ -40,7 +40,7 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 4. Write the tests from the [skeletons](assets/skeletons.md) against an empty component, and run `pnpm exec vitest run --project web <test>`: RED.
 5. Write the component and its `.module.css` with tokens only: GREEN.
 6. Write `<name>.stories.tsx`: one story per variant and state, focus with `play`, and one on each surface G1 measures its colors on. `pnpm test:stories` runs axe on each one in the four themes, AAA at 7:1. To prove it, point a color at `--cc-color-border-subtle`: its stories must fail in the four themes. Then restore it.
-7. jsdom has no layout. With a browser, open each story of the build in the four themes (`/iframe.html?id=<story>&globals=theme:<light|dark|light-more|dark-more>`), and measure what tests cannot: size, colors, focus ring. See [sources](references/sources.md#in-a-browser).
+7. jsdom has no layout. With a browser, open each story of the build in the four themes (`/iframe.html?id=<story>&globals=theme:<light|dark|light-more|dark-more>`), and measure what tests cannot: size, colors, focus ring. Keep what must stay true in `e2e/stories/computed-styles.spec.ts`. See [sources](references/sources.md#in-a-browser).
 8. Run `pnpm lint`, `pnpm lint:css`, `pnpm typecheck`, `pnpm test`, `pnpm build:storybook` and `pnpm test:stories`.
 9. Record it in the feature document with the [entry](assets/feature-entry.md).
 

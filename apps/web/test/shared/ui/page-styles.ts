@@ -52,11 +52,14 @@ export function stylePage(
   const root = Object.entries(tokens)
     .map(([path, value]) => `--cc-${path.replaceAll('.', '-')}: ${value};`)
     .join(' ');
-  // The module answers any class with its renamed class, so each one is asked for.
-  const renamed = css.replaceAll(
-    /\.([a-z][\w-]*)/gi,
-    (_selector, name: string) => `.${String(classes[name])}`,
-  );
+  // Each class of the CSS is asked for its renamed class. One that the module does not export stops
+  // here, before anything reaches the page: as `.undefined`, its rules would match nothing, and the
+  // test would read an initial value far from the mistake.
+  const renamed = css.replaceAll(/\.([a-z][\w-]*)/gi, (_selector, name: string) => {
+    const className = classes[name];
+    if (className === undefined) throw new Error(`The module has no class "${name}"`);
+    return `.${className}`;
+  });
   style.textContent = `:root { ${root} }\n${renamed}`;
   document.head.append(style);
   added.push(style);

@@ -7,7 +7,8 @@ import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { URL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -39,31 +40,28 @@ function runScript(...args) {
   return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', timeout: 10_000 });
 }
 
-/** A port that nothing listens on: the system picks it, and it is let go at once. */
-async function freePort() {
-  const probe = createTcpServer();
-  await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve));
-  const { port } = probe.address();
-  await new Promise((done) => probe.close(done));
-  return port;
-}
-
 /**
- * Asks for `url` until the script listens, as Playwright waits for its web server. It prints
- * nothing while it works, so the only sign that it is ready is that it answers. Fails at once if
- * the script ends, and after `deadline` milliseconds if it never answers.
+ * The address that the script prints once it listens, the sign that it is ready. Fails if the
+ * script ends first, and after `deadline` milliseconds if it never says it.
  */
-async function fetchOnceListening(url, child, deadline = 10_000) {
-  const until = Date.now() + deadline;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`The script ended with ${String(child.exitCode)}`);
-    try {
-      return await globalThis.fetch(url);
-    } catch (error) {
-      if (Date.now() > until) throw error;
-      await sleep(50);
-    }
-  }
+function listeningAddress(child, deadline = 10_000) {
+  return new Promise((resolve, reject) => {
+    let stdout = '';
+    const timer = setTimeout(() => {
+      reject(new Error(`The script never said where it listens: ${JSON.stringify(stdout)}`));
+    }, deadline);
+    child.stdout.setEncoding('utf8').on('data', (text) => {
+      stdout += text;
+      const found = /^Listening on (http:\/\/127\.0\.0\.1:\d+)$/m.exec(stdout);
+      if (found === null) return;
+      clearTimeout(timer);
+      resolve(found[1]);
+    });
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`The script ended with ${String(code)}`));
+    });
+  });
 }
 
 describe('fileFor', () => {
@@ -178,10 +176,11 @@ describe('createStaticServer', () => {
 });
 
 describe('the script', () => {
-  it('starts, as Playwright runs it, and serves a file of its folder', async () => {
-    const port = await freePort();
-    const script = spawn(process.execPath, [SCRIPT, root, String(port)], {
-      stdio: ['ignore', 'ignore', 'pipe'],
+  // Port 0 asks the system for a free port when the script listens, and the script says which one it
+  // got. So the test never picks a port that something else may take before the script starts.
+  it('starts as Playwright runs it, says where it listens, and serves a file of its folder', async () => {
+    const script = spawn(process.execPath, [SCRIPT, root, '0'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
     const ended = new Promise((resolve) => script.once('exit', resolve));
     let stderr = '';
@@ -190,11 +189,10 @@ describe('the script', () => {
     });
 
     try {
-      const response = await fetchOnceListening(
-        `http://127.0.0.1:${String(port)}/iframe.html`,
-        script,
-      );
+      const address = await listeningAddress(script);
+      const response = await globalThis.fetch(`${address}/iframe.html`);
 
+      expect(Number(new URL(address).port)).toBeGreaterThan(0);
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
       expect(await response.text()).toBe('<p>iframe</p>');

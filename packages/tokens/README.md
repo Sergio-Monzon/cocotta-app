@@ -22,7 +22,7 @@ pnpm test:tokens    # Compila en memoria y comprueba el resultado
 
 `surface-colors.json` lleva el color de superficie claro y oscuro para lo que no puede leer una variable CSS: el manifiesto de la PWA y `<meta name="theme-color">`.
 
-La compilación da los números que G1 anota en su compilación de referencia: 57 variables por tema, y 44 comunes que apuntan a una variable del tema. Las comunes son 374: las 369 de G1 más los 5 tamaños fluidos, que G1 deja en `$extensions`. Una prueba los comprueba.
+La compilación da los números que G1 anota en su compilación de referencia: 59 variables por tema, y 44 comunes que apuntan a una variable del tema. Las comunes son 383: las 378 de G1 más los 5 tamaños fluidos, que G1 deja en `$extensions`. Una prueba los comprueba.
 
 ## Tamaños fluidos
 
@@ -50,7 +50,7 @@ Todos los avisos de Style Dictionary detienen la compilación (`log.warnings: 'e
 
 ## Qué conjuntos entran
 
-Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos colores de la sombra `elevation.card` en hexadecimal, como G1 desde el 14/11/2026. Solo conservan lo que la compilación lee: `$value`, `$type`, `$extensions.cocotta.platforms` y `$extensions.cocotta.web.fontSizeFluid`. Las notas de cada token (`$description` y el resto de `$extensions`) se quedan en la guía, que es privada. Los valores no cambian. Para actualizarlos, se vuelve a copiar con el mismo criterio.
+Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos colores de la sombra `elevation.card` en hexadecimal, como G1 desde el 14/11/2026, y con los tokens que G1 gana en M1: el trazo de los iconos y la separación del subrayado (15/11/2026), y los de los controles de formulario (17/11/2026), como los tamaños del icono suelto y los bordes de un control al pasar el puntero y al pulsarlo. Solo conservan lo que la compilación lee: `$value`, `$type`, `$extensions.cocotta.platforms` y `$extensions.cocotta.web.fontSizeFluid`. Las notas de cada token (`$description` y el resto de `$extensions`) se quedan en la guía, que es privada. Los valores no cambian. Para actualizarlos, se vuelve a copiar con el mismo criterio.
 
 | Conjunto de G1 | Entra | Motivo |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ G1 pide estas pruebas para la CI en la tabla «Pruebas en integración continua�
 | Referencias CSS | `build-tokens.test.ts`: ningún `var()` sin definir y ningún color del tema congelado en un token común | — |
 | Formato | `g1-rules.test.ts`: todo token `color` es hexadecimal de 6 u 8 dígitos o una referencia, y también cada color dentro de una sombra o de otro valor compuesto (decisión del PO, 14/11/2026). Ningún archivo tiene `$description` en la raíz | — |
 | PR-27 | `g1-rules.test.ts`: los 20 roles miden 13 px o más en la web, y los 5 tamaños fluidos también, con sus límites en `rem` | La parte móvil (`maxFontSizeMultiplier` y la fuente de cada rol): no hay app nativa y esos datos no se copian |
-| Contraste | `tools/check-contrast.mjs`: los 22 pares de G2 y los 6 de pasar el puntero y pulsar (D-HOVER y D-LINKSTATE) en los cuatro temas. `tools/test/check-contrast.test.mjs`: T-7, el pie sobre la tarjeta sin foto a 13:1 | Los pares de `G1_contraste.txt` y de `E3_Color/contraste.txt` |
+| Contraste | `tools/check-contrast.mjs`: los 22 pares de G2, los 6 de pasar el puntero y pulsar (D-HOVER y D-LINKSTATE) y los 12 de los controles de formulario (D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR y D-INACTIVE) en los cuatro temas. `tools/test/check-contrast.test.mjs`: T-7, el pie sobre la tarjeta sin foto a 13:1 | Los pares de `G1_contraste.txt` y de `E3_Color/contraste.txt` |
 | Marketing | `build-tokens.test.ts`: ninguna variable `--cc-marketing-` | El archivo no se copia, así que no hay referencias que comprobar |
 | Pie de foto (T-1 a T-8) | `g1-rules.test.ts`: `photo.caption.max-lines`, 1 en los temas a 7:1 y 2 en los otros (la parte de T-8 que es un token). T-7, en el contraste | T-1 a T-6 y la tabla de verdad de T-8 miden la tarjeta dibujada: llegan con su componente |
 | Movimiento | `g1-rules.test.ts`: el único bucle, dormitar, cabe en `motion.limit.loop-max`; con «reducir movimiento», ninguna distancia y ningún fundido de más de `reduce-crossfade` | El intervalo de luminancia, que comprueba el validador de la PoC de la mascota, y la prueba de integración de que ninguna transición dibujada desplaza |

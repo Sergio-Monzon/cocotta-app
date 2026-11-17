@@ -102,9 +102,10 @@ describe('G1 · format', () => {
     );
     const wrong = colors.filter(([, value]) => !HEX_OR_REFERENCE.test(value));
 
-    // 128 primitives, the same 54 in each of the four themes (G1's token README), 14 aliases and 32
-    // in the components. Exact, so that a lost token fails too.
-    expect(colors).toHaveLength(390);
+    // 128 primitives, the same 56 in each of the four themes (G1's token README: its 54, and the
+    // two control borders of 17/11/2026), 14 aliases and 32 in the components. Exact, so that a
+    // lost token fails too.
+    expect(colors).toHaveLength(398);
     expect(wrong).toEqual([]);
   });
 

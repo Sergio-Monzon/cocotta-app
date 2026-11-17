@@ -73,10 +73,11 @@ describe('buildTokens', () => {
   });
 
   it('emits the number of variables that G1 counted in its own compilation, plus the fluid sizes', () => {
-    // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, and 369 since
-    // the two component tokens of 15/11/2026 (G1 § 5). M1 adds those 5 fluid sizes.
-    expect(block(blocks, COMMON).size).toBe(369 + 5);
-    expect(block(blocks, LIGHT).size).toBe(57);
+    // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, 369 since the
+    // two component tokens of 15/11/2026 and 378 since the nine of 17/11/2026 (G1 § 5). M1 adds
+    // those 5 fluid sizes. Each theme has G1's 57, and the two control borders of 17/11/2026.
+    expect(block(blocks, COMMON).size).toBe(378 + 5);
+    expect(block(blocks, LIGHT).size).toBe(59);
   });
 
   it('emits the stroke of every icon and the underline offset of links (G1 § 5, M1)', () => {
@@ -85,6 +86,51 @@ describe('buildTokens', () => {
     // A number with no unit, because the stroke grows with the icon on its 24-unit grid.
     expect(common.get('--cc-icon-stroke-width')).toBe('1.75');
     expect(common.get('--cc-link-underline-offset')).toBe('3px');
+  });
+
+  // The PO's decisions of 17/11/2026 (M1): D-ICONSIZE, D-CONTROLSIZES and D-CONTROLSCALE.
+  it('emits the sizes of a lone icon on the scale of E4, in rem (G1 § 5, D-ICONSIZE)', () => {
+    const sizes = [...block(blocks, COMMON)].filter(([name]) => name.startsWith('--cc-icon-size-'));
+
+    expect(Object.fromEntries(sizes)).toEqual({
+      '--cc-icon-size-xs': '1rem',
+      '--cc-icon-size-sm': '1.25rem',
+      '--cc-icon-size-md': '1.5rem',
+      '--cc-icon-size-lg': '2rem',
+      '--cc-icon-size-xl': '3rem',
+    });
+  });
+
+  it('sizes the checkbox and the radio in rem, so they grow with the text, and the switch in px', () => {
+    const common = block(blocks, COMMON);
+
+    // G2's board draws them as `24px*var(--e)` and `22px*var(--e)`: 1.5 and 1.375 rem.
+    expect(common.get('--cc-checkbox-size')).toBe('1.5rem');
+    expect(common.get('--cc-radio-size')).toBe('1.375rem');
+    expect(common.get('--cc-radio-border-width')).toBe('0.125rem');
+    expect(common.get('--cc-radio-dot-size')).toBe('0.625rem');
+    // 52 × 32, with the thumb 3 px inside: 32 - 2 × 3 = 26.
+    expect(common.get('--cc-switch-height')).toBe('32px');
+    expect(common.get('--cc-switch-thumb-size')).toBe('26px');
+  });
+
+  it('gives the border of a control its hover and pressed colors in each theme (D-STATETOKENS)', () => {
+    const inEachTheme = (name: string) => THEMES.map((theme) => block(blocks, theme).get(name));
+
+    // Neutral primitives of G1: 41 and 27 in light, 65 and 77 in dark, 14 and 7 in light at 7:1,
+    // 88 and 94 in dark at 7:1.
+    expect(inEachTheme('--cc-color-control-border-hover')).toEqual([
+      '#6E5F55',
+      '#AD9A8C',
+      '#2B211C',
+      '#E6DAD0',
+    ]);
+    expect(inEachTheme('--cc-color-control-border-pressed')).toEqual([
+      '#4A3D35',
+      '#CBBDB1',
+      '#1A1310',
+      '#F3ECE6',
+    ]);
   });
 
   it('emits the fluid web size of the five roles that G1 gives one, as G1 writes it', () => {

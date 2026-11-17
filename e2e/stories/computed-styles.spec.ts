@@ -1,0 +1,215 @@
+// What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
+// the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
+// that leaves the app and the borders and the height of the text field. Each value is compared with
+// the token that it comes from, read in the same theme, so a token can change without touching this
+// test, but a rule that stops reading its token fails. From the review of M1 tramo 6, where these
+// were only measured by hand.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { THEMES, type Theme } from './themes';
+
+/** Opens a story alone, in a theme, and waits until it has rendered in that theme. */
+async function openStory(page: Page, id: string, theme: Theme): Promise<void> {
+  await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:${theme.global}`);
+  await expect(page.locator('#storybook-root > *').first()).toBeAttached();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme.theme);
+  await expect(page.locator('html')).toHaveAttribute('data-contrast', theme.contrast);
+}
+
+/**
+ * A G1 token as the browser computes it for a CSS property, such as `rgb(160, 59, 34)` for the
+ * `color` of `--cc-color-brand-primary-hover`, so that it compares with a computed style. `extra`
+ * adds what the property needs to compute, such as a border style for a border width.
+ */
+function token(
+  page: Page,
+  property: string,
+  name: string,
+  extra: Record<string, string> = {},
+): Promise<string> {
+  return page.evaluate(
+    ([cssProperty, variable, others]) => {
+      const probe = document.createElement('div');
+      for (const [other, value] of Object.entries(others)) probe.style.setProperty(other, value);
+      probe.style.setProperty(cssProperty, `var(${variable})`);
+      document.body.append(probe);
+      const value = getComputedStyle(probe).getPropertyValue(cssProperty);
+      probe.remove();
+      return value;
+    },
+    [property, name, extra] as const,
+  );
+}
+
+/** A computed style of an element. */
+function style(element: Locator, property: string): Promise<string> {
+  return element.evaluate(
+    (node, cssProperty) => getComputedStyle(node).getPropertyValue(cssProperty),
+    property,
+  );
+}
+
+/** Runs `read` while the mouse button is held down on `element`, as a press. */
+async function whilePressed<T>(page: Page, element: Locator, read: () => Promise<T>): Promise<T> {
+  await element.hover();
+  await page.mouse.down();
+  try {
+    return await read();
+  } finally {
+    await page.mouse.up();
+  }
+}
+
+for (const theme of THEMES) {
+  test.describe(`${theme.global} theme`, () => {
+    // D-HOVER and D-LINKSTATE (G2 § 0.2).
+    test('the secondary button and the link take the hover and pressed colors of the brand', async ({
+      page,
+    }) => {
+      for (const [id, role, properties] of [
+        ['atoms-button--secondary', 'button', ['color', 'border-top-color']],
+        ['atoms-link--default', 'link', ['color']],
+      ] as const) {
+        await openStory(page, id, theme);
+        const control = page.getByRole(role);
+        const hover = await token(page, 'color', '--cc-color-brand-primary-hover');
+        const pressed = await token(page, 'color', '--cc-color-brand-primary-pressed');
+
+        await control.hover();
+        for (const property of properties) expect(await style(control, property)).toBe(hover);
+        const whenPressed = await whilePressed(page, control, () =>
+          Promise.all(properties.map((property) => style(control, property))),
+        );
+        expect(whenPressed).toEqual(properties.map(() => pressed));
+      }
+    });
+
+    // D-STROKE: Lucide writes a stroke of 2 as an attribute, and the class of `Icon` wins over it.
+    test('draws the Lucide icons and the own icons at the stroke of icon.stroke-width', async ({
+      page,
+    }) => {
+      for (const id of ['atoms-icon--lucide-icons', 'atoms-icon--own-icons']) {
+        await openStory(page, id, theme);
+        const stroke = await token(page, 'stroke-width', '--cc-icon-stroke-width');
+        const icons = page.locator('#storybook-root svg');
+
+        expect(stroke).toBe('1.75px');
+        expect(await icons.count()).toBeGreaterThan(0);
+        const strokes = await icons.evaluateAll((svgs) =>
+          svgs.map((svg) => getComputedStyle(svg).strokeWidth),
+        );
+        expect(new Set(strokes)).toEqual(new Set([stroke]));
+      }
+    });
+
+    // D-UNDERLINE.
+    test('underlines the link at link.underline-offset, 3 px from its text', async ({ page }) => {
+      await openStory(page, 'atoms-link--default', theme);
+      const link = page.getByRole('link');
+
+      expect(await style(link, 'text-decoration-line')).toBe('underline');
+      expect(await style(link, 'text-underline-offset')).toBe(
+        await token(page, 'text-underline-offset', '--cc-link-underline-offset'),
+      );
+      expect(await style(link, 'text-underline-offset')).toBe('3px');
+    });
+
+    // D-EXTERNAL (G2 § 0.2 and § 2).
+    test('shows the icon of the link that leaves the app, and says so in its name', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-link--external', theme);
+      const link = page.getByRole('link', {
+        name: 'Cómo cancelar con Apple (se abre fuera de la app)',
+        exact: true,
+      });
+      const icon = link.locator('svg.lucide-external-link');
+
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(icon).toBeVisible();
+      await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    // D-CONTROLSTATES, D-STATETOKENS and D-FIELDERROR.
+    test('gives the text field the border of a control on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--default', theme);
+      const field = page.getByRole('textbox');
+      const rest = await token(page, 'color', '--cc-color-border-strong');
+
+      expect(await style(field, 'border-top-color')).toBe(rest);
+      await field.hover();
+      expect(await style(field, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(await whilePressed(page, field, () => style(field, 'border-top-color'))).toBe(
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+      );
+      // It takes the focus instead of sinking.
+      expect(await style(field, 'transform')).toBe('none');
+    });
+
+    test('keeps the border of the error state on the text field, also on hover', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--error', theme);
+      const field = page.getByRole('textbox');
+      const error = await token(page, 'color', '--cc-color-status-error-border');
+
+      expect(await style(field, 'border-top-color')).toBe(error);
+      await field.hover();
+      expect(await style(field, 'border-top-color')).toBe(error);
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    // D-INACTIVE: the text of every focusable inactive control is text.secondary on surface.alt.
+    test('draws the inactive text field as every inactive control, also on hover', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--inactive', theme);
+      const field = page.getByRole('textbox');
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+
+      await field.hover();
+      expect(await style(field, 'border-top-style')).toBe('dashed');
+      expect(await style(field, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await style(field, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+      );
+      expect(await style(field, 'color')).toBe(secondary);
+      expect(await field.evaluate((node) => getComputedStyle(node, '::placeholder').color)).toBe(
+        secondary,
+      );
+    });
+
+    // D-FIELDHEIGHT: the line of `body` (24), the padding of `space.stack-md` (2 × 12) and the
+    // border of a control (2 × 1.5), 51 px, never under the touch size. Chromium draws a border of
+    // 1.5 px as 1 px, so here the field measures 50: the test adds up what the browser draws.
+    test('makes the text field as tall as its content, and never under the touch size', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--default', theme);
+      const field = page.getByRole('textbox');
+      const stackMd = await token(page, 'padding-top', '--cc-space-stack-md');
+      const border = await token(page, 'border-top-width', '--cc-border-width-control', {
+        'border-top-style': 'solid',
+      });
+
+      expect(await style(field, 'line-height')).toBe('24px');
+      expect(await style(field, 'padding-top')).toBe(stackMd);
+      expect(await style(field, 'padding-bottom')).toBe(stackMd);
+      expect(await style(field, 'border-top-width')).toBe(border);
+      expect(await style(field, 'border-bottom-width')).toBe(border);
+      expect((await field.boundingBox())?.height).toBe(
+        24 + 2 * Number.parseFloat(stackMd) + 2 * Number.parseFloat(border),
+      );
+      expect(await style(field, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-size-touch-min'),
+      );
+    });
+  });
+}

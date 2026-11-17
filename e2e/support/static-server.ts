@@ -1,11 +1,13 @@
 // Serves a folder of static files on 127.0.0.1, so that Playwright can open the static build of
 // Storybook with no Compose and no extra package. Node runs this file as it is:
 //   node support/static-server.ts <folder> <port>
-// It prints nothing while it works, and a clear message when it cannot: Playwright shows the
-// output of its web server, so a failure says what went wrong. `tools/test/static-server.test.mjs`
-// tests it.
+// It prints one line once it listens, with its address, and a clear message when it cannot:
+// Playwright shows the output of its web server, so a failure says what went wrong. Port 0 asks the
+// system for any free port, and that line says which one it got, so a test needs no port chosen in
+// advance. `tools/test/static-server.test.mjs` tests it.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 
@@ -79,18 +81,23 @@ function fail(message: string): never {
 function main(): void {
   const [folder, portText] = process.argv.slice(2);
   const port = Number(portText);
-  if (folder === undefined || !Number.isInteger(port) || port < 1 || port > 65_535) fail(USAGE);
+  if (folder === undefined || !Number.isInteger(port) || port < 0 || port > 65_535) fail(USAGE);
 
   const root = resolve(folder);
   if (!existsSync(root)) {
     fail(`Nothing to serve: ${root} does not exist. Run "pnpm build:storybook" first.`);
   }
 
-  createStaticServer(root)
+  const server = createStaticServer(root);
+  server
     .on('error', (error) => {
       fail(`Cannot listen on 127.0.0.1:${String(port)}: ${error.message}`);
     })
-    .listen(port, '127.0.0.1');
+    .listen(port, '127.0.0.1', () => {
+      // The port that it got: the one asked for, or the one that the system picked for 0.
+      const { port: bound } = server.address() as AddressInfo;
+      console.log(`Listening on http://127.0.0.1:${String(bound)}`);
+    });
 }
 
 if (import.meta.main) main();

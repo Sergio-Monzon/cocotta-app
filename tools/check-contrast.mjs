@@ -16,7 +16,8 @@
 // - The labels and messages are in English, like the rest of the code, and the check is a function,
 //   so that a test can feed it pairs and themes that must fail.
 // - Six pairs of M1 follow the 22, in `STATE_PAIRS`: the hover and pressed text of the secondary
-//   button and of links (D-HOVER and D-LINKSTATE).
+//   button and of links (D-HOVER and D-LINKSTATE). Twelve more, in `CONTROL_PAIRS`, are those of
+//   the form controls (D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR and D-INACTIVE).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -120,8 +121,11 @@ export const PAIRS = [
   ['checkbox · check mark on its background', 'checkbox.check', 'checkbox.background', 'ui'],
 ];
 
-/** The three surfaces where G1 measures the color of links (annex A, «Acento (texto, enlace…)»). */
-const LINK_SURFACES = [
+/**
+ * The three surfaces where G1 measures the color of links and the border of a component (annex A,
+ * «Acento (texto, enlace…)» and «Borde de componente (campo, casilla)»).
+ */
+const SURFACES = [
   ['the canvas', 'color.surface.default'],
   ['surface.alt', 'color.surface.alt'],
   ['the card', 'color.surface.raised'],
@@ -137,13 +141,52 @@ export const STATE_PAIRS = [
   ['hover', 'color.brand.primary-hover'],
   ['pressed', 'color.brand.primary-pressed'],
 ].flatMap(([state, foreground]) =>
-  LINK_SURFACES.map(([surface, background]) => [
+  SURFACES.map(([surface, background]) => [
     `secondary button and link · ${state} text against ${surface}`,
     foreground,
     background,
     'text',
   ]),
 );
+
+/**
+ * Not the vault's either: the PO's decisions on the form controls (M1, 17/11/2026), written into G2
+ * § 0.2. All but the last are shapes:
+ * - D-SWITCHOFF: the off switch has a `surface.alt` track with an inset `border.strong` border, and
+ *   a `text.secondary` thumb with no icon. Both are measured against the track.
+ * - D-STATETOKENS: the border of a control on hover and when pressed, on the three surfaces.
+ * - D-FIELDERROR: the border of a text field with an error, on the same three surfaces. Its lowest is
+ *   against the field's own background, `surface.raised`, in dark.
+ * - D-INACTIVE: the text of every focusable inactive control, the button's and the field's, is
+ *   `text.secondary` on `surface.alt`, measured as text.
+ */
+export const CONTROL_PAIRS = [
+  [
+    'switch, off · track border against its track',
+    'color.border.strong',
+    'color.surface.alt',
+    'ui',
+  ],
+  ['switch, off · thumb against its track', 'color.text.secondary', 'color.surface.alt', 'ui'],
+  ...[
+    ['control · hover border', 'color.control.border-hover'],
+    ['control · pressed border', 'color.control.border-pressed'],
+    ['text field, error · border', 'color.status.error.border'],
+  ].flatMap(([label, foreground]) =>
+    SURFACES.map(([surface, background]) => [
+      `${label} against ${surface}`,
+      foreground,
+      background,
+      'ui',
+    ]),
+  ),
+  [
+    'inactive control · text against its surface.alt',
+    'color.text.secondary',
+    'color.surface.alt',
+    'text',
+  ],
+];
 
 /**
  * The serious button painted with `color.text.inverse`, the mistake that its own token prevents. It
@@ -214,7 +257,7 @@ export function readThemes(tokens = TOKENS) {
  */
 export function checkComponentContrast(
   themes,
-  { pairs = [...PAIRS, ...STATE_PAIRS], negativeControl = NEGATIVE_CONTROL } = {},
+  { pairs = [...PAIRS, ...STATE_PAIRS, ...CONTROL_PAIRS], negativeControl = NEGATIVE_CONTROL } = {},
 ) {
   const out = [
     '# Component pairs resolved from packages/tokens, in the four themes. Threshold: text 4.5:1, and',

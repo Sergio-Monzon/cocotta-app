@@ -5,6 +5,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import { STORYBOOK_DIR } from '../support/storybook';
+import { THEMES } from './themes';
 
 interface Entry {
   id: string;
@@ -27,16 +28,6 @@ function readStories(): Entry[] {
   }
   return Object.values(index.entries).filter((entry) => entry.type === 'story');
 }
-
-// The four themes of G1, chosen with the toolbar global of `.storybook/preview.tsx`. axe leaves
-// `color-contrast-enhanced` (7:1) off by default, so it is turned on in the two themes that promise
-// it, as in `tests/accessibility.spec.ts`.
-const THEMES = [
-  { global: 'light', theme: 'light', contrast: 'normal', enhanced: false },
-  { global: 'dark', theme: 'dark', contrast: 'normal', enhanced: false },
-  { global: 'light-more', theme: 'light', contrast: 'more', enhanced: true },
-  { global: 'dark-more', theme: 'dark', contrast: 'more', enhanced: true },
-] as const;
 
 // A story shows a component, not a page. The rules about a whole page are checked on the real one,
 // in `tests/accessibility.spec.ts`. They go in the same `rules` option as the 7:1 rule:
