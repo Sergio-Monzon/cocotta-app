@@ -107,11 +107,14 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | D-FIELDHEIGHT | **Resuelta (17/11/2026):** el alto del campo sale de su contenido (relleno `space.stack-md`, línea de `body` y borde: 51 px), con `size.touch-min` como mínimo. G2 deja el «campo de 48 pt». Solo se construye el de una línea; el de varias (72 px, 14b) espera a su primera pantalla | — | — |
 | D-SPACING14 | **Resuelta (17/11/2026):** los dos 14 px del tablero, el relleno lateral del campo y el hueco entre el punto y el texto de la opción, son `space.stack-md` (12), como en D-STATUS | — | — |
 | D-CONTROLSCALE | **Resuelta (17/11/2026):** la casilla pasa a 1,5 rem y los tokens del radio van en rem, también su borde y su punto, así que crecen con el texto, como los dibuja el tablero. El interruptor sigue en px. El borde (2 px) y el radio (6 px) de la casilla siguen en px, como todos los bordes y radios de G1 | — | — |
-| D-CONTROLSTATES | **Resuelta (17/11/2026):** el PO elige que el campo, la casilla, el interruptor y la opción tengan pasar el puntero, pulsar e inactivo, en lugar de la recomendación mínima. El borde toma los tokens de D-STATETOKENS; al pulsar, todos se hunden 1 px menos el campo, que recibe el foco; la pista del interruptor encendido toma los colores del botón principal. Inactivos, como el «Botón inactivo enfocable» de G2; el campo conserva su aspecto de 15e. En el tramo 7 solo se aplica al campo | — | — |
+| D-CONTROLSTATES | **Resuelta (17/11/2026):** el PO elige que el campo, la casilla, el interruptor y la opción tengan pasar el puntero, pulsar e inactivo, en lugar de la recomendación mínima. El borde toma los tokens de D-STATETOKENS; al pulsar, todos se hunden 1 px menos el campo, que recibe el foco; la pista del interruptor encendido toma los colores del botón principal. Inactivos, como el «Botón inactivo enfocable» de G2, también el campo (D-INACTIVE). En el tramo 7 solo se aplica al campo | — | — |
 | D-STATETOKENS | **Resuelta (17/11/2026):** dos tokens semánticos nuevos en los cuatro temas, `control.border-hover` y `control.border-pressed`, alias de primitivos neutros (claro: 41 y 27; oscuro: 65 y 77; 7:1 claro: 14 y 7; 7:1 oscuro: 88 y 94). Frente a las tres superficies, el mínimo es 5,09:1, 5,48:1, 13,64:1 y 12,50:1 | — | — |
 | D-FIELDERROR | **Resuelta (17/11/2026):** el campo con error se construye ya: texto en `text.primary`, `aria-invalid="true"`, borde `status.error.border` (3,27:1 como mínimo) y un `Status` «Error:» debajo, enlazado con `aria-describedby` junto a la ayuda | — | — |
 | D-FIELDLABEL | **Resuelta (17/11/2026):** el campo siempre lleva una etiqueta del catálogo (`labelId`), que puede ocultarse a la vista y sigue siendo su nombre accesible. La pista nunca es el nombre. Las historias usan las claves de 14b | — | — |
-| D-SWITCHNAME | **Resuelta (17/11/2026):** el nombre accesible del interruptor es su etiqueta visible, «Racha en riesgo» (`racha.riesgo.ajuste`), y lo describe `racha.riesgo.ajuste.ayuda`. Se corrigen G2 y el tablero, sin clave nueva | — | — |
+| D-SWITCHNAME | **Resuelta (17/11/2026):** el nombre accesible del interruptor es su etiqueta visible, «Racha en riesgo» (`racha.riesgo.ajuste`), y lo describe `racha.riesgo.ajuste.ayuda`. Se corrigen G2 y el tablero, sin clave nueva. El PO aprueba también corregir el generador del tablero (`G2/herramientas/sheets2.mjs`) y la copia de 18a de G3, sin cambiar el trazo de 2,5 del visto | — | — |
+| D-INACTIVE | **Resuelta (17/11/2026):** todo control inactivo enfocable usa `text.secondary` (5,83:1), como el «Botón inactivo enfocable» de G2, también el campo de texto. Se corrigen G2 (15e, § 0.2 y el anexo B, que daba el campo de 15e en `text.disabled`, exento) y el campo de 15e del tablero. La prueba de contraste mide ese texto sobre `surface.alt` en los cuatro temas | — | — |
+| D-FIELDLIMIT | **Resuelta (17/11/2026):** ningún mensaje de error nuevo. El campo de detalles de 14b lleva `maxLength` 500, así que no se puede pasar del límite ni hace falta un error para eso. La historia del error conserva el mensaje prestado, marcado como ejemplo de la variante. El primer formulario con validación trae sus propios mensajes al catálogo de G2 | — | — |
+| D-BORDERS | **Resuelta (17/11/2026):** se aceptan los bordes como los dibuja el navegador, y G1 mantiene 1,5 px. Chromium 159 dibuja un borde de 1,5 px como 1 px con cualquier densidad de pantalla (comprobado a 1×, 2× y 3×) y uno de 2,5 px como 2 px; Firefox y Safari pueden dibujar 1,5 px en pantallas densas. El contraste no depende del ancho, y las pruebas en el navegador siguen sumando lo que se dibuja. Lo dicen G1 § 5, ADR-0009 y este documento | — | — |
 
 Decisiones por defecto, que el PO puede cambiar:
 
@@ -146,7 +149,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR #25, fusionado en `develop` como `a907b0b`.
   - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
   - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR #29, fusionado en `develop` como `5dbe25e`.
-  - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y el commit de la documentación, que incluye este progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba). Sin PR todavía.
+  - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y `dfb1183` (la documentación, con este progreso). Después, con las respuestas del PO: `cb1babc` (el texto inactivo en la prueba de contraste), `c5acd53` (el campo inactivo en `text.secondary`), `764b662` (`maxLength`) y el commit que incluye su progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba); después, `de8551f` (el inactivo de 15e), `5ee23ea` (el generador del tablero y la copia de G3) y `2ce514f` (los bordes en G1). Sin PR todavía.
 
 ## Progreso
 
@@ -637,6 +640,41 @@ Decisiones por defecto, que el PO puede cambiar:
   - ADR-0009 nombra aún la 1.72.0 en una frase, como historia: se fijó por ser la última con más de un día publicada, hasta que Dependabot subió a la 1.73.0.
 
   **Tamaño:** unas 1.240 líneas escritas a mano en el código, sin contar este documento, y unas 180 en la bóveda, sin la salida de su prueba. De las del código, unas 640 son pruebas. Supera la guía de 400 porque junta once decisiones en dos repositorios, con sus tokens, pares y pruebas, un componente con sus historias, la prueba nueva en el navegador y tres avisos de la revisión del tramo 6.
+
+- 2026-11-17 · **T6, tramo 7: las respuestas del PO.** Responde las tres preguntas anteriores con D-INACTIVE, D-FIELDLIMIT y D-BORDERS, y aprueba corregir el generador del tablero y la copia de G3 como parte de D-SWITCHNAME, todo en la tabla de decisiones. Ruta: delegada, con el mismo redactor, en las mismas ramas.
+
+  **En el código:**
+  - **Contraste** (`cb1babc`): la prueba ya medía `text.secondary` sobre `surface.alt`, pero solo como forma, el círculo del interruptor apagado. Ahora lo mide también como texto, el de todo control inactivo enfocable: 5,83:1 en claro, 8,93 en oscuro, 9,08 en alto contraste y 13,16 en oscuro con 7:1. `pnpm check:contrast`: 160 de 160.
+  - **El campo inactivo** (`c5acd53`): `text.secondary` en lugar de `text.disabled`. Su pista ya era `text.secondary`, así que el inactivo deja de tener una regla propia para ella. La prueba en Chromium comprueba el texto, la pista, el fondo y el borde del campo inactivo.
+  - **`maxLength`** (`764b662`): `TextField` lo pasa al campo, y las historias le dan los 500 de 14b. La historia del error se llama «Error variant (example message)» y explica que su mensaje es un ejemplo de la variante, no un error de este campo. El primer formulario con validación trae sus propios mensajes al catálogo de G2.
+  - **ADR-0009 y las reglas de la web:** las tres decisiones, el inactivo en `text.secondary`, el límite de caracteres y cómo dibuja Chromium los bordes.
+
+  **En la bóveda:**
+  - `de8551f`: el campo de 15e del tablero pasa de `.btn-d` (`text.disabled`) a `.btn-a` (`text.secondary`), y G2 lo dice en § 0.2, en la fila de 15e y en el anexo B, con el límite de caracteres de D-FIELDLIMIT. La prueba del catálogo lo comprueba.
+  - `5ee23ea`: el generador del tablero (`sheets2.mjs`) y la copia de 18a de G3 nombran el interruptor como el tablero. El trazo de 2,5 del visto no cambia.
+  - `2ce514f`: G1 § 5 explica cómo dibuja Chromium los bordes de 1,5 y 2,5 px.
+  - **El tablero no se regenera.** `build.mjs` escribe directamente en `G2_Tablero.html`, así que se compiló sobre una copia de seguridad y se restauró en el acto. Con el generador corregido, el interruptor coincide, pero quedan tres diferencias que no son de este cambio: la ruta del generador en el comentario de la cabecera, las variables de tema que los tokens de G1 ganaron desde la última compilación, y el campo de 15e, que `sheets1.mjs`, fuera del encargo, escribe aún con `.btn-d`.
+
+  **Bordes en Chromium,** comprobado con Playwright: un borde de 1,5 px se dibuja como 1 px a 1×, 2× y 3×, y uno de 2,5 px como 2 px. El campo mide 50 px en las tres densidades.
+
+  **Rojo y verde:**
+  - Contraste: fallan 4 de 23 (la lista, el total de 44 en lugar de 48, el mínimo del texto inactivo y el total general de 156 en lugar de 160); luego, 23 de 23.
+  - El campo inactivo: con `text.disabled`, falla 1 de 15 en Testing Library, y 4 de 32 en Chromium, el campo inactivo en cada tema; luego, todas.
+  - `maxLength`: falla 1 de 17 (`maxLength` era -1) y `tsc` rechaza la prop; luego, 17 de 17.
+  - Bóveda: con `.btn-d` en 15e, la prueba del catálogo da 1 fallo; luego, 0.
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:css` y `typecheck`.
+  - `pnpm test`, con 46 archivos y 708 pruebas. `pnpm check:contrast`: 160 de 160.
+  - Con Docker Desktop en marcha, `pnpm test:coverage`, con 50 archivos y 728 pruebas: 99,75 % de sentencias, 96,62 % de ramas, 100 % de funciones y 100 % de líneas.
+  - `pnpm test:stories`, 141 de 141.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - **Fuera del encargo, en la bóveda:** `G2/herramientas/sheets1.mjs` escribe aún el campo de 15e con `.btn-d`, y el tablero conserva la clase `.btn-d`, ya sin uso. El icono de enviar de 15e, oculto y sin foco, sigue en `text.disabled`.
+
+  **Tamaño:** unas 150 líneas escritas a mano en el código, sin contar este documento, y unas 30 en la bóveda.
 
 ## Siguiente paso
 
