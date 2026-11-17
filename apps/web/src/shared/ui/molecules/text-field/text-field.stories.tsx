@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { TextField } from './text-field';
 import styles from './text-field.stories.module.css';
 
-// «Detalles (opcional)» of the report sheet (G2, 14b): its label, its hint and its help text.
+// «Detalles (opcional)» of the report sheet (G2, 14b): its label, its hint, its help text and its
+// limit of 500 characters, which the browser keeps, so it needs no error of its own (D-FIELDLIMIT).
 const meta = {
   title: 'Molecules/TextField',
   component: TextField,
@@ -12,6 +13,7 @@ const meta = {
     placeholderId: 'moderacion.reporte.detalles.placeholder',
     helpId: 'moderacion.reporte.detalles.ayuda',
     helpValues: { max: 500 },
+    maxLength: 500,
   },
   argTypes: {
     labelId: { control: false },
@@ -43,10 +45,15 @@ export const Focused: Story = {
 export const Inactive: Story = { args: { inactive: true } };
 
 /**
- * The error state: the border of G1's error and the error under it, which describes the field. G2
- * has no error message for a text field yet, so this one is borrowed from the onboarding.
+ * An example of the error variant, not an error of this field: the border of G1's error and the
+ * error under it, which describes the field. The message is borrowed from the onboarding, because
+ * the details of 14b cannot be wrong, and the first form with validation brings its own messages to
+ * G2's catalog.
  */
-export const Error: Story = { args: { errorId: 'onboarding.error' } };
+export const Error: Story = {
+  name: 'Error variant (example message)',
+  args: { errorId: 'onboarding.error' },
+};
 
 /** On the three surfaces where G1 measures the border of a field: page, alternate and sheet. */
 export const OnSurfaces: Story = {

@@ -101,6 +101,21 @@ describe('TextField', () => {
     expect((input as HTMLInputElement).value).toBe('En el paso 4');
   });
 
+  // D-FIELDLIMIT (PO, 17/11/2026): the details of 14b take 500 characters at most, and the browser
+  // stops there, so the limit cannot be passed and needs no error message.
+  it('takes no more characters than its limit, the one its help text gives', () => {
+    const { input } = renderField(<TextField {...DETAILS} maxLength={500} />);
+
+    expect((input as HTMLInputElement).maxLength).toBe(500);
+    expect(screen.getByRole('textbox', { description: HELP })).toBe(input);
+  });
+
+  it('sets no limit unless it is given one', () => {
+    const { input } = renderField(<TextField {...DETAILS} />);
+
+    expect(input.hasAttribute('maxlength')).toBe(false);
+  });
+
   // D-CONTROLSTATES: G2's inactive control, which keeps the focus (G2 § 0.2, 15e).
   describe('while inactive', () => {
     it('stays focusable, says that it is inactive, and cannot be written in', () => {

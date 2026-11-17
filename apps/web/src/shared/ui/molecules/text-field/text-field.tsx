@@ -30,6 +30,11 @@ interface TextFieldProps {
    */
   inactive?: boolean;
   name?: string;
+  /**
+   * The most characters that it takes, such as the 500 of the details of 14b, which its help text
+   * says. The browser stops there, so the limit cannot be passed and needs no error (D-FIELDLIMIT).
+   */
+  maxLength?: number;
   /** What it holds, for a page that keeps the text. */
   value?: string;
   /** What it starts with, for a page that only reads the text at the end. */
@@ -54,6 +59,7 @@ export function TextField({
   errorId,
   inactive = false,
   name,
+  maxLength,
   value,
   defaultValue,
   onChange,
@@ -79,6 +85,7 @@ export function TextField({
         type="text"
         className={styles.input}
         name={name}
+        maxLength={maxLength}
         value={value}
         defaultValue={defaultValue}
         placeholder={
