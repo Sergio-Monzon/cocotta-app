@@ -103,8 +103,8 @@ describe('checkComponentContrast', () => {
     expect(report).toMatchObject({ passed: 24, total: 24, failures: 0 });
   });
 
-  // The PO's decisions on the form controls (17/11/2026): D-SWITCHOFF, D-STATETOKENS and
-  // D-FIELDERROR. All of them are shapes, at 3:1, and at 4.5:1 in the 7:1 themes.
+  // The PO's decisions on the form controls (17/11/2026): D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR
+  // and D-INACTIVE. Shapes at 3:1, and at 4.5:1 in the 7:1 themes; the inactive text, as text.
   describe('the form controls', () => {
     const SURFACES = ['color.surface.default', 'color.surface.alt', 'color.surface.raised'];
 
@@ -124,7 +124,7 @@ describe('checkComponentContrast', () => {
     const byForeground = (...foregrounds) =>
       CONTROL_PAIRS.filter(([, foreground]) => foregrounds.includes(foreground));
 
-    it('checks the off switch, the border of a control on hover and pressed, and a field in error', () => {
+    it('checks the off switch, the border of a control on hover and pressed, a field in error and an inactive control', () => {
       expect(
         CONTROL_PAIRS.map(([, foreground, background, kind]) => [foreground, background, kind]),
       ).toEqual([
@@ -136,18 +136,34 @@ describe('checkComponentContrast', () => {
           'color.control.border-pressed',
           'color.status.error.border',
         ].flatMap((foreground) => SURFACES.map((background) => [foreground, background, 'ui'])),
+        // The text of every focusable inactive control, the button's and the field's, as text.
+        ['color.text.secondary', 'color.surface.alt', 'text'],
       ]);
     });
 
     it('passes them all in the four themes', () => {
       const report = checkComponentContrast(readThemes(), { pairs: CONTROL_PAIRS });
 
-      expect(report).toMatchObject({ passed: 44, total: 44, failures: 0 });
+      expect(report).toMatchObject({ passed: 48, total: 48, failures: 0 });
     });
 
     it('measures the off switch at 3.55:1 and 5.83:1 at least, as G2 says', () => {
+      const thumb = byForeground('color.text.secondary').filter(([, , , kind]) => kind === 'ui');
+
       expect(lowestAnywhere(byForeground('color.border.strong'))).toBe(3.55);
-      expect(lowestAnywhere(byForeground('color.text.secondary'))).toBe(5.83);
+      expect(lowestAnywhere(thumb)).toBe(5.83);
+    });
+
+    // D-INACTIVE: 5.83:1, as G2 gives the inactive button, and above 7:1 in the 7:1 themes.
+    it('measures the text of an inactive control on surface.alt as text, at 5.83:1 at least', () => {
+      const inactive = CONTROL_PAIRS.filter(([, , , kind]) => kind === 'text');
+
+      expect(lowest(inactive)).toEqual({
+        light: '5.83',
+        dark: '8.93',
+        highContrast: '9.08',
+        darkHighContrast: '13.16',
+      });
     });
 
     it('measures the border of a control on hover and pressed at the lowest that G1 gives', () => {
@@ -167,7 +183,7 @@ describe('checkComponentContrast', () => {
   it('checks the three lists unless it is given others, as `pnpm check:contrast` does', () => {
     const report = checkComponentContrast(readThemes());
 
-    expect(report).toMatchObject({ passed: 156, total: 156, failures: 0 });
+    expect(report).toMatchObject({ passed: 160, total: 160, failures: 0 });
   });
 
   it('detects the negative control in the two dark themes, with the real tokens', () => {

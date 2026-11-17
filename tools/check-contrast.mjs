@@ -16,8 +16,8 @@
 // - The labels and messages are in English, like the rest of the code, and the check is a function,
 //   so that a test can feed it pairs and themes that must fail.
 // - Six pairs of M1 follow the 22, in `STATE_PAIRS`: the hover and pressed text of the secondary
-//   button and of links (D-HOVER and D-LINKSTATE). Eleven more, in `CONTROL_PAIRS`, are the shapes
-//   of the form controls (D-SWITCHOFF, D-STATETOKENS and D-FIELDERROR).
+//   button and of links (D-HOVER and D-LINKSTATE). Twelve more, in `CONTROL_PAIRS`, are those of
+//   the form controls (D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR and D-INACTIVE).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -151,12 +151,14 @@ export const STATE_PAIRS = [
 
 /**
  * Not the vault's either: the PO's decisions on the form controls (M1, 17/11/2026), written into G2
- * § 0.2. They are all shapes:
+ * § 0.2. All but the last are shapes:
  * - D-SWITCHOFF: the off switch has a `surface.alt` track with an inset `border.strong` border, and
  *   a `text.secondary` thumb with no icon. Both are measured against the track.
  * - D-STATETOKENS: the border of a control on hover and when pressed, on the three surfaces.
  * - D-FIELDERROR: the border of a text field with an error, on the same three surfaces. Its lowest is
  *   against the field's own background, `surface.raised`, in dark.
+ * - D-INACTIVE: the text of every focusable inactive control, the button's and the field's, is
+ *   `text.secondary` on `surface.alt`, measured as text.
  */
 export const CONTROL_PAIRS = [
   [
@@ -178,6 +180,12 @@ export const CONTROL_PAIRS = [
       'ui',
     ]),
   ),
+  [
+    'inactive control · text against its surface.alt',
+    'color.text.secondary',
+    'color.surface.alt',
+    'text',
+  ],
 ];
 
 /**
