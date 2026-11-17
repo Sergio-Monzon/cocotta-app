@@ -20,8 +20,8 @@ export default defineConfig({
     url: `${STORYBOOK_URL}/index.json`,
     reuseExistingServer: false,
     timeout: 30_000,
-    // The server prints only when it fails, so its output is shown: it says why the stories did
-    // not open, such as a port in use or a missing build.
+    // The server prints one line when it listens and a message when it fails, so its output is
+    // shown: it says why the stories did not open, such as a port in use or a missing build.
     stdout: 'pipe',
     stderr: 'pipe',
   },
