@@ -70,7 +70,9 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. `Link`, el primero de los nueve, ya se hizo en T5 con la skill; quedan ocho. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE). De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Ruta: delegada.
+- [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en tres tramos. Ruta: delegada.
+  - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho, pendiente de su revisión nativa.
+  - **Tramos 7 y 8:** los ocho componentes que quedan, en dos mitades. `Link`, el primero de los nueve, ya se hizo en T5 con la skill. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE).
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -89,12 +91,20 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | D-COMP | **Resuelta (14/11/2026):** la base de 12:<br>– botón con su variante seria;<br>– campo de texto, casilla e interruptor;<br>– enlace;<br>– estado con icono propio;<br>– hoja o diálogo, y aviso;<br>– icono;<br>– etiqueta de alérgeno;<br>– barra de pestañas;<br>– opción de onboarding.<br>Se descartan añadir tres piezas de recetas (15), que adelantaban M3, y la ola 0-1 sola (9) | — | — |
 | D-ACC | Qué incluye ACC-1. ¿También claro y oscuro (E5) o solo contraste, tamaño y movimiento (la historia)? ¿Contraste en dos niveles o solo normal y 7:1, como los tokens? ¿Qué pasos de tamaño? | Antes de T7 | T7 |
 | D-ICON | **Resuelta (14/11/2026):** los 19 iconos propios de G1 entran ya en el repositorio de la app, mientras es privado, y Lucide cubre el resto. Si al publicar no pueden ser públicos, hay que sacarlos de todo el historial de Git (anotado en P-41). Se descartan «solo Lucide» y cargarlos en la compilación desde un paquete privado aparte | — | — |
+| D-STROKE | **Resuelta (15/11/2026):** el trazo de 1,75 de los iconos pasa a ser el token de componente `icon.stroke-width` de G1, un número sin unidad. `Icon` lo toma por su clase, y la constante `STROKE_WIDTH` desaparece | — | — |
+| D-STATUS | **Resuelta (15/11/2026):** el estado se queda con sus medidas, todas tokens: `body`, `radius.control`, `border-width.control`, relleno `space.stack-md` y hueco `space.stack-sm`. G2 § 0.4 las escribe como las oficiales, en lugar de las del tablero, que no son tokens. El código no cambia | — | — |
+| D-PREFIX | **Resuelta (15/11/2026):** las claves de los prefijos del estado y `estado.con_prefijo` entran en el catálogo de G2 con los textos de la web, y dejan de ser provisionales | — | — |
+| D-HOVER | **Resuelta (15/11/2026):** el botón secundario toma `brand.primary-hover` al pasar el puntero, dentro de `@media (hover: hover)`, y `brand.primary-pressed` al pulsarlo, en su contorno y su texto. El neutro y el serio no cambian de color: solo se hunden 1 px | — | — |
+| D-SECONDARY | **Resuelta (15/11/2026):** fuera de las superficies serias, el secundario oficial es el del tablero de G2, con contorno y texto de marca, como ya hace `Button`. El neutro se queda en las superficies serias. Solo cambia el texto de G2 | — | — |
+| D-UNDERLINE | **Resuelta (15/11/2026):** la separación del subrayado del enlace es el token de componente `link.underline-offset` de G1, de 3 px, en lugar de `space.stack-2xs` | — | — |
+| D-LINKSTATE | **Resuelta (15/11/2026):** el enlace toma `brand.primary-hover` al pasar el puntero, dentro de `@media (hover: hover)`, y `brand.primary-pressed` al pulsarlo, como el secundario. Ya visitado, no cambia | — | — |
+| D-EXTERNAL | **Resuelta (15/11/2026):** el catálogo de G2 y la web ganan la plantilla `comun.enlace_externo.a11y`, «{texto} (se abre fuera de la app)», el ejemplo de G2. `Link` gana una variante que sale de la app, con el icono `external-link` de Lucide, otra pestaña y `rel="noopener noreferrer"` | — | — |
 
 Decisiones por defecto, que el PO puede cambiar:
 
 - **Cobertura de los componentes:** las pruebas con Testing Library cuentan para la cobertura. Las historias de Storybook sirven para documentar y para axe, pero no cuentan.
 - **El catálogo de G2:** se importa por componente, a la vez que cada uno, no entero.
-- **Las 7 claves provisionales de M0:** siguen hasta que el catálogo de G2 las sustituya.
+- **Las 7 claves provisionales de M0:** las tres de los prefijos del estado ya están en G2, con el mismo texto, y dejan de serlo (D-PREFIX). Las otras cuatro, `app.name` y las tres de `api.estado.*`, siguen hasta que el catálogo de G2 las sustituya.
 
 ## Criterios de aceptación
 
@@ -120,8 +130,9 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
   - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR #23, fusionado en `develop` como `269ab2e`.
   - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
-  - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
-  - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. PR sin abrir. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR abierto contra `feat/m1-storybook` mientras el #25 siga abierto.
+  - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR #25, fusionado en `develop` como `a907b0b`.
+  - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
+  - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. En la bóveda, `9b301ed` (G1) y `7dd8c92` (G2 y su catálogo). PR sin abrir.
 
 ## Progreso
 
@@ -489,6 +500,58 @@ Decisiones por defecto, que el PO puede cambiar:
   - la prueba del flujo cortado del servidor estático depende de cuándo llega el primer trozo;
   - ninguna prueba arranca el script del servidor con argumentos válidos.
 
+- 2026-11-15 · **El PO responde las ocho preguntas sobre G1 y G2** que seguían abiertas en ADR-0009: D-STROKE, D-STATUS, D-PREFIX, D-HOVER, D-SECONDARY, D-UNDERLINE, D-LINKSTATE y D-EXTERNAL, en la tabla de decisiones. T6 pasa a tener tres tramos: el 6, con esas decisiones y los avisos de la revisión de T5, y el 7 y el 8, con los ocho componentes que quedan.
+
+- 2026-11-17 · El PO fusiona el #25 (`a907b0b`) y el #26 (`3d9fb3f`).
+
+- 2026-11-17 · **T6, tramo 6, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en dos repositorios: la bóveda (G1, G2 y su catálogo) y el código (tokens, `Icon`, `Button`, `Link`, `tools/`, ADR-0009 y las reglas).
+
+  **En la bóveda,** en `main`, sin tocar `.obsidian/graph.json`:
+  - `9b301ed`, G1: los tokens de componente `icon.stroke-width` (1,75, sin unidad) y `link.underline-offset` (3 px), en `tokens/component/components.json`, en G1 § 5 y en el README de los tokens. La compilación pasa a 485 tokens por tema y 369 variables comunes.
+  - `7dd8c92`, G2: las medidas del estado (§ 0.4); el secundario fuera de las superficies serias; el botón y el enlace al pasar el puntero y al pulsar, con sus pares (§ 0.2); y el enlace que sale de la app. En el catálogo, los cuatro prefijos, `estado.con_prefijo` y `comun.enlace_externo.a11y`, con 252 mensajes.
+
+  **En el código:**
+  - **Tokens** (`27adbc6`): los dos tokens, copiados de G1 solo con su valor y su tipo. El bloque común pasa de 372 a 374 variables.
+  - **Trazo y subrayado** (`3c552c2`):
+    - `Icon` pierde `STROKE_WIDTH`, y su clase pone `stroke-width: var(--cc-icon-stroke-width)`. Los iconos propios ya no escriben el trazo en su raíz, y la clase manda sobre el atributo que escribe Lucide.
+    - `Link` subraya a `--cc-link-underline-offset`.
+    - Un ayudante de pruebas, `test/shared/ui/page-styles.ts`, pone en la página de jsdom las reglas de un módulo y los tokens que lee. jsdom resuelve `var()`, así que las pruebas comprueban el trazo y la separación calculados, y que el trazo sigue al token si cambia.
+  - **Pasar el puntero y pulsar** (`cfd8136`):
+    - el secundario cambia su contorno y su texto, y el enlace su texto, a `brand.primary-hover`, dentro de `@media (hover: hover)`, y a `brand.primary-pressed`;
+    - el neutro y el serio solo se hunden 1 px, y el enlace visitado no cambia;
+    - `tools/check-contrast.mjs` gana `STATE_PAIRS`, los 6 pares de texto de esos dos colores sobre las tres superficies de los enlaces de G1, que se comprueban con los 22 de G2. El más bajo es 4,86:1, el texto pulsado sobre `surface.raised` en oscuro.
+  - **El enlace que sale de la app** (`f09702a`): `Link` gana `external`, con el icono `external-link` de Lucide detrás del texto, a `space.stack-sm`, otra pestaña con `rel="noopener noreferrer"` y el nombre de `comun.enlace_externo.a11y`. Entran esa clave y `pago.cancelar.ayuda_apple`, el ejemplo de G2, para la historia `External`.
+  - **Avisos de la revisión de T5** (`4b0abf0`):
+    - `celebrar.comentar.enlace` se prueba en sus cuatro ramas;
+    - el archivo que falla a medias manda su primera parte y espera a que la prueba lo haga fallar, así que la prueba lee el 200 y esa parte antes del corte, sin depender de cuándo llega cada trozo;
+    - una prueba arranca `e2e/support/static-server.ts` como Playwright y le pide un archivo.
+  - **ADR-0009** (`436f509`): las nueve preguntas son ahora una tabla de decisiones, con D-ICONSIZE. Las claves de los prefijos dejan de ser provisionales. También se actualizan las reglas de la web y las fuentes de la skill.
+
+  **Rojo y verde:**
+  - Tokens: fallan 2 de 30 (el recuento de 372 en lugar de 374, y la variable del trazo, que no existía); luego, 30 de 30.
+  - `Icon`: con el `Icon` anterior, fallan 22 de 30, porque el trazo calculado era el inicial, `1px`, y no el del token; luego, 30 de 30.
+  - `Link`, subrayado: falla 1 de 6 (`auto` en lugar de `3px`); luego, 6 de 6.
+  - Pasar el puntero y pulsar: fallan 5 de 24 en `Button` y `Link` (las reglas no existían), y 2 de 17 en el contraste (`STATE_PAIRS` no existía, y el total era 88 en lugar de 112); luego, todas.
+  - Enlace que sale de la app: fallan 4 de 13; luego, 13 de 13.
+  - Avisos de T5: fijan un comportamiento que ya existe, así que pasan a la primera. Con dos ramas quitadas del mensaje, fallan las de `alias` y `eliminada`, 2 de 16. Con el servidor terminando la respuesta en lugar de cortarla, falla la prueba del corte. Sin arrancar `main`, falla la del script («The script ended with 0»). La del servidor pasa 21 de 21 tres veces seguidas.
+  - **Pasar el puntero y pulsar no tienen rojo en jsdom,** que no tiene `:hover` ni `:active`. La prueba es estructural: las reglas del módulo, leídas con el CSSOM de jsdom, y los pares de contraste.
+  - **Medido a mano en Chromium,** sobre la compilación de Storybook y en los cuatro temas, con un script fuera del repositorio: el color del secundario y del enlace al pasar el puntero y al pulsar es el de su token en cada tema; el trazo calculado del icono de Lucide y del propio es 1,75; el subrayado está a 3 px; el icono externo mide 16 px; el enlace, 44 px; y su nombre es «Cómo cancelar con Apple (se abre fuera de la app)».
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore` (90 archivos).
+  - `pnpm test`, con 44 archivos y 680 pruebas. `pnpm check:contrast`: 112 de 112.
+  - `pnpm tokens:build`, con `--cc-icon-stroke-width: 1.75` y `--cc-link-underline-offset: 3px`.
+  - `build:storybook` y `pnpm test:stories`, 85 de 85: 21 historias en 4 temas y la prueba de que hay historias.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
+
+  **Pendiente:**
+  - **Docker Desktop no está en marcha,** así que no se ejecutaron `pnpm test:e2e` ni las pruebas de integración de `pnpm test:coverage`, que fallan en sus 4 archivos con «Could not find a working container runtime strategy». Sin ese proyecto, la cobertura es del 92,57 % de sentencias, 92,7 % de ramas, 94,73 % de funciones y 92,78 % de líneas, por encima de los umbrales. Los archivos tocados están al 100 %.
+  - **La prueba del catálogo de la bóveda no lee `catalogo_G2.json`,** sino `G2/herramientas/icu_g2.json`, una copia que era idéntica. Esa copia y la prueba quedaban fuera del encargo, así que la copia no tiene las seis claves nuevas y la prueba no las comprueba.
+  - **Fuera del encargo, con datos que quedan atrás:** `packages/tokens/README.md` dice aún «las 367 de G1» y «los 22 pares de G2», y `odd/tasks/m0-base.md` sigue contando como provisionales las tres claves de los prefijos.
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+
+  **Tamaño:** unas 730 líneas escritas a mano en el código, sin contar este documento, y 65 en la bóveda. De ellas, unas 500 son pruebas, con el ayudante de estilos. Supera la guía de 400 porque junta ocho decisiones en dos repositorios, cada una con sus pruebas y su documentación, y los tres avisos de la revisión de T5.
+
 ## Siguiente paso
 
-Los PR de los tramos 4 y 5 contra `develop`: el del tramo 5 va apilado sobre el del 4, así que conviene fusionar antes el 4. Después, T6: los ocho componentes que quedan, con la skill. Siguen abiertas para el PO ocho preguntas sobre valores de G1 y G2, cinco de T4 y tres de T5, todas en ADR-0009; la del tamaño de los iconos ya está resuelta (D-ICONSIZE). Conviene responderlas antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+La revisión nativa del tramo 6, desde `3d9fb3f` hasta el último commit de `feat/m1-po-decisions`, y después su PR contra `develop`. Antes conviene decidir lo pendiente de este tramo: si la copia del catálogo que lee la prueba de la bóveda (`G2/herramientas/icu_g2.json`) y la propia prueba entran en un encargo para las claves nuevas, y si se corrigen los datos que quedan atrás en `packages/tokens/README.md` y en `odd/tasks/m0-base.md`. Con Docker Desktop en marcha, faltan `pnpm test:e2e` y la cobertura con las pruebas de integración. Luego, los tramos 7 y 8 de T6: los ocho componentes que quedan, con la skill. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
