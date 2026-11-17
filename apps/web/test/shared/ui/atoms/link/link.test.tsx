@@ -1,14 +1,18 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Link } from '../../../../../src/shared/ui/atoms/link/link';
+import styles from '../../../../../src/shared/ui/atoms/link/link.module.css';
+import { clearPageStyles, componentToken, moduleCss, stylePage } from '../../page-styles';
 
 function renderLink(link: ReactElement) {
   render(<AppIntlProvider>{link}</AppIntlProvider>);
   return screen.getByRole('link');
 }
+
+afterEach(clearPageStyles);
 
 // G2 § 0.2 and § 0.5: a link goes somewhere, in the color of links, and is a control like any other.
 describe('Link', () => {
@@ -30,6 +34,18 @@ describe('Link', () => {
     );
 
     expect(screen.getByRole('link', { name: '¿Quieres contar cómo te ha salido?' })).toBeDefined();
+  });
+
+  // D-UNDERLINE: the 3 px of G2's board are now G1's token `link.underline-offset`.
+  it('is underlined at the offset of the token of G1, 3 px from the text', () => {
+    const offset = componentToken('link.underline-offset');
+    stylePage(moduleCss('atoms/link/link.module.css'), styles, { 'link.underline-offset': offset });
+
+    const link = renderLink(<Link href="/explorar" labelId="onboarding.saltar" />);
+
+    expect(offset).toBe('3px');
+    expect(getComputedStyle(link).textDecorationLine).toBe('underline');
+    expect(getComputedStyle(link).getPropertyValue('text-underline-offset')).toBe('3px');
   });
 
   it('can be reached with the keyboard', () => {

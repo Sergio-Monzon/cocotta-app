@@ -1,6 +1,7 @@
 /*
- * The size of the text around it, which always comes from a G1 typography token: G1 has no icon
- * sizes yet (ADR-0009). The stroke scales with it, as E4 asks.
+ * Next to a text, the size of that text, which always comes from a G1 typography token
+ * (ADR-0009, D-ICONSIZE). The stroke is G1's token `icon.stroke-width` (D-STROKE), a number on the
+ * 24-unit grid, so it scales with the icon, as E4 asks. The paths inherit it.
  */
 .icon {
   display: inline-block;
@@ -8,4 +9,5 @@
   width: 1em;
   height: 1em;
   vertical-align: middle;
+  stroke-width: var(--cc-icon-stroke-width);
 }

@@ -3,9 +3,10 @@
 // and not covered by the MIT license of the code (D-ICON, README). The SVG files in `own/` are the
 // copies of the brand guide, byte for byte, and a test checks each drawing here against its file.
 //
-// Each entry is what goes inside the `<svg>`. `Icon` writes the root, with the same grid, stroke,
-// ends and color as the files. The only change is in the verified mark: each copy on a page gets
-// its own mask id, as E4 asks for icons drawn inline more than once.
+// Each entry is what goes inside the `<svg>`. `Icon` writes the root, with the same grid, ends and
+// color as the files, and its class gives the stroke of the files, 1.75, from G1's token
+// `icon.stroke-width`. The only change is in the verified mark: each copy on a page gets its own
+// mask id, as E4 asks for icons drawn inline more than once.
 import { useId, type ReactElement } from 'react';
 
 /**

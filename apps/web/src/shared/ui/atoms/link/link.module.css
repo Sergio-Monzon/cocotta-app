@@ -18,8 +18,8 @@
   line-height: var(--cc-typography-button-line-height);
   letter-spacing: var(--cc-typography-button-letter-spacing);
   text-decoration-line: underline;
-  /* G2's board draws 3 px, which is no token: the closest space token, until the PO decides. */
-  text-underline-offset: var(--cc-space-stack-2xs);
+  /* The 3 px of G2's board, G1's token since D-UNDERLINE. */
+  text-underline-offset: var(--cc-link-underline-offset);
 }
 
 /* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */

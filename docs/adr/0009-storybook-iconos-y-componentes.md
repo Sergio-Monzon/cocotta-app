@@ -45,10 +45,11 @@
 - **Se copian byte a byte** desde la guía de marca (E4) a `shared/ui/atoms/icon/own/`. No hizo falta normalizar nada: los 19 ya tenían `stroke="currentColor"` y `stroke-width="1.75"`.
 - **Se dibujan en línea,** como un mapa de componentes de React con tipos (`own-icons.tsx`), sin ningún plugin de compilación. Una prueba compara cada dibujo con su archivo, elemento a elemento y atributo a atributo.
 - **Qué cambia respecto al archivo:**
-  - la raíz la escribe `Icon`, con la misma retícula, el mismo trazo, las mismas puntas y el mismo color, y sin `width`, `height` ni `xmlns`, que en línea sobran;
+  - la raíz la escribe `Icon`, con la misma retícula, las mismas puntas y el mismo color, y sin `width`, `height` ni `xmlns`, que en línea sobran;
+  - el trazo de la raíz, 1,75 en los 19 archivos, no va como atributo: lo pone la clase de `Icon` con el token `icon.stroke-width` de G1 (D-STROKE), y los trazos lo heredan;
   - el `id` de la máscara de «verificado» es único en cada copia, como pide E4 cuando un icono se inserta en línea varias veces.
 
-  Ningún atributo de color ni de trazo cambia. Los dos valores de la máscara, `#fff` y `#000`, dicen qué se recorta y no son colores que nadie vea.
+  Ningún color ni trazo dibujado cambia. Los dos valores de la máscara, `#fff` y `#000`, dicen qué se recorta y no son colores que nadie vea.
 
 - **Son marca reservada.** No los cubre la licencia MIT del código, y el README lo dice.
 - **Consecuencia de D-ICON en el historial.** Entran ahora, mientras el repositorio es privado. Si al publicarlo no pueden ser públicos, hay que sacarlos de todo el historial de Git, no solo del último commit (P-41).
@@ -57,12 +58,13 @@
 
 | Componente | Qué hace | De dónde salen sus valores |
 | --- | --- | --- |
-| `Icon` | Un icono de Lucide o propio, a 1,75 de trazo y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 (trazo 1,75) |
+| `Icon` | Un icono de Lucide o propio, con el trazo del token `icon.stroke-width` (1,75) y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 y G1 § 5 (`icon.stroke-width`) |
 | `Button` | Principal, secundario, el secundario neutro y el serio. Tamaños de 44, 52 y 60 px, el anillo de foco de cada tema y un estado inactivo que sigue recibiendo el foco | G1 § 3.5 y § 4, G2 § 0.2 y su tablero |
 | `Status` | Información, hecho, aviso y error: fondo pálido, borde, un icono con forma propia y el prefijo escrito, que pone el componente | G1 § 3.4, G2 § 0.4 y § 0.5 |
-| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado, con 44 px de área táctil y el anillo de foco de cada tema | G1, anexo A (`brand.primary-text`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
+| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado a `link.underline-offset`, con 44 px de área táctil y el anillo de foco de cada tema | G1, anexo A (`brand.primary-text`) y § 5 (`link.underline-offset`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
 
 - **El tamaño del icono es el del texto que lo rodea** (`1em`), así que siempre sale de un token de tipografía. G1 no tiene tamaños de icono. Se propone al PO un token por tamaño.
+- **El trazo es un token, `icon.stroke-width`,** que la clase de `Icon` pone como `stroke-width` (D-STROKE). Lucide escribe su propio trazo como atributo, 2 por defecto, y la clase manda sobre él, como ya hacía con su ancho y su alto. Una prueba pone en la página de jsdom los estilos de `Icon` y el token, y comprueba que el trazo calculado de un icono de Lucide y de uno propio es el del token, también si el token cambia.
 - **El botón inactivo lleva `aria-disabled`, no `disabled`,** para que reciba el foco. Al pulsarlo no hace su acción: llama a `onInactiveClick`, para que la página muestre el error encima y lo enlace con `aria-describedby` (G2 § 0.2, E03-3). El borde discontinuo lo distingue sin color.
 - **El botón serio** siempre mide 52 px, como manda G2, así que no admite otro tamaño. Va con el secundario neutro, sin color de marca.
 - **Los iconos de los estados** son los de Lucide que dibuja el tablero de G2: un círculo con «i», un círculo con ✓, un triángulo con «!» y un octógono con ✕.

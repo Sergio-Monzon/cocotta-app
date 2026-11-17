@@ -21,7 +21,8 @@ A component may have no sheet of its own: the link's values are spread over § 0
 | `600 16px/20px`, the type of `.btn` | G1's role, `--cc-typography-button-*`, not another component's tokens such as `--cc-button-*` |
 | `min-height: 44px` (`.tap`) | `--cc-size-touch-min` |
 | `8px`, `14px` | `--cc-space-stack-sm`, `--cc-radius-control`: the same value in `tokens.css` |
-| A value with no token, such as the link's `3px` underline offset | The closest token, a comment that says so, and a PO question |
+| `stroke-width="1.75"`, `text-underline-offset:3px` | `--cc-icon-stroke-width`, `--cc-link-underline-offset`: component tokens since the PO's decisions of 15/11/2026 |
+| A value with no token | The closest token, a comment that says so, and a PO question. The link's underline offset went that way before it became a token |
 
 ## In this repository
 
