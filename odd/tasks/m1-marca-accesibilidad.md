@@ -70,13 +70,11 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en tres tramos. Ruta: delegada.
+- [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cuatro tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada.
   - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho y revisado (`review-119dc888b6713ddc`, aprobada sin correcciones).
-  - **Tramos 7 y 8:** los ocho componentes que quedan, en dos mitades. `Link`, el primero de los nueve, ya se hizo en T5 con la skill. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE). De la revisión del tramo 6:
-    - probar en Chromium, dentro de `pnpm test:stories`, los colores de pasar el puntero y pulsar del secundario y del enlace, el trazo, el subrayado y el enlace externo, que hoy solo se midieron a mano;
-    - que `stylePage` (`apps/web/test/shared/ui/page-styles.ts`) falle ante una clase que no existe, en lugar de escribir `.undefined`;
-    - que la prueba del script del servidor estático no dependa de un puerto libre elegido antes de arrancarlo;
-    - cambiar a 1.73.0 las menciones a `lucide-react` 1.72.0, que subió con el PR #28 de Dependabot.
+  - **Tramo 7:** las once decisiones del 17/11/2026 sobre los controles de formulario (D-CHECK a D-SWITCHNAME): todos sus tokens y sus cambios de G1 y G2, también los de la casilla, el interruptor y la opción, y el campo de texto. De la revisión del tramo 6: los estilos calculados en Chromium dentro de `pnpm test:stories`, `stylePage` ante una clase que no existe, la prueba del script del servidor sin un puerto elegido antes y las menciones a `lucide-react` 1.73.0 en ADR-0009. Hecho, pendiente de la revisión nativa.
+  - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están.
+  - **Tramo 9:** la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -103,6 +101,17 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | D-UNDERLINE | **Resuelta (15/11/2026):** la separación del subrayado del enlace es el token de componente `link.underline-offset` de G1, de 3 px, en lugar de `space.stack-2xs` | — | — |
 | D-LINKSTATE | **Resuelta (15/11/2026):** el enlace toma `brand.primary-hover` al pasar el puntero, dentro de `@media (hover: hover)`, y `brand.primary-pressed` al pulsarlo, como el secundario. Ya visitado, no cambia | — | — |
 | D-EXTERNAL | **Resuelta (15/11/2026):** el catálogo de G2 y la web ganan la plantilla `comun.enlace_externo.a11y`, «{texto} (se abre fuera de la app)», el ejemplo de G2. `Link` gana una variante que sale de la app, con el icono `external-link` de Lucide, otra pestaña y `rel="noopener noreferrer"` | — | — |
+| D-CHECK | **Resuelta (17/11/2026):** el visto de la casilla marcada y del interruptor encendido es `check` de Lucide, dibujado con `Icon` al trazo de D-STROKE (1,75) y a 1 rem. Entran ya en G1 y en `packages/tokens` los tamaños del icono suelto de D-ICONSIZE, `icon.size.xs` a `xl`, de 1 a 3 rem, y G2 § 0.2 deja el «visto de 2 pt». El visto se construye en el tramo 8 | — | — |
+| D-SWITCHOFF | **Resuelta (17/11/2026):** el interruptor apagado tiene la pista `surface.alt` con borde interior de 1,5 `border.strong` y el círculo `text.secondary`, sin icono. Sus dos pares de interfaz pasan, a 3,55:1 y 5,83:1 como mínimo | — | — |
+| D-CONTROLSIZES | **Resuelta (17/11/2026):** tokens de componente nuevos: `switch.thumb-size` (26 px, a 3 px de la pista), `radio.size` (22), `radio.border-width` (2) y `radio.dot-size` (10), para la opción de onboarding y los radios de las hojas | — | — |
+| D-FIELDHEIGHT | **Resuelta (17/11/2026):** el alto del campo sale de su contenido (relleno `space.stack-md`, línea de `body` y borde: 51 px), con `size.touch-min` como mínimo. G2 deja el «campo de 48 pt». Solo se construye el de una línea; el de varias (72 px, 14b) espera a su primera pantalla | — | — |
+| D-SPACING14 | **Resuelta (17/11/2026):** los dos 14 px del tablero, el relleno lateral del campo y el hueco entre el punto y el texto de la opción, son `space.stack-md` (12), como en D-STATUS | — | — |
+| D-CONTROLSCALE | **Resuelta (17/11/2026):** la casilla pasa a 1,5 rem y los tokens del radio van en rem, también su borde y su punto, así que crecen con el texto, como los dibuja el tablero. El interruptor sigue en px. El borde (2 px) y el radio (6 px) de la casilla siguen en px, como todos los bordes y radios de G1 | — | — |
+| D-CONTROLSTATES | **Resuelta (17/11/2026):** el PO elige que el campo, la casilla, el interruptor y la opción tengan pasar el puntero, pulsar e inactivo, en lugar de la recomendación mínima. El borde toma los tokens de D-STATETOKENS; al pulsar, todos se hunden 1 px menos el campo, que recibe el foco; la pista del interruptor encendido toma los colores del botón principal. Inactivos, como el «Botón inactivo enfocable» de G2; el campo conserva su aspecto de 15e. En el tramo 7 solo se aplica al campo | — | — |
+| D-STATETOKENS | **Resuelta (17/11/2026):** dos tokens semánticos nuevos en los cuatro temas, `control.border-hover` y `control.border-pressed`, alias de primitivos neutros (claro: 41 y 27; oscuro: 65 y 77; 7:1 claro: 14 y 7; 7:1 oscuro: 88 y 94). Frente a las tres superficies, el mínimo es 5,09:1, 5,48:1, 13,64:1 y 12,50:1 | — | — |
+| D-FIELDERROR | **Resuelta (17/11/2026):** el campo con error se construye ya: texto en `text.primary`, `aria-invalid="true"`, borde `status.error.border` (3,27:1 como mínimo) y un `Status` «Error:» debajo, enlazado con `aria-describedby` junto a la ayuda | — | — |
+| D-FIELDLABEL | **Resuelta (17/11/2026):** el campo siempre lleva una etiqueta del catálogo (`labelId`), que puede ocultarse a la vista y sigue siendo su nombre accesible. La pista nunca es el nombre. Las historias usan las claves de 14b | — | — |
+| D-SWITCHNAME | **Resuelta (17/11/2026):** el nombre accesible del interruptor es su etiqueta visible, «Racha en riesgo» (`racha.riesgo.ajuste`), y lo describe `racha.riesgo.ajuste.ayuda`. Se corrigen G2 y el tablero, sin clave nueva | — | — |
 
 Decisiones por defecto, que el PO puede cambiar:
 
@@ -136,7 +145,8 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
   - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR #25, fusionado en `develop` como `a907b0b`.
   - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
-  - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR contra `develop`.
+  - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR #29, fusionado en `develop` como `5dbe25e`.
+  - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y el commit de la documentación, que incluye este progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba). Sin PR todavía.
 
 ## Progreso
 
@@ -569,6 +579,65 @@ Decisiones por defecto, que el PO puede cambiar:
     - el puerto libre que elige la prueba del script del servidor antes de arrancarlo.
   - **Al tramo 7:** los tres últimos avisos, con las menciones a `lucide-react` 1.72.0, que el PR #28 de Dependabot subió a 1.73.0.
 
+- 2026-11-17 · El PO fusiona el #28 (`1783967`) y el #29 (`5dbe25e`), y responde once preguntas sobre los controles de formulario, de D-CHECK a D-SWITCHNAME, en la tabla de decisiones. T6 pasa a tener cuatro tramos: el 7 con esas decisiones, sus tokens y el campo de texto; el 8 con la casilla, el interruptor y la opción; y el 9 con la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas.
+
+- 2026-11-17 · **T6, tramo 7, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en dos repositorios: la bóveda (G1, sus tokens, G2, su tablero y la prueba del catálogo) y el código (tokens, contraste, el campo de texto, las e2e de las historias, el servidor estático, ADR-0009, las reglas y la skill).
+
+  **En la bóveda,** en `main`, sin tocar `.obsidian/graph.json`:
+  - `05e3973`, G1 y sus tokens: `icon.size.xs` a `xl` (1 a 3 rem), `color.control.border-hover` y `border-pressed` en los cuatro temas, `switch.thumb-size`, los tres de `radio` y `checkbox.size` en rem. G1 § 3.1 y § 5 y el README de los tokens los cuentan: 496 tokens por tema, 378 variables comunes y 59 por tema.
+  - `2f8cabb`, G2: en § 0.2, la casilla con el visto de Lucide y filas nuevas para el interruptor, el campo de texto y los estados de los controles; la opción con sus tokens de radio y el hueco de `space.stack-md`; el campo del compositor de § 3, el interruptor de § 5 nombrado por su etiqueta, y los pares de M1 en el anexo B. Como en D-STATUS, el texto dice qué valores del tablero sustituye (los 14 px, el alto de 48 y el trazo de 2,5 del visto) y el tablero no se redibuja.
+  - `3a1d1ec`, el tablero: el interruptor de 18a se nombra con `aria-labelledby` por «Racha en riesgo» y lo describe su ayuda. La prueba del catálogo lo comprueba, y también la etiqueta, la pista y la ayuda del campo de 14b. La copia del catálogo sigue idéntica, porque el catálogo no cambia.
+
+  **En el código:**
+  - **Tokens** (`fa36678`): los de la bóveda, solo con su valor y su tipo. El bloque común pasa de 374 a 383 variables, cada tema de 57 a 59, y los tokens `color` de 390 a 398.
+  - **Contraste** (`bd3939f`): `CONTROL_PAIRS`, 11 pares de interfaz: el interruptor apagado (3,55:1 y 5,83:1 como mínimo), el borde de un control al pasar el puntero y al pulsar frente a las tres superficies (5,09, 5,48, 13,64 y 12,50) y el borde con error frente a las tres (3,27, sobre `surface.raised` en oscuro). Las pruebas fijan esos mínimos. `pnpm check:contrast`: 156 de 156.
+  - **`stylePage`** (`bb681a6`): ante una clase que el módulo no exporta, lanza «The module has no class» antes de tocar la página. En Vitest, el módulo de CSS es un `Proxy` que responde a cualquier nombre, así que el caso solo aparece con un mapa de clases escrito a mano.
+  - **El servidor estático** (`004f0e1`): acepta el puerto 0 y escribe `Listening on http://127.0.0.1:<puerto>` al escuchar. La prueba del script lo arranca en el puerto 0 y lee la dirección, sin elegir antes un puerto ni esperar en bucle. Playwright lo arranca igual, y ahora muestra esa línea.
+  - **`TextField`, con la skill `new-component`** (`2fbcf47`):
+    - **Dónde:** `shared/ui/molecules/text-field/`, porque une la etiqueta, el campo, la ayuda y un `Status`, con sus pruebas en `apps/web/test/shared/ui/molecules/text-field/`.
+    - **De dónde salen sus valores:** el borde 1,5 `border.strong` y el radio `radius.control`, el fondo `surface.raised`, el texto `body` en `text.primary` y la pista en `text.secondary` (G2 § 1, `.field`); la etiqueta `typography.label` con `space.stack-xs` debajo (`.flabel`); la ayuda `caption` en `text.secondary` con `space.stack-2xs` encima (14b); el relleno `space.stack-md` (D-SPACING14) y el alto del contenido con `size.touch-min` como mínimo (D-FIELDHEIGHT); el anillo de foco de G1 § 3.5; los bordes `control.border-*` (D-STATETOKENS) y `status.error.border` (D-FIELDERROR); el inactivo de 15e.
+    - **Catálogo:** `moderacion.reporte.detalles`, `.placeholder` y `.ayuda`, con los textos de G2.
+    - **Historias:** vacío, con la etiqueta oculta, con el foco, inactivo, con error y sobre las tres superficies. Pasar el puntero y pulsar no pueden ser una historia: los comprueban los estilos calculados.
+    - **Sin icono delante:** G2 solo lo dibuja en el buscador de Explorar, que no es de este tramo.
+  - **Estilos calculados en Chromium** (`6245b48`): `e2e/stories/computed-styles.spec.ts`, dentro de `pnpm test:stories`, compara en los cuatro temas cada valor calculado con el de su token en ese tema: los colores del secundario y del enlace al pasar el puntero y al pulsar, el trazo de los iconos, el subrayado, el enlace externo, y los bordes y el alto del campo. Los cuatro temas pasan a `e2e/stories/themes.ts`, que también lee la prueba de axe.
+  - **Documentación:** ADR-0009 con las once decisiones, el campo, los estilos calculados, el servidor y `lucide-react` 1.73.0; las reglas de la web y la skill, con los estados de los controles, el campo y la nueva prueba.
+
+  **Medido en Chromium:** el campo mide 50 px, no 51. Chromium 159 dibuja el borde de 1,5 px como 1 px, también con dos píxeles de pantalla por px, así que la prueba suma lo que el navegador dibuja: 24 de línea, 2 × 12 de relleno y 2 × 1 de borde. Con un borde de 1,5 px serían los 51 de G2.
+
+  **Rojo y verde:**
+  - Tokens: fallan 5 de 33 (374 variables comunes en lugar de 383, ningún tamaño de icono, `24px` en lugar de `1.5rem`, ningún borde de control y 390 colores en lugar de 398); luego, 33 de 33.
+  - Contraste: fallan 6 de 22, porque `CONTROL_PAIRS` no existía y el total era 112 en lugar de 156; luego, 22 de 22.
+  - `stylePage`: falla 1 de 2 («expected [Function] to throw an error»); luego, 2 de 2.
+  - Servidor estático: falla 1 de 21 («The script ended with 1»: el puerto 0 era un error de uso); luego, 21 de 21, tres veces seguidas.
+  - `TextField`: con el componente vacío, fallan 15 de 15; luego, 15 de 15. Con la ayuda en `border.subtle`, axe falla en las 24 ejecuciones del campo, 6 historias en 4 temas; con el color real, pasan.
+  - Estilos calculados: fijan un comportamiento que ya existe, así que se prueban rompiéndolo. Con cinco reglas rotas (el color del enlace al pasar el puntero, el trazo, el subrayado, y el borde al pasar el puntero y el relleno del campo), fallan 24 de 32; con otras tres (el contorno del secundario, el icono externo y el borde del campo inactivo), fallan 12. Cada prueba falla en una de las dos. Los archivos se restauraron.
+  - Bóveda: con el tablero anterior, la prueba del catálogo da 4 fallos; luego, 0.
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore` (94 archivos).
+  - `pnpm test`, con 46 archivos y 705 pruebas. `pnpm check:contrast`: 156 de 156. `pnpm tokens:build`.
+  - Con Docker Desktop en marcha, `pnpm test:coverage`, con 50 archivos y 725 pruebas: 99,75 % de sentencias, 96,62 % de ramas, 100 % de funciones y 100 % de líneas; `TextField`, al 100 %.
+  - `build:storybook`, con el aviso de tamaño de siempre, y `pnpm test:stories`, 141 de 141: 27 historias en 4 temas, la prueba de que hay historias y 32 de estilos calculados.
+  - `pnpm test:e2e`, 18 de 18, y después `docker compose down`, sin borrar los volúmenes.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
+
+  **Elecciones dentro de las decisiones:**
+  - Los tamaños del icono suelto se llaman como los espacios de G1: `xs` (1 rem), `sm`, `md` (1,5 rem, el tamaño por defecto de E4), `lg` y `xl`.
+  - El borde y el radio de la casilla siguen en px, como todos los bordes y radios de G1 y como los dibuja el tablero. El borde del radio sí va en rem, porque así lo decide D-CONTROLSCALE.
+  - Con error, el campo conserva su borde de error al pasar el puntero y al pulsar, para que el error no desaparezca mientras se corrige. El error va a la distancia de la ayuda, `space.stack-2xs`, y la describe después de ella.
+
+  **Preguntas para el PO:**
+  - **El campo inactivo:** G2 lo dibuja en 15e con `text.disabled` (anexo B, exento), y el patrón del «Botón inactivo enfocable» usa `text.secondary`. Se conserva el de 15e, como pide D-CONTROLSTATES. ¿Se queda así, o se unifica con el botón?
+  - **El mensaje de error de un campo:** G2 no tiene ninguno. La historia del error toma prestado `onboarding.error`. ¿Qué error lleva el campo de detalles de 14b, por ejemplo al pasar de 500 caracteres?
+  - **El borde de 1,5 px en Chromium:** se dibuja a 1 px, así que el campo mide 50 px y los bordes de control son más finos que en G1. ¿Se acepta, o G1 revisa `border-width.control`?
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - **Fuera del encargo, en la bóveda:** el generador del tablero, `G2/herramientas/sheets2.mjs`, y la copia de G3 en `G3/_fuente/g2/pantalla-18a.html` siguen escribiendo `aria-label="Aviso de racha en riesgo"` y el visto de 2,5. Si se regenera el tablero, vuelve el nombre anterior, y la prueba del catálogo lo detecta.
+  - ADR-0009 nombra aún la 1.72.0 en una frase, como historia: se fijó por ser la última con más de un día publicada, hasta que Dependabot subió a la 1.73.0.
+
+  **Tamaño:** unas 1.240 líneas escritas a mano en el código, sin contar este documento, y unas 180 en la bóveda, sin la salida de su prueba. De las del código, unas 640 son pruebas. Supera la guía de 400 porque junta once decisiones en dos repositorios, con sus tokens, pares y pruebas, un componente con sus historias, la prueba nueva en el navegador y tres avisos de la revisión del tramo 6.
+
 ## Siguiente paso
 
-El PR del tramo 6 contra `develop`. Después, el tramo 7 de T6: la primera mitad de los ocho componentes que quedan, con la skill, y los avisos de la revisión del tramo 6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+La revisión nativa del tramo 7, desde `5dbe25e`. Después, el PR contra `develop` y el tramo 8: la casilla, el interruptor y la opción de onboarding, con la skill. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

@@ -21,6 +21,10 @@ A component may have no sheet of its own: the link's values are spread over § 0
 | `600 16px/20px`, the type of `.btn` | G1's role, `--cc-typography-button-*`, not another component's tokens such as `--cc-button-*` |
 | `min-height: 44px` (`.tap`) | `--cc-size-touch-min` |
 | `8px`, `14px` | `--cc-space-stack-sm`, `--cc-radius-control`: the same value in `tokens.css` |
+| A padding or gap of `14px`, such as `.field` and `.opt` | `--cc-space-stack-md` (12): the PO's decision of 17/11/2026 (D-SPACING14), as the status took tokens instead of the board's values |
+| `calc(24px*var(--e))`, a size that grows with the text | A token in `rem`, such as `--cc-checkbox-size` or `--cc-icon-size-md`. A fixed `px`, such as the switch's, does not grow |
+| `min-height:48px` on `.field` | No fixed height: the content (line, padding and border) with `--cc-size-touch-min` as `min-height` (D-FIELDHEIGHT) |
+| The border of a control on hover and pressed | `--cc-color-control-border-hover` and `-pressed`, the hover inside `@media (hover: hover)` (D-CONTROLSTATES) |
 | `stroke-width="1.75"`, `text-underline-offset:3px` | `--cc-icon-stroke-width`, `--cc-link-underline-offset`: component tokens since the PO's decisions of 15/11/2026 |
 | A value with no token | The closest token, a comment that says so, and a PO question. The link's underline offset went that way before it became a token |
 
@@ -46,6 +50,7 @@ Each one has its tests in `apps/web/test/shared/ui/` at the same path.
 | `shared/ui/atoms/button/` | An interactive atom: variants, sizes, `values`, the focus ring and an inactive state that keeps the focus |
 | `shared/ui/atoms/link/` | The first one made with this skill: `<a href>`, 44 px with `border-box`, a story on each surface, hover and pressed colors, and `external` for a link that leaves the app |
 | `shared/ui/molecules/status/` | A molecule: atoms and text, live regions always mounted, a map of tones |
+| `shared/ui/molecules/text-field/` | A form control: a label that is always its name, even out of sight; help and error tied with `aria-describedby`; the control states; an inactive state that keeps the focus |
 
 ## In a browser
 
@@ -56,4 +61,4 @@ pnpm build:storybook
 node e2e/support/static-server.ts apps/web/storybook-static 6008
 ```
 
-Then open `http://127.0.0.1:6008/iframe.html?id=atoms-<name>--<story>&viewMode=story&globals=theme:dark-more`. A screenshot fails if the browser pane is hidden. In that case, read `getComputedStyle` and `getBoundingClientRect` of the component in each theme. Stop the server when done.
+The server prints the address where it listens; with port 0, the system picks a free port. Then open `http://127.0.0.1:6008/iframe.html?id=atoms-<name>--<story>&viewMode=story&globals=theme:dark-more`. A screenshot fails if the browser pane is hidden. In that case, read `getComputedStyle` and `getBoundingClientRect` of the component in each theme. Stop the server when done. What must stay true, such as a color on hover or a height, goes into `e2e/stories/computed-styles.spec.ts`, which compares each computed value with its token in the four themes. Chromium draws a 1.5 px border as 1 px: add up what it draws, not the token.
