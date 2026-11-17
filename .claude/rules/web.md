@@ -40,6 +40,8 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 ## Componentes de `shared/ui`
 
+- **Cómo se crea uno:** con la skill [`new-component`](../skills/new-component/SKILL.md), que lleva de la lámina de G2 y los tokens de G1 a las pruebas, el componente, las historias y axe, con las comprobaciones de este repositorio.
+- **Un valor cerrado desconocido falla con su código:** una prop con un conjunto fijo de valores, como el nombre de `Icon` o el tono de `Status`, lanza un `CodedError` con su código de `CODES` ante un valor que no conoce, como `ICON_NAME_UNKNOWN`.
 - **Dónde:** `shared/ui/atoms/<nombre>/` o `shared/ui/molecules/<nombre>/`, con el componente, su `.module.css` y su `<nombre>.stories.tsx`. Sus pruebas, en la misma ruta dentro de `apps/web/test`.
 - **Cada componente tiene:**
   - sus textos por id del catálogo, en props como `labelId`, nunca `label`, que la regla de textos lee como texto visible;
@@ -50,6 +52,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - **Iconos:** siempre con `Icon`. Un icono de Lucide nuevo es una línea en `lucide-icons.ts`; importar Lucide entero mete todos sus iconos en el JavaScript. Los 19 propios de G1 son marca reservada, y su archivo de `own/` no se toca: la prueba compara cada dibujo con él. Un icono junto a su texto es decorativo; uno que va solo lleva `labelId`.
 - **Estado:** `Status` pone el prefijo y el icono, así que el mensaje no los lleva. Una página lo deja montado y cambia su mensaje, porque sus dos regiones vivas tienen que estar en la página antes que el mensaje (G2 § 0.5). Por eso, en las pruebas, se espera al texto, no al rol `alert`.
 - **Botón:** el inactivo lleva `inactive`, que usa `aria-disabled` y deja el foco, y la página muestra el error con `onInactiveClick`. Nunca `disabled`.
+- **Enlace:** `Link` solo lleva a otro sitio (`<a href>`). Lo que hace algo, como «Deshacer», es un botón, aunque G2 lo dibuje como un enlace. Un control que no es `<button>` necesita `box-sizing: border-box` para que sus 44 px incluyan el relleno.
 
 ## Red y caché
 

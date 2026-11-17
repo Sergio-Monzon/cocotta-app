@@ -1,5 +1,7 @@
 import { useIntl } from 'react-intl';
 
+import { CodedError } from '../../../errors/coded-error';
+import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
 import styles from './icon.module.css';
 import { LUCIDE_ICONS, type LucideIconName } from './lucide-icons';
@@ -24,9 +26,14 @@ function isLucideName(name: IconName): name is LucideIconName {
   return Object.hasOwn(LUCIDE_ICONS, name);
 }
 
+function isOwnName(name: IconName): name is OwnIconName {
+  return Object.hasOwn(OWN_ICONS, name);
+}
+
 /**
  * An icon of G1, in the color of the text around it and at its size: G1 has no icon sizes of its
- * own yet, so it follows the typography token of its context (ADR-0009).
+ * own yet, so it follows the typography token of its context (ADR-0009). A name that it does not
+ * know, which can only arrive untyped, throws `ICON_NAME_UNKNOWN`.
  */
 export function Icon({ name, labelId }: IconProps) {
   const intl = useIntl();
@@ -39,6 +46,7 @@ export function Icon({ name, labelId }: IconProps) {
     const Drawing = LUCIDE_ICONS[name];
     return <Drawing className={styles.icon} strokeWidth={STROKE_WIDTH} {...a11y} />;
   }
+  if (!isOwnName(name)) throw new CodedError(CODES.ICON_NAME_UNKNOWN);
 
   const Drawing = OWN_ICONS[name];
   return (

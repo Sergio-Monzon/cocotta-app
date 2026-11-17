@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { describe, expect, it } from 'vitest';
 
+import { CodedError } from '../../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Status, type StatusTone } from '../../../../../src/shared/ui/molecules/status/status';
 
@@ -89,6 +91,15 @@ describe('Status', () => {
     expect(screen.getByRole('alert')).toBe(alert);
     expect(alert.textContent).toBe('Error: elige una opción para continuar.');
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  // A tone can arrive untyped, from a story control or from data. It must fail with a code that
+  // says what went wrong, not with a destructuring error from inside the component.
+  it('fails with a coded error for a tone that it does not know', () => {
+    const unknown = 'no-such-tone' as StatusTone;
+
+    expect(() => renderStatus(unknown, RECEIVED)).toThrow(CodedError);
+    expect(() => renderStatus(unknown, RECEIVED)).toThrow(CODES.STATUS_TONE_UNKNOWN);
   });
 
   it('gives its message the id that a button points to', () => {

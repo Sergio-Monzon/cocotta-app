@@ -60,6 +60,7 @@
 | `Icon` | Un icono de Lucide o propio, a 1,75 de trazo y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 (trazo 1,75) |
 | `Button` | Principal, secundario, el secundario neutro y el serio. Tamaños de 44, 52 y 60 px, el anillo de foco de cada tema y un estado inactivo que sigue recibiendo el foco | G1 § 3.5 y § 4, G2 § 0.2 y su tablero |
 | `Status` | Información, hecho, aviso y error: fondo pálido, borde, un icono con forma propia y el prefijo escrito, que pone el componente | G1 § 3.4, G2 § 0.4 y § 0.5 |
+| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado, con 44 px de área táctil y el anillo de foco de cada tema | G1, anexo A (`brand.primary-text`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
 
 - **El tamaño del icono es el del texto que lo rodea** (`1em`), así que siempre sale de un token de tipografía. G1 no tiene tamaños de icono. Se propone al PO un token por tamaño.
 - **El botón inactivo lleva `aria-disabled`, no `disabled`,** para que reciba el foco. Al pulsarlo no hace su acción: llama a `onInactiveClick`, para que la página muestre el error encima y lo enlace con `aria-describedby` (G2 § 0.2, E03-3). El borde discontinuo lo distingue sin color.
@@ -69,6 +70,7 @@
   - **La consecuencia para las pruebas:** buscar el rol `alert` ya no espera al fallo, porque la región está desde el principio. Las pruebas esperan al texto del fallo.
 - **`api-status`** usa `Status` en lugar de sus estilos propios. Eso cierra el aviso de M0 de que el estado no tenía un icono de forma propia.
 - **`labelId` y no `label`:** la regla de textos lee cualquier prop llamada `label` como un texto visible, y aquí la prop recibe un id del catálogo. Con otro nombre, la regla sigue protegiendo los `label` de verdad.
+- **Un valor desconocido falla con su código** (M1, T5, de la revisión de T4): un nombre que `Icon` no conoce lanza `ICON_NAME_UNKNOWN`, y un tono que `Status` no conoce, `STATUS_TONE_UNKNOWN`. Los tipos ya lo impiden, pero un valor puede llegar sin tipos, desde un control de Storybook o desde datos, y antes fallaba con un error de React o de desestructuración que no decía qué pasaba.
 
 ## Cobertura
 
@@ -78,6 +80,7 @@
 ## axe en cada componente
 
 - **`pnpm test:stories`** compila Storybook y abre cada historia en Chromium, con Playwright y `@axe-core/playwright`, en los cuatro temas. Lo sirve un servidor estático mínimo, `e2e/support/static-server.ts`, en `127.0.0.1:6007`. No necesita Compose ni ningún paquete nuevo.
+- **El servidor falla con un mensaje claro** (M1, T5, de la revisión de T4): sin carpeta o sin puerto válido, sin compilación o con el puerto ocupado, termina con código 1 y dice por qué, y Playwright muestra esa salida. Un archivo que no se puede leer recibe un 500, y uno que falla a medias corta la conexión. Su defensa contra rutas fuera de la carpeta, también con `/` o `\` codificadas o hacia una carpeta hermana con el mismo prefijo, se prueba en `tools/test/static-server.test.mjs`, dentro de `pnpm test`.
 - **Cada prueba comprueba** que la historia se pintó sin error y en el tema pedido antes de pasar axe, como `tests/accessibility.spec.ts`.
 - **Las mismas reglas que en la página,** con `color-contrast-enhanced` en los dos temas a 7:1 y la comprobación de que esa regla se ejecutó. Solo se apagan las tres reglas que hablan de la página entera: `region`, `landmark-one-main` y `page-has-heading-one`. Esas siguen en las e2e de la página real.
 - **El control negativo** es una historia de `.storybook/` con el texto en el color de un borde decorativo, a unos 1,3:1. axe tiene que encontrarlo en los cuatro temas. Si deja de encontrarlo, la prueba falla.
@@ -98,6 +101,7 @@
   - `moderacion.bloquear.confirmar`, `moderacion.reporte.recibido` y `moderacion.aviso.estado`;
   - `onboarding.continuar` y `onboarding.error`;
   - `publicar.hecho`.
+- **En T5 entran dos más, con `Link`:** `onboarding.saltar` y `celebrar.comentar.enlace`.
 - **El catálogo de G2 no tiene claves para los prefijos.** Su cabecera dice que los pone el componente de estado. Por eso se quedan las provisionales de M0, `estado.prefijo.*` y `estado.con_prefijo`, y se añade `estado.prefijo.aviso`, «Aviso:», con el texto de G1 § 3.4. Ninguna clave provisional de M0 se sustituye: G2 no tiene equivalente para las de la API ni para los prefijos.
 
 ## Los códigos de `CodedError`
@@ -149,6 +153,9 @@ Con versión exacta, y todas con más de un día publicadas, el mínimo de pnpm 
 - **Prefijos en el catálogo:** ¿se añaden a G2 las claves de los cuatro prefijos, o se quedan las de la web?
 - **Colores al pasar el puntero y al pulsar:** solo existen para el botón principal. ¿El secundario, el neutro y el serio se quedan sin ellos?
 - **El secundario fuera de las superficies serias:** el texto de G2 solo define el neutro de esas superficies. Aquí se sigue el tablero: contorno y texto de marca. ¿Es así?
+- **Separación del subrayado del enlace** (T5): el tablero de G2 dibuja 3 px, y no hay token. Hoy usa el token de espacio más cercano, `space.stack-2xs`, de 4 px. ¿Se crea `link.underline-offset`?
+- **El enlace al pasar el puntero, al pulsarlo y ya visitado** (T5): ni G1 ni G2 lo definen, y hoy no cambia. ¿Debe cambiar?
+- **El enlace que sale de la app** (T5): G2 pide para «Cómo cancelar con Apple» el icono de enlace externo y el nombre accesible «Cómo cancelar con Apple (se abre fuera de la app)», pero el catálogo no tiene el texto «(se abre fuera de la app)». ¿Se añade una clave? Hasta entonces, `Link` no abre nada fuera de la app.
 
 ## Fuentes
 

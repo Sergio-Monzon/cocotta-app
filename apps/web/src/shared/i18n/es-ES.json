@@ -3,6 +3,7 @@
   "api.estado.cargando": "comprobando si la API responde…",
   "api.estado.disponible": "la API responde: {estado}.",
   "api.estado.no_disponible": "no hemos podido conectar con la API. Comprueba que está en marcha y recarga la página.",
+  "celebrar.comentar.enlace": "{autoria, select, alias {¿Le cuentas a {alias} cómo te ha salido?} propia {¿Quieres contar cómo te ha salido?} eliminada {¿Cuentas cómo te ha salido?} other {¿Le cuentas cómo te ha salido?}}",
   "cocinar.atras": "Atrás",
   "cocinar.siguiente": "{ultimo, select, si {Terminar} other {Siguiente}}",
   "comun.cancelar": "Cancelar",
@@ -16,5 +17,6 @@
   "moderacion.reporte.recibido": "hemos recibido tu reporte. Te avisaremos cuando lo revisemos.",
   "onboarding.continuar": "Continuar",
   "onboarding.error": "elige una opción para continuar.",
+  "onboarding.saltar": "Saltar",
   "publicar.hecho": "tu receta ya está publicada."
 }

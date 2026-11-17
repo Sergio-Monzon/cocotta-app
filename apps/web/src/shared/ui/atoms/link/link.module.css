@@ -1,0 +1,33 @@
+/*
+ * The link of G2 that stands on its own, as its board draws «Cómo cancelar con Apple» (`.btn-t`):
+ * the color of links (G1, annex A: `brand.primary-text`), underlined, in the type of the button
+ * role and with the touch area of every control (G2 § 0.2 and § 0.5).
+ */
+.link {
+  /* So that the 44 px include the padding, as a `<button>` does on its own. */
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cc-size-touch-min);
+  padding: var(--cc-space-stack-sm);
+  border-radius: var(--cc-radius-control);
+  color: var(--cc-color-brand-primary-text);
+  font-family: var(--cc-typography-button-font-family);
+  font-size: var(--cc-typography-button-font-size);
+  font-weight: var(--cc-typography-button-font-weight);
+  line-height: var(--cc-typography-button-line-height);
+  letter-spacing: var(--cc-typography-button-letter-spacing);
+  text-decoration-line: underline;
+  /* G2's board draws 3 px, which is no token: the closest space token, until the PO decides. */
+  text-underline-offset: var(--cc-space-stack-2xs);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.link:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .link:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
