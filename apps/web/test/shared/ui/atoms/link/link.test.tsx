@@ -88,11 +88,66 @@ describe('Link', () => {
     expect(document.activeElement).toBe(link);
   });
 
-  // G2 asks a link that leaves the app for its icon and for a name that says so. Until the catalog
-  // has that text, no link opens anything else without saying it.
+  // Only a link that says that it leaves the app opens somewhere else.
   it('opens in the same place, never in a new window without saying so', () => {
-    expect(
-      renderLink(<Link href="/explorar" labelId="onboarding.saltar" />).hasAttribute('target'),
-    ).toBe(false);
+    const link = renderLink(<Link href="/explorar" labelId="onboarding.saltar" />);
+
+    expect(link.hasAttribute('target')).toBe(false);
+    expect(link.querySelector('svg')).toBeNull();
+  });
+
+  // D-EXTERNAL (PO, 15/11/2026): G2 asks a link that leaves the app for the external-link icon and
+  // for a name that says so, such as «Cómo cancelar con Apple (se abre fuera de la app)».
+  describe('when it leaves the app', () => {
+    const APPLE_HELP = 'https://support.apple.com/es-es/118428';
+
+    it('says so in its accessible name, which starts with the text that it shows', () => {
+      const link = renderLink(
+        <Link href={APPLE_HELP} labelId="pago.cancelar.ayuda_apple" external />,
+      );
+
+      expect(
+        screen.getByRole('link', { name: 'Cómo cancelar con Apple (se abre fuera de la app)' }),
+      ).toBe(link);
+      expect(link.textContent).toBe('Cómo cancelar con Apple');
+    });
+
+    it('names itself with the values of its message', () => {
+      renderLink(
+        <Link
+          href={APPLE_HELP}
+          labelId="celebrar.comentar.enlace"
+          values={{ autoria: 'propia' }}
+          external
+        />,
+      );
+
+      expect(
+        screen.getByRole('link', {
+          name: '¿Quieres contar cómo te ha salido? (se abre fuera de la app)',
+        }),
+      ).toBeDefined();
+    });
+
+    it('opens in a new tab, which cannot reach this page or learn where it came from', () => {
+      const link = renderLink(
+        <Link href={APPLE_HELP} labelId="pago.cancelar.ayuda_apple" external />,
+      );
+
+      expect(link.getAttribute('href')).toBe(APPLE_HELP);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+
+    it('shows the external-link icon after its text, hidden because the name already says it', () => {
+      const link = renderLink(
+        <Link href={APPLE_HELP} labelId="pago.cancelar.ayuda_apple" external />,
+      );
+      const icon = link.lastElementChild;
+
+      expect(icon?.tagName).toBe('svg');
+      expect(icon?.classList.contains('lucide-external-link')).toBe(true);
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    });
   });
 });

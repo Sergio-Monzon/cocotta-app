@@ -7,6 +7,7 @@
   "cocinar.atras": "Atrás",
   "cocinar.siguiente": "{ultimo, select, si {Terminar} other {Siguiente}}",
   "comun.cancelar": "Cancelar",
+  "comun.enlace_externo.a11y": "{texto} (se abre fuera de la app)",
   "estado.con_prefijo": "<strong>{prefijo}</strong> {mensaje}",
   "estado.prefijo.aviso": "Aviso:",
   "estado.prefijo.error": "Error:",
@@ -18,5 +19,6 @@
   "onboarding.continuar": "Continuar",
   "onboarding.error": "elige una opción para continuar.",
   "onboarding.saltar": "Saltar",
+  "pago.cancelar.ayuda_apple": "Cómo cancelar con Apple",
   "publicar.hecho": "tu receta ya está publicada."
 }

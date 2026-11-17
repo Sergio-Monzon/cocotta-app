@@ -44,7 +44,7 @@ Each one has its tests in `apps/web/test/shared/ui/` at the same path.
 | --- | --- |
 | `shared/ui/atoms/icon/` | Decorative by default, named with `labelId` when alone; a typed map of names |
 | `shared/ui/atoms/button/` | An interactive atom: variants, sizes, `values`, the focus ring and an inactive state that keeps the focus |
-| `shared/ui/atoms/link/` | The first one made with this skill: `<a href>`, 44 px with `border-box`, a story on each surface |
+| `shared/ui/atoms/link/` | The first one made with this skill: `<a href>`, 44 px with `border-box`, a story on each surface, hover and pressed colors, and `external` for a link that leaves the app |
 | `shared/ui/molecules/status/` | A molecule: atoms and text, live regions always mounted, a map of tones |
 
 ## In a browser

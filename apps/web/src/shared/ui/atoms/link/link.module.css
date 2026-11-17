@@ -8,6 +8,8 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  /* Between the text and the icon of a link that leaves the app, as `.btn` on the board. */
+  gap: var(--cc-space-stack-sm);
   min-height: var(--cc-size-touch-min);
   padding: var(--cc-space-stack-sm);
   border-radius: var(--cc-radius-control);

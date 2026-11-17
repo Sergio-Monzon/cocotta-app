@@ -22,6 +22,18 @@ export const WithValues: Story = {
   args: { labelId: 'celebrar.comentar.enlace', values: { autoria: 'propia' } },
 };
 
+/**
+ * «Cómo cancelar con Apple», which leaves the app: the external-link icon after its text, and a
+ * name that says so (G2 § 2). The URL is G2's, still to be checked by the Developer Manager.
+ */
+export const External: Story = {
+  args: {
+    href: 'https://support.apple.com/es-es/118428',
+    labelId: 'pago.cancelar.ayuda_apple',
+    external: true,
+  },
+};
+
 /** The focus ring of G1 § 3.5, which changes with the theme. */
 export const Focused: Story = {
   play: ({ canvasElement }) => {

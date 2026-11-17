@@ -3,7 +3,14 @@
 // it. Importing every Lucide icon by name would put all of them in the JavaScript. The warning
 // triangle is imported as `TriangleAlert`, a name that lucide-react keeps as an alias, by decision
 // of the PO (M1, T4); a test fails if that name stops being the warning triangle.
-import { CircleCheck, Info, OctagonX, TriangleAlert, type LucideIcon } from 'lucide-react';
+import {
+  CircleCheck,
+  ExternalLink,
+  Info,
+  OctagonX,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 
 export const LUCIDE_ICONS = {
   // The four states of G1 § 3.4, each with a shape of its own, as G2's board draws them.
@@ -11,6 +18,8 @@ export const LUCIDE_ICONS = {
   'circle-check': CircleCheck,
   'triangle-alert': TriangleAlert,
   'octagon-x': OctagonX,
+  // After the text of a link that leaves the app, as G2's board draws it (D-EXTERNAL).
+  'external-link': ExternalLink,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

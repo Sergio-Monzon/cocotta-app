@@ -37,7 +37,7 @@
 ### Lucide
 
 - **`lucide-react` 1.72.0.** Es la biblioteca que eligió G1 (E4), con licencia ISC, y una parte de sus iconos, heredada de Feather, con MIT.
-- **Solo entran en la compilación los iconos de `lucide-icons.ts`,** cada uno con su nombre de Lucide. Hoy son los cuatro de los estados. Pedir los iconos por nombre a la biblioteca entera metería todos en el JavaScript.
+- **Solo entran en la compilación los iconos de `lucide-icons.ts`,** cada uno con su nombre de Lucide. Hoy son los cuatro de los estados y el de enlace externo. Pedir los iconos por nombre a la biblioteca entera metería todos en el JavaScript.
 - **La compilación pierde el aviso de licencia** que lleva el código de Lucide, así que `vite.config.ts` copia su `LICENSE` a `licenses/lucide-ISC.txt`, junto a los de las fuentes.
 
 ### Los 19 iconos propios
@@ -61,7 +61,7 @@
 | `Icon` | Un icono de Lucide o propio, con el trazo del token `icon.stroke-width` (1,75) y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 y G1 § 5 (`icon.stroke-width`) |
 | `Button` | Principal, secundario, el secundario neutro y el serio. Tamaños de 44, 52 y 60 px, el anillo de foco de cada tema y un estado inactivo que sigue recibiendo el foco | G1 § 3.5 y § 4, G2 § 0.2 y su tablero |
 | `Status` | Información, hecho, aviso y error: fondo pálido, borde, un icono con forma propia y el prefijo escrito, que pone el componente | G1 § 3.4, G2 § 0.4 y § 0.5 |
-| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado a `link.underline-offset`, con 44 px de área táctil y el anillo de foco de cada tema. Al pasar el puntero y al pulsarlo cambia de color, como el secundario | G1, anexo A (`brand.primary-text`) y § 5 (`link.underline-offset`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
+| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado a `link.underline-offset`, con 44 px de área táctil y el anillo de foco de cada tema. Al pasar el puntero y al pulsarlo cambia de color, como el secundario. Con `external`, sale de la app | G1, anexo A (`brand.primary-text`) y § 5 (`link.underline-offset`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
 
 - **El tamaño del icono es el del texto que lo rodea** (`1em`), así que siempre sale de un token de tipografía. G1 no tiene tamaños de icono. Se propone al PO un token por tamaño.
 - **El trazo es un token, `icon.stroke-width`,** que la clase de `Icon` pone como `stroke-width` (D-STROKE). Lucide escribe su propio trazo como atributo, 2 por defecto, y la clase manda sobre él, como ya hacía con su ancho y su alto. Una prueba pone en la página de jsdom los estilos de `Icon` y el token, y comprueba que el trazo calculado de un icono de Lucide y de uno propio es el del token, también si el token cambia.
@@ -71,6 +71,10 @@
   - **Contraste:** `tools/check-contrast.mjs` comprueba los 6 pares de texto de esos dos colores frente a las tres superficies en las que G1 mide los enlaces, en los cuatro temas (`STATE_PAIRS`). El más bajo es 4,86:1, el texto pulsado sobre `surface.raised` en oscuro.
   - **Pruebas:** jsdom no tiene `:hover` ni `:active`, así que las pruebas leen las reglas del módulo de CSS: el color de cada estado, que el de pasar el puntero está dentro de `@media (hover: hover)` y que el neutro, el serio y el enlace visitado no tienen regla propia.
 - **Los iconos de los estados** son los de Lucide que dibuja el tablero de G2: un círculo con «i», un círculo con ✓, un triángulo con «!» y un octógono con ✕.
+- **El enlace que sale de la app** (D-EXTERNAL, G2 § 0.2 y § 2) lleva `external`:
+  - se abre en otra pestaña, con `rel="noopener noreferrer"`, para que la página nueva no pueda tocar esta ni saber de dónde viene;
+  - pone detrás de su texto el icono de enlace externo de Lucide, decorativo y a 8 px del texto (`space.stack-sm`, el hueco de `.btn` en el tablero);
+  - su nombre accesible es la plantilla `comun.enlace_externo.a11y` con su texto, como «Cómo cancelar con Apple (se abre fuera de la app)», así que empieza por lo que se ve (WCAG 2.5.3).
 - **Las dos regiones vivas del estado están siempre en la página,** una cortés (`role="status"`) y otra que interrumpe (`role="alert"`), también sin mensaje. Un lector de pantalla solo anuncia un cambio en una región que ya estaba, como pide G2 § 0.5. Así se anuncia también un error que sigue a un mensaje cortés en el mismo sitio, como en el estado de la API.
   - **La consecuencia para las pruebas:** buscar el rol `alert` ya no espera al fallo, porque la región está desde el principio. Las pruebas esperan al texto del fallo.
 - **`api-status`** usa `Status` en lugar de sus estilos propios. Eso cierra el aviso de M0 de que el estado no tenía un icono de forma propia.
@@ -107,6 +111,7 @@
   - `onboarding.continuar` y `onboarding.error`;
   - `publicar.hecho`.
 - **En T5 entran dos más, con `Link`:** `onboarding.saltar` y `celebrar.comentar.enlace`.
+- **En T6 entran otras dos, con el enlace que sale de la app:** la plantilla `comun.enlace_externo.a11y`, «{texto} (se abre fuera de la app)», que el PO añade al catálogo de G2 (D-EXTERNAL), y `pago.cancelar.ayuda_apple`, «Cómo cancelar con Apple», el ejemplo de G2, para su historia.
 - **El catálogo de G2 no tiene claves para los prefijos.** Su cabecera dice que los pone el componente de estado. Por eso se quedan las provisionales de M0, `estado.prefijo.*` y `estado.con_prefijo`, y se añade `estado.prefijo.aviso`, «Aviso:», con el texto de G1 § 3.4. Ninguna clave provisional de M0 se sustituye: G2 no tiene equivalente para las de la API ni para los prefijos.
 
 ## Los códigos de `CodedError`

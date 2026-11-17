@@ -54,6 +54,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - **Botón:** el inactivo lleva `inactive`, que usa `aria-disabled` y deja el foco, y la página muestra el error con `onInactiveClick`. Nunca `disabled`.
 - **Al pasar el puntero y al pulsar:** el principal, el secundario y el enlace toman `brand.primary-hover` y `brand.primary-pressed`; el neutro y el serio solo se hunden 1 px (G2 § 0.2). El color de pasar el puntero va siempre dentro de `@media (hover: hover)`, y el de pulsar, después.
 - **Enlace:** `Link` solo lleva a otro sitio (`<a href>`). Lo que hace algo, como «Deshacer», es un botón, aunque G2 lo dibuje como un enlace. Un control que no es `<button>` necesita `box-sizing: border-box` para que sus 44 px incluyan el relleno.
+- **Enlace que sale de la app:** con `external`, que lo abre en otra pestaña con `rel="noopener noreferrer"`, pone detrás el icono de enlace externo y dice en su nombre que sale, con `comun.enlace_externo.a11y`. Nunca un `target="_blank"` sin eso.
 
 ## Red y caché
 
