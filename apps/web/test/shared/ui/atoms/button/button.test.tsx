@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Button } from '../../../../../src/shared/ui/atoms/button/button';
+import { moduleCss, rulesOf } from '../../page-styles';
+
+/** The declarations of a rule of `button.module.css`, inside the media query `media` if given. */
+function declared(selector: string, media?: string) {
+  return rulesOf(moduleCss('atoms/button/button.module.css')).find(
+    (rule) => rule.selector === selector && rule.media === media,
+  )?.style;
+}
 
 function renderButton(button: ReactElement) {
   render(<AppIntlProvider>{button}</AppIntlProvider>);
@@ -118,5 +126,49 @@ describe('Button', () => {
     );
 
     expect(button.getAttribute('aria-describedby')).toBe('continue-error');
+  });
+
+  // D-HOVER (PO, 15/11/2026). jsdom has no `:hover` or `:active`, so these read the rules of the
+  // module. `tools/check-contrast.mjs` checks the contrast of these colors in the four themes.
+  describe('on hover and when pressed', () => {
+    it('gives the outline and the text of the secondary the hover color of the brand', () => {
+      const hover = declared('.secondary:hover:not([aria-disabled="true"])', '(hover: hover)');
+
+      expect(hover?.getPropertyValue('border-color')).toBe('var(--cc-color-brand-primary-hover)');
+      expect(hover?.getPropertyValue('color')).toBe('var(--cc-color-brand-primary-hover)');
+    });
+
+    it('gives them the pressed color of the brand when pressed', () => {
+      const pressed = declared('.secondary:active:not([aria-disabled="true"])');
+
+      expect(pressed?.getPropertyValue('border-color')).toBe(
+        'var(--cc-color-brand-primary-pressed)',
+      );
+      expect(pressed?.getPropertyValue('color')).toBe('var(--cc-color-brand-primary-pressed)');
+    });
+
+    it('changes color on hover only with a pointer that can hover, so a tap leaves no trace', () => {
+      const hovering = rulesOf(moduleCss('atoms/button/button.module.css')).filter((rule) =>
+        rule.selector.includes(':hover'),
+      );
+
+      expect(hovering.map((rule) => rule.selector)).toEqual([
+        '.primary:hover:not([aria-disabled="true"])',
+        '.secondary:hover:not([aria-disabled="true"])',
+      ]);
+      expect(hovering.filter((rule) => rule.media !== '(hover: hover)')).toEqual([]);
+    });
+
+    it('keeps the colors of the neutral and the serious button, which only sink 1 px', () => {
+      const changing = rulesOf(moduleCss('atoms/button/button.module.css')).filter(
+        (rule) =>
+          /\.(neutral|serious)\b/.test(rule.selector) && /:(hover|active)/.test(rule.selector),
+      );
+
+      expect(changing).toEqual([]);
+      expect(
+        declared('.button:active:not([aria-disabled="true"])')?.getPropertyValue('transform'),
+      ).toBe('translateY(var(--cc-button-pressed-offset))');
+    });
   });
 });

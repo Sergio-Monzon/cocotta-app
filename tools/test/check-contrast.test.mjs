@@ -5,6 +5,7 @@ import {
   isHighContrast,
   PAIRS,
   readThemes,
+  STATE_PAIRS,
   THEMES,
 } from '../check-contrast.mjs';
 import { contrastLine, ratio } from '../contrast/contrast.mjs';
@@ -76,10 +77,35 @@ describe('isHighContrast', () => {
 
 describe('checkComponentContrast', () => {
   it('passes the 22 pairs of G2 in the four themes, read from the tokens of the repository', () => {
-    const report = checkComponentContrast(readThemes());
+    const report = checkComponentContrast(readThemes(), { pairs: PAIRS });
 
     expect(PAIRS).toHaveLength(22);
     expect(report).toMatchObject({ passed: 88, total: 88, failures: 0 });
+  });
+
+  // D-HOVER and D-LINKSTATE (PO, 15/11/2026): the text of the secondary button and of links takes
+  // the brand's hover and pressed colors, on the three surfaces where G1 measures links.
+  it('passes the hover and pressed text of the secondary button and of links, in the four themes', () => {
+    const report = checkComponentContrast(readThemes(), { pairs: STATE_PAIRS });
+
+    expect(
+      STATE_PAIRS.map(([, foreground, background, kind]) => [foreground, background, kind]),
+    ).toEqual(
+      ['color.brand.primary-hover', 'color.brand.primary-pressed'].flatMap((foreground) =>
+        ['color.surface.default', 'color.surface.alt', 'color.surface.raised'].map((background) => [
+          foreground,
+          background,
+          'text',
+        ]),
+      ),
+    );
+    expect(report).toMatchObject({ passed: 24, total: 24, failures: 0 });
+  });
+
+  it('checks both lists unless it is given others, as `pnpm check:contrast` does', () => {
+    const report = checkComponentContrast(readThemes());
+
+    expect(report).toMatchObject({ passed: 112, total: 112, failures: 0 });
   });
 
   it('detects the negative control in the two dark themes, with the real tokens', () => {

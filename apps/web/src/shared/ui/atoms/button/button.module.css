@@ -61,13 +61,30 @@
   background: var(--cc-color-brand-primary-pressed);
 }
 
+/* The secondary outside the serious surfaces: the board's, with the brand's outline (D-SECONDARY). */
 .secondary {
   border-color: var(--cc-color-brand-primary-border);
   background: transparent;
   color: var(--cc-color-brand-primary-text);
 }
 
-/* The secondary of the serious surfaces: no brand color next to the serious button (G2, R-1). */
+/* D-HOVER: its outline and its text take the brand's hover and pressed colors (G2 § 0.2). */
+@media (hover: hover) {
+  .secondary:hover:not([aria-disabled='true']) {
+    border-color: var(--cc-color-brand-primary-hover);
+    color: var(--cc-color-brand-primary-hover);
+  }
+}
+
+.secondary:active:not([aria-disabled='true']) {
+  border-color: var(--cc-color-brand-primary-pressed);
+  color: var(--cc-color-brand-primary-pressed);
+}
+
+/*
+ * The secondary of the serious surfaces: no brand color next to the serious button (G2, R-1).
+ * Neither it nor the serious button changes color on hover or press: they only sink 1 px.
+ */
 .neutral {
   border-color: var(--cc-color-border-strong);
   background: transparent;

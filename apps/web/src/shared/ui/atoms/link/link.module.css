@@ -22,6 +22,17 @@
   text-underline-offset: var(--cc-link-underline-offset);
 }
 
+/* D-LINKSTATE: the brand's hover and pressed colors, as the secondary button. Visited, the same. */
+@media (hover: hover) {
+  .link:hover {
+    color: var(--cc-color-brand-primary-hover);
+  }
+}
+
+.link:active {
+  color: var(--cc-color-brand-primary-pressed);
+}
+
 /* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
 .link:focus-visible {
   outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);

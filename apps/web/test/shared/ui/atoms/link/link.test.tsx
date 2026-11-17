@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Link } from '../../../../../src/shared/ui/atoms/link/link';
 import styles from '../../../../../src/shared/ui/atoms/link/link.module.css';
-import { clearPageStyles, componentToken, moduleCss, stylePage } from '../../page-styles';
+import { clearPageStyles, componentToken, moduleCss, rulesOf, stylePage } from '../../page-styles';
 
 function renderLink(link: ReactElement) {
   render(<AppIntlProvider>{link}</AppIntlProvider>);
@@ -46,6 +46,38 @@ describe('Link', () => {
     expect(offset).toBe('3px');
     expect(getComputedStyle(link).textDecorationLine).toBe('underline');
     expect(getComputedStyle(link).getPropertyValue('text-underline-offset')).toBe('3px');
+  });
+
+  // D-LINKSTATE (PO, 15/11/2026), like the secondary button. jsdom has no `:hover` or `:active`, so
+  // these read the rules of the module; `tools/check-contrast.mjs` checks the contrast of the colors.
+  describe('on hover and when pressed', () => {
+    const rules = () => rulesOf(moduleCss('atoms/link/link.module.css'));
+
+    it('takes the hover color of the brand, only with a pointer that can hover', () => {
+      const hovering = rules().filter((rule) => rule.selector.includes(':hover'));
+
+      expect(hovering.map(({ selector, media }) => [selector, media])).toEqual([
+        ['.link:hover', '(hover: hover)'],
+      ]);
+      expect(hovering[0]?.style.getPropertyValue('color')).toBe(
+        'var(--cc-color-brand-primary-hover)',
+      );
+    });
+
+    it('takes the pressed color of the brand when pressed, also under the pointer', () => {
+      const all = rules();
+      const pressed = all.findIndex((rule) => rule.selector === '.link:active');
+
+      expect(all[pressed]?.style.getPropertyValue('color')).toBe(
+        'var(--cc-color-brand-primary-pressed)',
+      );
+      // After the hover, so that it wins while the pointer is still on the link.
+      expect(pressed).toBeGreaterThan(all.findIndex((rule) => rule.selector === '.link:hover'));
+    });
+
+    it('looks the same once visited', () => {
+      expect(rules().filter((rule) => rule.selector.includes(':visited'))).toEqual([]);
+    });
   });
 
   it('can be reached with the keyboard', () => {
