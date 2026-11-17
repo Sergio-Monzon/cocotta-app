@@ -3,8 +3,18 @@
   "api.estado.cargando": "comprobando si la API responde…",
   "api.estado.disponible": "la API responde: {estado}.",
   "api.estado.no_disponible": "no hemos podido conectar con la API. Comprueba que está en marcha y recarga la página.",
+  "cocinar.atras": "Atrás",
+  "cocinar.siguiente": "{ultimo, select, si {Terminar} other {Siguiente}}",
+  "comun.cancelar": "Cancelar",
   "estado.con_prefijo": "<strong>{prefijo}</strong> {mensaje}",
+  "estado.prefijo.aviso": "Aviso:",
   "estado.prefijo.error": "Error:",
   "estado.prefijo.hecho": "Hecho:",
-  "estado.prefijo.info": "Info:"
+  "estado.prefijo.info": "Info:",
+  "moderacion.aviso.estado": "nadie más ve tu {tipo, select, receta {receta mientras la revisamos. Tú sí puedes verla} foto {foto mientras la revisamos. Tú sí puedes verla} comentario {comentario mientras lo revisamos. Tú sí puedes verlo} other {contenido mientras lo revisamos. Tú sí puedes verlo}}.",
+  "moderacion.bloquear.confirmar": "Bloquear",
+  "moderacion.reporte.recibido": "hemos recibido tu reporte. Te avisaremos cuando lo revisemos.",
+  "onboarding.continuar": "Continuar",
+  "onboarding.error": "elige una opción para continuar.",
+  "publicar.hecho": "tu receta ya está publicada."
 }

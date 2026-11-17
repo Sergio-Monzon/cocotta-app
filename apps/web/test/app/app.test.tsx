@@ -6,6 +6,15 @@ import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 
+/**
+ * The text of the alert, once the failure is on screen. The live region is on the page from the
+ * start, empty, so the test waits for the failure's text, not for the region (G2 § 0.5).
+ */
+async function failureShown(): Promise<string | null> {
+  await screen.findByText(/no hemos podido conectar/);
+  return screen.getByRole('alert').textContent;
+}
+
 describe('App', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -20,7 +29,7 @@ describe('App', () => {
     render(<App apiClient={createApiClient('http://api.test')} />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
-    expect((await screen.findByRole('alert')).textContent).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido conectar');
     expect(screen.getByRole('main')).toBeDefined();
   });
 
@@ -32,7 +41,7 @@ describe('App', () => {
     const reportError = vi.fn<ReportHandledError>();
 
     render(<App apiClient={createApiClient('http://api.test')} reportError={reportError} />);
-    await screen.findByRole('alert');
+    await failureShown();
 
     expect(reportError).toHaveBeenCalledWith(expect.any(CodedError));
   });

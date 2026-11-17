@@ -16,11 +16,11 @@
 | Estilos solo con tokens | Stylelint, `pnpm lint:css` | Un color escrito a mano, o un color, fuente, duración o curva que no sea un token | Pre-commit y CI |
 | Textos solo del catálogo | ESLint, `formatjs/no-literal-string-in-jsx` | Un texto literal en JSX, entre etiquetas o en una prop que se lee o se oye | Pre-commit y CI |
 | Un átomo no pide datos | ESLint, con sus reglas de base y la de importaciones de typescript-eslint | En `shared/ui`: importar `shared/api`, `features`, `@cocotta/contracts` u `openapi-fetch`, usar `fetch` o llamar a un cliente | Pre-commit y CI |
-| Código literal en `CodedError` | ESLint, `no-restricted-syntax` | Un primer argumento de `new CodedError(...)` que no sea un literal, en `apps/api/src` y `apps/web/src` | Pre-commit y CI |
+| El código de un `CodedError` sale de `CODES` | ESLint, `no-restricted-syntax` | Un primer argumento de `new CodedError(...)` que no sea `CODES.ALGO`, en `apps/api/src` y `apps/web/src` (desde M1, T4; en T2, uno que no fuera un literal) | Pre-commit y CI |
 | Las reglas siguen disparando | `pnpm lint:control` | Una regla de las anteriores que deja de detectar su fixture | CI |
 | Contraste de los pares de G2 | `tools/check-contrast.mjs`, dentro de `pnpm test` | Un par por debajo de su umbral, un token que no se resuelve o que tiene transparencia, o el control negativo sin detectar | CI, y el pre-push si la prueba está afectada |
 | Las pruebas de G1 sobre los tokens | Vitest en `packages/tokens/test`, dentro de `pnpm test` (M1, T3) | Capas, referencias, formato, PR-27, movimiento y la parte de los pies de foto que es un token; un aviso de Style Dictionary | CI, y el pre-push si la prueba está afectada |
-| axe con AAA a 7:1 | Playwright y axe, en `pnpm test:e2e` | Un fallo de accesibilidad en cualquiera de los cuatro temas | CI en PR y `main` |
+| axe con AAA a 7:1 | Playwright y axe, en `pnpm test:e2e` y, por componente, en `pnpm test:stories` (M1, T4, [ADR-0009](0009-storybook-iconos-y-componentes.md)) | Un fallo de accesibilidad en cualquiera de los cuatro temas, en la página o en una historia de Storybook | CI en PR y `main` |
 
 Todas bloquean con error, sin avisos: `--max-warnings=0` en ESLint y en Stylelint, y `log.warnings: 'error'` en Style Dictionary.
 
@@ -77,13 +77,20 @@ En `apps/web/src/shared/ui/**`, la regla de ADR-0004 pasa a ESLint:
 
 Una configuración plana de ESLint sustituye las opciones de una regla cuando otro bloque la vuelve a definir. Por eso el bloque de `shared/ui` repite los patrones de Sentry y la regla de `CodedError`, que se escriben una sola vez como constantes al principio de `eslint.config.mjs`.
 
-## El código de un `CodedError`, siempre literal
+## El código de un `CodedError`, desde `CODES`
 
-ADR-0006 manda escribir el código literal, porque llega a Sentry. Ahora lo comprueba ESLint en `apps/api/src` y `apps/web/src`: el primer argumento de `new CodedError(...)` tiene que ser un literal. Se rechazan una constante, una plantilla, una suma y una variable, porque cualquiera de ellas puede llevar un identificador, un alias o un alérgeno. Las pruebas no entran: comprueban a propósito códigos inválidos.
+ADR-0006 manda que el código no lleve datos, porque llega a Sentry. ESLint lo comprueba en `apps/api/src` y `apps/web/src`. Se rechazan una variable, una plantilla y una suma, porque cualquiera de ellas puede llevar un identificador, un alias o un alérgeno. Las pruebas no entran: comprueban a propósito códigos inválidos.
 
-`fetchApiStatus` usaba una constante, `OUTSIDE_THE_CONTRACT`, y ahora escribe `'API_CONTRACT_MISMATCH'`. La constante sigue, porque el contenedor la usa para comparar, y las pruebas del contenedor fallan si los dos textos dejan de coincidir.
+**En T2** la regla solo aceptaba un literal. Su revisión nativa avisó de que eso obligaba a escribir `'API_CONTRACT_MISMATCH'` tres veces en `fetch-api-status.ts`, más una constante para que el contenedor pudiera comparar, sin nada que mantuviera iguales las cuatro.
 
-**Límite:** la regla reconoce la clase por su nombre. Un alias o una subclase la esquivan, y eso lo ve la revisión.
+**Desde M1 (T4), el código sale de un objeto congelado por app:** `CODES`, en `shared/errors/codes.ts`. La regla solo acepta `new CodedError(CODES.ALGO)`, un miembro de ese objeto escrito con su nombre. Rechaza también un literal, que sería un segundo sitio donde se escribe el código, un miembro calculado (`CODES[nombre]`) y el miembro de otro objeto.
+
+- **Cada código se escribe en un solo sitio.** El compilador comprueba que cada valor de `CODES` es igual a su nombre, y `CODES.ALGO` no compila si ese código no existe.
+- **El objeto está congelado,** así que nadie puede cambiar un código mientras la app funciona. Una prueba de cada app lo comprueba.
+- **La API todavía no lanza ninguno,** así que su `CODES` está vacío. El primer `CodedError` de la API añade ahí su código, con el mismo tipo que la web.
+- `fetchApiStatus` y `main.tsx` toman sus códigos de `CODES`, y el contenedor compara con `CODES.API_CONTRACT_MISMATCH`. La constante `OUTSIDE_THE_CONTRACT` desaparece.
+
+**Límite:** la regla reconoce la clase y el objeto por su nombre. Un alias de la clase, una subclase o un objeto propio que se llame `CODES` la esquivan, y eso lo ve la revisión.
 
 ## Los controles negativos
 
@@ -94,11 +101,13 @@ Una regla que deja de disparar no hace ruido. `pnpm lint:control` pasa cada fixt
 | `web-styles.css` | Un CSS de una funcionalidad | Las cinco reglas de Stylelint y el motivo obligatorio al apagar una, con un bloque de lo que sí se admite |
 | `web-text.tsx` | Un componente de una funcionalidad | Texto entre etiquetas, en expresiones y en props |
 | `web-atom.tsx` | Un átomo de `shared/ui` | Las importaciones, `fetch` y el cliente |
-| `coded-error.ts` | Código de la API y, otra vez, de la web | Constante, variable, plantillas y suma como código |
+| `coded-error.ts` | Código de la API y, otra vez, de la web | Constante, variable, plantillas, suma, literal, miembro calculado y miembro de otro objeto como código, con `CODES.ALGO` como lo admitido |
 
 El control de ESLint revisa ahora más de ocho rutas que no existen en disco, el límite de typescript-eslint para su proyecto por defecto. Se sube en `tools/lint-control.mjs`, porque son rutas exactas y no un patrón demasiado amplio.
 
 Rojo y verde: con las reglas sin escribir, el control falló en las 11 líneas de estilos y en 28 de las 29 líneas nuevas de ESLint. La que faltaba es la importación de Sentry desde un átomo, que ya detectaba la regla de toda la web.
+
+En M1 (T4), con el fixture nuevo y la regla de T2, el control falló 6 veces, 3 en cada app: el literal no se detectaba, y los dos `CODES.ALGO` se detectaban sin deber. Con la regla nueva pasa entero, y `pnpm lint` encontró los 4 sitios reales que escribían el código como literal.
 
 ## La prueba de contraste de G2
 
@@ -122,6 +131,8 @@ Se trae de la bóveda, sin reescribirla, desde el commit `11b9217` de la bóveda
 
 Ya estaba desde M0 (T6). `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página, activa `color-contrast-enhanced` en los dos temas a 7:1 y comprueba que esa regla llegó a ejecutarse. T2 no lo cambia.
 
+Desde M1 (T4), `e2e/stories/accessibility.spec.ts` hace lo mismo con cada historia de Storybook, con su propio control negativo ([ADR-0009](0009-storybook-iconos-y-componentes.md)).
+
 ## La extensión de las importaciones de `vite.config.ts`
 
 Vite avisaba de que `vite.config.ts` y `src/app/build-defines.ts` importan archivos sin extensión, algo que su cargador nativo de configuración no admite. Vite prevé hacerlo el cargador por defecto. Las dos importaciones nombran ahora el archivo `.ts`, y los dos `tsconfig` de la web lo permiten con `allowImportingTsExtensions`, que exige `noEmit`, como ya tenían. `vite build` ya no avisa, y `vite build --configLoader native` compila.
@@ -134,7 +145,8 @@ Vite avisaba de que `vite.config.ts` y `src/app/build-defines.ts` importan archi
 | `stylelint-declaration-strict-value` | Expande los atajos y exigiría variables en ellos, pero es otra dependencia. Las reglas que trae Stylelint ya detectan cualquier color escrito a mano dentro de un atajo |
 | `react/jsx-no-literals`, de `eslint-plugin-react` | Hace lo mismo con un plugin mucho mayor, que la web no usa |
 | `eslint-plugin-boundaries` para los átomos | Deniega por defecto, pero ADR-0004 ya eligió las importaciones restringidas con su control negativo |
-| Una regla propia para `CodedError` que admita constantes | Admitiría también una constante compuesta con datos en otro archivo. Un literal se comprueba con un selector |
+| Una regla propia para `CodedError` que admita cualquier constante | Admitiría también una constante compuesta con datos en otro archivo. Se admite solo un miembro de `CODES`, que se comprueba con un selector y cuyos valores comprueba el compilador |
+| Solo un literal, como en T2 | Repite el código en cada sitio que lo lanza o lo compara, sin nada que los mantenga iguales |
 | Reescribir la prueba de contraste en TypeScript, dentro de `packages/tokens` | Sería otra prueba, no la de G2. Portada, se puede comparar línea a línea con la original |
 | Silenciar el aviso de Vite con `VITE_CONFIG_NATIVE_IGNORE_WARNING` | El aviso volvería a ser un fallo el día que el cargador nativo sea el de por defecto |
 

@@ -159,16 +159,22 @@ jobs:
         run: pnpm test:e2e:install --with-deps
 
       - name: The ports of the tests are free
-        # Compose publishes 3000, 5432, 8080, 9000 and 9099, and `e2e/tests/cors.spec.ts` serves a
-        # page on 8081, fixed so that the test can name that origin. A taken port would fail far
-        # from its cause.
+        # Compose publishes 3000, 5432, 8080, 9000 and 9099, `e2e/tests/cors.spec.ts` serves a page
+        # on 8081, fixed so that the test can name that origin, and the stories are served on 6007.
+        # A taken port would fail far from its cause.
         run: |
-          taken=$(ss -Hltn '( sport = :3000 or sport = :5432 or sport = :8080 or sport = :8081 or sport = :9000 or sport = :9099 )')
+          taken=$(ss -Hltn '( sport = :3000 or sport = :5432 or sport = :6007 or sport = :8080 or sport = :8081 or sport = :9000 or sport = :9099 )')
           if [ -n "$taken" ]; then
             echo "::error::A port that the end-to-end tests need is taken."
             echo "$taken"
             exit 1
           fi
+
+      - name: Storybook builds, and axe passes on every story in the four themes
+        # Here, and not in `Quality gates`, because this job already installs Chromium, and every
+        # change reaches `develop` through a pull request. A story that does not build fails here
+        # too. No Compose: the stories are static files (ADR-0009).
+        run: pnpm test:stories
 
       - name: Playwright and axe against the Compose environment
         run: pnpm test:e2e

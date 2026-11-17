@@ -33,7 +33,7 @@ Queda excluido, con el motivo escrito en la configuración:
 | --- | --- |
 | Código generado: cliente OpenAPI, salida de tokens, _service worker_ | No lo escribe nadie a mano |
 | Declaraciones de tipos (`*.d.ts`) | No contienen código que se ejecute. El cliente OpenAPI es una de ellas |
-| `*.stories.tsx` | Son documentación de componentes |
+| `*.stories.tsx` | Muestran cada componente y sus estados en Storybook, y axe los revisa en un navegador. Vitest no las ejecuta: lo que hace un componente lo prueban las pruebas de Testing Library de `apps/web/test/shared/ui`, que sí cuentan. Decidido en M1 (T4, [ADR-0009](0009-storybook-iconos-y-componentes.md)) |
 | `main.ts` y `main.tsx` | Solo arrancan la aplicación. `main.tsx` busca el elemento raíz y monta la página con `rootOptions`, y los dos tienen pruebas. Su única condición, cargar Sentry o no, tiene que estar junto a su `import()` para que la compilación pueda quitarlo: la resuelve la compilación con `buildDefines`, que también tiene pruebas, y las e2e ejecutan la página compilada por Compose. Revisado en M1 (T1) |
 | Otros puntos de entrada: `seed.ts`, `generate.ts` y `check.ts` de la API, y `cli.ts` de los tokens | Solo arrancan un comando, y lo que arrancan tiene pruebas. Se ejecutan de verdad en otro sitio: Compose aplica las semillas, la imagen de la web compila los tokens y la CI pasa `pnpm openapi:check` en cada push. Añadido en T8 |
 | `instrument.ts` de la API | Solo pasa el entorno a `startSentry`, que tiene sus pruebas, con DSN y sin él ([ADR-0006](0006-observabilidad.md)). Añadido en T9 |
@@ -167,7 +167,7 @@ Los tiempos de la tabla eran **estimaciones**. Los reales, medidos en M0, van de
 | **commit-msg** | _commitlint_ | Menos de 1 s | T7 |
 | **pre-push** | Tipos; dominio al 100 %; pruebas afectadas sin Docker y sin cobertura | 30-90 s | T7 |
 | **CI en cada push** | _commitlint_, _gitleaks_ con todo el historial, formato, lint, Stylelint, control negativo de los dos, tipos, búsqueda de comentarios de ignorar, skills de terceros, contrato OpenAPI, cliente generado, dominio al 100 %, integración con Testcontainers y cobertura global, migraciones desde cero, y el contraste de los pares de G2 dentro de las pruebas | 6-10 min | T8; Stylelint y contraste en M1 (T2, ADR-0008) |
-| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); un fallo en `migrate` o `seed` deja la API parada; Snyk sobre las dependencias de producción, que bloquea con una vulnerabilidad alta o crítica | 6-12 min más | T8-T9 |
+| **CI en PR y `main`** | Playwright y axe en los cuatro temas (`pnpm test:e2e`); Storybook compilado y axe en cada historia, en los cuatro temas (`pnpm test:stories`); un fallo en `migrate` o `seed` deja la API parada; Snyk sobre las dependencias de producción, que bloquea con una vulnerabilidad alta o crítica | 6-12 min más | T8-T9; las historias en M1 (T4, [ADR-0009](0009-storybook-iconos-y-componentes.md)) |
 | **Solo `main`** | Lighthouse y despliegue | Aparte | T10 |
 | **Programado** | Snyk cada lunes, sobre `develop`; Dependabot: npm cada semana, Actions e imágenes cada mes | Sin intervención | T8-T9 |
 
@@ -329,7 +329,6 @@ Se comprueban en M0 (T11), salvo que se indique otra cosa.
 
 - Todos los tiempos y costes son estimaciones.
 - Posibles ramas falsas de cobertura por los decoradores compilados con Oxc.
-- Si las historias de Storybook ejecutadas con Vitest suman a la cobertura. Si no suman, los componentes con lógica necesitan pruebas con Testing Library.
 - Qué incluye exactamente GitHub Free en privado. Lo de las ramas protegidas se infiere de la página de planes, que no lo niega de forma expresa.
 - Los 2.000 minutos de Actions al mes son un cálculo propio a partir del crédito de GitHub Free.
 - Que Dependabot actualice todos los paquetes del espacio de trabajo desde la entrada de la raíz. Lo dirán sus primeros PR.

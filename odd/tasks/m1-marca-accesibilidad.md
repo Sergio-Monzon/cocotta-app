@@ -68,8 +68,8 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   Ruta: delegada.
 
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
-- [ ] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
-- [ ] T5 — La skill `new-component`, a partir de esos tres componentes. Ruta: delegada.
+- [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
+- [ ] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
 - [ ] T6 — El resto de componentes de G2, con la skill y en dos tramos. Ruta: delegada.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
@@ -118,8 +118,9 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0. El PR de la versión va de `develop` a `main`, con el tag `v0.2.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m1-error-reporting` (T1): `c84405f` (API), `a694dc4` (web), `e4e9759` (web, `api-status` y cableado) y `38d421f` (la enmienda de ADR-0006, que incluye este progreso), más los commits que anotan los pendientes y la revisión. PR #22, fusionado en `develop` como `7de208a`.
-  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
-  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR abierto contra `feat/m1-web-gates` mientras el #23 siga abierto.
+  - Tramo 2, rama `feat/m1-web-gates` (T2): `db05959` (Stylelint), `6054678` (reglas de ESLint), `fe57dc5` (contraste de G2), `e52b804` (Vite y pruebas de T1), `72d898e` (ADR-0008, que incluye este progreso), `373fd73` (el README de los tokens y las reglas de la API) y `b4fa615` (la corrección de la revisión), más el commit que anota la revisión. PR #23, fusionado en `develop` como `269ab2e`.
+  - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
+  - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR abierto contra `develop`.
 
 ## Progreso
 
@@ -326,6 +327,86 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Esos dos commits no tienen revisión propia:** riesgo medio y 112 líneas, por debajo del presupuesto (`under_budget`). Según el protocolo, quedan pendientes y entran en la revisión del tramo siguiente, que sale de esta rama con `4f2590c` como frontera.
   - **Sigue abierta** la pregunta al PO sobre qué roles son fluidos. La recomendación es los cinco de los tokens, porque todos tienen límites en `rem` y el máximo no pasa de 1,6 veces el mínimo.
 
+- 2026-11-14 · **Tamaños fluidos, decisión del PO:** los cinco roles con tamaño fluido en los tokens de G1 lo son también en la web: `display`, `h1`, `cook-step`, `cook-quantity` y `cook-timer`. La tabla de § 4 de G1 solo marcaba dos, y se corrige en la bóveda (`2056b5a`). Los motivos:
+  - todos tienen los límites en `rem`, así que siguen al zoom y a ACC-1;
+  - el máximo es de 1,29 a 1,56 veces el mínimo, por debajo de la pauta de 2,5 para WCAG 1.4.4;
+  - en el móvil, los títulos se parten menos, y en una tableta, los números del modo cocina se leen a distancia.
+
+  **Para T7:** una e2e que compruebe que, con zoom al 200 %, esos cinco roles duplican su tamaño.
+
+- 2026-11-14 · El PO fusiona el #23 (`269ab2e`) y el #24 (`966b756`).
+
+- 2026-11-14 · **T4, tramo 4, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en la web, la API, las e2e, `tools/` y la CI. Las decisiones y sus motivos están en [ADR-0009](../../docs/adr/0009-storybook-iconos-y-componentes.md), en estado _propuesta_.
+
+  **Storybook 10.6.7** en `apps/web/.storybook/`, con su propia configuración de Vite. La vista previa carga los tokens, las fuentes, `base.css` y el catálogo `es-ES`. Dos controles de la barra de herramientas escriben `data-theme`, `data-contrast` y `data-motion`: los cuatro temas y el movimiento. Sin telemetría. `pnpm storybook` y `pnpm build:storybook` compilan antes los tokens.
+
+  **Los componentes:**
+  - `Icon`, en `shared/ui/atoms/icon/`: Lucide (`lucide-react` 1.72.0) o uno de los 19 iconos propios, a 1,75 de trazo, en el color y al tamaño del texto. Es decorativo salvo que reciba `labelId`.
+    - Los 19 SVG se copian byte a byte de E4 en `own/`. Ya tenían `currentColor` y 1,75, así que no cambia ningún atributo de color ni de trazo. Solo cambia el `id` de la máscara de «verificado», que es único en cada copia. Una prueba compara cada dibujo con su archivo.
+    - El README dice que los iconos propios son marca reservada, fuera de la licencia MIT. La compilación copia la licencia ISC de Lucide a `licenses/`.
+  - `Button`, en `shared/ui/atoms/button/`: principal, secundario, el secundario neutro y el serio; 44, 52 y 60 px; el anillo de foco de cada tema; y el inactivo enfocable, con `aria-disabled` y `onInactiveClick`.
+  - `Status`, en `shared/ui/molecules/status/`: fondo, borde, un icono de Lucide con forma propia por estado y el prefijo escrito, que pone el componente. Sus dos regiones vivas están siempre en la página, como pide G2 § 0.5.
+  - `api-status` usa `Status`. **Se cierra el aviso de M0** de que el estado no tenía un icono de forma propia. Las pruebas que esperaban al rol `alert` esperan ahora al texto del fallo, porque la región ya está desde el principio.
+
+  **Cobertura:** cuentan las pruebas de Testing Library de `apps/web/test/shared/ui`; las historias quedan fuera, con su motivo en `vitest.config.ts` y en ADR-0005.
+
+  **axe en cada historia:** `pnpm test:stories` compila Storybook y pasa axe por cada historia en los cuatro temas, en Chromium, con un servidor estático propio en `127.0.0.1:6007` y sin Compose. Activa la regla AAA en los temas a 7:1 y comprueba que se ejecutó. En la CI va en `End-to-end`, que ya instala Chromium.
+
+  **El catálogo:** entran nueve claves de G2, las que usan los componentes y sus historias, y `estado.prefijo.aviso`, «Aviso:», con el texto de G1 § 3.4. G2 no tiene claves para los prefijos ni para la API, así que **ninguna clave provisional de M0 se sustituye**.
+
+  **De la revisión de T2:** cada app guarda sus códigos en un objeto congelado `CODES` (`shared/errors/codes.ts`), y el compilador comprueba que cada valor es su nombre. ESLint solo acepta `new CodedError(CODES.ALGO)`. `fetch-api-status.ts`, el contenedor y `main.tsx` usan `CODES`, y `OUTSIDE_THE_CONTRACT` desaparece. El `CODES` de la API está vacío, porque todavía no lanza ninguno.
+
+  **Rojo y verde:**
+  - Regla de `CodedError`: con el fixture nuevo y la regla de T2, el control falla 6 veces, 3 por app. Con la regla nueva pasa, y `pnpm lint` encuentra los 4 sitios reales con un literal.
+  - `CODES`: sin `Object.freeze`, fallan 2 de 4 pruebas; luego, 4 de 4. Con un código distinto de su nombre, `tsc` falla.
+  - `Icon`: con los módulos vacíos, fallan 24 de 26; luego, 26 de 26.
+  - `Button` y `Status`: con los componentes vacíos, fallan 11 de 11 y 12 de 12; luego, todas.
+  - La vista de `api-status`: la prueba nueva del icono falla con la vista de M0 y pasa con `Status`.
+  - axe por historia: con todas las historias tratadas igual, falla el control en los cuatro temas. Con un `Button` sin texto, fallan 32 de 65 (`button-name`). Con el código real, 65 de 65.
+  - **Lo que encontró la comprobación de que la regla AAA se ejecutó:** `AxeBuilder.disableRules` sustituye la opción `rules` y apagaba la regla AAA. Ahora van todas en `options({ rules })`, y así lo dice `.claude/rules/web.md`.
+
+  **Comprobaciones observadas:**
+  - `install --frozen-lockfile`, `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore` (86 archivos).
+  - `pnpm test`, con 42 archivos y 631 pruebas, y `pnpm check:contrast`, 88 de 88.
+  - `pnpm test:coverage`, con 46 archivos y 651 pruebas: 99,74 % de sentencias, 96,25 % de ramas, 100 % de funciones y 100 % de líneas.
+  - `build:storybook` y `pnpm test:stories`, 65 de 65: 16 historias en 4 temas, contando el control, y la prueba de que hay historias.
+  - `build:api` y `@action-validator/cli` 0.6.0 sobre `ci.yml`, desde una carpeta fuera del repositorio.
+  - `pnpm test:e2e`, 18 de 18 con Docker Desktop, y después `docker compose down --volumes`.
+
+  | Compilación de la web | Antes                         | Después                       |
+  | --------------------- | ----------------------------- | ----------------------------- |
+  | JavaScript            | 341,94 kB, 104,62 kB con gzip | 352,20 kB, 108,17 kB con gzip |
+  | CSS                   | 30,29 kB, 5,11 kB con gzip    | 30,67 kB, 5,23 kB con gzip    |
+  | Precache              | 12 entradas, 503,28 KiB       | 12 entradas, 513,67 KiB       |
+
+  **Preguntas para el PO sobre G1 y G2,** con detalle en ADR-0009:
+  - ¿Tokens de tamaño de icono? G1 no tiene; hoy el icono mide lo que su texto.
+  - ¿Un token para el trazo de 1,75? Hoy es una constante del código.
+  - ¿Qué medidas lleva el estado? El tablero de G2 usa valores que no son tokens; se mantienen las de M0.
+  - ¿Se añaden a G2 las claves de los prefijos?
+  - ¿Solo el botón principal cambia de color al pasar el puntero y al pulsar?
+  - ¿El secundario fuera de las superficies serias es el del tablero, con contorno y texto de marca?
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye. Incluye `20b5727` y `bdea0e8`, pendientes del tramo 3.
+  - **Fuera del encargo, ya resuelto en `64954f9`:** la fila de los iconos propios y la de Lucide en `TRADEMARKS.md`; la regla de `CodedError` en `.claude/rules/api.md`, que solo acepta un miembro de `CODES`; y `**/storybook-static` en `.dockerignore`.
+  - D-ICON: si al publicar los iconos propios no pueden ser públicos, hay que sacarlos de todo el historial de Git (P-41).
+
+  **Tamaño:** unas 2.000 líneas escritas a mano, sin el lockfile ni los SVG, contando este progreso. De ellas, unas 570 son pruebas, unas 210 historias, 131 el dibujo de los iconos copiado de E4 y 157 el ADR. Supera la guía de 400 porque junta Storybook, tres componentes con sus pruebas e historias, la prueba de axe por historia y los códigos de `CodedError`.
+
+- 2026-11-15 · **Revisión nativa del tramo 4, en cuatro partes.** La revisión entera, de 3.626 líneas con el lockfile de Storybook, superaba el límite de contexto (`lens_context_budget_exceeded`), sin crear nada que deshacer. El PO elige partirla en cuatro, con un consentimiento para cada una. Cada parte se revisa con la rama situada en su último commit.
+  - **Parte 1** (`4f2590c` a `213d42c`, 289 líneas: lo pendiente de T3 y `CODES`): fiabilidad, aprobada sin correcciones (`review-eb748513300df9e5`). Dos sugerencias de pruebas: el tipo `SelfNamed` de `CODES` y el camino correcto de `blockFormat`.
+  - **Parte 2** (`213d42c` a `e835817`, 1.535 líneas: Storybook y su lockfile): fiabilidad, aprobada sin correcciones (`review-ca60425784cac15b`). Dos avisos: el decorador de temas de `preview.tsx` no tiene pruebas, y `esbuild: false` en `allowBuilds` solo lo respalda un comentario.
+  - **Parte 3** (`e835817` a `dc59f74`, `Icon`, `Button` y `Status`):
+    - **Primer intento** (`review-24d519dd09138342`): hallazgo crítico **falso**. Afirmaba que `TriangleExclamationPoint` no existe en `lucide-react`, pero en la 1.72.0 instalada es el nombre canónico, y `TriangleAlert` y `AlertTriangle` son alias del mismo componente, comprobado importándolos. La corrección obligatoria fue una prueba que fija el nombre (`7c83af3`, fuera de la rama), y el validador la rechazó con la misma premisa falsa: parada nativa, sin recibo.
+    - **Decisión del PO:** usar el alias `TriangleAlert`, que el revisor reconoce, y repetir la parte. `73ecaaa` cambia el mapa de iconos y `Status` a `triangle-alert`, con una prueba que falla si el alias deja de ser el triángulo de aviso.
+    - **Segundo intento** (`review-75e61f613b4a9e2c`): aprobada sin correcciones. Avisos: un nombre o un tono desconocidos en `Icon` y `Status` rompen al dibujar en vez de dar un error propio, y `vite.config.ts` resuelve las licencias al cargar la configuración.
+    - El cambio se lleva a la rama como `f92450f`.
+  - **Parte 4** (`dc59f74` a `f92450f`: axe por historia, la CI, ADR-0009 y el alias): cuatro lentes (`review-acd40f4f6a3f9c22`), aprobada tras **una corrección** (`2fedf72`, 7 líneas).
+    - **Los dos hallazgos eran ciertos:** las reglas de la API decían, por un error del commit `64954f9`, que ESLint acepta un literal en `new CodedError`, cuando la regla solo acepta un miembro de `CODES`, como dice ADR-0009; y este progreso daba por pendientes tres cosas ya resueltas en `64954f9`.
+    - **Avisos que no bloquean,** casi todos sobre el servidor estático de `pnpm test:stories`. Pasan a T5. Además, la prueba usa una clase interna de Storybook (`sb-show-errordisplay`) y no tiene reintentos.
+  - **Frontera revisada:** `2fedf72`.
+
 ## Siguiente paso
 
-El PO fusiona el #23 (tramo 2) y el PR del tramo 3. Después, T4: Storybook, `shared/ui`, los iconos (Lucide y los 19 propios, D-ICON) y los tres primeros componentes de la base de 12 (D-COMP), con una fuente única para los códigos de `CodedError`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 4 contra `develop`. Después, T5: la skill `new-component` y los avisos de la revisión de T4. Siguen abiertas para el PO seis preguntas sobre valores de G1 y G2 (en la entrada de T4), que conviene responder antes de T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

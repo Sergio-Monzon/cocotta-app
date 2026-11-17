@@ -1,0 +1,16 @@
+// The Lucide icons that the web uses, by their Lucide name (ISC, with part under MIT from Feather:
+// G1 § 10). Only these reach the build, so an icon is added here, one line, when a component needs
+// it. Importing every Lucide icon by name would put all of them in the JavaScript. The warning
+// triangle is imported as `TriangleAlert`, a name that lucide-react keeps as an alias, by decision
+// of the PO (M1, T4); a test fails if that name stops being the warning triangle.
+import { CircleCheck, Info, OctagonX, TriangleAlert, type LucideIcon } from 'lucide-react';
+
+export const LUCIDE_ICONS = {
+  // The four states of G1 § 3.4, each with a shape of its own, as G2's board draws them.
+  info: Info,
+  'circle-check': CircleCheck,
+  'triangle-alert': TriangleAlert,
+  'octagon-x': OctagonX,
+} satisfies Record<string, LucideIcon>;
+
+export type LucideIconName = keyof typeof LUCIDE_ICONS;

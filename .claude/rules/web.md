@@ -27,7 +27,8 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 
 - Claro, oscuro y sus dos versiones a 7:1 de contraste. Todo componente se comprueba en los cuatro.
 - La regla `color-contrast-enhanced` de axe está desactivada por defecto: hay que activarla en los dos temas a 7:1.
-- `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Un componente nuevo entra ahí con sus estados.
+- `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Una página nueva entra ahí con sus estados.
+- `pnpm test:stories` pasa axe por cada historia de Storybook en los cuatro temas, con la regla AAA a 7:1 ([ADR-0009](../../docs/adr/0009-storybook-iconos-y-componentes.md)). Un componente nuevo entra con una historia por estado, sin tocar la prueba. Si se pasan reglas a `AxeBuilder`, van todas en `options({ rules })`: `disableRules` sustituye esa opción y apaga la regla AAA.
 - `pnpm test` comprueba el contraste de los 22 pares de componente de G2 en los cuatro temas, con los tokens del repositorio (`tools/check-contrast.mjs`). Un par nuevo de G2 se añade a su lista, con su origen.
 
 ## Componentes y datos
@@ -36,6 +37,19 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Un átomo nunca pide datos: los recibe por props. Los pide el contenedor de la funcionalidad. ESLint lo comprueba en `shared/ui`: ni `shared/api`, ni `features`, ni `@cocotta/contracts`, ni `openapi-fetch`, ni `fetch`, ni los métodos de un cliente.
 - El cliente de la API se genera desde el OpenAPI. No se escribe a mano. Si cambia el contrato, ejecuta `pnpm client:generate` y sube `schema.d.ts`.
 - Las rutas de `apps/web/src` están en ADR-0004. Las pruebas repiten esa estructura en `apps/web/test`.
+
+## Componentes de `shared/ui`
+
+- **Dónde:** `shared/ui/atoms/<nombre>/` o `shared/ui/molecules/<nombre>/`, con el componente, su `.module.css` y su `<nombre>.stories.tsx`. Sus pruebas, en la misma ruta dentro de `apps/web/test`.
+- **Cada componente tiene:**
+  - sus textos por id del catálogo, en props como `labelId`, nunca `label`, que la regla de textos lee como texto visible;
+  - solo valores de los tokens de G1 y de G2;
+  - una historia por estado;
+  - pruebas de Testing Library de lo que hace, que son las que cuentan para la cobertura: las historias no cuentan.
+- **Catálogo:** el componente trae del catálogo de G2 solo las claves que usa, también las de sus historias, en el formato plano de `es-ES.json`.
+- **Iconos:** siempre con `Icon`. Un icono de Lucide nuevo es una línea en `lucide-icons.ts`; importar Lucide entero mete todos sus iconos en el JavaScript. Los 19 propios de G1 son marca reservada, y su archivo de `own/` no se toca: la prueba compara cada dibujo con él. Un icono junto a su texto es decorativo; uno que va solo lleva `labelId`.
+- **Estado:** `Status` pone el prefijo y el icono, así que el mensaje no los lleva. Una página lo deja montado y cambia su mensaje, porque sus dos regiones vivas tienen que estar en la página antes que el mensaje (G2 § 0.5). Por eso, en las pruebas, se espera al texto, no al rol `alert`.
+- **Botón:** el inactivo lleva `inactive`, que usa `aria-disabled` y deja el foco, y la página muestra el error con `onInactiveClick`. Nunca `disabled`.
 
 ## Red y caché
 
@@ -49,7 +63,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Sentry solo entra en la web por `shared/observability/sentry.ts`, y `main.tsx` lo carga con `import()` cuando la compilación tiene DSN. No importes `@sentry/*` ni ese archivo en ningún otro sitio: ESLint lo rechaza, porque metería Sentry en el JavaScript de todos. Los tipos sí se pueden importar.
 - **El texto de un error no sale nunca hacia Sentry** (D-SENTRY): `scrubEvent` envía el tipo y la pila de cada excepción, y quita su texto, también el de la copia que React enlaza con la pila de componentes.
 - **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `API_CONTRACT_MISMATCH`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. El archivo es idéntico al de la API, y una prueba lo comprueba.
-- **El código se escribe literal y nunca se compone con datos:** ni alérgenos, ni dieta, ni alias, ni lo que escribió la persona. El constructor rechaza lo que no tiene forma de código, sin repetirlo, y ESLint rechaza en `new CodedError(...)` todo lo que no sea un literal, también una constante.
+- **El código sale de `CODES`, en `shared/errors/codes.ts`, y nunca se compone con datos:** ni alérgenos, ni dieta, ni alias, ni lo que escribió la persona. Un código nuevo se añade a ese objeto congelado, y el compilador comprueba que su valor es su nombre. El constructor rechaza lo que no tiene forma de código, sin repetirlo, y ESLint rechaza en `new CodedError(...)` todo lo que no sea `CODES.ALGO`: un literal, una variable, una plantilla o un miembro calculado ([ADR-0008](../../docs/adr/0008-puertas-de-la-web.md)).
 - Si Sentry falla al arrancar o al recibir un error, la web deja de informar hasta recargar, escribe el fallo en la consola y sigue funcionando (`shared/observability/report-errors.ts`).
 - **Un contenedor solo informa de lo que es un fallo de código,** como una respuesta correcta de la API que no cumple su contrato, con el `reportError` que recibe por props. La falta de red, un estado de error o una respuesta que no llega son el estado de la API: la vista los muestra y no se informan.
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
