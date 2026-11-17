@@ -1,19 +1,31 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
-// that leaves the app and the borders and the height of the text field. Each value is compared with
-// the token that it comes from, read in the same theme, so a token can change without touching this
+// that leaves the app, the borders and the height of the text field, and the sizes, states and
+// motion of the checkbox, the switch and the onboarding options. Each value is compared with the
+// token that it comes from, read in the same theme, so a token can change without touching this
 // test, but a rule that stops reading its token fails. From the review of M1 tramo 6, where these
 // were only measured by hand.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { THEMES, type Theme } from './themes';
 
-/** Opens a story alone, in a theme, and waits until it has rendered in that theme. */
-async function openStory(page: Page, id: string, theme: Theme): Promise<void> {
-  await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:${theme.global}`);
+/**
+ * Opens a story alone, in a theme and with full or reduced motion, the two values of the toolbar
+ * global of `.storybook/preview.tsx`, and waits until it has rendered that way.
+ */
+async function openStory(
+  page: Page,
+  id: string,
+  theme: Theme,
+  motion: 'full' | 'reduce' = 'full',
+): Promise<void> {
+  await page.goto(
+    `/iframe.html?id=${id}&viewMode=story&globals=theme:${theme.global};motion:${motion}`,
+  );
   await expect(page.locator('#storybook-root > *').first()).toBeAttached();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme.theme);
   await expect(page.locator('html')).toHaveAttribute('data-contrast', theme.contrast);
+  await expect(page.locator('html')).toHaveAttribute('data-motion', motion);
 }
 
 /**
@@ -69,6 +81,43 @@ async function sunk(page: Page): Promise<string> {
 /** The box of a checkbox, its first child, which holds the check. */
 function checkboxBox(checkbox: Locator): Locator {
   return checkbox.locator(':scope > span').first();
+}
+
+/** A computed style of a pseudo-element of an element, such as the border of a track's `::before`. */
+function pseudoStyle(element: Locator, pseudo: string, property: string): Promise<string> {
+  return element.evaluate(
+    (node, [which, cssProperty]) => getComputedStyle(node, which).getPropertyValue(cssProperty),
+    [pseudo, property] as const,
+  );
+}
+
+/** Where an element is drawn, from the top left corner of another one, in CSS pixels. */
+async function offsetWithin(inner: Locator, outer: Locator): Promise<{ x: number; y: number }> {
+  const [box, container] = await Promise.all([inner.boundingBox(), outer.boundingBox()]);
+  if (box === null || container === null) throw new Error('An element is not drawn');
+  return { x: box.x - container.x, y: box.y - container.y };
+}
+
+/** The track of a switch, inside its touch area, and the thumb, the last thing in the track. */
+function switchParts(control: Locator): { track: Locator; thumb: Locator } {
+  const track = control.locator(':scope > span');
+  return { track, thumb: track.locator(':scope > span').last() };
+}
+
+/** The sizes of the switch, of its touch area, of its thumb and of its check, in px. */
+async function switchSizes(page: Page) {
+  const px = async (name: string) => Number.parseFloat(await token(page, 'width', name));
+  const height = await px('--cc-switch-height');
+  const thumb = await px('--cc-switch-thumb-size');
+  return {
+    width: await px('--cc-switch-width'),
+    height,
+    hitHeight: await px('--cc-switch-hit-height'),
+    thumb,
+    check: await px('--cc-icon-size-xs'),
+    /** How far the thumb is from every edge of the track: 3 px (D-CONTROLSIZES). */
+    inset: (height - thumb) / 2,
+  };
 }
 
 for (const theme of THEMES) {
@@ -352,6 +401,201 @@ for (const theme of THEMES) {
       ]);
       expect(await whilePressed(page, checkbox, looks)).toEqual(await looks());
       await expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // G2 § 0.2, D-CONTROLSIZES and D-SWITCHOFF: a track of 52 × 32 in a touch area 44 high, its
+    // inner border, and a thumb of 26 at 3 px from the track, `text.secondary` and with no icon.
+    test('draws the off switch at its sizes, with its thumb at the start', async ({ page }) => {
+      await openStory(page, 'molecules-switch--off', theme);
+      const control = page.getByRole('switch', { name: 'Racha en riesgo', checked: false });
+      const { track, thumb } = switchParts(control);
+      const size = await switchSizes(page);
+
+      expect((await control.boundingBox())?.height).toBe(size.hitHeight);
+      expect(await track.boundingBox()).toMatchObject({ width: size.width, height: size.height });
+      expect(await thumb.boundingBox()).toMatchObject({ width: size.thumb, height: size.thumb });
+      expect(await offsetWithin(thumb, track)).toEqual({ x: size.inset, y: size.inset });
+      expect([size.width, size.height, size.hitHeight, size.thumb, size.inset]).toEqual([
+        52, 32, 44, 26, 3,
+      ]);
+      expect(await style(track, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+      );
+      expect(await pseudoStyle(track, '::before', 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await pseudoStyle(track, '::before', 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-border-width-control', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(thumb, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-text-secondary'),
+      );
+      await expect(control.locator('svg')).toHaveCount(0);
+    });
+
+    // G2 § 0.2 and D-CHECK: the colors of the primary button, the thumb at the other end, and the
+    // check at `icon.size.xs` where the thumb is when off.
+    test('draws the on switch in the brand, with its thumb at the end and the check', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--on', theme);
+      const control = page.getByRole('switch', { name: 'Racha en riesgo', checked: true });
+      const { track, thumb } = switchParts(control);
+      const check = track.locator('svg.lucide-check');
+      const size = await switchSizes(page);
+      const onPrimary = await token(page, 'color', '--cc-color-brand-on-primary');
+
+      expect(await offsetWithin(thumb, track)).toEqual({
+        x: size.width - size.thumb - size.inset,
+        y: size.inset,
+      });
+      expect(await style(track, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary'),
+      );
+      expect(await pseudoStyle(track, '::before', 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-brand-primary-border'),
+      );
+      expect(await style(thumb, 'background-color')).toBe(onPrimary);
+      expect(await check.boundingBox()).toMatchObject({ width: size.check, height: size.check });
+      expect(await offsetWithin(check, track)).toEqual({
+        x: (size.height - size.check) / 2,
+        y: (size.height - size.check) / 2,
+      });
+      expect(await style(check, 'color')).toBe(onPrimary);
+      expect(await style(check, 'stroke-width')).toBe(
+        await token(page, 'stroke-width', '--cc-icon-stroke-width'),
+      );
+    });
+
+    // G1 § 6: `motion.duration.fast` with the standard curve, and 0 with reduced motion, so the
+    // thumb is at the end as soon as the switch turns on.
+    test('moves the thumb of the switch in motion.duration.fast, and at once with reduced motion', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--off', theme);
+      const { thumb } = switchParts(page.getByRole('switch'));
+
+      expect(await style(thumb, 'transition-property')).toBe('transform');
+      expect(await style(thumb, 'transition-duration')).toBe(
+        await token(page, 'transition-duration', '--cc-motion-duration-fast'),
+      );
+      expect(await style(thumb, 'transition-duration')).toBe('0.2s');
+      expect(await style(thumb, 'transition-timing-function')).toBe(
+        await token(page, 'transition-timing-function', '--cc-motion-easing-standard'),
+      );
+
+      await openStory(page, 'molecules-switch--off', theme, 'reduce');
+      const control = page.getByRole('switch');
+      const { track, thumb: reduced } = switchParts(control);
+      expect(await style(reduced, 'transition-duration')).toBe('0s');
+      const size = await switchSizes(page);
+      await control.click();
+      await expect(control).toHaveAttribute('aria-checked', 'true');
+      expect((await offsetWithin(reduced, track)).x).toBe(size.width - size.thumb - size.inset);
+    });
+
+    // D-CONTROLSTATES: on, the track takes the hover and pressed colors of the primary button.
+    test('gives the on switch the hover and pressed colors of the primary button, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--on', theme);
+      const control = page.getByRole('switch');
+      const { track } = switchParts(control);
+
+      await control.hover();
+      expect(await style(track, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary-hover'),
+      );
+      expect(
+        await whilePressed(page, control, () =>
+          Promise.all([style(track, 'background-color'), style(control, 'transform')]),
+        ),
+      ).toEqual([
+        await token(page, 'background-color', '--cc-color-brand-primary-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    // D-CONTROLSTATES and D-STATETOKENS: off, the border of the track takes those of a control.
+    test('gives the off switch the border of a control on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--off', theme);
+      const control = page.getByRole('switch');
+      const { track } = switchParts(control);
+
+      await control.hover();
+      expect(await pseudoStyle(track, '::before', 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(
+        await whilePressed(page, control, () =>
+          Promise.all([
+            pseudoStyle(track, '::before', 'border-top-color'),
+            style(control, 'transform'),
+          ]),
+        ),
+      ).toEqual([
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    // D-INACTIVE.
+    test('draws the inactive switch as every inactive control, also on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--inactive-on', theme);
+      const control = page.getByRole('switch');
+      const { track, thumb } = switchParts(control);
+      const looks = () =>
+        Promise.all([
+          style(track, 'background-color'),
+          pseudoStyle(track, '::before', 'border-top-style'),
+          pseudoStyle(track, '::before', 'border-top-color'),
+          style(thumb, 'background-color'),
+          style(track.locator('svg'), 'color'),
+          style(page.getByText('Racha en riesgo'), 'color'),
+          style(control, 'transform'),
+        ]);
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+
+      await control.hover();
+      expect(await looks()).toEqual([
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        'dashed',
+        await token(page, 'color', '--cc-color-border-strong'),
+        secondary,
+        secondary,
+        secondary,
+        'none',
+      ]);
+      expect(await whilePressed(page, control, looks)).toEqual(await looks());
+      await expect(control).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // G1 § 3.5: the ring goes around the track, and not around the touch area.
+    test('draws the focus ring of the theme around the track of the switch', async ({ page }) => {
+      await openStory(page, 'molecules-switch--focused', theme);
+      const control = page.getByRole('switch');
+      const { track } = switchParts(control);
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(control).toBeFocused();
+      expect(await style(control, 'outline-style')).toBe('none');
+      expect(await style(track, 'outline-style')).toBe('solid');
+      expect(await style(track, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(track, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+      expect(await style(track, 'outline-offset')).toBe(
+        await token(page, 'outline-offset', '--cc-focus-offset'),
+      );
     });
   });
 }
