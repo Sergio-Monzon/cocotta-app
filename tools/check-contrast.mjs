@@ -15,6 +15,8 @@
 // - The ratios come from importing `contrast.mjs` instead of running it once per theme.
 // - The labels and messages are in English, like the rest of the code, and the check is a function,
 //   so that a test can feed it pairs and themes that must fail.
+// - Six pairs of M1 follow the 22, in `STATE_PAIRS`: the hover and pressed text of the secondary
+//   button and of links (D-HOVER and D-LINKSTATE).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -118,6 +120,31 @@ export const PAIRS = [
   ['checkbox · check mark on its background', 'checkbox.check', 'checkbox.background', 'ui'],
 ];
 
+/** The three surfaces where G1 measures the color of links (annex A, «Acento (texto, enlace…)»). */
+const LINK_SURFACES = [
+  ['the canvas', 'color.surface.default'],
+  ['surface.alt', 'color.surface.alt'],
+  ['the card', 'color.surface.raised'],
+];
+
+/**
+ * Not the vault's: the PO's decisions D-HOVER and D-LINKSTATE (M1, 15/11/2026), written into G2
+ * § 0.2. The text of the secondary button and of links takes `brand.primary-hover` on hover and
+ * `brand.primary-pressed` when pressed, on the surfaces where G1 measures links. The outline of the
+ * secondary button takes the same colors, and the text threshold is above the one for shapes.
+ */
+export const STATE_PAIRS = [
+  ['hover', 'color.brand.primary-hover'],
+  ['pressed', 'color.brand.primary-pressed'],
+].flatMap(([state, foreground]) =>
+  LINK_SURFACES.map(([surface, background]) => [
+    `secondary button and link · ${state} text against ${surface}`,
+    foreground,
+    background,
+    'text',
+  ]),
+);
+
 /**
  * The serious button painted with `color.text.inverse`, the mistake that its own token prevents. It
  * must fail in the dark themes: if it passed, the check could not see that mistake. In the light
@@ -187,7 +214,7 @@ export function readThemes(tokens = TOKENS) {
  */
 export function checkComponentContrast(
   themes,
-  { pairs = PAIRS, negativeControl = NEGATIVE_CONTROL } = {},
+  { pairs = [...PAIRS, ...STATE_PAIRS], negativeControl = NEGATIVE_CONTROL } = {},
 ) {
   const out = [
     '# Component pairs resolved from packages/tokens, in the four themes. Threshold: text 4.5:1, and',

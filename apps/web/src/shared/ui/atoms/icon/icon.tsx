@@ -7,9 +7,6 @@ import styles from './icon.module.css';
 import { LUCIDE_ICONS, type LucideIconName } from './lucide-icons';
 import { OWN_ICONS, type OwnIconName } from './own-icons';
 
-/** The stroke of every icon on the 24-unit grid, Lucide's and our own. It scales with the icon (E4). */
-export const STROKE_WIDTH = 1.75;
-
 /** A Lucide icon by its Lucide name, or one of the 19 own icons of G1 by the name of its file. */
 export type IconName = LucideIconName | OwnIconName;
 
@@ -31,9 +28,10 @@ function isOwnName(name: IconName): name is OwnIconName {
 }
 
 /**
- * An icon of G1, in the color of the text around it and at its size: G1 has no icon sizes of its
- * own yet, so it follows the typography token of its context (ADR-0009). A name that it does not
- * know, which can only arrive untyped, throws `ICON_NAME_UNKNOWN`.
+ * An icon of G1, in the color of the text around it and at its size: next to a text it follows the
+ * typography token of its context (ADR-0009). Its stroke is G1's token `icon.stroke-width`, which
+ * its class sets: Lucide writes a stroke of its own as an attribute, and the class wins over it. A
+ * name that it does not know, which can only arrive untyped, throws `ICON_NAME_UNKNOWN`.
  */
 export function Icon({ name, labelId }: IconProps) {
   const intl = useIntl();
@@ -44,7 +42,7 @@ export function Icon({ name, labelId }: IconProps) {
 
   if (isLucideName(name)) {
     const Drawing = LUCIDE_ICONS[name];
-    return <Drawing className={styles.icon} strokeWidth={STROKE_WIDTH} {...a11y} />;
+    return <Drawing className={styles.icon} {...a11y} />;
   }
   if (!isOwnName(name)) throw new CodedError(CODES.ICON_NAME_UNKNOWN);
 
@@ -55,7 +53,6 @@ export function Icon({ name, labelId }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={STROKE_WIDTH}
       strokeLinecap="round"
       strokeLinejoin="round"
       {...a11y}

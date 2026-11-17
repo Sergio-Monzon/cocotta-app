@@ -1,12 +1,14 @@
 // The static server of `pnpm test:stories` (e2e/support/static-server.ts). It runs in this Vitest
 // project, with the other checks behind the quality gates, because `pnpm test` runs it fast and with
 // no browser: the e2e package only has Playwright, which needs a Storybook build or Compose.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { TextDecoder } from 'node:util';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,6 +37,33 @@ afterAll(() => {
 /** Runs the script as Playwright does, and stops it if it does not end on its own. */
 function runScript(...args) {
   return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', timeout: 10_000 });
+}
+
+/** A port that nothing listens on: the system picks it, and it is let go at once. */
+async function freePort() {
+  const probe = createTcpServer();
+  await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address();
+  await new Promise((done) => probe.close(done));
+  return port;
+}
+
+/**
+ * Asks for `url` until the script listens, as Playwright waits for its web server. It prints
+ * nothing while it works, so the only sign that it is ready is that it answers. Fails at once if
+ * the script ends, and after `deadline` milliseconds if it never answers.
+ */
+async function fetchOnceListening(url, child, deadline = 10_000) {
+  const until = Date.now() + deadline;
+  for (;;) {
+    if (child.exitCode !== null) throw new Error(`The script ended with ${String(child.exitCode)}`);
+    try {
+      return await globalThis.fetch(url);
+    } catch (error) {
+      if (Date.now() > until) throw error;
+      await sleep(50);
+    }
+  }
 }
 
 describe('fileFor', () => {
@@ -118,32 +147,64 @@ describe('createStaticServer', () => {
   });
 
   it('cuts the response when the file fails halfway, so that it never looks complete', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // The file sends its first part and then waits, so the test decides when it fails: always after
+    // the status and that part have reached the browser, whatever the timing of the chunks.
+    let failHalfway = () => undefined;
     const halfway = () => {
-      let sent = false;
-      return new Readable({
-        read() {
-          if (sent) this.destroy(new Error('EIO: i/o error'));
-          else this.push('<p>ifr');
-          sent = true;
-        },
-      });
+      const stream = new Readable({ read() {} });
+      stream.push('<p>ifr');
+      failHalfway = () => stream.destroy(new Error('EIO: i/o error'));
+      return stream;
     };
 
-    // Cut before or after the headers reach the browser, depending on timing: never complete.
-    const outcome = await globalThis
-      .fetch(`${await start(halfway)}/iframe.html`)
-      .then((response) => response.text())
-      .then(
-        () => 'complete',
-        () => 'cut',
-      );
+    const response = await globalThis.fetch(`${await start(halfway)}/iframe.html`);
+    expect(response.status).toBe(200);
+    const body = response.body.getReader();
+    const decoder = new TextDecoder();
+    let received = '';
+    while (received.length < '<p>ifr'.length) {
+      const { value, done } = await body.read();
+      if (done) break;
+      received += decoder.decode(value, { stream: true });
+    }
+    expect(received).toBe('<p>ifr');
 
-    expect(outcome).toBe('cut');
+    failHalfway();
+
+    await expect(body.read()).rejects.toThrow();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('EIO: i/o error'));
   });
 });
 
 describe('the script', () => {
+  it('starts, as Playwright runs it, and serves a file of its folder', async () => {
+    const port = await freePort();
+    const script = spawn(process.execPath, [SCRIPT, root, String(port)], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    const ended = new Promise((resolve) => script.once('exit', resolve));
+    let stderr = '';
+    script.stderr.setEncoding('utf8').on('data', (text) => {
+      stderr += text;
+    });
+
+    try {
+      const response = await fetchOnceListening(
+        `http://127.0.0.1:${String(port)}/iframe.html`,
+        script,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(await response.text()).toBe('<p>iframe</p>');
+      expect(stderr).toBe('');
+    } finally {
+      script.kill();
+      await ended;
+    }
+  }, 15_000);
+
   it.each([
     ['no folder and no port', []],
     ['no port', [root]],

@@ -73,9 +73,18 @@ describe('buildTokens', () => {
   });
 
   it('emits the number of variables that G1 counted in its own compilation, plus the fluid sizes', () => {
-    // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`. M1 adds those 5.
-    expect(block(blocks, COMMON).size).toBe(367 + 5);
+    // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, and 369 since
+    // the two component tokens of 15/11/2026 (G1 § 5). M1 adds those 5 fluid sizes.
+    expect(block(blocks, COMMON).size).toBe(369 + 5);
     expect(block(blocks, LIGHT).size).toBe(57);
+  });
+
+  it('emits the stroke of every icon and the underline offset of links (G1 § 5, M1)', () => {
+    const common = block(blocks, COMMON);
+
+    // A number with no unit, because the stroke grows with the icon on its 24-unit grid.
+    expect(common.get('--cc-icon-stroke-width')).toBe('1.75');
+    expect(common.get('--cc-link-underline-offset')).toBe('3px');
   });
 
   it('emits the fluid web size of the five roles that G1 gives one, as G1 writes it', () => {

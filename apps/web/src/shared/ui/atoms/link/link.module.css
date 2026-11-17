@@ -8,6 +8,8 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  /* Between the text and the icon of a link that leaves the app, as `.btn` on the board. */
+  gap: var(--cc-space-stack-sm);
   min-height: var(--cc-size-touch-min);
   padding: var(--cc-space-stack-sm);
   border-radius: var(--cc-radius-control);
@@ -18,8 +20,19 @@
   line-height: var(--cc-typography-button-line-height);
   letter-spacing: var(--cc-typography-button-letter-spacing);
   text-decoration-line: underline;
-  /* G2's board draws 3 px, which is no token: the closest space token, until the PO decides. */
-  text-underline-offset: var(--cc-space-stack-2xs);
+  /* The 3 px of G2's board, G1's token since D-UNDERLINE. */
+  text-underline-offset: var(--cc-link-underline-offset);
+}
+
+/* D-LINKSTATE: the brand's hover and pressed colors, as the secondary button. Visited, the same. */
+@media (hover: hover) {
+  .link:hover {
+    color: var(--cc-color-brand-primary-hover);
+  }
+}
+
+.link:active {
+  color: var(--cc-color-brand-primary-pressed);
 }
 
 /* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */

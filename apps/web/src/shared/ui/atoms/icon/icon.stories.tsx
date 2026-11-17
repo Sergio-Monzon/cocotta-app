@@ -44,7 +44,7 @@ export const Decorative: Story = {};
 /** Alone, with its accessible name from the catalog, as «Atrás» in the compact cooking mode. */
 export const Labelled: Story = { args: { name: 'atras', labelId: 'cocinar.atras' } };
 
-/** The 19 own icons of G1, at stroke 1.75 and in the color of the text. */
+/** The 19 own icons of G1, at the stroke of its token `icon.stroke-width` and in the text color. */
 export const OwnIcons: Story = { render: () => <Gallery names={OWN_NAMES} /> };
 
 /** The Lucide icons that the web uses today. */

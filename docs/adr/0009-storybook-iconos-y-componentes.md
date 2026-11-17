@@ -1,6 +1,6 @@
 # ADR-0009 · Storybook, iconos y los primeros componentes de `shared/ui`
 
-**Estado:** propuesta · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** M1 (T4), D-COMP, D-ICON · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (componentes en Storybook), [ADR-0004](0004-capas-y-datos.md) (`shared/ui`), [ADR-0005](0005-puertas-de-calidad.md) (cobertura) y [ADR-0008](0008-puertas-de-la-web.md) (axe y el código de `CodedError`)
+**Estado:** propuesta · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** M1 (T4 a T6), D-COMP, D-ICON, D-ICONSIZE y las ocho decisiones del PO del 15/11/2026 sobre G1 y G2 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (componentes en Storybook), [ADR-0004](0004-capas-y-datos.md) (`shared/ui`), [ADR-0005](0005-puertas-de-calidad.md) (cobertura) y [ADR-0008](0008-puertas-de-la-web.md) (axe y el código de `CodedError`)
 
 ## Contexto
 
@@ -37,7 +37,7 @@
 ### Lucide
 
 - **`lucide-react` 1.72.0.** Es la biblioteca que eligió G1 (E4), con licencia ISC, y una parte de sus iconos, heredada de Feather, con MIT.
-- **Solo entran en la compilación los iconos de `lucide-icons.ts`,** cada uno con su nombre de Lucide. Hoy son los cuatro de los estados. Pedir los iconos por nombre a la biblioteca entera metería todos en el JavaScript.
+- **Solo entran en la compilación los iconos de `lucide-icons.ts`,** cada uno con su nombre de Lucide. Hoy son los cuatro de los estados y el de enlace externo. Pedir los iconos por nombre a la biblioteca entera metería todos en el JavaScript.
 - **La compilación pierde el aviso de licencia** que lleva el código de Lucide, así que `vite.config.ts` copia su `LICENSE` a `licenses/lucide-ISC.txt`, junto a los de las fuentes.
 
 ### Los 19 iconos propios
@@ -45,10 +45,11 @@
 - **Se copian byte a byte** desde la guía de marca (E4) a `shared/ui/atoms/icon/own/`. No hizo falta normalizar nada: los 19 ya tenían `stroke="currentColor"` y `stroke-width="1.75"`.
 - **Se dibujan en línea,** como un mapa de componentes de React con tipos (`own-icons.tsx`), sin ningún plugin de compilación. Una prueba compara cada dibujo con su archivo, elemento a elemento y atributo a atributo.
 - **Qué cambia respecto al archivo:**
-  - la raíz la escribe `Icon`, con la misma retícula, el mismo trazo, las mismas puntas y el mismo color, y sin `width`, `height` ni `xmlns`, que en línea sobran;
+  - la raíz la escribe `Icon`, con la misma retícula, las mismas puntas y el mismo color, y sin `width`, `height` ni `xmlns`, que en línea sobran;
+  - el trazo de la raíz, 1,75 en los 19 archivos, no va como atributo: lo pone la clase de `Icon` con el token `icon.stroke-width` de G1 (D-STROKE), y los trazos lo heredan;
   - el `id` de la máscara de «verificado» es único en cada copia, como pide E4 cuando un icono se inserta en línea varias veces.
 
-  Ningún atributo de color ni de trazo cambia. Los dos valores de la máscara, `#fff` y `#000`, dicen qué se recorta y no son colores que nadie vea.
+  Ningún color ni trazo dibujado cambia. Los dos valores de la máscara, `#fff` y `#000`, dicen qué se recorta y no son colores que nadie vea.
 
 - **Son marca reservada.** No los cubre la licencia MIT del código, y el README lo dice.
 - **Consecuencia de D-ICON en el historial.** Entran ahora, mientras el repositorio es privado. Si al publicarlo no pueden ser públicos, hay que sacarlos de todo el historial de Git, no solo del último commit (P-41).
@@ -57,15 +58,23 @@
 
 | Componente | Qué hace | De dónde salen sus valores |
 | --- | --- | --- |
-| `Icon` | Un icono de Lucide o propio, a 1,75 de trazo y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 (trazo 1,75) |
+| `Icon` | Un icono de Lucide o propio, con el trazo del token `icon.stroke-width` (1,75) y en el color del texto. Es decorativo y queda oculto (`aria-hidden`), salvo que reciba `labelId`, el id de su nombre accesible en el catálogo | E4 § 6, G2 § 1 y G1 § 5 (`icon.stroke-width`) |
 | `Button` | Principal, secundario, el secundario neutro y el serio. Tamaños de 44, 52 y 60 px, el anillo de foco de cada tema y un estado inactivo que sigue recibiendo el foco | G1 § 3.5 y § 4, G2 § 0.2 y su tablero |
-| `Status` | Información, hecho, aviso y error: fondo pálido, borde, un icono con forma propia y el prefijo escrito, que pone el componente | G1 § 3.4, G2 § 0.4 y § 0.5 |
-| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado, con 44 px de área táctil y el anillo de foco de cada tema | G1, anexo A (`brand.primary-text`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
+| `Status` | Información, hecho, aviso y error: fondo pálido, borde, un icono con forma propia y el prefijo escrito, que pone el componente, con las medidas de G2 § 0.4 | G1 § 3.4, G2 § 0.4 y § 0.5 |
+| `Link` (T5, el primero hecho con la skill `new-component`) | Un enlace que va solo, como «Saltar»: lleva a otro sitio, en el color de los enlaces y subrayado a `link.underline-offset`, con 44 px de área táctil y el anillo de foco de cada tema. Al pasar el puntero y al pulsarlo cambia de color, como el secundario. Con `external`, sale de la app | G1, anexo A (`brand.primary-text`) y § 5 (`link.underline-offset`), G2 § 0.2 y § 0.5, y la clase `.btn-t` de su tablero |
 
-- **El tamaño del icono es el del texto que lo rodea** (`1em`), así que siempre sale de un token de tipografía. G1 no tiene tamaños de icono. Se propone al PO un token por tamaño.
+- **El tamaño del icono es el del texto que lo rodea** (`1em`), así que siempre sale de un token de tipografía (D-ICONSIZE). Un icono suelto, sin texto al lado, usará los tokens de tamaño en `rem` que entran en G1 con la barra de pestañas.
+- **El trazo es un token, `icon.stroke-width`,** que la clase de `Icon` pone como `stroke-width` (D-STROKE). Lucide escribe su propio trazo como atributo, 2 por defecto, y la clase manda sobre él, como ya hacía con su ancho y su alto. Una prueba pone en la página de jsdom los estilos de `Icon` y el token, y comprueba que el trazo calculado de un icono de Lucide y de uno propio es el del token, también si el token cambia.
 - **El botón inactivo lleva `aria-disabled`, no `disabled`,** para que reciba el foco. Al pulsarlo no hace su acción: llama a `onInactiveClick`, para que la página muestre el error encima y lo enlace con `aria-describedby` (G2 § 0.2, E03-3). El borde discontinuo lo distingue sin color.
 - **El botón serio** siempre mide 52 px, como manda G2, así que no admite otro tamaño. Va con el secundario neutro, sin color de marca.
+- **Al pasar el puntero y al pulsar** (D-HOVER y D-LINKSTATE, G2 § 0.2): el principal cambia su relleno, y el secundario y el enlace, su texto y el contorno del secundario, a `brand.primary-hover` y a `brand.primary-pressed`. El neutro y el serio no cambian de color y solo se hunden 1 px. El color de pasar el puntero va dentro de `@media (hover: hover)`, para que un toque no lo deje puesto.
+  - **Contraste:** `tools/check-contrast.mjs` comprueba los 6 pares de texto de esos dos colores frente a las tres superficies en las que G1 mide los enlaces, en los cuatro temas (`STATE_PAIRS`). El más bajo es 4,86:1, el texto pulsado sobre `surface.raised` en oscuro.
+  - **Pruebas:** jsdom no tiene `:hover` ni `:active`, así que las pruebas leen las reglas del módulo de CSS: el color de cada estado, que el de pasar el puntero está dentro de `@media (hover: hover)` y que el neutro, el serio y el enlace visitado no tienen regla propia.
 - **Los iconos de los estados** son los de Lucide que dibuja el tablero de G2: un círculo con «i», un círculo con ✓, un triángulo con «!» y un octógono con ✕.
+- **El enlace que sale de la app** (D-EXTERNAL, G2 § 0.2 y § 2) lleva `external`:
+  - se abre en otra pestaña, con `rel="noopener noreferrer"`, para que la página nueva no pueda tocar esta ni saber de dónde viene;
+  - pone detrás de su texto el icono de enlace externo de Lucide, decorativo y a 8 px del texto (`space.stack-sm`, el hueco de `.btn` en el tablero);
+  - su nombre accesible es la plantilla `comun.enlace_externo.a11y` con su texto, como «Cómo cancelar con Apple (se abre fuera de la app)», así que empieza por lo que se ve (WCAG 2.5.3).
 - **Las dos regiones vivas del estado están siempre en la página,** una cortés (`role="status"`) y otra que interrumpe (`role="alert"`), también sin mensaje. Un lector de pantalla solo anuncia un cambio en una región que ya estaba, como pide G2 § 0.5. Así se anuncia también un error que sigue a un mensaje cortés en el mismo sitio, como en el estado de la API.
   - **La consecuencia para las pruebas:** buscar el rol `alert` ya no espera al fallo, porque la región está desde el principio. Las pruebas esperan al texto del fallo.
 - **`api-status`** usa `Status` en lugar de sus estilos propios. Eso cierra el aviso de M0 de que el estado no tenía un icono de forma propia.
@@ -80,7 +89,7 @@
 ## axe en cada componente
 
 - **`pnpm test:stories`** compila Storybook y abre cada historia en Chromium, con Playwright y `@axe-core/playwright`, en los cuatro temas. Lo sirve un servidor estático mínimo, `e2e/support/static-server.ts`, en `127.0.0.1:6007`. No necesita Compose ni ningún paquete nuevo.
-- **El servidor falla con un mensaje claro** (M1, T5, de la revisión de T4): sin carpeta o sin puerto válido, sin compilación o con el puerto ocupado, termina con código 1 y dice por qué, y Playwright muestra esa salida. Un archivo que no se puede leer recibe un 500, y uno que falla a medias corta la conexión. Su defensa contra rutas fuera de la carpeta, también con `/` o `\` codificadas o hacia una carpeta hermana con el mismo prefijo, se prueba en `tools/test/static-server.test.mjs`, dentro de `pnpm test`.
+- **El servidor falla con un mensaje claro** (M1, T5, de la revisión de T4): sin carpeta o sin puerto válido, sin compilación o con el puerto ocupado, termina con código 1 y dice por qué, y Playwright muestra esa salida. Un archivo que no se puede leer recibe un 500, y uno que falla a medias corta la conexión. Su defensa contra rutas fuera de la carpeta, también con `/` o `\` codificadas o hacia una carpeta hermana con el mismo prefijo, se prueba en `tools/test/static-server.test.mjs`, dentro de `pnpm test`. Ahí también se arranca el script como lo hace Playwright y se le pide un archivo, y el archivo que falla a medias manda su primera parte y espera a que la prueba lo haga fallar, así que el resultado no depende de cuándo llega cada trozo (M1, T6, de la revisión de T5).
 - **Cada prueba comprueba** que la historia se pintó sin error y en el tema pedido antes de pasar axe, como `tests/accessibility.spec.ts`.
 - **Las mismas reglas que en la página,** con `color-contrast-enhanced` en los dos temas a 7:1 y la comprobación de que esa regla se ejecutó. Solo se apagan las tres reglas que hablan de la página entera: `region`, `landmark-one-main` y `page-has-heading-one`. Esas siguen en las e2e de la página real.
 - **El control negativo** es una historia de `.storybook/` con el texto en el color de un borde decorativo, a unos 1,3:1. axe tiene que encontrarlo en los cuatro temas. Si deja de encontrarlo, la prueba falla.
@@ -102,7 +111,8 @@
   - `onboarding.continuar` y `onboarding.error`;
   - `publicar.hecho`.
 - **En T5 entran dos más, con `Link`:** `onboarding.saltar` y `celebrar.comentar.enlace`.
-- **El catálogo de G2 no tiene claves para los prefijos.** Su cabecera dice que los pone el componente de estado. Por eso se quedan las provisionales de M0, `estado.prefijo.*` y `estado.con_prefijo`, y se añade `estado.prefijo.aviso`, «Aviso:», con el texto de G1 § 3.4. Ninguna clave provisional de M0 se sustituye: G2 no tiene equivalente para las de la API ni para los prefijos.
+- **En T6 entran otras dos, con el enlace que sale de la app:** la plantilla `comun.enlace_externo.a11y`, «{texto} (se abre fuera de la app)», que el PO añade al catálogo de G2 (D-EXTERNAL), y `pago.cancelar.ayuda_apple`, «Cómo cancelar con Apple», el ejemplo de G2, para su historia.
+- **Los prefijos son claves de G2** (D-PREFIX). En T4, el catálogo de G2 no las tenía: su cabecera dice que los prefijos los pone el componente de estado. Por eso se quedaron las de M0, `estado.prefijo.*` y `estado.con_prefijo`, y se añadió `estado.prefijo.aviso`, «Aviso:», con el texto de G1 § 3.4. El 15/11/2026 el PO las lleva al catálogo de G2 con los mismos textos, así que dejan de ser provisionales y la web no cambia. Las otras cuatro claves provisionales de M0, `app.name` y las tres de `api.estado.*`, siguen igual: G2 no tiene equivalente.
 
 ## Los códigos de `CodedError`
 
@@ -135,7 +145,7 @@ Con versión exacta, y todas con más de un día publicadas, el mínimo de pnpm 
 | Los iconos propios como un _sprite_ SVG | Es un archivo más que servir y enlazar con `<use>`. El mapa de componentes se escribe con tipos, y una prueba lo compara con los archivos |
 | Los iconos propios con un plugin, como SVGR | Es una dependencia y un paso de compilación más, para 19 archivos que no cambian |
 | Todo Lucide por nombre (`icons` o `DynamicIcon`) | Mete todos los iconos en el JavaScript, o los carga por la red uno a uno |
-| Un tamaño de icono fijo en píxeles | Sería un valor escrito a mano: G1 no tiene tokens de tamaño de icono |
+| Un tamaño de icono fijo en píxeles | Sería un valor escrito a mano. Junto a un texto manda el tamaño de ese texto, y el icono suelto tendrá sus tokens en `rem` (D-ICONSIZE) |
 | Una sola región viva que cambia de rol | Cuando el fallo llega, la región `alert` no estaba en la página, y G2 § 0.5 pide que lo estuviera. Que un lector anuncie un cambio de rol en el mismo nodo no está garantizado |
 
 ## Consecuencias
@@ -145,17 +155,21 @@ Con versión exacta, y todas con más de un día publicadas, el mínimo de pnpm 
 - Una página que use `Status` lo deja montado y cambia su mensaje. Si lo monta solo cuando hay algo que decir, el primer mensaje cortés no se anuncia.
 - La compilación de Storybook pesa 1,2 MB de JavaScript, y Vite avisa por su tamaño. Es una herramienta de desarrollo y no llega a la web.
 
-## Preguntas para el PO sobre G1 y G2
+## Decisiones del PO sobre G1 y G2
 
-- **Tamaños de icono:** G1 no tiene tokens. E4 habla de 16, 20, 24 y 32-48 px, y G2 usa 18 en el estado y en el aviso breve, 20 en las filas y 22 en el escudo. ¿Se crean tokens `icon.size.*`? Hasta entonces, el icono mide lo que el texto que lo rodea.
-- **Trazo:** la tarea T0-41 del backlog habla del «trazo del token (1,75)», pero no hay token. Hoy es una constante del código, `STROKE_WIDTH`. ¿Se crea `icon.stroke-width`?
-- **Medidas del estado:** G2 no las da en el texto. Su tablero lo dibuja con `body-sm`, radio 8, borde de 1 px, relleno de 10 y 12 px, hueco de 10 e icono de 18, y casi ninguna de esas medidas es un token. Se mantienen las del estado de M0, todas con tokens: `body`, `radius.control`, `border-width.control`, `space.stack-md` y `space.stack-sm`. ¿Cuáles deben ser?
-- **Prefijos en el catálogo:** ¿se añaden a G2 las claves de los cuatro prefijos, o se quedan las de la web?
-- **Colores al pasar el puntero y al pulsar:** solo existen para el botón principal. ¿El secundario, el neutro y el serio se quedan sin ellos?
-- **El secundario fuera de las superficies serias:** el texto de G2 solo define el neutro de esas superficies. Aquí se sigue el tablero: contorno y texto de marca. ¿Es así?
-- **Separación del subrayado del enlace** (T5): el tablero de G2 dibuja 3 px, y no hay token. Hoy usa el token de espacio más cercano, `space.stack-2xs`, de 4 px. ¿Se crea `link.underline-offset`?
-- **El enlace al pasar el puntero, al pulsarlo y ya visitado** (T5): ni G1 ni G2 lo definen, y hoy no cambia. ¿Debe cambiar?
-- **El enlace que sale de la app** (T5): G2 pide para «Cómo cancelar con Apple» el icono de enlace externo y el nombre accesible «Cómo cancelar con Apple (se abre fuera de la app)», pero el catálogo no tiene el texto «(se abre fuera de la app)». ¿Se añade una clave? Hasta entonces, `Link` no abre nada fuera de la app.
+T4 y T5 dejaron nueve preguntas sobre valores que G1 y G2 no daban. El PO las responde el 15/11/2026: la primera como D-ICONSIZE y las otras ocho en un mismo bloque, que T6 aplica en el tramo 6. Los cambios de G1 y G2 están en la bóveda (G1 § 5, G2 § 0.2 y § 0.4, y el catálogo de G2).
+
+| ID | Pregunta | Decisión |
+| --- | --- | --- |
+| D-ICONSIZE | **Tamaños de icono:** G1 no tenía tokens. E4 habla de 16, 20, 24 y 32-48 px, y G2 usa 18, 20 y 22 | Junto a un texto, el icono mide lo que ese texto (`1em`). Suelto, usa tokens en `rem` con la escala de E4, que entran en G1 con la barra de pestañas |
+| D-STROKE | **Trazo:** la tarea T0-41 hablaba del «trazo del token (1,75)», pero era una constante del código, `STROKE_WIDTH` | El token de componente `icon.stroke-width`, 1,75 y sin unidad. `Icon` lo toma por su clase y la constante desaparece |
+| D-STATUS | **Medidas del estado:** el tablero de G2 dibuja `body-sm`, radio 8, borde de 1, relleno de 10 y 12, hueco de 10 e icono de 18, casi nada con tokens | Se quedan las del estado de M0, todas tokens: `body`, `radius.control`, `border-width.control`, `space.stack-md` de relleno y `space.stack-sm` de hueco, con el icono al tamaño del texto. G2 § 0.4 las escribe como las oficiales. El código no cambia |
+| D-PREFIX | **Prefijos en el catálogo:** ¿a G2, o se quedan las claves de la web? | A G2, con los textos de la web: `estado.prefijo.info`, `.hecho`, `.aviso` y `.error`, y `estado.con_prefijo`. Dejan de ser provisionales |
+| D-HOVER | **Colores al pasar el puntero y al pulsar:** solo los tenía el botón principal | El secundario toma `brand.primary-hover` al pasar el puntero, dentro de `@media (hover: hover)`, y `brand.primary-pressed` al pulsarlo, en su contorno y su texto. El neutro y el serio no cambian de color: solo se hunden 1 px. Los pares de texto pasan en los cuatro temas |
+| D-SECONDARY | **El secundario fuera de las superficies serias:** el texto de G2 solo definía el neutro de esas superficies | El del tablero, con contorno y texto de marca, como ya hacía `Button`. El neutro se queda en las superficies serias. Solo cambia el texto de G2 |
+| D-UNDERLINE | **Separación del subrayado del enlace:** el tablero dibuja 3 px, y se usaba `space.stack-2xs`, de 4 px | El token de componente `link.underline-offset`, 3 px |
+| D-LINKSTATE | **El enlace al pasar el puntero, al pulsarlo y ya visitado:** ni G1 ni G2 lo definían | Como el secundario: `brand.primary-hover` y `brand.primary-pressed`. Ya visitado, no cambia. Los pares pasan sobre las tres superficies de los enlaces de G1, en los cuatro temas |
+| D-EXTERNAL | **El enlace que sale de la app:** el catálogo no tenía el texto «(se abre fuera de la app)» que G2 pide en el nombre accesible | La plantilla `comun.enlace_externo.a11y`, «{texto} (se abre fuera de la app)», en el catálogo de G2 y en la web. `Link` gana `external`, con el icono de enlace externo, otra pestaña y `rel="noopener noreferrer"` |
 
 ## Fuentes
 
