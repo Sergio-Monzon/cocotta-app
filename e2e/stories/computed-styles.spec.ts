@@ -186,6 +186,33 @@ for (const theme of THEMES) {
       );
     });
 
+    // From the review of M1 tramo 7: pressed, the inactive field takes the focus and nothing else.
+    test('keeps the inactive text field as it is when pressed, and lets nobody write in it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--inactive', theme);
+      const field = page.getByRole('textbox');
+      const looks = () =>
+        Promise.all(
+          ['border-top-style', 'border-top-color', 'background-color', 'color', 'transform'].map(
+            (property) => style(field, property),
+          ),
+        );
+      const atRest = await looks();
+
+      expect(await whilePressed(page, field, looks)).toEqual(atRest);
+      expect(atRest).toEqual([
+        'dashed',
+        await token(page, 'color', '--cc-color-border-strong'),
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        await token(page, 'color', '--cc-color-text-secondary'),
+        'none',
+      ]);
+      await expect(field).toBeFocused();
+      await page.keyboard.type('La salsa');
+      await expect(field).toHaveValue('');
+    });
+
     // D-FIELDHEIGHT: the line of `body` (24), the padding of `space.stack-md` (2 × 12) and the
     // border of a control (2 × 1.5), 51 px, never under the touch size. Chromium draws a border of
     // 1.5 px as 1 px, so here the field measures 50: the test adds up what the browser draws.
@@ -213,3 +240,33 @@ for (const theme of THEMES) {
     });
   });
 }
+
+// D-FIELDLIMIT, from the review of M1 tramo 7: the browser stops the details of 14b at their 500
+// characters, whether a person types or pastes, so the limit needs no error. Theme does not matter.
+test.describe('the text field with a limit of 500 characters', () => {
+  const LIMIT = 500;
+
+  test('stops at the limit while a person types', async ({ page }) => {
+    await openStory(page, 'molecules-textfield--default', THEMES[0]);
+    const field = page.getByRole('textbox');
+    const nearlyFull = 'a'.repeat(LIMIT - 2);
+
+    await field.fill(nearlyFull);
+    await field.pressSequentially('bcde');
+
+    await expect(field).toHaveValue(`${nearlyFull}bc`);
+  });
+
+  test('keeps only what fits of a pasted text', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openStory(page, 'molecules-textfield--default', THEMES[0]);
+    const field = page.getByRole('textbox');
+    const pasted = 'b'.repeat(LIMIT + 100);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), pasted);
+
+    await field.fill('a');
+    await field.press('ControlOrMeta+V');
+
+    await expect(field).toHaveValue(`a${pasted.slice(0, LIMIT - 1)}`);
+  });
+});
