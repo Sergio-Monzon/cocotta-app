@@ -1,6 +1,6 @@
 /*
- * G1 § 3.4: pale fill, border, icon and prefix. G2 gives no sizes for it, so it keeps those of the
- * status of M0, all of them tokens (ADR-0009).
+ * G1 § 3.4: pale fill, border, icon and prefix. The sizes of G2 § 0.4, all of them tokens: those of
+ * the status of M0, which the PO made G2's instead of the board's (D-STATUS, ADR-0009).
  */
 .status {
   display: flex;
