@@ -98,10 +98,14 @@ describe('Checkbox', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
+    // G2 § 0.2, «Estados de los controles»: a dashed border of 1.5 `border.strong`, also on a box
+    // whose own border is 2 px.
     it('looks like every inactive control: a dashed box on surface.alt, with text.secondary', () => {
       const box = declared('.checkbox[aria-disabled="true"] .box');
 
-      expect(box?.getPropertyValue('border-style')).toBe('dashed');
+      expect(box?.getPropertyValue('border')).toBe(
+        'var(--cc-border-width-control) dashed var(--cc-color-border-strong)',
+      );
       expect(box?.getPropertyValue('background')).toBe('var(--cc-color-surface-alt)');
       expect(box?.getPropertyValue('color')).toBe('var(--cc-color-text-secondary)');
       expect(declared('.checkbox[aria-disabled="true"]')?.getPropertyValue('color')).toBe(

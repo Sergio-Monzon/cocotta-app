@@ -382,7 +382,7 @@ for (const theme of THEMES) {
       ]);
     });
 
-    // D-INACTIVE.
+    // D-INACTIVE and G2 § 0.2: a dashed border of 1.5 `border.strong`, which Chromium draws as 1 px.
     test('draws the inactive checkbox as every inactive control, also on hover and when pressed', async ({
       page,
     }) => {
@@ -392,6 +392,7 @@ for (const theme of THEMES) {
       const looks = () =>
         Promise.all([
           style(box, 'border-top-style'),
+          style(box, 'border-top-width'),
           style(box, 'border-top-color'),
           style(box, 'background-color'),
           style(box.locator('svg'), 'color'),
@@ -403,7 +404,10 @@ for (const theme of THEMES) {
       await checkbox.hover();
       expect(await looks()).toEqual([
         'dashed',
-        await token(page, 'color', '--cc-checkbox-border'),
+        await token(page, 'border-top-width', '--cc-border-width-control', {
+          'border-top-style': 'solid',
+        }),
+        await token(page, 'color', '--cc-color-border-strong'),
         await token(page, 'background-color', '--cc-color-surface-alt'),
         secondary,
         secondary,

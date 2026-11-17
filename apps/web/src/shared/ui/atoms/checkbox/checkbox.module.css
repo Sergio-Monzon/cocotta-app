@@ -80,9 +80,10 @@
 }
 
 /*
- * Inactive, as every focusable inactive control of G2 (D-INACTIVE): its text in `text.secondary`
- * (5.83:1), and its box dashed, so that it does not depend on color, on `surface.alt`. The box keeps
- * its own border width, and the check, if any, takes `text.secondary` too.
+ * Inactive, as every focusable inactive control of G2 (D-INACTIVE and «Estados de los controles» of
+ * G2 § 0.2): its text in `text.secondary` (5.83:1), and its box on `surface.alt` with a dashed border
+ * of 1.5 `border.strong`, so that it does not depend on color. The check, if any, takes
+ * `text.secondary` too.
  */
 .checkbox[aria-disabled='true'] {
   color: var(--cc-color-text-secondary);
@@ -90,7 +91,7 @@
 }
 
 .checkbox[aria-disabled='true'] .box {
-  border-style: dashed;
+  border: var(--cc-border-width-control) dashed var(--cc-color-border-strong);
   background: var(--cc-color-surface-alt);
   color: var(--cc-color-text-secondary);
 }
