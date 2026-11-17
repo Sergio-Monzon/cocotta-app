@@ -71,8 +71,12 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
 - [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en tres tramos. Ruta: delegada.
-  - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho, pendiente de su revisión nativa.
-  - **Tramos 7 y 8:** los ocho componentes que quedan, en dos mitades. `Link`, el primero de los nueve, ya se hizo en T5 con la skill. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE).
+  - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho y revisado (`review-119dc888b6713ddc`, aprobada sin correcciones).
+  - **Tramos 7 y 8:** los ocho componentes que quedan, en dos mitades. `Link`, el primero de los nueve, ya se hizo en T5 con la skill. Con la barra de pestañas entran en G1 los tokens de tamaño de icono suelto (D-ICONSIZE). De la revisión del tramo 6:
+    - probar en Chromium, dentro de `pnpm test:stories`, los colores de pasar el puntero y pulsar del secundario y del enlace, el trazo, el subrayado y el enlace externo, que hoy solo se midieron a mano;
+    - que `stylePage` (`apps/web/test/shared/ui/page-styles.ts`) falle ante una clase que no existe, en lugar de escribir `.undefined`;
+    - que la prueba del script del servidor estático no dependa de un puerto libre elegido antes de arrancarlo;
+    - cambiar a 1.73.0 las menciones a `lucide-react` 1.72.0, que subió con el PR #28 de Dependabot.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -132,7 +136,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 3, rama `feat/m1-tokens` (T3), apilada sobre la del tramo 2: `045d58e` (la herramienta de contraste), `beb920e` (tamaños fluidos y avisos de Style Dictionary), `d56aadc` (pruebas de G1) y `09cf645` (`latin-ext`, que incluye este progreso), más `4f2590c` (D-COMP, D-ICON y ADR-0002). Después, `20b5727` (colores de sombra en hexadecimal) y `bdea0e8` (el formato `cocotta/css/block`, que incluye su progreso), más el commit que anota la revisión. PR #24, que GitHub cambió solo a `develop` al fusionarse el #23, y fusionado como `966b756`.
   - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR #25, fusionado en `develop` como `a907b0b`.
   - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
-  - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. En la bóveda, `9b301ed` (G1) y `7dd8c92` (G2 y su catálogo). PR sin abrir.
+  - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR contra `develop`.
 
 ## Progreso
 
@@ -552,6 +556,19 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 730 líneas escritas a mano en el código, sin contar este documento, y 65 en la bóveda. De ellas, unas 500 son pruebas, con el ayudante de estilos. Supera la guía de 400 porque junta ocho decisiones en dos repositorios, cada una con sus pruebas y su documentación, y los tres avisos de la revisión de T5.
 
+- 2026-11-17 · **T6, tramo 6: lo pendiente y la revisión nativa.**
+  - **Lo pendiente del redactor, resuelto en línea:**
+    - la copia del catálogo que lee la prueba de la bóveda (`G2/herramientas/icu_g2.json`) vuelve a ser idéntica a `catalogo_G2.json`, y la prueba comprueba los cuatro prefijos, `estado.con_prefijo` y el nombre accesible del enlace de Apple, también en el tablero (`fa9a662`, en la bóveda). Con la copia anterior, la prueba falla; con la nueva, 0 fallos;
+    - `packages/tokens/README.md` cuenta 374 variables comunes, las 369 de G1 más los 5 tamaños fluidos, y los 6 pares de pasar el puntero y pulsar (`05efd4f`);
+    - `odd/tasks/m0-base.md` no se toca: es el registro cerrado de M0, y las claves de los prefijos pasan a G2 con D-PREFIX.
+  - **Con Docker Desktop en marcha:** `pnpm test:coverage`, 48 archivos y 700 pruebas, con 99,75 % de sentencias, 96,35 % de ramas, 100 % de funciones y 100 % de líneas; `pnpm test:e2e`, 18 de 18.
+  - **Revisión nativa** (`review-119dc888b6713ddc`, riesgo medio, desde `3d9fb3f`): aprobada sin correcciones con la lente de fiabilidad. Quedan cuatro avisos que no bloquean:
+    - la copia del catálogo de la bóveda, ya resuelta en `fa9a662`;
+    - la prueba en el navegador de pasar el puntero y pulsar, del trazo, del subrayado y del enlace externo, que solo se midieron a mano;
+    - `stylePage`, que escribe `.undefined` ante una clase que no existe;
+    - el puerto libre que elige la prueba del script del servidor antes de arrancarlo.
+  - **Al tramo 7:** los tres últimos avisos, con las menciones a `lucide-react` 1.72.0, que el PR #28 de Dependabot subió a 1.73.0.
+
 ## Siguiente paso
 
-La revisión nativa del tramo 6, desde `3d9fb3f` hasta el último commit de `feat/m1-po-decisions`, y después su PR contra `develop`. Antes conviene decidir lo pendiente de este tramo: si la copia del catálogo que lee la prueba de la bóveda (`G2/herramientas/icu_g2.json`) y la propia prueba entran en un encargo para las claves nuevas, y si se corrigen los datos que quedan atrás en `packages/tokens/README.md` y en `odd/tasks/m0-base.md`. Con Docker Desktop en marcha, faltan `pnpm test:e2e` y la cobertura con las pruebas de integración. Luego, los tramos 7 y 8 de T6: los ocho componentes que quedan, con la skill. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 6 contra `develop`. Después, el tramo 7 de T6: la primera mitad de los ocho componentes que quedan, con la skill, y los avisos de la revisión del tramo 6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
