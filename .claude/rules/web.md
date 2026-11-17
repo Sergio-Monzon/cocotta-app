@@ -29,7 +29,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - La regla `color-contrast-enhanced` de axe está desactivada por defecto: hay que activarla en los dos temas a 7:1.
 - `e2e/tests/accessibility.spec.ts` pasa axe en los cuatro temas y en cada estado de la página. Una página nueva entra ahí con sus estados.
 - `pnpm test:stories` pasa axe por cada historia de Storybook en los cuatro temas, con la regla AAA a 7:1 ([ADR-0009](../../docs/adr/0009-storybook-iconos-y-componentes.md)). Un componente nuevo entra con una historia por estado, sin tocar la prueba. Si se pasan reglas a `AxeBuilder`, van todas en `options({ rules })`: `disableRules` sustituye esa opción y apaga la regla AAA.
-- `pnpm test` comprueba el contraste de los 22 pares de componente de G2 y de los 6 de los estados del botón secundario y del enlace (D-HOVER y D-LINKSTATE) en los cuatro temas, con los tokens del repositorio (`tools/check-contrast.mjs`). Un par nuevo de G2 se añade a su lista, con su origen.
+- `pnpm test` comprueba el contraste en los cuatro temas, con los tokens del repositorio (`tools/check-contrast.mjs`): los 22 pares de componente de G2, los 6 de los estados del botón secundario y del enlace (D-HOVER y D-LINKSTATE) y los 11 de los controles de formulario (D-SWITCHOFF, D-STATETOKENS y D-FIELDERROR). Un par nuevo de G2 se añade a su lista, con su origen.
 
 ## Componentes y datos
 
