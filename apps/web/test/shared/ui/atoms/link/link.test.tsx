@@ -28,12 +28,22 @@ describe('Link', () => {
     ).toBe('/explorar');
   });
 
-  it('formats its text with the values that it receives', () => {
-    renderLink(
-      <Link href="#comentar" labelId="celebrar.comentar.enlace" values={{ autoria: 'propia' }} />,
-    );
+  // The four branches of the link to comment (G2 § 9, PO-18), as the vault's catalog test formats
+  // them, with G2's sample alias: whoever published the recipe, by its alias, oneself, a deleted
+  // user, or nobody known.
+  it.each([
+    [
+      'alias',
+      { autoria: 'alias', alias: '@marta_cocina' },
+      '¿Le cuentas a @marta_cocina cómo te ha salido?',
+    ],
+    ['propia', { autoria: 'propia' }, '¿Quieres contar cómo te ha salido?'],
+    ['eliminada', { autoria: 'eliminada' }, '¿Cuentas cómo te ha salido?'],
+    ['anonima', { autoria: 'anonima' }, '¿Le cuentas cómo te ha salido?'],
+  ])('formats its text with the values that it receives: %s', (_branch, values, name) => {
+    renderLink(<Link href="#comentar" labelId="celebrar.comentar.enlace" values={values} />);
 
-    expect(screen.getByRole('link', { name: '¿Quieres contar cómo te ha salido?' })).toBeDefined();
+    expect(screen.getByRole('link', { name })).toBeDefined();
   });
 
   // D-UNDERLINE: the 3 px of G2's board are now G1's token `link.underline-offset`.
