@@ -33,6 +33,8 @@ const codes = {
   STATUS_TONE_UNKNOWN: 'STATUS_TONE_UNKNOWN',
   /** `Switch` received its state with no `onChange`, so no press could ever change it. */
   SWITCH_CHECKED_WITHOUT_ON_CHANGE: 'SWITCH_CHECKED_WITHOUT_ON_CHANGE',
+  /** `TabBar` was told that the open tab is none of its four. */
+  TAB_BAR_TAB_UNKNOWN: 'TAB_BAR_TAB_UNKNOWN',
   /** `TextField` received the text that it holds and a text to start with, which cannot both rule. */
   TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
   /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */
