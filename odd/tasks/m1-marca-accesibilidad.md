@@ -73,11 +73,16 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cuatro tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada.
   - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho y revisado (`review-119dc888b6713ddc`, aprobada sin correcciones).
   - **Tramo 7:** las once decisiones del 17/11/2026 sobre los controles de formulario (D-CHECK a D-SWITCHNAME): todos sus tokens y sus cambios de G1 y G2, también los de la casilla, el interruptor y la opción, y el campo de texto. De la revisión del tramo 6: los estilos calculados en Chromium dentro de `pnpm test:stories`, `stylePage` ante una clase que no existe, la prueba del script del servidor sin un puerto elegido antes y las menciones a `lucide-react` 1.73.0 en ADR-0009. Hecho y revisado (`review-cb4594a75393cded`, aprobada sin correcciones).
-  - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están, y D-SWITCHCHECK, la respuesta del PO al tramo. Hecho, con la revisión nativa pendiente. De la revisión del tramo 7, también hecho:
+  - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están, y D-SWITCHCHECK, la respuesta del PO al tramo. Hecho y revisado en tres partes, todas aprobadas sin correcciones. De la revisión del tramo 7, también hecho:
     - probar en Chromium que el campo no admite más caracteres que su límite, al escribir y al pegar;
     - que `TextField` falle si recibe `value` y `defaultValue` a la vez, o `value` sin `onChange`;
     - probar en Chromium que el campo inactivo no cambia al pulsarlo.
-  - **Tramo 9:** la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas.
+  - **Tramo 9:** la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas. De la revisión del tramo 8:
+    - que `Checkbox` y `Switch` fallen si reciben `checked` sin `onChange`, como `TextField`, y probar el clic sin `onChange`;
+    - que `OnboardingOptions` falle con una lista vacía, y probar los grupos de una sola opción;
+    - que una opción sin texto en el catálogo falle en lugar de quedar sin nombre;
+    - quitar de `e2e/stories/computed-styles.spec.ts` las comprobaciones con valores escritos a mano que repiten las de los tokens (los tamaños del interruptor y `0.2s`), y comprobar `data-motion` solo donde importa;
+    - añadir al anexo B de G2 los 9 pares de contraste del tramo 8 (`CHOICE_PAIRS`).
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -154,7 +159,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
   - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR #29, fusionado en `develop` como `5dbe25e`.
   - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y `dfb1183` (la documentación, con este progreso). Después, con las respuestas del PO: `cb1babc` (el texto inactivo en la prueba de contraste), `c5acd53` (el campo inactivo en `text.secondary`), `764b662` (`maxLength`) y el commit que incluye su progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba); después, `de8551f` (el inactivo de 15e), `5ee23ea` (el generador del tablero y la copia de G3) y `2ce514f` (los bordes en G1), y `3b05cc2` (el campo de 15e en el generador del tablero, `sheets1.mjs`). Después, el commit que anota la revisión (`b0ccdac`). PR #30 contra `develop`, abierto.
-  - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Sin PR todavía: su base es la rama del tramo 7 mientras el #30 no se fusione.
+  - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Después, el commit que anota la revisión. El tramo 7 (PR #30) se fusionó como `7fb35c9`, así que el PR del tramo 8 va contra `develop`.
 
 ## Progreso
 
@@ -779,6 +784,18 @@ Decisiones por defecto, que el PO puede cambiar:
   - `pnpm test:coverage` no se ejecutó: Docker Desktop estaba parado, y el encargo pide no arrancarlo. Desde la medida anterior (99,77 %, 97,05 %, 100 % y 100 %) solo cambian CSS, un JSON de tokens y pruebas, nada del código que mide.
   - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
 
+- 2026-11-18 · **T6, tramo 8: la revisión nativa, en tres partes.**
+  - El tramo entero, unas 2.850 líneas, superó el contexto de la revisión (`lens_context_budget_exceeded`, sin autoridad creada). El PO eligió partirlo en tres tramos de commits, con su consentimiento en cada uno:
+
+    | Parte | Commits | Qué | Revisión | Resultado |
+    | --- | --- | --- | --- | --- |
+    | 1 | `6fa297b` a `e5869d9` | Los avisos del tramo 7, los pares de contraste y `Checkbox` | `review-9cf24f6c72119928` | Aprobada sin correcciones |
+    | 2 | `bbee4d9` | `Switch` | `review-ac594074a8897d8f` | Aprobada sin correcciones |
+    | 3 | `01e9428` a `7a6d924` | `OnboardingOptions`, la casilla inactiva, D-SWITCHCHECK, la skill y la documentación | `review-b41f96094c177eb8` | Aprobada sin correcciones |
+
+  - Todas con riesgo medio y la lente de fiabilidad. Sus avisos, ninguno bloqueante, pasan al tramo 9.
+  - **Con Docker Desktop en marcha, sobre `7a6d924`:** `pnpm test:coverage`, 53 archivos y 782 pruebas, con 99,77 % de sentencias, 97,05 % de ramas, 100 % de funciones y 100 % de líneas; `pnpm test:e2e`, 18 de 18.
+
 ## Siguiente paso
 
-La revisión nativa del tramo 8, desde `b0ccdac`. Después, el PR del tramo 8, cuando el #30 se fusione en `develop`, y el tramo 9: la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 8 contra `develop`. Después, el tramo 9 de T6: la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas, con la skill, y los avisos de la revisión del tramo 8. Antes, buscar en G1 y G2 los valores que les faltan y preguntarlos al PO. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
