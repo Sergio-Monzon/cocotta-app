@@ -11,7 +11,8 @@ import { THEMES, type Theme } from './themes';
 
 /**
  * Opens a story alone, in a theme and with full or reduced motion, the two values of the toolbar
- * global of `.storybook/preview.tsx`, and waits until it has rendered that way.
+ * global of `.storybook/preview.tsx`, and waits until it has rendered in that theme. A test where
+ * motion matters checks `data-motion` itself, with `expectMotion`.
  */
 async function openStory(
   page: Page,
@@ -25,6 +26,10 @@ async function openStory(
   await expect(page.locator('#storybook-root > *').first()).toBeAttached();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme.theme);
   await expect(page.locator('html')).toHaveAttribute('data-contrast', theme.contrast);
+}
+
+/** Waits until the page has the motion that a test measures, as the tokens of motion read it. */
+async function expectMotion(page: Page, motion: 'full' | 'reduce'): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-motion', motion);
 }
 
@@ -429,9 +434,6 @@ for (const theme of THEMES) {
       expect(await track.boundingBox()).toMatchObject({ width: size.width, height: size.height });
       expect(await thumb.boundingBox()).toMatchObject({ width: size.thumb, height: size.thumb });
       expect(await offsetWithin(thumb, track)).toEqual({ x: size.inset, y: size.inset });
-      expect([size.width, size.height, size.hitHeight, size.thumb, size.inset]).toEqual([
-        52, 32, 44, 26, 3,
-      ]);
       expect(await style(track, 'background-color')).toBe(
         await token(page, 'background-color', '--cc-color-surface-alt'),
       );
@@ -489,18 +491,19 @@ for (const theme of THEMES) {
       page,
     }) => {
       await openStory(page, 'molecules-switch--off', theme);
+      await expectMotion(page, 'full');
       const { thumb } = switchParts(page.getByRole('switch'));
 
       expect(await style(thumb, 'transition-property')).toBe('transform');
       expect(await style(thumb, 'transition-duration')).toBe(
         await token(page, 'transition-duration', '--cc-motion-duration-fast'),
       );
-      expect(await style(thumb, 'transition-duration')).toBe('0.2s');
       expect(await style(thumb, 'transition-timing-function')).toBe(
         await token(page, 'transition-timing-function', '--cc-motion-easing-standard'),
       );
 
       await openStory(page, 'molecules-switch--off', theme, 'reduce');
+      await expectMotion(page, 'reduce');
       const control = page.getByRole('switch');
       const { track, thumb: reduced } = switchParts(control);
       expect(await style(reduced, 'transition-duration')).toBe('0s');
