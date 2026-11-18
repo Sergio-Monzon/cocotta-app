@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CodedError } from '../../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Switch } from '../../../../../src/shared/ui/molecules/switch/switch';
+import { errorsWhile } from '../../errors-while';
 import { moduleCss, rulesOf } from '../../page-styles';
 
 /** «Racha en riesgo», the switch of the streak warning in Perfil › Tu racha (G2, 18a). */
@@ -65,7 +68,7 @@ describe('Switch', () => {
 
   // D-CHECK: on, Lucide's `check`, decorative because the state is already said.
   it('shows the check of Lucide when it is on, out of its name', () => {
-    const control = renderSwitch(<Switch {...STREAK} checked />);
+    const control = renderSwitch(<Switch {...STREAK} checked onChange={vi.fn()} />);
     const check = control.querySelector('svg');
 
     expect(control.getAttribute('aria-checked')).toBe('true');
@@ -91,6 +94,32 @@ describe('Switch', () => {
     fireEvent.click(control);
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  // From the review of M1 tramo 8, as `TextField`: a state from the page that no press can change.
+  describe('given its state with no way to tell the page of a press', () => {
+    /** Props that only an untyped caller can send. */
+    const untyped = (props: Record<string, unknown>) =>
+      ({ ...STREAK, ...props }) as unknown as ComponentProps<typeof Switch>;
+
+    it.each([true, false])(
+      'fails with a coded error when it gets checked=%s but no onChange',
+      (checked) => {
+        const stuck = untyped({ checked });
+
+        expect(() => renderSwitch(<Switch {...stuck} />)).toThrow(CodedError);
+        expect(() => renderSwitch(<Switch {...stuck} />)).toThrow(
+          CODES.SWITCH_CHECKED_WITHOUT_ON_CHANGE,
+        );
+      },
+    );
+
+    it('stays off and fails nothing when it is pressed with neither of the two', () => {
+      const control = renderSwitch(<Switch {...STREAK} />);
+
+      expect(errorsWhile(() => fireEvent.click(control))).toEqual([]);
+      expect(control.getAttribute('aria-checked')).toBe('false');
+    });
   });
 
   // D-INACTIVE: like G2's focusable inactive button.

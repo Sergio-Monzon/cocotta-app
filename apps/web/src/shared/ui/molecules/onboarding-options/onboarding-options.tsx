@@ -1,6 +1,8 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
 import { useIntl } from 'react-intl';
 
+import { CodedError } from '../../../errors/coded-error';
+import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
 import styles from './onboarding-options.module.css';
 
@@ -46,7 +48,10 @@ const STEPS = new Map([
  * The chosen one has a wider border in the brand and a dot, so it never depends on color. As in a
  * native radio group, the Tab key stops once in the group, on the chosen option or, while there is
  * none, on the first, and the arrows move between the options and choose. G2 puts the error of an
- * unanswered question in the footer, above «Continuar», so the options have no error look.
+ * unanswered question in the footer, above «Continuar», so the options have no error look. With no
+ * options it throws `ONBOARDING_OPTIONS_EMPTY`, and with an option whose title the catalog leaves
+ * empty, `ONBOARDING_OPTION_UNNAMED`: a required question with no answer, or a radio with no name,
+ * would only reach a person as a question that cannot be answered.
  */
 export function OnboardingOptions({
   'aria-labelledby': labelledBy,
@@ -58,6 +63,13 @@ export function OnboardingOptions({
   const intl = useIntl();
   const id = useId();
   const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  if (options.length === 0) throw new CodedError(CODES.ONBOARDING_OPTIONS_EMPTY);
+  const titles = options.map((option) => {
+    const title = intl.formatMessage({ id: option.labelId }, option.values);
+    // A `select` of the catalog gives no text for a value that it does not know (`other {}`).
+    if (title.trim() === '') throw new CodedError(CODES.ONBOARDING_OPTION_UNNAMED);
+    return title;
+  });
   const chosen = options.findIndex((option) => option.value === value);
   const tabStop = Math.max(chosen, 0);
 
@@ -112,7 +124,7 @@ export function OnboardingOptions({
             </span>
             <span className={styles.texts}>
               <span id={titleId} className={styles.title}>
-                {intl.formatMessage({ id: option.labelId }, option.values)}
+                {titles[index]}
               </span>
               {option.helpId !== undefined && (
                 <span id={helpId} className={styles.help}>

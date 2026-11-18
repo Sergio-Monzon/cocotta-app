@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CodedError } from '../../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Checkbox } from '../../../../../src/shared/ui/atoms/checkbox/checkbox';
+import { errorsWhile } from '../../errors-while';
 import { moduleCss, rulesOf } from '../../page-styles';
 
 /** «Quiero empezar a usar Premium ya…», the checkbox of the order, right above its button (15b). */
@@ -49,7 +52,9 @@ describe('Checkbox', () => {
 
   // D-CHECK: Lucide's `check`, drawn with `Icon`, decorative because the state is already said.
   it('shows the check of Lucide when it is checked, out of its name', () => {
-    const checkbox = renderCheckbox(<Checkbox labelId="pago.pedido.empezar_ya" checked />);
+    const checkbox = renderCheckbox(
+      <Checkbox labelId="pago.pedido.empezar_ya" checked onChange={vi.fn()} />,
+    );
     const check = checkbox.querySelector('svg');
 
     expect(checkbox.getAttribute('aria-checked')).toBe('true');
@@ -79,6 +84,34 @@ describe('Checkbox', () => {
     fireEvent.click(checkbox);
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  // From the review of M1 tramo 8, as `TextField`: a state from the page that no press can change.
+  describe('given its state with no way to tell the page of a press', () => {
+    /** Props that only an untyped caller can send. */
+    const untyped = (props: Record<string, unknown>) =>
+      ({ labelId: 'pago.pedido.empezar_ya', ...props }) as unknown as ComponentProps<
+        typeof Checkbox
+      >;
+
+    it.each([true, false])(
+      'fails with a coded error when it gets checked=%s but no onChange',
+      (checked) => {
+        const stuck = untyped({ checked });
+
+        expect(() => renderCheckbox(<Checkbox {...stuck} />)).toThrow(CodedError);
+        expect(() => renderCheckbox(<Checkbox {...stuck} />)).toThrow(
+          CODES.CHECKBOX_CHECKED_WITHOUT_ON_CHANGE,
+        );
+      },
+    );
+
+    it('stays unchecked and fails nothing when it is pressed with neither of the two', () => {
+      const checkbox = renderCheckbox(<Checkbox labelId="pago.pedido.empezar_ya" />);
+
+      expect(errorsWhile(() => fireEvent.click(checkbox))).toEqual([]);
+      expect(checkbox.getAttribute('aria-checked')).toBe('false');
+    });
   });
 
   // D-INACTIVE: like G2's focusable inactive button.

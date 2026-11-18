@@ -2,6 +2,8 @@ import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { FormattedMessage } from 'react-intl';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CodedError } from '../../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import {
   OnboardingOptions,
@@ -167,6 +169,82 @@ describe('OnboardingOptions', () => {
     expect(document.activeElement).toBe(leisure);
 
     expect(onChange.mock.calls).toEqual([['diario'], ['gusto']]);
+  });
+
+  // From the review of M1 tramo 8: what the group needs to be a question that can be answered.
+  describe('given options that cannot make a question', () => {
+    /** The question of the screen with some options, without asking for two radios. */
+    const renderWith = (options: readonly OnboardingOption[]) =>
+      render(
+        <AppIntlProvider>
+          <h1 id="question">
+            <FormattedMessage id="onboarding.pregunta" />
+          </h1>
+          <OnboardingOptions aria-labelledby="question" options={options} />
+        </AppIntlProvider>,
+      );
+
+    it('fails with a coded error when it has no options, because the question has no answer', () => {
+      expect(() => renderWith([])).toThrow(CodedError);
+      expect(() => renderWith([])).toThrow(CODES.ONBOARDING_OPTIONS_EMPTY);
+    });
+
+    // `onboarding.opcion` has no text for a value that its `select` does not know, so the radio
+    // would have no name.
+    it('fails with a coded error when the catalog gives an option no text, instead of an unnamed radio', () => {
+      const unnamed: readonly OnboardingOption[] = [
+        ...OPTIONS,
+        { value: 'nunca', labelId: 'onboarding.opcion', values: { o: 'nunca' } },
+      ];
+
+      expect(() => renderWith(unnamed)).toThrow(CodedError);
+      expect(() => renderWith(unnamed)).toThrow(CODES.ONBOARDING_OPTION_UNNAMED);
+    });
+  });
+
+  describe('with a single option', () => {
+    function renderSingle(props: Props = {}) {
+      render(
+        <AppIntlProvider>
+          <h1 id="question">
+            <FormattedMessage id="onboarding.pregunta" />
+          </h1>
+          <OnboardingOptions aria-labelledby="question" options={OPTIONS.slice(0, 1)} {...props} />
+        </AppIntlProvider>,
+      );
+      return screen.getByRole('radio', { name: LEISURE });
+    }
+
+    it('is still a required group with one stop of the Tab key, on its option', () => {
+      const only = renderSingle();
+
+      expect(screen.getByRole('radiogroup', { name: QUESTION })).toBeDefined();
+      expect(screen.getAllByRole('radio')).toEqual([only]);
+      expect(only.tabIndex).toBe(0);
+    });
+
+    it('chooses its option with a press, and with an arrow, which keeps the focus on it', () => {
+      const onChange = vi.fn();
+      const only = renderSingle({ onChange });
+
+      only.focus();
+      fireEvent.keyDown(only, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(only);
+      fireEvent.click(only);
+
+      expect(onChange.mock.calls).toEqual([['gusto'], ['gusto']]);
+    });
+
+    it('does not choose it again once it is chosen', () => {
+      const onChange = vi.fn();
+      const only = renderSingle({ value: 'gusto', onChange });
+
+      fireEvent.keyDown(only, { key: 'ArrowUp' });
+      fireEvent.click(only);
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(only.getAttribute('aria-checked')).toBe('true');
+    });
   });
 
   it('keeps the page from scrolling with the arrows it uses, and leaves other keys alone', () => {
