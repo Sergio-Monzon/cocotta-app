@@ -92,6 +92,13 @@
         "value": 1.5,
         "unit": "px"
       }
+    },
+    "hairline": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
     }
   },
   "focus": {
