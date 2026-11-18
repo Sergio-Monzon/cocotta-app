@@ -159,8 +159,11 @@ describe('Switch', () => {
     );
   });
 
-  // G2 § 0.2: the colors of the primary button, with the thumb at the other end and the check.
-  it('draws the on switch in the brand, with the thumb at the end and the check at icon.size.xs', () => {
+  // G2 § 0.2: the colors of the primary button, with the thumb at the other end and the check. The
+  // check is `switch.check-size`, fixed in px like the rest of the switch (D-SWITCHCHECK), where the
+  // thumb is when off.
+  it('draws the on switch in the brand, with the thumb at the end and the check at switch.check-size', () => {
+    const atTheStart = 'calc((var(--cc-switch-height) - var(--cc-switch-check-size)) / 2)';
     const on = '.switch[aria-checked="true"]';
 
     expect(declared(`${on} .track`)?.getPropertyValue('background')).toBe(
@@ -175,7 +178,9 @@ describe('Switch', () => {
     expect(declared(`${on} .thumb`)?.getPropertyValue('transform')).toBe(
       'translateX(calc(var(--cc-switch-width) - var(--cc-switch-height)))',
     );
-    expect(declared('.check')?.getPropertyValue('font-size')).toBe('var(--cc-icon-size-xs)');
+    expect(declared('.check')?.getPropertyValue('font-size')).toBe('var(--cc-switch-check-size)');
+    expect(declared('.check')?.getPropertyValue('top')).toBe(atTheStart);
+    expect(declared('.check')?.getPropertyValue('left')).toBe(atTheStart);
     expect(declared('.check')?.getPropertyValue('color')).toBe('var(--cc-color-brand-on-primary)');
   });
 

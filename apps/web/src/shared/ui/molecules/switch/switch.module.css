@@ -97,8 +97,9 @@
 
 /*
  * On: the colors of the primary button, with `brand.primary-border` as its inner border, the thumb
- * in `brand.on-primary` at the other end, and the check of D-CHECK where the thumb is when off, at
- * `icon.size.xs`, because `Icon` measures 1 em.
+ * in `brand.on-primary` at the other end, and the check of D-CHECK where the thumb is when off. The
+ * check is `switch.check-size`, 16 px, because `Icon` measures 1 em: fixed in px like the rest of
+ * the switch, so it always fits the track, also with large text (D-SWITCHCHECK).
  */
 .switch[aria-checked='true'] .track {
   background: var(--cc-color-brand-primary);
@@ -115,11 +116,11 @@
 
 .check {
   position: absolute;
-  top: calc((var(--cc-switch-height) - var(--cc-icon-size-xs)) / 2);
-  left: calc((var(--cc-switch-height) - var(--cc-icon-size-xs)) / 2);
+  top: calc((var(--cc-switch-height) - var(--cc-switch-check-size)) / 2);
+  left: calc((var(--cc-switch-height) - var(--cc-switch-check-size)) / 2);
   display: flex;
   color: var(--cc-color-brand-on-primary);
-  font-size: var(--cc-icon-size-xs);
+  font-size: var(--cc-switch-check-size);
 }
 
 /*

@@ -124,7 +124,7 @@ async function switchSizes(page: Page) {
     height,
     hitHeight: await px('--cc-switch-hit-height'),
     thumb,
-    check: await px('--cc-icon-size-xs'),
+    check: await px('--cc-switch-check-size'),
     /** How far the thumb is from every edge of the track: 3 px (D-CONTROLSIZES). */
     inset: (height - thumb) / 2,
   };
@@ -798,6 +798,42 @@ for (const theme of THEMES) {
     });
   });
 }
+
+/** Doubles the size of the text of the page, as a person who sets the text at 200 % does. */
+async function doubleTheText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+    '32px',
+  );
+}
+
+// D-SWITCHCHECK (PO, 18/11/2026): the check of the switch is `switch.check-size`, 16 px, fixed like
+// the rest of the switch, so with the text at 200 % it still fits the track, in the square at its
+// start where the thumb is when off. Elsewhere D-CHECK still applies: the check of the checkbox,
+// `icon.size.xs`, grows with the text. Theme does not matter.
+test('keeps the check of the switch at 16 px with the text at 200 %, where the checkbox grows', async ({
+  page,
+}) => {
+  await openStory(page, 'molecules-switch--on', THEMES[0]);
+  await doubleTheText(page);
+  const { track } = switchParts(page.getByRole('switch'));
+  const check = track.locator('svg.lucide-check');
+  const size = await switchSizes(page);
+  const offset = (size.height - size.check) / 2;
+
+  expect(size.check).toBe(16);
+  expect(await check.boundingBox()).toMatchObject({ width: size.check, height: size.check });
+  expect(await track.boundingBox()).toMatchObject({ width: size.width, height: size.height });
+  expect(await offsetWithin(check, track)).toEqual({ x: offset, y: offset });
+  expect(offset).toBeGreaterThan(0);
+
+  await openStory(page, 'atoms-checkbox--checked', THEMES[0]);
+  await doubleTheText(page);
+  const growing = await page.getByRole('checkbox').locator('svg.lucide-check').boundingBox();
+  expect(growing).toMatchObject({ width: 32, height: 32 });
+});
 
 // WAI-ARIA's radio group, with the real keys of Chromium: the Tab key stops once in the group, on
 // the chosen option or on the first while there is none, and the arrows move and choose (G2 § 4).
