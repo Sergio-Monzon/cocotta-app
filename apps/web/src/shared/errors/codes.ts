@@ -7,6 +7,12 @@
 type SelfNamed<T> = { readonly [K in keyof T]: K };
 
 const codes = {
+  /** `AllergenTag` received a kind that is none of «Contiene», «Sin alérgenos» and the spice. */
+  ALLERGEN_TAG_KIND_UNKNOWN: 'ALLERGEN_TAG_KIND_UNKNOWN',
+  /** `AllergenTag` was asked to say «Contiene:» with no allergen to name. */
+  ALLERGEN_TAG_WITHOUT_ALLERGENS: 'ALLERGEN_TAG_WITHOUT_ALLERGENS',
+  /** `AllergenTag` received an allergen that is not one of the 14 of Reg. (EU) 1169/2011, annex II. */
+  ALLERGEN_UNKNOWN: 'ALLERGEN_UNKNOWN',
   /** The API answered with a success outside its contract, or with one that is not even JSON. */
   API_CONTRACT_MISMATCH: 'API_CONTRACT_MISMATCH',
   /** The API answered with an error status. */
@@ -21,6 +27,8 @@ const codes = {
   ONBOARDING_OPTION_UNNAMED: 'ONBOARDING_OPTION_UNNAMED',
   /** `index.html` has no element with the id "root". */
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
+  /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */
+  SPICE_LEVEL_UNKNOWN: 'SPICE_LEVEL_UNKNOWN',
   /** `Status` received a tone that is not one of the four states of G1 § 3.4. */
   STATUS_TONE_UNKNOWN: 'STATUS_TONE_UNKNOWN',
   /** `Switch` received its state with no `onChange`, so no press could ever change it. */

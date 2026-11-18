@@ -1,0 +1,94 @@
+/*
+ * The allergen tag of G2 (G1 § 3.4, G2 § 0.2 and § 10; the board's `.alg` and `.band`), with the
+ * PO's decisions of 18/11/2026 (D-SPICE and D-SMALLMEASURES). All of its values are G1 tokens, but
+ * for the drawing of the patterns, which is an asset.
+ */
+
+/*
+ * Neutral: `allergen.*` with the border of a control, `radius.badge`, `allergen-tag.min-height`
+ * (36 px) and its text in `typography.label`. The board's gap of 7 is `space.stack-sm` and its end
+ * padding of 10 is `space.stack-md` (D-SMALLMEASURES). The icon is 1 em, the size of its text, as
+ * every icon beside a text (D-ICONSIZE).
+ */
+.tag {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  max-width: 100%;
+  min-height: var(--cc-allergen-tag-min-height);
+  padding-inline-end: var(--cc-space-stack-md);
+  overflow: hidden;
+  border: var(--cc-border-width-control) solid var(--cc-color-allergen-border);
+  border-radius: var(--cc-radius-badge);
+  background: var(--cc-color-allergen-bg);
+  color: var(--cc-color-allergen-fg);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+/* The board's 6 px above and below the text, which is `space.stack-xs`. */
+.text {
+  padding-block: var(--cc-space-stack-xs);
+}
+
+/*
+ * The band of pattern, `allergen-tag.pattern-width` (14 px) as high as the tag, with a hairline at
+ * its end (G2 § 0.4, E05 note 1; D-SMALLMEASURES). It only reinforces the text and the icon, so it
+ * is decorative and hidden from assistive technology.
+ */
+.band {
+  flex: none;
+  align-self: stretch;
+  width: var(--cc-allergen-tag-pattern-width);
+  border-inline-end: var(--cc-border-width-hairline) solid var(--cc-color-allergen-border);
+}
+
+/*
+ * The patterns, as the board draws them (`.b-alg` and `.b-sp1` to `.b-sp3`), in `allergen.border`.
+ * Their sizes are those of the drawing, as the coordinates of an icon are, and not tokens: rings for
+ * an allergen, and dots, stripes and a crosshatch for the three levels of spice.
+ */
+.allergen {
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    transparent 1.7px,
+    var(--cc-color-allergen-border) 1.8px 2.6px,
+    transparent 2.7px
+  );
+  background-size: 7px 7px;
+}
+
+.spice1 {
+  background-image: radial-gradient(
+    circle,
+    var(--cc-color-allergen-border) 1.2px,
+    transparent 1.4px
+  );
+  background-size: 5px 5px;
+}
+
+.spice2 {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--cc-color-allergen-border) 0 1.6px,
+    transparent 1.6px 4.5px
+  );
+}
+
+.spice3 {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      var(--cc-color-allergen-border) 0 1.4px,
+      transparent 1.4px 4.5px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--cc-color-allergen-border) 0 1.4px,
+      transparent 1.4px 4.5px
+    );
+}

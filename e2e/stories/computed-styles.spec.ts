@@ -119,6 +119,17 @@ function optionParts(option: Locator): { dot: Locator; title: Locator; help: Loc
   };
 }
 
+/** The allergen tag of a story, its band of pattern, its icon and its text, in that order. */
+function allergenTagParts(page: Page) {
+  const tag = page.locator('#storybook-root > span').first();
+  return {
+    tag,
+    band: tag.locator(':scope > span').first(),
+    icon: tag.locator(':scope > svg'),
+    text: tag.locator(':scope > span').last(),
+  };
+}
+
 /** The sizes of the switch, of its touch area, of its thumb and of its check, in px. */
 async function switchSizes(page: Page) {
   const px = async (name: string) => Number.parseFloat(await token(page, 'width', name));
@@ -798,6 +809,100 @@ for (const theme of THEMES) {
       expect(await style(option, 'outline-width')).toBe(
         await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
       );
+    });
+
+    // G2 § 10 and the board's `.alg`, with D-SMALLMEASURES: neutral, 36 px at least, its gap of
+    // `space.stack-sm`, its end padding of `space.stack-md`, its text in `typography.label` and its
+    // icon at the size of that text (D-ICONSIZE).
+    test('draws the allergen tag at its sizes, in the neutral colors of allergen', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-allergentag--contains', theme);
+      const { tag, icon, text } = allergenTagParts(page);
+      const fg = await token(page, 'color', '--cc-color-allergen-fg');
+
+      await expect(tag).toHaveText('Contiene: huevo');
+      expect(await style(tag, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-allergen-tag-min-height'),
+      );
+      expect((await tag.boundingBox())?.height).toBeGreaterThanOrEqual(
+        Number.parseFloat(await token(page, 'min-height', '--cc-allergen-tag-min-height')),
+      );
+      expect(await style(tag, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-border-width-control', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(tag, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-allergen-border'),
+      );
+      expect(await style(tag, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-radius-badge'),
+      );
+      expect(await style(tag, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-allergen-bg'),
+      );
+      expect(await style(tag, 'color')).toBe(fg);
+      expect(await style(tag, 'column-gap')).toBe(
+        await token(page, 'column-gap', '--cc-space-stack-sm'),
+      );
+      expect(await style(tag, 'padding-right')).toBe(
+        await token(page, 'padding-right', '--cc-space-stack-md'),
+      );
+      expect(await style(tag, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-label-font-size'),
+      );
+      expect(await style(tag, 'font-weight')).toBe(
+        await token(page, 'font-weight', '--cc-typography-label-font-weight'),
+      );
+      expect(await style(text, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-xs'),
+      );
+      const fontSize = Number.parseFloat(await style(tag, 'font-size'));
+      expect(await icon.boundingBox()).toMatchObject({ width: fontSize, height: fontSize });
+      expect(await style(icon, 'color')).toBe(fg);
+      await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    // G2 § 0.4 (E05, note 1) and D-SMALLMEASURES: a band of 14 px with a hairline at its end and the
+    // pattern of the board in `allergen.border`, the same for «Sin alérgenos…», and one of its own
+    // for each level of spice (D-SPICE).
+    test('draws the band of the allergen tag with its pattern, one for each kind', async ({
+      page,
+    }) => {
+      const patterns: string[] = [];
+      for (const id of [
+        'atoms-allergentag--contains',
+        'atoms-allergentag--none',
+        'atoms-allergentag--spice-low',
+        'atoms-allergentag--spice-medium',
+        'atoms-allergentag--spice-high',
+      ]) {
+        await openStory(page, id, theme);
+        const { tag, band } = allergenTagParts(page);
+        const border = await token(page, 'color', '--cc-color-allergen-border');
+
+        expect((await band.boundingBox())?.width, id).toBe(
+          Number.parseFloat(await token(page, 'width', '--cc-allergen-tag-pattern-width')) +
+            Number.parseFloat(
+              await token(page, 'border-right-width', '--cc-border-width-hairline', {
+                'border-right-style': 'solid',
+              }),
+            ),
+        );
+        expect((await band.boundingBox())?.height, id).toBe(
+          ((await tag.boundingBox())?.height ?? 0) -
+            2 * Number.parseFloat(await style(tag, 'border-top-width')),
+        );
+        expect(await style(band, 'border-right-color'), id).toBe(border);
+        await expect(band).toHaveAttribute('aria-hidden', 'true');
+        const pattern = await style(band, 'background-image');
+        expect(pattern, id).toContain(border);
+        patterns.push(pattern);
+      }
+      // «Contiene» and «Sin alérgenos» share the rings; each level of spice has its own pattern.
+      expect(patterns[1]).toBe(patterns[0]);
+      expect(new Set(patterns).size).toBe(4);
     });
   });
 }
