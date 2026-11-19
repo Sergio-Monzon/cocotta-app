@@ -190,6 +190,14 @@
   outline-width: var(--cc-focus-width-contrast-more);
 }
 
+/*
+ * D-HEADERICONSTATE: as the neutral button (D-HOVER and D-TABSTATE), no color on hover or when
+ * pressed; pressed, it sinks 1 px.
+ */
+.close:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
 .body {
   display: flex;
   flex-direction: column;

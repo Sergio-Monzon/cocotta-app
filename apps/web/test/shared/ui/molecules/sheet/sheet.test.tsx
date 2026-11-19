@@ -541,6 +541,21 @@ describe('Sheet', () => {
       expect(declared('.header')?.getPropertyValue('touch-action')).toBe('none');
     });
 
+    // D-HEADERICONSTATE (PO, 19/11/2026): as the neutral button, no color on hover or when
+    // pressed; pressed, it sinks 1 px.
+    it('keeps the color of its close button on hover and when pressed, and only sinks it', () => {
+      const all = rules();
+
+      expect(all.filter(({ selector }) => selector.includes(':hover'))).toEqual([]);
+      const pressed = all.filter(({ selector }) => selector.includes(':active'));
+      expect(pressed.map(({ selector }) => selector)).toEqual(['.close:active']);
+      expect(pressed[0]?.style.getPropertyValue('transform')).toBe(
+        'translateY(var(--cc-button-pressed-offset))',
+      );
+      expect(pressed[0]?.style.getPropertyValue('color')).toBe('');
+      expect(pressed[0]?.style.getPropertyValue('background')).toBe('');
+    });
+
     // D-HEADERICON: a button of 44 × 44 with its icon at `icon.size.md`.
     it('draws the close button at the touch size, with its icon at icon.size.md', () => {
       const close = declared('.close');

@@ -1332,6 +1332,32 @@ for (const theme of THEMES) {
       expect(await style(close, 'outline-width')).toBe(ringWidth);
     });
 
+    // D-HEADERICONSTATE: as the neutral button, «Cerrar» keeps its color on hover and when
+    // pressed, and sinks 1 px.
+    test('keeps the color of «Cerrar» on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-sheet--default', theme);
+      const { close } = sheetParts(page.getByRole('dialog'));
+      const color = await token(page, 'color', '--cc-color-text-primary');
+      const still = await style(close, 'background-color');
+
+      await close.hover();
+      expect([await style(close, 'color'), await style(close, 'background-color')]).toEqual([
+        color,
+        still,
+      ]);
+      expect(
+        await whilePressed(page, close, () =>
+          Promise.all([
+            style(close, 'color'),
+            style(close, 'background-color'),
+            style(close, 'transform'),
+          ]),
+        ),
+      ).toEqual([color, still, await sunk(page)]);
+    });
+
     // G2 § 0.2 and the board's `.toast`, with D-TOASTBORDER, D-OVERLAYMEASURES, D-SMALLMEASURES,
     // D-OVERLAYWIDTH and D-TOASTPLACE.
     test('draws the toast in the colors of the serious button, with no border, at its sizes', async ({
