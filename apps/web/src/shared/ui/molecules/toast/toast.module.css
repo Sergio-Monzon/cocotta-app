@@ -1,0 +1,57 @@
+/*
+ * The toast of G2 § 0.2 (14d; the board's `.toast`), with the PO's decisions of 18/11/2026 and
+ * 19/11/2026 (D-SMALLMEASURES, D-OVERLAYWIDTH, D-OVERLAYMOTION, D-OVERLAYMEASURES and
+ * D-TOASTBORDER). All of its values are G1 tokens. The page places it, `space.stack-lg` above what
+ * is at the bottom (D-TOASTPLACE), so it has no place of its own.
+ */
+
+/*
+ * The colors of the serious button, `toast.*`, with no border: its fill is 12.64:1 at least against
+ * the surfaces in every theme (D-TOASTBORDER). Its padding is `space.stack-md`, where the board has
+ * 12 and 14; its text, `body-sm` at `font-weight.semibold`, the board's 14/20 at 600; its check, the
+ * size of that text (D-ICONSIZE), where the board has 18; and `space.stack-sm` between the two,
+ * where the board has 10 (D-OVERLAYMEASURES and D-SMALLMEASURES). Never wider than
+ * `overlay.max-width`, in the middle (D-OVERLAYWIDTH).
+ *
+ * Motion (D-OVERLAYMOTION): it fades and rises `motion.distance.screen-enter` in `base`, and fades
+ * out in `fast`, with the standard curve. Reduced motion makes `base` a fade of 150 ms, the
+ * distance 0 and `fast` 0, as the tokens give. `display` changes at the end of the way out, so that
+ * the browser keeps it drawn while it fades.
+ */
+.toast {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  max-width: var(--cc-overlay-max-width);
+  margin-inline: auto;
+  padding: var(--cc-space-stack-md);
+  border-radius: var(--cc-toast-radius);
+  background: var(--cc-toast-background);
+  color: var(--cc-toast-foreground);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  font-weight: var(--cc-font-weight-semibold);
+  line-height: var(--cc-typography-body-sm-line-height);
+  letter-spacing: var(--cc-typography-body-sm-letter-spacing);
+  opacity: 1;
+  translate: 0 0;
+  transition-property: opacity, translate, display;
+  transition-duration: var(--cc-motion-duration-base);
+  transition-timing-function: var(--cc-motion-easing-standard);
+  transition-behavior: allow-discrete;
+}
+
+.toast[hidden] {
+  display: none;
+  opacity: 0;
+  translate: 0 var(--cc-motion-distance-screen-enter);
+  transition-duration: var(--cc-motion-duration-fast);
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    translate: 0 var(--cc-motion-distance-screen-enter);
+  }
+}

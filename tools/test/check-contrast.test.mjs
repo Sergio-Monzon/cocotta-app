@@ -11,6 +11,7 @@ import {
   PAIRS,
   readThemes,
   STATE_PAIRS,
+  TOAST_PAIRS,
   THEMES,
 } from '../check-contrast.mjs';
 import { contrastLine, ratio } from '../contrast/contrast.mjs';
@@ -281,6 +282,41 @@ describe('checkComponentContrast', () => {
     });
   });
 
+  // D-TOASTBORDER (PO, 19/11/2026): the toast has no border, so its fill must stand out from the
+  // surfaces by itself. G1's annex A already measures it against the canvas (`PAIRS`) and, as
+  // `text.primary`, against the card in the four themes; against `surface.alt` it does so only in
+  // dark at 7:1.
+  describe('the toast with no border', () => {
+    it('checks its fill against surface.alt, the one surface that annex A leaves out', () => {
+      expect(
+        TOAST_PAIRS.map(([, foreground, background, kind]) => [foreground, background, kind]),
+      ).toEqual([['toast.background', 'color.surface.alt', 'ui']]);
+
+      const report = checkComponentContrast(readThemes(), { pairs: TOAST_PAIRS });
+
+      expect(report).toMatchObject({ passed: 4, total: 4, failures: 0 });
+    });
+
+    it('stands out from the three surfaces at the lowest that the PO gives, 12.64:1', () => {
+      const themes = readThemes();
+      const lowest = (theme) =>
+        Math.min(
+          ...['color.surface.default', 'color.surface.alt', 'color.surface.raised'].map((surface) =>
+            ratio(colorOf(themes[theme], 'toast.background'), colorOf(themes[theme], surface)),
+          ),
+        ).toFixed(2);
+
+      expect(
+        Object.fromEntries(Object.keys(themes).map((theme) => [theme, lowest(theme)])),
+      ).toEqual({
+        light: '13.07',
+        dark: '12.64',
+        highContrast: '15.94',
+        darkHighContrast: '16.31',
+      });
+    });
+  });
+
   describe('a translucent color laid over another', () => {
     // G1, annex A: the veil of the 7:1 themes over a white photo, the worst case, is #555250.
     it('composites as the browser does, as G1 measures the veil of the photo', () => {
@@ -338,10 +374,10 @@ describe('checkComponentContrast', () => {
     );
   });
 
-  it('checks the five lists unless it is given others, as `pnpm check:contrast` does', () => {
+  it('checks the six lists unless it is given others, as `pnpm check:contrast` does', () => {
     const report = checkComponentContrast(readThemes());
 
-    expect(report).toMatchObject({ passed: 200, total: 200, failures: 0 });
+    expect(report).toMatchObject({ passed: 204, total: 204, failures: 0 });
   });
 
   it('detects the negative control in the two dark themes, with the real tokens', () => {

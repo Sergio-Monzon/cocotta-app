@@ -1,10 +1,11 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
-// that leaves the app, the borders and the height of the text field, and the sizes, states and
-// motion of the checkbox, the switch and the onboarding options. Each value is compared with the
-// token that it comes from, read in the same theme, so a token can change without touching this
-// test, but a rule that stops reading its token fails. From the review of M1 tramo 6, where these
-// were only measured by hand.
+// that leaves the app, the borders and the height of the text field, the sizes, states and motion
+// of the checkbox, the switch, the onboarding options, the allergen tag and the tab bar, and the
+// dialog, the sheet and the toast: their sizes, focus, closing, drag, time and motion. Each value
+// is compared with the token that it comes from, read in the same theme, so a token can change
+// without touching this test, but a rule that stops reading its token fails. From the review of M1
+// tramo 6, where these were only measured by hand.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { THEMES, type Theme } from './themes';
@@ -236,6 +237,11 @@ function sheetParts(sheet: Locator) {
     header: panel.locator(':scope > div').nth(1),
     close: sheet.getByRole('button', { name: 'Cerrar' }),
   };
+}
+
+/** The toast of a story: the one that is shown, or the one that has just left. */
+function toastOf(page: Page): Locator {
+  return page.getByRole('status').locator(':scope > div');
 }
 
 /** Waits until nothing moves on the page any more, such as an overlay that has just closed. */
@@ -1318,6 +1324,65 @@ for (const theme of THEMES) {
         await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
       );
     });
+
+    // G2 § 0.2 and the board's `.toast`, with D-TOASTBORDER, D-OVERLAYMEASURES, D-SMALLMEASURES,
+    // D-OVERLAYWIDTH and D-TOASTPLACE.
+    test('draws the toast in the colors of the serious button, with no border, at its sizes', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-toast--default', theme);
+      const toast = toastOf(page);
+      const [check, text] = [toast.locator('svg'), toast.locator('span')];
+      const viewport = page.viewportSize();
+      const box = await boxOf(toast);
+
+      expect(await style(toast, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-toast-background'),
+      );
+      expect(await style(toast, 'color')).toBe(await token(page, 'color', '--cc-toast-foreground'));
+      expect(await style(toast, 'border-top-style')).toBe('none');
+      expect(await style(toast, 'border-top-width')).toBe('0px');
+      expect(await style(toast, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-toast-radius'),
+      );
+      expect(await style(toast, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-md'),
+      );
+      expect(await style(toast, 'padding-left')).toBe(
+        await token(page, 'padding-left', '--cc-space-stack-md'),
+      );
+      expect(await style(toast, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-body-sm-font-size'),
+      );
+      expect(await style(toast, 'font-weight')).toBe(
+        await token(page, 'font-weight', '--cc-font-weight-semibold'),
+      );
+      // The check, the size of its text (D-ICONSIZE), `space.stack-sm` from it.
+      const size = Number.parseFloat(await style(toast, 'font-size'));
+      const [checkBox, textBox] = [await boxOf(check), await boxOf(text)];
+      expect(checkBox).toMatchObject({ width: size, height: size });
+      expect(textBox.x - checkBox.x - checkBox.width).toBeCloseTo(
+        await pxOf(page, '--cc-space-stack-sm'),
+      );
+      // Never wider than `overlay.max-width`, in the middle, and `space.stack-lg` above the bottom
+      // of the page, whose safe area is 0 on a desktop browser.
+      expect(box.width).toBeCloseTo(await pxOf(page, '--cc-overlay-max-width'));
+      expect(box.x).toBeCloseTo(((viewport?.width ?? 0) - box.width) / 2);
+      expect((viewport?.height ?? 0) - box.y - box.height).toBeCloseTo(
+        await pxOf(page, '--cc-space-stack-lg'),
+      );
+    });
+
+    // D-TOASTPLACE: the page places it `space.stack-lg` above the tab bar.
+    test('lets the page place the toast stack-lg above the tab bar', async ({ page }) => {
+      await openStory(page, 'molecules-toast--above-the-tab-bar', theme);
+      const [toast, bar] = [
+        await boxOf(toastOf(page)),
+        await boxOf(page.getByRole('navigation', { name: 'Principal' })),
+      ];
+
+      expect(bar.y - toast.y - toast.height).toBeCloseTo(await pxOf(page, '--cc-space-stack-lg'));
+    });
   });
 }
 
@@ -1897,5 +1962,154 @@ test.describe('the sheet', () => {
     const leaving = await transitionsAfterClick(page, 'dialog button[type="button"]', 'dialog');
     expect(running(leaving, 'translate')).toEqual([]);
     expect(running(leaving, 'opacity').map(({ duration }) => duration)).toEqual([150]);
+  });
+});
+
+// G2 § 0.2 and § 0.5, with D-TOASTTIME, D-TOASTANDROID and D-OVERLAYMOTION: the time of the toast,
+// its pause under the pointer, a new toast in the same region, no focus and the motion. The clock
+// of the page is Playwright's, so 6 s pass when the test says. Theme does not matter.
+test.describe('the toast', () => {
+  const BLOCK = 'Bloquear a @pepe_fogones';
+
+  /** Opens the story with the clock of the page in the test's hands, still running. */
+  async function openWithItsClock(page: Page, motion: 'full' | 'reduce' = 'full') {
+    await page.clock.install();
+    await openStory(page, 'molecules-toast--default', THEMES[0], motion);
+  }
+
+  /** Stops the clock of the page, so that only `runFor` moves it. */
+  async function stopTheClock(page: Page): Promise<void> {
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  }
+
+  test('leaves exactly motion.duration.toast-min after it comes', async ({ page }) => {
+    await openWithItsClock(page);
+    const lasts = await msOf(page, '--cc-motion-duration-toast-min');
+    await stopTheClock(page);
+
+    await page.getByRole('button', { name: BLOCK }).click();
+    const toast = toastOf(page);
+    await expect(toast).toHaveText('Has bloqueado a @pepe_fogones');
+    await page.clock.runFor(lasts - 1);
+    await expect(toast).not.toHaveAttribute('hidden');
+    await page.clock.runFor(1);
+
+    await expect(toast).toHaveAttribute('hidden', '');
+    await expect(toast).toBeHidden();
+    expect(lasts).toBe(6000);
+  });
+
+  // D-TOASTTIME: the pointer over it stops the time, and leaving starts the 6 s again.
+  test('stops while the pointer is over it, and starts its 6 s again when it leaves', async ({
+    page,
+  }) => {
+    await openWithItsClock(page);
+    const lasts = await msOf(page, '--cc-motion-duration-toast-min');
+    await stopTheClock(page);
+    await page.getByRole('button', { name: BLOCK }).click();
+    const toast = toastOf(page);
+    await page.clock.runFor(lasts - 1000);
+
+    await toast.hover();
+    await page.clock.runFor(lasts * 3);
+    await expect(toast).not.toHaveAttribute('hidden');
+    await page.mouse.move(1, 1);
+    await page.clock.runFor(lasts - 1);
+    await expect(toast).not.toHaveAttribute('hidden');
+    await page.clock.runFor(1);
+
+    await expect(toast).toHaveAttribute('hidden', '');
+  });
+
+  // D-TOASTTIME: a new toast takes the place of the one shown, in the same region, for its own 6 s.
+  test('lets a new toast replace the one shown, in the same live region', async ({ page }) => {
+    await openWithItsClock(page);
+    const lasts = await msOf(page, '--cc-motion-duration-toast-min');
+    await page.evaluate(() => {
+      document.querySelector('[role="status"]')?.setAttribute('data-first', '');
+    });
+    await stopTheClock(page);
+    await page.getByRole('button', { name: BLOCK }).click();
+    await page.clock.runFor(lasts - 1000);
+
+    await page.getByRole('button', { name: 'Desbloquear' }).click();
+
+    const region = page.getByRole('status');
+    await expect(region).toHaveCount(1);
+    await expect(region).toHaveAttribute('data-first', '');
+    await expect(region).toHaveText('Has desbloqueado a @pepe_fogones');
+    await expect(toastOf(page)).toHaveCount(1);
+    await page.clock.runFor(lasts - 1);
+    await expect(toastOf(page)).not.toHaveAttribute('hidden');
+    await page.clock.runFor(1);
+    await expect(toastOf(page)).toHaveAttribute('hidden', '');
+  });
+
+  // D-TOASTTIME: no close button, and nothing in it takes the focus.
+  test('takes no focus: the Tab key goes past it', async ({ page }) => {
+    await openStory(page, 'molecules-toast--default', THEMES[0]);
+
+    for (let press = 0; press < 4; press++) {
+      await page.keyboard.press('Tab');
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('[role="status"]') ?? null),
+      ).toBeNull();
+    }
+    expect(await toastOf(page).locator('button, a, input, [tabindex]').count()).toBe(0);
+  });
+
+  // D-OVERLAYMOTION: it fades and rises `distance.screen-enter` in `base`, and fades out in `fast`.
+  test('fades in and rises in motion.duration.base, and fades out in fast', async ({ page }) => {
+    await openWithItsClock(page);
+    await expectMotion(page, 'full');
+    const [base, fast, lasts] = [
+      await msOf(page, '--cc-motion-duration-base'),
+      await msOf(page, '--cc-motion-duration-fast'),
+      await msOf(page, '--cc-motion-duration-toast-min'),
+    ];
+    const easing = await token(page, 'transition-timing-function', '--cc-motion-easing-standard');
+    const distance = await pxOf(page, '--cc-motion-distance-screen-enter');
+
+    const entering = await transitionsAfterClick(page, '#storybook-root button', '[role="status"]');
+
+    expect(running(entering, 'opacity')).toEqual([
+      { property: 'opacity', duration: base, easing, from: '0', to: '1' },
+    ]);
+    expect(running(entering, 'translate')).toEqual([
+      {
+        property: 'translate',
+        duration: base,
+        easing,
+        from: `0px ${String(distance)}px`,
+        to: '0px',
+      },
+    ]);
+    await expectStill(page);
+    await stopTheClock(page);
+    await page.clock.runFor(lasts);
+    const toast = toastOf(page);
+    await expect(toast).toHaveAttribute('hidden', '');
+    expect(await style(toast, 'transition-duration')).toBe(
+      await token(page, 'transition-duration', '--cc-motion-duration-fast'),
+    );
+    expect(fast).toBe(200);
+    await expect(toast).toBeHidden();
+  });
+
+  // Reduced motion: `base` is a fade of 150 ms, the distance 0 and `fast` 0, as the tokens give.
+  test('only fades in, in 150 ms, and leaves at once with reduced motion', async ({ page }) => {
+    await openWithItsClock(page, 'reduce');
+    await expectMotion(page, 'reduce');
+    const lasts = await msOf(page, '--cc-motion-duration-toast-min');
+
+    const entering = await transitionsAfterClick(page, '#storybook-root button', '[role="status"]');
+
+    expect(running(entering, 'opacity').map(({ duration }) => duration)).toEqual([150]);
+    expect(running(entering, 'translate')).toEqual([]);
+    await expectStill(page);
+    await stopTheClock(page);
+    await page.clock.runFor(lasts);
+    await expect(toastOf(page)).toHaveAttribute('hidden', '');
+    expect(await style(toastOf(page), 'display')).toBe('none');
   });
 });
