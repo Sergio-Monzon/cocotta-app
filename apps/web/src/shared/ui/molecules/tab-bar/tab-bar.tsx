@@ -24,13 +24,28 @@ interface TabBarProps {
 }
 
 /**
+ * Where a tab goes, read as loosely as an untyped caller, such as a control of Storybook or data,
+ * can send the destinations. A tab with no destination, or an empty one, would be a link that leads
+ * nowhere, so it throws `TAB_BAR_HREF_MISSING` instead.
+ */
+function hrefOf(
+  hrefs: Readonly<Partial<Record<string, unknown>>> | undefined,
+  tab: string,
+): string {
+  const href = hrefs?.[tab];
+  if (typeof href !== 'string' || href === '') throw new CodedError(CODES.TAB_BAR_HREF_MISSING);
+  return href;
+}
+
+/**
  * The tab bar of G2 (its board in 18a, 19a, 20a, 20b, 21a, 21c and 24a, and the PO's decisions of
  * 18/11/2026): the navigation landmark «Principal», with one link per tab, not a tab list, since
  * each tab goes to a page. The page says which tab is open, and the bar does not route by itself.
  * The open one has the brand color, the indicator bar and the 800 weight besides
  * `aria-current="page"`, so it never depends on color (D-TABSTATE). In the compact mode, the labels
- * leave the sight and stay the names of the tabs (D-TABCOMPACT). A tab that it does not know, which
- * can only arrive untyped, throws `TAB_BAR_TAB_UNKNOWN`.
+ * leave the sight and stay the names of the tabs (D-TABCOMPACT). A tab that it does not know, or a
+ * tab with no destination, which can only arrive untyped, throws `TAB_BAR_TAB_UNKNOWN` or
+ * `TAB_BAR_HREF_MISSING`.
  */
 export function TabBar({ current, hrefs }: TabBarProps) {
   const intl = useIntl();
@@ -41,7 +56,7 @@ export function TabBar({ current, hrefs }: TabBarProps) {
         {Object.entries(TABS).map(([tab, { icon, labelId }]) => (
           <li key={tab}>
             <a
-              href={hrefs[tab as Tab]}
+              href={hrefOf(hrefs, tab)}
               aria-current={tab === current ? 'page' : undefined}
               className={styles.tab}
             >

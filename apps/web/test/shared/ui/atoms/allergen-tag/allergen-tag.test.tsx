@@ -126,6 +126,25 @@ describe('AllergenTag', () => {
       expect(() => renderTag(<AllergenTag {...unknown} />)).toThrow(CodedError);
       expect(() => renderTag(<AllergenTag {...unknown} />)).toThrow(CODES.ALLERGEN_UNKNOWN);
     });
+
+    // From the review of M1 tramo 9: the guards that no test reached yet.
+    it('fails with a coded error when it is given no list of allergens at all', () => {
+      const missing = untyped({ kind: 'contains' });
+
+      expect(() => renderTag(<AllergenTag {...missing} />)).toThrow(CodedError);
+      expect(() => renderTag(<AllergenTag {...missing} />)).toThrow(
+        CODES.ALLERGEN_TAG_WITHOUT_ALLERGENS,
+      );
+    });
+
+    // `['gluten']` is not text, but it is read as the key `gluten`: only the guard on the type of
+    // each allergen refuses it.
+    it('fails with a coded error for an allergen that is not text, even if it reads as one', () => {
+      const notText = untyped({ kind: 'contains', allergens: ['eggs', ['gluten']] });
+
+      expect(() => renderTag(<AllergenTag {...notText} />)).toThrow(CodedError);
+      expect(() => renderTag(<AllergenTag {...notText} />)).toThrow(CODES.ALLERGEN_UNKNOWN);
+    });
   });
 
   // G2 § 10 and 23d: the same neutral form, never a green check.
@@ -167,6 +186,15 @@ describe('AllergenTag', () => {
 
       expect(() => renderTag(<AllergenTag {...unknown} />)).toThrow(CodedError);
       expect(() => renderTag(<AllergenTag {...unknown} />)).toThrow(CODES.SPICE_LEVEL_UNKNOWN);
+    });
+
+    // From the review of M1 tramo 9: `'1'` is not a number, but it is read as the key `1`: only
+    // the guard on the type of the level refuses it.
+    it('fails with a coded error for a level that is not a number, even if it reads as one', () => {
+      const notANumber = untyped({ kind: 'spice', level: '1' });
+
+      expect(() => renderTag(<AllergenTag {...notANumber} />)).toThrow(CodedError);
+      expect(() => renderTag(<AllergenTag {...notANumber} />)).toThrow(CODES.SPICE_LEVEL_UNKNOWN);
     });
   });
 
