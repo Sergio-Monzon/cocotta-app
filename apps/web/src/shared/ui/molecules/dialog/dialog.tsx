@@ -34,12 +34,17 @@ interface DialogProps {
   /** Serious to report, block or withdraw; primary, the default, to move forward. */
   confirmVariant?: DialogConfirmVariant | undefined;
   onConfirm: () => void;
+  /**
+   * Stacks the two options at full width, as 15d draws them, instead of side by side (D-DIALOGSTACK).
+   * In the compact mode they are always stacked.
+   */
+  stacked?: boolean;
 }
 
 /**
  * The confirmation dialog of G2 § 0.2 (14c, 15d and 16f; the board's `.dialog`): a modal alert
  * dialog, named by its title and described by its body, with the option that changes nothing
- * first, as a neutral button, and the confirmation after it. The focus starts on the option that
+ * first, as a neutral button, and the confirmation after it, side by side or stacked (D-DIALOGSTACK). The focus starts on the option that
  * changes nothing, or on the title when the dialog scrolls, and goes back to what opened it. Escape
  * does what that option does, and the scrim does not close it (D-OVERLAYCLOSE): the page closes it
  * with `open`. A confirmation that it does not know, which can only arrive untyped, throws
@@ -56,6 +61,7 @@ export function Dialog({
   confirmValues,
   confirmVariant = 'primary',
   onConfirm,
+  stacked = false,
 }: DialogProps) {
   const intl = useIntl();
   const id = useId();
@@ -97,7 +103,7 @@ export function Dialog({
       <div id={bodyId} className={styles.body}>
         {children}
       </div>
-      <div className={styles.actions}>
+      <div className={[styles.actions, stacked ? styles.stacked : undefined].join(' ')}>
         <Button
           ref={cancel}
           variant="neutral"

@@ -7,6 +7,7 @@ import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import buttonStyles from '../../../../../src/shared/ui/atoms/button/button.module.css';
 import { Dialog } from '../../../../../src/shared/ui/molecules/dialog/dialog';
+import styles from '../../../../../src/shared/ui/molecules/dialog/dialog.module.css';
 import { moduleCss, rulesOf, STARTING_STYLE } from '../../page-styles';
 
 const ALIAS = '@pepe_fogones';
@@ -264,6 +265,33 @@ describe('Dialog', () => {
     expect(declared('.title:focus-visible')?.getPropertyValue('outline')).toBe(
       'var(--cc-focus-width) solid var(--cc-color-focus-ring)',
     );
+  });
+
+  // D-DIALOGSTACK (PO, 19/11/2026): side by side, as 14c and 16f, unless the dialog asks for them
+  // stacked, as 15d.
+  it('stacks its options when it is asked to, and only then', () => {
+    const { unmount } = renderDialog(blocking());
+    const sideBySide = screen.getByRole('button', { name: 'Cancelar' }).parentElement;
+
+    expect(sideBySide?.classList.contains(styles.stacked ?? '')).toBe(false);
+    unmount();
+    renderDialog(blocking({ stacked: true }));
+    const stacked = screen.getByRole('button', { name: 'Cancelar' }).parentElement;
+    expect(stacked?.classList.contains(styles.actions ?? '')).toBe(true);
+    expect(stacked?.classList.contains(styles.stacked ?? '')).toBe(true);
+  });
+
+  // D-DIALOGSTACK: stacked, at full and equal width, in the order and with the gap of 15d; also
+  // always in the compact mode, so that a long label never breaks inside half a button.
+  it('stacks its options at full width, with stacked and in the compact mode', () => {
+    const rule = declared('.stacked, [data-text-scale="compact"] .actions');
+
+    expect(rule?.getPropertyValue('flex-direction')).toBe('column');
+    expect(declared('.actions')?.getPropertyValue('gap')).toBe('var(--cc-space-stack-sm)');
+    // `flex: none`, as jsdom writes it: they do not share a row any more.
+    expect(
+      declared('.stacked > *, [data-text-scale="compact"] .actions > *')?.getPropertyValue('flex'),
+    ).toBe('0 0 auto');
   });
 
   // G2 § 0.2: with `e` ≥ 1.5, the dialog takes the height there is, `space.stack-md` from each edge.

@@ -124,3 +124,18 @@
 .actions > * {
   flex: 1 1 0;
 }
+
+/*
+ * D-DIALOGSTACK: stacked at full and equal width, as the board's `.stack` in 15d, the option that
+ * changes nothing on top and `space.stack-sm` apart, with `stacked`, and always in the compact mode
+ * of G2 § 12 (`e` ≥ 1.5), so that a long label never breaks inside half a button.
+ */
+.stacked,
+[data-text-scale='compact'] .actions {
+  flex-direction: column;
+}
+
+.stacked > *,
+[data-text-scale='compact'] .actions > * {
+  flex: none;
+}

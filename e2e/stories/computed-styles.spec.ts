@@ -1672,6 +1672,75 @@ test.describe('the dialog', () => {
     ]);
   });
 
+  /**
+   * The two options of an open dialog, the one that changes nothing first, and how the dialog
+   * lays them out: stacked, at the width of its content, in that order and `space.stack-sm` apart.
+   */
+  async function expectStacked(page: Page) {
+    const dialog = page.getByRole('alertdialog');
+    const [first, second] = await dialog.getByRole('button').all();
+    if (first === undefined || second === undefined) throw new Error('No options');
+    const [box, top, bottom] = [await boxOf(dialog), await boxOf(first), await boxOf(second)];
+    const inset =
+      (await pxOf(page, '--cc-space-stack-lg')) +
+      Number.parseFloat(await style(dialog, 'border-left-width'));
+
+    expect(top.width).toBeCloseTo(box.width - 2 * inset);
+    expect(bottom.width).toBeCloseTo(top.width);
+    expect(bottom.x).toBeCloseTo(top.x);
+    expect(bottom.y - top.y - top.height).toBeCloseTo(await pxOf(page, '--cc-space-stack-sm'));
+    return { first, second };
+  }
+
+  /** How many lines the text of an element takes. */
+  const linesOf = (element: Locator) =>
+    element.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    });
+
+  // D-DIALOGSTACK (PO, 19/11/2026): with `stacked`, as 15d draws it.
+  test('stacks its options at full, equal width with stacked, the one that changes nothing on top', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-dialog--stacked', THEMES[0]);
+
+    const { first, second } = await expectStacked(page);
+    await expect(first).toHaveText('Mantener Premium');
+    await expect(second).toHaveText('Cancelar en App Store');
+    for (const option of [first, second]) {
+      expect((await boxOf(option)).height).toBeGreaterThanOrEqual(
+        await pxOf(page, '--cc-button-height-detail'),
+      );
+    }
+  });
+
+  // D-DIALOGSTACK: always stacked in the compact mode, so that no label breaks inside half a
+  // button: on a phone of 320 px with the text at 200 %, «Cancelar» and «Bloquear» of 14c each
+  // keep one line, and the longer labels of 15d get the whole width, with nothing out of the page.
+  test('stacks its options in the compact mode at 320 px, at the whole width', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openStory(page, 'molecules-dialog--compact', THEMES[0]);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+
+    const { first, second } = await expectStacked(page);
+    expect(await linesOf(first)).toBe(1);
+    expect(await linesOf(second)).toBe(1);
+
+    await openStory(page, 'molecules-dialog--stacked', THEMES[0]);
+    await page.evaluate(() => {
+      document.documentElement.dataset.textScale = 'compact';
+      document.documentElement.style.fontSize = '200%';
+    });
+    await expectStacked(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+  });
+
   // Reduced motion: `base` is a fade of 150 ms, the distance 0 and `fast` 0, as the tokens give.
   test('only fades in, in 150 ms, and leaves at once with reduced motion', async ({ page }) => {
     await openWithItsButton(page, 'reduce');

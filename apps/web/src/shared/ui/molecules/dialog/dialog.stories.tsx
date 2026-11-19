@@ -88,6 +88,39 @@ function PlanBody() {
   );
 }
 
+/** The sample date of 15d on G2's board, the 12 of November. */
+const ENDS = new Date(2026, 10, 12);
+
+/**
+ * The points of cancelling Premium bought in App Store (15d), with the board's samples: 42 recipes
+ * of Chef AI left and 3 cookbooks. A point that the catalog leaves empty is not drawn.
+ */
+function PremiumBody() {
+  const intl = useIntl();
+  const points = intl
+    .formatMessage(
+      { id: 'pago.cancelar.puntos' },
+      {
+        tienda: 'app_store',
+        fecha: ENDS,
+        sin_usar: intl.formatMessage({ id: 'pago.cancelar.sin_usar' }, { quedan: 42, fecha: ENDS }),
+        libros: intl.formatMessage(
+          { id: 'pago.cancelar.libros' },
+          { libros_activos: 'si', n_libros: 3 },
+        ),
+      },
+    )
+    .split('|')
+    .filter((point) => point !== '');
+  return (
+    <ul className={styles.points}>
+      {points.map((point) => (
+        <li key={point}>{point}</li>
+      ))}
+    </ul>
+  );
+}
+
 // The confirmation dialog of G2 § 0.2, as 14c draws it: «¿Bloquear a…?», with «Cancelar» first.
 const meta = {
   title: 'Molecules/Dialog',
@@ -134,8 +167,28 @@ export const Primary: Story = {
 };
 
 /**
+ * 15d: «¿Cancelar Premium?», with its two options stacked at full width, «Mantener Premium» on top
+ * (D-DIALOGSTACK).
+ */
+export const Stacked: Story = {
+  args: {
+    openerId: 'pago.cancelar.entrada',
+    openerValues: {},
+    titleId: 'pago.cancelar.titulo',
+    titleValues: {},
+    children: <PremiumBody />,
+    cancelId: 'pago.cancelar.mantener',
+    confirmId: 'pago.cancelar',
+    confirmValues: { tienda: 'app_store' },
+    confirmVariant: 'serious',
+    stacked: true,
+  },
+};
+
+/**
  * The compact mode of G2 § 12 (`e` ≥ 1.5), which the script before the first paint marks on the
- * root: the dialog takes the height there is and scrolls, and the focus starts on its title.
+ * root: the dialog takes the height there is and scrolls, the focus starts on its title, and its
+ * options are stacked (D-DIALOGSTACK).
  */
 export const Compact: Story = {
   beforeEach: () => {
