@@ -70,15 +70,21 @@ export function clearPageStyles(): void {
   for (const style of added.splice(0)) style.remove();
 }
 
+/** The `media` of a rule inside `@starting-style`. */
+export const STARTING_STYLE = '@starting-style';
+
 interface Rule {
-  /** The condition of the media query around the rule, such as `(hover: hover)`, if any. */
+  /**
+   * What the rule depends on, if anything: the condition of the media query around it, such as
+   * `(hover: hover)`, or `@starting-style` for the style that an element starts from when it opens.
+   */
   media: string | undefined;
   /** As jsdom writes it, with double quotes. */
   selector: string;
   style: CSSStyleDeclaration;
 }
 
-/** The rules of a stylesheet, as jsdom parses it, each with the media query around it. */
+/** The rules of a stylesheet, as jsdom parses it, each with the media query or the at-rule around it. */
 export function rulesOf(css: string): Rule[] {
   const style = document.createElement('style');
   style.textContent = css;
@@ -87,6 +93,7 @@ export function rulesOf(css: string): Rule[] {
   const collect = (list: CSSRuleList, media?: string) => {
     for (const rule of Array.from(list)) {
       if (rule instanceof CSSMediaRule) collect(rule.cssRules, rule.conditionText);
+      else if (rule instanceof CSSStartingStyleRule) collect(rule.cssRules, STARTING_STYLE);
       else if (rule instanceof CSSStyleRule) {
         rules.push({ media, selector: rule.selectorText, style: rule.style });
       }

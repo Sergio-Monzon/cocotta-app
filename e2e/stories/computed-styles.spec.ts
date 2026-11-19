@@ -158,6 +158,81 @@ async function switchSizes(page: Page) {
   };
 }
 
+/** A token in px, as a number, such as `space.gutter`. */
+async function pxOf(page: Page, name: string): Promise<number> {
+  return Number.parseFloat(await token(page, 'width', name));
+}
+
+/** A duration token in milliseconds, as a transition reads it, such as 260 for `base`. */
+async function msOf(page: Page, name: string): Promise<number> {
+  return Number.parseFloat(await token(page, 'transition-duration', name)) * 1000;
+}
+
+/** A transition that runs: its property, how long it lasts, its curve, and where it goes from and to. */
+interface Running {
+  property: string;
+  duration: number;
+  easing: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * The transitions of the element `target`, or of its `::backdrop`, that run right after a click on
+ * the element `click`, read by the page itself as soon as React has drawn what the click asks: what
+ * the click starts cannot have ended before it is read, however slow the test runner is.
+ */
+function transitionsAfterClick(
+  page: Page,
+  click: string,
+  target: string,
+  pseudo = '',
+): Promise<Running[]> {
+  return page.evaluate(
+    async ([clicked, selector, which]) => {
+      const button = document.querySelector(clicked);
+      const element = document.querySelector(selector);
+      if (!(button instanceof HTMLElement) || element === null) throw new Error('Nothing to read');
+      button.click();
+      // React draws what the click asks once this task ends; the transitions start with it.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return element
+        .getAnimations({ subtree: true })
+        .filter((animation): animation is CSSTransition => animation instanceof CSSTransition)
+        .filter((animation) => ((animation.effect as KeyframeEffect).pseudoElement ?? '') === which)
+        .map((animation) => {
+          const effect = animation.effect as KeyframeEffect;
+          const [from, to] = effect.getKeyframes();
+          const key = animation.transitionProperty;
+          return {
+            property: key,
+            duration: Number(effect.getTiming().duration),
+            easing: String(effect.getTiming().easing),
+            from: String(from?.[key]),
+            to: String(to?.[key]),
+          };
+        });
+    },
+    [click, target, pseudo] as const,
+  );
+}
+
+/** Waits until nothing moves on the page any more, such as an overlay that has just closed. */
+async function expectStill(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+}
+
+/** The transitions of `property` in a list of running ones. */
+const running = (transitions: Running[], property: string) =>
+  transitions.filter((transition) => transition.property === property);
+
+/** The box of an element, which must be drawn. */
+async function boxOf(element: Locator) {
+  const box = await element.boundingBox();
+  if (box === null) throw new Error('An element is not drawn');
+  return box;
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme.global} theme`, () => {
     // D-HOVER and D-LINKSTATE (G2 § 0.2).
@@ -1050,6 +1125,79 @@ for (const theme of THEMES) {
         await token(page, 'outline-offset', '--cc-focus-offset'),
       );
     });
+
+    // G2 § 0.2 and the board's `.dialog`, with D-OVERLAYBORDER, D-SMALLMEASURES, D-OVERLAYWIDTH and
+    // D-OVERLAYMEASURES: a modal dialog on `surface.raised`, over the scrim.
+    test('draws the dialog at its sizes, with the border of the overlays, over the scrim', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-dialog--serious', theme);
+      const dialog = page.getByRole('alertdialog');
+      const [cancel, confirm] = await dialog.getByRole('button').all();
+      if (cancel === undefined || confirm === undefined) throw new Error('No options');
+      const viewport = page.viewportSize();
+      const width = Math.min(
+        (viewport?.width ?? 0) - 2 * (await pxOf(page, '--cc-space-gutter')),
+        await pxOf(page, '--cc-overlay-max-width'),
+      );
+
+      expect(await dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
+      expect(await style(dialog, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-raised'),
+      );
+      expect(await style(dialog, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-overlay-border'),
+      );
+      expect(await style(dialog, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-overlay-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(dialog, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-radius-card'),
+      );
+      expect(await style(dialog, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-lg'),
+      );
+      expect(await style(dialog, 'row-gap')).toBe(
+        await token(page, 'row-gap', '--cc-space-stack-md'),
+      );
+      expect(await pseudoStyle(dialog, '::backdrop', 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-scrim-modal'),
+      );
+      // As wide as the page less `space.gutter` on each side, never wider than
+      // `overlay.max-width`, and in the middle.
+      const box = await boxOf(dialog);
+      expect(box.width).toBeCloseTo(width);
+      expect(box.x).toBeCloseTo(((viewport?.width ?? 0) - width) / 2);
+      // The two options, of the same width, `space.stack-sm` apart and 52 px high.
+      const [first, second] = [await boxOf(cancel), await boxOf(confirm)];
+      expect(first.width).toBeCloseTo(second.width);
+      expect(second.x - first.x - first.width).toBeCloseTo(await pxOf(page, '--cc-space-stack-sm'));
+      expect(first.height).toBeGreaterThanOrEqual(await pxOf(page, '--cc-button-height-detail'));
+      expect(await style(dialog.getByRole('heading'), 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-h2-font-size'),
+      );
+    });
+
+    // G1 § 3.5 on the title, which takes the focus first when the dialog scrolls (G2 § 0.5).
+    test('draws the focus ring of the theme on the title of a dialog that scrolls', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-dialog--compact', theme);
+      const title = page.getByRole('alertdialog').getByRole('heading');
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(title).toBeFocused();
+      expect(await style(title, 'outline-style')).toBe('solid');
+      expect(await style(title, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(title, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
   });
 }
 
@@ -1173,5 +1321,179 @@ test.describe('the text field with a limit of 500 characters', () => {
     await field.press('ControlOrMeta+V');
 
     await expect(field).toHaveValue(`a${pasted.slice(0, LIMIT - 1)}`);
+  });
+});
+
+/** The text of what has the focus, or `the page` when nothing in it has. */
+function focused(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    return active === null || active === document.body ? 'the page' : active.textContent;
+  });
+}
+
+// G2 § 0.2 and § 0.5, with D-OVERLAYCLOSE and D-OVERLAYMOTION: the focus in the dialog and back,
+// the page behind it inert, Escape, the scrim and the motion. Theme does not matter.
+test.describe('the dialog', () => {
+  const OPENER = 'Bloquear a @pepe_fogones';
+
+  /** Opens the story of 14c, closes the dialog that opens with it, and opens it with its button. */
+  async function openWithItsButton(page: Page, motion: 'full' | 'reduce' = 'full') {
+    await openStory(page, 'molecules-dialog--serious', THEMES[0], motion);
+    const dialog = page.getByRole('alertdialog');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog).toBeHidden();
+    await expectStill(page);
+    const opener = page.getByRole('button', { name: OPENER });
+    await opener.click();
+    await expect(dialog).toBeVisible();
+    return { dialog, opener };
+  }
+
+  test('keeps the focus in itself while open, with the page behind it inert', async ({ page }) => {
+    const { dialog } = await openWithItsButton(page);
+    await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+
+    // Tab goes through the dialog and, from its end, to the browser and back to its start: never
+    // to the page behind it.
+    const visited: string[] = [];
+    for (let press = 0; press < 6; press++) {
+      await page.keyboard.press('Tab');
+      visited.push(await focused(page));
+    }
+    expect(visited.filter((name) => name !== 'the page')).toEqual([
+      'Bloquear',
+      'Cancelar',
+      'Bloquear',
+      'Cancelar',
+    ]);
+    // The button behind it cannot even take the focus from a script.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('#storybook-root > button')?.focus();
+    });
+    expect(await focused(page)).not.toBe(OPENER);
+  });
+
+  test('does what «Cancelar» does on Escape, and gives the focus back to its button', async ({
+    page,
+  }) => {
+    const { dialog, opener } = await openWithItsButton(page);
+
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    // The page heard it and closed it: its button opens it again.
+    await opener.click();
+    await expect(dialog).toBeVisible();
+  });
+
+  // D-OVERLAYCLOSE: only the sheet closes from its scrim.
+  test('stays open when the scrim is pressed', async ({ page }) => {
+    const { dialog } = await openWithItsButton(page);
+
+    await page.mouse.click(4, 4);
+    await page.mouse.click(4, (page.viewportSize()?.height ?? 0) - 4);
+
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
+  });
+
+  // G2 § 0.5 and E09: when the content does not fit, the focus starts on the title, and the first
+  // Tab reaches the option that changes nothing.
+  test('gives the focus to its title when its content does not fit, and the first Tab to «Cancelar»', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 320 });
+    await openStory(page, 'molecules-dialog--serious', THEMES[0]);
+    const dialog = page.getByRole('alertdialog');
+
+    expect(await dialog.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await expect(dialog.getByRole('heading')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  });
+
+  // G2 § 0.2 and D-SHEETTALL: with `e` ≥ 1.5, the dialog takes the height there is,
+  // `space.stack-md` from the top and the bottom, and the focus starts on its title.
+  test('takes all the height there is in the compact mode, and gives the focus to its title', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-dialog--compact', THEMES[0]);
+    const dialog = page.getByRole('alertdialog');
+    const margin = await pxOf(page, '--cc-space-stack-md');
+    const box = await boxOf(dialog);
+
+    expect(box.y).toBeCloseTo(margin);
+    expect(box.height).toBeCloseTo((page.viewportSize()?.height ?? 0) - 2 * margin);
+    await expect(dialog.getByRole('heading')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  });
+
+  // D-OVERLAYMOTION: it fades and rises `distance.screen-enter` in `base`, and fades out in
+  // `fast`, with the standard curve, and so does its scrim.
+  test('fades in and rises in motion.duration.base, and fades out in fast', async ({ page }) => {
+    await openWithItsButton(page);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+    await expectStill(page);
+    await expectMotion(page, 'full');
+    const [base, fast] = [
+      await msOf(page, '--cc-motion-duration-base'),
+      await msOf(page, '--cc-motion-duration-fast'),
+    ];
+    const easing = await token(page, 'transition-timing-function', '--cc-motion-easing-standard');
+    const distance = await pxOf(page, '--cc-motion-distance-screen-enter');
+
+    const entering = await transitionsAfterClick(page, '#storybook-root > button', 'dialog');
+    expect(running(entering, 'opacity')).toEqual([
+      { property: 'opacity', duration: base, easing, from: '0', to: '1' },
+    ]);
+    expect(running(entering, 'translate')).toEqual([
+      {
+        property: 'translate',
+        duration: base,
+        easing,
+        from: `0px ${String(distance)}px`,
+        to: '0px',
+      },
+    ]);
+    await expectStill(page);
+    const scrim = await transitionsAfterClick(page, 'dialog button', 'dialog', '::backdrop');
+    expect(running(scrim, 'opacity')).toEqual([
+      { property: 'opacity', duration: fast, easing, from: '1', to: '0' },
+    ]);
+    await expectStill(page);
+    const scrimIn = await transitionsAfterClick(
+      page,
+      '#storybook-root > button',
+      'dialog',
+      '::backdrop',
+    );
+    expect(running(scrimIn, 'opacity')).toEqual([
+      { property: 'opacity', duration: base, easing, from: '0', to: '1' },
+    ]);
+    await expectStill(page);
+    const leaving = await transitionsAfterClick(page, 'dialog button', 'dialog');
+    expect(running(leaving, 'opacity')).toEqual([
+      { property: 'opacity', duration: fast, easing, from: '1', to: '0' },
+    ]);
+  });
+
+  // Reduced motion: `base` is a fade of 150 ms, the distance 0 and `fast` 0, as the tokens give.
+  test('only fades in, in 150 ms, and leaves at once with reduced motion', async ({ page }) => {
+    await openWithItsButton(page, 'reduce');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+    await expectStill(page);
+    await expectMotion(page, 'reduce');
+    const fade = await msOf(page, '--cc-motion-duration-base');
+
+    const entering = await transitionsAfterClick(page, '#storybook-root > button', 'dialog');
+    expect(fade).toBe(150);
+    expect(running(entering, 'opacity').map(({ duration }) => duration)).toEqual([fade]);
+    expect(running(entering, 'translate')).toEqual([]);
+    await expectStill(page);
+    expect(await transitionsAfterClick(page, 'dialog button', 'dialog')).toEqual([]);
+    await expect(page.getByRole('alertdialog')).toBeHidden();
   });
 });

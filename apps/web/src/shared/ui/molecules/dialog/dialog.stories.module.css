@@ -1,0 +1,40 @@
+/* What the stories put in a dialog, as the board writes 14c and 16f: G1's roles and colors. */
+.points,
+.note,
+.lead,
+.help {
+  margin: 0;
+}
+
+/* The board's `.bul`: a list in `body-sm`, its points `space.stack-xs` apart. */
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xs);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  line-height: var(--cc-typography-body-sm-line-height);
+}
+
+/* `.f-caption.sec`. */
+.note {
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  line-height: var(--cc-typography-caption-line-height);
+}
+
+/* `.f-body`. */
+.lead {
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  line-height: var(--cc-typography-body-line-height);
+}
+
+/* `.f-body-sm.sec`. */
+.help {
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  line-height: var(--cc-typography-body-sm-line-height);
+}

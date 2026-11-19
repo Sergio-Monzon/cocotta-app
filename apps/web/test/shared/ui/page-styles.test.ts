@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { clearPageStyles, stylePage } from './page-styles';
+import { clearPageStyles, rulesOf, STARTING_STYLE, stylePage } from './page-styles';
 
 afterEach(() => {
   clearPageStyles();
@@ -31,5 +31,22 @@ describe('stylePage', () => {
       stylePage('.box { color: red; } .missing { color: blue; }', { box: '_box_1' });
     }).toThrow('The module has no class "missing"');
     expect(document.head.querySelectorAll('style')).toHaveLength(styles);
+  });
+});
+
+// The rules that jsdom cannot apply, read as rules: each with what it depends on.
+describe('rulesOf', () => {
+  it('reads each rule with its media query, or with @starting-style, or with nothing', () => {
+    const rules = rulesOf(
+      '.box { opacity: 1; } @media (hover: hover) { .box:hover { opacity: 0.5; } }' +
+        ' @starting-style { .box { opacity: 0; } }',
+    );
+
+    expect(rules.map(({ media, selector }) => [selector, media])).toEqual([
+      ['.box', undefined],
+      ['.box:hover', '(hover: hover)'],
+      ['.box', STARTING_STYLE],
+    ]);
+    expect(rules.map(({ style }) => style.getPropertyValue('opacity'))).toEqual(['1', '0.5', '0']);
   });
 });

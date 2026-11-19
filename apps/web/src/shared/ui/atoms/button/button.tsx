@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { useIntl } from 'react-intl';
 
 import type { MessageId } from '../../../i18n/message-ids';
@@ -25,6 +26,8 @@ interface CommonProps {
   onInactiveClick?: () => void;
   /** The id of the text that describes it, such as the error that an inactive button explains. */
   'aria-describedby'?: string | undefined;
+  /** The button itself, for a dialog that gives the focus to it first (G2 § 0.5). */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -51,6 +54,7 @@ export function Button({
   variant = 'primary',
   size = 'min',
   'aria-describedby': describedBy,
+  ref,
 }: ButtonProps) {
   const intl = useIntl();
   const className = [
@@ -65,6 +69,7 @@ export function Button({
 
   return (
     <button
+      ref={ref}
       type={type}
       className={className}
       aria-disabled={inactive || undefined}

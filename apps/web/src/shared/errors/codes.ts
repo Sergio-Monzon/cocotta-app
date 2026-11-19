@@ -19,6 +19,8 @@ const codes = {
   API_ERROR_STATUS: 'API_ERROR_STATUS',
   /** `Checkbox` received its state with no `onChange`, so no press could ever change it. */
   CHECKBOX_CHECKED_WITHOUT_ON_CHANGE: 'CHECKBOX_CHECKED_WITHOUT_ON_CHANGE',
+  /** `Dialog` received a confirmation that is neither the primary button nor the serious one. */
+  DIALOG_CONFIRM_VARIANT_UNKNOWN: 'DIALOG_CONFIRM_VARIANT_UNKNOWN',
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
   /** `OnboardingOptions` received no options, so its required question had no answer. */

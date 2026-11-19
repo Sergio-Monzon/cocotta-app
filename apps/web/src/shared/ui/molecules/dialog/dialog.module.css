@@ -1,0 +1,126 @@
+/*
+ * The dialog of G2 § 0.2 (14c, 15d and 16f; the board's `.dialog`), with the PO's decisions of
+ * 18/11/2026 and 19/11/2026 (D-OVERLAYBORDER, D-SMALLMEASURES, D-OVERLAYWIDTH, D-OVERLAYMOTION and
+ * D-OVERLAYMEASURES). All of its values are G1 tokens. It is a native modal `<dialog>`: the browser
+ * centres it, puts it above the page and draws the scrim behind it, as `::backdrop`.
+ */
+
+/*
+ * `surface.raised` with the border of the overlays and the radius of a card. Its padding is
+ * `space.stack-lg`, where the board has 22 and 20, and its parts are `space.stack-md` apart, the
+ * board's 12. As wide as the page less `space.gutter` on each side, the board's 16, and never wider
+ * than `overlay.max-width`. When its content does not fit, it scrolls, `space.stack-md` from the top
+ * and the bottom, as G2 § 0.2 asks with the text large.
+ *
+ * Motion (D-OVERLAYMOTION): it fades and rises `motion.distance.screen-enter`, in
+ * `motion.duration.base` and out in `fast`, with the standard curve. Reduced motion makes `base` a
+ * fade of 150 ms, the distance 0 and `fast` 0, as the tokens give. `display` and `overlay` change
+ * at the end of the way out, so that the browser keeps it drawn while it fades.
+ */
+.dialog {
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--cc-space-gutter));
+  max-width: var(--cc-overlay-max-width);
+  max-height: calc(100% - 2 * var(--cc-space-stack-md));
+  margin: auto;
+  padding: var(--cc-space-stack-lg);
+  overflow-y: auto;
+  border: var(--cc-overlay-border-width) solid var(--cc-color-overlay-border);
+  border-radius: var(--cc-radius-card);
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+  opacity: 0;
+  translate: 0 var(--cc-motion-distance-screen-enter);
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: var(--cc-motion-duration-fast);
+  transition-timing-function: var(--cc-motion-easing-standard);
+  transition-behavior: allow-discrete;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: var(--cc-motion-duration-base);
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    translate: 0 var(--cc-motion-distance-screen-enter);
+  }
+}
+
+/* The scrim of G2 § 0.2, `scrim.modal`, which fades with the dialog. */
+.dialog::backdrop {
+  background: var(--cc-color-scrim-modal);
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: var(--cc-motion-duration-fast);
+  transition-timing-function: var(--cc-motion-easing-standard);
+}
+
+.dialog[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--cc-motion-duration-base);
+}
+
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/*
+ * G2 § 0.2: with `e` ≥ 1.5, which the script before the first paint marks on the root, the dialog
+ * takes the height there is, `space.stack-md` from the top and the bottom, and its content scrolls.
+ */
+[data-text-scale='compact'] .dialog {
+  height: calc(100% - 2 * var(--cc-space-stack-md));
+}
+
+/* The title, in the `h2` role of G1 § 4, as the board's `.f-h2`. */
+.title {
+  margin: 0;
+  font-family: var(--cc-typography-h2-font-family);
+  font-size: var(--cc-typography-h2-font-size);
+  font-weight: var(--cc-typography-h2-font-weight);
+  line-height: var(--cc-typography-h2-line-height);
+  letter-spacing: var(--cc-typography-h2-letter-spacing);
+  /* The soft, non-quirky cut of the serif (G1). These axes are not tokens. */
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 0;
+  font-optical-sizing: auto;
+}
+
+/* G1 § 3.5: the title takes the focus first when the dialog scrolls, so it shows the ring. */
+.title:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .title:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+}
+
+/*
+ * The board's `.btns`: the two options side by side, of the same width, `space.stack-sm` apart,
+ * where the board has 10 (D-SMALLMEASURES).
+ */
+.actions {
+  display: flex;
+  gap: var(--cc-space-stack-sm);
+}
+
+.actions > * {
+  flex: 1 1 0;
+}
