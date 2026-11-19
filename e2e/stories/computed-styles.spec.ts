@@ -1,19 +1,31 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
-// that leaves the app and the borders and the height of the text field. Each value is compared with
-// the token that it comes from, read in the same theme, so a token can change without touching this
+// that leaves the app, the borders and the height of the text field, and the sizes, states and
+// motion of the checkbox, the switch and the onboarding options. Each value is compared with the
+// token that it comes from, read in the same theme, so a token can change without touching this
 // test, but a rule that stops reading its token fails. From the review of M1 tramo 6, where these
 // were only measured by hand.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { THEMES, type Theme } from './themes';
 
-/** Opens a story alone, in a theme, and waits until it has rendered in that theme. */
-async function openStory(page: Page, id: string, theme: Theme): Promise<void> {
-  await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:${theme.global}`);
+/**
+ * Opens a story alone, in a theme and with full or reduced motion, the two values of the toolbar
+ * global of `.storybook/preview.tsx`, and waits until it has rendered that way.
+ */
+async function openStory(
+  page: Page,
+  id: string,
+  theme: Theme,
+  motion: 'full' | 'reduce' = 'full',
+): Promise<void> {
+  await page.goto(
+    `/iframe.html?id=${id}&viewMode=story&globals=theme:${theme.global};motion:${motion}`,
+  );
   await expect(page.locator('#storybook-root > *').first()).toBeAttached();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme.theme);
   await expect(page.locator('html')).toHaveAttribute('data-contrast', theme.contrast);
+  await expect(page.locator('html')).toHaveAttribute('data-motion', motion);
 }
 
 /**
@@ -58,6 +70,64 @@ async function whilePressed<T>(page: Page, element: Locator, read: () => Promise
   } finally {
     await page.mouse.up();
   }
+}
+
+/** The transform of a control that sinks when pressed, by `button.pressed-offset` (G2 § 0.2). */
+async function sunk(page: Page): Promise<string> {
+  const offset = Number.parseFloat(await token(page, 'top', '--cc-button-pressed-offset'));
+  return `matrix(1, 0, 0, 1, 0, ${String(offset)})`;
+}
+
+/** The box of a checkbox, its first child, which holds the check. */
+function checkboxBox(checkbox: Locator): Locator {
+  return checkbox.locator(':scope > span').first();
+}
+
+/** A computed style of a pseudo-element of an element, such as the border of a track's `::before`. */
+function pseudoStyle(element: Locator, pseudo: string, property: string): Promise<string> {
+  return element.evaluate(
+    (node, [which, cssProperty]) => getComputedStyle(node, which).getPropertyValue(cssProperty),
+    [pseudo, property] as const,
+  );
+}
+
+/** Where an element is drawn, from the top left corner of another one, in CSS pixels. */
+async function offsetWithin(inner: Locator, outer: Locator): Promise<{ x: number; y: number }> {
+  const [box, container] = await Promise.all([inner.boundingBox(), outer.boundingBox()]);
+  if (box === null || container === null) throw new Error('An element is not drawn');
+  return { x: box.x - container.x, y: box.y - container.y };
+}
+
+/** The track of a switch, inside its touch area, and the thumb, the last thing in the track. */
+function switchParts(control: Locator): { track: Locator; thumb: Locator } {
+  const track = control.locator(':scope > span');
+  return { track, thumb: track.locator(':scope > span').last() };
+}
+
+/** The radio of an onboarding option, its title and its help text. */
+function optionParts(option: Locator): { dot: Locator; title: Locator; help: Locator } {
+  const texts = option.locator(':scope > span').last().locator(':scope > span');
+  return {
+    dot: option.locator(':scope > span').first().locator(':scope > span'),
+    title: texts.first(),
+    help: texts.last(),
+  };
+}
+
+/** The sizes of the switch, of its touch area, of its thumb and of its check, in px. */
+async function switchSizes(page: Page) {
+  const px = async (name: string) => Number.parseFloat(await token(page, 'width', name));
+  const height = await px('--cc-switch-height');
+  const thumb = await px('--cc-switch-thumb-size');
+  return {
+    width: await px('--cc-switch-width'),
+    height,
+    hitHeight: await px('--cc-switch-hit-height'),
+    thumb,
+    check: await px('--cc-switch-check-size'),
+    /** How far the thumb is from every edge of the track: 3 px (D-CONTROLSIZES). */
+    inset: (height - thumb) / 2,
+  };
 }
 
 for (const theme of THEMES) {
@@ -186,6 +256,33 @@ for (const theme of THEMES) {
       );
     });
 
+    // From the review of M1 tramo 7: pressed, the inactive field takes the focus and nothing else.
+    test('keeps the inactive text field as it is when pressed, and lets nobody write in it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--inactive', theme);
+      const field = page.getByRole('textbox');
+      const looks = () =>
+        Promise.all(
+          ['border-top-style', 'border-top-color', 'background-color', 'color', 'transform'].map(
+            (property) => style(field, property),
+          ),
+        );
+      const atRest = await looks();
+
+      expect(await whilePressed(page, field, looks)).toEqual(atRest);
+      expect(atRest).toEqual([
+        'dashed',
+        await token(page, 'color', '--cc-color-border-strong'),
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        await token(page, 'color', '--cc-color-text-secondary'),
+        'none',
+      ]);
+      await expect(field).toBeFocused();
+      await page.keyboard.type('La salsa');
+      await expect(field).toHaveValue('');
+    });
+
     // D-FIELDHEIGHT: the line of `body` (24), the padding of `space.stack-md` (2 × 12) and the
     // border of a control (2 × 1.5), 51 px, never under the touch size. Chromium draws a border of
     // 1.5 px as 1 px, so here the field measures 50: the test adds up what the browser draws.
@@ -211,5 +308,589 @@ for (const theme of THEMES) {
         await token(page, 'min-height', '--cc-size-touch-min'),
       );
     });
+
+    // G2 § 0.2, D-CONTROLSCALE and D-CHECK: a box of `checkbox.size` (24 px at the base size of the
+    // text) with its border of 2 px, the check of Lucide at `icon.size.xs` (16 px) and the stroke of
+    // icons, and a row in `body-sm` that is never under the touch size.
+    test('draws the checkbox at its sizes, with the check at icon.size.xs', async ({ page }) => {
+      await openStory(page, 'atoms-checkbox--checked', theme);
+      const checkbox = page.getByRole('checkbox');
+      const box = checkboxBox(checkbox);
+      const check = box.locator('svg.lucide-check');
+      const size = Number.parseFloat(await token(page, 'width', '--cc-checkbox-size'));
+      const checkSize = Number.parseFloat(await token(page, 'width', '--cc-icon-size-xs'));
+
+      expect(await box.boundingBox()).toMatchObject({ width: size, height: size });
+      expect(size).toBe(24);
+      expect(await style(box, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-checkbox-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(box, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-checkbox-radius'),
+      );
+      expect(await style(box, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-checkbox-background'),
+      );
+      expect(await check.boundingBox()).toMatchObject({ width: checkSize, height: checkSize });
+      expect(await style(check, 'color')).toBe(await token(page, 'color', '--cc-checkbox-check'));
+      expect(await style(check, 'stroke-width')).toBe(
+        await token(page, 'stroke-width', '--cc-icon-stroke-width'),
+      );
+      expect(await style(checkbox, 'column-gap')).toBe(
+        await token(page, 'column-gap', '--cc-space-stack-md'),
+      );
+      expect(await style(checkbox, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-body-sm-font-size'),
+      );
+      expect(await style(checkbox, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-checkbox-hit-min-height'),
+      );
+      expect((await checkbox.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    });
+
+    test('shows no check on a checkbox that is not checked', async ({ page }) => {
+      await openStory(page, 'atoms-checkbox--default', theme);
+      const checkbox = page.getByRole('checkbox', { checked: false });
+
+      await expect(checkbox.locator('svg')).toHaveCount(0);
+    });
+
+    // D-CONTROLSTATES and D-STATETOKENS.
+    test('gives the box of the checkbox the border of a control on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-checkbox--default', theme);
+      const checkbox = page.getByRole('checkbox');
+      const box = checkboxBox(checkbox);
+
+      expect(await style(box, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-checkbox-border'),
+      );
+      await checkbox.hover();
+      expect(await style(box, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(
+        await whilePressed(page, checkbox, () =>
+          Promise.all([style(box, 'border-top-color'), style(checkbox, 'transform')]),
+        ),
+      ).toEqual([
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    // D-INACTIVE and G2 § 0.2: a dashed border of 1.5 `border.strong`, which Chromium draws as 1 px.
+    test('draws the inactive checkbox as every inactive control, also on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-checkbox--inactive-checked', theme);
+      const checkbox = page.getByRole('checkbox');
+      const box = checkboxBox(checkbox);
+      const looks = () =>
+        Promise.all([
+          style(box, 'border-top-style'),
+          style(box, 'border-top-width'),
+          style(box, 'border-top-color'),
+          style(box, 'background-color'),
+          style(box.locator('svg'), 'color'),
+          style(checkbox, 'color'),
+          style(checkbox, 'transform'),
+        ]);
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+
+      await checkbox.hover();
+      expect(await looks()).toEqual([
+        'dashed',
+        await token(page, 'border-top-width', '--cc-border-width-control', {
+          'border-top-style': 'solid',
+        }),
+        await token(page, 'color', '--cc-color-border-strong'),
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        secondary,
+        secondary,
+        'none',
+      ]);
+      expect(await whilePressed(page, checkbox, looks)).toEqual(await looks());
+      await expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // G2 § 0.2, D-CONTROLSIZES and D-SWITCHOFF: a track of 52 × 32 in a touch area 44 high, its
+    // inner border, and a thumb of 26 at 3 px from the track, `text.secondary` and with no icon.
+    test('draws the off switch at its sizes, with its thumb at the start', async ({ page }) => {
+      await openStory(page, 'molecules-switch--off', theme);
+      const control = page.getByRole('switch', { name: 'Racha en riesgo', checked: false });
+      const { track, thumb } = switchParts(control);
+      const size = await switchSizes(page);
+
+      expect((await control.boundingBox())?.height).toBe(size.hitHeight);
+      expect(await track.boundingBox()).toMatchObject({ width: size.width, height: size.height });
+      expect(await thumb.boundingBox()).toMatchObject({ width: size.thumb, height: size.thumb });
+      expect(await offsetWithin(thumb, track)).toEqual({ x: size.inset, y: size.inset });
+      expect([size.width, size.height, size.hitHeight, size.thumb, size.inset]).toEqual([
+        52, 32, 44, 26, 3,
+      ]);
+      expect(await style(track, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+      );
+      expect(await pseudoStyle(track, '::before', 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await pseudoStyle(track, '::before', 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-border-width-control', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(thumb, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-text-secondary'),
+      );
+      await expect(control.locator('svg')).toHaveCount(0);
+    });
+
+    // G2 § 0.2 and D-CHECK: the colors of the primary button, the thumb at the other end, and the
+    // check at `icon.size.xs` where the thumb is when off.
+    test('draws the on switch in the brand, with its thumb at the end and the check', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--on', theme);
+      const control = page.getByRole('switch', { name: 'Racha en riesgo', checked: true });
+      const { track, thumb } = switchParts(control);
+      const check = track.locator('svg.lucide-check');
+      const size = await switchSizes(page);
+      const onPrimary = await token(page, 'color', '--cc-color-brand-on-primary');
+
+      expect(await offsetWithin(thumb, track)).toEqual({
+        x: size.width - size.thumb - size.inset,
+        y: size.inset,
+      });
+      expect(await style(track, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary'),
+      );
+      expect(await pseudoStyle(track, '::before', 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-brand-primary-border'),
+      );
+      expect(await style(thumb, 'background-color')).toBe(onPrimary);
+      expect(await check.boundingBox()).toMatchObject({ width: size.check, height: size.check });
+      expect(await offsetWithin(check, track)).toEqual({
+        x: (size.height - size.check) / 2,
+        y: (size.height - size.check) / 2,
+      });
+      expect(await style(check, 'color')).toBe(onPrimary);
+      expect(await style(check, 'stroke-width')).toBe(
+        await token(page, 'stroke-width', '--cc-icon-stroke-width'),
+      );
+    });
+
+    // G1 § 6: `motion.duration.fast` with the standard curve, and 0 with reduced motion, so the
+    // thumb is at the end as soon as the switch turns on.
+    test('moves the thumb of the switch in motion.duration.fast, and at once with reduced motion', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--off', theme);
+      const { thumb } = switchParts(page.getByRole('switch'));
+
+      expect(await style(thumb, 'transition-property')).toBe('transform');
+      expect(await style(thumb, 'transition-duration')).toBe(
+        await token(page, 'transition-duration', '--cc-motion-duration-fast'),
+      );
+      expect(await style(thumb, 'transition-duration')).toBe('0.2s');
+      expect(await style(thumb, 'transition-timing-function')).toBe(
+        await token(page, 'transition-timing-function', '--cc-motion-easing-standard'),
+      );
+
+      await openStory(page, 'molecules-switch--off', theme, 'reduce');
+      const control = page.getByRole('switch');
+      const { track, thumb: reduced } = switchParts(control);
+      expect(await style(reduced, 'transition-duration')).toBe('0s');
+      const size = await switchSizes(page);
+      await control.click();
+      await expect(control).toHaveAttribute('aria-checked', 'true');
+      expect((await offsetWithin(reduced, track)).x).toBe(size.width - size.thumb - size.inset);
+    });
+
+    // D-CONTROLSTATES: on, the track takes the hover and pressed colors of the primary button.
+    test('gives the on switch the hover and pressed colors of the primary button, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--on', theme);
+      const control = page.getByRole('switch');
+      const { track } = switchParts(control);
+
+      await control.hover();
+      expect(await style(track, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary-hover'),
+      );
+      expect(
+        await whilePressed(page, control, () =>
+          Promise.all([style(track, 'background-color'), style(control, 'transform')]),
+        ),
+      ).toEqual([
+        await token(page, 'background-color', '--cc-color-brand-primary-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    // D-CONTROLSTATES and D-STATETOKENS: off, the border of the track takes those of a control.
+    test('gives the off switch the border of a control on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--off', theme);
+      const control = page.getByRole('switch');
+      const { track } = switchParts(control);
+
+      await control.hover();
+      expect(await pseudoStyle(track, '::before', 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(
+        await whilePressed(page, control, () =>
+          Promise.all([
+            pseudoStyle(track, '::before', 'border-top-color'),
+            style(control, 'transform'),
+          ]),
+        ),
+      ).toEqual([
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    // D-INACTIVE.
+    test('draws the inactive switch as every inactive control, also on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-switch--inactive-on', theme);
+      const control = page.getByRole('switch');
+      const { track, thumb } = switchParts(control);
+      const looks = () =>
+        Promise.all([
+          style(track, 'background-color'),
+          pseudoStyle(track, '::before', 'border-top-style'),
+          pseudoStyle(track, '::before', 'border-top-color'),
+          style(thumb, 'background-color'),
+          style(track.locator('svg'), 'color'),
+          style(page.getByText('Racha en riesgo'), 'color'),
+          style(control, 'transform'),
+        ]);
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+
+      await control.hover();
+      expect(await looks()).toEqual([
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        'dashed',
+        await token(page, 'color', '--cc-color-border-strong'),
+        secondary,
+        secondary,
+        secondary,
+        'none',
+      ]);
+      expect(await whilePressed(page, control, looks)).toEqual(await looks());
+      await expect(control).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // G1 § 3.5: the ring goes around the track, and not around the touch area.
+    test('draws the focus ring of the theme around the track of the switch', async ({ page }) => {
+      await openStory(page, 'molecules-switch--focused', theme);
+      const control = page.getByRole('switch');
+      const { track } = switchParts(control);
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(control).toBeFocused();
+      expect(await style(control, 'outline-style')).toBe('none');
+      expect(await style(track, 'outline-style')).toBe('solid');
+      expect(await style(track, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(track, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+      expect(await style(track, 'outline-offset')).toBe(
+        await token(page, 'outline-offset', '--cc-focus-offset'),
+      );
+    });
+
+    // G2 § 0.2 and § 4, D-CONTROLSIZES, D-CONTROLSCALE and D-SPACING14: a card of 96 at least
+    // with its padding and border, and a radio of 22 with its ring of 2, on the first line of the
+    // title and `space.stack-md` before the text.
+    test('draws each onboarding option as a card at its sizes, with its radio on the first line', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--default', theme);
+      const option = page.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' });
+      const { dot, title } = optionParts(option);
+      const radioSize = await token(page, 'width', '--cc-radio-size');
+      const lineHeight = Number.parseFloat(await style(title, 'line-height'));
+
+      expect(await style(option, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-onboarding-option-min-height'),
+      );
+      expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(96);
+      expect(await style(option, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-lg'),
+      );
+      expect(await style(option, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-onboarding-option-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(option, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await style(option, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-onboarding-option-radius'),
+      );
+      expect(await style(option, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-raised'),
+      );
+      expect(await style(option, 'column-gap')).toBe(
+        await token(page, 'column-gap', '--cc-space-stack-md'),
+      );
+      expect(await dot.boundingBox()).toMatchObject({
+        width: Number.parseFloat(radioSize),
+        height: Number.parseFloat(radioSize),
+      });
+      expect(radioSize).toBe('22px');
+      expect(await style(dot, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-radio-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect((await offsetWithin(dot, title)).y).toBe(
+        (lineHeight - Number.parseFloat(radioSize)) / 2,
+      );
+      expect(await pseudoStyle(dot, '::after', 'content')).toBe('none');
+    });
+
+    // G2 § 0.2 and the board's `.opt.on` (17b): a border of 2.5 in the brand, less padding, so the
+    // card keeps its size and the text stays put, and the dot in `brand.primary-text`.
+    test('draws the chosen onboarding option with its brand border and its dot, at the same size', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const other = page.getByRole('radio', { checked: false });
+      const px = async (name: string) => Number.parseFloat(await token(page, 'width', name));
+      const padding =
+        (await px('--cc-space-stack-lg')) -
+        ((await px('--cc-onboarding-option-border-width-selected')) -
+          (await px('--cc-onboarding-option-border-width')));
+      const { dot } = optionParts(chosen);
+
+      await expect(chosen).toHaveAccessibleName('Cocino a diario o de forma profesional');
+      expect(await style(chosen, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-onboarding-option-border-width-selected', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(chosen, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-brand-primary-border'),
+      );
+      expect(await style(chosen, 'padding-top')).toBe(`${String(padding)}px`);
+      expect(padding).toBe(15);
+      const [chosenBox, otherBox] = await Promise.all([chosen.boundingBox(), other.boundingBox()]);
+      expect([chosenBox?.width, chosenBox?.height]).toEqual([otherBox?.width, otherBox?.height]);
+      expect(await offsetWithin(optionParts(chosen).title, chosen)).toEqual(
+        await offsetWithin(optionParts(other).title, other),
+      );
+      expect(await style(dot, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-brand-primary-border'),
+      );
+      expect(await pseudoStyle(dot, '::after', 'width')).toBe(
+        await token(page, 'width', '--cc-radio-dot-size'),
+      );
+      expect(await pseudoStyle(dot, '::after', 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary-text'),
+      );
+    });
+
+    // D-CONTROLSTATES and D-STATETOKENS.
+    test('gives an onboarding option the border of a control on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--default', theme);
+      const option = page.getByRole('radio').first();
+
+      await option.hover();
+      expect(await style(option, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(
+        await whilePressed(page, option, () =>
+          Promise.all([style(option, 'border-top-color'), style(option, 'transform')]),
+        ),
+      ).toEqual([
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    test('keeps the brand border of the chosen onboarding option on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const brand = await token(page, 'color', '--cc-color-brand-primary-border');
+
+      await chosen.hover();
+      expect(await style(chosen, 'border-top-color')).toBe(brand);
+      expect(
+        await whilePressed(page, chosen, () =>
+          Promise.all([style(chosen, 'border-top-color'), style(chosen, 'transform')]),
+        ),
+      ).toEqual([brand, await sunk(page)]);
+    });
+
+    // D-INACTIVE.
+    test('draws the inactive onboarding options as every inactive control, also on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-onboardingoptions--inactive-chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const { dot, title, help } = optionParts(chosen);
+      const looks = () =>
+        Promise.all([
+          style(chosen, 'border-top-style'),
+          style(chosen, 'border-top-width'),
+          style(chosen, 'border-top-color'),
+          style(chosen, 'background-color'),
+          style(title, 'color'),
+          style(help, 'color'),
+          pseudoStyle(dot, '::after', 'background-color'),
+          style(chosen, 'transform'),
+        ]);
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+
+      await chosen.hover();
+      expect(await looks()).toEqual([
+        'dashed',
+        await token(page, 'border-top-width', '--cc-onboarding-option-border-width', {
+          'border-top-style': 'solid',
+        }),
+        await token(page, 'color', '--cc-color-border-strong'),
+        await token(page, 'background-color', '--cc-color-surface-alt'),
+        secondary,
+        secondary,
+        secondary,
+        'none',
+      ]);
+      expect(await whilePressed(page, chosen, looks)).toEqual(await looks());
+      await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
+      await expect(chosen).toHaveAccessibleName('Cocino a diario o de forma profesional');
+    });
+
+    test('draws the focus ring of the theme on an onboarding option', async ({ page }) => {
+      await openStory(page, 'molecules-onboardingoptions--focused', theme);
+      const option = page.getByRole('radio').first();
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(option).toBeFocused();
+      expect(await style(option, 'outline-style')).toBe('solid');
+      expect(await style(option, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(option, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
   });
 }
+
+/** Doubles the size of the text of the page, as a person who sets the text at 200 % does. */
+async function doubleTheText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+    '32px',
+  );
+}
+
+// D-SWITCHCHECK (PO, 18/11/2026): the check of the switch is `switch.check-size`, 16 px, fixed like
+// the rest of the switch, so with the text at 200 % it still fits the track, in the square at its
+// start where the thumb is when off. Elsewhere D-CHECK still applies: the check of the checkbox,
+// `icon.size.xs`, grows with the text. Theme does not matter.
+test('keeps the check of the switch at 16 px with the text at 200 %, where the checkbox grows', async ({
+  page,
+}) => {
+  await openStory(page, 'molecules-switch--on', THEMES[0]);
+  await doubleTheText(page);
+  const { track } = switchParts(page.getByRole('switch'));
+  const check = track.locator('svg.lucide-check');
+  const size = await switchSizes(page);
+  const offset = (size.height - size.check) / 2;
+
+  expect(size.check).toBe(16);
+  expect(await check.boundingBox()).toMatchObject({ width: size.check, height: size.check });
+  expect(await track.boundingBox()).toMatchObject({ width: size.width, height: size.height });
+  expect(await offsetWithin(check, track)).toEqual({ x: offset, y: offset });
+  expect(offset).toBeGreaterThan(0);
+
+  await openStory(page, 'atoms-checkbox--checked', THEMES[0]);
+  await doubleTheText(page);
+  const growing = await page.getByRole('checkbox').locator('svg.lucide-check').boundingBox();
+  expect(growing).toMatchObject({ width: 32, height: 32 });
+});
+
+// WAI-ARIA's radio group, with the real keys of Chromium: the Tab key stops once in the group, on
+// the chosen option or on the first while there is none, and the arrows move and choose (G2 § 4).
+// Theme does not matter.
+test('lets a person answer the onboarding question with the keyboard alone', async ({ page }) => {
+  await openStory(page, 'molecules-onboardingoptions--default', THEMES[0]);
+  const [leisure, daily] = [
+    page.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' }),
+    page.getByRole('radio', { name: 'Cocino a diario o de forma profesional' }),
+  ];
+
+  await page.keyboard.press('Tab');
+  await expect(leisure).toBeFocused();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+
+  await page.keyboard.press('ArrowDown');
+  await expect(daily).toBeFocused();
+  await expect(daily).toHaveAttribute('aria-checked', 'true');
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(leisure).not.toBeFocused();
+  await expect(daily).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(daily).toBeFocused();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(leisure).toBeFocused();
+  await expect(leisure).toHaveAttribute('aria-checked', 'true');
+  await expect(daily).toHaveAttribute('aria-checked', 'false');
+});
+
+// D-FIELDLIMIT, from the review of M1 tramo 7: the browser stops the details of 14b at their 500
+// characters, whether a person types or pastes, so the limit needs no error. Theme does not matter.
+test.describe('the text field with a limit of 500 characters', () => {
+  const LIMIT = 500;
+
+  test('stops at the limit while a person types', async ({ page }) => {
+    await openStory(page, 'molecules-textfield--default', THEMES[0]);
+    const field = page.getByRole('textbox');
+    const nearlyFull = 'a'.repeat(LIMIT - 2);
+
+    await field.fill(nearlyFull);
+    await field.pressSequentially('bcde');
+
+    await expect(field).toHaveValue(`${nearlyFull}bc`);
+  });
+
+  test('keeps only what fits of a pasted text', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openStory(page, 'molecules-textfield--default', THEMES[0]);
+    const field = page.getByRole('textbox');
+    const pasted = 'b'.repeat(LIMIT + 100);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), pasted);
+
+    await field.fill('a');
+    await field.press('ControlOrMeta+V');
+
+    await expect(field).toHaveValue(`a${pasted.slice(0, LIMIT - 1)}`);
+  });
+});

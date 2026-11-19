@@ -1,0 +1,33 @@
+/* Only for the stories: the title that asks the question, and the three surfaces of G1. */
+.question {
+  margin: 0 0 var(--cc-space-stack-md);
+  font-family: var(--cc-typography-h1-font-family);
+  font-size: var(--cc-typography-h1-font-size-fluid);
+  font-weight: var(--cc-typography-h1-font-weight);
+  line-height: var(--cc-typography-h1-line-height);
+  letter-spacing: var(--cc-typography-h1-letter-spacing);
+}
+
+.surfaces {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+}
+
+.default,
+.alt,
+.raised {
+  padding: var(--cc-space-stack-md);
+  border-radius: var(--cc-radius-card);
+}
+
+.default {
+  background: var(--cc-color-surface-default);
+}
+
+.alt {
+  background: var(--cc-color-surface-alt);
+}
+
+.raised {
+  background: var(--cc-color-surface-raised);
+}

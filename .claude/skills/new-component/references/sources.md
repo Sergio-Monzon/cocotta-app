@@ -26,6 +26,7 @@ A component may have no sheet of its own: the link's values are spread over § 0
 | `min-height:48px` on `.field` | No fixed height: the content (line, padding and border) with `--cc-size-touch-min` as `min-height` (D-FIELDHEIGHT) |
 | The border of a control on hover and pressed | `--cc-color-control-border-hover` and `-pressed`, the hover inside `@media (hover: hover)` (D-CONTROLSTATES) |
 | `stroke-width="1.75"`, `text-underline-offset:3px` | `--cc-icon-stroke-width`, `--cc-link-underline-offset`: component tokens since the PO's decisions of 15/11/2026 |
+| A value that only makes up for another, such as the 10 px of `.cbx`, the 15 px of `.opt.on` or the `margin-top:2px` of `.rdot` | A `calc()` of the tokens it comes from, or a layout that needs none: `(hit-min-height − checkbox.size) / 2`, `space.stack-lg` minus what the border gains, and the radio centered on one line of `body` |
 | A value with no token | The closest token, a comment that says so, and a PO question. The link's underline offset went that way before it became a token |
 
 ## In this repository
@@ -51,6 +52,9 @@ Each one has its tests in `apps/web/test/shared/ui/` at the same path.
 | `shared/ui/atoms/link/` | The first one made with this skill: `<a href>`, 44 px with `border-box`, a story on each surface, hover and pressed colors, and `external` for a link that leaves the app |
 | `shared/ui/molecules/status/` | A molecule: atoms and text, live regions always mounted, a map of tones |
 | `shared/ui/molecules/text-field/` | A form control: a label that is always its name, even out of sight; help and error tied with `aria-describedby`; the control states; an inactive state that keeps the focus |
+| `shared/ui/atoms/checkbox/` | A control with a state: a `<button>` with an ARIA role, its whole row as the touch area, `checked` from the page and `onChange` for what a press asks |
+| `shared/ui/molecules/switch/` | A touch area larger than its drawing, a name from a visible label with `aria-labelledby`, a border drawn by `::before`, and motion from the tokens, at 0 with reduced motion |
+| `shared/ui/molecules/onboarding-options/` | A group with one stop of the Tab key and the arrows, as a native radio group, and a state that keeps the size of the card |
 
 ## In a browser
 
@@ -61,4 +65,6 @@ pnpm build:storybook
 node e2e/support/static-server.ts apps/web/storybook-static 6008
 ```
 
-The server prints the address where it listens; with port 0, the system picks a free port. Then open `http://127.0.0.1:6008/iframe.html?id=atoms-<name>--<story>&viewMode=story&globals=theme:dark-more`. A screenshot fails if the browser pane is hidden. In that case, read `getComputedStyle` and `getBoundingClientRect` of the component in each theme. Stop the server when done. What must stay true, such as a color on hover or a height, goes into `e2e/stories/computed-styles.spec.ts`, which compares each computed value with its token in the four themes. Chromium draws a 1.5 px border as 1 px: add up what it draws, not the token.
+The server prints the address where it listens; with port 0, the system picks a free port. Then open `http://127.0.0.1:6008/iframe.html?id=atoms-<name>--<story>&viewMode=story&globals=theme:dark-more`. A screenshot fails if the browser pane is hidden. In that case, read `getComputedStyle` and `getBoundingClientRect` of the component in each theme. Stop the server when done. What must stay true, such as a color on hover or a height, goes into `e2e/stories/computed-styles.spec.ts`, which compares each computed value with its token in the four themes. Chromium draws a 1.5 px border as 1 px: add up what it draws, not the token. Add `;motion:reduce` to `globals` for reduced motion.
+
+axe skips the contrast of a control with `aria-disabled` and of the text that names it, so the proof of step 6 only fails the active stories. The text of an inactive control is checked by `tools/check-contrast.mjs` and by the computed styles instead.

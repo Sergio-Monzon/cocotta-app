@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CodedError } from '../../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { TextField } from '../../../../../src/shared/ui/molecules/text-field/text-field';
 import styles from '../../../../../src/shared/ui/molecules/text-field/text-field.module.css';
@@ -99,6 +101,33 @@ describe('TextField', () => {
     fireEvent.change(input, { target: { value: 'En el paso 4' } });
 
     expect((input as HTMLInputElement).value).toBe('En el paso 4');
+  });
+
+  // From the review of M1 tramo 7. The types already refuse both mistakes, but props can arrive
+  // untyped, from a control of Storybook or from data. React would only warn, and then either keep a
+  // text that nobody can change or drop one of the two texts.
+  describe('given the text that it holds in two ways at once', () => {
+    /** Props that only an untyped caller can send. */
+    const untyped = (props: Record<string, unknown>) =>
+      ({ ...DETAILS, ...props }) as unknown as ComponentProps<typeof TextField>;
+
+    it('fails with a coded error when it gets a value and a text to start with', () => {
+      const both = untyped({ value: 'La salsa', defaultValue: 'En el paso 3', onChange: vi.fn() });
+
+      expect(() => renderField(<TextField {...both} />)).toThrow(CodedError);
+      expect(() => renderField(<TextField {...both} />)).toThrow(
+        CODES.TEXT_FIELD_VALUE_AND_DEFAULT_VALUE,
+      );
+    });
+
+    it('fails with a coded error when it gets a value but no way to tell the page of a change', () => {
+      const stuck = untyped({ value: 'La salsa' });
+
+      expect(() => renderField(<TextField {...stuck} />)).toThrow(CodedError);
+      expect(() => renderField(<TextField {...stuck} />)).toThrow(
+        CODES.TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE,
+      );
+    });
   });
 
   // D-FIELDLIMIT (PO, 17/11/2026): the details of 14b take 500 characters at most, and the browser

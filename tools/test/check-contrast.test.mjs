@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   checkComponentContrast,
+  CHOICE_PAIRS,
   CONTROL_PAIRS,
   isHighContrast,
   PAIRS,
@@ -76,6 +77,19 @@ describe('isHighContrast', () => {
   });
 });
 
+/** The three surfaces where G1 measures the border of a component. */
+const SURFACES = ['color.surface.default', 'color.surface.alt', 'color.surface.raised'];
+
+/** The lowest ratio of some pairs in each theme, as G2 writes it, with two decimals. */
+function lowest(pairs) {
+  return Object.fromEntries(
+    Object.entries(readThemes()).map(([theme, resolve]) => [
+      theme,
+      Math.min(...pairs.map(([, fg, bg]) => ratio(resolve(fg), resolve(bg)))).toFixed(2),
+    ]),
+  );
+}
+
 describe('checkComponentContrast', () => {
   it('passes the 22 pairs of G2 in the four themes, read from the tokens of the repository', () => {
     const report = checkComponentContrast(readThemes(), { pairs: PAIRS });
@@ -106,18 +120,6 @@ describe('checkComponentContrast', () => {
   // The PO's decisions on the form controls (17/11/2026): D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR
   // and D-INACTIVE. Shapes at 3:1, and at 4.5:1 in the 7:1 themes; the inactive text, as text.
   describe('the form controls', () => {
-    const SURFACES = ['color.surface.default', 'color.surface.alt', 'color.surface.raised'];
-
-    /** The lowest ratio of some pairs in each theme, as G2 writes it, with two decimals. */
-    function lowest(pairs) {
-      return Object.fromEntries(
-        Object.entries(readThemes()).map(([theme, resolve]) => [
-          theme,
-          Math.min(...pairs.map(([, fg, bg]) => ratio(resolve(fg), resolve(bg)))).toFixed(2),
-        ]),
-      );
-    }
-
     /** The lowest ratio of some pairs in any theme. */
     const lowestAnywhere = (pairs) => Math.min(...Object.values(lowest(pairs)).map(Number));
 
@@ -180,10 +182,65 @@ describe('checkComponentContrast', () => {
     });
   });
 
-  it('checks the three lists unless it is given others, as `pnpm check:contrast` does', () => {
+  // What the checkbox, the switch and the onboarding option add (G2 § 0.2, PR-17 and PR-18, and
+  // the PO's decisions of 17/11/2026). All shapes, at 3:1, and at 4.5:1 in the 7:1 themes.
+  describe('the checkbox, the switch and the onboarding option', () => {
+    it('checks the on switch, the chosen option, the box of the checkbox and the ring of the radio', () => {
+      expect(
+        CHOICE_PAIRS.map(([, foreground, background, kind]) => [foreground, background, kind]),
+      ).toEqual([
+        // The on switch: its thumb and its check against its track, at rest, on hover and pressed,
+        // where the track takes the colors of the primary button (D-CONTROLSTATES).
+        ...['color.brand.primary', 'color.brand.primary-hover', 'color.brand.primary-pressed'].map(
+          (track) => ['color.brand.on-primary', track, 'ui'],
+        ),
+        // The border of the on switch's track and of the chosen option, on the three surfaces.
+        ...SURFACES.map((background) => ['color.brand.primary-border', background, 'ui']),
+        // The dot of the chosen option, on the card.
+        ['color.brand.primary-text', 'color.surface.raised', 'ui'],
+        // The border of the checkbox against its own background, and the ring of a radio on the card.
+        ['checkbox.border', 'checkbox.background', 'ui'],
+        ['color.border.strong', 'color.surface.raised', 'ui'],
+      ]);
+    });
+
+    it('passes them all in the four themes', () => {
+      const report = checkComponentContrast(readThemes(), { pairs: CHOICE_PAIRS });
+
+      expect(report).toMatchObject({ passed: 36, total: 36, failures: 0 });
+    });
+
+    it('measures the thumb and the check of the on switch at 5.46:1 at least', () => {
+      const thumb = CHOICE_PAIRS.filter(
+        ([, foreground]) => foreground === 'color.brand.on-primary',
+      );
+
+      expect(lowest(thumb)).toEqual({
+        light: '5.46',
+        dark: '5.63',
+        highContrast: '8.29',
+        darkHighContrast: '9.01',
+      });
+    });
+
+    it('measures the brand border of the on switch and of the chosen option at 4.54:1 at least', () => {
+      const border = CHOICE_PAIRS.filter(
+        ([, foreground]) => foreground === 'color.brand.primary-border',
+      );
+
+      expect(lowest(border)).toEqual({
+        light: '4.54',
+        dark: '5.98',
+        highContrast: '7.20',
+        darkHighContrast: '9.54',
+      });
+    });
+  });
+
+  it('checks the four lists unless it is given others, as `pnpm check:contrast` does', () => {
     const report = checkComponentContrast(readThemes());
 
-    expect(report).toMatchObject({ passed: 160, total: 160, failures: 0 });
+    expect(report).toMatchObject({ passed: 196, total: 196, failures: 0 });
   });
 
   it('detects the negative control in the two dark themes, with the real tokens', () => {

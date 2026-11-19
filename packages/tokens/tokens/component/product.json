@@ -241,6 +241,13 @@
         "unit": "px"
       }
     },
+    "check-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
     "hit-height": {
       "$type": "dimension",
       "$value": "{size.touch.min}"

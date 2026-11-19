@@ -4,6 +4,7 @@
 // triangle is imported as `TriangleAlert`, a name that lucide-react keeps as an alias, by decision
 // of the PO (M1, T4); a test fails if that name stops being the warning triangle.
 import {
+  Check,
   CircleCheck,
   ExternalLink,
   Info,
@@ -20,6 +21,8 @@ export const LUCIDE_ICONS = {
   'octagon-x': OctagonX,
   // After the text of a link that leaves the app, as G2's board draws it (D-EXTERNAL).
   'external-link': ExternalLink,
+  // The mark of a checked checkbox and of an on switch (D-CHECK).
+  check: Check,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

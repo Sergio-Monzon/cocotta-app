@@ -22,7 +22,7 @@ pnpm test:tokens    # Compila en memoria y comprueba el resultado
 
 `surface-colors.json` lleva el color de superficie claro y oscuro para lo que no puede leer una variable CSS: el manifiesto de la PWA y `<meta name="theme-color">`.
 
-La compilación da los números que G1 anota en su compilación de referencia: 59 variables por tema, y 44 comunes que apuntan a una variable del tema. Las comunes son 383: las 378 de G1 más los 5 tamaños fluidos, que G1 deja en `$extensions`. Una prueba los comprueba.
+La compilación da los números que G1 anota en su compilación de referencia: 59 variables por tema, y 44 comunes que apuntan a una variable del tema. Las comunes son 384: las 379 de G1 más los 5 tamaños fluidos, que G1 deja en `$extensions`. La última de G1 es `switch.check-size`, el visto del interruptor, de 16 px (D-SWITCHCHECK, 18/11/2026). Una prueba los comprueba.
 
 ## Tamaños fluidos
 

@@ -1,0 +1,97 @@
+/*
+ * The checkbox of G2 (§ 0.2 and § 2; the board's `.cbx` and `.cbox`), with the PO's decisions of
+ * 17/11/2026 (M1). All of its values are G1 tokens.
+ */
+
+/*
+ * The whole row is the touch area, `checkbox.hit-min-height` (44 px), with its text in `body-sm`
+ * and `space.stack-md` between the box and the text, as `.cbx`. Its vertical padding centers the box
+ * of one line in those 44 px: the 10 px of the board, from the two tokens, so it shrinks as the box
+ * grows with the text. A text of several lines starts at the top of the box.
+ */
+.checkbox {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cc-space-stack-md);
+  width: 100%;
+  min-height: var(--cc-checkbox-hit-min-height);
+  margin: 0;
+  padding: calc((var(--cc-checkbox-hit-min-height) - var(--cc-checkbox-size)) / 2) 0;
+  border: 0;
+  border-radius: var(--cc-radius-control);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  font-weight: var(--cc-typography-body-sm-font-weight);
+  line-height: var(--cc-typography-body-sm-line-height);
+  letter-spacing: var(--cc-typography-body-sm-letter-spacing);
+  text-align: start;
+  cursor: pointer;
+}
+
+/*
+ * D-CONTROLSCALE: 1.5 rem, so it grows with the text, with its border (2 px) and its radius (6 px)
+ * in px, as every border and radius of G1. Checked, the check of D-CHECK, at `icon.size.xs`, because
+ * `Icon` measures 1 em, in `checkbox.check`, with no fill of color.
+ */
+.box {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--cc-checkbox-size);
+  height: var(--cc-checkbox-size);
+  border: var(--cc-checkbox-border-width) solid var(--cc-checkbox-border);
+  border-radius: var(--cc-checkbox-radius);
+  background: var(--cc-checkbox-background);
+  color: var(--cc-checkbox-check);
+  font-size: var(--cc-icon-size-xs);
+}
+
+/*
+ * D-CONTROLSTATES and D-STATETOKENS: the border of the box on hover and when pressed, and the whole
+ * checkbox sinks 1 px when pressed, as the button does.
+ */
+@media (hover: hover) {
+  .checkbox:hover:not([aria-disabled='true']) .box {
+    border-color: var(--cc-color-control-border-hover);
+  }
+}
+
+.checkbox:active:not([aria-disabled='true']) .box {
+  border-color: var(--cc-color-control-border-pressed);
+}
+
+.checkbox:active:not([aria-disabled='true']) {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.checkbox:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .checkbox:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * Inactive, as every focusable inactive control of G2 (D-INACTIVE and «Estados de los controles» of
+ * G2 § 0.2): its text in `text.secondary` (5.83:1), and its box on `surface.alt` with a dashed border
+ * of 1.5 `border.strong`, so that it does not depend on color. The check, if any, takes
+ * `text.secondary` too.
+ */
+.checkbox[aria-disabled='true'] {
+  color: var(--cc-color-text-secondary);
+  cursor: not-allowed;
+}
+
+.checkbox[aria-disabled='true'] .box {
+  border: var(--cc-border-width-control) dashed var(--cc-color-border-strong);
+  background: var(--cc-color-surface-alt);
+  color: var(--cc-color-text-secondary);
+}

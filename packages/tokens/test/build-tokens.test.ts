@@ -74,9 +74,10 @@ describe('buildTokens', () => {
 
   it('emits the number of variables that G1 counted in its own compilation, plus the fluid sizes', () => {
     // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, 369 since the
-    // two component tokens of 15/11/2026 and 378 since the nine of 17/11/2026 (G1 § 5). M1 adds
-    // those 5 fluid sizes. Each theme has G1's 57, and the two control borders of 17/11/2026.
-    expect(block(blocks, COMMON).size).toBe(378 + 5);
+    // two component tokens of 15/11/2026, 378 since the nine of 17/11/2026 and 379 since the check
+    // of the switch of 18/11/2026 (G1 § 5). M1 adds those 5 fluid sizes. Each theme has G1's 57,
+    // and the two control borders of 17/11/2026.
+    expect(block(blocks, COMMON).size).toBe(379 + 5);
     expect(block(blocks, LIGHT).size).toBe(59);
   });
 
@@ -112,6 +113,9 @@ describe('buildTokens', () => {
     // 52 × 32, with the thumb 3 px inside: 32 - 2 × 3 = 26.
     expect(common.get('--cc-switch-height')).toBe('32px');
     expect(common.get('--cc-switch-thumb-size')).toBe('26px');
+    // D-SWITCHCHECK (18/11/2026): the check of the switch is the board's 16 px, fixed like the rest
+    // of the switch, so that it always fits its track; elsewhere a check is `icon.size.xs` (D-CHECK).
+    expect(common.get('--cc-switch-check-size')).toBe('16px');
   });
 
   it('gives the border of a control its hover and pressed colors in each theme (D-STATETOKENS)', () => {

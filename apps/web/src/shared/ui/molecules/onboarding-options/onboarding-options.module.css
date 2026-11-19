@@ -1,0 +1,162 @@
+/*
+ * The options of the onboarding question of G2 (§ 0.2 and § 4; the board's `.opt`, `.rdot` and the
+ * radio group of 17a and 17b), with the PO's decisions of 17/11/2026 (M1). All of its values are G1
+ * tokens.
+ */
+
+/* The board puts 12 px between the two cards, `space.stack-md`. */
+.group {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+}
+
+/*
+ * A card of `onboarding-option.min-height` (96 pt) at least, `surface.raised` with a border of 1.5
+ * `border.strong` and the radius of `onboarding-option.radius`. The padding of `.opt`, 16 px, is
+ * `space.stack-lg`, and between the radio and the text, `space.stack-md`, not the board's 14 px
+ * (D-SPACING14).
+ */
+.option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cc-space-stack-md);
+  width: 100%;
+  min-height: var(--cc-onboarding-option-min-height);
+  margin: 0;
+  padding: var(--cc-space-stack-lg);
+  border: var(--cc-onboarding-option-border-width) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-onboarding-option-radius);
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+/*
+ * The radio sits on the first line of the title, as tall as one line of `body`, where the board
+ * moves it 2 px down by hand. It measures `radio.size` with a ring of `radio.border-width`, in rem,
+ * so it grows with the text (D-CONTROLSIZES and D-CONTROLSCALE).
+ */
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: calc(var(--cc-typography-body-font-size) * var(--cc-typography-body-line-height));
+}
+
+.dot {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cc-radio-size);
+  height: var(--cc-radio-size);
+  border: var(--cc-radio-border-width) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-chip);
+}
+
+/* The board puts 4 px between the title and its help, `space.stack-2xs`. */
+.texts {
+  display: grid;
+  flex: 1;
+  gap: var(--cc-space-stack-2xs);
+  min-width: 0;
+}
+
+/* `body` semibold, as the board's title of an option. */
+.title {
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-font-weight-semibold);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+/* `body-sm` in `text.secondary`, as the board's help of an option. */
+.help {
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  font-weight: var(--cc-typography-body-sm-font-weight);
+  line-height: var(--cc-typography-body-sm-line-height);
+  letter-spacing: var(--cc-typography-body-sm-letter-spacing);
+}
+
+/*
+ * Chosen: a border of 2.5 `brand.primary-border` and the dot of `radio.dot-size` in
+ * `brand.primary-text`, so that it does not depend on color (17b). As the board's `.opt.on`, the
+ * padding loses what the border gains, so the two cards keep the same size and the text stays put.
+ */
+.option[aria-checked='true'] {
+  padding: calc(
+    var(--cc-space-stack-lg) -
+      (var(--cc-onboarding-option-border-width-selected) - var(--cc-onboarding-option-border-width))
+  );
+  border-width: var(--cc-onboarding-option-border-width-selected);
+  border-color: var(--cc-color-brand-primary-border);
+}
+
+.option[aria-checked='true'] .dot {
+  border-color: var(--cc-color-brand-primary-border);
+}
+
+.option[aria-checked='true'] .dot::after {
+  width: var(--cc-radio-dot-size);
+  height: var(--cc-radio-dot-size);
+  border-radius: var(--cc-radius-chip);
+  background: var(--cc-color-brand-primary-text);
+  content: '';
+}
+
+/*
+ * D-CONTROLSTATES and D-STATETOKENS: the border of an option that is not chosen takes those of a
+ * control on hover and when pressed. The chosen one keeps its brand border, as the field with an
+ * error keeps its own. Pressed, every active option sinks 1 px.
+ */
+@media (hover: hover) {
+  .option:hover:not([aria-disabled='true']):not([aria-checked='true']) {
+    border-color: var(--cc-color-control-border-hover);
+  }
+}
+
+.option:active:not([aria-disabled='true']):not([aria-checked='true']) {
+  border-color: var(--cc-color-control-border-pressed);
+}
+
+.option:active:not([aria-disabled='true']) {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.option:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .option:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * Inactive, as every focusable inactive control of G2 (D-INACTIVE): `surface.alt`, a dashed border
+ * of 1.5 `border.strong`, so that it does not depend on color, and `text.secondary` (5.83:1). A
+ * chosen option keeps only its dot, in `text.secondary`.
+ */
+.option[aria-disabled='true'] {
+  padding: var(--cc-space-stack-lg);
+  border-width: var(--cc-onboarding-option-border-width);
+  border-style: dashed;
+  border-color: var(--cc-color-border-strong);
+  background: var(--cc-color-surface-alt);
+  color: var(--cc-color-text-secondary);
+  cursor: not-allowed;
+}
+
+.option[aria-disabled='true'] .dot {
+  border-color: var(--cc-color-border-strong);
+}
+
+.option[aria-disabled='true'] .dot::after {
+  background: var(--cc-color-text-secondary);
+}

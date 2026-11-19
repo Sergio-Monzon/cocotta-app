@@ -73,11 +73,16 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cuatro tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada.
   - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho y revisado (`review-119dc888b6713ddc`, aprobada sin correcciones).
   - **Tramo 7:** las once decisiones del 17/11/2026 sobre los controles de formulario (D-CHECK a D-SWITCHNAME): todos sus tokens y sus cambios de G1 y G2, también los de la casilla, el interruptor y la opción, y el campo de texto. De la revisión del tramo 6: los estilos calculados en Chromium dentro de `pnpm test:stories`, `stylePage` ante una clase que no existe, la prueba del script del servidor sin un puerto elegido antes y las menciones a `lucide-react` 1.73.0 en ADR-0009. Hecho y revisado (`review-cb4594a75393cded`, aprobada sin correcciones).
-  - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están. De la revisión del tramo 7:
+  - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están, y D-SWITCHCHECK, la respuesta del PO al tramo. Hecho y revisado en tres partes, todas aprobadas sin correcciones. De la revisión del tramo 7, también hecho:
     - probar en Chromium que el campo no admite más caracteres que su límite, al escribir y al pegar;
     - que `TextField` falle si recibe `value` y `defaultValue` a la vez, o `value` sin `onChange`;
     - probar en Chromium que el campo inactivo no cambia al pulsarlo.
-  - **Tramo 9:** la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas.
+  - **Tramo 9:** la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas. De la revisión del tramo 8:
+    - que `Checkbox` y `Switch` fallen si reciben `checked` sin `onChange`, como `TextField`, y probar el clic sin `onChange`;
+    - que `OnboardingOptions` falle con una lista vacía, y probar los grupos de una sola opción;
+    - que una opción sin texto en el catálogo falle en lugar de quedar sin nombre;
+    - quitar de `e2e/stories/computed-styles.spec.ts` las comprobaciones con valores escritos a mano que repiten las de los tokens (los tamaños del interruptor y `0.2s`), y comprobar `data-motion` solo donde importa;
+    - añadir al anexo B de G2 los 9 pares de contraste del tramo 8 (`CHOICE_PAIRS`).
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -118,6 +123,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | D-INACTIVE | **Resuelta (17/11/2026):** todo control inactivo enfocable usa `text.secondary` (5,83:1), como el «Botón inactivo enfocable» de G2, también el campo de texto. Se corrigen G2 (15e, § 0.2 y el anexo B, que daba el campo de 15e en `text.disabled`, exento) y el campo de 15e del tablero. La prueba de contraste mide ese texto sobre `surface.alt` en los cuatro temas | — | — |
 | D-FIELDLIMIT | **Resuelta (17/11/2026):** ningún mensaje de error nuevo. El campo de detalles de 14b lleva `maxLength` 500, así que no se puede pasar del límite ni hace falta un error para eso. La historia del error conserva el mensaje prestado, marcado como ejemplo de la variante. El primer formulario con validación trae sus propios mensajes al catálogo de G2 | — | — |
 | D-BORDERS | **Resuelta (17/11/2026):** se aceptan los bordes como los dibuja el navegador, y G1 mantiene 1,5 px. Chromium 159 dibuja un borde de 1,5 px como 1 px con cualquier densidad de pantalla (comprobado a 1×, 2× y 3×) y uno de 2,5 px como 2 px; Firefox y Safari pueden dibujar 1,5 px en pantallas densas. El contraste no depende del ancho, y las pruebas en el navegador siguen sumando lo que se dibuja. Lo dicen G1 § 5, ADR-0009 y este documento | — | — |
+| D-SWITCHCHECK | **Resuelta (18/11/2026), la opción recomendada:** el visto del interruptor encendido tiene su token de componente, `switch.check-size`, de 16 px, el valor del tablero, fijo en px como el resto del interruptor, así que cabe siempre en la pista, también con el texto grande. Fuera del interruptor sigue D-CHECK (`icon.size.xs`). Entra en G1 § 5, en los tokens de la bóveda y de `packages/tokens` y en G2 § 0.2 | — | — |
 
 Decisiones por defecto, que el PO puede cambiar:
 
@@ -152,7 +158,8 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 4, rama `feat/m1-storybook` (T4): `213d42c` (códigos de `CodedError`), `e835817` (Storybook), `3598451` (`Icon`), `dc59f74` (`Button` y `Status`), `514e766` (axe en cada historia) y el commit de ADR-0009, que incluye este progreso. Después, `64954f9` (reglas de la API, `TRADEMARKS.md` y `.dockerignore`), `f92450f` (el alias `TriangleAlert`, de la revisión) y `2fedf72` (la corrección de la revisión), más el commit que anota la revisión. PR #25, fusionado en `develop` como `a907b0b`.
   - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
   - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR #29, fusionado en `develop` como `5dbe25e`.
-  - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y `dfb1183` (la documentación, con este progreso). Después, con las respuestas del PO: `cb1babc` (el texto inactivo en la prueba de contraste), `c5acd53` (el campo inactivo en `text.secondary`), `764b662` (`maxLength`) y el commit que incluye su progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba); después, `de8551f` (el inactivo de 15e), `5ee23ea` (el generador del tablero y la copia de G3) y `2ce514f` (los bordes en G1), y `3b05cc2` (el campo de 15e en el generador del tablero, `sheets1.mjs`). Después, el commit que anota la revisión. PR contra `develop`.
+  - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y `dfb1183` (la documentación, con este progreso). Después, con las respuestas del PO: `cb1babc` (el texto inactivo en la prueba de contraste), `c5acd53` (el campo inactivo en `text.secondary`), `764b662` (`maxLength`) y el commit que incluye su progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba); después, `de8551f` (el inactivo de 15e), `5ee23ea` (el generador del tablero y la copia de G3) y `2ce514f` (los bordes en G1), y `3b05cc2` (el campo de 15e en el generador del tablero, `sheets1.mjs`). Después, el commit que anota la revisión (`b0ccdac`). PR #30 contra `develop`, abierto.
+  - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Después, el commit que anota la revisión. El tramo 7 (PR #30) se fusionó como `7fb35c9`, así que el PR del tramo 8 va contra `develop`.
 
 ## Progreso
 
@@ -686,6 +693,109 @@ Decisiones por defecto, que el PO puede cambiar:
     - `TextField` no se protege de recibir `value` y `defaultValue` a la vez, ni `value` sin `onChange`;
     - la prueba en Chromium del campo inactivo pasa el puntero, pero no lo pulsa.
 
+- 2026-11-18 · **T6, tramo 8, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales: tres componentes con sus pruebas e historias, `TextField`, las e2e de las historias, la prueba de contraste, ADR-0009, las reglas y la skill. El PR #30 del tramo 7 sigue abierto, así que la rama `feat/m1-choice-controls` sale de la del tramo 7 en `b0ccdac`. En la bóveda no cambia nada: ningún componente contradice G2.
+
+  **De la revisión del tramo 7:**
+  - **El texto del campo, de una sola forma** (`6fa297b`): `TextField` recibe `value` con `onChange`, o como mucho `defaultValue`. Los tipos rechazan las dos mezclas, y unas props sin tipos lanzan `TEXT_FIELD_VALUE_AND_DEFAULT_VALUE` o `TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE`, dos códigos nuevos de `CODES`. La comprobación lee las props en una función aparte, con los tipos abiertos, porque ESLint marca como imposible la misma comprobación sobre los tipos cerrados. Es la protección que piden las reglas de errores: un `CodedError` con su código, como `ICON_NAME_UNKNOWN`.
+  - **El límite y el campo inactivo, en Chromium** (`f60038b`): el campo de 14b se para en 500 caracteres al escribir y al pegar, con el portapapeles real de Chromium, y el campo inactivo, al pulsarlo, conserva su aspecto y el foco y no deja escribir.
+
+  **Contraste** (`41ac286`): `CHOICE_PAIRS`, 9 pares de forma más: el círculo y el visto del interruptor encendido sobre su pista en reposo, al pasar el puntero y al pulsar (5,46:1 como mínimo); `brand.primary-border`, el borde del interruptor encendido y de la opción elegida, frente a las tres superficies (4,54:1, sobre `surface.alt` en claro); el punto de la opción elegida sobre la tarjeta; el borde de la casilla sobre su fondo, y el anillo del radio sobre la tarjeta. `pnpm check:contrast`: 196 de 196.
+
+  **`Checkbox`, con la skill `new-component`** (`e5869d9` y `87014da`):
+  - **Dónde:** `shared/ui/atoms/checkbox/`, porque es un solo elemento con un `Icon`, con sus pruebas en `apps/web/test/shared/ui/atoms/checkbox/`.
+  - **De dónde salen sus valores:** G2 § 0.2 y § 2 y las clases `.cbx` y `.cbox` del tablero. La caja, de `checkbox.size` (1,5 rem), con el borde `checkbox.border-width` (2 px) `checkbox.border`, el radio `checkbox.radius` (6 px) y el fondo `checkbox.background` (D-CONTROLSCALE). El visto `check` de Lucide en `checkbox.check`, a `icon.size.xs` y con `icon.stroke-width` (D-CHECK). La fila, de `checkbox.hit-min-height` (44 px), con el texto en `body-sm`, `space.stack-md` entre la caja y el texto y un relleno vertical de `(hit-min-height − checkbox.size) / 2`, los 10 px de `.cbx`. Los bordes de pasar el puntero y pulsar, `control.border-*`, y el hundimiento de `button.pressed-offset` (D-CONTROLSTATES). El inactivo, con el borde discontinuo de 1,5 `border.strong` de «Estados de los controles» (D-INACTIVE). El anillo de foco de G1 § 3.5.
+  - **Catálogo:** `pago.pedido.empezar_ya`.
+  - **Historias:** sin marcar, marcada, con el foco, inactiva, inactiva y marcada, y sobre las tres superficies. Las historias cambian al pulsarlas, como en una página.
+
+  **`Switch`, con la skill** (`bbee4d9`):
+  - **Dónde:** `shared/ui/molecules/switch/`, porque une la etiqueta, la ayuda y el control.
+  - **De dónde salen sus valores:** G2 § 0.2 y § 5, las clases `.switch` y `.swt` y la fila de 18a. La pista de `switch.width` × `switch.height` (52 × 32 px), en un área táctil de `switch.hit-height` (44 px); el círculo de `switch.thumb-size` (26 px) a `(switch.height − switch.thumb-size) / 2` (3 px) de cada borde (D-CONTROLSIZES); el radio `radius.chip`. Apagado, la pista `surface.alt` con el borde interior de `border-width.control` `border.strong` y el círculo `text.secondary` (D-SWITCHOFF). Encendido, `brand.primary` con el borde `brand.primary-border`, el círculo `brand.on-primary` al final y el visto `check` a `icon.size.xs`, donde está el círculo apagado (D-CHECK). Al pasar el puntero y al pulsar, la pista encendida toma `brand.primary-hover` y `-pressed`, y el borde de la apagada, `control.border-*`. El movimiento, `motion.duration.fast` con `motion.easing.standard` (G1 § 6). La etiqueta en `body` y la ayuda en `caption` `text.secondary`, con `space.stack-2xs` entre las dos, la distancia de la ayuda del campo (14b), donde el tablero pone 2 px.
+  - **Catálogo:** `racha.riesgo.ajuste` y `racha.riesgo.ajuste.ayuda` (D-SWITCHNAME).
+  - **Historias:** apagado, encendido, con el foco, inactivo, inactivo y encendido, y sobre las tres superficies.
+
+  **`OnboardingOptions`, con la skill** (`01e9428`):
+  - **Dónde:** `shared/ui/molecules/onboarding-options/`, porque es el grupo de radio con sus tarjetas y lleva el teclado de todas.
+  - **De dónde salen sus valores:** G2 § 0.2 y § 4 (PR-17), las clases `.opt` y `.rdot` y las pantallas 17a y 17b. La tarjeta, de `onboarding-option.min-height` (96 px) como mínimo, `surface.raised`, con el borde `onboarding-option.border-width` (1,5) `border.strong`, el radio `onboarding-option.radius` y el relleno de `.opt`, 16 px, que es `space.stack-lg`. Elegida, el borde `onboarding-option.border-width-selected` (2,5) `brand.primary-border`, el relleno de `space.stack-lg` menos lo que gana el borde, como el 15 de `.opt.on`, y el punto `radio.dot-size` en `brand.primary-text`. El radio, de `radio.size` con el anillo `radio.border-width` (D-CONTROLSIZES y D-CONTROLSCALE), `brand.primary-border` en la elegida como `.rdot.on`. Entre el radio y el texto, `space.stack-md` (D-SPACING14); entre el título y la ayuda, `space.stack-2xs`, los 4 px del tablero. El título en `body` con `font-weight.semibold` y la ayuda en `body-sm` `text.secondary`. Entre las tarjetas, `space.stack-md`, los 12 px del tablero.
+  - **Catálogo:** `onboarding.pregunta`, `onboarding.opcion` y `onboarding.opcion.ayuda`, con `gusto` y `diario`.
+  - **Historias:** sin responder (17a), con «A diario» elegida (17b), con el foco, inactiva, inactiva con una elegida, y sobre las tres superficies. Cada historia lleva la pregunta como título, que da nombre al grupo.
+
+  **Estilos calculados en Chromium:** `e2e/stories/computed-styles.spec.ts` comprueba en los cuatro temas los tamaños, los colores de cada estado, los bordes al pasar el puntero y al pulsar, el hundimiento, el inactivo y el anillo de foco de los tres, el movimiento del interruptor con y sin movimiento reducido, y, fuera del bucle de los temas, la pregunta respondida solo con el teclado. `openStory` acepta ya el movimiento reducido.
+
+  **Medido en Chromium:** la caja de la casilla mide 24 × 24 y la fila, 44 de alto; el interruptor, 52 × 32 en un área de 44, con el círculo de 26 a 3 px y el visto de 16 a 8 px de la pista; la tarjeta mide 96 de alto, y la elegida, lo mismo que la otra, con el relleno de 15 y el título en el mismo sitio. Chromium dibuja el borde de 1,5 como 1 px y el de 2,5 como 2 px (D-BORDERS), así que el borde y el relleno suman 17 px en las dos tarjetas.
+
+  **Lo que encontró la prueba de axe:** al pintar con `border.subtle` el texto de los tres componentes, fallan las 4 historias activas de cada uno en los cuatro temas, 16 de 24, y pasan las 2 inactivas. axe salta el contraste de un control con `aria-disabled` y del texto que lo nombra, porque WCAG exime a los inactivos. G2 no los exime (D-INACTIVE), así que ese texto lo comprueban `tools/check-contrast.mjs` y los estilos calculados. Lo dicen ADR-0009, las reglas de la web y la skill.
+
+  **Rojo y verde:**
+  - El texto del campo: fallan 3 de 22 (las dos protecciones y la lista de `CODES`); luego, 22 de 22.
+  - Contraste: fallan 5 de 27 (`CHOICE_PAIRS` no existía y el total era 160 en lugar de 196); luego, 27 de 27.
+  - `Checkbox`: con el componente vacío, fallan 12 de 12; luego, 12 de 12. El borde inactivo de 1,5: falla 1 de 12 en Testing Library y 4 de 4 en Chromium; luego, todas.
+  - `Switch`: con el componente vacío, fallan 16 de 16; luego, 16 de 16, tras corregir una expectativa a cómo escribe jsdom `inset: 0` (`0px`).
+  - `OnboardingOptions`: con el componente vacío, fallan 19 de 20. La que pasa dice que la opción no tiene aspecto de error, una ausencia: con una regla de `aria-invalid`, falla. Luego, 20 de 20, tras comparar el `calc()` del relleno sin los saltos de línea del formateador.
+  - Chromium: estas pruebas fijan un comportamiento que ya existía o se escribieron justo después de su componente, así que se probaron rompiéndolo. Sin `maxLength` y con el borde de pulsar en el campo inactivo, fallan 6 de 6; sin `readOnly`, 4 de 4. Con una regla rota por prueba, fallan 16 de 16 en la casilla, 28 de 28 en el interruptor y 25 de 25 en la opción, también el teclado sin mover el foco. Los archivos se restauraron.
+
+  **Comprobaciones observadas:**
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck` y `check:no-coverage-ignore` (106 archivos).
+  - `pnpm test`, con 49 archivos y 762 pruebas. `pnpm check:contrast`: 196 de 196.
+  - Con Docker Desktop en marcha, `pnpm test:coverage`, con 53 archivos y 782 pruebas: 99,77 % de sentencias, 97,05 % de ramas, 100 % de funciones y 100 % de líneas; los tres componentes y `TextField`, al 100 %.
+  - `build:storybook`, con el aviso de tamaño de siempre, y `pnpm test:stories`, 288 de 288 en 1,0 min: 45 historias en 4 temas, la prueba de que hay historias y 107 de estilos calculados.
+  - `pnpm test:e2e`, 18 de 18, y después `docker compose down`, sin borrar los volúmenes.
+
+  **Elecciones dentro de las decisiones:**
+  - **Botones con su rol, no campos nativos:** la casilla, el interruptor y cada opción son un `<button>` con el rol de `checkbox`, `switch` o `radio`, como el tablero los nombra con `role`. Reciben el foco y el área táctil sin los estilos del navegador, el inactivo sigue recibiendo el foco sin cambiar, y nada envía un formulario por accidente. La página guarda el estado y lo devuelve; `onChange` solo dice qué pide cada pulsación.
+  - **La opción, con el teclado de un grupo de radio nativo:** el tabulador se para una vez, en la elegida o en la primera, y las flechas pasan a la siguiente o a la anterior, dando la vuelta, y la eligen. Pulsar la elegida no avisa otra vez, como un radio nativo. Inactiva, las flechas mueven el foco para que se lean todas, pero no eligen.
+  - **El nombre de cada opción es su título y su ayuda la describe,** en lugar del nombre con todo su contenido que da el tablero, para que un lector diga primero la opción y después su ayuda.
+  - **La opción elegida conserva su borde de la marca** al pasar el puntero y al pulsar, como el campo con error conserva el suyo. Las demás toman los bordes de control.
+  - **El radio se centra en la primera línea del título,** en lugar del `margin-top: 2px` del tablero, que no es un token.
+  - **El borde interior del interruptor es un borde dibujado por `::before`,** no la sombra interior del tablero. Así el círculo no se mueve con el ancho del borde, el inactivo puede ser discontinuo y Chromium lo dibuja como los demás bordes de control (D-BORDERS).
+  - **El interruptor inactivo y encendido** conserva el círculo al final y el visto, en `text.secondary` sobre `surface.alt`, y su etiqueta pasa a `text.secondary`, como el texto de todo control inactivo.
+  - **El anillo de foco del interruptor** rodea la pista, no el área táctil de 44, para que siga su forma.
+  - **Ningún `onInactiveClick`:** G2 no muestra ningún error al pulsar una casilla, un interruptor o una opción inactivos, así que solo el botón lo tiene.
+
+  **Preguntas para el PO:**
+  - **El visto del interruptor con el texto grande:** la pista está en px y no crece (D-CONTROLSCALE), pero el visto mide `icon.size.xs`, en rem, y sí crece (D-CHECK), como en el tablero, que lo dibuja a `16px*var(--e)` en una pista fija. Con el texto al doble, el visto mediría 32 px en una pista de 32 y llegaría al círculo. ¿Se fija el visto del interruptor en px, o crece el interruptor con el texto? Mientras tanto, el token que decidió D-CHECK.
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - El PR del tramo 8, cuando el #30 se fusione y su base pueda ser `develop`.
+
+  **Tamaño:** unas 2.640 líneas escritas a mano en el código, sin contar la documentación: unas 1.530 de pruebas (de ellas, unas 650 en Chromium), unas 290 de historias, unas 700 de los tres componentes y sus estilos, y el resto de `TextField`, el contraste y el catálogo. Supera la guía de 400 porque son tres componentes con sus pruebas, sus historias y sus estilos calculados en cuatro temas, y tres avisos de la revisión del tramo 7; partirlo dejaría un componente sin su prueba en el navegador o un aviso sin su componente.
+
+- 2026-11-18 · **T6, tramo 8: la respuesta del PO.** Responde la pregunta del visto del interruptor con D-SWITCHCHECK, la opción recomendada, en la tabla de decisiones. Ruta: delegada, con el mismo redactor, en las mismas ramas.
+
+  **En el código:**
+  - **El token** (`c97f798`): `switch.check-size`, 16 px, en `packages/tokens`, solo con su valor y su tipo. El bloque común pasa de 383 a 384 variables, y el README de los tokens lo cuenta.
+  - **El visto del interruptor** (`ed57d58`): toma `switch.check-size` en lugar de `icon.size.xs`, para su tamaño y para su sitio en la pista, donde está el círculo apagado. En Chromium, con la letra de la raíz al doble (32 px), el visto sigue midiendo 16 px, a 8 px de cada borde de la pista, mientras el de la casilla crece a 32 px, porque fuera del interruptor sigue D-CHECK. La prueba duplica el tamaño de la letra de la raíz, porque Playwright no puede cambiar el tamaño del texto del navegador.
+  - **La skill** (`new-component`, 1.3): el paso 6 ya no dice que todas las historias fallen al pintar con `border.subtle`. Fallan las activas; las inactivas pasan, porque axe salta el contraste de un control con `aria-disabled` y del texto que lo nombra, y su contraste lo comprueban `tools/check-contrast.mjs` y los estilos calculados en Chromium.
+  - **ADR-0009:** D-SWITCHCHECK en la tabla de decisiones, el interruptor y los estilos calculados.
+
+  **En la bóveda,** en `main`, sin tocar `.obsidian/`:
+  - `4cda155`, G1 y sus tokens: `switch.check-size` en `tokens/component/product.json`, con su descripción, y la del interruptor. G1 § 5 y el README de los tokens lo cuentan: 497 tokens por tema, 379 variables comunes y 59 por tema.
+  - `2a51d1e`, G2: la fila del interruptor de § 0.2 da al visto `switch.check-size`, y la fila de `switch.*` del anexo A, sus 16 px. La prueba del catálogo sigue con 0 fallos y su salida no cambia.
+
+  **Rojo y verde:**
+  - Tokens: fallan 2 de 22 (383 variables comunes en lugar de 384, y ningún `--cc-switch-check-size`); luego, 33 de 33 en el proyecto de los tokens.
+  - El interruptor: falla 1 de 16 en Testing Library (`var(--cc-icon-size-xs)` en lugar de `var(--cc-switch-check-size)`); luego, 16 de 16.
+  - Chromium: con el CSS anterior, la prueba del texto al doble falla, con un visto de 32 px; luego, 53 de 53 en las historias del interruptor y esa prueba.
+
+  **Comprobaciones observadas:**
+  - `tokens:build`, `lint`, `lint:css`, `typecheck` y `format:check`.
+  - `pnpm test`, con 49 archivos y 762 pruebas. `pnpm check:contrast`: 196 de 196.
+  - `build:storybook` y `pnpm test:stories`, 289 de 289 en 56 s.
+  - `pnpm test:coverage` no se ejecutó: Docker Desktop estaba parado, y el encargo pide no arrancarlo. Desde la medida anterior (99,77 %, 97,05 %, 100 % y 100 %) solo cambian CSS, un JSON de tokens y pruebas, nada del código que mide.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
+
+- 2026-11-18 · **T6, tramo 8: la revisión nativa, en tres partes.**
+  - El tramo entero, unas 2.850 líneas, superó el contexto de la revisión (`lens_context_budget_exceeded`, sin autoridad creada). El PO eligió partirlo en tres tramos de commits, con su consentimiento en cada uno:
+
+    | Parte | Commits | Qué | Revisión | Resultado |
+    | --- | --- | --- | --- | --- |
+    | 1 | `6fa297b` a `e5869d9` | Los avisos del tramo 7, los pares de contraste y `Checkbox` | `review-9cf24f6c72119928` | Aprobada sin correcciones |
+    | 2 | `bbee4d9` | `Switch` | `review-ac594074a8897d8f` | Aprobada sin correcciones |
+    | 3 | `01e9428` a `7a6d924` | `OnboardingOptions`, la casilla inactiva, D-SWITCHCHECK, la skill y la documentación | `review-b41f96094c177eb8` | Aprobada sin correcciones |
+
+  - Todas con riesgo medio y la lente de fiabilidad. Sus avisos, ninguno bloqueante, pasan al tramo 9.
+  - **Con Docker Desktop en marcha, sobre `7a6d924`:** `pnpm test:coverage`, 53 archivos y 782 pruebas, con 99,77 % de sentencias, 97,05 % de ramas, 100 % de funciones y 100 % de líneas; `pnpm test:e2e`, 18 de 18.
+
 ## Siguiente paso
 
-El PR del tramo 7 contra `develop`. Después, el tramo 8: la casilla, el interruptor y la opción de onboarding, con la skill, y los avisos de la revisión del tramo 7. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 8 contra `develop`. Después, el tramo 9 de T6: la hoja o el diálogo, el aviso breve, la etiqueta de alérgeno y la barra de pestañas, con la skill, y los avisos de la revisión del tramo 8. Antes, buscar en G1 y G2 los valores que les faltan y preguntarlos al PO. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

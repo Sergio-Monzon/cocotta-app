@@ -17,7 +17,8 @@
 //   so that a test can feed it pairs and themes that must fail.
 // - Six pairs of M1 follow the 22, in `STATE_PAIRS`: the hover and pressed text of the secondary
 //   button and of links (D-HOVER and D-LINKSTATE). Twelve more, in `CONTROL_PAIRS`, are those of
-//   the form controls (D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR and D-INACTIVE).
+//   the form controls (D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR and D-INACTIVE), and nine, in
+//   `CHOICE_PAIRS`, those of the checkbox, the switch and the onboarding option.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -189,6 +190,45 @@ export const CONTROL_PAIRS = [
 ];
 
 /**
+ * Not the vault's either: what the checkbox, the switch and the onboarding option add (G2 § 0.2,
+ * PR-17 and PR-18, with the PO's decisions of 17/11/2026), all shapes. G1 already measures these
+ * colors for other uses, such as the text of the primary button; here they are measured as these
+ * controls combine them:
+ * - the on switch: its thumb and its check, `brand.on-primary`, against its track, which takes the
+ *   colors of the primary button on hover and when pressed (D-CONTROLSTATES);
+ * - the border of the on switch's track and of the chosen option, `brand.primary-border`, on the
+ *   three surfaces;
+ * - the dot of the chosen option, `brand.primary-text`, on its card, `surface.raised`;
+ * - the border of the checkbox against its own background, and the ring of a radio on the card.
+ */
+export const CHOICE_PAIRS = [
+  ...[
+    ['at rest', 'color.brand.primary'],
+    ['on hover', 'color.brand.primary-hover'],
+    ['when pressed', 'color.brand.primary-pressed'],
+  ].map(([state, track]) => [
+    `switch, on · thumb and check against its track ${state}`,
+    'color.brand.on-primary',
+    track,
+    'ui',
+  ]),
+  ...SURFACES.map(([surface, background]) => [
+    `switch, on, and chosen option · border against ${surface}`,
+    'color.brand.primary-border',
+    background,
+    'ui',
+  ]),
+  [
+    'chosen option · dot against the card',
+    'color.brand.primary-text',
+    'color.surface.raised',
+    'ui',
+  ],
+  ['checkbox · border against its own background', 'checkbox.border', 'checkbox.background', 'ui'],
+  ['radio · ring against the card', 'color.border.strong', 'color.surface.raised', 'ui'],
+];
+
+/**
  * The serious button painted with `color.text.inverse`, the mistake that its own token prevents. It
  * must fail in the dark themes: if it passed, the check could not see that mistake. In the light
  * themes it passes, which is why nobody would notice it there.
@@ -257,7 +297,10 @@ export function readThemes(tokens = TOKENS) {
  */
 export function checkComponentContrast(
   themes,
-  { pairs = [...PAIRS, ...STATE_PAIRS, ...CONTROL_PAIRS], negativeControl = NEGATIVE_CONTROL } = {},
+  {
+    pairs = [...PAIRS, ...STATE_PAIRS, ...CONTROL_PAIRS, ...CHOICE_PAIRS],
+    negativeControl = NEGATIVE_CONTROL,
+  } = {},
 ) {
   const out = [
     '# Component pairs resolved from packages/tokens, in the four themes. Threshold: text 4.5:1, and',
