@@ -105,6 +105,12 @@
         }
       }
     },
+    "velocity": {
+      "dismiss": {
+        "$type": "number",
+        "$value": 0.5
+      }
+    },
     "limit": {
       "loop-max": {
         "$type": "duration",

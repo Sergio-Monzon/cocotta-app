@@ -75,10 +75,11 @@ describe('buildTokens', () => {
   it('emits the number of variables that G1 counted in its own compilation, plus the fluid sizes', () => {
     // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, 369 since the
     // two component tokens of 15/11/2026, 378 since the nine of 17/11/2026, 379 since the check of
-    // the switch of 18/11/2026 and 384 since the overlays, the sheet and the hairline, of the same
-    // day (G1 § 5). M1 adds those 5 fluid sizes. Each theme has G1's 57, the two control borders
-    // of 17/11/2026 and the border of the overlays of 18/11/2026.
-    expect(block(blocks, COMMON).size).toBe(384 + 5);
+    // the switch of 18/11/2026, 384 since the overlays, the sheet and the hairline, of the same day
+    // (G1 § 5), and 385 since the velocity that dismisses a sheet, of 19/11/2026 (G1 § 6). M1 adds
+    // those 5 fluid sizes. Each theme has G1's 57, the two control borders of 17/11/2026 and the
+    // border of the overlays of 18/11/2026.
+    expect(block(blocks, COMMON).size).toBe(385 + 5);
     expect(block(blocks, LIGHT).size).toBe(60);
   });
 
@@ -165,6 +166,13 @@ describe('buildTokens', () => {
       'var(--cc-color-surface-raised)',
       '#A39488',
     ]);
+  });
+
+  // The PO's decision of 19/11/2026 (M1, D-SWIPEVELOCITY): 0.5 px/ms, or 500 px/s, a number with no
+  // unit, like the stroke of the icons. Reduced motion leaves it as it is: a person still flicks.
+  it('emits the velocity of a flick that dismisses a sheet, in px/ms (G1 § 6)', () => {
+    expect(block(blocks, COMMON).get('--cc-motion-velocity-dismiss')).toBe('0.5');
+    expect(block(blocks, REDUCED_MOTION).has('--cc-motion-velocity-dismiss')).toBe(false);
   });
 
   it('emits the fluid web size of the five roles that G1 gives one, as G1 writes it', () => {
