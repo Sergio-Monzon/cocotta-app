@@ -424,6 +424,17 @@ describe('Sheet', () => {
       expect(sheet.dataset.drag).toBe('settling');
     });
 
+    it('does nothing when the browser takes a pointer that drags nothing', () => {
+      renderSheet(reporting());
+      const sheet = sheetElement();
+
+      fireEvent(sheet, pointer('pointercancel', { clientY: 500, time: 100 }));
+      fireEvent(handleOf(sheet), pointer('pointerdown', { clientY: 100, time: 0 }));
+      fireEvent(sheet, pointer('pointercancel', { clientY: 500, time: 100, pointerId: 2 }));
+
+      expect(sheet.dataset.drag).toBe('dragging');
+    });
+
     it('only starts on the handle or the header, never on its body or on its close button', () => {
       const props = reporting();
       renderSheet(props);
