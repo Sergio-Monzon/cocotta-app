@@ -1,12 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 
-import { Switch } from './switch';
+import { Switch, type SwitchProps } from './switch';
 import styles from './switch.stories.module.css';
 
+/** What a story sets: the state that the page starts with, which a press then changes. */
+type PageArgs = Pick<SwitchProps, 'labelId' | 'helpId' | 'inactive'> & { checked?: boolean };
+
 /** As a page holds it: pressing it turns it on, or off. */
-function AsOnAPage(args: ComponentProps<typeof Switch>) {
-  const [checked, setChecked] = useState(args.checked ?? false);
+function AsOnAPage({ checked: initial = false, ...args }: PageArgs) {
+  const [checked, setChecked] = useState(initial);
   return <Switch {...args} checked={checked} onChange={setChecked} />;
 }
 
@@ -14,11 +17,10 @@ function AsOnAPage(args: ComponentProps<typeof Switch>) {
 // label and described by its help text (D-SWITCHNAME).
 const meta = {
   title: 'Molecules/Switch',
-  component: Switch,
+  component: AsOnAPage,
   args: { labelId: 'racha.riesgo.ajuste', helpId: 'racha.riesgo.ajuste.ayuda' },
   argTypes: { labelId: { control: false }, helpId: { control: false } },
-  render: (args) => <AsOnAPage {...args} />,
-} satisfies Meta<typeof Switch>;
+} satisfies Meta<typeof AsOnAPage>;
 
 export default meta;
 

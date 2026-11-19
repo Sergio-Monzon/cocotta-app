@@ -74,11 +74,12 @@ describe('buildTokens', () => {
 
   it('emits the number of variables that G1 counted in its own compilation, plus the fluid sizes', () => {
     // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, 369 since the
-    // two component tokens of 15/11/2026, 378 since the nine of 17/11/2026 and 379 since the check
-    // of the switch of 18/11/2026 (G1 § 5). M1 adds those 5 fluid sizes. Each theme has G1's 57,
-    // and the two control borders of 17/11/2026.
-    expect(block(blocks, COMMON).size).toBe(379 + 5);
-    expect(block(blocks, LIGHT).size).toBe(59);
+    // two component tokens of 15/11/2026, 378 since the nine of 17/11/2026, 379 since the check of
+    // the switch of 18/11/2026 and 384 since the overlays, the sheet and the hairline, of the same
+    // day (G1 § 5). M1 adds those 5 fluid sizes. Each theme has G1's 57, the two control borders
+    // of 17/11/2026 and the border of the overlays of 18/11/2026.
+    expect(block(blocks, COMMON).size).toBe(384 + 5);
+    expect(block(blocks, LIGHT).size).toBe(60);
   });
 
   it('emits the stroke of every icon and the underline offset of links (G1 § 5, M1)', () => {
@@ -134,6 +135,35 @@ describe('buildTokens', () => {
       '#CBBDB1',
       '#1A1310',
       '#F3ECE6',
+    ]);
+  });
+
+  // The PO's decisions of 18/11/2026 (M1): D-OVERLAYBORDER, D-OVERLAYWIDTH and D-SMALLMEASURES.
+  it('emits the measures of the overlays, of the handle of the sheet and of a hairline', () => {
+    const common = block(blocks, COMMON);
+    const names = [
+      '--cc-overlay-border-width',
+      '--cc-overlay-max-width',
+      '--cc-sheet-handle-width',
+      '--cc-sheet-handle-height',
+      '--cc-border-width-hairline',
+    ];
+
+    expect(names.map((name) => common.get(name))).toEqual(['1.5px', '30rem', '40px', '5px', '1px']);
+  });
+
+  it('gives the border of the overlays its color in each theme, out of sight in the light ones', () => {
+    const inEachTheme = THEMES.map((theme) =>
+      block(blocks, theme).get('--cc-color-overlay-border'),
+    );
+
+    // Light and light at 7:1: an alias of `surface.raised`, the surface of the sheet itself, as G2's
+    // board draws it. Dark and dark at 7:1: the neutral primitives 48 and 62.
+    expect(inEachTheme).toEqual([
+      'var(--cc-color-surface-raised)',
+      '#7D6E64',
+      'var(--cc-color-surface-raised)',
+      '#A39488',
     ]);
   });
 

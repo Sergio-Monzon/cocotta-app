@@ -1,23 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 
-import { Checkbox } from './checkbox';
+import { Checkbox, type CheckboxProps } from './checkbox';
 import styles from './checkbox.stories.module.css';
 
+/** What a story sets: the state that the page starts with, which a press then changes. */
+type PageArgs = Pick<CheckboxProps, 'labelId' | 'values' | 'inactive'> & { checked?: boolean };
+
 /** As a page holds it: pressing it checks it, or unchecks it. */
-function AsOnAPage(args: ComponentProps<typeof Checkbox>) {
-  const [checked, setChecked] = useState(args.checked ?? false);
+function AsOnAPage({ checked: initial = false, ...args }: PageArgs) {
+  const [checked, setChecked] = useState(initial);
   return <Checkbox {...args} checked={checked} onChange={setChecked} />;
 }
 
 // «Quiero empezar a usar Premium ya…», right above the button of the order (G2 § 2, 15b).
 const meta = {
   title: 'Atoms/Checkbox',
-  component: Checkbox,
+  component: AsOnAPage,
   args: { labelId: 'pago.pedido.empezar_ya' },
   argTypes: { labelId: { control: false }, values: { control: false } },
-  render: (args) => <AsOnAPage {...args} />,
-} satisfies Meta<typeof Checkbox>;
+} satisfies Meta<typeof AsOnAPage>;
 
 export default meta;
 

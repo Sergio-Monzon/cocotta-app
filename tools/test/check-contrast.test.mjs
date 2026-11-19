@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   checkComponentContrast,
   CHOICE_PAIRS,
+  colorOf,
   CONTROL_PAIRS,
   isHighContrast,
+  over,
+  OVERLAY_PAIRS,
   PAIRS,
   readThemes,
   STATE_PAIRS,
@@ -85,7 +88,9 @@ function lowest(pairs) {
   return Object.fromEntries(
     Object.entries(readThemes()).map(([theme, resolve]) => [
       theme,
-      Math.min(...pairs.map(([, fg, bg]) => ratio(resolve(fg), resolve(bg)))).toFixed(2),
+      Math.min(
+        ...pairs.map(([, fg, bg]) => ratio(colorOf(resolve, fg), colorOf(resolve, bg))),
+      ).toFixed(2),
     ]),
   );
 }
@@ -237,10 +242,106 @@ describe('checkComponentContrast', () => {
     });
   });
 
-  it('checks the four lists unless it is given others, as `pnpm check:contrast` does', () => {
+  // D-OVERLAYBORDER (PO, 18/11/2026): the border of the sheet and the dialog, `color.overlay.border`,
+  // against what lies on each side of it: the scrim laid over the canvas, and the sheet itself. In
+  // the light themes it is `surface.raised`, the sheet, so it is out of sight and not measured.
+  describe('the border of the overlays', () => {
+    const DARK = ['dark', 'darkHighContrast'];
+
+    it('checks it against the scrim over the canvas and against the sheet, in the dark themes', () => {
+      expect(
+        OVERLAY_PAIRS.map(([, foreground, background, kind, { themes }]) => [
+          foreground,
+          background,
+          kind,
+          themes,
+        ]),
+      ).toEqual([
+        ['color.overlay.border', ['color.scrim.modal', 'color.surface.default'], 'ui', DARK],
+        ['color.overlay.border', 'color.surface.raised', 'ui', DARK],
+      ]);
+    });
+
+    it('passes them in the two dark themes, and counts them in no other', () => {
+      const report = checkComponentContrast(readThemes(), { pairs: OVERLAY_PAIRS });
+
+      expect(report).toMatchObject({ passed: 4, total: 4, failures: 0 });
+      expect(report.lines.filter((line) => line.includes('not drawn in'))).toHaveLength(4);
+    });
+
+    it('measures them at the lowest that the PO gives: 3.65 and 3.02 in dark, 6.52 and 5.84 at 7:1', () => {
+      const themes = readThemes();
+      const measured = (theme) =>
+        OVERLAY_PAIRS.map(([, foreground, background]) =>
+          ratio(colorOf(themes[theme], foreground), colorOf(themes[theme], background)).toFixed(2),
+        );
+
+      expect(measured('dark')).toEqual(['3.65', '3.02']);
+      expect(measured('darkHighContrast')).toEqual(['6.52', '5.84']);
+    });
+  });
+
+  describe('a translucent color laid over another', () => {
+    // G1, annex A: the veil of the 7:1 themes over a white photo, the worst case, is #555250.
+    it('composites as the browser does, as G1 measures the veil of the photo', () => {
+      expect(over('#140F0CB8', '#FFFFFF')).toBe('#555250');
+      expect(over('#1C1613A3', '#1C1613')).toBe('#1C1613');
+      expect(over('#B5452A', '#FFFFFF')).toBe('#B5452A');
+    });
+
+    it('resolves the layers of a background from the top down, as the colors of a theme', () => {
+      const resolve = (key) => ({ veil: '#140F0CB8', page: '#FFFFFF' })[key];
+
+      expect(colorOf(resolve, ['veil', 'page'])).toBe('#555250');
+      expect(colorOf(resolve, 'page')).toBe('#FFFFFF');
+      expect(colorOf(resolve, ['veil', 'missing'])).toBeUndefined();
+    });
+
+    it('fails a background whose lowest layer is translucent, because then its color is unknown', () => {
+      const onVeil = [
+        'on the veil',
+        'color.text.primary',
+        ['color.scrim.photo', 'color.scrim.photo'],
+        'text',
+      ];
+
+      const report = checkComponentContrast(readThemes(), { pairs: [onVeil] });
+
+      expect(report).toMatchObject({ passed: 0, total: 4, failures: 4 });
+      expect(
+        report.lines.filter((line) =>
+          /^# on the veil · TRANSLUCENT in .+: color\.scrim\.photo #/.test(line),
+        ),
+      ).toHaveLength(4);
+    });
+  });
+
+  it('counts a pair only in the themes where it is drawn', () => {
+    const darkOnly = [
+      'dark only',
+      'color.text.primary',
+      'color.surface.default',
+      'text',
+      { themes: ['dark'] },
+    ];
+
+    const blackControl = ['control', 'color.surface.default', 'color.surface.default', 'text'];
+
+    const report = checkComponentContrast(SAME_EVERYWHERE, {
+      pairs: [darkOnly],
+      negativeControl: blackControl,
+    });
+
+    expect(report).toMatchObject({ passed: 1, total: 1, failures: 0 });
+    expect(report.lines.filter((line) => line.includes('dark only · not drawn in'))).toHaveLength(
+      3,
+    );
+  });
+
+  it('checks the five lists unless it is given others, as `pnpm check:contrast` does', () => {
     const report = checkComponentContrast(readThemes());
 
-    expect(report).toMatchObject({ passed: 196, total: 196, failures: 0 });
+    expect(report).toMatchObject({ passed: 200, total: 200, failures: 0 });
   });
 
   it('detects the negative control in the two dark themes, with the real tokens', () => {

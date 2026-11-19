@@ -34,6 +34,12 @@
         "$value": "{ref.color.neutral.27}"
       }
     },
+    "overlay": {
+      "border": {
+        "$type": "color",
+        "$value": "{color.surface.raised}"
+      }
+    },
     "text": {
       "primary": {
         "$type": "color",

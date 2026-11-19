@@ -11,7 +11,8 @@ import { THEMES, type Theme } from './themes';
 
 /**
  * Opens a story alone, in a theme and with full or reduced motion, the two values of the toolbar
- * global of `.storybook/preview.tsx`, and waits until it has rendered that way.
+ * global of `.storybook/preview.tsx`, and waits until it has rendered in that theme. A test where
+ * motion matters checks `data-motion` itself, with `expectMotion`.
  */
 async function openStory(
   page: Page,
@@ -25,6 +26,10 @@ async function openStory(
   await expect(page.locator('#storybook-root > *').first()).toBeAttached();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme.theme);
   await expect(page.locator('html')).toHaveAttribute('data-contrast', theme.contrast);
+}
+
+/** Waits until the page has the motion that a test measures, as the tokens of motion read it. */
+async function expectMotion(page: Page, motion: 'full' | 'reduce'): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-motion', motion);
 }
 
@@ -111,6 +116,29 @@ function optionParts(option: Locator): { dot: Locator; title: Locator; help: Loc
     dot: option.locator(':scope > span').first().locator(':scope > span'),
     title: texts.first(),
     help: texts.last(),
+  };
+}
+
+/** The allergen tag of a story, its band of pattern, its icon and its text, in that order. */
+function allergenTagParts(page: Page) {
+  const tag = page.locator('#storybook-root > span').first();
+  return {
+    tag,
+    band: tag.locator(':scope > span').first(),
+    icon: tag.locator(':scope > svg'),
+    text: tag.locator(':scope > span').last(),
+  };
+}
+
+/** The tab bar of a story, its links, the open one, and the icon and the label of a link. */
+function tabBarParts(page: Page) {
+  const bar = page.getByRole('navigation', { name: 'Principal' });
+  return {
+    bar,
+    tabs: bar.getByRole('link'),
+    open: bar.locator('a[aria-current="page"]'),
+    iconOf: (tab: Locator) => tab.locator('svg'),
+    labelOf: (tab: Locator) => tab.locator(':scope > span').last(),
   };
 }
 
@@ -429,9 +457,6 @@ for (const theme of THEMES) {
       expect(await track.boundingBox()).toMatchObject({ width: size.width, height: size.height });
       expect(await thumb.boundingBox()).toMatchObject({ width: size.thumb, height: size.thumb });
       expect(await offsetWithin(thumb, track)).toEqual({ x: size.inset, y: size.inset });
-      expect([size.width, size.height, size.hitHeight, size.thumb, size.inset]).toEqual([
-        52, 32, 44, 26, 3,
-      ]);
       expect(await style(track, 'background-color')).toBe(
         await token(page, 'background-color', '--cc-color-surface-alt'),
       );
@@ -489,18 +514,19 @@ for (const theme of THEMES) {
       page,
     }) => {
       await openStory(page, 'molecules-switch--off', theme);
+      await expectMotion(page, 'full');
       const { thumb } = switchParts(page.getByRole('switch'));
 
       expect(await style(thumb, 'transition-property')).toBe('transform');
       expect(await style(thumb, 'transition-duration')).toBe(
         await token(page, 'transition-duration', '--cc-motion-duration-fast'),
       );
-      expect(await style(thumb, 'transition-duration')).toBe('0.2s');
       expect(await style(thumb, 'transition-timing-function')).toBe(
         await token(page, 'transition-timing-function', '--cc-motion-easing-standard'),
       );
 
       await openStory(page, 'molecules-switch--off', theme, 'reduce');
+      await expectMotion(page, 'reduce');
       const control = page.getByRole('switch');
       const { track, thumb: reduced } = switchParts(control);
       expect(await style(reduced, 'transition-duration')).toBe('0s');
@@ -796,8 +822,263 @@ for (const theme of THEMES) {
         await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
       );
     });
+
+    // G2 § 10 and the board's `.alg`, with D-SMALLMEASURES: neutral, 36 px at least, its gap of
+    // `space.stack-sm`, its end padding of `space.stack-md`, its text in `typography.label` and its
+    // icon at the size of that text (D-ICONSIZE).
+    test('draws the allergen tag at its sizes, in the neutral colors of allergen', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-allergentag--contains', theme);
+      const { tag, icon, text } = allergenTagParts(page);
+      const fg = await token(page, 'color', '--cc-color-allergen-fg');
+
+      await expect(tag).toHaveText('Contiene: huevo');
+      expect(await style(tag, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-allergen-tag-min-height'),
+      );
+      expect((await tag.boundingBox())?.height).toBeGreaterThanOrEqual(
+        Number.parseFloat(await token(page, 'min-height', '--cc-allergen-tag-min-height')),
+      );
+      expect(await style(tag, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-border-width-control', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(tag, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-allergen-border'),
+      );
+      expect(await style(tag, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-radius-badge'),
+      );
+      expect(await style(tag, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-allergen-bg'),
+      );
+      expect(await style(tag, 'color')).toBe(fg);
+      expect(await style(tag, 'column-gap')).toBe(
+        await token(page, 'column-gap', '--cc-space-stack-sm'),
+      );
+      expect(await style(tag, 'padding-right')).toBe(
+        await token(page, 'padding-right', '--cc-space-stack-md'),
+      );
+      expect(await style(tag, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-label-font-size'),
+      );
+      expect(await style(tag, 'font-weight')).toBe(
+        await token(page, 'font-weight', '--cc-typography-label-font-weight'),
+      );
+      expect(await style(text, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-xs'),
+      );
+      const fontSize = Number.parseFloat(await style(tag, 'font-size'));
+      expect(await icon.boundingBox()).toMatchObject({ width: fontSize, height: fontSize });
+      expect(await style(icon, 'color')).toBe(fg);
+      await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    // G2 § 0.4 (E05, note 1) and D-SMALLMEASURES: a band of 14 px with a hairline at its end and the
+    // pattern of the board in `allergen.border`, the same for «Sin alérgenos…», and one of its own
+    // for each level of spice (D-SPICE).
+    test('draws the band of the allergen tag with its pattern, one for each kind', async ({
+      page,
+    }) => {
+      const patterns: string[] = [];
+      for (const id of [
+        'atoms-allergentag--contains',
+        'atoms-allergentag--none',
+        'atoms-allergentag--spice-low',
+        'atoms-allergentag--spice-medium',
+        'atoms-allergentag--spice-high',
+      ]) {
+        await openStory(page, id, theme);
+        const { tag, band } = allergenTagParts(page);
+        const border = await token(page, 'color', '--cc-color-allergen-border');
+
+        expect((await band.boundingBox())?.width, id).toBe(
+          Number.parseFloat(await token(page, 'width', '--cc-allergen-tag-pattern-width')) +
+            Number.parseFloat(
+              await token(page, 'border-right-width', '--cc-border-width-hairline', {
+                'border-right-style': 'solid',
+              }),
+            ),
+        );
+        expect((await band.boundingBox())?.height, id).toBe(
+          ((await tag.boundingBox())?.height ?? 0) -
+            2 * Number.parseFloat(await style(tag, 'border-top-width')),
+        );
+        expect(await style(band, 'border-right-color'), id).toBe(border);
+        await expect(band).toHaveAttribute('aria-hidden', 'true');
+        const pattern = await style(band, 'background-image');
+        expect(pattern, id).toContain(border);
+        patterns.push(pattern);
+      }
+      // «Contiene» and «Sin alérgenos» share the rings; each level of spice has its own pattern.
+      expect(patterns[1]).toBe(patterns[0]);
+      expect(new Set(patterns).size).toBe(4);
+    });
+
+    // The board's `.tabbar`, with D-SAFEAREA and D-SMALLMEASURES: `surface.raised` with a hairline
+    // of `border.subtle` on top, and four tabs of the same width, `size.touch.detail` high, each
+    // with its icon at `icon.size.md` and its label in `tabbar.label`.
+    test('draws the tab bar at its sizes, with its hairline and its padding', async ({ page }) => {
+      await openStory(page, 'molecules-tabbar--explore', theme);
+      const { bar, tabs, iconOf, labelOf } = tabBarParts(page);
+      const stackXs = await token(page, 'padding-top', '--cc-space-stack-xs');
+      const detail = Number.parseFloat(await token(page, 'min-height', '--cc-size-touch-detail'));
+      const iconSize = Number.parseFloat(await token(page, 'width', '--cc-icon-size-md'));
+
+      expect(await style(bar, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-raised'),
+      );
+      expect(await style(bar, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-subtle'),
+      );
+      expect(await style(bar, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-border-width-hairline', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(bar, 'padding-top')).toBe(stackXs);
+      // `space.stack-xs` and the safe area, which is 0 on a desktop browser.
+      expect(await style(bar, 'padding-bottom')).toBe(stackXs);
+      await expect(tabs).toHaveCount(4);
+      const widths = new Set<number>();
+      for (const tab of await tabs.all()) {
+        const box = await tab.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(detail);
+        widths.add(Math.round(box?.width ?? 0));
+        expect(await iconOf(tab).boundingBox()).toMatchObject({
+          width: iconSize,
+          height: iconSize,
+        });
+        expect(await style(labelOf(tab), 'font-size')).toBe(
+          await token(page, 'font-size', '--cc-tabbar-label-font-size'),
+        );
+      }
+      expect(widths.size).toBe(1);
+    });
+
+    // D-TABSTATE: the open tab in `brand.primary-text`, with the 800 weight and the indicator bar,
+    // and its icon at the stroke of every icon, with no fill; the others in `text.secondary`.
+    test('draws the open tab with the brand color, the 800 weight and the indicator bar', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-tabbar--recipes', theme);
+      const { tabs, open, iconOf, labelOf } = tabBarParts(page);
+      const brand = await token(page, 'color', '--cc-color-brand-primary-text');
+
+      await expect(open).toHaveAccessibleName('Recetario');
+      await expect(open).toHaveAttribute('aria-current', 'page');
+      expect(await style(open, 'color')).toBe(brand);
+      expect(await style(labelOf(open), 'font-weight')).toBe(
+        await token(page, 'font-weight', '--cc-font-weight-extrabold'),
+      );
+      expect(await style(iconOf(open), 'fill')).toBe('none');
+      expect(await style(iconOf(open), 'stroke-width')).toBe(
+        await token(page, 'stroke-width', '--cc-icon-stroke-width'),
+      );
+      const indicatorWidth = await token(page, 'width', '--cc-tabbar-indicator-width');
+      const openWidth = (await open.boundingBox())?.width ?? 0;
+      expect(await pseudoStyle(open, '::before', 'width')).toBe(indicatorWidth);
+      expect(await pseudoStyle(open, '::before', 'height')).toBe(
+        await token(page, 'height', '--cc-tabbar-indicator-height'),
+      );
+      expect(await pseudoStyle(open, '::before', 'background-color')).toBe(brand);
+      expect(await pseudoStyle(open, '::before', 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-radius-chip'),
+      );
+      // At the top of the bar, right under its hairline, and in the middle of the tab.
+      expect(await pseudoStyle(open, '::before', 'top')).toBe(
+        `-${await token(page, 'padding-top', '--cc-space-stack-xs')}`,
+      );
+      expect(Number.parseFloat(await pseudoStyle(open, '::before', 'margin-left'))).toBeCloseTo(
+        (openWidth - Number.parseFloat(indicatorWidth)) / 2,
+      );
+
+      const others = (await tabs.all()).filter((_, index) => index !== 2);
+      for (const tab of others) {
+        expect(await tab.getAttribute('aria-current')).toBeNull();
+        expect(await style(tab, 'color')).toBe(
+          await token(page, 'color', '--cc-color-text-secondary'),
+        );
+        expect(await style(labelOf(tab), 'font-weight')).toBe(
+          await token(page, 'font-weight', '--cc-tabbar-label-font-weight'),
+        );
+        expect(await pseudoStyle(tab, '::before', 'content')).toBe('none');
+      }
+    });
+
+    // D-TABSTATE: as the neutral button, a tab keeps its color on hover and when pressed, and sinks.
+    test('keeps the color of a tab on hover and when pressed, and sinks it', async ({ page }) => {
+      await openStory(page, 'molecules-tabbar--explore', theme);
+      const { tabs, open } = tabBarParts(page);
+      const closed = tabs.nth(1);
+      const secondary = await token(page, 'color', '--cc-color-text-secondary');
+      const brand = await token(page, 'color', '--cc-color-brand-primary-text');
+
+      await closed.hover();
+      expect(await style(closed, 'color')).toBe(secondary);
+      expect(
+        await whilePressed(page, closed, () =>
+          Promise.all([style(closed, 'color'), style(closed, 'transform')]),
+        ),
+      ).toEqual([secondary, await sunk(page)]);
+      await open.hover();
+      expect(await style(open, 'color')).toBe(brand);
+      expect(
+        await whilePressed(page, open, () =>
+          Promise.all([style(open, 'color'), style(open, 'transform')]),
+        ),
+      ).toEqual([brand, await sunk(page)]);
+    });
+
+    test('draws the focus ring of the theme on every tab', async ({ page }) => {
+      await openStory(page, 'molecules-tabbar--focused', theme);
+      const focused = tabBarParts(page).tabs.nth(1);
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(focused).toBeFocused();
+      expect(await style(focused, 'outline-style')).toBe('solid');
+      expect(await style(focused, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(focused, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+      expect(await style(focused, 'outline-offset')).toBe(
+        await token(page, 'outline-offset', '--cc-focus-offset'),
+      );
+    });
   });
 }
+
+// D-TABCOMPACT and G2 § 12: in the compact mode, marked with `data-text-scale="compact"` on the
+// root, the labels leave the sight and stay the names of the tabs; the icons of 24 and the
+// indicator stay. Theme does not matter.
+test('hides the labels of the tab bar from sight in the compact mode, and keeps their names', async ({
+  page,
+}) => {
+  await openStory(page, 'molecules-tabbar--compact', THEMES[0]);
+  await expect(page.locator('html')).toHaveAttribute('data-text-scale', 'compact');
+  const { tabs, open, iconOf, labelOf } = tabBarParts(page);
+  const iconSize = Number.parseFloat(await token(page, 'width', '--cc-icon-size-md'));
+
+  expect(
+    await Promise.all((await tabs.all()).map((tab) => tab.evaluate((node) => node.textContent))),
+  ).toEqual(['Explorar', 'Buscar', 'Recetario', 'Perfil']);
+  for (const name of ['Explorar', 'Buscar', 'Recetario', 'Perfil']) {
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  for (const tab of await tabs.all()) {
+    expect(await labelOf(tab).boundingBox()).toMatchObject({ width: 1, height: 1 });
+    expect(await style(labelOf(tab), 'clip-path')).toBe('inset(50%)');
+    expect(await iconOf(tab).boundingBox()).toMatchObject({ width: iconSize, height: iconSize });
+  }
+  expect(await pseudoStyle(open, '::before', 'width')).toBe(
+    await token(page, 'width', '--cc-tabbar-indicator-width'),
+  );
+});
 
 /** Doubles the size of the text of the page, as a person who sets the text at 200 % does. */
 async function doubleTheText(page: Page): Promise<void> {

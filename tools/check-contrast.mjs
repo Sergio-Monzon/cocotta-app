@@ -18,11 +18,14 @@
 // - Six pairs of M1 follow the 22, in `STATE_PAIRS`: the hover and pressed text of the secondary
 //   button and of links (D-HOVER and D-LINKSTATE). Twelve more, in `CONTROL_PAIRS`, are those of
 //   the form controls (D-SWITCHOFF, D-STATETOKENS, D-FIELDERROR and D-INACTIVE), and nine, in
-//   `CHOICE_PAIRS`, those of the checkbox, the switch and the onboarding option.
+//   `CHOICE_PAIRS`, those of the checkbox, the switch and the onboarding option. Two more, in
+//   `OVERLAY_PAIRS`, are the border of the sheet and the dialog (D-OVERLAYBORDER), only in the dark
+//   themes, one of them against the scrim laid over the canvas: a background can be a translucent
+//   token over an opaque one, composited as the browser does and as G1 measures the photo veil.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { contrastLine, ratio } from './contrast/contrast.mjs';
+import { contrastLine, parseHex, ratio, toHex } from './contrast/contrast.mjs';
 
 const TOKENS = join(import.meta.dirname, '../packages/tokens/tokens');
 
@@ -45,6 +48,33 @@ const DARK_THEMES = new Set(['dark', 'darkHighContrast']);
 
 const HEX = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
 const HEX_WITH_ALPHA = /^#[0-9A-Fa-f]{8}$/;
+
+/**
+ * A color of eight hexadecimal digits laid over an opaque one, as the browser composites it, in
+ * sRGB and rounded to whole channels. G1, annex A, gives the veil of the 7:1 themes over a white
+ * photo, `#140F0CB8` over `#FFFFFF`, as `#555250`. A color of six digits covers what is under it.
+ */
+export function over(top, under) {
+  const alpha = HEX_WITH_ALPHA.test(top) ? Number.parseInt(top.slice(7, 9), 16) / 255 : 1;
+  const [above, below] = [parseHex(top.slice(0, 7)), parseHex(under)];
+  return toHex(above.map((channel, i) => Math.round(channel * alpha + below[i] * (1 - alpha))));
+}
+
+/** The layers of one side of a pair: one token, or several from the top down. */
+const layersOf = (side) => (Array.isArray(side) ? side : [side]);
+
+/** How the report names one side of a pair, such as `color.scrim.modal over color.surface.default`. */
+const nameOf = (side) => layersOf(side).join(' over ');
+
+/**
+ * The color of one side of a pair in a theme: the token that it names, or its layers composited
+ * from the bottom up. `undefined` if a layer does not resolve to a color.
+ */
+export function colorOf(resolve, side) {
+  const colors = layersOf(side).map((key) => resolve(key));
+  if (colors.some((color) => !HEX.test(String(color)))) return undefined;
+  return colors.reduceRight((under, top) => over(top, under));
+}
 
 /** G2's component pairs: [label, foreground token, background token, kind], kind `text` or `ui`. */
 export const PAIRS = [
@@ -229,6 +259,28 @@ export const CHOICE_PAIRS = [
 ];
 
 /**
+ * Not the vault's either: the PO's decision D-OVERLAYBORDER (M1, 18/11/2026). The border of the sheet
+ * and the dialog, `color.overlay.border`, a shape, against what lies on each side of it: outside,
+ * the scrim laid over the canvas; inside, the sheet, `surface.raised`. In the light themes the
+ * border is `surface.raised` itself, out of sight as on G2's board, so these pairs are drawn only in
+ * the dark themes. Their lowest are 3.65:1 and 3.02:1 in dark, and 6.52:1 and 5.84:1 at 7:1.
+ */
+export const OVERLAY_PAIRS = [
+  [
+    'sheet and dialog · border against the scrim over the canvas',
+    'color.overlay.border',
+    ['color.scrim.modal', 'color.surface.default'],
+    'ui',
+  ],
+  [
+    'sheet and dialog · border against the sheet',
+    'color.overlay.border',
+    'color.surface.raised',
+    'ui',
+  ],
+].map((pair) => [...pair, { themes: ['dark', 'darkHighContrast'] }]);
+
+/**
  * The serious button painted with `color.text.inverse`, the mistake that its own token prevents. It
  * must fail in the dark themes: if it passed, the check could not see that mistake. In the light
  * themes it passes, which is why nobody would notice it there.
@@ -290,15 +342,17 @@ export function readThemes(tokens = TOKENS) {
 }
 
 /**
- * Checks each pair, and the negative control, in each theme of `themes`. Returns the lines of the
- * report, the pairs that passed out of the total, and the failures: pairs below their threshold,
- * tokens that do not resolve to a color or resolve to a translucent one, and a negative control that
- * a dark theme did not detect.
+ * Checks each pair, and the negative control, in each theme of `themes` where the pair is drawn. A
+ * pair is `[label, foreground, background, kind]`, and a fifth element, `{ themes }`, limits it to
+ * those themes. Its background may be several tokens from the top down, which are composited.
+ * Returns the lines of the report, the pairs that passed out of the total, and the failures: pairs
+ * below their threshold, tokens that do not resolve to a color, a foreground or a lowest layer that
+ * is translucent, and a negative control that a dark theme did not detect.
  */
 export function checkComponentContrast(
   themes,
   {
-    pairs = [...PAIRS, ...STATE_PAIRS, ...CONTROL_PAIRS, ...CHOICE_PAIRS],
+    pairs = [...PAIRS, ...STATE_PAIRS, ...CONTROL_PAIRS, ...CHOICE_PAIRS, ...OVERLAY_PAIRS],
     negativeControl = NEGATIVE_CONTROL,
   } = {},
 ) {
@@ -310,6 +364,7 @@ export function checkComponentContrast(
   ];
   let fails = 0;
   let passed = 0;
+  let total = 0;
 
   for (const t of Object.keys(THEMES)) {
     const v = themes[t],
@@ -320,17 +375,23 @@ export function checkComponentContrast(
     );
     const list = [...pairs, negativeControl];
     for (const p of list) {
+      if (p[4]?.themes !== undefined && !p[4].themes.includes(t)) {
+        out.push(`# ${p[0]} · not drawn in ${THEMES[t][1]}`);
+        continue;
+      }
+      if (p !== negativeControl) total++;
       // A pair that does not resolve fails on its own, and the rest of the theme is still checked,
       // so one broken token cannot hide another regression.
-      const unresolved = [p[1], p[2]].filter((k) => !HEX.test(String(v(k))));
+      const unresolved = [p[1], ...layersOf(p[2])].filter((k) => !HEX.test(String(v(k))));
       if (unresolved.length) {
         fails++;
         out.push(`# ${p[0]} · UNRESOLVED in ${THEMES[t][1]}: ${unresolved.join(', ')}`);
         continue;
       }
       // A color with transparency has no ratio of its own: its contrast depends on what lies under
-      // it. It fails the same way, instead of letting `parseHex` stop the whole check.
-      const translucent = [p[1], p[2]].filter((k) => HEX_WITH_ALPHA.test(v(k)));
+      // it. It fails the same way, instead of letting `parseHex` stop the whole check. Only a layer
+      // laid over another one, in a background, may be translucent.
+      const translucent = [p[1], layersOf(p[2]).at(-1)].filter((k) => HEX_WITH_ALPHA.test(v(k)));
       if (translucent.length) {
         fails++;
         out.push(
@@ -338,7 +399,7 @@ export function checkComponentContrast(
         );
         continue;
       }
-      const [fg, bg] = [v(p[1]), v(p[2])];
+      const [fg, bg] = [v(p[1]), colorOf(v, p[2])];
       const r = ratio(fg, bg);
       const th = p[3] === 'text' ? (hc ? 7 : 4.5) : hc ? 4.5 : 3;
       const pass = r >= th;
@@ -354,13 +415,12 @@ export function checkComponentContrast(
         else fails++;
       }
       out.push(
-        `# ${p[0]} · ${p[1]} / ${p[2]} [${p[3]}, ${th}:1] → ${verdict}`,
+        `# ${p[0]} · ${p[1]} / ${nameOf(p[2])} [${p[3]}, ${th}:1] → ${verdict}`,
         contrastLine(fg, bg),
       );
     }
   }
 
-  const total = pairs.length * Object.keys(THEMES).length;
   out.push('', `# ${passed} of ${total} pairs pass · ${fails} failures`);
   return { lines: out, passed, total, failures: fails };
 }

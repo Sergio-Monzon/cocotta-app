@@ -34,6 +34,12 @@
         "$value": "{ref.color.neutral.77}"
       }
     },
+    "overlay": {
+      "border": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.48}"
+      }
+    },
     "text": {
       "primary": {
         "$type": "color",

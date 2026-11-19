@@ -1,0 +1,113 @@
+/*
+ * The tab bar of G2 (its board's `.tabbar` and `.tab`, and the `tab` role of G1 § 4), with the PO's
+ * decisions of 18/11/2026 (D-TABSTATE, D-TABCOMPACT, D-SAFEAREA and D-SMALLMEASURES). All of its
+ * values are G1 tokens. It stays as wide as the page (D-OVERLAYWIDTH), and the page places it.
+ */
+
+/*
+ * `surface.raised` with a hairline of `border.subtle` on top. Above, the board's 6 px, which is
+ * `space.stack-xs`, and on the sides its 4 px, `space.stack-2xs`. Below, `space.stack-xs` and the
+ * safe area of the device (D-SAFEAREA).
+ */
+.bar {
+  box-sizing: border-box;
+  width: 100%;
+  padding-top: var(--cc-space-stack-xs);
+  padding-inline: var(--cc-space-stack-2xs);
+  padding-bottom: calc(var(--cc-space-stack-xs) + env(safe-area-inset-bottom));
+  border-top: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+  background: var(--cc-color-surface-raised);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Each tab, `size.touch.detail` (52 px) high, in `text.secondary`, with its icon above its label and
+ * the board's gap of 3, which is `space.stack-2xs` (D-SMALLMEASURES).
+ */
+.tab {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-stack-2xs);
+  min-height: var(--cc-size-touch-detail);
+  color: var(--cc-color-text-secondary);
+  text-decoration-line: none;
+}
+
+/* The icon of 24 px, `icon.size.md`, as `Icon` measures 1 em (D-TABCOMPACT). */
+.icon {
+  display: flex;
+  font-size: var(--cc-icon-size-md);
+}
+
+.label {
+  font-family: var(--cc-tabbar-label-font-family);
+  font-size: var(--cc-tabbar-label-font-size);
+  font-weight: var(--cc-tabbar-label-font-weight);
+  line-height: var(--cc-tabbar-label-line-height);
+  letter-spacing: var(--cc-tabbar-label-letter-spacing);
+}
+
+/*
+ * D-TABSTATE: the open tab, in `brand.primary-text`, with the 800 weight and the indicator bar at
+ * the top of the bar, `tabbar.indicator-*` with the radius of a chip. Its icon keeps the stroke of
+ * every icon, with no fill.
+ */
+.tab[aria-current='page'] {
+  color: var(--cc-color-brand-primary-text);
+}
+
+.tab[aria-current='page'] .label {
+  font-weight: var(--cc-font-weight-extrabold);
+}
+
+.tab[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--cc-space-stack-xs));
+  inset-inline: 0;
+  width: var(--cc-tabbar-indicator-width);
+  height: var(--cc-tabbar-indicator-height);
+  margin-inline: auto;
+  border-radius: var(--cc-radius-chip);
+  background: var(--cc-color-brand-primary-text);
+}
+
+/* D-TABSTATE: as the neutral button, no color on hover or when pressed; pressed, it sinks 1 px. */
+.tab:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.tab:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .tab:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * D-TABCOMPACT: in the compact mode of G2 § 12 (`e` ≥ 1.5), which the script before the first paint
+ * marks with `data-text-scale="compact"` on the root, the labels leave the sight and stay the names
+ * of the tabs. The icons and the indicator stay.
+ */
+[data-text-scale='compact'] .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
