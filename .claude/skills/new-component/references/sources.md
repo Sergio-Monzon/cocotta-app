@@ -64,7 +64,7 @@ Each one has its tests in `apps/web/test/shared/ui/` at the same path.
 | `shared/ui/atoms/allergen-tag/` | Kinds with their own props, each one read loosely to throw its code; a decorative pattern as an asset; a list of catalog names joined by `intl.formatList` |
 | `shared/ui/molecules/tab-bar/` | A `<nav>` of links with `aria-current="page"`, the state drawn from that attribute, and labels hidden from sight in the compact mode, never from assistive technology |
 | `shared/ui/molecules/dialog/` | A native modal `<dialog>`: the page owns `open`, Escape only asks; the focus on the option that changes nothing, or on the title when it scrolls; a jsdom stand-in for `showModal()` in `test/setup.ts` |
-| `shared/ui/molecules/sheet/` | A pointer gesture: where it may start, its speed from a token, and its test in Chromium with the times written in the events |
+| `shared/ui/molecules/sheet/` | A pointer gesture: where it may start, its speed from a token, and its test in Chromium with the times written in the events; a modal whose focus starts on its title, unlike the dialog's |
 | `shared/ui/molecules/toast/` | A live region mounted before its first text, a timer from a token, and Playwright's clock to test it |
 
 ## In a browser
