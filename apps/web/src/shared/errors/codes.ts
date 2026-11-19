@@ -43,6 +43,8 @@ const codes = {
   TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
   /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */
   TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE: 'TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE',
+  /** A G1 token that a component reads in its script, such as a duration, is missing or malformed. */
+  TOKEN_UNREADABLE: 'TOKEN_UNREADABLE',
 } as const;
 
 export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);

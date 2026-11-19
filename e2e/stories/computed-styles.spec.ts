@@ -168,6 +168,16 @@ async function msOf(page: Page, name: string): Promise<number> {
   return Number.parseFloat(await token(page, 'transition-duration', name)) * 1000;
 }
 
+/** A token that is a number with no unit, as the page has it, such as `motion.velocity.dismiss`. */
+async function numberOf(page: Page, name: string): Promise<number> {
+  return Number(
+    await page.evaluate(
+      (variable) => getComputedStyle(document.documentElement).getPropertyValue(variable),
+      name,
+    ),
+  );
+}
+
 /** A transition that runs: its property, how long it lasts, its curve, and where it goes from and to. */
 interface Running {
   property: string;
@@ -215,6 +225,17 @@ function transitionsAfterClick(
     },
     [click, target, pseudo] as const,
   );
+}
+
+/** The panel of a sheet, its handle, its header and its close button. */
+function sheetParts(sheet: Locator) {
+  const panel = sheet.locator(':scope > div');
+  return {
+    panel,
+    handle: panel.locator(':scope > div').first(),
+    header: panel.locator(':scope > div').nth(1),
+    close: sheet.getByRole('button', { name: 'Cerrar' }),
+  };
 }
 
 /** Waits until nothing moves on the page any more, such as an overlay that has just closed. */
@@ -1198,6 +1219,105 @@ for (const theme of THEMES) {
         await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
       );
     });
+
+    // G2 § 0.2 and the board's `.sheetp` and `.handle`, with D-OVERLAYBORDER, D-SMALLMEASURES,
+    // D-SAFEAREA, D-OVERLAYWIDTH, D-HEADERICON and D-OVERLAYMEASURES.
+    test('draws the sheet at its sizes, at the bottom, with its handle and its close button', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-sheet--default', theme);
+      const sheet = page.getByRole('dialog', { name: 'Reportar receta' });
+      const { panel, handle, header, close } = sheetParts(sheet);
+      const viewport = page.viewportSize();
+      const width = Math.min(viewport?.width ?? 0, await pxOf(page, '--cc-overlay-max-width'));
+      const box = await boxOf(panel);
+
+      expect(await sheet.evaluate((node) => node.matches(':modal'))).toBe(true);
+      // At the bottom of the page, as wide as the page up to `overlay.max-width`, in the middle.
+      expect(box.y + box.height).toBeCloseTo(viewport?.height ?? 0);
+      expect(box.width).toBeCloseTo(width);
+      expect(box.x).toBeCloseTo(((viewport?.width ?? 0) - width) / 2);
+      expect(await style(panel, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-surface-raised'),
+      );
+      expect(await style(panel, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-overlay-border'),
+      );
+      expect(await style(panel, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-overlay-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      const card = await token(page, 'border-top-left-radius', '--cc-radius-card');
+      expect(await style(panel, 'border-top-left-radius')).toBe(card);
+      expect(await style(panel, 'border-top-right-radius')).toBe(card);
+      expect(await style(panel, 'border-bottom-left-radius')).toBe('0px');
+      expect(await style(panel, 'padding-top')).toBe(
+        await token(page, 'padding-top', '--cc-space-stack-sm'),
+      );
+      expect(await style(panel, 'padding-left')).toBe(
+        await token(page, 'padding-left', '--cc-space-gutter'),
+      );
+      // `space.stack-lg` and the safe area, which is 0 on a desktop browser.
+      expect(await style(panel, 'padding-bottom')).toBe(
+        await token(page, 'padding-bottom', '--cc-space-stack-lg'),
+      );
+      expect(await style(panel, 'row-gap')).toBe(
+        await token(page, 'row-gap', '--cc-space-stack-md'),
+      );
+      expect(await pseudoStyle(sheet, '::backdrop', 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-scrim-modal'),
+      );
+      // The handle, 40 × 5 in `border.strong`, round, with `space.stack-2xs` under it.
+      expect(await boxOf(handle)).toMatchObject({
+        width: await pxOf(page, '--cc-sheet-handle-width'),
+        height: await pxOf(page, '--cc-sheet-handle-height'),
+      });
+      expect(await style(handle, 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-border-strong'),
+      );
+      expect(await style(handle, 'border-top-left-radius')).toBe(
+        await token(page, 'border-top-left-radius', '--cc-radius-chip'),
+      );
+      const [handleBox, headerBox] = [await boxOf(handle), await boxOf(header)];
+      expect(headerBox.y - handleBox.y - handleBox.height).toBeCloseTo(
+        (await pxOf(page, '--cc-space-stack-2xs')) + (await pxOf(page, '--cc-space-stack-md')),
+      );
+      // The close button, 44 × 44 at least, in `text.primary`, with its icon at `icon.size.md`.
+      const closeBox = await boxOf(close);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+      expect(closeBox.width).toBeGreaterThanOrEqual(touch);
+      expect(closeBox.height).toBeGreaterThanOrEqual(touch);
+      expect(await style(close, 'color')).toBe(
+        await token(page, 'color', '--cc-color-text-primary'),
+      );
+      const icon = await pxOf(page, '--cc-icon-size-md');
+      expect(await boxOf(close.locator('svg'))).toMatchObject({ width: icon, height: icon });
+      // «Enviar reporte», as wide as the content of the sheet: the panel less its padding and its
+      // border, which Chromium draws at 1 px (D-BORDERS).
+      const border = Number.parseFloat(await style(panel, 'border-left-width'));
+      const send = await boxOf(sheet.getByRole('button', { name: 'Enviar reporte' }));
+      expect(send.width).toBeCloseTo(
+        width - 2 * (await pxOf(page, '--cc-space-gutter')) - 2 * border,
+      );
+    });
+
+    // G1 § 3.5 on «Cerrar», which takes the focus when the sheet opens (G2 § 0.5).
+    test('draws the focus ring of the theme on the close button of the sheet', async ({ page }) => {
+      await openStory(page, 'molecules-sheet--default', theme);
+      const { close } = sheetParts(page.getByRole('dialog'));
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(close).toBeFocused();
+      expect(await style(close, 'outline-style')).toBe('solid');
+      expect(await style(close, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(close, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
   });
 }
 
@@ -1495,5 +1615,287 @@ test.describe('the dialog', () => {
     await expectStill(page);
     expect(await transitionsAfterClick(page, 'dialog button', 'dialog')).toEqual([]);
     await expect(page.getByRole('alertdialog')).toBeHidden();
+  });
+});
+
+// G2 § 0.2 and § 0.5, with D-OVERLAYCLOSE, D-SHEETSWIPE, D-SWIPEVELOCITY, D-SHEETTALL and
+// D-OVERLAYMOTION: the focus, Escape, the scrim, the drag and the motion of the sheet. Theme does
+// not matter.
+test.describe('the sheet', () => {
+  const OPENER = 'Reportar receta';
+
+  /** Opens the story of 14b, closes the sheet that opens with it, and opens it with its button. */
+  async function openWithItsButton(page: Page, motion: 'full' | 'reduce' = 'full') {
+    await openStory(page, 'molecules-sheet--default', THEMES[0], motion);
+    const sheet = page.getByRole('dialog', { name: OPENER });
+    await sheetParts(sheet).close.click();
+    await expect(sheet).toBeHidden();
+    await expectStill(page);
+    const opener = page.getByRole('button', { name: OPENER });
+    await opener.click();
+    await expect(sheet).toBeVisible();
+    await expectStill(page);
+    return { sheet, opener, ...sheetParts(sheet) };
+  }
+
+  /** Where the panel ends: at the bottom of the page when the sheet rests. */
+  async function bottomOf(panel: Locator): Promise<number> {
+    const box = await boxOf(panel);
+    return box.y + box.height;
+  }
+
+  /**
+   * Takes `from` by its middle, as a mouse does, and moves it down by `steps` of px, waiting `wait`
+   * ms between them, then lets go. Without waiting, Chromium sends the moves within a few ms of each
+   * other: a flick far faster than `motion.velocity.dismiss`.
+   */
+  async function dragDown(page: Page, from: Locator, steps: readonly number[], wait: number) {
+    const box = await boxOf(from);
+    const x = box.x + box.width / 2;
+    let y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (const step of steps) {
+      y += step;
+      await page.mouse.move(x, y);
+      if (wait > 0) await page.waitForTimeout(wait);
+    }
+    await page.mouse.up();
+  }
+
+  /**
+   * Sends a drag to the element `selector` as Chromium sends it to a finger, from its middle and
+   * down by each step of `moves` (px down, and ms from the start), letting go at the last one: the
+   * times are written in the events, so the speed of the flick is the one asked.
+   */
+  async function flick(
+    page: Page,
+    selector: string,
+    moves: readonly (readonly [number, number])[],
+  ) {
+    await page.evaluate(
+      ([target, steps]) => {
+        const element = document.querySelector(target);
+        if (!(element instanceof HTMLElement)) throw new Error(`No ${target}`);
+        const box = element.getBoundingClientRect();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        const start = performance.now();
+        const send = (type: string, down: number, after: number) => {
+          const event = new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: y + down,
+            pointerId: 1,
+            pointerType: 'touch',
+            isPrimary: true,
+            button: 0,
+          });
+          Object.defineProperty(event, 'timeStamp', { value: start + after });
+          element.dispatchEvent(event);
+        };
+        send('pointerdown', 0, 0);
+        for (const [down, after] of steps) send('pointermove', down, after);
+        const [down, after] = steps.at(-1) ?? [0, 0];
+        send('pointerup', down, after);
+      },
+      [selector, moves] as const,
+    );
+  }
+
+  test('keeps the focus in itself while open, and gives it back to its button on Escape', async ({
+    page,
+  }) => {
+    const { sheet, opener, close } = await openWithItsButton(page);
+    await expect(close).toBeFocused();
+
+    const visited: string[] = [];
+    for (let press = 0; press < 8; press++) {
+      await page.keyboard.press('Tab');
+      visited.push(
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (active === null || active === document.body) return 'the page';
+          return active.closest('dialog') === null ? 'behind' : 'inside';
+        }),
+      );
+    }
+    expect(visited).not.toContain('behind');
+    expect(visited).toContain('inside');
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+    // The page heard it and closed it: its button opens it again.
+    await opener.click();
+    await expect(sheet).toBeVisible();
+  });
+
+  test('closes when the scrim is pressed, but not when the sheet is', async ({ page }) => {
+    const { sheet, panel, opener } = await openWithItsButton(page);
+
+    await sheet.getByText('Cuéntanos qué pasa.', { exact: false }).click();
+    await expect(sheet).toBeVisible();
+    const box = await boxOf(panel);
+    await page.mouse.click(4, box.y / 2);
+
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  // D-SHEETSWIPE: more than a third of its height down, however slowly.
+  test('follows a drag from its handle, and closes when let go past a third of its height', async ({
+    page,
+  }) => {
+    const { sheet, panel, handle } = await openWithItsButton(page);
+    const rest = await bottomOf(panel);
+    const third = (await boxOf(sheet)).height / 3;
+    const step = 20;
+    const steps = Array.from({ length: Math.ceil(third / step) + 1 }, () => step);
+
+    const box = await boxOf(handle);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 30);
+    await page.waitForTimeout(100);
+    expect(await bottomOf(panel)).toBeCloseTo(rest + 30);
+    await page.mouse.up();
+    await expectStill(page);
+    expect(await bottomOf(panel)).toBeCloseTo(rest);
+
+    // 0.2 px/ms: slow, but past a third.
+    await dragDown(page, handle, steps, 100);
+
+    await expect(sheet).toBeHidden();
+  });
+
+  // D-SWIPEVELOCITY: a flick down at `motion.velocity.dismiss` or faster, however short. Its speed
+  // must not depend on how fast the test runs, so the page receives the pointer events of a flick
+  // with their times written in them, as Chromium sends them.
+  test('closes when flicked down from its header at motion.velocity.dismiss, however short', async ({
+    page,
+  }) => {
+    const { sheet } = await openWithItsButton(page);
+    expect(await numberOf(page, '--cc-motion-velocity-dismiss')).toBe(0.5);
+
+    // 20 px down, the last 10 in 20 ms: 0.5 px/ms, far from a third of the sheet.
+    await flick(page, 'dialog h2', [
+      [10, 20],
+      [20, 40],
+    ]);
+
+    await expect(sheet).toBeHidden();
+  });
+
+  test('goes back when flicked down just slower than motion.velocity.dismiss', async ({ page }) => {
+    const { sheet } = await openWithItsButton(page);
+
+    // The last 10 px in 21 ms: 0.48 px/ms.
+    await flick(page, 'dialog h2', [
+      [10, 20],
+      [20, 41],
+    ]);
+
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute('data-drag', 'settling');
+  });
+
+  // D-SHEETSWIPE: short and slow, it goes back in `motion.duration.fast`.
+  test('goes back in motion.duration.fast after a short, slow drag', async ({ page }) => {
+    const { sheet, panel, handle } = await openWithItsButton(page);
+    const rest = await bottomOf(panel);
+
+    // 10 px every 100 ms: 0.1 px/ms, under `motion.velocity.dismiss`.
+    await dragDown(page, handle, [10, 10, 10], 100);
+
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute('data-drag', 'settling');
+    expect(await style(sheet, 'transition-duration')).toBe(
+      await token(page, 'transition-duration', '--cc-motion-duration-fast'),
+    );
+    await expectStill(page);
+    expect(await bottomOf(panel)).toBeCloseTo(rest);
+  });
+
+  test('does not move when its content is dragged', async ({ page }) => {
+    const { sheet, panel } = await openWithItsButton(page);
+    const rest = await bottomOf(panel);
+
+    await dragDown(page, sheet.getByText('Cuéntanos qué pasa.', { exact: false }), [60, 60], 0);
+
+    await expect(sheet).toBeVisible();
+    expect(await sheet.getAttribute('data-drag')).toBeNull();
+    expect(await bottomOf(panel)).toBeCloseTo(rest);
+  });
+
+  // D-SHEETTALL: with `e` ≥ 1.5 it follows the rule of the dialog.
+  test('gives the focus to its title in the compact mode, and reaches at most stack-md from the top', async ({
+    page,
+  }) => {
+    // A phone held up, with the text at 200 %, as `e` = 2: the content does not fit.
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openStory(page, 'molecules-sheet--compact', THEMES[0]);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const sheet = page.getByRole('dialog');
+    const { panel } = sheetParts(sheet);
+
+    await expect(sheet.getByRole('heading')).toBeFocused();
+    expect((await boxOf(panel)).y).toBeCloseTo(await pxOf(page, '--cc-space-stack-md'));
+    expect(await panel.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(sheetParts(sheet).close).toBeFocused();
+  });
+
+  // D-OVERLAYMOTION: up from below in `slow`, down in `base`, with the standard curve, and its
+  // scrim with it.
+  test('comes up in motion.duration.slow and goes down in base', async ({ page }) => {
+    await openWithItsButton(page);
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expectStill(page);
+    await expectMotion(page, 'full');
+    const [slow, base] = [
+      await msOf(page, '--cc-motion-duration-slow'),
+      await msOf(page, '--cc-motion-duration-base'),
+    ];
+    const easing = await token(page, 'transition-timing-function', '--cc-motion-easing-standard');
+
+    const entering = await transitionsAfterClick(page, '#storybook-root > button', 'dialog');
+    expect(running(entering, 'translate')).toEqual([
+      { property: 'translate', duration: slow, easing, from: '0px 100%', to: '0px' },
+    ]);
+    expect(running(entering, 'opacity')).toEqual([]);
+    await expectStill(page);
+    const scrim = await transitionsAfterClick(
+      page,
+      'dialog button[type="button"]',
+      'dialog',
+      '::backdrop',
+    );
+    expect(running(scrim, 'opacity')).toEqual([
+      { property: 'opacity', duration: base, easing, from: '1', to: '0' },
+    ]);
+    await expectStill(page);
+    await page.getByRole('button', { name: OPENER }).click();
+    await expectStill(page);
+    const leaving = await transitionsAfterClick(page, 'dialog button[type="button"]', 'dialog');
+    expect(running(leaving, 'translate')).toEqual([
+      { property: 'translate', duration: base, easing, from: '0px', to: '0px 100%' },
+    ]);
+  });
+
+  // Reduced motion: it does not slide; it comes in at once and fades out in 150 ms.
+  test('comes in at once and only fades out with reduced motion', async ({ page }) => {
+    await openWithItsButton(page, 'reduce');
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expectStill(page);
+    await expectMotion(page, 'reduce');
+
+    expect(await transitionsAfterClick(page, '#storybook-root > button', 'dialog')).toEqual([]);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const leaving = await transitionsAfterClick(page, 'dialog button[type="button"]', 'dialog');
+    expect(running(leaving, 'translate')).toEqual([]);
+    expect(running(leaving, 'opacity').map(({ duration }) => duration)).toEqual([150]);
   });
 });
