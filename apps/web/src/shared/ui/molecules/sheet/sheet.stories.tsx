@@ -63,7 +63,12 @@ function AsOnAPage() {
         titleId="moderacion.reportar"
         titleValues={{ tipo: 'receta' }}
         onClose={close}
-        actions={<Button variant="serious" labelId="moderacion.reporte.enviar" onClick={close} />}
+        actions={
+          <>
+            <Button variant="serious" labelId="moderacion.reporte.enviar" onClick={close} />
+            <Button variant="neutral" labelId="comun.cancelar" onClick={close} />
+          </>
+        }
       >
         <ReportBody />
       </Sheet>
@@ -72,7 +77,8 @@ function AsOnAPage() {
 }
 
 // The bottom sheet of G2 § 0.2, as 14b draws it: «Reportar receta», with its handle, its close
-// button, its content and «Enviar reporte», the serious button.
+// button, its content, «Enviar reporte», the serious button, and «Cancelar» under it, the
+// secondary of the serious surfaces (G2 § 14), where the board draws a text button.
 const meta = {
   title: 'Molecules/Sheet',
   component: AsOnAPage,

@@ -1306,6 +1306,20 @@ for (const theme of THEMES) {
       expect(send.width).toBeCloseTo(
         width - 2 * (await pxOf(page, '--cc-space-gutter')) - 2 * border,
       );
+      // «Cancelar» under it, as the board orders them, as wide, `space.stack-sm` below, and the
+      // secondary of the serious surfaces: outline `border.strong`, text `text.primary` (G2 § 14).
+      const cancel = sheet.getByRole('button', { name: 'Cancelar' });
+      const cancelBox = await boxOf(cancel);
+      expect(cancelBox.width).toBeCloseTo(send.width);
+      expect(cancelBox.y - send.y - send.height).toBeCloseTo(
+        await pxOf(page, '--cc-space-stack-sm'),
+      );
+      expect(await style(cancel, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await style(cancel, 'color')).toBe(
+        await token(page, 'color', '--cc-color-text-primary'),
+      );
     });
 
     // D-SHEETFOCUS: the sheet opens with the focus on its title, and the first Tab reaches «Cerrar».
@@ -1897,6 +1911,16 @@ test.describe('the sheet', () => {
     // The page heard it and closed it: its button opens it again.
     await opener.click();
     await expect(sheet).toBeVisible();
+  });
+
+  // G2 § 14: «Cancelar» of 14b, the neutral secondary, changes nothing either.
+  test('closes with «Cancelar», and gives the focus back to its button', async ({ page }) => {
+    const { sheet, opener } = await openWithItsButton(page);
+
+    await sheet.getByRole('button', { name: 'Cancelar' }).click();
+
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
   });
 
   test('closes when the scrim is pressed, but not when the sheet is', async ({ page }) => {
