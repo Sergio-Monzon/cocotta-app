@@ -82,12 +82,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 14b: the focus on «Cerrar», the option that changes nothing. */
+/** 14b: the focus on its title, as every sheet opens (D-SHEETFOCUS). */
 export const Default: Story = {};
 
 /**
  * The compact mode of G2 § 12 (`e` ≥ 1.5), which the script before the first paint marks on the
- * root: the sheet follows the rule of the dialog, and the focus starts on its title (D-SHEETTALL).
+ * root: the sheet reaches `space.stack-md` from the top at most and scrolls, and the focus starts on
+ * its title, as at every scale (D-SHEETTALL and D-SHEETFOCUS).
  */
 export const Compact: Story = {
   beforeEach: () => {

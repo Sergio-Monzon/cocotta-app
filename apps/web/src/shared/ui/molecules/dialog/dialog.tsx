@@ -5,7 +5,7 @@ import { CodedError } from '../../../errors/coded-error';
 import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
 import { Button } from '../../atoms/button/button';
-import { useModal } from '../../modal/use-modal';
+import { isCompact, useModal } from '../../modal/use-modal';
 import styles from './dialog.module.css';
 
 /** The two buttons that can confirm, by the rule of G2 § 0.2: serious, or primary to move forward. */
@@ -62,7 +62,14 @@ export function Dialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  useModal({ dialog, title, safest: cancel, scroller: dialog }, open);
+  // G2 § 0.5: the focus starts on the option that changes nothing; when the dialog scrolls, in the
+  // compact mode or because its content does not fit, on the title, so that a person reads what
+  // the choice means before making it, and the first Tab reaches that option.
+  useModal(dialog, open, () => {
+    const content = dialog.current as HTMLDialogElement;
+    const scrolls = isCompact() || content.scrollHeight > content.clientHeight;
+    (scrolls ? title : cancel).current?.focus();
+  });
   if (!Object.hasOwn(CONFIRM_VARIANTS, confirmVariant)) {
     throw new CodedError(CODES.DIALOG_CONFIRM_VARIANT_UNKNOWN);
   }

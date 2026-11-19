@@ -1308,21 +1308,28 @@ for (const theme of THEMES) {
       );
     });
 
-    // G1 § 3.5 on «Cerrar», which takes the focus when the sheet opens (G2 § 0.5).
-    test('draws the focus ring of the theme on the close button of the sheet', async ({ page }) => {
+    // D-SHEETFOCUS: the sheet opens with the focus on its title, and the first Tab reaches «Cerrar».
+    test('draws the focus ring of the theme on the title of the sheet, and then on «Cerrar»', async ({
+      page,
+    }) => {
       await openStory(page, 'molecules-sheet--default', theme);
-      const { close } = sheetParts(page.getByRole('dialog'));
+      const sheet = page.getByRole('dialog');
+      const { close } = sheetParts(sheet);
+      const title = sheet.getByRole('heading');
       const width =
         theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+      const ring = await token(page, 'color', '--cc-color-focus-ring');
+      const ringWidth = await token(page, 'outline-width', width, { 'outline-style': 'solid' });
 
+      await expect(title).toBeFocused();
+      expect(await style(title, 'outline-style')).toBe('solid');
+      expect(await style(title, 'outline-color')).toBe(ring);
+      expect(await style(title, 'outline-width')).toBe(ringWidth);
+      await page.keyboard.press('Tab');
       await expect(close).toBeFocused();
       expect(await style(close, 'outline-style')).toBe('solid');
-      expect(await style(close, 'outline-color')).toBe(
-        await token(page, 'color', '--cc-color-focus-ring'),
-      );
-      expect(await style(close, 'outline-width')).toBe(
-        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
-      );
+      expect(await style(close, 'outline-color')).toBe(ring);
+      expect(await style(close, 'outline-width')).toBe(ringWidth);
     });
 
     // G2 § 0.2 and the board's `.toast`, with D-TOASTBORDER, D-OVERLAYMEASURES, D-SMALLMEASURES,
@@ -1771,8 +1778,9 @@ test.describe('the sheet', () => {
   test('keeps the focus in itself while open, and gives it back to its button on Escape', async ({
     page,
   }) => {
-    const { sheet, opener, close } = await openWithItsButton(page);
-    await expect(close).toBeFocused();
+    const { sheet, opener } = await openWithItsButton(page);
+    // D-SHEETFOCUS: on its title, also when it opens with its button.
+    await expect(sheet.getByRole('heading')).toBeFocused();
 
     const visited: string[] = [];
     for (let press = 0; press < 8; press++) {

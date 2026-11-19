@@ -67,17 +67,15 @@ interface SheetProps {
  * from the handle or the header that goes more than a third of its height, or a flick down at
  * `motion.velocity.dismiss` or faster; otherwise it goes back in `motion.duration.fast`
  * (D-OVERLAYCLOSE, D-SHEETSWIPE and D-SWIPEVELOCITY). The close button and the scrim are the
- * single-pointer alternatives of the drag (WCAG 2.5.1). The focus starts on the close button, or on
- * the title when the sheet scrolls, and goes back to what opened it (D-SHEETTALL). A velocity token
- * that the page lacks throws `TOKEN_UNREADABLE`.
+ * single-pointer alternatives of the drag (WCAG 2.5.1). The focus starts on its title, at every text
+ * scale, as 14b, and goes back to what opened it (D-SHEETFOCUS). A velocity token that the page
+ * lacks throws `TOKEN_UNREADABLE`.
  */
 export function Sheet({ open, titleId, titleValues, onClose, children, actions }: SheetProps) {
   const intl = useIntl();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   /** Whether the press that may end in a click on the scrim started on the scrim. */
   const fromScrim = useRef(false);
@@ -89,7 +87,10 @@ export function Sheet({ open, titleId, titleValues, onClose, children, actions }
     delete sheet.dataset.drag;
     sheet.style.removeProperty('--sheet-drag');
   }, [open]);
-  useModal({ dialog, title, safest: close, scroller: panel }, open);
+  // D-SHEETFOCUS: on its title, at every text scale, as 14b; the first Tab reaches «Cerrar».
+  useModal(dialog, open, () => {
+    title.current?.focus();
+  });
 
   const titleTextId = `${id}-title`;
   const sheet = () => dialog.current as HTMLDialogElement;
@@ -170,13 +171,13 @@ export function Sheet({ open, titleId, titleValues, onClose, children, actions }
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
-      <div ref={panel} className={styles.panel}>
+      <div className={styles.panel}>
         <div className={styles.handle} aria-hidden="true" onPointerDown={startDrag} />
         <div className={styles.header} onPointerDown={startDrag}>
           <h2 ref={title} id={titleTextId} tabIndex={-1} className={styles.title}>
             {intl.formatMessage({ id: titleId }, titleValues)}
           </h2>
-          <button ref={close} type="button" className={styles.close} onClick={onClose}>
+          <button type="button" className={styles.close} onClick={onClose}>
             <Icon name="x" labelId="comun.cerrar" />
           </button>
         </div>

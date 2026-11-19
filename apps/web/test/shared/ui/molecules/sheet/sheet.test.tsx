@@ -193,15 +193,15 @@ describe('Sheet', () => {
   });
 
   describe('the focus', () => {
-    // G2 § 0.5: on the option that changes nothing, «Cerrar».
-    it('goes to «Cerrar» when it opens', () => {
+    // D-SHEETFOCUS (PO, 19/11/2026): always on its title, as 14b, at every text scale. The rule of
+    // «the option that changes nothing first» is the dialog's only.
+    it('goes to its title when it opens, not to «Cerrar»', () => {
       renderSheet(reporting());
 
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cerrar' }));
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: TITLE }));
     });
 
-    // D-SHEETTALL: with `e` ≥ 1.5 it follows the rule of the dialog.
-    it('goes to the title in the compact mode', () => {
+    it('goes to its title in the compact mode too', () => {
       document.documentElement.dataset.textScale = 'compact';
 
       renderSheet(reporting());
@@ -209,7 +209,7 @@ describe('Sheet', () => {
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: TITLE }));
     });
 
-    it('goes to the title when its content does not fit and scrolls', () => {
+    it('goes to its title when its content does not fit and scrolls, too', () => {
       vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
 
