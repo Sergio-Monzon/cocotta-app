@@ -1068,6 +1068,16 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Sin veredicto:** el validador dirigido no pudo cerrar la corrección. En dos rondas de dos intentos quiso abrir `button.tsx`, que no está entre los archivos de la corrección, y respondió sin el JSON que la revisión admite. **El PO decide seguir sin cerrarla** (22/11/2026): la parte 1 queda sin aprobación nativa, con esta verificación, y su linaje queda abierto sin afectar a las demás partes.
   - **En la rama:** la corrección entra en la punta como `171daa6`, con `cherry-pick`, en lugar de rebasar la rama sobre `ed8dc64`, para no reescribir los nueve commits siguientes ni dejar hashes viejos en este documento. Sobre `171daa6`, pasan `format:check`, `lint` y `typecheck`; `pnpm test` da 898 de 898, y el diálogo en Chromium, 33 de 33.
 
+- 2026-11-22 · **T6, tramo 10: las partes 2 a 4 de la revisión nativa,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad:
+
+  | Parte | Commits               | Revisión                  | Resultado                 |
+  | ----- | --------------------- | ------------------------- | ------------------------- |
+  | 2     | `63997ef`             | `review-b3cd4f94065d21c2` | Aprobada sin correcciones |
+  | 3     | `7e84a34` a `c986a8b` | `review-521efe304e811aa2` | Aprobada sin correcciones |
+  | 4     | `a50141b` a `0f1d26e` | `review-c12ca0386c0d9e6e` | Aprobada sin correcciones |
+
+  Las tres quedan reconocidas y su autoridad, consumida. El límite revisado del tramo es `0f1d26e`.
+
 ## Siguiente paso
 
-Las partes 2 a 4 de la revisión nativa del tramo 10, cada una con el consentimiento del PO: la hoja (de `40a1b28` a `63997ef`); el aviso breve, la prueba de más de la hoja y la documentación (de `63997ef` a `c986a8b`); y las respuestas del PO al tramo con la corrección de la parte 1 (de `c986a8b` a la punta). Después, el PR del tramo 10 contra `develop`, que cierra T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 10 contra `develop`, que cierra T6. Después, T7 (ACC-1), con el guion previo a pintar que pone `data-text-scale="compact"`, y T8, que cierra M1 con `v0.2.0`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
