@@ -1050,6 +1050,24 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 376 líneas escritas a mano en el código, sin contar la documentación (las 10 de las decisiones y este progreso): 109 del foco de la hoja, 184 de las opciones apiladas, 49 de «Cerrar» y 34 de «Cancelar»; de ellas, unas 150 en Chromium y unas 70 de historias. En la bóveda, 10.
 
+- 2026-11-22 · **T6, tramo 10: la revisión nativa, parte 1, sin cerrar.** Ruta: directa, por el padre, porque la corrección es una prueba y un comentario ya entendidos.
+  - **Partición:** cuatro partes seguidas. La que proponía el redactor no lo era, porque `7e84a34`, el aviso breve, va entre `63997ef` y `21a9e41`.
+
+    | Parte | Commits | Qué |
+    | --- | --- | --- |
+    | 1 | `9e2c48b` a `40a1b28` | El token, las respuestas, los avisos del tramo 9 y el diálogo |
+    | 2 | `63997ef` | La hoja |
+    | 3 | `7e84a34` a `c986a8b` | El aviso breve, la prueba de más de la hoja y la documentación |
+    | 4 | `a50141b` a la punta | Las respuestas del PO al tramo y la corrección de la parte 1 |
+
+  - **Parte 1** (`review-899cd137a098a8e6`, riesgo medio, lente de fiabilidad, con el consentimiento del PO): un hallazgo crítico, `R3-dialog-serious-button-height`, según el cual el botón serio del diálogo, sin `size="detail"`, quedaría más bajo que el otro. **Es falso:**
+    - `Button` no admite tamaño en la variante seria (`size?: never`);
+    - `button.serious-height` es `size.touch.detail`, 52 px, el mismo valor que `button.height-detail`;
+    - la fila estira las dos opciones a la misma altura.
+  - **La corrección obligatoria** (`ed8dc64`, sobre `40a1b28`): la prueba de Chromium de las medidas del diálogo mide también la segunda opción, y un comentario en `dialog.tsx` dice por qué el botón serio no lleva tamaño. Las comprobaciones nuevas pasan con el código anterior; con la altura del botón serio y el estiramiento rotos a propósito, la segunda opción mide 38 px y la prueba falla. En verde, 27 de 27 pruebas del diálogo en Chromium.
+  - **Sin veredicto:** el validador dirigido no pudo cerrar la corrección. En dos rondas de dos intentos quiso abrir `button.tsx`, que no está entre los archivos de la corrección, y respondió sin el JSON que la revisión admite. **El PO decide seguir sin cerrarla** (22/11/2026): la parte 1 queda sin aprobación nativa, con esta verificación, y su linaje queda abierto sin afectar a las demás partes.
+  - **En la rama:** la corrección entra en la punta como `171daa6`, con `cherry-pick`, en lugar de rebasar la rama sobre `ed8dc64`, para no reescribir los nueve commits siguientes ni dejar hashes viejos en este documento. Sobre `171daa6`, pasan `format:check`, `lint` y `typecheck`; `pnpm test` da 898 de 898, y el diálogo en Chromium, 33 de 33.
+
 ## Siguiente paso
 
-La revisión nativa del tramo 10, desde `119e033`, partida por tramos de commits para no superar el contexto de la revisión, como en los tramos 8 y 9: el token, las respuestas y los avisos del tramo 9 (`9e2c48b` y `571dd80`); el diálogo (`40a1b28`); la hoja (`63997ef` y `21a9e41`); el aviso breve y la documentación (`7e84a34` y `c986a8b`); y las respuestas del PO al tramo (`a50141b` a `f291e6c`, y el commit de la documentación que las anota). Después, el PR del tramo 10 contra `develop`, que cierra T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+Las partes 2 a 4 de la revisión nativa del tramo 10, cada una con el consentimiento del PO: la hoja (de `40a1b28` a `63997ef`); el aviso breve, la prueba de más de la hoja y la documentación (de `63997ef` a `c986a8b`); y las respuestas del PO al tramo con la corrección de la parte 1 (de `c986a8b` a la punta). Después, el PR del tramo 10 contra `develop`, que cierra T6. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
