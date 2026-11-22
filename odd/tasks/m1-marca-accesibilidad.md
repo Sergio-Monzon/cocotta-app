@@ -70,7 +70,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cinco tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada.
+- [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cinco tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada. Los tramos 6 a 9 están hechos y revisados: el 8 se fusionó como PR #31 y el 9 como PR #32. El tramo 10 construye los tres últimos componentes y cierra T6 en cuanto se revise y se fusione.
   - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho y revisado (`review-119dc888b6713ddc`, aprobada sin correcciones).
   - **Tramo 7:** las once decisiones del 17/11/2026 sobre los controles de formulario (D-CHECK a D-SWITCHNAME): todos sus tokens y sus cambios de G1 y G2, también los de la casilla, el interruptor y la opción, y el campo de texto. De la revisión del tramo 6: los estilos calculados en Chromium dentro de `pnpm test:stories`, `stylePage` ante una clase que no existe, la prueba del script del servidor sin un puerto elegido antes y las menciones a `lucide-react` 1.73.0 en ADR-0009. Hecho y revisado (`review-cb4594a75393cded`, aprobada sin correcciones).
   - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están, y D-SWITCHCHECK, la respuesta del PO al tramo. Hecho y revisado en tres partes, todas aprobadas sin correcciones. De la revisión del tramo 7, también hecho:
@@ -83,9 +83,9 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
     - que una opción sin texto en el catálogo falle en lugar de quedar sin nombre;
     - quitar de `e2e/stories/computed-styles.spec.ts` las comprobaciones con valores escritos a mano que repiten las de los tokens (los tamaños del interruptor y `0.2s`), y comprobar `data-motion` solo donde importa;
     - añadir al anexo B de G2 los 9 pares de contraste del tramo 8 (`CHOICE_PAIRS`).
-  - **Tramo 10:** la hoja, el diálogo y el aviso breve, solo los componentes: sus tokens y su texto de G2 entran en el tramo 9. Antes, cuatro preguntas al PO que deja el tramo 9: el aviso en Android, la velocidad del deslizamiento, las medidas de la hoja, el diálogo y el aviso que faltan, y si el aviso lleva `color.overlay.border`. De la revisión del tramo 9:
-    - probar las ramas que faltan de las defensas de `AllergenTag`: `allergens` ausente, un alérgeno que no es texto y un nivel de picante que no es número;
-    - que `TabBar` falle si `hrefs` falta o no trae las cuatro pestañas.
+  - **Tramo 10:** el diálogo, la hoja y el aviso breve, con las cuatro respuestas del PO del 19/11/2026 a las preguntas del tramo 9 (D-TOASTANDROID, D-SWIPEVELOCITY, D-OVERLAYMEASURES y D-TOASTBORDER) y el token nuevo `motion.velocity.dismiss`, y después las respuestas del PO a sus cinco preguntas (D-SHEETFOCUS, D-DIALOGSTACK y D-HEADERICONSTATE, «Cancelar» en 14b y la nota de 14d del tablero). Hecho; pendiente de la revisión nativa. De la revisión del tramo 9, también hecho:
+    - probar las ramas que faltaban de las defensas de `AllergenTag`: `allergens` ausente, un alérgeno que no es texto y un nivel de picante que no es número;
+    - que `TabBar` falle si `hrefs` falta, le falta una pestaña o trae una vacía.
 - [ ] T7 — ACC-1 en el dispositivo:
   - las preferencias guardadas;
   - el guion previo a pintar;
@@ -144,6 +144,13 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | D-HEADERICON | **Resuelta (18/11/2026):** los botones de icono de la cabecera («Volver», «Cerrar» y el cierre de la hoja) usan `icon.size.md` (24). Cierra D-ICONSIZE. Entra en G2 | — | — |
 | D-SMALLMEASURES | **Resuelta (18/11/2026):** con tokens que existen: el hueco entre los botones de la hoja y del diálogo y dentro del aviso, de 10, es `stack-sm`; el relleno del diálogo, de 22 y 20, `stack-lg`; el hueco de la etiqueta de alérgeno, de 7, `stack-sm`, y su relleno del final, de 10, `stack-md`; el hueco entre el icono y la etiqueta de una pestaña, de 3, `stack-2xs`. Tokens nuevos: `sheet.handle-width` (40) y `sheet.handle-height` (5), con el radio `radius.chip`, y `border-width.hairline` (1 px). La barra indicadora usa `radius.chip`. El patrón de la banda de alérgeno es un dibujo en `allergen.border`, decorativo y `aria-hidden` | — | — |
 | D-OVERLAYWIDTH | **Resuelta (18/11/2026):** el token `overlay.max-width`, 30 rem, compartido por la hoja, el diálogo y el aviso breve, centrados en las pantallas anchas. La barra de pestañas sigue a todo el ancho | — | — |
+| D-TOASTANDROID | **Resuelta (19/11/2026):** el aviso breve dura 6 s exactos en todas las plataformas, con la pausa del puntero. Una PWA no puede leer «Tiempo para actuar» de Android (`getRecommendedTimeoutMillis`); si algún día hay una app nativa de Android, respetará ese ajuste del sistema. Se corrige la línea de Android de G2. La región viva ya anuncia el texto | — | — |
+| D-SWIPEVELOCITY | **Resuelta (19/11/2026):** un token nuevo de G1, `motion.velocity.dismiss`, de 0,5 px/ms (500 px/s), cerca de lo que usan las hojas nativas. Al soltarla, la hoja se cierra si se arrastró hacia abajo más de un tercio de su alto, o con un gesto rápido hacia abajo a esa velocidad o más. Entra en `packages/tokens`, con su prueba, en G1 y en sus tokens, y el gesto se prueba en Chromium con un arrastre simulado | — | — |
+| D-OVERLAYMEASURES | **Resuelta (19/11/2026):** solo tokens que ya existen. Del aviso breve: relleno `stack-md` (el 14 del tablero pasa a 12), texto `body-sm` con `font-weight.semibold` (el «`body-sm` 600» de G2, 14/20 a 600) e icono de `1em` (D-ICONSIZE), en lugar del 18 del tablero. De la hoja: relleno `stack-sm` arriba y `gutter` a los lados, y el asa con `stack-2xs` debajo. De la hoja y del diálogo: `stack-md` entre sus partes. Del diálogo: `gutter` a los lados. G2 los escribe donde da los valores del tablero | — | — |
+| D-SHEETFOCUS | **Resuelta (19/11/2026), respuesta del tramo 10:** la hoja abre siempre con el foco en su título (`tabindex="-1"`, con el anillo de G1), con cualquier tamaño de texto, como dicen 14b y el tablero. La regla «primero la opción que no cambia nada, y el título si se desplaza» es solo del diálogo. Al cerrar, el foco vuelve a lo que la abrió. Se aclara en G2 § 0.2 y en D-SHEETTALL | — | — |
+| D-DIALOGSTACK | **Resuelta (19/11/2026), respuesta del tramo 10:** los dos botones del diálogo van uno al lado del otro, como 14c y 16f, y se apilan a todo el ancho y del mismo ancho con la opción `stacked`, para 15d, y siempre en el modo compacto (`e` ≥ 1,5), para que un texto largo no se parta dentro de medio botón. Apilados, en el orden y con el hueco de 15d: arriba la opción que no cambia nada, a `space.stack-sm`. Entra en G2 | — | — |
+| D-HEADERICONSTATE | **Resuelta (19/11/2026), respuesta del tramo 10:** los botones de icono de la cabecera (el cierre de la hoja, y después «Volver» y «Cerrar») se comportan como el botón neutro: no cambian de color al pasar el puntero, y al pulsarlos se hunden 1 px, como D-HOVER y D-TABSTATE. Entra en G2, junto a D-HEADERICON | — | — |
+| D-TOASTBORDER | **Resuelta (19/11/2026):** el aviso breve no lleva borde. Su relleno, `action.serious-bg` (`text.primary`), está a 12,64:1 como mínimo de las superficies en todos los temas (claro 13,07, oscuro 12,64, claro a 7:1 15,94 y oscuro a 7:1 16,31). `color.overlay.border` es solo de la hoja y del diálogo. Entra en G2 | — | — |
 
 Decisiones por defecto, que el PO puede cambiar:
 
@@ -179,8 +186,9 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 5, rama `feat/m1-new-component` (T5), apilada sobre la del tramo 4: `c27032f` (errores de `Icon` y `Status`), `3e3d7da` (el servidor estático), `a92da88` (la skill), `ac762bd` (`Link`) y el commit que incluye este progreso. Después, `e781d81` (D-ICONSIZE), más el commit que anota la revisión. PR #26, fusionado en `develop` como `3d9fb3f`.
   - Tramo 6, rama `feat/m1-po-decisions` (T6, las decisiones del PO del 15/11/2026), desde `develop` en `3d9fb3f`: `27adbc6` (los dos tokens), `3c552c2` (trazo y subrayado desde los tokens), `cfd8136` (pasar el puntero y pulsar), `f09702a` (el enlace que sale de la app), `4b0abf0` (los avisos de la revisión de T5), `436f509` (ADR-0009) y el commit que incluye este progreso. Después, `05efd4f` (los recuentos de `packages/tokens/README.md`) y el commit que anota la revisión. En la bóveda, `9b301ed` (G1), `7dd8c92` (G2 y su catálogo) y `fa9a662` (la copia del catálogo que lee su prueba, y la prueba de las claves nuevas). PR #29, fusionado en `develop` como `5dbe25e`.
   - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y `dfb1183` (la documentación, con este progreso). Después, con las respuestas del PO: `cb1babc` (el texto inactivo en la prueba de contraste), `c5acd53` (el campo inactivo en `text.secondary`), `764b662` (`maxLength`) y el commit que incluye su progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba); después, `de8551f` (el inactivo de 15e), `5ee23ea` (el generador del tablero y la copia de G3) y `2ce514f` (los bordes en G1), y `3b05cc2` (el campo de 15e en el generador del tablero, `sheets1.mjs`). Después, el commit que anota la revisión (`b0ccdac`). PR #30 contra `develop`, abierto.
-  - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Después, el commit que anota la revisión. El tramo 7 (PR #30) se fusionó como `7fb35c9`, así que el PR del tramo 8 va contra `develop`: es el PR #31, abierto.
-  - Tramo 9, rama `feat/m1-tags-tabs` (T6, las decisiones del PO del 18/11/2026, la etiqueta de alérgeno y la barra de pestañas), apilada sobre la del tramo 8 en `2fd738b`: `a4468f3` (el estado de la casilla y del interruptor, y la pregunta sin respuesta), `e48f7fe` (los estilos calculados del interruptor, solo desde sus tokens), `254aaa4` (los tokens), `c14e028` (el borde de las hojas frente al velo), `c297cb8` (`AllergenTag`), `e287860` (`TabBar`) y el commit de la documentación, que incluye este progreso. En la bóveda, `8db7f1d` (G1 y sus tokens), `c927035` (G2) y `33f84ef` (el catálogo de G2, su copia y su prueba), y después `c66f8e3` (la conjunción de las listas, en G2). Después, `b402cc6` (la conjunción, en el documento y en ADR-0009) y el commit que anota la revisión. PR apilado sobre el del tramo 8 (#31) mientras este siga abierto.
+  - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Después, el commit que anota la revisión. El tramo 7 (PR #30) se fusionó como `7fb35c9`, así que el PR del tramo 8 va contra `develop`: es el PR #31, fusionado en `develop` como `6226fcc`.
+  - Tramo 9, rama `feat/m1-tags-tabs` (T6, las decisiones del PO del 18/11/2026, la etiqueta de alérgeno y la barra de pestañas), apilada sobre la del tramo 8 en `2fd738b`: `a4468f3` (el estado de la casilla y del interruptor, y la pregunta sin respuesta), `e48f7fe` (los estilos calculados del interruptor, solo desde sus tokens), `254aaa4` (los tokens), `c14e028` (el borde de las hojas frente al velo), `c297cb8` (`AllergenTag`), `e287860` (`TabBar`) y el commit de la documentación, que incluye este progreso. En la bóveda, `8db7f1d` (G1 y sus tokens), `c927035` (G2) y `33f84ef` (el catálogo de G2, su copia y su prueba), y después `c66f8e3` (la conjunción de las listas, en G2). Después, `b402cc6` (la conjunción, en el documento y en ADR-0009) y `119e033`, que anota la revisión. Es el PR #32, fusionado en `develop` como `4ad8f48`.
+  - Tramo 10, rama `feat/m1-overlays` (T6, las respuestas del PO del 19/11/2026, el diálogo, la hoja y el aviso breve), apilada sobre la del tramo 9 en `119e033`: `9e2c48b` (`motion.velocity.dismiss` y las cuatro respuestas), `571dd80` (los avisos de la revisión del tramo 9), `40a1b28` (el diálogo), `63997ef` (la hoja), `7e84a34` (el aviso breve), `21a9e41` (la rama que faltaba en la cobertura de la hoja) y `c986a8b` (la documentación). Después, con las respuestas del PO: `a50141b` (las decisiones), `07543e2` (el foco de la hoja), `0dd20c3` (las opciones apiladas del diálogo), `597e3c2` («Cerrar» al pulsarlo), `f291e6c` («Cancelar» en 14b) y el commit de la documentación, que incluye su progreso. En la bóveda, `1462af6` (G1 y sus tokens) y `6f2449b` (G2 y su catálogo), ya publicados en `origin/main`, y después `e1dbc9b` (G2) y `9f02582` (la nota de 14d del tablero). Con el #32 fusionado, su PR irá contra `develop`.
 
 ## Progreso
 
@@ -880,10 +888,10 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Ningún par nuevo para la etiqueta ni para la barra:** sus colores ya los mide G1 (anexo A: `allergen.fg` sobre `allergen.bg`, y `brand.primary-text` y `text.secondary` sobre `surface.raised`), y axe mide su texto en las historias.
 
   **Preguntas para el PO:**
-  - **El aviso breve en Android:** G2 sigue diciendo que en Android respeta «Tiempo para actuar» (`getRecommendedTimeoutMillis`), que puede alargarlo, y D-TOASTTIME dice 6 s exactos. ¿Los 6 s exactos valen también en Android? La pausa con el foco desaparece, porque el aviso ya no tiene nada que reciba el foco.
-  - **El gesto rápido de la hoja** (D-SHEETSWIPE) no tiene velocidad. El tramo 10 la necesita: ¿qué velocidad hacia abajo cierra la hoja, y es un token?
-  - **Valores del tramo 10 que G1, G2 y estas decisiones no dan:** el relleno del aviso breve (12 y 14 en el tablero), su tipografía (G2 dice «`body-sm` 600», que no es un rol de G1; el tablero dibuja 14/20 a 600, y `label` es 14/18 a 600), su icono (18 en G2, cuando un icono junto a un texto mide `1em` por D-ICONSIZE), el relleno de la hoja (8 arriba y 16 a los lados en el tablero), el hueco entre las partes de la hoja y del diálogo (12), el margen del asa (4 debajo) y el margen del diálogo a los lados (16).
-  - **¿Lleva el aviso breve `color.overlay.border`?** D-OVERLAYBORDER no dice a qué superposiciones se aplica. Se mide en la hoja y en el diálogo, frente al velo y frente a la hoja; el aviso no tiene velo detrás.
+  - **El aviso breve en Android:** G2 sigue diciendo que en Android respeta «Tiempo para actuar» (`getRecommendedTimeoutMillis`), que puede alargarlo, y D-TOASTTIME dice 6 s exactos. ¿Los 6 s exactos valen también en Android? La pausa con el foco desaparece, porque el aviso ya no tiene nada que reciba el foco. **Resuelta:** 6 s exactos en todas las plataformas (D-TOASTANDROID, 19/11/2026).
+  - **El gesto rápido de la hoja** (D-SHEETSWIPE) no tiene velocidad. El tramo 10 la necesita: ¿qué velocidad hacia abajo cierra la hoja, y es un token? **Resuelta:** `motion.velocity.dismiss`, 0,5 px/ms (D-SWIPEVELOCITY, 19/11/2026).
+  - **Valores del tramo 10 que G1, G2 y estas decisiones no dan:** el relleno del aviso breve (12 y 14 en el tablero), su tipografía (G2 dice «`body-sm` 600», que no es un rol de G1; el tablero dibuja 14/20 a 600, y `label` es 14/18 a 600), su icono (18 en G2, cuando un icono junto a un texto mide `1em` por D-ICONSIZE), el relleno de la hoja (8 arriba y 16 a los lados en el tablero), el hueco entre las partes de la hoja y del diálogo (12), el margen del asa (4 debajo) y el margen del diálogo a los lados (16). **Resuelta:** con tokens que ya existen (D-OVERLAYMEASURES, 19/11/2026).
+  - **¿Lleva el aviso breve `color.overlay.border`?** D-OVERLAYBORDER no dice a qué superposiciones se aplica. Se mide en la hoja y en el diálogo, frente al velo y frente a la hoja; el aviso no tiene velo detrás. **Resuelta:** no lleva borde (D-TOASTBORDER, 19/11/2026).
   - **Las listas del tablero:** «Contiene: gluten, soja» frente a «Contiene: gluten y soja» de `Intl.ListFormat`. **Resuelta:** el PO confirma la conjunción (18/11/2026), y el tablero no se redibuja.
 
   **Pendiente:**
@@ -905,6 +913,171 @@ Decisiones por defecto, que el PO puede cambiar:
 
   - Las dos con riesgo medio y la lente de fiabilidad. Sus avisos, ninguno bloqueante, pasan al tramo 10.
 
+- 2026-11-19 · **El PO fusiona el #31 (`6226fcc`) y el #32 (`4ad8f48`)** y publica la bóveda hasta `6f2449b`.
+
+- 2026-11-19 · **T6, tramo 10, con un redactor delegado.** Ruta: delegada, porque toca más de 2 archivos no triviales en dos repositorios: la bóveda (G1, sus tokens, G2 y su catálogo) y el código (un token, tres componentes nuevos con sus pruebas e historias, `Button`, `TabBar`, la prueba de contraste, las e2e de las historias, ADR-0009, las reglas y la skill). La rama `feat/m1-overlays` sale de la del tramo 9 en `119e033`.
+
+  **Las cuatro respuestas del PO del 19/11/2026** (`9e2c48b`), en la tabla de decisiones y en ADR-0009, y las cuatro preguntas del tramo 9, marcadas como resueltas:
+  - **D-TOASTANDROID:** 6 s exactos en todas las plataformas.
+  - **D-SWIPEVELOCITY:** el token `motion.velocity.dismiss`, 0,5 px/ms, en `packages/tokens` con su prueba, solo con su valor y su tipo (`number`, como `icon.stroke-width`). El bloque común pasa de 389 a 390 variables, y el README de los tokens lo cuenta.
+  - **D-OVERLAYMEASURES** y **D-TOASTBORDER**, sin tokens nuevos.
+
+  **En la bóveda,** en `main`, sin tocar `.obsidian/`, ya publicados:
+  - `1462af6`, G1 y sus tokens: `motion.velocity.dismiss` en § 6 y en `tokens/motion.json`, con su descripción; G1 y el README de los tokens cuentan 504 tokens por tema, 385 variables comunes y 60 por tema. La fila y la descripción de `motion.duration.toast-min` dicen ya lo que deciden D-TOASTTIME y D-TOASTANDROID: 6 s exactos, con la pausa del puntero y sin la del foco.
+  - `6f2449b`, G2 y su catálogo: en § 0.2, las medidas del aviso, la hoja y el diálogo, el aviso sin borde, la velocidad del gesto y la línea de Android corregida; en el anexo A, el token nuevo; dos filas del registro de cambios que se apoyaban en la línea de Android, anotadas; el `uso` de `moderacion.bloquear.hecho` dice «6 s exactos» en lugar de «como mínimo», en el catálogo y en la copia que lee su prueba, que sigue idéntica.
+
+  **De la revisión del tramo 9** (`571dd80`):
+  - `TabBar` lanza `TAB_BAR_HREF_MISSING`, un código nuevo de `CODES`, sin destinos, sin el de una pestaña o con uno vacío, en lugar de fallar con un objeto ausente o de dibujar un enlace que no lleva a ninguna parte.
+  - `AllergenTag` gana pruebas de las tres defensas sin cubrir: `allergens` ausente, un alérgeno que no es texto y un nivel de picante que no es número. Las dos últimas usan valores que se leen como una clave conocida, `['gluten']` y `'1'`, para que solo las rechace la defensa del tipo.
+
+  **El diálogo, con la skill `new-component`** (`40a1b28`):
+  - **Dónde:** `shared/ui/molecules/dialog/`, con sus pruebas en `apps/web/test/shared/ui/molecules/dialog/`.
+  - **Qué es:** un `<dialog>` nativo abierto con `showModal()`, con el rol `alertdialog`, como los diálogos de G2 (14c, 15d y 16f), nombrado por su título y descrito por su cuerpo. El navegador lo pone por encima de la página, deja inerte lo de detrás y dibuja el velo como `::backdrop`.
+  - **De dónde salen sus valores:** G2 § 0.2 y § 0.5, la clase `.dialog` del tablero, 14c y 16f. `surface.raised` con el borde de las superposiciones, `radius.card`, relleno `space.stack-lg` y `space.stack-md` entre sus partes (D-SMALLMEASURES y D-OVERLAYMEASURES), `space.gutter` a los lados y como mucho `overlay.max-width`, centrado (D-OVERLAYWIDTH). El título, en el rol `h2` de G1. Las dos opciones, del mismo ancho y a `space.stack-sm`: primero la que no cambia nada, el botón neutro de 52, y después la confirmación, seria o principal. En el modo compacto ocupa el alto disponible, a `space.stack-md` de arriba y de abajo.
+  - **Foco:** en la opción que no cambia nada o, si el diálogo se desplaza (en el modo compacto o porque su contenido no cabe), en el título, con `tabIndex={-1}` y el anillo de G1; al cerrar, vuelve a lo que lo abrió. Lo hace un gancho compartido con la hoja, `shared/ui/modal/use-modal.ts`, y para ello `Button` entrega su elemento a una `ref`.
+  - **Cerrar** (D-OVERLAYCLOSE): Escape hace lo que la opción que no cambia nada y la página lo cierra; el velo no lo cierra.
+  - **Catálogo:** `moderacion.bloquear`, `moderacion.bloquear.dialogo.titulo`, `.puntos` y `.nota`, `chef.plan.titulo`, `.consumo`, `.tandas` y `.generar`.
+  - **Historias:** 14c (serio), 16f (principal) y el modo compacto.
+
+  **La hoja, con la skill** (`63997ef` y `21a9e41`):
+  - **Dónde:** `shared/ui/molecules/sheet/`.
+  - **Qué es:** un `<dialog>` modal nombrado por su título, con el asa, la cabecera con el título y «Cerrar», su contenido y sus botones. El `<dialog>` solo contiene su panel, así que un toque que empieza y acaba en el propio `<dialog>` es un toque en el velo.
+  - **De dónde salen sus valores:** G2 § 0.2, 14b y las clases `.sheetp` y `.handle` del tablero. El borde de las superposiciones, `radius.card` arriba, relleno `space.stack-sm` arriba y `space.gutter` a los lados (D-OVERLAYMEASURES), `space.stack-lg` más la zona segura abajo (D-SAFEAREA), `space.stack-md` entre sus partes, el asa de `sheet.handle-*` con `radius.chip` y `space.stack-2xs` debajo, «Cerrar» de 44 × 44 con `x` de Lucide a `icon.size.md` (D-HEADERICON), los botones a `space.stack-sm` y como mucho `overlay.max-width`, centrada. Llega como mucho a `space.stack-md` de arriba y su contenido se desplaza (D-SHEETTALL).
+  - **Cerrar** (D-OVERLAYCLOSE): «Cerrar», Escape, el velo y el arrastre piden a la página que la cierre.
+  - **Arrastre** (D-SHEETSWIPE y D-SWIPEVELOCITY): solo empieza en el asa o en la cabecera, nunca en «Cerrar», y la hoja sigue al puntero, nunca por encima de donde descansa. Al soltarla, se cierra si bajó más de un tercio de su alto o si su último movimiento iba hacia abajo a `motion.velocity.dismiss` o más; si no, vuelve en `motion.duration.fast`. La velocidad la lee de su token `shared/ui/tokens/read-token.ts`, que lanza `TOKEN_UNREADABLE`, un código nuevo, si la página no lo tiene.
+  - **Foco:** en «Cerrar», la opción que no cambia nada, o en el título si se desplaza (D-SHEETTALL), con el mismo gancho que el diálogo.
+  - **Catálogo:** `comun.cerrar`, `moderacion.reportar`, `moderacion.reporte.intro`, `.declaracion` y `.enviar`.
+  - **Historias:** 14b, con la introducción, el campo de detalles, la declaración y «Enviar reporte», y el modo compacto.
+
+  **El aviso breve, con la skill** (`7e84a34`):
+  - **Dónde:** `shared/ui/molecules/toast/`.
+  - **Qué es:** una región viva cortés (`role="status"`) que está en la página antes de cualquier aviso (G2 § 0.5); cada aviso, con un `id` nuevo, sustituye al que se ve en la misma región.
+  - **De dónde salen sus valores:** G2 § 0.2, 14d y la clase `.toast` del tablero. Los colores y el radio de `toast.*`, sin borde (D-TOASTBORDER), relleno `space.stack-md`, `body-sm` con `font-weight.semibold`, el visto `check` del tablero a `1em` y `space.stack-sm` entre los dos (D-OVERLAYMEASURES y D-SMALLMEASURES), y como mucho `overlay.max-width`, centrado.
+  - **Tiempo** (D-TOASTTIME y D-TOASTANDROID): exactamente `motion.duration.toast-min`, leído de su token; con el puntero encima se detiene, y al salir vuelve a empezar desde 6 s. Sin botón de cerrar y sin nada que reciba el foco. Volver a dibujar el mismo aviso no cambia nada.
+  - **Sitio** (D-TOASTPLACE): lo pone la página; las historias lo ponen a `space.stack-lg` por encima de la zona segura y de la barra de pestañas.
+  - **Catálogo:** `moderacion.bloquear.hecho`, `moderacion.desbloquear.hecho` y `moderacion.desbloquear`.
+  - **Historias:** sobre la zona segura y sobre la barra de pestañas, con dos botones que muestran un aviso nuevo.
+
+  **Movimiento** (D-OVERLAYMOTION): con `@starting-style` y transiciones discretas de `display` y `overlay`, el navegador dibuja la entrada y la salida sin código. El diálogo y el aviso se funden y suben `motion.distance.screen-enter`, en `base` al entrar y `fast` al salir; la hoja sube en `slow` y baja en `base`. Con movimiento reducido, los tokens dan un fundido de 150 ms o nada, y la hoja no se desliza: se queda donde está y se funde al salir. Las historias terminan el movimiento de entrada (`document.getAnimations()`), para que axe lea los colores finales y no un fotograma del fundido; abrirlas otra vez con su botón muestra el movimiento.
+
+  **Contraste** (`7e84a34`): `TOAST_PAIRS`, 1 par de forma más, el relleno del aviso frente a `surface.alt`, la única superficie en la que el anexo A de G1 no lo mide en tres de los cuatro temas. Ya los miden: frente al lienzo, `PAIRS`; frente a la tarjeta, el anexo A, como `text.primary`; el asa, `border.strong` sobre la hoja, el anillo del radio de `CHOICE_PAIRS`; el borde de la hoja y del diálogo, `OVERLAY_PAIRS`; el icono de «Cerrar», `text.primary` sobre la hoja, el anexo A. `pnpm check:contrast`: 204 de 204.
+
+  **jsdom 31** no tiene `showModal()` ni `close()`: `apps/web/test/setup.ts` añade dos sustitutos que solo ponen o quitan `open` y lanzan `close`. `rulesOf` lee también `@starting-style`. Lo que hace un `<dialog>` modal además (la capa superior, la página inerte, Escape y el foco que vuelve) se prueba en Chromium.
+
+  **La skill y las reglas:** `new-component` (1.5) gana en sus fuentes el diálogo, la hoja y el aviso como modelos, el `<dialog>` nativo, el lector de tokens para un valor que manda en el guion, y que las historias de una superposición terminen su movimiento de entrada antes de axe. `.claude/rules/web.md` dice cómo se usan los tres, que la barra de pestañas falla sin destinos y el par nuevo de contraste.
+
+  **Estilos calculados en Chromium:** `e2e/stories/computed-styles.spec.ts` comprueba en los cuatro temas las medidas, los colores, el borde, el velo, el anillo de foco y el sitio de los tres, y fuera del bucle de los temas:
+  - el diálogo: el foco dentro mientras está abierto, la página de detrás inerte, Escape, que el velo no lo cierra, el foco en el título cuando no cabe y en el modo compacto, su alto en ese modo y el movimiento, también reducido;
+  - la hoja: el foco, Escape, el velo, un arrastre lento de más de un tercio, un gesto rápido de exactamente 0,5 px/ms y otro un poco más lento, un arrastre corto y lento que vuelve en `fast`, que arrastrar su contenido no la mueve, el modo compacto con el texto al 200 % y el movimiento, también reducido. Los gestos rápidos llevan sus tiempos escritos en los eventos, así que su velocidad no depende de lo rápida que vaya la prueba;
+  - el aviso: que se va a los 6 s y no antes, la pausa con el puntero, un aviso nuevo en la misma región, que no recibe el foco y el movimiento, también reducido, con el reloj de Playwright.
+
+  **Rojo y verde:**
+  - Tokens: fallan 2 de 36 (389 variables comunes en lugar de 390 y ningún `--cc-motion-velocity-dismiss`); luego, 36 de 36.
+  - `TabBar`: fallan 4 de 20 (los tres casos y la lista de `CODES`); luego, 20 de 20. Las pruebas de `AllergenTag` fijan un comportamiento que ya existía: al quitar cada defensa, falla su prueba y ninguna otra (1 de 18 cada vez).
+  - `rulesOf` con `@starting-style`: sin leerlo, falla 1 de 3; luego, 3 de 3.
+  - El diálogo: con el componente vacío, fallan 15 de 16 (la que pasa dice que cerrado no está en la página), la `ref` de `Button` y la lista de `CODES`; luego, 58 de 58 en esos archivos.
+  - La hoja: con el componente vacío, fallan 30 de 31 y la lista de `CODES`, y 11 de 11 en el lector de tokens; luego, todas. La prueba de una pausa antes de soltar falla con la primera fórmula de la velocidad, que solo miraba los dos últimos movimientos. Para cubrir la última rama, la prueba de un `pointercancel` sin arrastre falla al quitar su defensa (1 de 33).
+  - El aviso: con el componente vacío, fallan 13 de 13; el contraste, 2 de 36 (`TOAST_PAIRS` no existía y el total era 200 en lugar de 204); luego, 13 de 13 y 36 de 36.
+  - axe: con el texto del diálogo y de la hoja en `border.subtle`, fallan sus 12 y 8 historias en los cuatro temas. En el aviso, `border.subtle` sigue pasando en claro y oscuro, porque su relleno es el contrario; con `text.secondary`, fallan sus 8 historias en los cuatro temas.
+  - Chromium: las pruebas se escribieron justo después de cada componente, así que se probaron rompiéndolo. En el diálogo, con seis reglas rotas y `show()` en lugar de `showModal()`, fallan 25 de 27; en la hoja, con catorce, 24 de 26; en el aviso, con nueve, 18 de 22. Las que pasan miran lo que esas reglas no tocan. Los archivos se restauraron.
+
+  **Comprobaciones observadas** (sobre `21a9e41` y el commit de la documentación):
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck`, `check:no-coverage-ignore` (127 archivos) y `tokens:build`.
+  - `pnpm test`, con 55 archivos y 894 pruebas. `pnpm check:contrast`: 204 de 204.
+  - `build:storybook`, con el aviso de tamaño de siempre, y `pnpm test:stories`, 445 de 445 en 2,0 min: 66 historias en 4 temas, la prueba de que hay historias y 180 de estilos calculados.
+  - `pnpm test:coverage` y `pnpm test:e2e` no se ejecutaron: Docker Desktop estaba parado, y el encargo pide no arrancarlo. Con la configuración de la web, sin Docker, el código de `apps/web/src` mide 99,75 % de sentencias, 98,24 % de ramas, 100 % de funciones y 100 % de líneas, y los tres componentes, `use-modal.ts`, `read-token.ts`, `Button`, `TabBar` y `AllergenTag`, el 100 %.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
+
+  **Elecciones dentro de las decisiones:**
+  - **`<dialog>` nativo, sin trampa de foco propia:** el navegador deja inerte la página de detrás, así que el tabulador recorre el diálogo, sale al navegador desde el final y vuelve al principio, sin llegar nunca a la página. Es el comportamiento del navegador y deja salir con Escape (EN 301 549).
+  - **La página decide si está abierto:** `open` viene de la página; Escape, el velo, «Cerrar» y el arrastre solo se lo piden, y Escape no cierra por su cuenta.
+  - **El foco va al título también cuando el contenido no cabe,** además de en el modo compacto, como dice G2 § 0.5 («o contenido más alto que el diálogo»).
+  - **El diálogo y la hoja llegan como mucho a `space.stack-md` del borde en todos los modos,** no solo con `e` ≥ 1,5, para que su contenido siempre se pueda alcanzar; en el modo compacto, el diálogo además ocupa todo el alto, como el tablero.
+  - **El diálogo siempre es `alertdialog`,** como 14c, 15d y 16f, y su opción que no cambia nada siempre es el botón neutro, como 14c y 16f. La confirmación es seria o principal (`confirmVariant`).
+  - **Valores del tablero que son tokens,** como pide la skill: el hueco de 8 entre el título y «Cerrar» (`space.stack-sm`); el botón de cerrar redondo, con `radius.chip`, y en `text.primary`, como `.ib`.
+  - **La velocidad del gesto** es la del último movimiento, medida hasta que se suelta: un dedo que se para antes de soltar no tiene velocidad, sin otro valor que G1 no da. El desplazamiento del arrastre lo pone el guion como `--sheet-drag`, que es la posición del puntero y no un valor de G1.
+  - **El aviso** recibe `{ id, textId, values }`: un `id` nuevo es un aviso nuevo, también con el mismo texto. El visto `check` es el que dibuja el tablero de 14d.
+  - **Un lector de tokens para el guion,** `read-token.ts`, para los dos valores de G1 que mandan sobre lo que hace un componente y no solo sobre cómo se ve: los 6 s del aviso y la velocidad de la hoja.
+  - **La línea de G1 de `motion.duration.toast-min`** decía «tiempo mínimo» y «se pausa con foco o puntero»; se corrige con D-TOASTTIME y D-TOASTANDROID, igual que el `uso` del catálogo.
+
+  **Preguntas para el PO:**
+  - **El foco inicial de 14b:** G2 dice que, al abrir la hoja de reporte, el foco entra en el título. El encargo pide la regla del diálogo, así que la hoja lo pone en «Cerrar» salvo que se desplace. ¿Se corrige 14b, o la hoja enfoca siempre el título? **Resuelta:** siempre el título (D-SHEETFOCUS, 19/11/2026).
+  - **La nota del tablero de 14d** dice «dura 6 s como mínimo». G2 y el catálogo ya dicen «6 s exactos», pero `G2_Tablero.html` está fuera del encargo. ¿Se corrige? **Resuelta:** sí, en el generador y en el tablero (19/11/2026).
+  - **Los botones apilados de 15d:** G2 dibuja ahí dos botones apilados del mismo ancho. El diálogo los pone uno al lado del otro, como 14c y 16f. ¿Se apilan en 15d, o en el modo compacto? **Resuelta:** en los dos (D-DIALOGSTACK, 19/11/2026).
+  - **«Cancelar» en la hoja de 14b:** el tablero lo dibuja como un botón de texto (`.btn-t`), que `Button` no tiene. La historia solo lleva «Enviar reporte», porque «Cerrar» ya es la opción que no cambia nada. ¿La hoja lleva también «Cancelar», y con qué botón? **Resuelta:** sí, el secundario neutro, como dice G2 § 14 (19/11/2026).
+  - **El botón de cerrar al pasar el puntero y al pulsar:** D-HEADERICON no lo dice, así que no cambia. ¿Se hunde 1 px al pulsarlo, como el neutro? **Resuelta:** sí, y sin color al pasar el puntero (D-HEADERICONSTATE, 19/11/2026).
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - `pnpm test:coverage` y `pnpm test:e2e`, con Docker Desktop en marcha.
+  - El guion previo a pintar que pone `data-text-scale="compact"` (ACC-1, T7).
+
+  **Tamaño:** unas 3.700 líneas escritas a mano en el código, sin contar la documentación: unas 1.360 de pruebas de Testing Library, de los tokens y del contraste, unas 950 en Chromium, unas 430 de historias, unas 920 de código y estilos (los tres componentes, el gancho, el lector de tokens, `Button`, `TabBar`, `CODES`, el token y la prueba de contraste), y el resto, del catálogo y de las decisiones. En la bóveda, unas 30, sin la salida de su prueba ni la copia del catálogo. Supera la guía de 400 porque son tres componentes con sus pruebas, sus historias y sus estilos calculados en cuatro temas, más el token y dos avisos de la revisión del tramo 9; cada componente va en sus propios commits para partir la revisión por tramos de commits.
+
+- 2026-11-19 · **T6, tramo 10: las respuestas del PO a sus cinco preguntas,** con el mismo redactor, en las mismas ramas y con commits nuevos encima, sin reescribir los anteriores, para que la revisión pueda partirse por tramos de commits. Ruta: delegada.
+
+  **Las decisiones** (`a50141b`), en la tabla de decisiones y en ADR-0009: D-SHEETFOCUS, D-DIALOGSTACK y D-HEADERICONSTATE. Las otras dos respuestas no necesitan decisión: «Cancelar» en 14b es el secundario neutro, como dice G2 § 14 (línea 188) y la regla de los botones de las superficies serias, y el botón de texto del tablero es una discrepancia; y la nota de 14d del tablero se corrige.
+
+  **En el código:**
+  - **La hoja abre con el foco en su título** (`07543e2`, D-SHEETFOCUS), con `tabIndex={-1}` y el anillo de G1, con cualquier tamaño de texto, como 14b; el primer tabulador llega a «Cerrar», y al cerrar el foco vuelve a lo que la abrió. «Primero la opción que no cambia nada, y el título si se desplaza» es solo del diálogo, así que esa regla pasa del gancho compartido a `Dialog`: `useModal` recibe ahora el foco de cada modal como una función.
+  - **Las opciones del diálogo se apilan** (`0dd20c3`, D-DIALOGSTACK) a todo el ancho y del mismo ancho con la opción nueva `stacked`, como 15d, y siempre en el modo compacto, en el orden y con el hueco del `.stack` de 15d en el tablero: arriba la opción que no cambia nada, a `space.stack-sm`. La historia nueva «Stacked» es 15d, «¿Cancelar Premium?» con App Store y las muestras del tablero, con sus siete claves de G2 (`pago.cancelar.entrada`, `.titulo`, `.puntos`, `.sin_usar`, `.libros` y `.mantener`, y `pago.cancelar`). No se construye el icono que el tablero dibuja detrás de «Cancelar en App Store», que ninguna decisión nombra.
+  - **«Cerrar» se hunde al pulsarlo** (`597e3c2`, D-HEADERICONSTATE), como el botón neutro, sin color propio al pasar el puntero ni al pulsar.
+  - **«Cancelar» en la historia de 14b** (`f291e6c`): el secundario neutro, debajo de «Enviar reporte», en el orden del tablero. `actions` sigue siendo un hueco de la página.
+
+  **En la bóveda,** en `main`, encima de `6f2449b`, sin tocar `.obsidian/`:
+  - `e1dbc9b`, G2: en § 0.2, la fila «Hoja y diálogo» dice que la regla del foco inicial es del diálogo y que la hoja abre siempre en su título; D-SHEETTALL ya no dice que la hoja siga al diálogo en el foco; los botones del diálogo, uno al lado del otro o apilados; y, junto a D-HEADERICON, los estados de los botones de icono de la cabecera. § 0.5 aclara el foco de la hoja.
+  - `9f02582`, la nota de 14d del tablero: «dura 6 s exactos en todas las plataformas: con el puntero encima se detiene…», en el generador (`G2/herramientas/sheets1.mjs`) y en `G2_Tablero.html`, cuyo diff solo cambia esa nota. **Lo que encontró la regeneración:** `node build.mjs` da la misma nota, byte a byte, pero también reescribe la ruta del generador en el comentario de la cabecera y las variables de los temas, que siguen a los tokens de G1 ganados desde que se generó el tablero (`control.border-*`, `overlay.border` y la sombra en hexadecimal). Por eso el tablero se corrigió solo en esa nota, y esa diferencia queda anotada. `Revisiones_G2/E09_Accesibilidad_i18n.md` no se toca.
+
+  **Rojo y verde:**
+  - El foco de la hoja: en jsdom falla 1 de 33 (el foco en «Cerrar» con el texto normal); en Chromium, 5 de 18 (el anillo del título en los cuatro temas y el foco al abrirla con su botón). Luego, 264 de 264 en `shared/ui` y 53 de 53 pruebas del diálogo y de la hoja en Chromium.
+  - Las opciones apiladas: en jsdom fallan 2 de 18 (ni clase `stacked` ni regla); en Chromium, las dos pruebas nuevas (sin historia, y las opciones del modo compacto una al lado de la otra a 320 px). Luego, 18 de 18 y 33 de 33 en Chromium, con axe de la historia nueva en los cuatro temas. Chromium comprueba, a 320 px y con el texto al 200 %, que las opciones del modo compacto se apilan a todo el ancho, que «Cancelar» y «Bloquear» caben en una línea y que nada se sale de la página.
+  - «Cerrar» al pulsarlo: en jsdom falla 1 de 34 (ninguna regla `:active`); en Chromium, la prueba nueva en los cuatro temas. Luego, 34 de 34 y 30 de 30.
+  - «Cancelar» en 14b: en Chromium fallan la prueba de las medidas de la hoja en los cuatro temas y la prueba nueva de «Cancelar»; luego, 33 de 33.
+  - Bóveda: la prueba del catálogo sigue con 0 fallos.
+
+  **Comprobaciones observadas** (sobre `f291e6c`, con la documentación de este progreso aún sin commit):
+  - `format:check`, `lint`, `lint:css`, `lint:control` (14 reglas), `typecheck`, `check:no-coverage-ignore` (127 archivos) y `tokens:build`.
+  - `pnpm test`, con 55 archivos y 898 pruebas. `pnpm check:contrast`: 204 de 204.
+  - Con Docker Desktop en marcha, `pnpm test:coverage`, con 59 archivos y 918 pruebas: 99,84 % de sentencias, 97,67 % de ramas, 100 % de funciones y 100 % de líneas; los tres componentes, `use-modal.ts`, `read-token.ts`, `Button`, `TabBar` y `AllergenTag`, al 100 %.
+  - `build:storybook`, con el aviso de tamaño de siempre, y `pnpm test:stories`, 456 de 456 en 1,9 min: 67 historias en 4 temas, la prueba de que hay historias y 187 de estilos calculados.
+  - `pnpm test:e2e`, 18 de 18, y después `docker compose down`, sin borrar los volúmenes.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos.
+
+  **Pendiente:**
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+  - El guion previo a pintar que pone `data-text-scale="compact"` (ACC-1, T7).
+  - Regenerar el tablero de G2 entero con los tokens actuales, si el PO lo quiere: hoy cambiaría la cabecera y las variables de los temas, no solo la nota.
+
+  **Tamaño:** unas 376 líneas escritas a mano en el código, sin contar la documentación (las 10 de las decisiones y este progreso): 109 del foco de la hoja, 184 de las opciones apiladas, 49 de «Cerrar» y 34 de «Cancelar»; de ellas, unas 150 en Chromium y unas 70 de historias. En la bóveda, 10.
+
+- 2026-11-22 · **T6, tramo 10: la revisión nativa, parte 1, sin cerrar.** Ruta: directa, por el padre, porque la corrección es una prueba y un comentario ya entendidos.
+  - **Partición:** cuatro partes seguidas. La que proponía el redactor no lo era, porque `7e84a34`, el aviso breve, va entre `63997ef` y `21a9e41`.
+
+    | Parte | Commits | Qué |
+    | --- | --- | --- |
+    | 1 | `9e2c48b` a `40a1b28` | El token, las respuestas, los avisos del tramo 9 y el diálogo |
+    | 2 | `63997ef` | La hoja |
+    | 3 | `7e84a34` a `c986a8b` | El aviso breve, la prueba de más de la hoja y la documentación |
+    | 4 | `a50141b` a la punta | Las respuestas del PO al tramo y la corrección de la parte 1 |
+
+  - **Parte 1** (`review-899cd137a098a8e6`, riesgo medio, lente de fiabilidad, con el consentimiento del PO): un hallazgo crítico, `R3-dialog-serious-button-height`, según el cual el botón serio del diálogo, sin `size="detail"`, quedaría más bajo que el otro. **Es falso:**
+    - `Button` no admite tamaño en la variante seria (`size?: never`);
+    - `button.serious-height` es `size.touch.detail`, 52 px, el mismo valor que `button.height-detail`;
+    - la fila estira las dos opciones a la misma altura.
+  - **La corrección obligatoria** (`ed8dc64`, sobre `40a1b28`): la prueba de Chromium de las medidas del diálogo mide también la segunda opción, y un comentario en `dialog.tsx` dice por qué el botón serio no lleva tamaño. Las comprobaciones nuevas pasan con el código anterior; con la altura del botón serio y el estiramiento rotos a propósito, la segunda opción mide 38 px y la prueba falla. En verde, 27 de 27 pruebas del diálogo en Chromium.
+  - **Sin veredicto:** el validador dirigido no pudo cerrar la corrección. En dos rondas de dos intentos quiso abrir `button.tsx`, que no está entre los archivos de la corrección, y respondió sin el JSON que la revisión admite. **El PO decide seguir sin cerrarla** (22/11/2026): la parte 1 queda sin aprobación nativa, con esta verificación, y su linaje queda abierto sin afectar a las demás partes.
+  - **En la rama:** la corrección entra en la punta como `171daa6`, con `cherry-pick`, en lugar de rebasar la rama sobre `ed8dc64`, para no reescribir los nueve commits siguientes ni dejar hashes viejos en este documento. Sobre `171daa6`, pasan `format:check`, `lint` y `typecheck`; `pnpm test` da 898 de 898, y el diálogo en Chromium, 33 de 33.
+
+- 2026-11-22 · **T6, tramo 10: las partes 2 a 4 de la revisión nativa,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad:
+
+  | Parte | Commits               | Revisión                  | Resultado                 |
+  | ----- | --------------------- | ------------------------- | ------------------------- |
+  | 2     | `63997ef`             | `review-b3cd4f94065d21c2` | Aprobada sin correcciones |
+  | 3     | `7e84a34` a `c986a8b` | `review-521efe304e811aa2` | Aprobada sin correcciones |
+  | 4     | `a50141b` a `0f1d26e` | `review-c12ca0386c0d9e6e` | Aprobada sin correcciones |
+
+  Las tres quedan reconocidas y su autoridad, consumida. El límite revisado del tramo es `0f1d26e`.
+
 ## Siguiente paso
 
-El PR del tramo 9, apilado sobre el #31. Después, con un PR fusionado, el tramo 10: la hoja, el diálogo y el aviso breve, con la skill, tras las cuatro preguntas al PO que deja el tramo 9, y con los avisos de su revisión. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PR del tramo 10 contra `develop`, que cierra T6. Después, T7 (ACC-1), con el guion previo a pintar que pone `data-text-scale="compact"`, y T8, que cierra M1 con `v0.2.0`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

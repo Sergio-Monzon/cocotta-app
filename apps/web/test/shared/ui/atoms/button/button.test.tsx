@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { createRef, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
@@ -39,6 +39,15 @@ describe('Button', () => {
     expect(
       renderButton(<Button type="submit" labelId="onboarding.continuar" />).getAttribute('type'),
     ).toBe('submit');
+  });
+
+  // A dialog gives the focus first to its option that changes nothing (G2 § 0.5).
+  it('hands its element to a ref, so that a dialog can give it the focus', () => {
+    const ref = createRef<HTMLButtonElement>();
+
+    const button = renderButton(<Button ref={ref} labelId="comun.cancelar" />);
+
+    expect(ref.current).toBe(button);
   });
 
   it('does what it is for when pressed', () => {

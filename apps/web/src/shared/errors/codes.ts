@@ -19,6 +19,8 @@ const codes = {
   API_ERROR_STATUS: 'API_ERROR_STATUS',
   /** `Checkbox` received its state with no `onChange`, so no press could ever change it. */
   CHECKBOX_CHECKED_WITHOUT_ON_CHANGE: 'CHECKBOX_CHECKED_WITHOUT_ON_CHANGE',
+  /** `Dialog` received a confirmation that is neither the primary button nor the serious one. */
+  DIALOG_CONFIRM_VARIANT_UNKNOWN: 'DIALOG_CONFIRM_VARIANT_UNKNOWN',
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
   /** `OnboardingOptions` received no options, so its required question had no answer. */
@@ -33,12 +35,16 @@ const codes = {
   STATUS_TONE_UNKNOWN: 'STATUS_TONE_UNKNOWN',
   /** `Switch` received its state with no `onChange`, so no press could ever change it. */
   SWITCH_CHECKED_WITHOUT_ON_CHANGE: 'SWITCH_CHECKED_WITHOUT_ON_CHANGE',
+  /** `TabBar` received no destination, or an empty one, for one of its tabs. */
+  TAB_BAR_HREF_MISSING: 'TAB_BAR_HREF_MISSING',
   /** `TabBar` was told that the open tab is none of its four. */
   TAB_BAR_TAB_UNKNOWN: 'TAB_BAR_TAB_UNKNOWN',
   /** `TextField` received the text that it holds and a text to start with, which cannot both rule. */
   TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
   /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */
   TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE: 'TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE',
+  /** A G1 token that a component reads in its script, such as a duration, is missing or malformed. */
+  TOKEN_UNREADABLE: 'TOKEN_UNREADABLE',
 } as const;
 
 export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);

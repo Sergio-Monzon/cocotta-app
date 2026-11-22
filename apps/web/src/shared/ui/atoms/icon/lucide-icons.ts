@@ -14,6 +14,7 @@ import {
   Search,
   TriangleAlert,
   User,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -32,6 +33,8 @@ export const LUCIDE_ICONS = {
   search: Search,
   book: Book,
   user: User,
+  // The close button of the sheet, in its header, as G2's board draws it (D-HEADERICON).
+  x: X,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

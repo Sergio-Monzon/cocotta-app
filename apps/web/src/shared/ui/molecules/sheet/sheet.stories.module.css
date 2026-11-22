@@ -1,0 +1,20 @@
+/* What the story puts in the sheet, as the board writes 14b: G1's roles and colors. */
+.intro,
+.pledge {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+}
+
+/* `.f-body-sm.sec`. */
+.intro {
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  line-height: var(--cc-typography-body-sm-line-height);
+}
+
+/* `.f-caption.sec`. */
+.pledge {
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  line-height: var(--cc-typography-caption-line-height);
+}

@@ -93,6 +93,22 @@ describe('TabBar', () => {
     expect(() => renderBar(<TabBar {...unknown} />)).toThrow(CODES.TAB_BAR_TAB_UNKNOWN);
   });
 
+  // From the review of M1 tramo 9: a tab with nowhere to go would be a link that leads nowhere, or
+  // no link at all, so the bar refuses it instead of drawing it.
+  it.each([
+    ['no destinations at all', undefined],
+    [
+      'no destination for a tab',
+      { explore: '/explorar', search: '/buscar', recipes: '/recetario' },
+    ],
+    ['an empty destination for a tab', { ...HREFS, profile: '' }],
+  ])('fails with a coded error when it is given %s', (_case, hrefs) => {
+    const props = { current: 'explore', hrefs } as unknown as ComponentProps<typeof TabBar>;
+
+    expect(() => renderBar(<TabBar {...props} />)).toThrow(CodedError);
+    expect(() => renderBar(<TabBar {...props} />)).toThrow(CODES.TAB_BAR_HREF_MISSING);
+  });
+
   // D-TABSTATE: the icon of the open tab keeps the stroke of every icon, with no fill.
   it('draws the icon of the open tab as the others, with no fill and no stroke of its own', () => {
     const bar = renderBar(<TabBar current="explore" hrefs={HREFS} />);

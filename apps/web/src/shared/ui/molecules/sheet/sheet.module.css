@@ -1,0 +1,212 @@
+/*
+ * The bottom sheet of G2 § 0.2 (14b; the board's `.sheetp` and `.handle`), with the PO's decisions
+ * of 18/11/2026 and 19/11/2026 (D-OVERLAYBORDER, D-SMALLMEASURES, D-SAFEAREA, D-OVERLAYWIDTH,
+ * D-HEADERICON, D-SHEETSWIPE, D-SHEETTALL, D-OVERLAYMOTION and D-OVERLAYMEASURES). All of its values
+ * are G1 tokens. It is a native modal `<dialog>`, which the browser puts above the page with the
+ * scrim behind it, as `::backdrop`. The `<dialog>` holds nothing but its panel, so a press on it
+ * that is not on the panel is a press on the scrim.
+ */
+
+/*
+ * At the bottom of the page, as wide as the page and never wider than `overlay.max-width`, in the
+ * middle (D-OVERLAYWIDTH).
+ *
+ * Motion (D-OVERLAYMOTION and D-SHEETSWIPE): it comes up from below in `motion.duration.slow` and
+ * goes down in `base`, with the standard curve. While a person drags it, it follows the pointer
+ * with no motion of its own, `--sheet-drag` down from where it rests, which the script sets; let
+ * go, it goes back in `fast`, or leaves from there. `display` and `overlay` change at the end of the
+ * way out, so that the browser keeps it drawn while it goes down.
+ */
+.sheet {
+  box-sizing: border-box;
+  inset-block: auto 0;
+  width: 100%;
+  max-width: var(--cc-overlay-max-width);
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  overflow: visible;
+  border: none;
+  background: transparent;
+  translate: 0 100%;
+  transition-property: translate, display, overlay;
+  transition-duration: var(--cc-motion-duration-base);
+  transition-timing-function: var(--cc-motion-easing-standard);
+  transition-behavior: allow-discrete;
+}
+
+.sheet[open] {
+  translate: 0 var(--sheet-drag, 0px);
+  transition-duration: var(--cc-motion-duration-slow);
+}
+
+@starting-style {
+  .sheet[open] {
+    translate: 0 100%;
+  }
+}
+
+.sheet[open][data-drag='dragging'] {
+  transition-property: none;
+}
+
+.sheet[open][data-drag='settling'] {
+  transition-duration: var(--cc-motion-duration-fast);
+}
+
+/*
+ * Reduced motion (G1 § 6): it does not slide. It stays where it is, also where a drag left it, and
+ * fades in `base`, 150 ms, on the way out; `slow` is 0, so it comes in at once, as the tokens give.
+ */
+[data-motion='reduce'] .sheet {
+  translate: 0 var(--sheet-drag, 0px);
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+}
+
+[data-motion='reduce'] .sheet[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  [data-motion='reduce'] .sheet[open] {
+    opacity: 0;
+  }
+}
+
+/* The scrim of G2 § 0.2, `scrim.modal`, which comes and goes with the sheet. */
+.sheet::backdrop {
+  background: var(--cc-color-scrim-modal);
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: var(--cc-motion-duration-base);
+  transition-timing-function: var(--cc-motion-easing-standard);
+}
+
+.sheet[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--cc-motion-duration-slow);
+}
+
+@starting-style {
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/*
+ * `surface.raised` with the border of the overlays and the radius of a card on top. Its padding is
+ * `space.stack-sm` on top and `space.gutter` at the sides, the board's 8 and 16
+ * (D-OVERLAYMEASURES), and below, `space.stack-lg` and the safe area of the device, where the board
+ * has 40 (D-SAFEAREA). Its parts are `space.stack-md` apart, the board's 12. It reaches
+ * `space.stack-md` from the top at most, and its content scrolls when it does not fit (D-SHEETTALL),
+ * with its buttons at the end.
+ */
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+  max-height: calc(100dvh - var(--cc-space-stack-md));
+  overflow-y: auto;
+  padding-top: var(--cc-space-stack-sm);
+  padding-inline: var(--cc-space-gutter);
+  padding-bottom: calc(var(--cc-space-stack-lg) + env(safe-area-inset-bottom));
+  border: var(--cc-overlay-border-width) solid var(--cc-color-overlay-border);
+  border-radius: var(--cc-radius-card) var(--cc-radius-card) 0 0;
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+}
+
+/*
+ * The handle, `sheet.handle-width` × `sheet.handle-height` in `border.strong` with the radius of a
+ * chip, and `space.stack-2xs` under it, the board's 4 (D-SMALLMEASURES and D-OVERLAYMEASURES). The
+ * drag starts here or on the header, so the browser does not take the pointer to scroll.
+ */
+.handle {
+  flex: none;
+  width: var(--cc-sheet-handle-width);
+  height: var(--cc-sheet-handle-height);
+  margin: 0 auto var(--cc-space-stack-2xs);
+  border-radius: var(--cc-radius-chip);
+  background: var(--cc-color-border-strong);
+  touch-action: none;
+}
+
+/* The title and the close button, `space.stack-sm` apart, the board's 8. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cc-space-stack-sm);
+  touch-action: none;
+}
+
+/* The title, in the `h2` role of G1 § 4, as the board's `.f-h2`. */
+.title {
+  margin: 0;
+  font-family: var(--cc-typography-h2-font-family);
+  font-size: var(--cc-typography-h2-font-size);
+  font-weight: var(--cc-typography-h2-font-weight);
+  line-height: var(--cc-typography-h2-line-height);
+  letter-spacing: var(--cc-typography-h2-letter-spacing);
+  /* The soft, non-quirky cut of the serif (G1). These axes are not tokens. */
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 0;
+  font-optical-sizing: auto;
+}
+
+/*
+ * The close button of the header (D-HEADERICON): 44 × 44 at least, round, in `text.primary`, as
+ * the board's `.ib`, with its icon at `icon.size.md`, which `Icon` draws at 1 em.
+ */
+.close {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--cc-size-touch-min);
+  min-height: var(--cc-size-touch-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--cc-radius-chip);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+  font-size: var(--cc-icon-size-md);
+  cursor: pointer;
+}
+
+/* G1 § 3.5, on the close button and on the title, which takes the focus when the sheet scrolls. */
+.close:focus-visible,
+.title:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .close:focus-visible,
+[data-contrast='more'] .title:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * D-HEADERICONSTATE: as the neutral button (D-HOVER and D-TABSTATE), no color on hover or when
+ * pressed; pressed, it sinks 1 px.
+ */
+.close:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+}
+
+/* The board's `.stack`: the buttons one under the other, as wide as the sheet, `space.stack-sm` apart. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-sm);
+}

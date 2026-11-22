@@ -22,6 +22,8 @@
 //   `OVERLAY_PAIRS`, are the border of the sheet and the dialog (D-OVERLAYBORDER), only in the dark
 //   themes, one of them against the scrim laid over the canvas: a background can be a translucent
 //   token over an opaque one, composited as the browser does and as G1 measures the photo veil.
+//   One more, in `TOAST_PAIRS`, is the fill of the toast, which has no border, against
+//   `surface.alt` (D-TOASTBORDER).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -281,6 +283,17 @@ export const OVERLAY_PAIRS = [
 ].map((pair) => [...pair, { themes: ['dark', 'darkHighContrast'] }]);
 
 /**
+ * Not the vault's either: the PO's decision D-TOASTBORDER (M1, 19/11/2026). The toast has no border,
+ * so its fill, `toast.background` (`action.serious.bg`, which is `text.primary`), must stand out from
+ * the surfaces by itself, a shape. G1's annex A measures it against the canvas (in `PAIRS`) and, as
+ * `text.primary`, against the card in the four themes, but against `surface.alt` only in dark at
+ * 7:1, so that pair is measured here. Its lowest is 13.07:1, in light.
+ */
+export const TOAST_PAIRS = [
+  ['toast · shape against surface.alt', 'toast.background', 'color.surface.alt', 'ui'],
+];
+
+/**
  * The serious button painted with `color.text.inverse`, the mistake that its own token prevents. It
  * must fail in the dark themes: if it passed, the check could not see that mistake. In the light
  * themes it passes, which is why nobody would notice it there.
@@ -352,7 +365,14 @@ export function readThemes(tokens = TOKENS) {
 export function checkComponentContrast(
   themes,
   {
-    pairs = [...PAIRS, ...STATE_PAIRS, ...CONTROL_PAIRS, ...CHOICE_PAIRS, ...OVERLAY_PAIRS],
+    pairs = [
+      ...PAIRS,
+      ...STATE_PAIRS,
+      ...CONTROL_PAIRS,
+      ...CHOICE_PAIRS,
+      ...OVERLAY_PAIRS,
+      ...TOAST_PAIRS,
+    ],
     negativeControl = NEGATIVE_CONTROL,
   } = {},
 ) {

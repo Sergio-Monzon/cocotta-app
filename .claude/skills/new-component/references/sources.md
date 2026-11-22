@@ -30,6 +30,8 @@ A component may have no sheet of its own: the link's values are spread over § 0
 | A pattern drawn with gradients, such as the allergen band's `.b-alg` | An asset: the board's drawing kept in the module, in the color token (`allergen.border`), with its sizes as the drawing's, like the coordinates of an icon. Decorative and `aria-hidden` |
 | `border:1px`, a hairline such as the top of `.tabbar` | `--cc-border-width-hairline` (D-SMALLMEASURES) |
 | A translucent color over another, such as `scrim.modal` behind a sheet | A contrast pair whose background is the layers from the top down, composited by `tools/check-contrast.mjs`; a pair that is not drawn in a theme names the themes where it is |
+| A sheet or a dialog (`.sheetp`, `.dialog`), with `.backdrop` behind it | The native `<dialog>` with `showModal()`, its scrim as `::backdrop`, and `shared/ui/modal/use-modal.ts` for the focus. Its motion with `@starting-style` and discrete transitions of `display` and `overlay` |
+| A value that rules what the script does, such as how long the toast lasts | `shared/ui/tokens/read-token.ts`, which reads the token from the page; never a number in the code |
 | The compact mode of G2 § 12 (`e` ≥ 1.5, `.x2` on the board) | `[data-text-scale='compact']` on the root, which the script before the first paint sets; a story sets it in `beforeEach` and removes it after |
 | A value with no token | The closest token, a comment that says so, and a PO question. The link's underline offset went that way before it became a token |
 
@@ -61,6 +63,9 @@ Each one has its tests in `apps/web/test/shared/ui/` at the same path.
 | `shared/ui/molecules/onboarding-options/` | A group with one stop of the Tab key and the arrows, as a native radio group, and a state that keeps the size of the card |
 | `shared/ui/atoms/allergen-tag/` | Kinds with their own props, each one read loosely to throw its code; a decorative pattern as an asset; a list of catalog names joined by `intl.formatList` |
 | `shared/ui/molecules/tab-bar/` | A `<nav>` of links with `aria-current="page"`, the state drawn from that attribute, and labels hidden from sight in the compact mode, never from assistive technology |
+| `shared/ui/molecules/dialog/` | A native modal `<dialog>`: the page owns `open`, Escape only asks; the focus on the option that changes nothing, or on the title when it scrolls; a jsdom stand-in for `showModal()` in `test/setup.ts` |
+| `shared/ui/molecules/sheet/` | A pointer gesture: where it may start, its speed from a token, and its test in Chromium with the times written in the events; a modal whose focus starts on its title, unlike the dialog's |
+| `shared/ui/molecules/toast/` | A live region mounted before its first text, a timer from a token, and Playwright's clock to test it |
 
 ## In a browser
 
@@ -71,6 +76,6 @@ pnpm build:storybook
 node e2e/support/static-server.ts apps/web/storybook-static 6008
 ```
 
-The server prints the address where it listens; with port 0, the system picks a free port. Then open `http://127.0.0.1:6008/iframe.html?id=atoms-<name>--<story>&viewMode=story&globals=theme:dark-more`. A screenshot fails if the browser pane is hidden. In that case, read `getComputedStyle` and `getBoundingClientRect` of the component in each theme. Stop the server when done. What must stay true, such as a color on hover or a height, goes into `e2e/stories/computed-styles.spec.ts`, which compares each computed value with its token in the four themes. Chromium draws a 1.5 px border as 1 px: add up what it draws, not the token. Add `;motion:reduce` to `globals` for reduced motion.
+The server prints the address where it listens; with port 0, the system picks a free port. Then open `http://127.0.0.1:6008/iframe.html?id=atoms-<name>--<story>&viewMode=story&globals=theme:dark-more`. A screenshot fails if the browser pane is hidden. In that case, read `getComputedStyle` and `getBoundingClientRect` of the component in each theme. Stop the server when done. What must stay true, such as a color on hover or a height, goes into `e2e/stories/computed-styles.spec.ts`, which compares each computed value with its token in the four themes. Chromium draws a 1.5 px border as 1 px: add up what it draws, not the token. Add `;motion:reduce` to `globals` for reduced motion. A component that enters with motion, such as an overlay, has its stories finish that motion when they mount (`document.getAnimations()`), so that axe reads its final colors and not a frame of a fade; the motion itself is measured with `getAnimations()` right after the click that starts it.
 
 axe skips the contrast of a control with `aria-disabled` and of the text that names it, and of text hidden from sight, such as the labels of the compact tab bar, so the proof of step 6 only fails the stories with visible, active text. The text of an inactive control is checked by `tools/check-contrast.mjs` and by the computed styles instead.
