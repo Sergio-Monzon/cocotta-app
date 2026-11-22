@@ -1202,6 +1202,9 @@ for (const theme of THEMES) {
       expect(first.width).toBeCloseTo(second.width);
       expect(second.x - first.x - first.width).toBeCloseTo(await pxOf(page, '--cc-space-stack-sm'));
       expect(first.height).toBeGreaterThanOrEqual(await pxOf(page, '--cc-button-height-detail'));
+      // The serious option takes no `size`: `button.serious-height` keeps it at the same 52 px.
+      expect(second.height).toBeGreaterThanOrEqual(await pxOf(page, '--cc-button-height-detail'));
+      expect(second.height).toBeCloseTo(first.height);
       expect(await style(dialog.getByRole('heading'), 'font-size')).toBe(
         await token(page, 'font-size', '--cc-typography-h2-font-size'),
       );

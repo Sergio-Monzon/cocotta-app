@@ -111,6 +111,7 @@ export function Dialog({
           labelId={cancelId}
           onClick={onCancel}
         />
+        {/* The serious button takes no `size`: `button.serious-height` always makes it 52 px. */}
         {confirmVariant === 'serious' ? (
           <Button
             variant="serious"
