@@ -27,6 +27,26 @@ function readSurfaceColors(): { light: string; dark: string } {
   return JSON.parse(readFileSync(path, 'utf8')) as { light: string; dark: string };
 }
 
+/**
+ * The text scale from which G2's compact mode starts, `cook.compact-from-scale`, for
+ * `public/theme.js` (ADR-0010). G1 builds it only for TypeScript, which `packages/tokens` does not
+ * emit, and keeps it out of the CSS, so it is read from its source in that package. `pnpm test:e2e`
+ * checks that the built page carries the same value.
+ */
+function readCompactFromScale(): string {
+  const packageRoot = join(dirname(require.resolve('@cocotta/tokens/surface-colors.json')), '..');
+  const path = join(packageRoot, 'tokens', 'component', 'product.json');
+  const tokens = JSON.parse(readFileSync(path, 'utf8')) as {
+    cook?: { 'compact-from-scale'?: { $value?: unknown } };
+  };
+  const value = tokens.cook?.['compact-from-scale']?.$value;
+  // A reference or a dimension would fill in a value that the script cannot read.
+  if (typeof value !== 'number' || !(value > 0)) {
+    throw new Error(`cook.compact-from-scale in ${path} must be a positive number.`);
+  }
+  return String(value);
+}
+
 /** Fills in the values of `index.html` that come from the catalog and the tokens. */
 function fillIndexHtml(values: Record<string, string>): Plugin {
   return {
@@ -74,7 +94,12 @@ export default defineConfig(({ command, mode }) => {
     server: { port: 5173, strictPort: true },
     plugins: [
       react(),
-      fillIndexHtml({ APP_NAME: name, SURFACE_LIGHT: surface.light, SURFACE_DARK: surface.dark }),
+      fillIndexHtml({
+        APP_NAME: name,
+        SURFACE_LIGHT: surface.light,
+        SURFACE_DARK: surface.dark,
+        COMPACT_FROM_SCALE: readCompactFromScale(),
+      }),
       copyLicenses(),
       VitePWA({
         registerType: 'autoUpdate',

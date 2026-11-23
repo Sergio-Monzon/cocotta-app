@@ -56,6 +56,9 @@ describe('the cache policy on Cloudflare Pages', () => {
     // Pages redirects it to `/`, and the redirect carries the headers too.
     ['/index.html', 'no-cache'],
     ['/sw.js', 'no-cache'],
+    // The script that sets the theme before the first paint (ADR-0010): an old one would read the
+    // choices of ACC-1 in an old way.
+    ['/theme.js', 'no-cache'],
     ['/manifest.webmanifest', 'no-cache'],
     // A route of the app. With no `404.html` at the top of the build, Pages answers with `index.html`.
     ['/recipes/1', 'no-cache'],

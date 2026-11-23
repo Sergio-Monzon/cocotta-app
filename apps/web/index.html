@@ -8,7 +8,13 @@
     <meta name="theme-color" content="%SURFACE_DARK%" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script src="/theme.js"></script>
+    <!-- What the script needs from the tokens, filled in at build: no G1 value is written in it. -->
+    <script
+      src="/theme.js"
+      data-compact-from-scale="%COMPACT_FROM_SCALE%"
+      data-surface-light="%SURFACE_LIGHT%"
+      data-surface-dark="%SURFACE_DARK%"
+    ></script>
   </head>
   <body>
     <div id="root"></div>
