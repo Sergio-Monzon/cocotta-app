@@ -29,7 +29,7 @@ Plan del TFM, fila M1, y «Hueco 6» de `07-Desarrollo/Revision_Skills_y_Calidad
   - la regla «un átomo no pide datos»;
   - la prueba de contraste de los pares de G2 en la CI;
   - axe con la regla AAA en los dos temas a 7:1.
-- **ACC-1:** contraste, tamaño del texto y movimiento, guardados en el dispositivo. Mandan sobre la preferencia del sistema y se aplican antes de pintar.
+- **ACC-1:** tema claro u oscuro, contraste, tamaño del texto y movimiento, guardados en el dispositivo. Cada ajuste empieza en «Sistema», una elección explícita manda sobre la preferencia del sistema y todo se aplica antes de pintar (D-ACCTHEME y D-ACCSYSTEM).
 - **Lo primero de los avisos abiertos de M0:** el texto de los errores que llega a Sentry. Los demás avisos del grupo M1 entran cuando tocan su zona.
 
 **Fuera de alcance:**
@@ -70,7 +70,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 - [x] T3 — Tokens completos: los tamaños fluidos, los avisos de Style Dictionary activados, las pruebas de G1 que faltan (alias T-1 a T-8, capas, referencias, formato y movimiento) y `latin-ext`. De la revisión de T2: `isHighContrast` en `tools/check-contrast.mjs` debe consultar los temas en lugar de buscar un sufijo, y un color con transparencia debe dar el aviso propio de la herramienta en lugar de una excepción. Ruta: delegada.
 - [x] T4 — Storybook y `shared/ui`: Storybook con los cuatro temas, la política de cobertura de los componentes, Lucide y los iconos propios, y los tres primeros componentes. Ruta: delegada. Necesita D-COMP.
 - [x] T5 — La skill `new-component`, a partir de esos tres componentes. De la revisión de T4: el servidor estático de `pnpm test:stories` necesita manejar el error de `listen` y el del flujo de lectura, fallar si falta el puerto, probar su defensa contra rutas fuera de la carpeta y mostrar su salida en Playwright; `Icon` y `Status` deben fallar con un error propio ante un nombre o un tono desconocido. Ruta: delegada.
-- [ ] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cinco tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada. Los tramos 6 a 9 están hechos y revisados: el 8 se fusionó como PR #31 y el 9 como PR #32. El tramo 10 construye los tres últimos componentes y cierra T6 en cuanto se revise y se fusione.
+- [x] T6 — Las decisiones del PO sobre G1 y G2 y el resto de componentes de G2, con la skill, en cinco tramos. `Link`, el primero de los nueve componentes, ya se hizo en T5 con la skill. Ruta: delegada. Los cinco tramos están hechos y revisados: el 8 se fusionó como PR #31, el 9 como PR #32 y el 10 como PR #33 (`9bc1b4c`).
   - **Tramo 6:** las ocho decisiones del 15/11/2026 (D-STROKE a D-EXTERNAL), en la bóveda y en el código. De la revisión de T5: probar las ramas `alias` y `eliminada` de `celebrar.comentar.enlace`, dar a la prueba del flujo cortado del servidor estático un resultado determinista, y probar que el script del servidor arranca y sirve un archivo. Hecho y revisado (`review-119dc888b6713ddc`, aprobada sin correcciones).
   - **Tramo 7:** las once decisiones del 17/11/2026 sobre los controles de formulario (D-CHECK a D-SWITCHNAME): todos sus tokens y sus cambios de G1 y G2, también los de la casilla, el interruptor y la opción, y el campo de texto. De la revisión del tramo 6: los estilos calculados en Chromium dentro de `pnpm test:stories`, `stylePage` ante una clase que no existe, la prueba del script del servidor sin un puerto elegido antes y las menciones a `lucide-react` 1.73.0 en ADR-0009. Hecho y revisado (`review-cb4594a75393cded`, aprobada sin correcciones).
   - **Tramo 8:** la casilla, el interruptor y la opción de onboarding, solo los componentes: sus tokens y su texto de G2 ya están, y D-SWITCHCHECK, la respuesta del PO al tramo. Hecho y revisado en tres partes, todas aprobadas sin correcciones. De la revisión del tramo 7, también hecho:
@@ -83,16 +83,13 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
     - que una opción sin texto en el catálogo falle en lugar de quedar sin nombre;
     - quitar de `e2e/stories/computed-styles.spec.ts` las comprobaciones con valores escritos a mano que repiten las de los tokens (los tamaños del interruptor y `0.2s`), y comprobar `data-motion` solo donde importa;
     - añadir al anexo B de G2 los 9 pares de contraste del tramo 8 (`CHOICE_PAIRS`).
-  - **Tramo 10:** el diálogo, la hoja y el aviso breve, con las cuatro respuestas del PO del 19/11/2026 a las preguntas del tramo 9 (D-TOASTANDROID, D-SWIPEVELOCITY, D-OVERLAYMEASURES y D-TOASTBORDER) y el token nuevo `motion.velocity.dismiss`, y después las respuestas del PO a sus cinco preguntas (D-SHEETFOCUS, D-DIALOGSTACK y D-HEADERICONSTATE, «Cancelar» en 14b y la nota de 14d del tablero). Hecho; pendiente de la revisión nativa. De la revisión del tramo 9, también hecho:
+  - **Tramo 10:** el diálogo, la hoja y el aviso breve, con las cuatro respuestas del PO del 19/11/2026 a las preguntas del tramo 9 (D-TOASTANDROID, D-SWIPEVELOCITY, D-OVERLAYMEASURES y D-TOASTBORDER) y el token nuevo `motion.velocity.dismiss`, y después las respuestas del PO a sus cinco preguntas (D-SHEETFOCUS, D-DIALOGSTACK y D-HEADERICONSTATE, «Cancelar» en 14b y la nota de 14d del tablero). Hecho y revisado en cuatro partes: la 1 quedó sin cerrar por decisión del PO, y las otras tres, aprobadas sin correcciones. De la revisión del tramo 9, también hecho:
     - probar las ramas que faltaban de las defensas de `AllergenTag`: `allergens` ausente, un alérgeno que no es texto y un nivel de picante que no es número;
     - que `TabBar` falle si `hrefs` falta, le falta una pestaña o trae una vacía.
-- [ ] T7 — ACC-1 en el dispositivo:
-  - las preferencias guardadas;
-  - el guion previo a pintar;
-  - la hoja de ajustes con sus textos;
-  - las e2e, que alcanzan los temas también por la preferencia.
-
-  Ruta: delegada. Necesita D-ACC.
+- [ ] T7 — ACC-1 en el dispositivo, en tres pasos. Necesitaba D-ACC, que el PO resolvió el 23/11/2026 con seis decisiones, de D-ACCTHEME a D-ACCSTORAGE.
+  - [x] **T7.1 — Las decisiones y el borrador de G2:** las seis decisiones, en este documento, en G1, en sus tokens y en la historia de ACC-1; la lámina de la hoja de ajustes (G2 § 14) y sus 14 claves en el catálogo de G2, con su prueba; [ADR-0010](../../docs/adr/0010-preferencias-de-accesibilidad-en-el-dispositivo.md), en estado _propuesta_; y el cierre de T6. Sin código de la app. Ruta: delegada.
+  - [ ] **T7.2 — Las preferencias guardadas y el guion previo a pintar:** el guardado en el dispositivo; `public/theme.js` con la elección guardada, el tamaño, `data-text-scale` y `<meta name="theme-color">`; y las e2e que llegan a los cuatro temas por la preferencia guardada, no solo por el sistema. No usa ningún texto. Empieza cuando el PO apruebe los textos de T7.1. Ruta: delegada.
+  - [ ] **T7.3 — La hoja de ajustes y su botón de entrada:** sus 14 claves en `es-ES.json`; la hoja con los cuatro grupos de radios; el botón «Accesibilidad» de la cabecera; sus historias y sus pruebas en Chromium; y la e2e del zoom pendiente desde el 14/11/2026 («Tamaños fluidos, decisión del PO»). Ruta: delegada.
 
 - [ ] T8 — Cierre: medidas, avisos abiertos, nota del hito en la bóveda y la versión `v0.2.0`. Ruta: inline.
 
@@ -102,7 +99,12 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
 | --- | --- | --- | --- |
 | D-SENTRY | **Resuelta (14/11/2026):** el texto de los errores no sale nunca. Se envían el tipo y la pila, y los errores de nuestro código llevan además un código fijo sin datos, como `RECIPE_NOT_FOUND`. Se descartan «solo el tipo» y «texto filtrado», porque un filtro nunca es completo frente a un dato de salud en texto libre | — | — |
 | D-COMP | **Resuelta (14/11/2026):** la base de 12:<br>– botón con su variante seria;<br>– campo de texto, casilla e interruptor;<br>– enlace;<br>– estado con icono propio;<br>– hoja o diálogo, y aviso;<br>– icono;<br>– etiqueta de alérgeno;<br>– barra de pestañas;<br>– opción de onboarding.<br>Se descartan añadir tres piezas de recetas (15), que adelantaban M3, y la ola 0-1 sola (9) | — | — |
-| D-ACC | Qué incluye ACC-1. ¿También claro y oscuro (E5) o solo contraste, tamaño y movimiento (la historia)? ¿Contraste en dos niveles o solo normal y 7:1, como los tokens? ¿Qué pasos de tamaño? | Antes de T7 | T7 |
+| D-ACCTHEME | **Resuelta (23/11/2026), de D-ACC:** ACC-1 elige también claro u oscuro, con «Sistema», «Claro» u «Oscuro», como proponía E5 § 1.4. Por eso el guion previo a pintar mantiene también `<meta name="theme-color">` con la superficie del tema que se ve (T7.2). Entra en G1, en sus tokens, en la historia y en G2 § 14 | — | — |
+| D-ACCSYSTEM | **Resuelta (23/11/2026), de D-ACC:** cada ajuste tiene «Sistema» por defecto, y una elección explícita manda sobre el sistema. Tema: Sistema, Claro y Oscuro. Contraste: Sistema, Normal y Más contraste (7:1), con los dos niveles de los tokens, sin un tercero. Movimiento: Sistema, Completo y Reducido. «Sistema» es también la manera de volver. Mantiene el criterio de M1 («manda sobre la preferencia del sistema») y sustituye la lectura «o» de G1 (§ 3.2 y § 6) y del README de sus tokens, donde ACC-1 solo podía añadir: se corrigen los dos | — | — |
+| D-ACCSIZE | **Resuelta (23/11/2026), de D-ACC:** el tamaño del texto va en pasos de 100, 125, 150, 175 y 200 %. 100 % es el tamaño propio del navegador y hace de «Sistema». Ninguno baja de 100 % (PR-27, 13 px como mínimo). El modo compacto empieza en 150 % (`cook.compact-from-scale`) | — | — |
+| D-ACCSHEET | **Resuelta (23/11/2026), de D-ACC:** la hoja de ajustes usa la `Sheet` que ya existe, con un grupo de radios por ajuste: filas de 44 px como mínimo con los tokens del radio, que se comportan como un grupo de radios nativo, dentro de un `fieldset` con su `legend`. Cada elección se aplica al momento, sin «Guardar». Los textos van antes al catálogo de G2, y el PO los aprueba antes de construir | — | — |
+| D-ACCENTRY | **Resuelta (23/11/2026), de D-ACC:** la hoja se abre con un botón de icono de 24 px de la cabecera (D-HEADERICON y D-HEADERICONSTATE), arriba a la derecha de la página en la que se esté, con el icono `accessibility` de Lucide y el nombre accesible «Accesibilidad». Pasa a Perfil › Ajustes cuando exista el perfil | — | — |
+| D-ACCSTORAGE | **Resuelta (23/11/2026), de D-ACC; el nombre es de este documento:** los ajustes viven en el almacenamiento local del dispositivo, nunca en cookies (PR-36), y la sincronización con la cuenta espera a M2. **Nota legal, pendiente de confirmar por Legal** (G2-N17), como los nombres de los alérgenos: la guía de cookies de la AEPD trata como técnicas, exentas de consentimiento, las preferencias de interfaz que elige la propia persona, aunque no sean de sesión, y el art. 22.2 de la LSSI cubre cualquier almacenamiento en el equipo, así que vale también para el local. Fuentes: la [nota de la AEPD](https://www.aepd.es/es/prensa-y-comunicacion/notas-de-prensa/aepd-actualiza-guia-cookies-para-adaptarla-a-nuevas-directrices-cepd) (11/07/2023) y el [artículo de Cuatrecasas](https://www.cuatrecasas.com/es/spain/tecnologia-medios-digitales/art/cookies-repaso-actualidad-nuevas-obligaciones) (15/01/2024). Las dos confirman la exención de las de personalización que elige la persona, como el idioma; ninguna habla de su duración ni del almacenamiento local, que quedan para Legal | — | — |
 | D-ICON | **Resuelta (14/11/2026):** los 19 iconos propios de G1 entran ya en el repositorio de la app, mientras es privado, y Lucide cubre el resto. Si al publicar no pueden ser públicos, hay que sacarlos de todo el historial de Git (anotado en P-41). Se descartan «solo Lucide» y cargarlos en la compilación desde un paquete privado aparte | — | — |
 | D-STROKE | **Resuelta (15/11/2026):** el trazo de 1,75 de los iconos pasa a ser el token de componente `icon.stroke-width` de G1, un número sin unidad. `Icon` lo toma por su clase, y la constante `STROKE_WIDTH` desaparece | — | — |
 | D-STATUS | **Resuelta (15/11/2026):** el estado se queda con sus medidas, todas tokens: `body`, `radius.control`, `border-width.control`, relleno `space.stack-md` y hueco `space.stack-sm`. G2 § 0.4 las escribe como las oficiales, en lugar de las del tablero, que no son tokens. El código no cambia | — | — |
@@ -164,7 +166,7 @@ Decisiones por defecto, que el PO puede cambiar:
 - **Componentes:** 12-15 componentes de G2 están en Storybook. Cada uno tiene sus textos del catálogo, su prueba y axe en los cuatro temas.
 - **La skill:** `new-component` existe y se usó al menos en un componente.
 - **Puertas:** Stylelint y la regla de textos bloquean en el pre-commit y en la CI, y la CI comprueba el contraste de los pares de G2.
-- **ACC-1:** se guarda en el dispositivo, manda sobre el sistema y se aplica sin parpadeo al cargar.
+- **ACC-1:** el tema, el contraste, el tamaño y el movimiento se guardan en el dispositivo, mandan sobre el sistema salvo con «Sistema» y se aplican sin parpadeo al cargar.
 - **Sentry:** no recibe el texto de ningún error.
 - **La demo:** muestra todo lo anterior, en la versión `v0.2.0`.
 
@@ -188,7 +190,8 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 7, rama `feat/m1-form-controls` (T6, las decisiones del PO del 17/11/2026), desde `develop` en `5dbe25e`: `fa36678` (los tokens), `bd3939f` (los pares de contraste), `bb681a6` (`stylePage`), `004f0e1` (el puerto del servidor estático), `2fbcf47` (el campo de texto), `6245b48` (los estilos calculados en Chromium) y `dfb1183` (la documentación, con este progreso). Después, con las respuestas del PO: `cb1babc` (el texto inactivo en la prueba de contraste), `c5acd53` (el campo inactivo en `text.secondary`), `764b662` (`maxLength`) y el commit que incluye su progreso. En la bóveda, `05e3973` (G1 y sus tokens), `2f8cabb` (G2) y `3a1d1ec` (el nombre del interruptor en el tablero y su prueba); después, `de8551f` (el inactivo de 15e), `5ee23ea` (el generador del tablero y la copia de G3) y `2ce514f` (los bordes en G1), y `3b05cc2` (el campo de 15e en el generador del tablero, `sheets1.mjs`). Después, el commit que anota la revisión (`b0ccdac`). PR #30 contra `develop`, abierto.
   - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Después, el commit que anota la revisión. El tramo 7 (PR #30) se fusionó como `7fb35c9`, así que el PR del tramo 8 va contra `develop`: es el PR #31, fusionado en `develop` como `6226fcc`.
   - Tramo 9, rama `feat/m1-tags-tabs` (T6, las decisiones del PO del 18/11/2026, la etiqueta de alérgeno y la barra de pestañas), apilada sobre la del tramo 8 en `2fd738b`: `a4468f3` (el estado de la casilla y del interruptor, y la pregunta sin respuesta), `e48f7fe` (los estilos calculados del interruptor, solo desde sus tokens), `254aaa4` (los tokens), `c14e028` (el borde de las hojas frente al velo), `c297cb8` (`AllergenTag`), `e287860` (`TabBar`) y el commit de la documentación, que incluye este progreso. En la bóveda, `8db7f1d` (G1 y sus tokens), `c927035` (G2) y `33f84ef` (el catálogo de G2, su copia y su prueba), y después `c66f8e3` (la conjunción de las listas, en G2). Después, `b402cc6` (la conjunción, en el documento y en ADR-0009) y `119e033`, que anota la revisión. Es el PR #32, fusionado en `develop` como `4ad8f48`.
-  - Tramo 10, rama `feat/m1-overlays` (T6, las respuestas del PO del 19/11/2026, el diálogo, la hoja y el aviso breve), apilada sobre la del tramo 9 en `119e033`: `9e2c48b` (`motion.velocity.dismiss` y las cuatro respuestas), `571dd80` (los avisos de la revisión del tramo 9), `40a1b28` (el diálogo), `63997ef` (la hoja), `7e84a34` (el aviso breve), `21a9e41` (la rama que faltaba en la cobertura de la hoja) y `c986a8b` (la documentación). Después, con las respuestas del PO: `a50141b` (las decisiones), `07543e2` (el foco de la hoja), `0dd20c3` (las opciones apiladas del diálogo), `597e3c2` («Cerrar» al pulsarlo), `f291e6c` («Cancelar» en 14b) y el commit de la documentación, que incluye su progreso. En la bóveda, `1462af6` (G1 y sus tokens) y `6f2449b` (G2 y su catálogo), ya publicados en `origin/main`, y después `e1dbc9b` (G2) y `9f02582` (la nota de 14d del tablero). Con el #32 fusionado, su PR irá contra `develop`.
+  - Tramo 10, rama `feat/m1-overlays` (T6, las respuestas del PO del 19/11/2026, el diálogo, la hoja y el aviso breve), apilada sobre la del tramo 9 en `119e033`: `9e2c48b` (`motion.velocity.dismiss` y las cuatro respuestas), `571dd80` (los avisos de la revisión del tramo 9), `40a1b28` (el diálogo), `63997ef` (la hoja), `7e84a34` (el aviso breve), `21a9e41` (la rama que faltaba en la cobertura de la hoja) y `c986a8b` (la documentación). Después, con las respuestas del PO: `a50141b` (las decisiones), `07543e2` (el foco de la hoja), `0dd20c3` (las opciones apiladas del diálogo), `597e3c2` («Cerrar» al pulsarlo), `f291e6c` («Cancelar» en 14b) y el commit de la documentación, que incluye su progreso. En la bóveda, `1462af6` (G1 y sus tokens) y `6f2449b` (G2 y su catálogo), ya publicados en `origin/main`, y después `e1dbc9b` (G2) y `9f02582` (la nota de 14d del tablero). Es el PR #33, fusionado en `develop` como `9bc1b4c`, que cierra T6; la bóveda está publicada en `origin/main` hasta `9f02582`.
+  - Tramo 11, rama `feat/m1-acc1` (T7.1, las decisiones D-ACC y el borrador de G2), desde `develop` en `9bc1b4c`: `82c3f12` (ADR-0010) y el commit que incluye este progreso. En la bóveda, `4ae41aa` (G1 y sus tokens), `88d042f` (la historia de ACC-1), `cc7dd41` (G2 y su catálogo) y `3d96357` (la prueba del catálogo), sin publicar.
 
 ## Progreso
 
@@ -1078,6 +1081,64 @@ Decisiones por defecto, que el PO puede cambiar:
 
   Las tres quedan reconocidas y su autoridad, consumida. El límite revisado del tramo es `0f1d26e`.
 
+- 2026-11-23 · **El PO fusiona el #33 (`9bc1b4c`), que cierra T6,** con la bóveda publicada hasta `9f02582`.
+
+- 2026-11-23 · **T7.1, con un redactor delegado: las decisiones D-ACC y el borrador de G2.** Ruta: delegada, porque toca más de 2 archivos no triviales en dos repositorios: la bóveda (G1, sus tokens, G2, su catálogo y su prueba, y la historia de ACC-1) y el código (ADR-0010 y este documento). Sin código de la app: el PO aprueba antes los textos (D-ACCSHEET).
+
+  **Las seis decisiones del PO del 23/11/2026,** en la tabla de decisiones, en lugar de la fila abierta de D-ACC: D-ACCTHEME, D-ACCSYSTEM, D-ACCSIZE, D-ACCSHEET, D-ACCENTRY y el guardado, que este documento llama D-ACCSTORAGE. El alcance (ACC-1 gana el tema) y el criterio de aceptación de ACC-1 las recogen.
+
+  **En la bóveda,** en `main`, sin tocar `.obsidian/` y sin publicar:
+  - `4ae41aa`, G1 y sus tokens. § 1 y § 3.1: ACC-1 elige también el tema, y sus elecciones explícitas mandan sobre el sistema. § 3.2 y § 6 dejan la lectura «o». § 4 da los pasos de tamaño. § 3.1 explica por qué la interfaz dice «Más contraste». El README de los tokens escribe el contrato de los atributos con sus valores resueltos (`normal`/`more`, `full`/`reduce` y `compact`), que antes solo estaban en `public/theme.js`.
+  - `88d042f`, la historia de ACC-1: una nota fechada debajo, sin reescribirla.
+  - `cc7dd41`, G2 y su catálogo. La lámina nueva es **§ 14, «ACC-1 · Ajustes de accesibilidad»**, el siguiente número libre. Las láminas de § 1 a § 11 llevan su número PR del dictamen, y de PR-25 a PR-36 ya son otras condiciones, así que esta lleva el de la historia. Sus pantallas son a1-a4, reservadas como las s1-s4 de § 12, porque el tablero no la dibuja. Tiene 14 claves `accesibilidad.*`, en el catálogo y en la copia que lee su prueba, que siguen idénticos. § 0.2, § 13 y el anexo C apuntan a ella, con G2-N17 (Legal) y G2-N18 (PO).
+  - `3d96357`, la prueba del catálogo: el formateador mínimo entiende `{x, number, percent}`, y la prueba comprueba las claves nuevas.
+
+  **En el código:** [ADR-0010](../../docs/adr/0010-preferencias-de-accesibilidad-en-el-dispositivo.md) (`82c3f12`), en estado _propuesta_. Es un ADR propio y no un añadido a ADR-0009, porque decide dónde se guarda un dato de la persona, con su base legal, qué manda entre la elección y el sistema, y cómo se pinta la web antes de React. ADR-0009 trata de Storybook, los iconos y los componentes.
+
+  **Rojo y verde** (bóveda): sin las claves, la prueba del catálogo da 22 fallos; sin el estilo `percent`, 1 (los pasos salen «1 · 1,25 · …»); con los dos, 0 fallos.
+
+  **Comprobado en Chromium 159** (con Playwright, fuera de las pruebas): en un grupo de radios nativo, las flechas dan la vuelta al llegar al final y lanzan un `change` en cada paso. Por eso una flecha mantenida cambia el tema varias veces por segundo (G2-N18).
+
+  **Elecciones dentro de las decisiones:**
+  - **«Más contraste», nunca «Alto contraste»:** G1 llama «Alto contraste» a su tema claro con 7:1, la historia, al nivel de 4,5:1, y Windows, a sus colores forzados. «Más contraste» no choca con ninguno y es lo que dicen `prefers-contrast: more` y «Aumentar contraste» de iOS. G1 conserva el nombre de su columna, con una nota.
+  - **El orden de los grupos** es el del encargo: tamaño, contraste, movimiento y tema. La historia nombra antes el contraste, pero es una lista de requisitos, no una pantalla.
+  - **El título de la hoja y el nombre del botón** dicen lo mismo, «Accesibilidad», con dos claves, porque el botón pasará a Perfil › Ajustes. La prueba comprueba que coinciden.
+  - **Una sola nota** bajo el título: se aplica al momento, se guarda solo en este dispositivo y qué es «Sistema». Hay ayuda en el tamaño (qué es 100 %), el contraste y el movimiento, y no en el tema, que no la necesita.
+  - **«Tema»** como leyenda del claro y el oscuro; «Aspecto», el de Apple, era la otra.
+  - **Los pasos** salen de `{escala, number, percent}`, con `escala` de 1 a 2, como la `e` de G1; `Intl` pone el espacio de no separación antes de «%».
+  - **Se guarda la elección, no el valor resuelto,** para que «Sistema» siga al sistema (ADR-0010).
+  - **T7 en tres pasos:** T7.2 (el guardado y el guion, sin textos) y T7.3 (la hoja y el botón) son dos unidades de trabajo distintas, y juntas pasarían con mucho de las 400 líneas.
+
+  **Elecciones técnicas abiertas para T7.2 y T7.3** (no son preguntas del PO; también en ADR-0010):
+  - **El guardado:** su clave, su formato y cómo se versiona; qué se hace con un valor desconocido; y qué pasa si el navegador no deja guardar o lanza al leer. Lo mínimo es que el camino del sistema siga funcionando.
+  - **El umbral de 1,5 en `public/theme.js`,** un guion clásico: hoy solo sale a TypeScript y se filtra del CSS, y el guion no puede escribir un valor de G1 a mano. Una vía es inyectarlo al compilar desde `packages/tokens`, como `%SURFACE_LIGHT%` en `index.html`, que también trae los colores de `theme-color`.
+  - **Cómo comparten la resolución** el guion clásico y la hoja de React, sin dos copias.
+  - **El valor de `data-text-scale` fuera del modo compacto:** ausente, o uno propio, como `normal` y `full`.
+  - **El tamaño propio del navegador:** si la web limita `e` cuando el navegador ya pasa de 16 px. La recomendación es no limitarlo: solo los pasos de ACC-1 se quedan en 200 %.
+  - **Qué espera la e2e del zoom,** que tiene que decir si es ACC-1 al 200 % o el zoom del navegador, y a qué ancho, porque la parte `vw` del `clamp()` no se duplica. Calculado con los `clamp()` de `packages/tokens`: con ACC-1 al 200 %, los cinco roles fluidos duplican su tamaño exactamente a 320 y a 390 px, porque se quedan en su mínimo con `e` = 1 y con `e` = 2; a 768 px crecen de 1,57 a 1,72 veces, y a 1280 px, de 1,43 a 1,74. El zoom del navegador al 200 % en una ventana de 1280 px (640 px CSS) también da de 1,43 a 1,74. La recomendación es ACC-1 al 200 % a 320 y a 390 px, esperando el doble exacto.
+
+  **Preguntas para el PO:**
+  - Aprobar los textos de G2 § 14, las 14 claves `accesibilidad.*`.
+  - G2-N18: ¿el tema y el contraste se aplican como mucho una vez cada 800 ms (`motion.limit.luminance-interval-min`), el primero al momento y el último al acabar el intervalo? D-ACCSHEET dice «al momento», pero una flecha mantenida cambiaría la luminancia de toda la pantalla varias veces por segundo (WCAG 2.3.1).
+
+  **Comprobaciones observadas:**
+  - En el código, `pnpm format:check`.
+  - En la bóveda, `node prueba_catalogo.mjs`: 0 fallos, y `catalogo_G2.json` e `icu_g2.json`, idénticos byte a byte (`cmp`).
+
+  **Pendiente:**
+  - La fila de ADR-0010 en el índice de `docs/adr/README.md`, que queda fuera de los archivos de este paso.
+  - La confirmación de Legal (G2-N17).
+  - Dibujar la lámina en el tablero de G2, cuando su generador vuelva a reproducir el publicado.
+  - La revisión nativa no se ejecutó, porque el encargo del redactor la excluye.
+
+  **Tamaño:** unas 170 líneas escritas a mano en el código: 83 de ADR-0010 y unas 90 de este documento. En la bóveda, unas 225, sin la copia del catálogo ni la salida de su prueba: 118 de G2, 58 del catálogo, 26 de la prueba, 13 del README de los tokens, 9 de G1 y 2 de la historia.
+
 ## Siguiente paso
 
-El PR del tramo 10 contra `develop`, que cierra T6. Después, T7 (ACC-1), con el guion previo a pintar que pone `data-text-scale="compact"`, y T8, que cierra M1 con `v0.2.0`. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+El PO revisa y aprueba los textos de G2 § 14 y responde G2-N18. Después:
+
+- T7.2, el guardado y el guion previo a pintar, con las elecciones técnicas abiertas de T7.1;
+- T7.3, la hoja de ajustes, su botón y la e2e del zoom;
+- T8, que cierra M1 con `v0.2.0`.
+
+La rama `feat/m1-acc1` y los cuatro commits de la bóveda están sin publicar. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
