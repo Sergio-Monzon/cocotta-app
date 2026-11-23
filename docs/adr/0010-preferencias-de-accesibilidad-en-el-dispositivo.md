@@ -74,7 +74,8 @@ Decidido en T7.2. Eran las elecciones técnicas que la decisión dejaba abiertas
 - **El tamaño:** el guion pone en `<html>` el paso en porcentaje, de `125%` a `200%`, así que multiplica el tamaño propio del navegador, y a 1 no escribe nada. Ese tamaño no tiene tope: solo los pasos de ACC-1 se quedan en 200 %.
 - **`data-text-scale`:** `compact` cuando la letra raíz calculada ÷ 16 llega al umbral, y ausente fuera del modo compacto, porque G2 y el código solo nombran `compact`.
 - **Seguir al sistema:** el guion sigue escuchando las tres consultas de medios. Un cambio vuelve a resolverlo todo, y solo cambia lo que está en «Sistema».
-- **D-ACCFLASH** lo construye la hoja, en T7.3: el límite de 800 ms es de lo que elige la persona, no del guion, que solo aplica.
+- **D-ACCFLASH** lo construye la hoja, en T7.3 (`apps/web/src/features/accessibility-settings/choice-applier.ts`): el límite es de lo que elige la persona, no del guion, que solo aplica. El tema y el contraste comparten un solo intervalo, porque los dos cambian la luminancia, y la hoja lo lee de `motion.limit.luminance-interval-min` con `durationToken` cada vez que empieza uno. El tamaño y el movimiento se aplican al momento, con el tema y el contraste que ya están aplicados. Lo que queda esperando cuando la hoja sale de la página se aplica entonces, para no perder la última elección.
+- **La hoja usa la API del guion,** `window.cocottaAccessibility`: lee las elecciones al montarse y guarda cada cambio con `save()`. Sin la API, que solo falta si el guion no corrió antes, lanza `ACCESSIBILITY_PREFERENCES_MISSING`. Sus pruebas en jsdom ejecutan el guion de verdad, así que comprueban que la hoja y el guion comparten la regla.
 
 ## Consecuencias
 

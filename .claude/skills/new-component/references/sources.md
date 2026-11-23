@@ -31,7 +31,7 @@ A component may have no sheet of its own: the link's values are spread over § 0
 | `border:1px`, a hairline such as the top of `.tabbar` | `--cc-border-width-hairline` (D-SMALLMEASURES) |
 | A translucent color over another, such as `scrim.modal` behind a sheet | A contrast pair whose background is the layers from the top down, composited by `tools/check-contrast.mjs`; a pair that is not drawn in a theme names the themes where it is |
 | A sheet or a dialog (`.sheetp`, `.dialog`), with `.backdrop` behind it | The native `<dialog>` with `showModal()`, its scrim as `::backdrop`, and `shared/ui/modal/use-modal.ts` for the focus. Its motion with `@starting-style` and discrete transitions of `display` and `overlay` |
-| A value that rules what the script does, such as how long the toast lasts | `shared/ui/tokens/read-token.ts`, which reads the token from the page; never a number in the code |
+| A value that rules what the script does, such as how long the toast lasts or how often the theme may change (D-ACCFLASH) | `shared/ui/tokens/read-token.ts`, which reads the token from the page; never a number in the code |
 | The compact mode of G2 § 12 (`e` ≥ 1.5, `.x2` on the board) | `[data-text-scale='compact']` on the root, which the script before the first paint sets; a story sets it in `beforeEach` and removes it after |
 | A value with no token | The closest token, a comment that says so, and a PO question. The link's underline offset went that way before it became a token |
 
@@ -61,6 +61,8 @@ Each one has its tests in `apps/web/test/shared/ui/` at the same path.
 | `shared/ui/atoms/checkbox/` | A control with a state: a `<button>` with an ARIA role, its whole row as the touch area, `checked` from the page and `onChange` for what a press asks |
 | `shared/ui/molecules/switch/` | A touch area larger than its drawing, a name from a visible label with `aria-labelledby`, a border drawn by `::before`, and motion from the tokens, at 0 with reduced motion |
 | `shared/ui/molecules/onboarding-options/` | A group with one stop of the Tab key and the arrows, as a native radio group, and a state that keeps the size of the card |
+| `shared/ui/molecules/radio-group/` | Native radios in a `fieldset` named by its `legend` and described by its help, drawn with `appearance: none` and `::before`, with the focus ring round the row by `:has(:focus-visible)`: the browser gives the keys |
+| `shared/ui/atoms/icon-button/` | A button with no visible text, named by its `Icon`, that hands its element to a `ref` so the page can give it the focus back |
 | `shared/ui/atoms/allergen-tag/` | Kinds with their own props, each one read loosely to throw its code; a decorative pattern as an asset; a list of catalog names joined by `intl.formatList` |
 | `shared/ui/molecules/tab-bar/` | A `<nav>` of links with `aria-current="page"`, the state drawn from that attribute, and labels hidden from sight in the compact mode, never from assistive technology |
 | `shared/ui/molecules/dialog/` | A native modal `<dialog>`: the page owns `open`, Escape only asks; the focus on the option that changes nothing, or on the title when it scrolls; a jsdom stand-in for `showModal()` in `test/setup.ts` |
