@@ -44,7 +44,11 @@ test.describe('service worker', () => {
     await expect(page.getByRole('status')).toHaveText(ANSWERED);
 
     const cached = await cachedUrls(page);
-    expect(cached.map((url) => new URL(url).pathname)).toContain('/index.html');
+    const paths = cached.map((url) => new URL(url).pathname);
+    expect(paths).toContain('/index.html');
+    // The script that sets the theme before the first paint, so that the page also opens offline
+    // with the choices of ACC-1 (ADR-0010).
+    expect(paths).toContain('/theme.js');
     expect(cached.filter((url) => url.startsWith(API_URL))).toEqual([]);
     // The page itself comes from the worker, which proves that it is in control, and the API's
     // answer comes from the network, untouched by the worker.
