@@ -26,6 +26,11 @@ export const OnASheet: Story = {
   ),
 };
 
+/** «Accesibilidad», at the top right of the page, which opens the settings sheet (D-ACCENTRY). */
+export const Accessibility: Story = {
+  args: { name: 'accessibility', labelId: 'accesibilidad.abrir' },
+};
+
 /** The focus ring of G1 § 3.5. */
 export const Focused: Story = {
   play: ({ canvasElement }) => {

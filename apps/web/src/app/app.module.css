@@ -6,6 +6,17 @@
   padding: var(--cc-space-section) var(--cc-space-gutter);
 }
 
+/*
+ * The header of the page: its title, and the header icon button «Accesibilidad» at the top right
+ * (D-ACCENTRY), `space.stack-sm` apart, as the title and «Cerrar» in the header of a sheet.
+ */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cc-space-stack-sm);
+}
+
 .title {
   margin: 0;
   color: var(--cc-color-text-primary);

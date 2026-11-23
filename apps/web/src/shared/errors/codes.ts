@@ -7,6 +7,8 @@
 type SelfNamed<T> = { readonly [K in keyof T]: K };
 
 const codes = {
+  /** The settings sheet found no `window.cocottaAccessibility`: `public/theme.js` did not run first. */
+  ACCESSIBILITY_PREFERENCES_MISSING: 'ACCESSIBILITY_PREFERENCES_MISSING',
   /** `AllergenTag` received a kind that is none of «Contiene», «Sin alérgenos» and the spice. */
   ALLERGEN_TAG_KIND_UNKNOWN: 'ALLERGEN_TAG_KIND_UNKNOWN',
   /** `AllergenTag` was asked to say «Contiene:» with no allergen to name. */

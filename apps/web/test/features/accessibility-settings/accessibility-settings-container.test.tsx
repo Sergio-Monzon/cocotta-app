@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInThisContext } from 'node:vm';
+
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
+import { AccessibilitySettingsContainer } from '../../../src/features/accessibility-settings/accessibility-settings-container';
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
+import { clearPageStyles, stylePage } from '../../shared/ui/page-styles';
+
+// The script that the page loads before anything else, run as the page runs it: the container goes
+// through it, so these tests check that the sheet and the script share one rule (ADR-0010).
+const SCRIPT = readFileSync(join(import.meta.dirname, '../../../public/theme.js'), 'utf8');
+
+const KEY = 'cocotta.acc1';
+
+/** `motion.limit.luminance-interval-min`, as the page has it in these tests. Not G1's value. */
+const INTERVAL = 500;
+
+const root = document.documentElement;
+
+/** The system asks for nothing; jsdom has no `matchMedia`. */
+function stubSystem() {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn() }));
+}
+
+function runScript(stored?: object) {
+  if (stored !== undefined) localStorage.setItem(KEY, JSON.stringify({ v: 1, ...stored }));
+  runInThisContext(SCRIPT);
+}
+
+function renderSettings() {
+  return render(
+    <AppIntlProvider>
+      <AccessibilitySettingsContainer />
+    </AppIntlProvider>,
+  );
+}
+
+const openButton = () => screen.getByRole('button', { name: 'Accesibilidad' });
+const group = (name: string) => screen.getByRole('group', { name });
+const option = (groupName: string, name: string) =>
+  within(group(groupName)).getByRole<HTMLInputElement>('radio', { name });
+const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown;
+
+/** jsdom has no `scrollIntoView`, which a browser has on every element. This one records calls. */
+let scrolled: Mock<Element['scrollIntoView']>;
+
+beforeEach(() => {
+  scrolled = vi.fn<Element['scrollIntoView']>();
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: scrolled,
+  });
+  for (const name of root.getAttributeNames()) root.removeAttribute(name);
+  localStorage.clear();
+  delete window.cocottaAccessibility;
+  stubSystem();
+  stylePage('', {}, { 'motion.limit.luminance-interval-min': `${String(INTERVAL)}ms` });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  clearPageStyles();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('AccessibilitySettingsContainer', () => {
+  // D-ACCENTRY: a header icon button with Lucide's `accessibility` and the name «Accesibilidad».
+  it('shows the header button «Accesibilidad», with the sheet closed', () => {
+    runScript();
+    renderSettings();
+
+    expect(openButton().querySelector('svg')?.classList.contains('lucide-accessibility')).toBe(
+      true,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the sheet with the choices that the device keeps', () => {
+    runScript({ theme: 'dark', contrast: 'more', motion: 'reduce', textScale: 1.25 });
+    renderSettings();
+
+    fireEvent.click(openButton());
+
+    expect(screen.getByRole('dialog', { name: 'Accesibilidad' })).toBeDefined();
+    expect(option('Tamaño del texto', '125 %').checked).toBe(true);
+    expect(option('Contraste', 'Más contraste').checked).toBe(true);
+    expect(option('Movimiento', 'Reducido').checked).toBe(true);
+    expect(option('Tema', 'Oscuro').checked).toBe(true);
+  });
+
+  it('keeps and applies a choice at once, through the script, with no «Guardar»', () => {
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    expect(root.dataset.motion).toBe('reduce');
+    fireEvent.click(option('Tamaño del texto', '150 %'));
+    expect(root.style.fontSize).toBe('150%');
+    fireEvent.click(option('Contraste', 'Más contraste'));
+
+    expect(root.dataset.contrast).toBe('more');
+    expect(stored()).toEqual({
+      v: 1,
+      theme: 'system',
+      contrast: 'more',
+      motion: 'reduce',
+      textScale: 1.5,
+    });
+    expect(option('Contraste', 'Más contraste').checked).toBe(true);
+  });
+
+  // D-ACCFLASH: the first change of theme or contrast at once, the last one of the interval when it
+  // ends, which is `motion.limit.luminance-interval-min`. Size and motion at once.
+  it('applies the theme and the contrast at most once per interval, and size and motion at once', () => {
+    vi.useFakeTimers();
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+
+    fireEvent.click(option('Tema', 'Oscuro'));
+    fireEvent.click(option('Tema', 'Claro'));
+    fireEvent.click(option('Contraste', 'Más contraste'));
+    fireEvent.click(option('Movimiento', 'Reducido'));
+
+    expect(root.dataset.theme).toBe('dark');
+    expect(root.dataset.contrast).toBe('normal');
+    expect(root.dataset.motion).toBe('reduce');
+    // The radios show at once what the person chose.
+    expect(option('Tema', 'Claro').checked).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(INTERVAL - 1);
+    });
+    expect(root.dataset.theme).toBe('dark');
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(root.dataset.theme).toBe('light');
+    expect(root.dataset.contrast).toBe('more');
+    expect(stored()).toMatchObject({ theme: 'light', contrast: 'more', motion: 'reduce' });
+  });
+
+  it('applies what is still waiting when it leaves the page', () => {
+    vi.useFakeTimers();
+    runScript();
+    const { unmount } = renderSettings();
+    fireEvent.click(openButton());
+    fireEvent.click(option('Tema', 'Oscuro'));
+    fireEvent.click(option('Tema', 'Claro'));
+
+    unmount();
+
+    expect(root.dataset.theme).toBe('light');
+  });
+
+  // G2 § 14: a new size is not announced apart, and the option with the focus stays in sight.
+  it('keeps in sight the option that has the focus after the text changes size', () => {
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+    const bigger = option('Tamaño del texto', '200 %');
+    bigger.focus();
+
+    fireEvent.click(bigger);
+
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scrolled.mock.contexts[0]).toBe(bigger);
+    fireEvent.click(option('Tema', 'Oscuro'));
+    expect(scrolled).toHaveBeenCalledOnce();
+  });
+
+  // D-SHEETFOCUS and D-ACCENTRY: the focus goes back to the button, also when the browser did not
+  // give it the focus on the press, as Safari does with a click.
+  it('gives the focus back to its button when the sheet closes', () => {
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+    expect(document.activeElement).not.toBe(openButton());
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(openButton());
+  });
+
+  it('does not take the focus when the page loads', () => {
+    runScript();
+    renderSettings();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('throws with a code when the script before the first paint did not run', () => {
+    expect(() => renderSettings()).toThrow(CODES.ACCESSIBILITY_PREFERENCES_MISSING);
+    expect(() => renderSettings()).toThrow(CodedError);
+  });
+});

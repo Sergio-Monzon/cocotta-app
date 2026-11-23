@@ -12,6 +12,7 @@ describe('CODES', () => {
 
   it('holds the codes that the web throws, each one named after itself', () => {
     expect(Object.entries(CODES)).toEqual([
+      ['ACCESSIBILITY_PREFERENCES_MISSING', 'ACCESSIBILITY_PREFERENCES_MISSING'],
       ['ALLERGEN_TAG_KIND_UNKNOWN', 'ALLERGEN_TAG_KIND_UNKNOWN'],
       ['ALLERGEN_TAG_WITHOUT_ALLERGENS', 'ALLERGEN_TAG_WITHOUT_ALLERGENS'],
       ['ALLERGEN_UNKNOWN', 'ALLERGEN_UNKNOWN'],

@@ -1,8 +1,9 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
 // that leaves the app, the borders and the height of the text field, the sizes, states and motion
-// of the checkbox, the switch, the onboarding options, the allergen tag and the tab bar, and the
-// dialog, the sheet and the toast: their sizes, focus, closing, drag, time and motion. Each value
+// of the checkbox, the switch, the onboarding options, the radio group, the header icon button, the
+// allergen tag and the tab bar, and the dialog, the sheet and the toast: their sizes, focus, closing,
+// drag, time and motion. Each value
 // is compared with the token that it comes from, read in the same theme, so a token can change
 // without touching this test, but a rule that stops reading its token fails. From the review of M1
 // tramo 6, where these were only measured by hand.
