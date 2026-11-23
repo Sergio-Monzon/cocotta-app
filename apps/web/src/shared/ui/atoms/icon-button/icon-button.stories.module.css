@@ -1,0 +1,7 @@
+/* Only for the stories: the surface of a sheet, `surface.raised`, where «Cerrar» sits (14b). */
+.sheet {
+  display: inline-flex;
+  padding: var(--cc-space-stack-sm);
+  border-radius: var(--cc-radius-card);
+  background: var(--cc-color-surface-raised);
+}

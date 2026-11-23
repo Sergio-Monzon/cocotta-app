@@ -157,45 +157,14 @@
   font-optical-sizing: auto;
 }
 
-/*
- * The close button of the header (D-HEADERICON): 44 × 44 at least, round, in `text.primary`, as
- * the board's `.ib`, with its icon at `icon.size.md`, which `Icon` draws at 1 em.
- */
-.close {
-  box-sizing: border-box;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--cc-size-touch-min);
-  min-height: var(--cc-size-touch-min);
-  padding: 0;
-  border: none;
-  border-radius: var(--cc-radius-chip);
-  background: transparent;
-  color: var(--cc-color-text-primary);
-  font-size: var(--cc-icon-size-md);
-  cursor: pointer;
-}
-
-/* G1 § 3.5, on the close button and on the title, which takes the focus when the sheet scrolls. */
-.close:focus-visible,
+/* G1 § 3.5, on the title, which takes the focus when the sheet opens (D-SHEETFOCUS). */
 .title:focus-visible {
   outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
   outline-offset: var(--cc-focus-offset);
 }
 
-[data-contrast='more'] .close:focus-visible,
 [data-contrast='more'] .title:focus-visible {
   outline-width: var(--cc-focus-width-contrast-more);
-}
-
-/*
- * D-HEADERICONSTATE: as the neutral button (D-HOVER and D-TABSTATE), no color on hover or when
- * pressed; pressed, it sinks 1 px.
- */
-.close:active {
-  transform: translateY(var(--cc-button-pressed-offset));
 }
 
 .body {

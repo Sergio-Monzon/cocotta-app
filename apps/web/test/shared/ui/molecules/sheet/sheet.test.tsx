@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CodedError } from '../../../../../src/shared/errors/coded-error';
 import { CODES } from '../../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
+import iconButton from '../../../../../src/shared/ui/atoms/icon-button/icon-button.module.css';
 import { Sheet } from '../../../../../src/shared/ui/molecules/sheet/sheet';
 import { errorsWhile } from '../../errors-while';
 import { clearPageStyles, moduleCss, rulesOf, STARTING_STYLE, stylePage } from '../../page-styles';
@@ -541,32 +542,26 @@ describe('Sheet', () => {
       expect(declared('.header')?.getPropertyValue('touch-action')).toBe('none');
     });
 
-    // D-HEADERICONSTATE (PO, 19/11/2026): as the neutral button, no color on hover or when
-    // pressed; pressed, it sinks 1 px.
-    it('keeps the color of its close button on hover and when pressed, and only sinks it', () => {
+    // D-HEADERICON and D-HEADERICONSTATE: its close button is the header icon button of G2 § 0.2,
+    // `IconButton`, which draws it and its states, so the sheet has none of its own.
+    it('closes with IconButton, the header icon button, and has no states of its own', () => {
+      renderSheet(reporting());
       const all = rules();
 
+      expect(screen.getByRole('button', { name: 'Cerrar' }).className).toBe(iconButton.button);
       expect(all.filter(({ selector }) => selector.includes(':hover'))).toEqual([]);
-      const pressed = all.filter(({ selector }) => selector.includes(':active'));
-      expect(pressed.map(({ selector }) => selector)).toEqual(['.close:active']);
-      expect(pressed[0]?.style.getPropertyValue('transform')).toBe(
-        'translateY(var(--cc-button-pressed-offset))',
-      );
-      expect(pressed[0]?.style.getPropertyValue('color')).toBe('');
-      expect(pressed[0]?.style.getPropertyValue('background')).toBe('');
+      expect(all.filter(({ selector }) => selector.includes(':active'))).toEqual([]);
+      expect(all.filter(({ selector }) => selector.includes('.close'))).toEqual([]);
     });
 
-    // D-HEADERICON: a button of 44 × 44 with its icon at `icon.size.md`.
-    it('draws the close button at the touch size, with its icon at icon.size.md', () => {
-      const close = declared('.close');
-
-      expect(close?.getPropertyValue('min-width')).toBe('var(--cc-size-touch-min)');
-      expect(close?.getPropertyValue('min-height')).toBe('var(--cc-size-touch-min)');
-      expect(close?.getPropertyValue('font-size')).toBe('var(--cc-icon-size-md)');
-      expect(close?.getPropertyValue('color')).toBe('var(--cc-color-text-primary)');
+    // The title takes the focus when the sheet opens (D-SHEETFOCUS), in the `h2` role of G1 § 4.
+    it('draws its title in h2, with the focus ring of G1', () => {
+      expect(declared('.title:focus-visible')?.getPropertyValue('outline')).toBe(
+        'var(--cc-focus-width) solid var(--cc-color-focus-ring)',
+      );
       expect(
-        declared('.close:focus-visible, .title:focus-visible')?.getPropertyValue('outline'),
-      ).toBe('var(--cc-focus-width) solid var(--cc-color-focus-ring)');
+        declared('[data-contrast="more"] .title:focus-visible')?.getPropertyValue('outline-width'),
+      ).toBe('var(--cc-focus-width-contrast-more)');
       expect(declared('.title')?.getPropertyValue('font-size')).toBe(
         'var(--cc-typography-h2-font-size)',
       );

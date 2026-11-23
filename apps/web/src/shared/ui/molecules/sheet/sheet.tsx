@@ -10,7 +10,7 @@ import {
 import { useIntl } from 'react-intl';
 
 import type { MessageId } from '../../../i18n/message-ids';
-import { Icon } from '../../atoms/icon/icon';
+import { IconButton } from '../../atoms/icon-button/icon-button';
 import { useModal } from '../../modal/use-modal';
 import { numberToken } from '../../tokens/read-token';
 import styles from './sheet.module.css';
@@ -177,9 +177,7 @@ export function Sheet({ open, titleId, titleValues, onClose, children, actions }
           <h2 ref={title} id={titleTextId} tabIndex={-1} className={styles.title}>
             {intl.formatMessage({ id: titleId }, titleValues)}
           </h2>
-          <button type="button" className={styles.close} onClick={onClose}>
-            <Icon name="x" labelId="comun.cerrar" />
-          </button>
+          <IconButton name="x" labelId="comun.cerrar" onClick={onClose} />
         </div>
         <div className={styles.body}>{children}</div>
         {actions !== undefined && <div className={styles.actions}>{actions}</div>}

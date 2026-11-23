@@ -1046,6 +1046,69 @@ for (const theme of THEMES) {
       );
     });
 
+    // D-HEADERICON: a header icon button of 44 × 44 at least, round, in `text.primary`, with its
+    // icon at `icon.size.md`, on the page and on a sheet.
+    for (const story of ['on-the-page', 'on-a-sheet']) {
+      test(`draws the header icon button at its sizes, ${story}`, async ({ page }) => {
+        await openStory(page, `atoms-iconbutton--${story}`, theme);
+        const button = page.getByRole('button', { name: 'Cerrar' });
+        const box = await boxOf(button);
+        const touch = await pxOf(page, '--cc-size-touch-min');
+        const icon = await pxOf(page, '--cc-icon-size-md');
+
+        expect(box.width).toBeGreaterThanOrEqual(touch);
+        expect(box.height).toBeGreaterThanOrEqual(touch);
+        expect(await style(button, 'color')).toBe(
+          await token(page, 'color', '--cc-color-text-primary'),
+        );
+        expect(await style(button, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+        expect(await style(button, 'border-top-left-radius')).toBe(
+          await token(page, 'border-top-left-radius', '--cc-radius-chip'),
+        );
+        expect(await boxOf(button.locator('svg'))).toMatchObject({ width: icon, height: icon });
+      });
+    }
+
+    // D-HEADERICONSTATE: as the neutral button, it keeps its color on hover and when pressed, and
+    // sinks when pressed.
+    test('keeps the color of the header icon button on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-iconbutton--on-the-page', theme);
+      const button = page.getByRole('button', { name: 'Cerrar' });
+      const still = await Promise.all([style(button, 'color'), style(button, 'background-color')]);
+
+      await button.hover();
+      expect([await style(button, 'color'), await style(button, 'background-color')]).toEqual(
+        still,
+      );
+      expect(
+        await whilePressed(page, button, () =>
+          Promise.all([
+            style(button, 'color'),
+            style(button, 'background-color'),
+            style(button, 'transform'),
+          ]),
+        ),
+      ).toEqual([...still, await sunk(page)]);
+    });
+
+    test('draws the focus ring of the theme on the header icon button', async ({ page }) => {
+      await openStory(page, 'atoms-iconbutton--focused', theme);
+      const button = page.getByRole('button', { name: 'Cerrar' });
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(button).toBeFocused();
+      expect(await style(button, 'outline-style')).toBe('solid');
+      expect(await style(button, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(button, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
+
     // G2 § 10 and the board's `.alg`, with D-SMALLMEASURES: neutral, 36 px at least, its gap of
     // `space.stack-sm`, its end padding of `space.stack-md`, its text in `typography.label` and its
     // icon at the size of that text (D-ICONSIZE).
