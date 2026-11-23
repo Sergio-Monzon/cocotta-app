@@ -1,6 +1,6 @@
 # ADR-0010 · Preferencias de accesibilidad en el dispositivo
 
-**Estado:** propuesta · **Fecha:** 2026-11-23 · **Decide:** Product Owner · **Registro:** M1 (T7), las seis decisiones del PO del 23/11/2026 sobre ACC-1: D-ACCTHEME, D-ACCSYSTEM, D-ACCSIZE, D-ACCSHEET, D-ACCENTRY y D-ACCSTORAGE · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (la PWA sin SSR) y [ADR-0009](0009-storybook-iconos-y-componentes.md) (los cuatro temas en Storybook y la hoja)
+**Estado:** aceptada · **Fecha:** 2026-11-23 · **Decide:** Product Owner · **Registro:** M1 (T7), las siete decisiones del PO del 23/11/2026 sobre ACC-1: D-ACCTHEME, D-ACCSYSTEM, D-ACCSIZE, D-ACCSHEET, D-ACCENTRY, D-ACCSTORAGE y D-ACCFLASH · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (la PWA sin SSR) y [ADR-0009](0009-storybook-iconos-y-componentes.md) (los cuatro temas en Storybook y la hoja)
 
 ## Contexto
 
@@ -45,6 +45,7 @@
    | `data-text-scale` | `compact` con la escala en 1,5 o más | El modo compacto de G2 § 12 |
 
 6. **Sin aviso de consentimiento** (D-ACCSTORAGE). La guía de cookies de la AEPD trata como técnicas, exentas de consentimiento, las de personalización que elige la propia persona. El art. 22.2 de la LSSI habla de cualquier dispositivo de almacenamiento en el equipo, así que vale también para el almacenamiento local. **Pendiente de confirmar por Legal** (G2-N17).
+7. **Sin destellos al cambiar de tema** (D-ACCFLASH, que cierra G2-N18). El tema y el contraste se aplican como mucho una vez cada `motion.limit.luminance-interval-min` (800 ms). El primer cambio se aplica al momento; si llegan más dentro del intervalo, el último elegido se aplica al acabarlo. El tamaño del texto y el movimiento se aplican siempre al momento, porque no cambian la luminancia. El motivo: en un grupo de radios nativo, una flecha mantenida da la vuelta al grupo y cambia el tema varias veces por segundo (Chromium 159), y G1 no deja que nada cambie de luminancia más de una vez cada 800 ms (WCAG 2.3.1). Lo construye la hoja, en T7.3.
 
 ## Alternativas
 
