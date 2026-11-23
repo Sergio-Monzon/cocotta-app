@@ -1182,6 +1182,10 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 915 líneas escritas a mano en el código, sin la documentación: 698 de pruebas (427 del guion en jsdom, 262 de las e2e y 9 del _service worker_ y de las cabeceras) y 216 del guion, sus tipos, `index.html` y `vite.config.ts`. En la documentación, unas 30 de ADR-0010 y las reglas, más este progreso; en la bóveda, unas 35. Supera la guía de 400 por las pruebas, que cubren cada elección, cada fallo del almacenamiento y los cuatro temas en Chromium.
 
+- 2026-11-23 · **Revisión nativa de T7.2:** riesgo medio, con la lente de fiabilidad (`review-a712fe4055aa96ed`), aprobada sin correcciones y reconocida, con su autoridad consumida. Cubre desde `8bbebbd` hasta `670e99a`, que pasa a ser la frontera revisada.
+
+- 2026-11-23 · **El catálogo de G2 dice ya que los textos de ACC-1 están aprobados** (`0ffffce` en la bóveda). El `uso` de las 14 claves `accesibilidad.*` y la versión de su `$meta` decían «Borrador pendiente de la aprobación del PO»; ahora dicen que el PO los aprobó el 23/11/2026, en el catálogo y en la copia que lee su prueba, que siguen idénticos. La prueba comprueba que las 14 están aprobadas y ninguna es un borrador: con la copia anterior, 14 fallos; ahora, 0.
+
 ## Siguiente paso
 
 T7.3: la hoja de ajustes con D-ACCFLASH, sobre `window.cocottaAccessibility`, su botón y la e2e del zoom. Después, T8, que cierra M1 con `v0.2.0`.
