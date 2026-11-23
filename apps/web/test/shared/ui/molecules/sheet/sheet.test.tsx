@@ -155,6 +155,25 @@ describe('Sheet', () => {
       expect(sheet.textContent).toContain(INTRO);
     });
 
+    // G2 § 14: the note under the title of the settings sheet describes the sheet, so the reader
+    // says it when the sheet opens, with the title.
+    it('is described by the note under its title, when it has one', () => {
+      renderSheet(reporting({ descriptionId: 'accesibilidad.nota' }));
+      const sheet = sheetElement();
+      const note = document.getElementById(sheet.getAttribute('aria-describedby') ?? '');
+
+      expect(note?.textContent).toBe(
+        'Los cambios se aplican al momento y se guardan solo en este dispositivo. «Sistema» usa lo que ya tienes elegido en él.',
+      );
+      expect(headerOf(sheet).nextElementSibling?.firstElementChild).toBe(note);
+    });
+
+    it('describes nothing without a note', () => {
+      renderSheet(reporting());
+
+      expect(sheetElement().hasAttribute('aria-describedby')).toBe(false);
+    });
+
     // D-HEADERICON: «Cerrar», Lucide's `x`, named from the catalog.
     it('names its close button «Cerrar», with the x of Lucide as its icon', () => {
       renderSheet(reporting());
@@ -564,6 +583,18 @@ describe('Sheet', () => {
       ).toBe('var(--cc-focus-width-contrast-more)');
       expect(declared('.title')?.getPropertyValue('font-size')).toBe(
         'var(--cc-typography-h2-font-size)',
+      );
+    });
+
+    // G2 § 14: the note under the title in `body-sm` and `text.secondary`, as the intro of 14b.
+    it('draws the note under its title in body-sm and text.secondary', () => {
+      const note = declared('.description');
+
+      expect(note?.getPropertyValue('margin')).toBe('0px');
+      expect(note?.getPropertyValue('color')).toBe('var(--cc-color-text-secondary)');
+      expect(note?.getPropertyValue('font-size')).toBe('var(--cc-typography-body-sm-font-size)');
+      expect(note?.getPropertyValue('line-height')).toBe(
+        'var(--cc-typography-body-sm-line-height)',
       );
     });
 
