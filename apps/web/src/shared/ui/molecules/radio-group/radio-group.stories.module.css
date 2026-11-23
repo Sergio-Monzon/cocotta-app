@@ -1,0 +1,6 @@
+/* Only for the stories: the surface of a sheet, `surface.raised`, where G2 draws its radios. */
+.sheet {
+  padding: var(--cc-space-gutter);
+  border-radius: var(--cc-radius-card);
+  background: var(--cc-color-surface-raised);
+}

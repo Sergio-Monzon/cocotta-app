@@ -925,6 +925,127 @@ for (const theme of THEMES) {
       );
     });
 
+    // G2 § 14 (D-ACCSHEET), as the motives of 14b: a row of `size.touch.min` or more per option,
+    // the radio of 22 with its ring of 2 in `border.strong`, `space.stack-md` before its text, the
+    // legend in `label` and the help line in `caption` and `text.secondary`.
+    test('draws a radio group with its rows, its radios, its legend and its help line', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-radiogroup--default', theme);
+      const group = page.getByRole('group', { name: 'Contraste' });
+      const normal = page.getByRole('radio', { name: 'Normal' });
+      const row = normal.locator('xpath=..');
+      const radioSize = await token(page, 'width', '--cc-radio-size');
+
+      await expect(group).toHaveAccessibleDescription(
+        'Con «Más contraste», los textos y los bordes destacan más sobre el fondo.',
+      );
+      expect(await style(row, 'min-height')).toBe(
+        await token(page, 'min-height', '--cc-size-touch-min'),
+      );
+      for (const each of await group.locator('label').all()) {
+        expect((await boxOf(each)).height).toBeGreaterThanOrEqual(44);
+      }
+      expect(await style(row, 'column-gap')).toBe(
+        await token(page, 'column-gap', '--cc-space-stack-md'),
+      );
+      expect(await style(row, 'color')).toBe(await token(page, 'color', '--cc-color-text-primary'));
+      expect(await boxOf(normal)).toMatchObject({
+        width: Number.parseFloat(radioSize),
+        height: Number.parseFloat(radioSize),
+      });
+      expect(radioSize).toBe('22px');
+      expect(await style(normal, 'border-top-width')).toBe(
+        await token(page, 'border-top-width', '--cc-radio-border-width', {
+          'border-top-style': 'solid',
+        }),
+      );
+      expect(await style(normal, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      expect(await pseudoStyle(normal, '::before', 'content')).toBe('none');
+      expect(await style(group.locator('legend'), 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-label-font-size'),
+      );
+      const help = group.locator('p');
+      expect(await style(help, 'color')).toBe(
+        await token(page, 'color', '--cc-color-text-secondary'),
+      );
+      expect(await style(help, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-caption-font-size'),
+      );
+    });
+
+    // Chosen, the ring in the brand and the dot of `radio.dot-size` in `brand.primary-text`, which
+    // it keeps on hover and when pressed, as the chosen onboarding option.
+    test('draws the chosen radio with its brand ring and its dot, also on hover and when pressed', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-radiogroup--chosen', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const row = chosen.locator('xpath=..');
+      const brand = await token(page, 'color', '--cc-color-brand-primary-border');
+      const dotSize = await token(page, 'width', '--cc-radio-dot-size');
+
+      await expect(chosen).toHaveAccessibleName('Más contraste');
+      expect(await style(chosen, 'border-top-color')).toBe(brand);
+      expect(await pseudoStyle(chosen, '::before', 'background-color')).toBe(
+        await token(page, 'background-color', '--cc-color-brand-primary-text'),
+      );
+      expect(await pseudoStyle(chosen, '::before', 'width')).toBe(dotSize);
+      expect(await pseudoStyle(chosen, '::before', 'height')).toBe(dotSize);
+
+      await row.hover();
+      expect(await style(chosen, 'border-top-color')).toBe(brand);
+      expect(
+        await whilePressed(page, row, () =>
+          Promise.all([style(chosen, 'border-top-color'), style(row, 'transform')]),
+        ),
+      ).toEqual([brand, await sunk(page)]);
+    });
+
+    // D-CONTROLSTATES and D-STATETOKENS.
+    test('gives the ring of a radio the borders of a control on hover and when pressed, and sinks its row', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-radiogroup--default', theme);
+      const normal = page.getByRole('radio', { name: 'Normal' });
+      const row = normal.locator('xpath=..');
+
+      await row.hover();
+      expect(await style(normal, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+      expect(
+        await whilePressed(page, row, () =>
+          Promise.all([style(normal, 'border-top-color'), style(row, 'transform')]),
+        ),
+      ).toEqual([
+        await token(page, 'color', '--cc-color-control-border-pressed'),
+        await sunk(page),
+      ]);
+    });
+
+    test('draws the focus ring of the theme round the row of the focused radio', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-radiogroup--focused', theme);
+      const chosen = page.getByRole('radio', { checked: true });
+      const row = chosen.locator('xpath=..');
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(chosen).toBeFocused();
+      expect(await style(chosen, 'outline-style')).toBe('none');
+      expect(await style(row, 'outline-style')).toBe('solid');
+      expect(await style(row, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(row, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
+
     // G2 § 10 and the board's `.alg`, with D-SMALLMEASURES: neutral, 36 px at least, its gap of
     // `space.stack-sm`, its end padding of `space.stack-md`, its text in `typography.label` and its
     // icon at the size of that text (D-ICONSIZE).
@@ -1527,6 +1648,37 @@ test('lets a person answer the onboarding question with the keyboard alone', asy
   await expect(leisure).toBeFocused();
   await expect(leisure).toHaveAttribute('aria-checked', 'true');
   await expect(daily).toHaveAttribute('aria-checked', 'false');
+});
+
+// G2 § 14 (D-ACCSHEET): the native radios of `RadioGroup` behave as a radio group with the real keys
+// of Chromium. The Tab key stops once, on the chosen one, the arrows move and choose, round the end,
+// and Shift+Tab leaves the group. Theme does not matter.
+test('lets a person choose in a radio group with the keyboard alone', async ({ page }) => {
+  await openStory(page, 'molecules-radiogroup--default', THEMES[0]);
+  const [system, normal, more] = ['Sistema', 'Normal', 'Más contraste'].map((name) =>
+    page.getByRole('radio', { name }),
+  );
+  if (system === undefined || normal === undefined || more === undefined) throw new Error('3');
+
+  await page.keyboard.press('Tab');
+  await expect(system).toBeFocused();
+  await expect(system).toBeChecked();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(normal).toBeFocused();
+  await expect(normal).toBeChecked();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(system).toBeFocused();
+  await expect(system).toBeChecked();
+  await page.keyboard.press('ArrowUp');
+  await expect(more).toBeChecked();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(more).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
 });
 
 // D-FIELDLIMIT, from the review of M1 tramo 7: the browser stops the details of 14b at their 500
