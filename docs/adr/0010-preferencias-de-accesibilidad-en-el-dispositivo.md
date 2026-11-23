@@ -58,16 +58,23 @@
 | **`sessionStorage`** | Se pierde al cerrar la pestaña, y ACC-1 pide que se recuerde |
 | **Sincronizar ya con la cuenta** | No hay cuentas hasta M2 (AUTH-1) |
 
-## Elecciones técnicas abiertas
+## Cómo se construye
 
-Se deciden al construir, en T7.2 y T7.3. No son preguntas del PO.
+Decidido en T7.2. Eran las elecciones técnicas que la decisión dejaba abiertas, y no son decisiones del PO.
 
-- **La clave del guardado y su formato:** cuántas claves, cómo se versiona y qué se hace con un valor desconocido.
-- **El almacenamiento no disponible:** qué pasa si el navegador no deja guardar o lanza al leer, como en algunas ventanas privadas. Lo mínimo es que el camino del sistema siga funcionando.
-- **El umbral de 1,5 en un guion clásico:** hoy solo sale a TypeScript y el filtro lo saca del CSS. El guion no puede escribir un valor de G1 a mano. Una vía es inyectarlo al compilar desde `packages/tokens`, como ya se hace con `%SURFACE_LIGHT%` en `index.html`, que también trae los colores de `theme-color`.
-- **Cómo comparten la resolución** el guion clásico y la hoja de React, sin dos copias.
-- **El valor de `data-text-scale` fuera del modo compacto:** ausente, o un valor propio como hacen `normal` y `full`.
-- **El tamaño propio del navegador:** si la web limita la escala cuando el navegador ya es más grande que 16 px. La recomendación es no limitarlo: solo los pasos de ACC-1 se quedan en 200 %.
+- **El guardado:** una sola clave de `localStorage`, `cocotta.acc1`, con `{"v":1,"theme":…,"contrast":…,"motion":…,"textScale":…}`. Guarda solo las elecciones: `system`, `light` o `dark`; `system`, `normal` o `more`; `system`, `full` o `reduce`; y 1, 1,25, 1,5, 1,75 o 2.
+  - Un campo que falta o no vale se lee como su valor por defecto, «Sistema» o 1, y una versión desconocida, como todos los valores por defecto.
+  - Si el almacenamiento no está o lanza al leer, todo se comporta como «Sistema», sin error.
+  - Si no deja guardar, la elección se aplica igual a esa página.
+- **Una sola implementación de la regla:** `public/theme.js`, que ofrece `read()` y `save()` en `window.cocottaAccessibility`. Sus tipos están en `apps/web/src/shared/preferences/accessibility-preferences.d.ts`, para la hoja de T7.3, que nunca lee el almacenamiento ni pone los atributos por su cuenta.
+  - **Por qué así,** y no un módulo de `src` compilado dentro del guion: el guion sigue siendo un archivo clásico que el navegador ejecuta tal cual, igual en desarrollo, en la compilación, en las pruebas y en el _service worker_. No hace falta un paso de compilación nuevo que mantener ni una dependencia para hacerlo.
+  - **Lo que cuesta:** es JavaScript, sin tipos propios y fuera de la cobertura de v8. Lo compensan sus 42 casos en jsdom (`apps/web/test/shared/theme/theme-script.test.ts`), las e2e en Chromium (`e2e/tests/accessibility-preferences.spec.ts`) y los tipos de su API.
+- **El umbral del modo compacto:** `vite.config.ts` lee `cook.compact-from-scale` de la fuente de los tokens en `packages/tokens`, porque ese paquete todavía no emite su salida de TypeScript. `index.html` se lo da al guion en `data-compact-from-scale`, como `%SURFACE_LIGHT%`. Una e2e compara el valor de la página compilada con el del token. Sin un umbral válido, el guion nunca marca el modo compacto.
+- **`theme-color`:** las dos etiquetas conservan su `media`, para una página sin guion, y el guion da a las dos la superficie del tema que se ve, que lee de `data-surface-light` y `data-surface-dark`. En los temas a 7:1 es la del claro o la del oscuro, como hasta ahora, porque `surface-colors.json` solo trae esas dos.
+- **El tamaño:** el guion pone en `<html>` el paso en porcentaje, de `125%` a `200%`, así que multiplica el tamaño propio del navegador, y a 1 no escribe nada. Ese tamaño no tiene tope: solo los pasos de ACC-1 se quedan en 200 %.
+- **`data-text-scale`:** `compact` cuando la letra raíz calculada ÷ 16 llega al umbral, y ausente fuera del modo compacto, porque G2 y el código solo nombran `compact`.
+- **Seguir al sistema:** el guion sigue escuchando las tres consultas de medios. Un cambio vuelve a resolverlo todo, y solo cambia lo que está en «Sistema».
+- **D-ACCFLASH** lo construye la hoja, en T7.3: el límite de 800 ms es de lo que elige la persona, no del guion, que solo aplica.
 
 ## Consecuencias
 
