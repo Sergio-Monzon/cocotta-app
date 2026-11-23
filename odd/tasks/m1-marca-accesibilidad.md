@@ -1230,8 +1230,18 @@ Decisiones por defecto, que el PO puede cambiar:
 
   **Tamaño:** unas 2.320 líneas escritas a mano en el código, sin la documentación: unas 1.430 de pruebas (unas 880 en jsdom, 220 de estilos en Chromium y 255 de e2e), unas 200 de historias y unas 690 de componentes, estilos, la funcionalidad, `app.tsx` y el catálogo. Por piezas: 739 del grupo de radios, 343 de `IconButton`, 600 de la hoja y D-ACCFLASH, 12 del arreglo de las duraciones, 569 del botón y sus e2e, y 62 de la e2e del zoom. En la documentación, unas 25 de los ADR, las reglas y la skill, más este progreso; en la bóveda, unas 60. Supera la guía de 400 porque son dos componentes nuevos con sus pruebas en jsdom y en Chromium, y una funcionalidad con sus e2e; cada pieza va en sus propios commits para partir la revisión.
 
+- 2026-11-23 · **T7.3: la revisión nativa, en tres partes,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad:
+
+  | Parte | Commits               | Revisión                  | Resultado                 |
+  | ----- | --------------------- | ------------------------- | ------------------------- |
+  | 1     | `7663b58` y `1947aad` | `review-109f2902e3b7fdf2` | Aprobada sin correcciones |
+  | 2     | `710870d` y `bb6b9e8` | `review-68fd0ed35d91509f` | Aprobada sin correcciones |
+  | 3     | `ddbdb7f` a `8ae83b5` | `review-33a9d364fecf3517` | Aprobada sin correcciones |
+
+  Las tres quedan reconocidas y su autoridad, consumida. El límite revisado de T7 es `8ae83b5`.
+
 ## Siguiente paso
 
-El PR del tramo 11 (T7, `feat/m1-acc1`) contra `develop`, con la revisión nativa que decida el padre desde la frontera `670e99a`. Después, T8, que cierra M1 con `v0.2.0`.
+El PR de T7 (`feat/m1-acc1`) contra `develop`. Después, T8, que cierra M1 con `v0.2.0`.
 
 La rama `feat/m1-acc1` y los ocho commits de la bóveda están sin publicar. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
