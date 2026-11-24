@@ -24,6 +24,10 @@ allowBuilds:
 
 # Versions forced below what a dependency pins, each one for a known vulnerability.
 overrides:
+  # @nestjs/platform-fastify pins 9.3.6 (12.5.0) or 9.3.7 (12.6.0). 9.3.8 fixes two critical
+  # advisories: SNYK-JS-FASTIFYMIDDIE-22743505 (case sensitivity) and -22743506 (authentication
+  # bypass through an alternate path). Remove it once @nestjs/platform-fastify pins 9.3.8 or later.
+  '@fastify/middie': 9.3.8
   # node-pg-migrate 9.0.0, the latest, asks for glob ~13.0.0. Every 13.x is affected by two moderate
   # advisories: GHSA-3g3m-2fjr-6pw4 (glob, fixed in 14.0.2) and GHSA-g3hv-75wg-m249 (minimatch,
   # fixed in 11.0.1, which glob 14 uses). node-pg-migrate only calls glob with `--use-glob`, which
