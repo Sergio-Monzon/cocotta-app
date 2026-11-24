@@ -1271,7 +1271,7 @@ Decisiones por defecto, que el PO puede cambiar:
   **Los hooks,** sin crear commits ni push: cada orden del hook por separado, en Git Bash, con `date +%s.%N` antes y después y con `node_modules/.bin` en el `PATH`, como lo pone Husky. Lo que no se mide es el arranque de Git y de Husky, que M0 sí midió con la traza de Git.
   - **pre-commit:** `gitleaks git --log-opts=<c>^..<c>` y `lint-staged --diff=<c>^...<c>`, que comprueban los archivos de un commit de M1 ya hecho en lugar de los preparados. _gitleaks_ tarda 0,7 s. Con solo documentación (`8bbebbd`), 2,8 s en total; con código, de 2 a 11 archivos (`ddbdb7f`, `1947aad`, `710870d`, `bb6b9e8` y `be40deb`), de 8,2 a 12,1 s. La primera ejecución, con ESLint en frío, tardó 18 s.
   - **commit-msg:** `commitlint --edit` sobre un archivo con un mensaje: 1,1 s, y 3,5 s la primera vez.
-  - **pre-push:** `pnpm typecheck`, 16,4 s; `pnpm test:domain`, 4,8 s; y las pruebas afectadas por los 32 archivos de código de T7.3, con `vitest related --run`, que elige las mismas que `--changed`: 24 archivos y 340 pruebas en 13,6 s. Si el tramo cambia `package.json`, como el de T7 con el #34, el #36 y el #37 (`vitest run --changed 9bc1b4c`), se ejecutan todas: 60 archivos y 991 pruebas en 30,5 s.
+  - **pre-push:** `pnpm typecheck`, 16,4 s; `pnpm test:domain`, 4,8 s; y las pruebas afectadas por los 32 archivos de código de T7.3, con `vitest related --run`, que las elige por el grafo de importaciones, como `--changed`: 24 archivos y 340 pruebas en 13,6 s. Si el tramo cambia `package.json`, como el de T7 con el #34, el #36 y el #37 (`vitest run --changed 9bc1b4c`), se ejecutan todas: 60 archivos y 991 pruebas en 30,5 s.
 
   | Hook | Estimado (ADR-0005) | M0 | M1 |
   | --- | --- | --- | --- |
@@ -1317,6 +1317,82 @@ Decisiones por defecto, que el PO puede cambiar:
   | **La demo** | No cumplido | Espera a T8.5. Además, la demo muestra la página con los cuatro temas, ACC-1 y el estado de la API, pero no Storybook, que la CI compila y no publica: los 15 componentes solo se ven con `pnpm storybook` (pregunta para el PO, en «Siguiente paso») |
 
   **Sin rojo posible:** es una comprobación. Cada fila cita la orden o el archivo que se leyó.
+
+- 2026-11-24 · **T8.3 hecha: los avisos abiertos.** La sección «Avisos abiertos al cerrar M1», abajo, junta los avisos y pendientes de T1 a T8 que siguen abiertos y los que M0 dejó para M1 sin que M1 los cerrara, sin repetir y por destino. Son 40 líneas: 7 en M2, 1 en M3, 24 más adelante, 2 de Legal y 6 del PO.
+  - **Comprobado antes de listar cada uno,** en el código, en la bóveda o en GitHub, el 24/11/2026.
+  - **De los 32 avisos que M0 dejó para M1** (el primero y las 31 líneas del grupo «M1»), M1 cerró 12 y siguen abiertos 20, uno de ellos en parte (las pruebas de G1).
+  - **Tres, corregidos al comprobarlos:** las claves provisionales de M0 son 4, no 7; los DSN de Sentry sí están dados de alta, desde el 13/11/2026; y los dos avisos moderados que corrigió el #36 siguen en 5 caminos de dependencias de desarrollo.
+  - **Uno, quitado:** el decorador de temas de `.storybook/preview.tsx` sin pruebas (revisión del tramo 4, parte 2). Desde el tramo 7, los estilos calculados eligen el tema con la variable global de ese decorador y comparan cada color con su token en ese tema, y `e2e/stories/computed-styles.spec.ts` (línea 29) comprueba `data-theme`, así que un decorador roto los hace fallar.
+  - **Nuevos, de T8.1 y T8.3:** el tiempo de `End-to-end`, ACC-1 en otra pestaña, el check de la aplicación de Snyk y la fila de contraste del README de los tokens.
+  - **Sin rojo posible:** es documentación. Comprobado con `prettier --check`.
+
+## Avisos abiertos al cerrar M1
+
+Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abiertos, y los que M0 dejó para M1 sin que M1 los cerrara, sin repetir y agrupados por destino. Cada línea dice qué es, dónde está y qué lo anotó. El 24/11/2026 se comprobó en el código, en la bóveda o en GitHub que siguen abiertos.
+
+- **Ya resueltos, y no se listan:** los avisos de revisión que pasaron de un tramo al siguiente y se cerraron allí; lo pendiente que cerró un paso posterior, como el `uso` «Borrador» de las claves de ACC-1 (`0ffffce`), la fila de ADR-0010 (T7.2), el guion que pone `data-text-scale` (T7.2), la e2e del zoom (T7.3) o «Solo el subconjunto `latin`» de ADR-0002; y las preguntas que respondió el PO, en la tabla de decisiones. De M0, 12 de los 32 que dejó para M1: el texto de los errores en Sentry, la promesa de `startSentry`, las pruebas de `vite.config.ts` y de `main.tsx`, el motivo de excluir `main.tsx`, la causa en `api-status` (T1); la preferencia de ACC-1 frente al sistema (T7.2); el icono propio de cada estado y axe por componente, ahora en cada historia (T4); `latin-ext`, los avisos de Style Dictionary, la prueba de los tokens comunes y los tamaños fluidos (T3).
+- **Corregidos al comprobarlos:** las claves provisionales de M0 son 4, no 7 («Del PO»); y los DSN de Sentry, que M0 daba por no confirmados, existen como variables de GitHub desde el 13/11/2026, antes de los dos despliegues (P-38).
+- **Fuera de la lista:** los avisos de M0 con destino M2, M3, más adelante o el PO siguen en su lista de `odd/tasks/m0-base.md`, sin cambios salvo esos dos; y la versión `v0.2.0`, que está en «Siguiente paso».
+
+### M2
+
+- **ACC-1 en otra pestaña:** una elección hecha en una pestaña solo llega a las demás al recargar, porque `public/theme.js` solo escucha los cambios del sistema (`matchMedia`, línea 140), no el evento `storage`. Va con la sincronización de ACC-1 con la cuenta (T1-18), que también trae elecciones de fuera (`apps/web/public/theme.js`; T8.3).
+- **El tiempo de `End-to-end`:** 11 min 23 s de mediana en las 5 últimas ejecuciones y 12 min 47 s como máximo, frente a los 6-12 min de ADR-0005. `pnpm test:stories` es 8 min 17 s de los 11 min 57 s de la última del #35. Se vigila con los componentes de M2; si sigue creciendo, el PO decide si las historias van en un trabajo propio de la CI (`.github/workflows/ci.yml`; T8.1).
+- **Los tiempos de M1 en ADR-0005:** «Tiempos medidos» solo tiene los de M0. Los de T8.1 están en este documento y en la nota del hito, porque ADR-0005 quedaba fuera de los archivos del cierre (`docs/adr/0005-puertas-de-calidad.md`; T8.1).
+- **API y datos, de M0,** sin cambios en M1, para cuando la API use la base de datos:
+  - Cada tabla nueva entra en el tipo `Database`, hoy vacío (`apps/api/src/shared/database/database.ts`; T4 de M0).
+  - El módulo que abra el pool tiene que llamar a `destroy()` al apagarse (`apps/api/src/shared/database/`; tramo 11 de M0).
+  - Nada detecta que alguien quite `enableShutdownHooks()` (`apps/api/src/main.ts`; revisión del tramo 11 de M0).
+  - El segundo secreto, con la conexión agrupada de Neon, y su permiso para `cocotta-runtime` (`docs/despliegue.md`; ADR-0007).
+
+### M3
+
+- **La línea de alérgenos de la tarjeta de receta** espera a la tarjeta; solo existe la etiqueta suelta (D-CARDALLERGEN).
+
+### Más adelante
+
+- **Pruebas de G1 que miden lo que aún no existe** (ADR-0008, línea 34, y `packages/tokens/README.md`; T3): T-1 a T-6 y la tabla de verdad de T-8, con la tarjeta sin foto (M4); el intervalo de luminancia de la mascota (M5); la prueba de que ninguna transición desplaza con «reducir movimiento», que hoy solo cubren los estilos calculados del interruptor, el diálogo, la hoja y el aviso breve; y los pares de `G1_contraste.txt` y de E3.
+- **Lo que espera a su pantalla:**
+  - el enlace dentro de una frase (`.lnk`), cuando G2 tenga un mensaje con un enlace dentro (T5);
+  - el campo de varias líneas de 14b, de 72 px (D-FIELDHEIGHT);
+  - el icono que el tablero dibuja detrás de «Cancelar en App Store» en 15d, que ninguna decisión nombra y la historia `Stacked` del diálogo no lleva. 15d es de H4, con MON-5 (G2, tabla de las pantallas 15; tramo 10).
+- **Dependencias:**
+  - Los dos _overrides_ de `pnpm-workspace.yaml`: `@fastify/middie` 9.3.8, hasta que `@nestjs/platform-fastify` fije esa versión o una posterior, y `node-pg-migrate>glob` 14.0.3, hasta que `node-pg-migrate` pida `glob` 14.0.2 o posterior. Se miran en cada subida de Dependabot (#37 y #36).
+  - `@typescript-eslint/no-unsafe-class-instance-assignment`, apagada para `apps/api`, hasta que NestJS declare sus opciones como una interfaz (`eslint.config.mjs`, líneas 105-116; #37).
+  - Los dos avisos moderados que corrigió el #36, GHSA-3g3m-2fjr-6pw4 (`glob`) y GHSA-g3hv-75wg-m249 (`minimatch`), siguen en 5 caminos de desarrollo: Testcontainers (`archiver`), el plugin de documentación de Storybook, Style Dictionary y `workbox-build`. `pnpm audit --prod` no encuentra ninguno, y el #36 los dejó fuera a propósito.
+- **Herramientas y pruebas, de las revisiones de M1:**
+  - La regla «un átomo no llama al cliente» reconoce cualquier propiedad llamada `GET`, `POST`, etc., y puede dar falsos positivos (`eslint.config.mjs`, línea 252; revisión del tramo 2).
+  - Ninguna prueba fija que `vite build` funcione con el cargador nativo de configuración (`apps/web/vite.config.ts`; revisión del tramo 2).
+  - `esbuild: false` en `allowBuilds` solo lo respalda un comentario (`pnpm-workspace.yaml`, línea 23; revisión del tramo 4, parte 2).
+  - La prueba de axe por historia usa una clase interna de Storybook, `sb-show-errordisplay`, y corre sin reintentos (`e2e/stories/accessibility.spec.ts`, línea 65, y `e2e/playwright.stories.config.ts`; revisión del tramo 4, parte 4).
+  - `vite.config.ts` resuelve las licencias al cargar la configuración, con `require.resolve` (líneas 18-21; revisión del tramo 4, parte 3).
+  - Dos pruebas sugeridas: el tipo `SelfNamed` de `CODES` y el camino correcto de `blockFormat`, llamado directamente (revisión del tramo 4, parte 1).
+  - La fila de contraste de `packages/tokens/README.md` (línea 81) no cuenta el par del aviso breve, `TOAST_PAIRS`, del tramo 10 (T8.3).
+- **De M0, sin cambios en M1** (detalle en «Avisos abiertos al cerrar M0», en `m0-base.md`):
+  - La lista de lo permitido, la lectura de la configuración y el Sentry falso, repetidos en la API y en la web. Solo `coded-error.ts` tiene una prueba que compara las dos copias (`shared/observability/` de las dos apps).
+  - El contenedor de `api-status` no vuelve a «cargando» si cambian sus props, algo que hoy no ocurre.
+  - SEO 82 en Lighthouse: falta `meta description`, y `/robots.txt` responde con `index.html` (`apps/web/index.html` y `apps/web/public/`).
+  - La pantalla «Licencias» (P-13, antes de H1).
+  - El peso del JavaScript, ahora 368,32 kB: mirar `zod/mini` y precompilar los mensajes (`apps/web`).
+  - Los textos de la interfaz, escritos en las e2e en lugar de leídos del catálogo, ahora también en `accessibility-settings.spec.ts`; y el tiempo límite de 120 s de `docker compose`, sin su motivo (`e2e/support/environment.ts`, línea 17).
+  - La prueba de órdenes aleatorias del hook de Claude Code, fuera de la batería, y el hook sin ver en una sesión real (`.claude/hooks/`).
+  - Vigilar el fallo aislado de `pnpm test:domain`, la prueba de la web que espera 50 ms reales y los 15 s que tiene axe: ninguno falló en las 55 ejecuciones de M1.
+  - Ninguna prueba compara la política de caché de `_headers` con la de `nginx.conf` (`apps/web/public/_headers` y `docker/web/nginx.conf`).
+  - Los cuatro de la revisión del tramo 13 (`tools/check-deployment.mjs`): la redirección antigua sin probar, el volumen de peticiones sin límite, los 55 s de un error de cabeceras que no es pasajero, y el margen de 6 puntos del rendimiento en Lighthouse, que se mira en el despliegue de `v0.2.0`.
+
+### Legal
+
+- **Los 14 nombres de `alergeno.*`,** las formas del Reg. (UE) 1169/2011, anexo II, en minúscula, pendientes de revisión (G2 § 10, el catálogo de G2 y `es-ES.json`; D-ALLERGENKEYS). En la bóveda, P-42.
+- **G2-N17:** que guardar las elecciones de ACC-1 en el dispositivo no necesita consentimiento (ADR-0010, punto 6; G2 § 14 y anexo C; D-ACCSTORAGE). Con `v0.2.0`, la demo pública empezará a guardarlas. En la bóveda, P-43.
+
+### Del PO
+
+- **El check de la aplicación de Snyk** (`security/snyk (sergio-monzon)`) falla en el #35 y en el #36 con «You have used your limit of private tests», el límite del plan gratuito, mientras el trabajo `Dependency vulnerabilities` de la CI pasa. Saldrá también en el PR de la versión (`gh pr checks`; T8.3). En la bóveda, P-44.
+- **ADR-0008 y ADR-0009 siguen en _propuesta_,** aunque el PO ya tomó todas sus decisiones (`docs/adr/README.md`).
+- **La revisión nativa del tramo 10, parte 1** (`review-899cd137a098a8e6`), sigue abierta por decisión del PO (22/11/2026), tras un hallazgo crítico falso. Su corrección (`171daa6`) se comprobó fuera de la revisión.
+- **Las 4 claves provisionales de M0:** `app.name` y las tres de `api.estado.*` no están en el catálogo de G2, que tiene 285 mensajes. Las de los prefijos, también provisionales en M0, pasaron a G2 con D-PREFIX (`apps/web/src/shared/i18n/es-ES.json`).
+- **El tablero de G2** (`G2_Tablero.html`): su generador ya no lo reproduce, porque al regenerarlo cambian la cabecera y las variables de los temas. Por eso no dibuja G2 § 14 (a1-a4 reservados) y conserva la clase `.btn-d`, ya sin uso, y el icono de enviar de 15e en `text.disabled`. Regenerarlo lo decide el PO, con Diseño (G2 § 14; tramos 7 y 10 y T7.1).
+- **Storybook no se publica:** la CI lo compila para axe, pero la demo solo muestra la página, así que los 15 componentes no se ven en ella (criterio «La demo», T8.2).
 
 ## Siguiente paso
 
