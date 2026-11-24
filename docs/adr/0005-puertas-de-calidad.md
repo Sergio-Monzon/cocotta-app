@@ -159,7 +159,7 @@ Decidido en T6 y comprobado ejecutándolo.
 
 ## Del código escrito al despliegue
 
-Los tiempos de la tabla eran **estimaciones**. Los reales, medidos en M0, van debajo, en «Tiempos medidos». Un paso se activa cuando existe la pieza que comprueba.
+Los tiempos de la tabla eran **estimaciones**. Los reales, medidos en M0 y en M1, van debajo, en «Tiempos medidos». Un paso se activa cuando existe la pieza que comprueba.
 
 | Momento | Qué se ejecuta | Coste estimado | Tarea |
 | --- | --- | --- | --- |
@@ -187,6 +187,22 @@ Los hooks se midieron en el equipo del PO con la traza de Git, el 6/11/2026. La 
 - **Todo queda por debajo de lo estimado.** Un push a `main` tarda unos 8 minutos de principio a fin, porque las puertas corren en paralelo y el despliegue va detrás.
 - **Minutos de Actions:** del 7 al 13/11/2026 hubo 44 ejecuciones, con unos 156 minutos facturables, redondeando cada trabajo al minuto. Es un ritmo de cierre de hito, con 11 PR en una semana; aun así serían unos 720 minutos al mes, por debajo de los 2.000 del plan gratuito.
 - **El pre-commit sigue por debajo de 15 s,** así que las reglas de ESLint con tipos se quedan en él.
+
+**En M1 (T8, 24/11/2026).** Los hooks se midieron en el equipo del PO orden a orden, sin commits ni push: _gitleaks_ y `lint-staged --diff` sobre commits de M1 ya hechos, `commitlint --edit` sobre un archivo con un mensaje, y, en el pre-push, `pnpm typecheck`, `pnpm test:domain` y `vitest related` con los archivos de un tramo. No cuentan el arranque de Git ni el de Husky. La CI, con las 55 ejecuciones de CI del 14 al 24/11/2026, leídas con `gh api`; solo los trabajos que terminaron bien.
+
+| Momento | Estimado | Medido en M1 |
+| --- | --- | --- |
+| **pre-commit** | 5-15 s | 2,8 s solo con documentación; 8,2-12,1 s con código, de 2 a 11 archivos; 18 s con ESLint en frío |
+| **commit-msg** | Menos de 1 s | 1,1 s; 3,5 s en frío |
+| **pre-push** | 30-90 s | Unos 35 s en un tramo como T7.3, con 24 archivos y 340 pruebas afectadas; unos 52 s si cambia `package.json`, que hace ejecutar las 991 pruebas |
+| **CI en cada push** (`Quality gates`) | 6-10 min | 3 min 1 s de mediana (31 ejecuciones; de 2 min 2 s a 4 min 6 s) |
+| **CI en PR y `main`** | 6-12 min más | `End-to-end`, 6 min 16 s de mediana (18), 11 min 23 s en las 5 últimas y 12 min 47 s como máximo. `Dependency vulnerabilities`, 25 s (17) |
+| **Solo `main`** | Aparte | Sin despliegue en M1: `main` sigue en `v0.1.0` |
+
+- **`End-to-end` pasó una vez de su máximo estimado,** con 12 min 47 s en el PR #35, por `pnpm test:stories`: axe en cada historia en los cuatro temas y los estilos calculados en Chromium crecieron con los 15 componentes de M1. El trabajo pasó de 2 min 49 s en el tramo 2 a 11 min 57 s en la última ejecución del #35, de los que 8 min 17 s son de `pnpm test:stories`. Se vigila con los componentes de M2.
+- **El pre-commit sigue por debajo de 15 s,** salvo en frío, así que las reglas de ESLint con tipos se quedan en él.
+- **Minutos de Actions en M1:** 271 facturables en 10,8 días, redondeando cada trabajo al minuto: unos 750 al mes, y unos 850 con las 3 actualizaciones de Dependabot. Por debajo de los 2.000 del plan gratuito.
+- **Snyk:** las dependencias de producción las cubre el trabajo `Dependency vulnerabilities` de la CI, que bloquea con una vulnerabilidad alta o crítica. El check de la aplicación de Snyk en los PR (`security/snyk`) falla desde el PR #32 por el límite de pruebas privadas del plan gratuito; no bloquea, y se deja así (D-SNYKAPP, 24/11/2026).
 
 Por qué está cada cosa donde está:
 

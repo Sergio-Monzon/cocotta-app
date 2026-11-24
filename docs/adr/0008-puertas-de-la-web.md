@@ -1,6 +1,6 @@
 # ADR-0008 · Puertas de la web: tokens, textos, átomos y contraste
 
-**Estado:** propuesta · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** «Hueco 6» de la revisión de skills y calidad, M1 (T2) · **Completa:** [ADR-0004](0004-capas-y-datos.md) (la regla de los átomos), [ADR-0005](0005-puertas-de-calidad.md) (el pre-commit y la CI) y [ADR-0006](0006-observabilidad.md) (el código de `CodedError`)
+**Estado:** aceptada el 2026-11-24, al cerrar M1 (D-ADRACCEPT) · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** «Hueco 6» de la revisión de skills y calidad, M1 (T2) · **Completa:** [ADR-0004](0004-capas-y-datos.md) (la regla de los átomos), [ADR-0005](0005-puertas-de-calidad.md) (el pre-commit y la CI) y [ADR-0006](0006-observabilidad.md) (el código de `CodedError`)
 
 ## Contexto
 
