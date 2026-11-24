@@ -21,3 +21,10 @@ allowBuilds:
   # as an optional dependency, over a JavaScript shim, and checks its version. Without the script,
   # the shim runs that same binary. Only if that package were missing would it download one.
   esbuild: false
+
+# Versions forced below what a dependency pins, each one for a known vulnerability.
+overrides:
+  # @nestjs/platform-fastify pins 9.3.6 (12.5.0) or 9.3.7 (12.6.0). 9.3.8 fixes two critical
+  # advisories: SNYK-JS-FASTIFYMIDDIE-22743505 (case sensitivity) and -22743506 (authentication
+  # bypass through an alternate path). Remove it once @nestjs/platform-fastify pins 9.3.8 or later.
+  '@fastify/middie': 9.3.8

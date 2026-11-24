@@ -102,6 +102,19 @@ export default defineConfig(
     },
   },
 
+  // NestJS declares the options of `NestFactory.create` and `createNestApplication` as a class,
+  // `NestApplicationContextOptions`, with only optional public fields. Nest never uses `instanceof`
+  // or `new` on it, so an object literal is how it is meant to be passed, and every app the API
+  // creates passes one. `no-unsafe-class-instance-assignment` (in `strictTypeChecked` since
+  // typescript-eslint 8.73.0) takes no options to allow a single type, so it is off for the API
+  // only. Turn it back on once Nest declares those options as an interface.
+  {
+    files: ['apps/api/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
+
   // Plain settings, checked by `tsc` in each package and by running them in the root, which has no
   // tsconfig to compile. They are outside the pure tsconfig of their package, so typed linting
   // cannot find them, and it would add nothing here.
