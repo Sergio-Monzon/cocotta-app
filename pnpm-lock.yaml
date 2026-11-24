@@ -6,6 +6,7 @@ settings:
 
 overrides:
   '@fastify/middie': 9.3.8
+  node-pg-migrate>glob: 14.0.3
 
 importers:
 
@@ -9135,7 +9136,7 @@ snapshots:
 
   node-pg-migrate@9.0.0(@types/pg@8.23.1)(pg@8.23.1):
     dependencies:
-      glob: 13.0.6
+      glob: 14.0.3
       jiti: 2.7.0
       pg: 8.23.1
       yargs: 18.0.0
