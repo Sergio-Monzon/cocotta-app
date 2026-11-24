@@ -199,7 +199,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 10, rama `feat/m1-overlays` (T6, las respuestas del PO del 19/11/2026, el diálogo, la hoja y el aviso breve), apilada sobre la del tramo 9 en `119e033`: `9e2c48b` (`motion.velocity.dismiss` y las cuatro respuestas), `571dd80` (los avisos de la revisión del tramo 9), `40a1b28` (el diálogo), `63997ef` (la hoja), `7e84a34` (el aviso breve), `21a9e41` (la rama que faltaba en la cobertura de la hoja) y `c986a8b` (la documentación). Después, con las respuestas del PO: `a50141b` (las decisiones), `07543e2` (el foco de la hoja), `0dd20c3` (las opciones apiladas del diálogo), `597e3c2` («Cerrar» al pulsarlo), `f291e6c` («Cancelar» en 14b) y el commit de la documentación, que incluye su progreso. En la bóveda, `1462af6` (G1 y sus tokens) y `6f2449b` (G2 y su catálogo), ya publicados en `origin/main`, y después `e1dbc9b` (G2) y `9f02582` (la nota de 14d del tablero). Es el PR #33, fusionado en `develop` como `9bc1b4c`, que cierra T6; la bóveda está publicada en `origin/main` hasta `9f02582`.
   - Tramo 11, rama `feat/m1-acc1` (T7.1, las decisiones D-ACC y el borrador de G2), desde `develop` en `9bc1b4c`: `82c3f12` (ADR-0010) y `8bbebbd` (este documento). En la bóveda, `4ae41aa` (G1 y sus tokens), `88d042f` (la historia de ACC-1), `cc7dd41` (G2 y su catálogo) y `3d96357` (la prueba del catálogo), sin publicar. Después, T7.2: `2bf247d` (las respuestas del PO y ADR-0010 aceptada), `39d2b6d` (el guion, sus tipos y sus pruebas), `1f6bf05` (las e2e) y `670e99a` (su progreso). En la bóveda, `5b46276` (las respuestas del PO en G2) y `ae304ab` (las elecciones de la construcción, en los tokens y en G2), sin publicar. Después, T7.3: `7663b58` (la revisión de T7.2), `1947aad` (`RadioGroup` y los textos), `710870d` (`IconButton` y la hoja), `bb6b9e8` (la hoja de ajustes y D-ACCFLASH), `ddbdb7f` (las duraciones del CSS minificado), `be40deb` (el botón «Accesibilidad» y sus e2e), `af074c3` (la e2e del zoom) y el commit que incluye su progreso. En la bóveda, `0ffffce` (el catálogo aprobado) y `04fb867` (lo que fija la construcción, en G2), ya publicados en `origin/main`. Es el PR #35, fusionado en `develop` como `2a9c4c1`, que cierra T7.
   - Fuera de los tramos, con la CI de `develop`: el PR #34 de Dependabot (14 subidas menores), fusionado como `01e4452`; el #37, rama `fix/develop-ci` (`db99a62`, la regla de ESLint apagada para la API, y `f88ce5e`, el _override_ de `@fastify/middie`), fusionado como `972ddac`; y el #36, rama `fix/api-glob-advisories` (`cb4112f`, el _override_ de `glob` bajo `node-pg-migrate`), fusionado como `8d44b2c`.
-  - Tramo 12, rama `docs/m1-close` (T8.1 a T8.4), desde `develop` en `2a9c4c1`: solo este documento. En la bóveda, la nota del hito, el índice de Desarrollo, `00-Inicio.md` y `08-Pendientes.md`.
+  - Tramo 12, rama `docs/m1-close` (T8.1 a T8.4), desde `develop` en `2a9c4c1`: solo este documento, con `3da3324` (las medidas y los criterios), `f0804bb` (los avisos abiertos) y el commit que anota la nota del hito y el siguiente paso. En la bóveda, `7174db1` (la nota del hito y el índice de Desarrollo) y `6f69f56` (`00-Inicio.md` y `08-Pendientes.md`), sin publicar.
   - **Versión `v0.2.0`,** de `develop` a `main` (T8.5): un PR como el #20 y el tag anotado sobre su commit de fusión. Los decide el PO.
 
 ## Progreso
@@ -1326,6 +1326,14 @@ Decisiones por defecto, que el PO puede cambiar:
   - **Nuevos, de T8.1 y T8.3:** el tiempo de `End-to-end`, ACC-1 en otra pestaña, el check de la aplicación de Snyk y la fila de contraste del README de los tokens.
   - **Sin rojo posible:** es documentación. Comprobado con `prettier --check`.
 
+- 2026-11-24 · **T8.4, salvo un archivo: la nota del hito y los índices.** En la bóveda, en `main`, sin tocar `.obsidian/` y sin publicar:
+  - `7174db1`: la nota del hito, `07-Desarrollo/M1/M1_Marca_Accesibilidad.md`, con la estructura de la de M0: el alcance, los criterios con su estado, las decisiones del PO por grupos, los riesgos, lo que necesita M1 del PO, la defensa de T1 a T8, los incidentes y el cierre, con los 15 PR fusionados, los ADR, los tiempos, la compilación, las pruebas, Lighthouse y el enlace a los avisos abiertos. Y el índice de Desarrollo: M1 se está cerrando, a falta de `v0.2.0`, con su nota en la tabla y su documento de tareas en «Registros de trabajo».
+  - `6f69f56`: `00-Inicio.md`, que seguía en el 4/11/2026 con M0 en curso. Ahora dice dónde está el TFM, nombra los ADR de M0 y de M1, dice que los ADR se escriben en el repositorio de código, y da ADR-0011 y TFM-17 como los siguientes, como el registro. Y `08-Pendientes.md`: P-42 y P-43 para Legal, P-44 para el check de Snyk, los DSN de Sentry en P-38 y el recuento, 38 abiertos, contado con un script.
+  - **El índice de ADR del repositorio** (`docs/adr/README.md`) ya tiene de ADR-0001 a ADR-0010, con el estado de cada archivo: no cambia.
+  - **Falta:** el índice de ADR de la bóveda, `02-Decisiones/ADR/README.md`, no tiene ADR-0008, ADR-0009 ni ADR-0010, y ese archivo quedaba fuera del encargo. Por eso T8.4 sigue sin marcar.
+  - **Comprobado:** cada enlace interno de las cuatro notas apunta a una nota que existe (44 destinos distintos, con un script); cada PR de la tabla de la nota existe en `gh pr list`; y en la bóveda solo quedan modificados `.obsidian/appearance.json` y `.obsidian/graph.json`, que no son de esta tarea.
+  - **Sin rojo posible:** es documentación.
+
 ## Avisos abiertos al cerrar M1
 
 Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abiertos, y los que M0 dejó para M1 sin que M1 los cerrara, sin repetir y agrupados por destino. Cada línea dice qué es, dónde está y qué lo anotó. El 24/11/2026 se comprobó en el código, en la bóveda o en GitHub que siguen abiertos.
@@ -1387,7 +1395,7 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abier
 
 ### Del PO
 
-- **El check de la aplicación de Snyk** (`security/snyk (sergio-monzon)`) falla en el #35 y en el #36 con «You have used your limit of private tests», el límite del plan gratuito, mientras el trabajo `Dependency vulnerabilities` de la CI pasa. Saldrá también en el PR de la versión (`gh pr checks`; T8.3). En la bóveda, P-44.
+- **El check de la aplicación de Snyk** (`security/snyk (sergio-monzon)`) falla desde el #32 (19/11/2026), en todos los PR hasta el #37, con «You have used your limit of private tests», el límite del plan gratuito, mientras el trabajo `Dependency vulnerabilities` de la CI pasa. En el #31 pasaba. Saldrá también en el PR de la versión (`gh pr checks`; T8.3). En la bóveda, P-44.
 - **ADR-0008 y ADR-0009 siguen en _propuesta_,** aunque el PO ya tomó todas sus decisiones (`docs/adr/README.md`).
 - **La revisión nativa del tramo 10, parte 1** (`review-899cd137a098a8e6`), sigue abierta por decisión del PO (22/11/2026), tras un hallazgo crítico falso. Su corrección (`171daa6`) se comprobó fuera de la revisión.
 - **Las 4 claves provisionales de M0:** `app.name` y las tres de `api.estado.*` no están en el catálogo de G2, que tiene 285 mensajes. Las de los prefijos, también provisionales en M0, pasaron a G2 con D-PREFIX (`apps/web/src/shared/i18n/es-ES.json`).
@@ -1396,6 +1404,21 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abier
 
 ## Siguiente paso
 
-El PR de T7 (`feat/m1-acc1`) contra `develop`. Después, T8, que cierra M1 con `v0.2.0`.
+**T8.5, la versión `v0.2.0`,** como la `v0.1.0` de M0 (PR #20). Cada paso lo decide el PO:
 
-La rama `feat/m1-acc1` y los ocho commits de la bóveda están sin publicar. Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
+1. El PR de este tramo (`docs/m1-close`) contra `develop`, y su fusión con la CI en verde. La rama y los dos commits de la bóveda están sin publicar.
+2. Un PR de `develop` a `main`, con la CI en verde. El check de la aplicación de Snyk fallará por su cuota (P-44), y el PO decide qué hacer con él antes de fusionar.
+3. Al fusionarlo se despliega la demo. Hay que ver en verde el despliegue, las cabeceras y Lighthouse, y anotar aquí y en la nota del hito las cifras de Lighthouse de M1.
+4. El tag anotado `v0.2.0` sobre el commit de fusión, después de ese despliegue y de pasar _gitleaks_ por todo el historial.
+
+Después, M2 empieza por los avisos de su grupo en «Avisos abiertos al cerrar M1».
+
+**Preguntas para el PO,** antes de la versión:
+
+- ¿Se aceptan ADR-0008 y ADR-0009, que siguen en _propuesta_?
+- ¿La demo de `v0.2.0` tiene que enseñar los componentes? Hoy Storybook solo se compila en la CI, y la demo muestra la página con los temas, ACC-1 y el estado de la API.
+- ¿Qué se hace con el check de Snyk que falla por la cuota (P-44)?
+
+**Fuera de los archivos de este tramo:** las filas de ADR-0008 a ADR-0010 en el índice de ADR de la bóveda (`02-Decisiones/ADR/README.md`), que cierran T8.4, y los tiempos de M1 en «Tiempos medidos» de ADR-0005.
+
+Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
