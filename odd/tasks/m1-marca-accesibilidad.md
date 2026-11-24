@@ -91,12 +91,12 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - [x] **T7.2 — Las preferencias guardadas y el guion previo a pintar:** el guardado en el dispositivo; `public/theme.js` con la elección guardada, el tamaño, `data-text-scale` y `<meta name="theme-color">`; y las e2e que llegan a los cuatro temas por la preferencia guardada, no solo por el sistema. No usa ningún texto. Los textos de T7.1 ya están aprobados. Ruta: delegada. Hecho, con todas sus comprobaciones; la revisión nativa queda para el padre.
   - [x] **T7.3 — La hoja de ajustes y su botón de entrada:** sus 14 claves en `es-ES.json`; la hoja con los cuatro grupos de radios y el límite de D-ACCFLASH para el tema y el contraste; el botón «Accesibilidad» de la cabecera; sus historias y sus pruebas en Chromium; y la e2e del zoom pendiente desde el 14/11/2026 («Tamaños fluidos, decisión del PO»). Ruta: delegada. Hecho, con todas sus comprobaciones; la revisión nativa queda para el padre.
 
-- [ ] T8 — Cierre: medidas, avisos abiertos, nota del hito en la bóveda y la versión `v0.2.0`, en cinco pasos, como T11 de M0. Ruta: delegada, un único redactor para T8.1 a T8.4, porque toca dos repositorios y lee más de 4 archivos; T8.5 es del PO.
+- [x] T8 — Cierre: medidas, avisos abiertos, nota del hito en la bóveda y la versión `v0.2.0`, en cinco pasos, como T11 de M0. Ruta: delegada, un único redactor para T8.1 a T8.4, porque toca dos repositorios y lee más de 4 archivos; T8.5 es del PO. M1 cerrado el 24/11/2026 con la versión `v0.2.0`.
   - [x] **T8.1 — Medidas:** tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, la compilación de la web frente a T3, los recuentos de pruebas e historias y la cobertura. Lighthouse espera al despliegue de `v0.2.0`. Ruta: delegada. Hecho el 24/11/2026 (progreso de ese día).
   - [x] **T8.2 — Criterios de aceptación:** cada criterio de M1 con su prueba. Cumplen cinco; Sentry, en el código y no aún en la demo; la demo espera a T8.5. Ruta: delegada. Hecho el 24/11/2026.
   - [x] **T8.3 — Avisos abiertos:** los de M1 y los del grupo M1 de M0, comprobados uno a uno, en una sola lista con su destino («Avisos abiertos al cerrar M1»). Ruta: delegada. Hecho el 24/11/2026.
   - [x] **T8.4 — Nota del hito e índices:** `07-Desarrollo/M1/M1_Marca_Accesibilidad.md` en la bóveda, el índice de Desarrollo, `00-Inicio.md`, `08-Pendientes.md`, el índice de ADR del repositorio y el de la bóveda. Ruta: delegada. Hecho el 24/11/2026; el índice de ADR de la bóveda, con las respuestas del PO a las preguntas del cierre (progreso de ese día).
-  - [ ] **T8.5 — La versión `v0.2.0`:** un PR de `develop` a `main` y el tag anotado `v0.2.0` sobre su commit de fusión, como el #20 y `v0.1.0`. Los dos los decide el PO. Ruta: la del PO.
+  - [x] **T8.5 — La versión `v0.2.0`:** un PR de `develop` a `main` y el tag anotado `v0.2.0` sobre su commit de fusión, como el #20 y `v0.1.0`. Los dos los decide el PO. Ruta: la del PO. Hecho el 24/11/2026: el #39 y el tag, por Claude con la autorización del PO (progreso de ese día).
 
 ## Decisiones del PO
 
@@ -203,7 +203,7 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 11, rama `feat/m1-acc1` (T7.1, las decisiones D-ACC y el borrador de G2), desde `develop` en `9bc1b4c`: `82c3f12` (ADR-0010) y `8bbebbd` (este documento). En la bóveda, `4ae41aa` (G1 y sus tokens), `88d042f` (la historia de ACC-1), `cc7dd41` (G2 y su catálogo) y `3d96357` (la prueba del catálogo), sin publicar. Después, T7.2: `2bf247d` (las respuestas del PO y ADR-0010 aceptada), `39d2b6d` (el guion, sus tipos y sus pruebas), `1f6bf05` (las e2e) y `670e99a` (su progreso). En la bóveda, `5b46276` (las respuestas del PO en G2) y `ae304ab` (las elecciones de la construcción, en los tokens y en G2), sin publicar. Después, T7.3: `7663b58` (la revisión de T7.2), `1947aad` (`RadioGroup` y los textos), `710870d` (`IconButton` y la hoja), `bb6b9e8` (la hoja de ajustes y D-ACCFLASH), `ddbdb7f` (las duraciones del CSS minificado), `be40deb` (el botón «Accesibilidad» y sus e2e), `af074c3` (la e2e del zoom) y el commit que incluye su progreso. En la bóveda, `0ffffce` (el catálogo aprobado) y `04fb867` (lo que fija la construcción, en G2), ya publicados en `origin/main`. Es el PR #35, fusionado en `develop` como `2a9c4c1`, que cierra T7.
   - Fuera de los tramos, con la CI de `develop`: el PR #34 de Dependabot (14 subidas menores), fusionado como `01e4452`; el #37, rama `fix/develop-ci` (`db99a62`, la regla de ESLint apagada para la API, y `f88ce5e`, el _override_ de `@fastify/middie`), fusionado como `972ddac`; y el #36, rama `fix/api-glob-advisories` (`cb4112f`, el _override_ de `glob` bajo `node-pg-migrate`), fusionado como `8d44b2c`.
   - Tramo 12, rama `docs/m1-close` (T8.1 a T8.4), desde `develop` en `2a9c4c1`: este documento, con `3da3324` (las medidas y los criterios), `f0804bb` (los avisos abiertos) y `a186829` (la nota del hito y el siguiente paso). Después, con las respuestas del PO: `4f849dd` (ADR-0005, ADR-0008, ADR-0009 y su índice) y el commit que las anota aquí. En la bóveda, `7174db1` (la nota del hito y el índice de Desarrollo), `6f69f56` (`00-Inicio.md` y `08-Pendientes.md`) y `85ec953` (las respuestas del PO, en el índice de ADR, la nota del hito y P-44), sin publicar.
-  - **Versión `v0.2.0`,** de `develop` a `main` (T8.5): un PR como el #20 y el tag anotado sobre su commit de fusión. Los decide el PO.
+  - **Versión `v0.2.0`,** de `develop` a `main` (T8.5): PR #39, abierto por Claude y fusionado por Claude con la autorización del PO cuando la CI estuvo en verde, salvo el check de la aplicación de Snyk (`4f7e200`). El tag anotado `v0.2.0` está sobre ese commit, creado y subido por Claude después de un despliegue en verde. Después, la rama `docs/m1-release`, con el commit que anota aquí la versión.
 
 ## Progreso
 
@@ -1346,6 +1346,24 @@ Decisiones por defecto, que el PO puede cambiar:
   - **En la bóveda** (`85ec953`), la nota del hito y P-44 recogen las tres respuestas, y el índice de ADR dice además que ADR-0006 se enmendó el 2026-11-14.
   - **Sin rojo posible:** es documentación. Comprobado con `pnpm format:check` y leyendo cada archivo cambiado.
 
+- 2026-11-24 · **T8.5 hecha: la versión `v0.2.0`.** Ruta: la del PO, que autorizó hacerla como en M0. Claude la llevó a cabo.
+  - **El PR de la versión:** el #39, de `develop` a `main`. _gitleaks_ pasó por sus 148 commits sin hallazgos. Pasaron `Quality gates`, `End-to-end` y `Dependency vulnerabilities`; el check de la aplicación de Snyk falló por su cuota, sin bloquear (D-SNYKAPP). Fusionado con commit de fusión como `4f7e200`.
+  - **El despliegue** (ejecución 45496544555): en verde sus seis trabajos, `Quality gates`, `Dependency vulnerabilities`, `End-to-end`, `Deploy settings`, `Deploy the API` y `Deploy the web`, con las comprobaciones de cabeceras y Lighthouse.
+  - **Lighthouse** en `https://cocotta.pages.dev/`, con tres pasadas y la mediana de cada categoría (ADR-0007). Las cifras salen del artefacto `lighthouse-report`, que se descargó con la autorización del PO:
+
+    | Categoría        | Pasadas        | Mediana de `v0.2.0` | Mediana de M0 | Umbral |
+    | ---------------- | -------------- | ------------------- | ------------- | ------ |
+    | Rendimiento      | 76, 97 y 90    | 90                  | 96            | 90     |
+    | Accesibilidad    | 100, 100 y 100 | 100                 | 100           | 100    |
+    | Buenas prácticas | 100, 100 y 100 | 100                 | 100           | 95     |
+    | SEO              | 82, 82 y 82    | 82                  | 82            | 80     |
+
+    Pasan las cuatro, pero el rendimiento queda en el umbral, sin margen: la pasada de 76 tuvo 1.010 ms de bloqueo (TBT), frente a 80 y 40 ms en las otras dos. Va como aviso en «M2».
+
+  - **El tag:** _gitleaks_ pasó por todo el historial, 224 commits, sin hallazgos. El tag anotado `v0.2.0` («v0.2.0: M1, brand and accessibility») se creó sobre `4f7e200` y se subió.
+  - **Sentry:** el despliegue lleva `scrubEvent` en la API y en la web, así que los errores ya no envían su texto. Claude no puede entrar en Sentry: queda que el PO confirme en el primer evento posterior al 24/11/2026 que no trae el texto (P-38).
+  - **Los criterios «Sentry» y «La demo»** se cumplen con este despliegue. La web publicada muestra los cuatro temas y ACC-1, y los componentes se enseñan con Storybook en local (D-DEMO).
+
 ## Avisos abiertos al cerrar M1
 
 Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abiertos, y los que M0 dejó para M1 sin que M1 los cerrara, sin repetir y agrupados por destino. Cada línea dice qué es, dónde está y qué lo anotó. El 24/11/2026 se comprobó en el código, en la bóveda o en GitHub que siguen abiertos.
@@ -1357,6 +1375,7 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abier
 ### M2
 
 - **ACC-1 en otra pestaña:** una elección hecha en una pestaña solo llega a las demás al recargar, porque `public/theme.js` solo escucha los cambios del sistema (`matchMedia`, línea 140), no el evento `storage`. Va con la sincronización de ACC-1 con la cuenta (T1-18), que también trae elecciones de fuera (`apps/web/public/theme.js`; T8.3).
+- **El margen de Lighthouse en rendimiento:** la mediana del despliegue de `v0.2.0` es 90, justo el umbral de ADR-0007, frente a 96 en M0. Las tres pasadas dieron 76, 97 y 90. La de 76 tuvo 1.010 ms de bloqueo (TBT), frente a 80 y 40 ms en las otras, así que apunta más al ejecutor que a la web, pero el siguiente despliegue puede fallar por azar. El JS pasó de 342 a 368 kB en M1. Se mira con datos antes de subir más JS: si es el ejecutor, más pasadas; si es la web, dividir el JS (`tools/lighthouse/lighthouserc.json`; T8.5).
 - **El tiempo de `End-to-end`:** 11 min 23 s de mediana en las 5 últimas ejecuciones y 12 min 47 s como máximo, frente a los 6-12 min de ADR-0005. `pnpm test:stories` es 8 min 17 s de los 11 min 57 s de la última del #35. Se vigila con los componentes de M2; si sigue creciendo, el PO decide si las historias van en un trabajo propio de la CI (`.github/workflows/ci.yml`; T8.1).
 - **API y datos, de M0,** sin cambios en M1, para cuando la API use la base de datos:
   - Cada tabla nueva entra en el tipo `Database`, hoy vacío (`apps/api/src/shared/database/database.ts`; T4 de M0).
@@ -1414,15 +1433,10 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abier
 
 ## Siguiente paso
 
-**T8.5, la versión `v0.2.0`,** como la `v0.1.0` de M0 (PR #20). Cada paso lo decide el PO:
+**M1 está cerrado** con la versión `v0.2.0` (24/11/2026). Queda:
 
-1. El PR de este tramo (`docs/m1-close`) contra `develop`, y su fusión con la CI en verde. La rama y los tres commits de la bóveda están sin publicar.
-2. Un PR de `develop` a `main`, con la CI en verde. El check de la aplicación de Snyk fallará por su cuota, y se deja así, porque no bloquea y el trabajo de Snyk de la CI cubre las dependencias de producción (D-SNYKAPP).
-3. Al fusionarlo se despliega la demo. Hay que ver en verde el despliegue, las cabeceras y Lighthouse, y anotar aquí y en la nota del hito las cifras de Lighthouse de M1.
-4. El tag anotado `v0.2.0` sobre el commit de fusión, después de ese despliegue y de pasar _gitleaks_ por todo el historial.
-
-Después, M2 empieza por los avisos de su grupo en «Avisos abiertos al cerrar M1».
-
-Las tres preguntas del cierre ya tienen respuesta: D-ADRACCEPT, D-DEMO y D-SNYKAPP. Para el criterio «La demo», la web desplegada tiene que mostrar los temas y ACC-1 en el paso 3, y Storybook se enseña en local con `pnpm storybook`.
+1. El PR de `docs/m1-release` contra `develop`, que anota la versión.
+2. Que el PO confirme en Sentry que los errores posteriores al despliegue no traen su texto (P-38).
+3. M2, que empieza por los avisos de su grupo en «Avisos abiertos al cerrar M1».
 
 Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.
