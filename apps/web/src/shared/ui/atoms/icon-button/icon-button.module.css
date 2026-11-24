@@ -1,0 +1,44 @@
+/*
+ * A header icon button of G2 § 0.2 (the board's `.ib`), with the PO's decisions of 18/11/2026 and
+ * 19/11/2026 (D-HEADERICON and D-HEADERICONSTATE) and of 23/11/2026 (D-ACCENTRY). All of its values
+ * are G1 tokens.
+ */
+
+/*
+ * 44 × 44 at least, round, in `text.primary`, with its icon at `icon.size.md`, which `Icon` draws at
+ * 1 em. It has no surface of its own, so it shows the one it is on: the page or the sheet.
+ */
+.button {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--cc-size-touch-min);
+  min-height: var(--cc-size-touch-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--cc-radius-chip);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+  font-size: var(--cc-icon-size-md);
+  cursor: pointer;
+}
+
+/* G1 § 3.5, 3 px wide in the two 7:1 themes. */
+.button:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .button:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * D-HEADERICONSTATE: as the neutral button (D-HOVER and D-TABSTATE), no color on hover or when
+ * pressed; pressed, it sinks 1 px.
+ */
+.button:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}

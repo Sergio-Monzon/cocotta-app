@@ -10,7 +10,7 @@ import {
 import { useIntl } from 'react-intl';
 
 import type { MessageId } from '../../../i18n/message-ids';
-import { Icon } from '../../atoms/icon/icon';
+import { IconButton } from '../../atoms/icon-button/icon-button';
 import { useModal } from '../../modal/use-modal';
 import { numberToken } from '../../tokens/read-token';
 import styles from './sheet.module.css';
@@ -50,6 +50,11 @@ interface SheetProps {
   titleId: MessageId;
   titleValues?: Record<string, string | number>;
   /**
+   * The id in the catalog of a note under its title, in `body-sm`, which describes it, such as the
+   * note of the settings sheet (G2 § 14).
+   */
+  descriptionId?: MessageId;
+  /**
    * A person asked to close it, by the option that changes nothing: its close button, Escape, the
    * scrim or a drag down (D-OVERLAYCLOSE).
    */
@@ -71,7 +76,15 @@ interface SheetProps {
  * scale, as 14b, and goes back to what opened it (D-SHEETFOCUS). A velocity token that the page
  * lacks throws `TOKEN_UNREADABLE`.
  */
-export function Sheet({ open, titleId, titleValues, onClose, children, actions }: SheetProps) {
+export function Sheet({
+  open,
+  titleId,
+  titleValues,
+  descriptionId,
+  onClose,
+  children,
+  actions,
+}: SheetProps) {
   const intl = useIntl();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -93,6 +106,7 @@ export function Sheet({ open, titleId, titleValues, onClose, children, actions }
   });
 
   const titleTextId = `${id}-title`;
+  const descriptionTextId = `${id}-description`;
   const sheet = () => dialog.current as HTMLDialogElement;
 
   // Escape: what the close button does. The page closes the sheet, not the browser.
@@ -163,6 +177,7 @@ export function Sheet({ open, titleId, titleValues, onClose, children, actions }
     <dialog
       ref={dialog}
       aria-labelledby={titleTextId}
+      aria-describedby={descriptionId === undefined ? undefined : descriptionTextId}
       className={styles.sheet}
       onCancel={onEscape}
       onPointerDown={onPointerDown}
@@ -177,11 +192,16 @@ export function Sheet({ open, titleId, titleValues, onClose, children, actions }
           <h2 ref={title} id={titleTextId} tabIndex={-1} className={styles.title}>
             {intl.formatMessage({ id: titleId }, titleValues)}
           </h2>
-          <button type="button" className={styles.close} onClick={onClose}>
-            <Icon name="x" labelId="comun.cerrar" />
-          </button>
+          <IconButton name="x" labelId="comun.cerrar" onClick={onClose} />
         </div>
-        <div className={styles.body}>{children}</div>
+        <div className={styles.body}>
+          {descriptionId !== undefined && (
+            <p id={descriptionTextId} className={styles.description}>
+              {intl.formatMessage({ id: descriptionId })}
+            </p>
+          )}
+          {children}
+        </div>
         {actions !== undefined && <div className={styles.actions}>{actions}</div>}
       </div>
     </dialog>

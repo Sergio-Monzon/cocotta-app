@@ -7,6 +7,8 @@
 type SelfNamed<T> = { readonly [K in keyof T]: K };
 
 const codes = {
+  /** The settings sheet found no `window.cocottaAccessibility`: `public/theme.js` did not run first. */
+  ACCESSIBILITY_PREFERENCES_MISSING: 'ACCESSIBILITY_PREFERENCES_MISSING',
   /** `AllergenTag` received a kind that is none of «Contiene», «Sin alérgenos» and the spice. */
   ALLERGEN_TAG_KIND_UNKNOWN: 'ALLERGEN_TAG_KIND_UNKNOWN',
   /** `AllergenTag` was asked to say «Contiene:» with no allergen to name. */
@@ -27,6 +29,10 @@ const codes = {
   ONBOARDING_OPTIONS_EMPTY: 'ONBOARDING_OPTIONS_EMPTY',
   /** An option of `OnboardingOptions` has no text in the catalog, so its radio would have no name. */
   ONBOARDING_OPTION_UNNAMED: 'ONBOARDING_OPTION_UNNAMED',
+  /** `RadioGroup` received no options, so it would be a question with no answer. */
+  RADIO_GROUP_EMPTY: 'RADIO_GROUP_EMPTY',
+  /** An option of `RadioGroup` has no text in the catalog, so its radio would have no name. */
+  RADIO_GROUP_OPTION_UNNAMED: 'RADIO_GROUP_OPTION_UNNAMED',
   /** `index.html` has no element with the id "root". */
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
   /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */

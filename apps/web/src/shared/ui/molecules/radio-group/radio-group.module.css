@@ -1,0 +1,128 @@
+/*
+ * A group of radios of G2 § 14 (D-ACCSHEET), as the motives of 14b (the board's `.flabel`, `.radio`
+ * and `.rdot`), with the PO's decisions of 17/11/2026 (D-CONTROLSIZES, D-CONTROLSCALE, D-SPACING14
+ * and D-CONTROLSTATES). All of its values are G1 tokens.
+ */
+
+/* A `fieldset` with no border, no padding and no margin of its own. */
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* The legend, in the `label` role of G1 § 4, as «Motivo» in 14b and the label of a text field. */
+.legend {
+  padding: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+/* The help line, right under the legend, in `caption` and `text.secondary`, at `space.stack-2xs`. */
+.help {
+  margin: 0;
+  margin-top: var(--cc-space-stack-2xs);
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+/* The options start at `space.stack-xs`, with no separators, as the motives of 14b. */
+.options {
+  display: grid;
+  margin-top: var(--cc-space-stack-xs);
+}
+
+/*
+ * One row per option, `size.touch.min` high at least: the whole row is the touch area. Its text is
+ * `body` in `text.primary`, `space.stack-md` from the radio (D-SPACING14).
+ */
+.option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-md);
+  min-height: var(--cc-size-touch-min);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+  cursor: pointer;
+}
+
+/*
+ * The native radio, drawn as G2's: `radio.size`, with a ring of `radio.border-width` in
+ * `border.strong`. It is in rem, so it grows with the text (D-CONTROLSCALE).
+ */
+.radio {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: var(--cc-radio-size);
+  height: var(--cc-radio-size);
+  margin: 0;
+  border: var(--cc-radio-border-width) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-chip);
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+/*
+ * Chosen: the ring in `brand.primary-border` and the dot of `radio.dot-size` in `brand.primary-text`,
+ * as the chosen onboarding option, so that it does not depend on color.
+ */
+.radio:checked {
+  border-color: var(--cc-color-brand-primary-border);
+}
+
+.radio:checked::before {
+  width: var(--cc-radio-dot-size);
+  height: var(--cc-radio-dot-size);
+  border-radius: var(--cc-radius-chip);
+  background: var(--cc-color-brand-primary-text);
+  content: '';
+}
+
+/*
+ * D-CONTROLSTATES and D-STATETOKENS: the ring of an option that is not chosen takes the borders of a
+ * control on hover and when pressed. The chosen one keeps its brand ring. Pressed, the row sinks 1 px.
+ */
+@media (hover: hover) {
+  .option:hover .radio:not(:checked) {
+    border-color: var(--cc-color-control-border-hover);
+  }
+}
+
+.option:active .radio:not(:checked) {
+  border-color: var(--cc-color-control-border-pressed);
+}
+
+.option:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: the ring goes round the whole row, not the radio alone, 3 px wide at 7:1. */
+.radio:focus-visible {
+  outline: none;
+}
+
+.option:has(.radio:focus-visible) {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .option:has(.radio:focus-visible) {
+  outline-width: var(--cc-focus-width-contrast-more);
+}

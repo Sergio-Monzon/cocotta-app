@@ -4,7 +4,7 @@ description: 'Trigger: new UI component, atom, molecule, shared/ui, D-COMP, G2 s
 license: MIT
 metadata:
   author: 'cocotta'
-  version: '1.5'
+  version: '1.6'
 ---
 
 ## Activation Contract

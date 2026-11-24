@@ -46,6 +46,9 @@ describe('durationToken', () => {
     ['6s', 6000],
     ['0.2s', 200],
     ['150ms', 150],
+    // The build of the web minifies its CSS, and writes `800ms` as `.8s`, with no leading zero.
+    ['.8s', 800],
+    ['.26s', 260],
   ])('reads %s as %i ms', (value, ms) => {
     stylePage('', {}, { 'motion.duration.toast-min': value });
 
@@ -56,6 +59,8 @@ describe('durationToken', () => {
     ['missing', undefined],
     ['without its unit', '6000'],
     ['in another unit', '6min'],
+    ['a dot with no digits', '.s'],
+    ['a number that ends in a dot', '8.s'],
   ])('fails with a coded error for a duration that is %s', (_case, value) => {
     if (value !== undefined) stylePage('', {}, { 'motion.duration.toast-min': value });
 

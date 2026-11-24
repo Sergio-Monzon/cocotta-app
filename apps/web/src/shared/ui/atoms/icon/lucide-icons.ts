@@ -4,6 +4,7 @@
 // triangle is imported as `TriangleAlert`, a name that lucide-react keeps as an alias, by decision
 // of the PO (M1, T4); a test fails if that name stops being the warning triangle.
 import {
+  Accessibility,
   Book,
   Check,
   CircleCheck,
@@ -35,6 +36,8 @@ export const LUCIDE_ICONS = {
   user: User,
   // The close button of the sheet, in its header, as G2's board draws it (D-HEADERICON).
   x: X,
+  // The header button that opens the accessibility settings sheet of G2 § 14 (D-ACCENTRY).
+  accessibility: Accessibility,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

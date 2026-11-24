@@ -21,11 +21,12 @@ export function numberToken(element: Element, name: string): number {
 }
 
 /**
- * A G1 duration in milliseconds, such as `motion.duration.toast-min`, which the build writes as
- * `6000ms`. One that is missing or is not in `ms` or `s` throws `TOKEN_UNREADABLE`.
+ * A G1 duration in milliseconds, such as `motion.duration.toast-min`, which the tokens write as
+ * `6000ms`, and the minified build of the web may write as `6s`, or `800ms` as `.8s`, with no
+ * leading zero. One that is missing or is not in `ms` or `s` throws `TOKEN_UNREADABLE`.
  */
 export function durationToken(element: Element, name: string): number {
-  const match = /^(\d+(?:\.\d+)?)(ms|s)$/.exec(valueOf(element, name));
+  const match = /^(\d*\.?\d+)(ms|s)$/.exec(valueOf(element, name));
   if (match === null) throw new CodedError(CODES.TOKEN_UNREADABLE);
   const [, amount, unit] = match;
   return Number(amount) * (unit === 's' ? 1000 : 1);

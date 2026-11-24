@@ -15,6 +15,7 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0007](0007-despliegue.md) | Despliegue de la demo en Cloud Run, Neon y Cloudflare Pages | aceptada | 2026-11-13 | D-P02, D-REG |
 | [ADR-0008](0008-puertas-de-la-web.md) | Puertas de la web: tokens, textos, átomos y contraste | propuesta | 2026-11-14 | Hueco 6, M1 |
 | [ADR-0009](0009-storybook-iconos-y-componentes.md) | Storybook, iconos y los primeros componentes de `shared/ui` | propuesta | 2026-11-14 | M1, D-COMP, D-ICON |
+| [ADR-0010](0010-preferencias-de-accesibilidad-en-el-dispositivo.md) | Preferencias de accesibilidad (ACC-1) en el dispositivo: «Sistema» por defecto y la elección explícita manda | aceptada | 2026-11-23 | M1, D-ACC |
 
 ## Referencias
 
