@@ -91,7 +91,12 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - [x] **T7.2 — Las preferencias guardadas y el guion previo a pintar:** el guardado en el dispositivo; `public/theme.js` con la elección guardada, el tamaño, `data-text-scale` y `<meta name="theme-color">`; y las e2e que llegan a los cuatro temas por la preferencia guardada, no solo por el sistema. No usa ningún texto. Los textos de T7.1 ya están aprobados. Ruta: delegada. Hecho, con todas sus comprobaciones; la revisión nativa queda para el padre.
   - [x] **T7.3 — La hoja de ajustes y su botón de entrada:** sus 14 claves en `es-ES.json`; la hoja con los cuatro grupos de radios y el límite de D-ACCFLASH para el tema y el contraste; el botón «Accesibilidad» de la cabecera; sus historias y sus pruebas en Chromium; y la e2e del zoom pendiente desde el 14/11/2026 («Tamaños fluidos, decisión del PO»). Ruta: delegada. Hecho, con todas sus comprobaciones; la revisión nativa queda para el padre.
 
-- [ ] T8 — Cierre: medidas, avisos abiertos, nota del hito en la bóveda y la versión `v0.2.0`. Ruta: inline.
+- [ ] T8 — Cierre: medidas, avisos abiertos, nota del hito en la bóveda y la versión `v0.2.0`, en cinco pasos, como T11 de M0. Ruta: delegada, un único redactor para T8.1 a T8.4, porque toca dos repositorios y lee más de 4 archivos; T8.5 es del PO.
+  - [x] **T8.1 — Medidas:** tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, la compilación de la web frente a T3, los recuentos de pruebas e historias y la cobertura. Lighthouse espera al despliegue de `v0.2.0`. Ruta: delegada. Hecho el 24/11/2026 (progreso de ese día).
+  - [x] **T8.2 — Criterios de aceptación:** cada criterio de M1 con su prueba. Cumplen cinco; Sentry, en el código y no aún en la demo; la demo espera a T8.5. Ruta: delegada. Hecho el 24/11/2026.
+  - [x] **T8.3 — Avisos abiertos:** los de M1 y los del grupo M1 de M0, comprobados uno a uno, en una sola lista con su destino («Avisos abiertos al cerrar M1»). Ruta: delegada. Hecho el 24/11/2026.
+  - [ ] **T8.4 — Nota del hito e índices:** `07-Desarrollo/M1/M1_Marca_Accesibilidad.md` en la bóveda, el índice de Desarrollo, `00-Inicio.md`, `08-Pendientes.md` y el índice de ADR del repositorio. Ruta: delegada. Hecho salvo una cosa: el índice de ADR de la bóveda (`02-Decisiones/ADR/README.md`) no tiene ADR-0008, ADR-0009 ni ADR-0010, y ese archivo quedaba fuera del encargo.
+  - [ ] **T8.5 — La versión `v0.2.0`:** un PR de `develop` a `main` y el tag anotado `v0.2.0` sobre su commit de fusión, como el #20 y `v0.1.0`. Los dos los decide el PO. Ruta: la del PO.
 
 ## Decisiones del PO
 
@@ -192,7 +197,10 @@ Decisiones por defecto, que el PO puede cambiar:
   - Tramo 8, rama `feat/m1-choice-controls` (T6, la casilla, el interruptor y la opción de onboarding), apilada sobre la del tramo 7 en `b0ccdac`: `6fa297b` (el texto del campo, de una sola forma), `f60038b` (el límite y el campo inactivo en Chromium), `41ac286` (los pares de contraste), `e5869d9` (`Checkbox`), `bbee4d9` (`Switch`), `01e9428` (`OnboardingOptions`), `87014da` (el borde de la casilla inactiva) y `64fe63d` (la documentación). Después, con la respuesta del PO: `c97f798` (`switch.check-size`), `ed57d58` (el visto del interruptor a ese tamaño) y el commit de la documentación, que incluye su progreso. En la bóveda, `4cda155` (el token, en G1 y sus tokens) y `2a51d1e` (G2). Después, el commit que anota la revisión. El tramo 7 (PR #30) se fusionó como `7fb35c9`, así que el PR del tramo 8 va contra `develop`: es el PR #31, fusionado en `develop` como `6226fcc`.
   - Tramo 9, rama `feat/m1-tags-tabs` (T6, las decisiones del PO del 18/11/2026, la etiqueta de alérgeno y la barra de pestañas), apilada sobre la del tramo 8 en `2fd738b`: `a4468f3` (el estado de la casilla y del interruptor, y la pregunta sin respuesta), `e48f7fe` (los estilos calculados del interruptor, solo desde sus tokens), `254aaa4` (los tokens), `c14e028` (el borde de las hojas frente al velo), `c297cb8` (`AllergenTag`), `e287860` (`TabBar`) y el commit de la documentación, que incluye este progreso. En la bóveda, `8db7f1d` (G1 y sus tokens), `c927035` (G2) y `33f84ef` (el catálogo de G2, su copia y su prueba), y después `c66f8e3` (la conjunción de las listas, en G2). Después, `b402cc6` (la conjunción, en el documento y en ADR-0009) y `119e033`, que anota la revisión. Es el PR #32, fusionado en `develop` como `4ad8f48`.
   - Tramo 10, rama `feat/m1-overlays` (T6, las respuestas del PO del 19/11/2026, el diálogo, la hoja y el aviso breve), apilada sobre la del tramo 9 en `119e033`: `9e2c48b` (`motion.velocity.dismiss` y las cuatro respuestas), `571dd80` (los avisos de la revisión del tramo 9), `40a1b28` (el diálogo), `63997ef` (la hoja), `7e84a34` (el aviso breve), `21a9e41` (la rama que faltaba en la cobertura de la hoja) y `c986a8b` (la documentación). Después, con las respuestas del PO: `a50141b` (las decisiones), `07543e2` (el foco de la hoja), `0dd20c3` (las opciones apiladas del diálogo), `597e3c2` («Cerrar» al pulsarlo), `f291e6c` («Cancelar» en 14b) y el commit de la documentación, que incluye su progreso. En la bóveda, `1462af6` (G1 y sus tokens) y `6f2449b` (G2 y su catálogo), ya publicados en `origin/main`, y después `e1dbc9b` (G2) y `9f02582` (la nota de 14d del tablero). Es el PR #33, fusionado en `develop` como `9bc1b4c`, que cierra T6; la bóveda está publicada en `origin/main` hasta `9f02582`.
-  - Tramo 11, rama `feat/m1-acc1` (T7.1, las decisiones D-ACC y el borrador de G2), desde `develop` en `9bc1b4c`: `82c3f12` (ADR-0010) y `8bbebbd` (este documento). En la bóveda, `4ae41aa` (G1 y sus tokens), `88d042f` (la historia de ACC-1), `cc7dd41` (G2 y su catálogo) y `3d96357` (la prueba del catálogo), sin publicar. Después, T7.2: `2bf247d` (las respuestas del PO y ADR-0010 aceptada), `39d2b6d` (el guion, sus tipos y sus pruebas), `1f6bf05` (las e2e) y `670e99a` (su progreso). En la bóveda, `5b46276` (las respuestas del PO en G2) y `ae304ab` (las elecciones de la construcción, en los tokens y en G2), sin publicar. Después, T7.3: `7663b58` (la revisión de T7.2), `1947aad` (`RadioGroup` y los textos), `710870d` (`IconButton` y la hoja), `bb6b9e8` (la hoja de ajustes y D-ACCFLASH), `ddbdb7f` (las duraciones del CSS minificado), `be40deb` (el botón «Accesibilidad» y sus e2e), `af074c3` (la e2e del zoom) y el commit que incluye su progreso. En la bóveda, `0ffffce` (el catálogo aprobado) y `04fb867` (lo que fija la construcción, en G2), sin publicar.
+  - Tramo 11, rama `feat/m1-acc1` (T7.1, las decisiones D-ACC y el borrador de G2), desde `develop` en `9bc1b4c`: `82c3f12` (ADR-0010) y `8bbebbd` (este documento). En la bóveda, `4ae41aa` (G1 y sus tokens), `88d042f` (la historia de ACC-1), `cc7dd41` (G2 y su catálogo) y `3d96357` (la prueba del catálogo), sin publicar. Después, T7.2: `2bf247d` (las respuestas del PO y ADR-0010 aceptada), `39d2b6d` (el guion, sus tipos y sus pruebas), `1f6bf05` (las e2e) y `670e99a` (su progreso). En la bóveda, `5b46276` (las respuestas del PO en G2) y `ae304ab` (las elecciones de la construcción, en los tokens y en G2), sin publicar. Después, T7.3: `7663b58` (la revisión de T7.2), `1947aad` (`RadioGroup` y los textos), `710870d` (`IconButton` y la hoja), `bb6b9e8` (la hoja de ajustes y D-ACCFLASH), `ddbdb7f` (las duraciones del CSS minificado), `be40deb` (el botón «Accesibilidad» y sus e2e), `af074c3` (la e2e del zoom) y el commit que incluye su progreso. En la bóveda, `0ffffce` (el catálogo aprobado) y `04fb867` (lo que fija la construcción, en G2), ya publicados en `origin/main`. Es el PR #35, fusionado en `develop` como `2a9c4c1`, que cierra T7.
+  - Fuera de los tramos, con la CI de `develop`: el PR #34 de Dependabot (14 subidas menores), fusionado como `01e4452`; el #37, rama `fix/develop-ci` (`db99a62`, la regla de ESLint apagada para la API, y `f88ce5e`, el _override_ de `@fastify/middie`), fusionado como `972ddac`; y el #36, rama `fix/api-glob-advisories` (`cb4112f`, el _override_ de `glob` bajo `node-pg-migrate`), fusionado como `8d44b2c`.
+  - Tramo 12, rama `docs/m1-close` (T8.1 a T8.4), desde `develop` en `2a9c4c1`: solo este documento. En la bóveda, la nota del hito, el índice de Desarrollo, `00-Inicio.md` y `08-Pendientes.md`.
+  - **Versión `v0.2.0`,** de `develop` a `main` (T8.5): un PR como el #20 y el tag anotado sobre su commit de fusión. Los decide el PO.
 
 ## Progreso
 
@@ -1239,6 +1247,76 @@ Decisiones por defecto, que el PO puede cambiar:
   | 3     | `ddbdb7f` a `8ae83b5` | `review-33a9d364fecf3517` | Aprobada sin correcciones |
 
   Las tres quedan reconocidas y su autoridad, consumida. El límite revisado de T7 es `8ae83b5`.
+
+- 2026-11-24 · **El PO fusiona el #37, el #36 y el #35 (`2a9c4c1`), que cierra T7,** y publica la bóveda. Antes, el 23/11/2026, el #34 de Dependabot (`01e4452`) se fusionó con `Quality gates` en rojo en su rama (ejecución 45120285895, paso `Lint`), y `develop` quedó en rojo hasta el #37:
+  - **El lint:** typescript-eslint 8.73.0 añade `no-unsafe-class-instance-assignment` a `strictTypeChecked`, y `pnpm lint` daba 5 errores en la API, en cada objeto de opciones que recibe NestJS. El #37 apaga la regla solo en `apps/api`, con un comentario que dice cuándo volver a encenderla (`db99a62`).
+  - **Snyk:** la ejecución programada del 23/11/2026 falló por dos avisos críticos de `@fastify/middie` 9.3.6, que fija `@nestjs/platform-fastify`. El #37 fuerza la 9.3.8 con un _override_ (`f88ce5e`).
+  - **Dos avisos moderados** de `glob` y `minimatch` en las dependencias de producción de la API: el #36 fuerza `glob` 14.0.3 bajo `node-pg-migrate` (`cb4112f`). Desde entonces, `pnpm audit --prod` no encuentra ninguno.
+  - GitHub Free no impone los trabajos obligatorios en un repositorio privado, así que «no fusionar con la CI en rojo» sigue siendo una regla escrita (aviso «Del PO» de M0).
+
+- 2026-11-24 · **T8.1 hecha: las medidas.** Ruta: delegada, con T8.2 a T8.4. Todo se midió en el equipo del PO o se leyó de GitHub, sin commits, sin push y sin cambiar permisos.
+
+  **La CI,** leída con `gh api` (`actions/runs` y sus `jobs`), sobre las 55 ejecuciones de CI del 14 al 24/11/2026. Cada trabajo cuenta de su inicio a su fin, solo los que terminaron bien y sin contar dos veces un trabajo que GitHub repite en un reintento:
+
+  | Trabajo | Estimado (ADR-0005) | M0, mediana | M1, mediana | M1, de menos a más |
+  | --- | --- | --- | --- | --- |
+  | `Quality gates`, en cada push | 6-10 min | 2 min 19 s | 3 min 1 s (31 ejecuciones) | 2 min 2 s a 4 min 6 s |
+  | `End-to-end`, en los PR | 6-12 min más | 3 min 1 s | 6 min 16 s (18); 11 min 23 s en las 5 últimas | 2 min 49 s a 12 min 47 s |
+  | `Dependency vulnerabilities`, en los PR | Dentro de la fila anterior | 24 s | 25 s (17) | 20 s a 1 min 9 s |
+  - **`End-to-end` crece con las historias:** de 2 min 49 s en el tramo 2 (14/11) a 12 min 47 s en el #35 (23/11), que pasa del máximo estimado. En la última ejecución del #35 (45464081406), de 11 min 57 s, `pnpm test:stories` tarda 8 min 17 s, y `pnpm test:e2e`, 2 min 28 s.
+  - **`Quality gates`,** en la última de `develop` (45466440211): 3 min 47 s, de ellos 1 min 42 s de pruebas con la cobertura y 28 s de lint.
+  - **Sin despliegue que medir:** `main` sigue en `v0.1.0`.
+  - **Los fallos de M1:** 6 ejecuciones en rojo, 3 por el lint de typescript-eslint 8.73.0 y 3 por Snyk, todas corregidas por el #36 y el #37. Ninguna por una prueba inestable.
+
+  **Los hooks,** sin crear commits ni push: cada orden del hook por separado, en Git Bash, con `date +%s.%N` antes y después y con `node_modules/.bin` en el `PATH`, como lo pone Husky. Lo que no se mide es el arranque de Git y de Husky, que M0 sí midió con la traza de Git.
+  - **pre-commit:** `gitleaks git --log-opts=<c>^..<c>` y `lint-staged --diff=<c>^...<c>`, que comprueban los archivos de un commit de M1 ya hecho en lugar de los preparados. _gitleaks_ tarda 0,7 s. Con solo documentación (`8bbebbd`), 2,8 s en total; con código, de 2 a 11 archivos (`ddbdb7f`, `1947aad`, `710870d`, `bb6b9e8` y `be40deb`), de 8,2 a 12,1 s. La primera ejecución, con ESLint en frío, tardó 18 s.
+  - **commit-msg:** `commitlint --edit` sobre un archivo con un mensaje: 1,1 s, y 3,5 s la primera vez.
+  - **pre-push:** `pnpm typecheck`, 16,4 s; `pnpm test:domain`, 4,8 s; y las pruebas afectadas por los 32 archivos de código de T7.3, con `vitest related --run`, que elige las mismas que `--changed`: 24 archivos y 340 pruebas en 13,6 s. Si el tramo cambia `package.json`, como el de T7 con el #34, el #36 y el #37 (`vitest run --changed 9bc1b4c`), se ejecutan todas: 60 archivos y 991 pruebas en 30,5 s.
+
+  | Hook | Estimado (ADR-0005) | M0 | M1 |
+  | --- | --- | --- | --- |
+  | pre-commit | 5-15 s | 5,7-5,9 s en un commit típico | 2,8 s con documentación; 8,2-12,1 s con código; 18 s en frío |
+  | commit-msg | Menos de 1 s | 1,0 s | 1,1 s; 3,5 s en frío |
+  | pre-push | 30-90 s | 11,9 s; 13,7 s si cambia `package.json` | unos 35 s en un tramo como T7.3; unos 52 s si cambia `package.json` |
+
+  El pre-commit sigue por debajo de 15 s salvo en frío, así que las reglas de ESLint con tipos se quedan en él (ADR-0005).
+
+  **Minutos de Actions:** 271 facturables en las 55 ejecuciones de CI, en 10,8 días, redondeando cada trabajo al minuto. Son unos 750 al mes a este ritmo, frente a 2.000 gratuitos. Las 3 actualizaciones de Dependabot suman 36 más; con ellas, unos 850. La API de facturación de GitHub (`users/…/settings/billing/usage` y `…/billing/actions`) responde 404 y pide el permiso `user`, que `gh` no tiene (`gist`, `read:org`, `repo` y `workflow`); no se pidió.
+
+  **La compilación de la web** (`VITE_API_BASE_URL=http://127.0.0.1:3000 pnpm build:web`, sin DSN, en 16 s):
+
+  | Compilación de la web | Al empezar M1 | Tras T3 | Al cerrar M1 |
+  | --- | --- | --- | --- |
+  | JavaScript | 341,94 kB, 104,62 kB con gzip | Igual | 368,32 kB, 113,85 kB con gzip |
+  | CSS | 29,18 kB, 4,88 kB con gzip | 30,29 kB, 5,11 kB con gzip | 38,24 kB, 6,56 kB con gzip |
+  | Precache | 12 entradas, 502,20 KiB | 12 entradas, 503,28 KiB | 12 entradas, 541,10 KiB |
+  | Fuentes servidas | 141,16 kB | 256,68 kB | 256,68 kB |
+
+  El JavaScript crece 26,38 kB (9,23 kB con gzip) en todo M1, con lo que usa la página (`app.tsx`): `Status` e `Icon` en el estado de la API, y la hoja de ajustes, con `Sheet`, `RadioGroup` e `IconButton`. Los demás componentes de `shared/ui` solo están en Storybook.
+
+  **Pruebas e historias:**
+  - `pnpm test`: 60 archivos y 991 pruebas, en 21 s. `pnpm check:contrast`: 204 de 204 pares.
+  - `pnpm test:coverage`, con Docker Desktop 29.8.0 ya en marcha (`docker info`): 64 archivos y 1011 pruebas. 99,85 % de sentencias (711 de 712), 97,85 % de ramas (456 de 466), 100 % de funciones (218) y 100 % de líneas (647).
+  - `pnpm test:stories`: 533 de 533 en 2,3 min. Son 313 de axe, 78 historias en los cuatro temas y la prueba de que hay historias, y 220 de estilos calculados.
+  - `pnpm test:e2e`: 45 de 45, frente a 18 al cerrar M0. Después, `docker compose down`, sin borrar los volúmenes.
+
+  **Lighthouse:** M1 todavía no tiene medida. Solo corre en la CI, contra Pages, después de desplegar desde `main` (ADR-0007), y `main` sigue en `v0.1.0`. ADR-0007 no da una forma local: descarta medir contra Compose, porque nginx sirve el JavaScript sin comprimir y mediría otra cosa. Las cifras de M1 llegan con el despliegue de `v0.2.0` (T8.5), y entonces se ve si el rendimiento sigue por encima del umbral de 90, que tenía 6 puntos de margen (aviso de la revisión del tramo 13 de M0).
+
+  **Sin rojo posible:** son medidas. Lo comprobado es la salida de cada orden.
+
+- 2026-11-24 · **T8.2 hecha: los criterios de aceptación,** uno a uno. Cumplen cinco de siete. Sentry cumple en el código y no todavía en la demo, y la demo espera a la versión.
+
+  | Criterio | Estado | Prueba |
+  | --- | --- | --- |
+  | **Temas** | Cumplido | Los cuatro temas en `packages/tokens`; Figtree y Fraunces con `latin` y `latin-ext` (T3); Lucide y los 19 iconos propios de G1 en `Icon` (T4). axe pasa en los cuatro, con `color-contrast-enhanced` activada en los dos a 7:1 y la comprobación de que se ejecutó: en la página (`e2e/tests/accessibility.spec.ts`, líneas 63 y 73; `pnpm test:e2e`, 45 de 45) y en cada historia (`e2e/stories/accessibility.spec.ts`, líneas 72 y 80; 313 de axe en `pnpm test:stories`) |
+  | **Componentes** | Cumplido | 15 en Storybook, en el margen de 12-15, contados en `storybook-static/index.json`: 6 átomos (`AllergenTag`, `Button`, `Checkbox`, `Icon`, `IconButton` y `Link`) y 9 moléculas (`Dialog`, `OnboardingOptions`, `RadioGroup`, `Sheet`, `Status`, `Switch`, `TabBar`, `TextField` y `Toast`), con 75 historias. Además, las 2 de la hoja de ajustes y la del control de contraste. Cada componente toma sus textos por id del catálogo (`es-ES.json`, 90 claves, todas de G2 salvo las 4 provisionales de M0), tiene su prueba de Testing Library en `apps/web/test/shared/ui/<nivel>/<nombre>/` y pasa axe en los cuatro temas en cada historia. `pnpm test:coverage`: 100 % de líneas |
+  | **La skill** | Cumplido | `.claude/skills/new-component/SKILL.md`, versión 1.6, escrita a partir de `Icon`, `Button` y `Status` (T5) y usada en los 12 componentes siguientes, de `Link` (T5) a `RadioGroup` e `IconButton` (T7.3) |
+  | **Puertas** | Cumplido | En el pre-commit, _lint-staged_ pasa Stylelint a cada `*.css` y ESLint, con `formatjs/no-literal-string-in-jsx` (`eslint.config.mjs`, línea 211), a cada archivo de código (`package.json`). En la CI, `Quality gates` tiene los pasos `Lint`, `Styles only take G1 tokens` y `Lint negative control`, y el contraste de los pares de G2 va en `tools/test/check-contrast.test.mjs`, dentro de `pnpm test:coverage`: 204 de 204. Bloquean de verdad: el lint de typescript-eslint 8.73.0 dejó `develop` en rojo hasta el #37 |
+  | **ACC-1** | Cumplido | `public/theme.js` guarda las elecciones en `localStorage` y las aplica antes del primer pintado (T7.2). `e2e/tests/accessibility-preferences.spec.ts` llega a los cuatro temas por la elección guardada contra un sistema que pide lo contrario, vuelve a «Sistema» y comprueba que cada atributo se pone una sola vez antes de pintar; `e2e/tests/accessibility-settings.spec.ts` prueba la hoja (T7.3). 45 de 45 en `pnpm test:e2e` |
+  | **Sentry** | En el código, sí; en la demo, todavía no | `scrubEvent`, en `apps/api/src/shared/observability/` y en `apps/web/src/shared/observability/`, envía el tipo y la pila, y en `value` solo el código de un `CodedError` capturado. Sus pruebas (`apps/*/test/shared/observability/scrub-event.test.ts`) pasan en `pnpm test:coverage`. Pero la demo sigue en `v0.1.0`, con el código de M0, que envía el texto, y con Sentry activo: `SENTRY_API_DSN` y `SENTRY_WEB_DSN` existen desde el 13/11/2026, antes de los dos despliegues (`gh api …/actions/variables`, solo los nombres y las fechas). Se cumple en la demo al desplegar `v0.2.0` |
+  | **La demo** | No cumplido | Espera a T8.5. Además, la demo muestra la página con los cuatro temas, ACC-1 y el estado de la API, pero no Storybook, que la CI compila y no publica: los 15 componentes solo se ven con `pnpm storybook` (pregunta para el PO, en «Siguiente paso») |
+
+  **Sin rojo posible:** es una comprobación. Cada fila cita la orden o el archivo que se leyó.
 
 ## Siguiente paso
 
