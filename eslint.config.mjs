@@ -1,10 +1,43 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import formatjs from 'eslint-plugin-formatjs';
 import tseslint from 'typescript-eslint';
 
-// Layers and purity come from ADR-0004. `tools/lint-control.mjs` proves that these rules fire.
-// Limit of `@typescript-eslint/no-restricted-imports`: it only sees static imports, not `import()`
-// (ADR-0004).
+// Layers and purity come from ADR-0004, and the web gates from ADR-0008. `tools/lint-control.mjs`
+// proves that these rules fire. Limit of `@typescript-eslint/no-restricted-imports`: it only sees
+// static imports, not `import()` (ADR-0004).
+//
+// A later block that sets the same rule replaces its options, it does not add to them. So the
+// blocks for narrower zones repeat the patterns and selectors of the wider ones, from these names.
+
+/** Sentry only reaches the browser in the chunk that `main.tsx` loads with `import()` (ADR-0006). */
+const SENTRY_ONLY_BY_IMPORT = [
+  {
+    group: ['@sentry/*'],
+    allowTypeImports: true,
+    message: 'Only shared/observability/sentry.ts loads Sentry (ADR-0006).',
+  },
+  {
+    regex: '(^|/)sentry(\\.[jt]sx?)?$',
+    allowTypeImports: true,
+    message: 'Load it with import(), and only with a DSN, as main.tsx does (ADR-0006).',
+  },
+];
+
+/**
+ * The code of a `CodedError` reaches Sentry, so no value may be inside it (ADR-0006). It comes from
+ * the frozen `CODES` of its app, as a member named in the code: one place writes each code, and the
+ * compiler checks it there (ADR-0008).
+ */
+const CODE_FROM_CODES = {
+  selector:
+    "NewExpression[callee.name='CodedError']:not([arguments.0.type='MemberExpression'][arguments.0.computed=false][arguments.0.object.type='Identifier'][arguments.0.object.name='CODES'])",
+  message:
+    'Take the code of a CodedError from CODES, as in new CodedError(CODES.RECIPE_NOT_FOUND) (ADR-0008).',
+};
+
+/** An atom shows what it receives by props, and its feature's container asks for it (ADR-0004). */
+const ATOM_MESSAGE = 'An atom asks for no data: the container of its feature passes it (ADR-0004).';
 
 /** Other workspace packages, apps and adapters, by name or by relative path. */
 const OUTSIDE_THE_DOMAIN = {
@@ -26,11 +59,12 @@ const OUTSIDE_THE_DOMAIN = {
 
 export default defineConfig(
   // The fixtures break the rules on purpose, and only `lint:control` reads them. The API types are
-  // generated, and `client:check` compares them byte for byte.
+  // generated, and `client:check` compares them byte for byte. `storybook-static` is a build.
   globalIgnores([
     '**/node_modules/',
     '**/coverage/',
     '**/dist/',
+    '**/storybook-static/',
     'tools/lint-fixtures/',
     'apps/web/src/shared/api/schema.d.ts',
   ]),
@@ -65,6 +99,19 @@ export default defineConfig(
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+
+  // NestJS declares the options of `NestFactory.create` and `createNestApplication` as a class,
+  // `NestApplicationContextOptions`, with only optional public fields. Nest never uses `instanceof`
+  // or `new` on it, so an object literal is how it is meant to be passed, and every app the API
+  // creates passes one. `no-unsafe-class-instance-assignment` (in `strictTypeChecked` since
+  // typescript-eslint 8.73.0) takes no options to allow a single type, so it is off for the API
+  // only. Turn it back on once Nest declares those options as an interface.
+  {
+    files: ['apps/api/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
     },
   },
 
@@ -140,21 +187,70 @@ export default defineConfig(
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/shared/observability/sentry.ts'],
     rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: SENTRY_ONLY_BY_IMPORT }],
+    },
+  },
+
+  // Our own errors carry a fixed code from `shared/errors/codes.ts` (ADR-0006, ADR-0008). A variable,
+  // a template, a sum or a computed member could carry an id, an alias or an allergen to Sentry, and
+  // a literal would write the code a second time.
+  {
+    files: ['apps/api/src/**/*.ts', 'apps/web/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', CODE_FROM_CODES],
+    },
+  },
+
+  // Every text that a person sees comes from the ICU catalog (ADR-0008): in the children of an
+  // element, and in the props that are read or heard. The plugin already checks `aria-label` and the
+  // other `aria-*` texts, `title` and `placeholder` of HTML elements, and `alt` of `<img>`.
+  {
+    files: ['apps/web/src/**/*.tsx'],
+    plugins: { formatjs },
+    rules: {
+      'formatjs/no-literal-string-in-jsx': [
+        'error',
+        { props: { include: [['*', '{alt,label,placeholder,title}']] } },
+      ],
+    },
+  },
+
+  // An atom never asks for data (ADR-0004): no API client, no contract, no feature, no `fetch`.
+  {
+    files: ['apps/web/src/shared/ui/**/*.{ts,tsx}'],
+    rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
           patterns: [
+            ...SENTRY_ONLY_BY_IMPORT,
             {
-              group: ['@sentry/*'],
-              allowTypeImports: true,
-              message: 'Only shared/observability/sentry.ts loads Sentry (ADR-0006).',
-            },
-            {
-              regex: '(^|/)sentry(\\.[jt]sx?)?$',
-              allowTypeImports: true,
-              message: 'Load it with import(), and only with a DSN, as main.tsx does (ADR-0006).',
+              // `shared/api` and `features` by any relative path, also for their types.
+              group: [
+                '**/api',
+                '**/api/**',
+                '**/features',
+                '**/features/**',
+                '@cocotta/contracts',
+                '@cocotta/contracts/**',
+                'openapi-fetch',
+                'openapi-fetch/**',
+              ],
+              message: ATOM_MESSAGE,
             },
           ],
+        },
+      ],
+      'no-restricted-globals': ['error', { name: 'fetch', message: ATOM_MESSAGE }],
+      'no-restricted-properties': ['error', { property: 'fetch', message: ATOM_MESSAGE }],
+      'no-restricted-syntax': [
+        'error',
+        CODE_FROM_CODES,
+        {
+          // A client passed by props is still a client: the methods of `openapi-fetch`.
+          selector:
+            'MemberExpression[property.name=/^(GET|PUT|POST|DELETE|OPTIONS|HEAD|PATCH|TRACE)$/]',
+          message: ATOM_MESSAGE,
         },
       ],
     },

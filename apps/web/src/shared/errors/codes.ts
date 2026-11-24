@@ -1,0 +1,56 @@
+// The codes of the errors that the web throws (ADR-0006, ADR-0008). Each one is written here, and
+// every `new CodedError(...)` takes it from here, as in `new CodedError(CODES.API_ERROR_STATUS)`:
+// ESLint refuses anything else, also a literal. The object is frozen, and the compiler checks that
+// each code is its own name, so a key and its code cannot drift apart.
+
+/** Each code is the same text as its name. */
+type SelfNamed<T> = { readonly [K in keyof T]: K };
+
+const codes = {
+  /** The settings sheet found no `window.cocottaAccessibility`: `public/theme.js` did not run first. */
+  ACCESSIBILITY_PREFERENCES_MISSING: 'ACCESSIBILITY_PREFERENCES_MISSING',
+  /** `AllergenTag` received a kind that is none of «Contiene», «Sin alérgenos» and the spice. */
+  ALLERGEN_TAG_KIND_UNKNOWN: 'ALLERGEN_TAG_KIND_UNKNOWN',
+  /** `AllergenTag` was asked to say «Contiene:» with no allergen to name. */
+  ALLERGEN_TAG_WITHOUT_ALLERGENS: 'ALLERGEN_TAG_WITHOUT_ALLERGENS',
+  /** `AllergenTag` received an allergen that is not one of the 14 of Reg. (EU) 1169/2011, annex II. */
+  ALLERGEN_UNKNOWN: 'ALLERGEN_UNKNOWN',
+  /** The API answered with a success outside its contract, or with one that is not even JSON. */
+  API_CONTRACT_MISMATCH: 'API_CONTRACT_MISMATCH',
+  /** The API answered with an error status. */
+  API_ERROR_STATUS: 'API_ERROR_STATUS',
+  /** `Checkbox` received its state with no `onChange`, so no press could ever change it. */
+  CHECKBOX_CHECKED_WITHOUT_ON_CHANGE: 'CHECKBOX_CHECKED_WITHOUT_ON_CHANGE',
+  /** `Dialog` received a confirmation that is neither the primary button nor the serious one. */
+  DIALOG_CONFIRM_VARIANT_UNKNOWN: 'DIALOG_CONFIRM_VARIANT_UNKNOWN',
+  /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
+  ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
+  /** `OnboardingOptions` received no options, so its required question had no answer. */
+  ONBOARDING_OPTIONS_EMPTY: 'ONBOARDING_OPTIONS_EMPTY',
+  /** An option of `OnboardingOptions` has no text in the catalog, so its radio would have no name. */
+  ONBOARDING_OPTION_UNNAMED: 'ONBOARDING_OPTION_UNNAMED',
+  /** `RadioGroup` received no options, so it would be a question with no answer. */
+  RADIO_GROUP_EMPTY: 'RADIO_GROUP_EMPTY',
+  /** An option of `RadioGroup` has no text in the catalog, so its radio would have no name. */
+  RADIO_GROUP_OPTION_UNNAMED: 'RADIO_GROUP_OPTION_UNNAMED',
+  /** `index.html` has no element with the id "root". */
+  ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
+  /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */
+  SPICE_LEVEL_UNKNOWN: 'SPICE_LEVEL_UNKNOWN',
+  /** `Status` received a tone that is not one of the four states of G1 § 3.4. */
+  STATUS_TONE_UNKNOWN: 'STATUS_TONE_UNKNOWN',
+  /** `Switch` received its state with no `onChange`, so no press could ever change it. */
+  SWITCH_CHECKED_WITHOUT_ON_CHANGE: 'SWITCH_CHECKED_WITHOUT_ON_CHANGE',
+  /** `TabBar` received no destination, or an empty one, for one of its tabs. */
+  TAB_BAR_HREF_MISSING: 'TAB_BAR_HREF_MISSING',
+  /** `TabBar` was told that the open tab is none of its four. */
+  TAB_BAR_TAB_UNKNOWN: 'TAB_BAR_TAB_UNKNOWN',
+  /** `TextField` received the text that it holds and a text to start with, which cannot both rule. */
+  TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
+  /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */
+  TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE: 'TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE',
+  /** A G1 token that a component reads in its script, such as a duration, is missing or malformed. */
+  TOKEN_UNREADABLE: 'TOKEN_UNREADABLE',
+} as const;
+
+export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);

@@ -31,6 +31,7 @@ pnpm install
 pnpm format
 pnpm format:check
 pnpm lint
+pnpm lint:css
 pnpm lint:control
 pnpm typecheck
 pnpm test
@@ -42,9 +43,12 @@ pnpm test:tokens
 pnpm test:web
 pnpm test:e2e
 pnpm test:e2e:install
+pnpm test:stories
 pnpm dev:web
+pnpm storybook
 pnpm build:api
 pnpm build:web
+pnpm build:storybook
 pnpm tokens:build
 pnpm openapi:generate
 pnpm openapi:check
@@ -54,6 +58,7 @@ pnpm db:migrate
 pnpm db:migrate:down
 pnpm db:seed
 pnpm check:no-coverage-ignore
+pnpm check:contrast
 pnpm check:vendored-skills
 pnpm check:setup-failure
 pnpm check:deploy-config
@@ -62,7 +67,7 @@ docker compose up -d --build --wait
 docker compose down -v
 ```
 
-`pnpm test:integration` y `pnpm test:coverage` necesitan Docker, y fallan si no lo encuentran. `pnpm test` no lo necesita. `pnpm test:e2e` levanta Compose con `--build`, lo deja en marcha y necesita el Chromium de `pnpm test:e2e:install`. Los tres `db:*` leen `DATABASE_URL` del entorno. `pnpm build:web` falla sin `VITE_API_BASE_URL`, que es pública, y con un `VITE_SENTRY_DSN` sin el resto de su configuración; sin ese DSN, la web se compila sin Sentry. `docker compose down -v` borra los datos locales, y solo los de este proyecto. `pnpm check:vendored-skills` necesita red, y `pnpm check:setup-failure` necesita Docker y el proyecto parado. `pnpm check:deploy-config` lee del entorno las variables del despliegue, y `pnpm check:deployment` comprueba una demo ya desplegada y, sin argumentos, dice cuáles necesita; los dos son para la CI de `main` ([ADR-0007](docs/adr/0007-despliegue.md)). `pnpm install` instala también los hooks de Git; el pre-commit necesita _gitleaks_ en el `PATH` y se detiene sin él.
+`pnpm test:integration` y `pnpm test:coverage` necesitan Docker, y fallan si no lo encuentran. `pnpm test` no lo necesita. `pnpm test:e2e` levanta Compose con `--build`, lo deja en marcha y necesita el Chromium de `pnpm test:e2e:install`. `pnpm test:stories` compila Storybook y pasa axe por cada historia en los cuatro temas, con ese mismo Chromium y sin Docker. `pnpm storybook` abre Storybook en `http://localhost:6006`, y `pnpm build:storybook` lo compila en `apps/web/storybook-static`; los dos compilan antes los tokens. Los tres `db:*` leen `DATABASE_URL` del entorno. `pnpm build:web` falla sin `VITE_API_BASE_URL`, que es pública, y con un `VITE_SENTRY_DSN` sin el resto de su configuración; sin ese DSN, la web se compila sin Sentry. `docker compose down -v` borra los datos locales, y solo los de este proyecto. `pnpm check:contrast` imprime el contraste de los pares de G2 en los cuatro temas; `pnpm test` ya lo comprueba. `pnpm check:vendored-skills` necesita red, y `pnpm check:setup-failure` necesita Docker y el proyecto parado. `pnpm check:deploy-config` lee del entorno las variables del despliegue, y `pnpm check:deployment` comprueba una demo ya desplegada y, sin argumentos, dice cuáles necesita; los dos son para la CI de `main` ([ADR-0007](docs/adr/0007-despliegue.md)). `pnpm install` instala también los hooks de Git; el pre-commit necesita _gitleaks_ en el `PATH` y se detiene sin él.
 
 No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 
@@ -74,7 +79,8 @@ No inventes otros. Cuando una tarea añada uno, lo añade también aquí.
 - Excluir archivos de la cobertura sin escribir el motivo en la configuración.
 - Escribir pruebas de relleno para llegar a un umbral.
 - Subir secretos, datos personales reales o rutas de una máquina concreta. El repositorio se hará público.
-- Poner datos de una persona en un mensaje de error, que sale hacia Sentry, o ampliar lo que se envía sin pasar por [ADR-0006](docs/adr/0006-observabilidad.md).
+- Lanzar desde nuestro código un error que no sea un `CodedError`, salvo los de configuración al arrancar, o tomar su código de otro sitio que `CODES` (`shared/errors/codes.ts` de cada app). El texto de los errores no sale hacia Sentry, y el código sí (D-SENTRY).
+- Ampliar lo que se envía a Sentry sin pasar por [ADR-0006](docs/adr/0006-observabilidad.md).
 - Añadir atribución de IA a los commits, incluido `Co-Authored-By`.
 - Fusionar con la CI en rojo.
 - Hacer _squash_ al fusionar.
@@ -123,4 +129,5 @@ Sin bucles: una corrección como máximo por hallazgo, lo que quede abierto pasa
 - Decisiones: [`docs/adr/`](docs/adr/README.md). Una decisión técnica nueva necesita un ADR.
 - Reglas por zona: [`domain`](.claude/rules/domain.md), [`api`](.claude/rules/api.md) y [`web`](.claude/rules/web.md).
 - Skills de diseño de terceros: dan criterio, y los valores salen de G1 y G2 ([regla](.claude/rules/web.md), [origen y licencia](.claude/skills/THIRD-PARTY.md)).
+- Skill propia [`new-component`](.claude/skills/new-component/SKILL.md): para cada componente nuevo de `shared/ui`. Parte de la lámina de G2 y de los tokens de G1, escribe primero las pruebas y termina con las historias y axe en los cuatro temas.
 - Trabajo en curso: `odd/tasks/`.

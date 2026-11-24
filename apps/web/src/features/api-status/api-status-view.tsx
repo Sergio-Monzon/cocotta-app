@@ -1,47 +1,30 @@
 import { FormattedMessage } from 'react-intl';
 
 import type { HealthResponse } from '../../shared/api/client';
-import styles from './api-status-view.module.css';
+import type { MessageId } from '../../shared/i18n/message-ids';
+import { Status, type StatusTone } from '../../shared/ui/molecules/status/status';
 
 export type ApiStatus =
   | { state: 'loading' }
   | { state: 'available'; status: HealthResponse['status'] }
   | { state: 'unavailable' };
 
+/** Each state of the API as a state of G1. A failure is an error, which G2 asks to announce at once. */
 const PRESENTATION = {
-  loading: {
-    role: 'status',
-    tone: styles.info,
-    prefix: 'estado.prefijo.info',
-    message: 'api.estado.cargando',
-  },
-  available: {
-    role: 'status',
-    tone: styles.success,
-    prefix: 'estado.prefijo.hecho',
-    message: 'api.estado.disponible',
-  },
-  unavailable: {
-    // An alert reaches a screen reader at once, which is what G2 asks of an error.
-    role: 'alert',
-    tone: styles.error,
-    prefix: 'estado.prefijo.error',
-    message: 'api.estado.no_disponible',
-  },
-} as const;
+  loading: { tone: 'info', message: 'api.estado.cargando' },
+  available: { tone: 'success', message: 'api.estado.disponible' },
+  unavailable: { tone: 'error', message: 'api.estado.no_disponible' },
+} as const satisfies Record<ApiStatus['state'], { tone: StatusTone; message: MessageId }>;
 
 /** Shows what it receives by props. It asks for nothing (ADR-0004). */
 export function ApiStatusView({ apiStatus }: { apiStatus: ApiStatus }) {
-  const { role, tone, prefix, message } = PRESENTATION[apiStatus.state];
+  const { tone, message } = PRESENTATION[apiStatus.state];
   const values = apiStatus.state === 'available' ? { estado: apiStatus.status } : undefined;
 
-  // The written prefix says the state as well as the color, so the state survives without color.
+  // `Status` writes the prefix and draws the icon of the state, so the state survives without color.
   return (
-    <p role={role} className={[styles.status, tone].join(' ')}>
-      <strong>
-        <FormattedMessage id={prefix} />
-      </strong>{' '}
+    <Status tone={tone}>
       <FormattedMessage id={message} values={values} />
-    </p>
+    </Status>
   );
 }

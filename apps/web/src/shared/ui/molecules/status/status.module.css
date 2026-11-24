@@ -1,0 +1,52 @@
+/*
+ * G1 § 3.4: pale fill, border, icon and prefix. The sizes of G2 § 0.4, all of them tokens: those of
+ * the status of M0, which the PO made G2's instead of the board's (D-STATUS, ADR-0009).
+ */
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cc-space-stack-sm);
+  margin: 0;
+  padding: var(--cc-space-stack-md);
+  border: var(--cc-border-width-control) solid;
+  border-radius: var(--cc-radius-control);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  line-height: var(--cc-typography-body-line-height);
+}
+
+.status strong {
+  font-weight: var(--cc-font-weight-semibold);
+}
+
+/* The icon, at the size of the text, centered on its first line. */
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1lh;
+}
+
+.info {
+  border-color: var(--cc-color-status-info-border);
+  background: var(--cc-color-status-info-bg);
+  color: var(--cc-color-status-info-fg);
+}
+
+.success {
+  border-color: var(--cc-color-status-success-border);
+  background: var(--cc-color-status-success-bg);
+  color: var(--cc-color-status-success-fg);
+}
+
+.warning {
+  border-color: var(--cc-color-status-warning-border);
+  background: var(--cc-color-status-warning-bg);
+  color: var(--cc-color-status-warning-fg);
+}
+
+.error {
+  border-color: var(--cc-color-status-error-border);
+  background: var(--cc-color-status-error-bg);
+  color: var(--cc-color-status-error-fg);
+}

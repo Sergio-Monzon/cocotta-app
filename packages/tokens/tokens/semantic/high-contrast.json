@@ -24,6 +24,22 @@
         "$value": "{ref.color.neutral.22a}"
       }
     },
+    "control": {
+      "border-hover": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.14}"
+      },
+      "border-pressed": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.7}"
+      }
+    },
+    "overlay": {
+      "border": {
+        "$type": "color",
+        "$value": "{color.surface.raised}"
+      }
+    },
     "text": {
       "primary": {
         "$type": "color",

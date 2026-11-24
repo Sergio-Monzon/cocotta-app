@@ -10,5 +10,12 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["playwright.config.ts", "global-setup.ts", "support", "tests"]
+  "include": [
+    "playwright.config.ts",
+    "playwright.stories.config.ts",
+    "global-setup.ts",
+    "support",
+    "tests",
+    "stories"
+  ]
 }

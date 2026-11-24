@@ -3,6 +3,7 @@
 **/dist
 **/*.tsbuildinfo
 **/coverage
+**/storybook-static
 
 # Secrets stay out of the build context, including examples, which no image needs.
 **/.env*

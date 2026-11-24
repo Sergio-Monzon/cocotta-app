@@ -17,3 +17,21 @@ allowBuilds:
   ssh2: false
   # Only checks its own version scheme after installing. Nothing is built.
   protobufjs: false
+  # Pulled in by Storybook. Its script links the binary of the platform package, which pnpm installs
+  # as an optional dependency, over a JavaScript shim, and checks its version. Without the script,
+  # the shim runs that same binary. Only if that package were missing would it download one.
+  esbuild: false
+
+# Versions forced below what a dependency pins, each one for a known vulnerability.
+overrides:
+  # @nestjs/platform-fastify pins 9.3.6 (12.5.0) or 9.3.7 (12.6.0). 9.3.8 fixes two critical
+  # advisories: SNYK-JS-FASTIFYMIDDIE-22743505 (case sensitivity) and -22743506 (authentication
+  # bypass through an alternate path). Remove it once @nestjs/platform-fastify pins 9.3.8 or later.
+  '@fastify/middie': 9.3.8
+  # node-pg-migrate 9.0.0, the latest, asks for glob ~13.0.0. Every 13.x is affected by two moderate
+  # advisories: GHSA-3g3m-2fjr-6pw4 (glob, fixed in 14.0.2) and GHSA-g3hv-75wg-m249 (minimatch,
+  # fixed in 11.0.1, which glob 14 uses). node-pg-migrate only calls glob with `--use-glob`, which
+  # our scripts never pass, so what glob 14 changed does not reach the migrations. 14.0.3 is
+  # already in the lockfile, through @sentry/bundler-plugins. Remove it once node-pg-migrate asks
+  # for glob 14.0.2 or later.
+  'node-pg-migrate>glob': 14.0.3

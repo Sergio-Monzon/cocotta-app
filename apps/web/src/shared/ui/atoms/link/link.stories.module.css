@@ -1,0 +1,25 @@
+/* Only for the story that shows the link on the three surfaces that G1 measures it on. */
+.surfaces {
+  display: grid;
+  justify-items: start;
+  gap: var(--cc-space-stack-md);
+}
+
+.default,
+.alt,
+.raised {
+  padding: var(--cc-space-stack-md);
+  border-radius: var(--cc-radius-card);
+}
+
+.default {
+  background: var(--cc-color-surface-default);
+}
+
+.alt {
+  background: var(--cc-color-surface-alt);
+}
+
+.raised {
+  background: var(--cc-color-surface-raised);
+}

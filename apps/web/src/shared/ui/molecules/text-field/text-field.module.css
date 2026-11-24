@@ -1,0 +1,113 @@
+/*
+ * The text field of G2 (§ 1 and annex B; the board's `.field`, `.flabel` and the help text of 14b),
+ * with the PO's decisions of 17/11/2026 (M1). All of its values are G1 tokens.
+ */
+.field {
+  display: grid;
+}
+
+/* `typography.label`, with `space.stack-xs` below it, as `.flabel`. */
+.label {
+  margin-bottom: var(--cc-space-stack-xs);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+/* Out of sight, never out of the accessibility tree: it is still the field's name (D-FIELDLABEL). */
+.hiddenLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * D-FIELDHEIGHT: the height comes from the content, the line of `body` (24 px), the padding of
+ * `space.stack-md` and the border, 51 px, and never under the touch size. D-SPACING14: the board's
+ * side padding of 14 px is `space.stack-md` too.
+ */
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--cc-size-touch-min);
+  margin: 0;
+  padding: var(--cc-space-stack-md);
+  border: var(--cc-border-width-control) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+/* Some browsers fade the hint on their own: it keeps the color of its token. */
+.input::placeholder {
+  color: var(--cc-color-text-secondary);
+  opacity: 1;
+}
+
+/*
+ * D-CONTROLSTATES and D-STATETOKENS: the border of a control on hover and when pressed. The field
+ * does not sink when pressed, because it takes the focus. Inactive, or with an error, it keeps its
+ * own border.
+ */
+@media (hover: hover) {
+  .input:hover:not([aria-disabled='true']):not([aria-invalid='true']) {
+    border-color: var(--cc-color-control-border-hover);
+  }
+}
+
+.input:active:not([aria-disabled='true']):not([aria-invalid='true']) {
+  border-color: var(--cc-color-control-border-pressed);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.input:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .input:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* D-FIELDERROR: the border of the error state of G1, never alone: the error is said under it. */
+.input[aria-invalid='true'] {
+  border-color: var(--cc-color-status-error-border);
+}
+
+/*
+ * Inactive, as every focusable inactive control of G2 (D-INACTIVE, 15e): a dashed border, so that it
+ * does not depend on color, on `surface.alt`, with `text.secondary` (5.83:1). The hint keeps its own
+ * `text.secondary`.
+ */
+.input[aria-disabled='true'] {
+  border-style: dashed;
+  background: var(--cc-color-surface-alt);
+  color: var(--cc-color-text-secondary);
+  cursor: not-allowed;
+}
+
+/* `caption` in `text.secondary`, with `space.stack-2xs` above it, as the board's help text in 14b. */
+.help {
+  margin: var(--cc-space-stack-2xs) 0 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+/* The error under the field, at the help text's distance. Only with a message, so no empty gap. */
+.error {
+  margin-top: var(--cc-space-stack-2xs);
+}

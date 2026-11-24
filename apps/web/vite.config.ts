@@ -1,27 +1,50 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// With their extension, so that Node can load them as they are: Vite plans to make its native
+// config loader the default, and that loader does not guess extensions.
+import { buildDefines } from './src/app/build-defines.ts';
 import messages from './src/shared/i18n/es-ES.json' with { type: 'json' };
-import { readSentryConfig } from './src/shared/observability/sentry-config';
 
 const require = createRequire(import.meta.url);
 
-/** The address of the API that `pnpm dev:web` uses, the one where Compose publishes it. */
-const LOCAL_API_URL = 'http://127.0.0.1:3000';
-
-const FONT_LICENSES = {
-  'figtree-OFL.txt': '@fontsource-variable/figtree/LICENSE',
-  'fraunces-OFL.txt': '@fontsource-variable/fraunces/LICENSE',
+/** Each license file that travels with the build, by its name in `licenses/` and its path. */
+const LICENSES = {
+  'figtree-OFL.txt': require.resolve('@fontsource-variable/figtree/LICENSE'),
+  'fraunces-OFL.txt': require.resolve('@fontsource-variable/fraunces/LICENSE'),
+  // `lucide-react` exports its `package.json` but not its `LICENSE`, which sits next to it.
+  'lucide-ISC.txt': join(dirname(require.resolve('lucide-react/package.json')), 'LICENSE'),
 };
 
 function readSurfaceColors(): { light: string; dark: string } {
   // Compiled by `pnpm tokens:build`, like the stylesheet. `pnpm dev:web` and `pnpm build:web` do it.
   const path = require.resolve('@cocotta/tokens/surface-colors.json');
   return JSON.parse(readFileSync(path, 'utf8')) as { light: string; dark: string };
+}
+
+/**
+ * The text scale from which G2's compact mode starts, `cook.compact-from-scale`, for
+ * `public/theme.js` (ADR-0010). G1 builds it only for TypeScript, which `packages/tokens` does not
+ * emit, and keeps it out of the CSS, so it is read from its source in that package. `pnpm test:e2e`
+ * checks that the built page carries the same value.
+ */
+function readCompactFromScale(): string {
+  const packageRoot = join(dirname(require.resolve('@cocotta/tokens/surface-colors.json')), '..');
+  const path = join(packageRoot, 'tokens', 'component', 'product.json');
+  const tokens = JSON.parse(readFileSync(path, 'utf8')) as {
+    cook?: { 'compact-from-scale'?: { $value?: unknown } };
+  };
+  const value = tokens.cook?.['compact-from-scale']?.$value;
+  // A reference or a dimension would fill in a value that the script cannot read.
+  if (typeof value !== 'number' || !(value > 0)) {
+    throw new Error(`cook.compact-from-scale in ${path} must be a positive number.`);
+  }
+  return String(value);
 }
 
 /** Fills in the values of `index.html` that come from the catalog and the tokens. */
@@ -35,17 +58,20 @@ function fillIndexHtml(values: Record<string, string>): Plugin {
   };
 }
 
-/** The Open Font License asks that its text travels with the fonts. */
-function copyFontLicenses(): Plugin {
+/**
+ * The Open Font License of the fonts, and the ISC license of Lucide's icons, ask that their text
+ * travels with every copy. The build drops the notice from Lucide's code, so the file goes instead.
+ */
+function copyLicenses(): Plugin {
   return {
-    name: 'cocotta:copy-font-licenses',
+    name: 'cocotta:copy-licenses',
     apply: 'build',
     generateBundle() {
-      for (const [fileName, specifier] of Object.entries(FONT_LICENSES)) {
+      for (const [fileName, path] of Object.entries(LICENSES)) {
         this.emitFile({
           type: 'asset',
           fileName: `licenses/${fileName}`,
-          source: readFileSync(require.resolve(specifier)),
+          source: readFileSync(path),
         });
       }
     },
@@ -53,24 +79,14 @@ function copyFontLicenses(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_');
-  const apiBaseUrl = env.VITE_API_BASE_URL;
-  // A build without it would quietly ship a site that calls the machine of each visitor.
-  if (command === 'build' && apiBaseUrl === undefined) {
-    throw new Error('VITE_API_BASE_URL is required to build the web, as in http://127.0.0.1:3000.');
-  }
-  // Throws on a DSN without the rest, or on a value that cannot be right (ADR-0006).
-  const sentry = readSentryConfig(env);
+  // Throws when the web cannot be built as it is, before anything else runs (ADR-0006).
+  const define = buildDefines(command, loadEnv(mode, process.cwd(), 'VITE_'));
 
   const surface = readSurfaceColors();
   const name = messages['app.name'];
 
   return {
-    define: {
-      'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl ?? LOCAL_API_URL),
-      // Empty without a DSN, also for one made of spaces, so the build leaves Sentry out.
-      'import.meta.env.VITE_SENTRY_DSN': JSON.stringify(sentry?.dsn ?? ''),
-    },
+    define,
     resolve: {
       // Workspace packages resolve to their source, because Vite compiles it anyway (ADR-0005).
       conditions: ['@cocotta/source', ...defaultClientConditions],
@@ -78,8 +94,13 @@ export default defineConfig(({ command, mode }) => {
     server: { port: 5173, strictPort: true },
     plugins: [
       react(),
-      fillIndexHtml({ APP_NAME: name, SURFACE_LIGHT: surface.light, SURFACE_DARK: surface.dark }),
-      copyFontLicenses(),
+      fillIndexHtml({
+        APP_NAME: name,
+        SURFACE_LIGHT: surface.light,
+        SURFACE_DARK: surface.dark,
+        COMPACT_FROM_SCALE: readCompactFromScale(),
+      }),
+      copyLicenses(),
       VitePWA({
         registerType: 'autoUpdate',
         manifest: {
@@ -114,6 +135,11 @@ export default defineConfig(({ command, mode }) => {
           // purpose: the API is on another origin, no route matches it, and its answers go straight
           // to the network. With no network, the page shows its failure state, never an old answer.
           globPatterns: ['**/*.{js,css,html,woff2}'],
+          // Without the `latin-ext` fonts: the interface text is Spanish, and what could need them,
+          // names and recipes, comes from the API, which never shows offline. Precaching them would
+          // add about 114 KiB to every install. Online, the browser fetches them when a page shows
+          // one of their characters, and keeps them a year, like every file in `/assets`.
+          globIgnores: ['**/*-latin-ext-*.woff2'],
           // The license texts open as they are. Any other address gets the app shell.
           navigateFallbackDenylist: [/^\/licenses\//],
         },

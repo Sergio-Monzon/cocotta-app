@@ -4,7 +4,16 @@ import { fileURLToPath } from 'node:url';
 
 import StyleDictionary from 'style-dictionary';
 import { formats, transforms, transformTypes } from 'style-dictionary/enums';
-import type { TransformedToken } from 'style-dictionary/types';
+import type {
+  DesignToken,
+  FormatFn,
+  PreprocessedTokens,
+  TransformedToken,
+  TransformedTokens,
+} from 'style-dictionary/types';
+
+/** G1's token files, copied as the README of this package says. */
+const TOKENS = new URL('../tokens/', import.meta.url);
 
 /** The four themes. A new theme or token goes into all of them at once (G1). */
 const THEMES = [
@@ -46,9 +55,9 @@ export interface BuiltTokens {
   surfaceColors: { light: string; dark: string };
 }
 
-function tokenPath(file: string): string {
+function tokenPath(folder: URL, file: string): string {
   // Style Dictionary reads these as globs, which only take forward slashes.
-  return fileURLToPath(new URL(`../tokens/${file}`, import.meta.url)).replaceAll('\\', '/');
+  return fileURLToPath(new URL(file, folder)).replaceAll('\\', '/');
 }
 
 /** Out of the CSS: primitives, and tokens limited to other platforms in their `$extensions`. */
@@ -65,12 +74,80 @@ function keepsReference(token: TransformedToken): boolean {
   return !JSON.stringify(token.original.$value).includes('{ref.');
 }
 
+const FLUID_SUFFIX = '-font-size-fluid';
+
+/** A typography role as Style Dictionary reads it, before expanding it. */
+interface Role extends DesignToken {
+  $extensions?: { cocotta?: { web?: { fontSizeFluid?: string } } };
+  filePath?: string;
+  isSource?: boolean;
+}
+
+/**
+ * G1 gives five roles a fluid web size, a `clamp()` in `$extensions.cocotta.web.fontSizeFluid`, that
+ * Style Dictionary would leave out. Each one becomes a token next to its role, so the CSS gets
+ * `--cc-typography-<role>-font-size-fluid` as G1 writes it, and `-font-size` keeps the fixed size.
+ * Its type is `string` because no transform must touch it, as with `photo.aspect`.
+ */
+function addFluidSizes(tokens: PreprocessedTokens): PreprocessedTokens {
+  // Without typography, as in the token sets of some tests, there is nothing to add.
+  const typography = (tokens.typography ?? {}) as Record<string, Role>;
+  for (const [role, { $extensions, filePath, isSource }] of Object.entries(typography)) {
+    const fluid = $extensions?.cocotta?.web?.fontSizeFluid;
+    if (fluid === undefined) continue;
+    // With the file of its role, so that it lands in the same block.
+    typography[`${role}${FLUID_SUFFIX}`] = { $type: 'string', $value: fluid, filePath, isSource };
+  }
+  return tokens;
+}
+
+/** The tokens of a pass that go to the CSS, in either of its two blocks. */
+function cssTokens(tokens: TransformedTokens): TransformedTokens {
+  const kept: TransformedTokens = {};
+  for (const [key, value] of Object.entries(tokens)) {
+    if ('$value' in value) {
+      if (goesToCss(value as TransformedToken)) kept[key] = value;
+    } else {
+      const group = cssTokens(value);
+      if (Object.keys(group).length > 0) kept[key] = group;
+    }
+  }
+  return kept;
+}
+
+// Style Dictionary ships this format. Its index type also allows for a name that does not exist.
+const cssVariables = StyleDictionary.hooks.formats[formats.cssVariables] as FormatFn;
+
+/**
+ * `css/variables`, looking references up in both blocks of the pass. Style Dictionary looks them up
+ * only in the block it writes, and warns about the rest as "filtered out token references". Between
+ * these two blocks that is G1's design: a shared token points at the active theme with `var()`, and
+ * a test checks that each variable exists. This silences that warning and nothing else: a reference
+ * to a token that is not in the CSS, such as one limited to TypeScript, still fails the build.
+ * Without `unfilteredTokens` it stops, instead of falling back to the tokens of one block.
+ */
+const BLOCK_FORMAT = 'cocotta/css/block';
+export const blockFormat: FormatFn = (args) => {
+  const { unfilteredTokens } = args.dictionary;
+  if (unfilteredTokens === undefined) {
+    throw new Error(
+      `${BLOCK_FORMAT} needs \`unfilteredTokens\` to look references up in both blocks of the pass.`,
+    );
+  }
+  return cssVariables({
+    ...args,
+    dictionary: { ...args.dictionary, tokens: cssTokens(unfilteredTokens) },
+  });
+};
+
 const dictionary = new StyleDictionary({
-  // Style Dictionary warns about every reference that a block leaves outside itself. Here that is
-  // by design: shared tokens point at the block of the active theme, and a test checks that each
-  // variable exists.
-  log: { warnings: 'disabled', verbosity: 'silent' },
+  // Every warning fails the build. Silent, so that a build that passes prints nothing: with
+  // `verbosity: 'verbose'`, a failure also names the tokens.
+  log: { warnings: 'error', verbosity: 'silent' },
+  preprocessors: ['cocotta/fluid-sizes'],
   hooks: {
+    preprocessors: { 'cocotta/fluid-sizes': addFluidSizes },
+    formats: { [BLOCK_FORMAT]: blockFormat },
     transforms: {
       // The predefined `time/seconds` would turn `260ms` into `0.26s`, and G1 writes milliseconds.
       'cocotta/duration/css': {
@@ -93,6 +170,8 @@ const dictionary = new StyleDictionary({
 });
 
 interface Pass {
+  /** The folder of the token files. */
+  folder: URL;
   /** Files that only resolve references. */
   include: string[];
   /** The file whose tokens go in `selector`. */
@@ -104,11 +183,11 @@ interface Pass {
  * Compiles one file on top of the shared tokens. Returns its block, the shared block as this pass
  * sees it, and the file's own tokens.
  */
-async function compile({ include, source, selector }: Pass) {
+async function compile({ folder, include, source, selector }: Pass) {
   const options = { outputReferences: keepsReference, showFileHeader: false };
   const sd = await dictionary.extend({
-    include: include.map(tokenPath),
-    source: [tokenPath(source)],
+    include: include.map((file) => tokenPath(folder, file)),
+    source: [tokenPath(folder, source)],
     // One variable per property: the `font` shorthand drops `letterSpacing` (G1).
     expand: { include: ['typography'] },
     platforms: {
@@ -127,13 +206,13 @@ async function compile({ include, source, selector }: Pass) {
         files: [
           {
             destination: 'shared.css',
-            format: formats.cssVariables,
+            format: BLOCK_FORMAT,
             filter: (token: TransformedToken) => goesToCss(token) && !token.isSource,
             options: { ...options, selector: SHARED_SELECTOR },
           },
           {
             destination: 'own.css',
-            format: formats.cssVariables,
+            format: BLOCK_FORMAT,
             filter: (token: TransformedToken) => goesToCss(token) && token.isSource,
             options: { ...options, selector },
           },
@@ -147,13 +226,15 @@ async function compile({ include, source, selector }: Pass) {
   return { shared: String(shared?.output), own: String(own?.output), tokens: allTokens };
 }
 
-export async function buildTokens(): Promise<BuiltTokens> {
+/** Compiles the tokens of `folder`, by default G1's. The tests pass their own, to break a rule. */
+export async function buildTokens(folder: URL = TOKENS): Promise<BuiltTokens> {
   const sharedBlocks = new Set<string>();
   const themeBlocks: string[] = [];
   const surfaceColors = new Map<string, string>();
 
   for (const { file, selector } of THEMES) {
     const { shared, own, tokens } = await compile({
+      folder,
       include: SHARED_FILES,
       source: file,
       selector,
@@ -172,6 +253,7 @@ export async function buildTokens(): Promise<BuiltTokens> {
   }
 
   const reducedMotion = await compile({
+    folder,
     include: [...SHARED_FILES, LIGHT_FILE],
     source: REDUCED_MOTION.file,
     selector: REDUCED_MOTION.selector,

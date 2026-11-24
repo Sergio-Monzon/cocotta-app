@@ -32,12 +32,20 @@ export default defineConfig(({ mode }) => ({
         // Type declarations hold no code that runs. One of them, the web client's types, is also
         // generated from `openapi.json` and checked byte for byte by `pnpm client:check`.
         '**/*.d.ts',
+        // Stories show each component and its states in Storybook, and axe checks them in a
+        // browser. Vitest never runs them: what a component does is tested with Testing Library in
+        // `apps/web/test/shared/ui`, and those tests are what counts.
+        '**/*.stories.tsx',
         // Entry points: they only start the app or a command, and what they start is tested. They
         // run for real elsewhere: Compose starts the API, the web and the seeds, the web image
         // compiles the tokens, and CI runs `pnpm openapi:check` on every push. `instrument.ts`
         // only hands the environment to `startSentry`, which has its own tests.
         'apps/api/src/main.ts',
         'apps/api/src/instrument.ts',
+        // `main.tsx` finds the root element and renders the app with `rootOptions`, both tested.
+        // Its one condition, whether to load Sentry, has to sit next to its `import()` so that the
+        // build can drop it: the build resolves it from `buildDefines`, which is tested too, and the
+        // e2e tests run the page from the Compose build.
         'apps/web/src/main.tsx',
         'apps/api/src/shared/database/seed.ts',
         'apps/api/src/shared/openapi/generate.ts',

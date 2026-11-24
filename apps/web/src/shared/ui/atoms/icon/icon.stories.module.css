@@ -1,0 +1,24 @@
+/* Only for the gallery stories: each icon at a larger text size, with its name below. */
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cc-space-stack-xl);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  justify-items: center;
+  gap: var(--cc-space-stack-xs);
+}
+
+.drawing {
+  font-size: var(--cc-typography-h2-font-size);
+  line-height: 1;
+}
+
+.name {
+  font-size: var(--cc-typography-caption-font-size);
+}

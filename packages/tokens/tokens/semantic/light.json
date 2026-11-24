@@ -24,6 +24,22 @@
         "$value": "{ref.color.neutral.51}"
       }
     },
+    "control": {
+      "border-hover": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.41}"
+      },
+      "border-pressed": {
+        "$type": "color",
+        "$value": "{ref.color.neutral.27}"
+      }
+    },
+    "overlay": {
+      "border": {
+        "$type": "color",
+        "$value": "{color.surface.raised}"
+      }
+    },
     "text": {
       "primary": {
         "$type": "color",
@@ -281,7 +297,7 @@
       "$type": "shadow",
       "$value": [
         {
-          "color": "rgba(43, 33, 28, 0.07)",
+          "color": "#2B211C12",
           "offsetX": {
             "value": 0,
             "unit": "px"
@@ -300,7 +316,7 @@
           }
         },
         {
-          "color": "rgba(43, 33, 28, 0.09)",
+          "color": "#2B211C17",
           "offsetX": {
             "value": 0,
             "unit": "px"

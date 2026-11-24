@@ -8,6 +8,8 @@
     "lib": ["ES2023"],
     "types": ["node"],
     "resolveJsonModule": true,
+    // The imports of `vite.config.ts` name their `.ts` files, so that Node can load them as they are.
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
   "include": ["vite.config.ts", "vitest.config.ts"]

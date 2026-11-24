@@ -48,7 +48,7 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - [x] T10.3 — Despliegue desde la CI: un trabajo `deploy` en `ci.yml`, solo en los push a `main` y después de las tres puertas. Usa WIF sin claves; sube la imagen a Artifact Registry con el commit como etiqueta; migra con un Cloud Run Job de la misma imagen (ADR-0004); despliega el servicio con 0 a 3 instancias; compila la web con sus variables y la sube a Pages con Wrangler; y comprueba que la API y la web responden. Ruta: delegada, con T10.4 y T10.5. Tramo 12. Necesita D-REG.
   - [x] T10.4 — Lighthouse después de cada despliegue, contra la URL pública, con los umbrales en ADR-0007. Ruta: delegada. Tramo 12.
   - [x] T10.5 — ADR-0007 «Despliegue» y la guía de alta `docs/despliegue.md`: los comandos de `gcloud` que ejecuta el PO (proyecto, API, Artifact Registry con limpieza, cuentas de servicio, WIF, Secret Manager y presupuesto a 1, 5 y 10 €), los pasos de Neon, Cloudflare, Sentry y GitHub, el primer despliegue y cómo volver atrás. Ruta: delegada. Tramo 12.
-- [ ] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline, salvo T11.2.
+- [x] T11 — Cierre: umbrales activos, tiempos reales de hooks y CI medidos, comprobación de los supuestos sin verificar de la revisión, nota del hito en la bóveda y actualización de los índices. Ruta: inline, salvo T11.2. M0 cerrado el 14/11/2026 con la versión `v0.1.0`.
   - [x] T11.1 — El primer despliegue y ADR-0007 aceptado, con sus supuestos comprobados; índices de ADR en el repositorio y en la bóveda; P-02 cerrado. Ruta: inline.
   - [x] T11.2 — Las comprobaciones de cabeceras repiten dentro de la misma ventana que «sirve esta compilación», y la guía avisa de volver a pegar el bloque de variables si cambia `PROJECT_ID`. Ruta: delegada (código y pruebas).
   - [x] T11.3 — Medidas: tiempos reales de la CI y de los hooks frente a ADR-0005, minutos de Actions al mes, puntuaciones reales de Lighthouse en Pages, y si se suben sus umbrales (decisión del PO). Ruta: inline.
@@ -101,7 +101,8 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - Tramo 11, rama `feat/m0-deploy-readiness` (T10.1 y T10.2): `562769e` (la API), `bedbad3` (la web, que también anota este progreso) y `d5f885d` (el comentario de Compose), más los commits que anotan el plan, la región y la revisión. PR #14, fusionado en `develop` el 12/11/2026 (`caa83df`).
   - Tramo 12, rama `feat/m0-deploy` (T10.3 a T10.5), apilada sobre el tramo 11 mientras #14 siga abierto: `48e2b79` (ADR-0007 y la guía, que también anota T10.5), `5d70397` (las comprobaciones), `fbaed85` (el despliegue, que anota T10.3) y `bac3322` (Lighthouse, que anota T10.4), más los commits que anotan Snyk y la revisión, las correcciones de la revisión (`9e49e6b`, `4ba5eec` y `875436a`) y los arreglos de la guía durante el alta (`cf3b917`, `dc5a656` y `b46de94`). PR #17, fusionado en `develop` el 13/11/2026 (`dbd3a9a`).
   - Versión, de `develop` a `main`: PR #18, abierto por Claude a petición del PO y fusionado por el PO el 13/11/2026 (`9c6008a`), sin tag. Es el primer despliegue.
-  - Tramo 13, rama `chore/m0-close` (T11): `439345b` (ADR-0007 aceptado y plan de T11), `7e8d7be` y `e36d049` (T11.2), `68eff39` (umbrales de Lighthouse), `d88bf06` (tiempos medidos), `d18e946` (avisos abiertos), `b51305d` y `904a070`, más el commit que anota la revisión. PR abierto contra `develop`.
+  - Tramo 13, rama `chore/m0-close` (T11): `439345b` (ADR-0007 aceptado y plan de T11), `7e8d7be` y `e36d049` (T11.2), `68eff39` (umbrales de Lighthouse), `d88bf06` (tiempos medidos), `d18e946` (avisos abiertos), `b51305d` y `904a070`, más el commit que anota la revisión (`a011776`). PR #19, fusionado en `develop` el 13/11/2026 (`64a1d28`).
+  - Versión `v0.1.0`, de `develop` a `main`: PR #20, abierto por Claude y fusionado por Claude con autorización del PO cuando la CI estuvo en verde (`fc9df70`). El tag anotado `v0.1.0` está sobre ese commit, creado y subido por Claude a petición del PO después de un despliegue en verde.
 
 ## Progreso
 
@@ -307,6 +308,11 @@ Ruta por tarea: las delegadas tocan 2 o más archivos no triviales, así que van
   - **Control:** con otra revisión, la mitad de la API falla y nombra los tres problemas.
   - Al final, `docker compose down --volumes`, sin contenedores en marcha.
 - 2026-11-13 · **Revisión nativa del tramo 13:** riesgo medio, por `tools/check-deployment.mjs`, con 391 líneas, por debajo del presupuesto. Se pidió de todos modos porque el PR cierra el tramo. Consentida por el PO y aprobada sin correcciones con la lente de fiabilidad (`review-3dfa19f3ded2a110`, autoridad consumida). Cubre desde `dbd3a9a` hasta `904a070`. Sus cuatro avisos van a la lista de M1, en «Revisión del tramo 13».
+- 2026-11-14 · **Versión `v0.1.0`.** El PO fusiona el #19 y sube la bóveda, y pide a Claude que se ocupe de la versión.
+  - **El PR #20, de `develop` a `main`:** CI en verde en `64a1d28`, con `Quality gates` (2 min 33 s), `End-to-end` (2 min 34 s), `Dependency vulnerabilities` (22 s) y la comprobación de la integración de Snyk con GitHub. Se fusionó fijado a ese commit (`fc9df70`), con autorización del PO.
+  - **Segundo despliegue** (ejecución 43528402477): en verde al primer intento, en unos 7 minutos. **Deploy the API** tardó 2 min 17 s y **Deploy the web**, 1 min 53 s. Las seis cabeceras salen bien a la primera, y Lighthouse cumple los umbrales nuevos (90, 100, 95 y 80). `/health` responde 200.
+  - **El tag anotado `v0.1.0`** está sobre `fc9df70`. Se subió tras pasar _gitleaks_ por todo el historial.
+  - **T11 y M0, cerrados.** Los avisos abiertos pasan a M1 y siguientes, en la lista de abajo.
 
 ## Avisos abiertos al cerrar M0
 
@@ -406,8 +412,6 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T11 que siguen abie
 
 ## Siguiente paso
 
-1. **Tramo 13:** el PO fusiona su PR contra `develop`.
-2. **La versión, que decide el PO:** el PR de `develop` a `main` y el tag `v0.1.0`.
-3. **M1:** empieza por lo primero de «Avisos abiertos al cerrar M0», el texto de los errores que llega a Sentry.
+M0 está cerrado. **M1** empieza por lo primero de «Avisos abiertos al cerrar M0»: el texto de los errores que llega a Sentry sin filtrar, antes de que haya datos reales. M1 tendrá su propio documento de tareas.
 
 Los commits necesitan _gitleaks_ en el PATH: hay que anteponer su carpeta al PATH del shell que hace el commit.

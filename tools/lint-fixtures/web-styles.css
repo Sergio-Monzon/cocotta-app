@@ -1,0 +1,34 @@
+/* Linted by `lint:control` as if it were a web style (ADR-0008). A comment `lint-control: <rule>`
+ * says that Stylelint must report that rule on that line. Every value comes from G1's tokens. */
+
+.by-hand {
+  border: 1px solid #c0ffee; /* lint-control: color-no-hex */
+  outline: 2px solid tomato; /* lint-control: color-named */
+  box-shadow: 0 0 0 1px rgb(43 33 28); /* lint-control: function-disallowed-list */
+  text-decoration: underline color-mix(in srgb, var(--cc-color-text-primary), transparent); /* lint-control: function-disallowed-list */
+  color: var(--brand-ink); /* lint-control: declaration-property-value-allowed-list */
+  font-family: Georgia, serif; /* lint-control: declaration-property-value-allowed-list */
+  transition-duration: 200ms; /* lint-control: declaration-property-value-allowed-list */
+  animation-timing-function: ease-out; /* lint-control: declaration-property-value-allowed-list */
+  transition: opacity 0.2s var(--cc-motion-easing-standard); /* lint-control: declaration-property-value-disallowed-list */
+  animation: cc-appear var(--cc-motion-duration-base) cubic-bezier(0.2, 0.8, 0.2, 1); /* lint-control: declaration-property-value-disallowed-list */
+}
+
+.silenced {
+  /* stylelint-disable-next-line color-no-hex */ /* lint-control: --report-descriptionless-disables */
+  border: 1px solid #c0ffee;
+}
+
+/* What the rules allow: tokens, and the keywords that are not colors of their own. */
+.from-tokens {
+  color: var(--cc-color-text-primary);
+  background: var(--cc-color-surface-default);
+  border: var(--cc-border-width-control) solid currentcolor;
+  border-color: transparent;
+  fill: none;
+  font: inherit;
+  font-family: var(--cc-typography-body-font-family);
+  transition: opacity var(--cc-motion-duration-fast) var(--cc-motion-easing-standard);
+  transition-duration: var(--cc-motion-duration-fast), var(--cc-motion-duration-base);
+  animation: cc-ease-in-panel var(--cc-motion-duration-base) var(--cc-motion-easing-standard);
+}

@@ -1,0 +1,43 @@
+// The Lucide icons that the web uses, by their Lucide name (ISC, with part under MIT from Feather:
+// G1 § 10). Only these reach the build, so an icon is added here, one line, when a component needs
+// it. Importing every Lucide icon by name would put all of them in the JavaScript. The warning
+// triangle is imported as `TriangleAlert`, a name that lucide-react keeps as an alias, by decision
+// of the PO (M1, T4); a test fails if that name stops being the warning triangle.
+import {
+  Accessibility,
+  Book,
+  Check,
+  CircleCheck,
+  Compass,
+  ExternalLink,
+  Info,
+  OctagonX,
+  Search,
+  TriangleAlert,
+  User,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+export const LUCIDE_ICONS = {
+  // The four states of G1 § 3.4, each with a shape of its own, as G2's board draws them.
+  info: Info,
+  'circle-check': CircleCheck,
+  'triangle-alert': TriangleAlert,
+  'octagon-x': OctagonX,
+  // After the text of a link that leaves the app, as G2's board draws it (D-EXTERNAL).
+  'external-link': ExternalLink,
+  // The mark of a checked checkbox and of an on switch (D-CHECK).
+  check: Check,
+  // The four tabs of the tab bar, as G2's board draws them: Explorar, Buscar, Recetario and Perfil.
+  compass: Compass,
+  search: Search,
+  book: Book,
+  user: User,
+  // The close button of the sheet, in its header, as G2's board draws it (D-HEADERICON).
+  x: X,
+  // The header button that opens the accessibility settings sheet of G2 § 14 (D-ACCENTRY).
+  accessibility: Accessibility,
+} satisfies Record<string, LucideIcon>;
+
+export type LucideIconName = keyof typeof LUCIDE_ICONS;

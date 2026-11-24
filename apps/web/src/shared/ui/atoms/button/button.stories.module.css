@@ -1,0 +1,13 @@
+/* Only for the stories that show several buttons, or a button with the error that it explains. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cc-space-stack-md);
+}
+
+.stack {
+  display: grid;
+  justify-items: start;
+  gap: var(--cc-space-stack-md);
+}

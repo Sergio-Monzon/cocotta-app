@@ -27,6 +27,30 @@ describe('ApiStatusView', () => {
     expect(screen.getByRole('status').textContent).toBe('Hecho: la API responde: ok.');
   });
 
+  it('sets the prefix apart, as the catalog marks it', () => {
+    renderView({ state: 'unavailable' });
+
+    expect(screen.getByRole('alert').querySelector('strong')?.textContent).toBe('Error:');
+  });
+
+  // G1 § 3.4: besides the prefix, each state has an icon with a shape of its own.
+  it('draws a different icon for each state, hidden because the prefix already names it', () => {
+    const drawings = (['loading', 'available', 'unavailable'] as const).map((state) => {
+      const { container, unmount } = render(
+        <AppIntlProvider>
+          <ApiStatusView apiStatus={state === 'available' ? { state, status: 'ok' } : { state }} />
+        </AppIntlProvider>,
+      );
+      const svg = container.querySelector('svg');
+      expect(svg?.getAttribute('aria-hidden'), state).toBe('true');
+      const drawing = svg?.innerHTML;
+      unmount();
+      return drawing;
+    });
+
+    expect(new Set(drawings).size).toBe(3);
+  });
+
   it('announces the failure at once, and says what to do', () => {
     renderView({ state: 'unavailable' });
 

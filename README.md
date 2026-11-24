@@ -64,7 +64,10 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm test:web` | Prueba la web con Testing Library, sin navegador y sin Docker |
 | `pnpm test:e2e` | Arranca o actualiza el entorno local y prueba la web en Chromium, con Playwright y axe. Necesita Docker, falla sin él y deja el entorno en marcha |
 | `pnpm test:e2e:install` | Descarga el Chromium de Playwright que usa `pnpm test:e2e`. Basta una vez por máquina |
+| `pnpm test:stories` | Compila Storybook y pasa axe por cada historia en los cuatro temas, en ese Chromium y sin Docker |
 | `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` |
+| `pnpm storybook` | Abre el catálogo de componentes en `http://localhost:6006`, con los cuatro temas en la barra de herramientas |
+| `pnpm build:storybook` | Compila Storybook en `apps/web/storybook-static` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
 | `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, o con un DSN de Sentry sin el resto de su configuración |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
@@ -134,7 +137,7 @@ GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TO
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
-| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
 | Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
@@ -180,6 +183,8 @@ Para ejecutar los comandos `db:*` desde esta máquina contra ese Postgres, defin
 ## Licencia
 
 El código es [MIT](LICENSE). El nombre «Cocotta», el logotipo, la mascota y la identidad visual están reservados: véase [`TRADEMARKS.md`](TRADEMARKS.md).
+
+Los 19 iconos propios de la guía de marca también son identidad visual reservada, fuera de la licencia MIT: los archivos de `apps/web/src/shared/ui/atoms/icon/own/` y su dibujo en `own-icons.tsx`. Los iconos de Lucide conservan su licencia ISC, con la parte que hereda de Feather bajo MIT.
 
 ## Uso de IA
 

@@ -1,0 +1,46 @@
+/*
+ * The link of G2 that stands on its own, as its board draws «Cómo cancelar con Apple» (`.btn-t`):
+ * the color of links (G1, annex A: `brand.primary-text`), underlined, in the type of the button
+ * role and with the touch area of every control (G2 § 0.2 and § 0.5).
+ */
+.link {
+  /* So that the 44 px include the padding, as a `<button>` does on its own. */
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  /* Between the text and the icon of a link that leaves the app, as `.btn` on the board. */
+  gap: var(--cc-space-stack-sm);
+  min-height: var(--cc-size-touch-min);
+  padding: var(--cc-space-stack-sm);
+  border-radius: var(--cc-radius-control);
+  color: var(--cc-color-brand-primary-text);
+  font-family: var(--cc-typography-button-font-family);
+  font-size: var(--cc-typography-button-font-size);
+  font-weight: var(--cc-typography-button-font-weight);
+  line-height: var(--cc-typography-button-line-height);
+  letter-spacing: var(--cc-typography-button-letter-spacing);
+  text-decoration-line: underline;
+  /* The 3 px of G2's board, G1's token since D-UNDERLINE. */
+  text-underline-offset: var(--cc-link-underline-offset);
+}
+
+/* D-LINKSTATE: the brand's hover and pressed colors, as the secondary button. Visited, the same. */
+@media (hover: hover) {
+  .link:hover {
+    color: var(--cc-color-brand-primary-hover);
+  }
+}
+
+.link:active {
+  color: var(--cc-color-brand-primary-pressed);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.link:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .link:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
