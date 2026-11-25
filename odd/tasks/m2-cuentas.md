@@ -50,7 +50,7 @@ Plan del TFM, filas «Cuentas» (línea 69), «Autorización» (línea 107) y M2
 
 - **Seguridad:**
   - **El emulador:** la API se niega a arrancar en producción si `FIREBASE_AUTH_EMULATOR_HOST` está definida, porque con ella el Admin SDK puede dejar de comprobar las firmas. El despliegue también lo comprueba.
-  - **Las contraseñas:** el backend nunca las maneja (ADR-0003).
+  - **La contraseña:** el backend nunca la guarda ni la registra; solo la pasa en el alta (ADR-0003 y D-SIGNUPPASS). Una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry (ADR-0011).
   - **El _guard_:** solo acepta tokens cuya cuenta existe en nuestra base de datos.
   - **Revisiones:** `security-review` en los PR de inicio de sesión y de permisos, y al cerrar M2; `judgment-day` (una ronda) sobre el _guard_ (`CLAUDE.md`).
 - **Legal:** con la invitación entran personas reales. Antes de invitar a la primera, Legal tiene que revisar:
@@ -70,7 +70,7 @@ Plan del TFM, filas «Cuentas» (línea 69), «Autorización» (línea 107) y M2
 
 Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos no triviales o con 4 o más archivos que leer. **SEG** marca las tareas sensibles para la seguridad. Cada tarea anota sus días de calendario (D-MEASURE).
 
-- [ ] T1 — Lo pendiente de M0 antes de los endpoints: el `afterEach` que cierra una app que no existe (`apps/api/test/health/health.http.test.ts`) y la guarda contra un `COMMIT` dentro de un _seed_. Además, una medida de partida de Lighthouse y de `End-to-end`. Ruta: delegada. Hecha el 25/11/2026 salvo una línea: ADR-0004 sigue diciendo que nada impide un `COMMIT` en una semilla, y el redactor no podía tocarlo (progreso de ese día).
+- [x] T1 — Lo pendiente de M0 antes de los endpoints: el `afterEach` que cierra una app que no existe (`apps/api/test/health/health.http.test.ts`) y la guarda contra un `COMMIT` dentro de un _seed_. Además, una medida de partida de Lighthouse y de `End-to-end`. Ruta: delegada. Hecha el 25/11/2026; la línea de ADR-0004 que quedaba se corrigió el mismo día, con la autorización del PO (progreso de ese día).
 - [x] T2 — Diseño y decisiones escritas. Solo documentación, en la bóveda y en `docs/adr/`. Ruta: delegada. Hecha el 25/11/2026, en borrador para el PO (progreso de ese día).
   - las láminas de G2 y sus textos, que aprueba el PO:
     - iniciar sesión;
@@ -90,7 +90,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - el módulo con el ciclo de vida del _pool_ y `destroy()`;
   - `DATABASE_URL` leída con una función pura y probada, también en Compose;
   - una prueba de que existe `enableShutdownHooks()`;
-  - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de los alias retirados y de las invitaciones;
+  - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de las claves de los alias, activas y retiradas, en una sola tabla (ADR-0013), y de las invitaciones, con el contador de altas fallidas por un correo que ya tiene cuenta (D-CODEATTEMPTS, ADR-0011);
   - el tipo `Database`.
 - [ ] T4 — El dominio. Ruta: delegada. **SEG**
   - el alias: el esqueleto UTS #39, los reservados, el mínimo de 3 y los puntos;
@@ -107,7 +107,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - CORS, con la enmienda de ADR-0002;
   - `judgment-day`.
 - [ ] T7 — Los primeros endpoints. Ruta: delegada. **SEG**
-  - el alta con invitación;
+  - el alta con invitación, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de que la contraseña no llega a los registros ni a Sentry (D-SIGNUPPASS), si no la hace T5;
   - `GET /me`;
   - `PATCH /me`: la zona horaria, la respuesta del onboarding y el cambio de alias con su regla de 30 días;
   - todos con contratos, OpenAPI, cliente y pruebas de integración con otra cuenta y de concurrencia.
@@ -118,13 +118,14 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - el script con el que el PO crea invitaciones;
   - la entrada de _gitleaks_ para la contraseña del README.
 - [ ] T10 — La sesión en la web. Ruta: delegada. **SEG**
-  - las rutas (D-ROUTER);
+  - las rutas (D-ROUTER), con wouter (ADR-0012);
+  - el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT), con la primera página de formulario, en T10 o T11;
   - el SDK de Firebase cargado solo cuando hace falta;
   - iniciar y cerrar sesión, restablecer la contraseña y la pantalla de verificar el correo;
   - las rutas protegidas y el cliente con el token;
   - vigilar Lighthouse y decidir la CSP.
 - [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
-- [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la zona horaria, la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Ruta: delegada.
+- [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Ruta: delegada.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
   - `DELETE /me` en dos pasos, con un inicio de sesión reciente;
   - borra en Identity Platform y en la base de datos, y retira el alias;
@@ -167,7 +168,19 @@ Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincid
 | D-BRUTE | **La limitación propia de Identity Platform,** escrita como desvío de AUTH-2 en el ADR de identidad, con lo que diga su documentación | Sí |
 | D-MEASURE | **Días y horas:** Claude anota los días de calendario de cada tarea aquí, y el PO anota sus horas una vez por semana en la nota del hito de la bóveda | Sí |
 
-**Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas para que el PO las revise:
+Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si coincide con lo que proponían G2 § 15 o el ADR.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-SIGNUPPASS | **La contraseña pasa por la API solo en el alta:** la recibe por HTTPS y se la pasa a Identity Platform, y nunca la guarda ni la registra. ADR-0011 exige una prueba, en T5 o T7, de que no llega a los registros ni a Sentry | Sí |
+| D-EMAILEXISTS | **Se acepta el desvío de AUTH-1** (G2-N21): el alta con un correo que ya tiene cuenta dice «no podemos crear una cuenta con este correo…» | Sí |
+| D-CODEATTEMPTS | **Tres altas con un correo que ya tiene cuenta agotan el código.** El contador vive en la tabla de las invitaciones y se suma fuera de la transacción que se deshace (ADR-0011). El código agotado tiene su error, en borrador | Corrección del orquestador |
+| D-TZPICK | **Ajustes solo ofrece «Usar la de este dispositivo»** (G2-N20). Un selector de todas las zonas queda para después, como aviso abierto | Sí |
+| D-ONBOARDINGAJUSTES | **Ajustes enseña la respuesta del onboarding y la deja cambiar** con las opciones de 17a, como promete 17a, con `PATCH /me`. Sus textos nuevos, en borrador | Sin recomendación |
+| D-ALIASFIRST | **Los 30 días del alias cuentan también desde el alta,** como dice ADR-0013 | Sí |
+| D-FORMLAYOUT | **Los formularios de página** miden como mucho `form.max-width`, un token nuevo de 30 rem, como `overlay.max-width`, centrados con `space.gutter` a los lados, con `space.stack-lg` entre campos y `space.stack-xl` entre grupos. El token entra en G1 y en `packages/tokens` con T10 o T11, no antes | Sin recomendación |
+
+**Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
 - el token en la cabecera `Authorization`, sin cookies, así que no hay CSRF;
@@ -228,7 +241,20 @@ Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincid
     Lo que M2 añadirá, medido en T2 con bundlejs: el SDK de Identity Platform, 32,6 kB con gzip en un trozo aparte (ADR-0011), y wouter, 3,0 kB con gzip (ADR-0012).
 
   - **Comprobaciones,** al cerrar T1: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 61 archivos y 1.008 pruebas en verde; `docker info` respondía (Docker 29.8.0), y `pnpm test:coverage`, 65 archivos y 1.029 pruebas en verde, con `seed-runner.ts` al 100 % de líneas y la rama que queda, la de `messageOf` con algo que no es un `Error`, ya estaba sin cubrir. La revisión nativa no se ejecutó: queda para el orquestador.
+- 2026-11-25 · **Las respuestas del PO a T2 y sus aprobaciones,** el mismo día. Ruta: delegada, con el mismo redactor. Un día de calendario (D-MEASURE).
+  - **Siete decisiones nuevas** (tabla «Decisiones»): D-SIGNUPPASS, D-EMAILEXISTS, D-CODEATTEMPTS, D-TZPICK, D-ONBOARDINGAJUSTES, D-ALIASFIRST y D-FORMLAYOUT. La restricción de las contraseñas pasa a «nunca la guarda ni la registra; solo la pasa en el alta».
+  - **Los ADR, aceptados:** ADR-0011, ADR-0012, ADR-0013 y la enmienda de CORS de ADR-0002, con sus índices en el repositorio y en la bóveda. ADR-0011 gana el contador de D-CODEATTEMPTS en el orden del alta, la prueba de D-SIGNUPPASS y el desvío aceptado de D-EMAILEXISTS; ADR-0013, D-ALIASFIRST.
+  - **ADR-0004** dice ya que el ejecutor de las semillas impide un `COMMIT`, con su fila en «Qué impone cada regla», así que T1 queda hecha.
+  - **G2 § 15, aprobada** (bóveda, `91b9235`): las 95 claves, aprobadas tal como estaban. Tres nuevas, en borrador: `alta.codigo.error.agotado` (D-CODEATTEMPTS), y `ajustes.onboarding.ayuda` y `ajustes.onboarding.hecho` (D-ONBOARDINGAJUSTES), que reutilizan `onboarding.pregunta`, `onboarding.opcion` y `onboarding.opcion.ayuda`. c6 y c10 cambian, la anatomía gana las medidas de D-FORMLAYOUT, el anexo A gana `form.max-width` como G2-T14, pendiente de G1, y el anexo C cierra G2-N20 y G2-N21. `node prueba_catalogo.mjs`: 0 fallos, tras un rojo de 96 fallos al aprobar las claves antes de cambiar la prueba; la copia es idéntica byte a byte.
+  - **En la bóveda** (`32f646d`): TFM-17 en el registro de decisiones, con las reglas del alias que cierran P-39, que lo cita; P-50 con el contador de los códigos; `00-Inicio.md` con TFM-18 y ADR-0014 como siguientes identificadores; la nota de T1-18 con D-ACCSYNC; y las de AUTH-1 y UXP-6 con D-EMAILEXISTS y D-ONBOARDINGAJUSTES.
+  - **Comprobaciones:** `pnpm format:check`, la prueba del catálogo y la lectura de cada archivo cambiado. La revisión nativa no se ejecutó: queda para el orquestador.
+
+## Avisos abiertos
+
+Para el cierre de M2 (T15), que los pasa a la nota del hito:
+
+- **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
 
 ## Siguiente paso
 
-El PO aprueba los textos de G2 § 15 y los cuatro ADR (ADR-0011, ADR-0012, ADR-0013 y la enmienda de ADR-0002), y responde a sus preguntas (progreso de T2). Antes de T3 se corrige la línea de ADR-0004 que T1 deja pendiente. Después, T3: la base de datos en la API.
+T3, la base de datos en la API, con el contador de D-CODEATTEMPTS en la migración de las invitaciones y una sola tabla de claves de alias (ADR-0013). El PO aprueba antes de T11 y T12 los tres textos nuevos de G2 § 15, que siguen en borrador.
