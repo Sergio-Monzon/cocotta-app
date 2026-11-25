@@ -1,0 +1,264 @@
+# M2 · Cuentas
+
+**Objetivo:** que la demo tenga cuentas de verdad:
+
+- iniciar sesión con correo y contraseña;
+- darse de alta con una invitación;
+- el alias con sus reglas;
+- la zona horaria de la cuenta;
+- el onboarding de una pregunta;
+- borrar la cuenta;
+- ACC-1 sincronizado con la cuenta;
+- un _guard_ global que niega por defecto, con su matriz de autorización.
+
+**Problema:** M1 dejó la marca y la accesibilidad, pero nadie puede entrar. La API no tiene _guard_, ni tablas, ni proveedor de identidad. Solo acepta `GET` y `HEAD`, y el servicio desplegado no tiene `DATABASE_URL`. G2 solo dibuja el onboarding de las pantallas de cuenta.
+
+**Por qué:** es el tercer hito del Plan del TFM (`01-Producto/Plan_TFM.md` de la bóveda, fila M2, 2,5-3,5 semanas). El PO lo arranca el 25/11/2026, al cerrar M1 con `v0.2.0`. Después de M2 hay un punto de control: si el desvío pasa del 30 %, se recorta el alcance.
+
+## Alcance autorizado
+
+Plan del TFM, filas «Cuentas» (línea 69), «Autorización» (línea 107) y M2 (línea 187), con las decisiones del PO del 25/11/2026 (tabla «Decisiones»):
+
+- **Identidad** (ADR-0003): Google Identity Platform detrás del puerto `IdentityProvider`. El alta va por el backend con el Admin SDK, el inicio de sesión va con el SDK web, y el backend verifica el token. En local y en la CI, el emulador de Firebase Auth.
+- **Registro cerrado con invitación** (D-REGISTRO, D-INVITE): un código válido permite darse de alta con cualquier correo, e Identity Platform envía su propio correo de verificación. Las cuentas de demo y la del README las crea un script.
+- **Lo mínimo de AUTH-2 y AUTH-3 para personas reales** (D-AUTHEXTRA): iniciar sesión, cerrar sesión en este dispositivo, restablecer la contraseña con el correo de Identity Platform y borrar la cuenta.
+- **El alias** (D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ): se elige al darse de alta y se cambia en Ajustes una vez cada 30 días.
+- **La zona horaria** (D-TZ): se detecta al darse de alta y se puede cambiar en Ajustes.
+- **El onboarding** (D-ONBOARDING): 17a, 17b y s2 de G2 § 4.
+- **Borrar la cuenta** (D-DELETE), con la regla de las recetas y las fotos, que se aplica cuando existan.
+- **ACC-1 sincronizado con la cuenta** (D-ACCSYNC, T1-18) y el evento `storage` entre pestañas.
+- **Rutas en la web** (D-ROUTER): una librería de rutas, con su ADR, sin barra de pestañas.
+- **El _guard_ global:** niega por defecto, con `@Public()`, y una prueba recorre `openapi.json` y falla si un endpoint no está en la matriz. Cada endpoint tiene su prueba de integración, también con otra cuenta.
+- **La skill `new-endpoint`,** después de 2 endpoints reales.
+- **El despliegue con Identity Platform** (D-DEPLOY) y la versión `v0.3.0`.
+- **Los avisos del grupo M2** de «Avisos abiertos al cerrar M1» (`odd/tasks/m1-marca-accesibilidad.md`), cada uno en su tarea.
+
+**Fuera de alcance** (D-AUTHEXTRA):
+
+- cambiar el correo;
+- cerrar sesión en todos los dispositivos;
+- las páginas de acceso (art. 15) y de exportación (art. 20). Esos derechos se atienden por correo, como dirá el aviso del art. 13.
+
+**También fuera de alcance:**
+
+- el saludo 17c, que espera a las poses de M5;
+- la portada que cambia según la respuesta del onboarding, en M4;
+- la barra de pestañas, en M3 o M4;
+- la fecha de nacimiento y la regla de menores de 14 de AUTH-1, salvo que Legal las pida para el alta con invitación (ver «Restricciones»).
+
+## Restricciones
+
+- **Seguridad:**
+  - **El emulador:** la API se niega a arrancar en producción si `FIREBASE_AUTH_EMULATOR_HOST` está definida, porque con ella el Admin SDK puede dejar de comprobar las firmas. El despliegue también lo comprueba.
+  - **La contraseña:** el backend nunca la guarda ni la registra; solo la pasa en el alta (ADR-0003 y D-SIGNUPPASS). Una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry (ADR-0011).
+  - **El _guard_:** solo acepta tokens cuya cuenta existe en nuestra base de datos.
+  - **Revisiones:** `security-review` en los PR de inicio de sesión y de permisos, y al cerrar M2; `judgment-day` (una ronda) sobre el _guard_ (`CLAUDE.md`).
+- **Legal:** con la invitación entran personas reales. Antes de invitar a la primera, Legal tiene que revisar:
+  - el aviso del art. 13;
+  - la regla de edad;
+  - Google como encargado del tratamiento (art. 28);
+  - la sesión guardada en el dispositivo, que el SDK pone en IndexedDB;
+  - las claves de los alias retirados.
+
+  Se anota en `08-Pendientes.md` de la bóveda. Hasta entonces solo se usan las cuentas de demo, con correos ficticios.
+
+- **Textos:** solo del catálogo de G2. Las pantallas nuevas entran antes en G2, y el PO aprueba sus textos antes de construirlas, como en ACC-1.
+- **Valores:** solo de G1, de G2 o de una decisión del PO. Ninguno inventado.
+- **Cuentas y secretos:** los crea el PO. Claude nunca escribe credenciales.
+
+## Tareas
+
+Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos no triviales o con 4 o más archivos que leer. **SEG** marca las tareas sensibles para la seguridad. Cada tarea anota sus días de calendario (D-MEASURE).
+
+- [x] T1 — Lo pendiente de M0 antes de los endpoints: el `afterEach` que cierra una app que no existe (`apps/api/test/health/health.http.test.ts`) y la guarda contra un `COMMIT` dentro de un _seed_. Además, una medida de partida de Lighthouse y de `End-to-end`. Ruta: delegada. Hecha el 25/11/2026; la línea de ADR-0004 que quedaba se corrigió el mismo día, con la autorización del PO (progreso de ese día).
+- [x] T2 — Diseño y decisiones escritas. Solo documentación, en la bóveda y en `docs/adr/`. Ruta: delegada. Hecha el 25/11/2026, en borrador para el PO (progreso de ese día).
+  - las láminas de G2 y sus textos, que aprueba el PO:
+    - iniciar sesión;
+    - darse de alta con invitación (código, correo, contraseña y alias);
+    - verificar el correo;
+    - restablecer la contraseña;
+    - Perfil › Ajustes: el alias con su regla de 30 días, la zona horaria, la entrada de accesibilidad, cerrar sesión y borrar la cuenta;
+    - borrar la cuenta en dos pasos;
+    - la sesión caducada;
+  - los ADR:
+    - identidad y sesiones: el SDK web cargado solo cuando hace falta, el token en `Authorization`, la revocación, el emulador y el desvío de AUTH-2 (D-BRUTE);
+    - la librería de rutas;
+    - el alias con UTS #39 y su licencia;
+    - la enmienda de ADR-0002 para CORS;
+  - las notas para Legal.
+- [ ] T3 — La base de datos en la API. Ruta: delegada.
+  - el módulo con el ciclo de vida del _pool_ y `destroy()`;
+  - `DATABASE_URL` leída con una función pura y probada, también en Compose;
+  - una prueba de que existe `enableShutdownHooks()`;
+  - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de las claves de los alias, activas y retiradas, en una sola tabla (ADR-0013), y de las invitaciones, con el contador de altas fallidas por un correo que ya tiene cuenta (D-CODEATTEMPTS, ADR-0011);
+  - el tipo `Database`.
+- [ ] T4 — El dominio. Ruta: delegada. **SEG**
+  - el alias: el esqueleto UTS #39, los reservados, el mínimo de 3 y los puntos;
+  - la zona horaria IANA;
+  - el código de invitación: un solo uso y caducidad;
+  - la política de contraseña, de 12 caracteres como mínimo;
+  - con fast-check y al 100 %.
+- [ ] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada. **SEG**
+- [ ] T6 — El _guard_ global. Ruta: delegada. **SEG**
+  - `@Public()`, también en `/health`;
+  - la cuenta actual, que tiene que existir;
+  - la puerta del correo sin verificar (D-PASSWORD);
+  - la prueba de la matriz sobre `openapi.json`;
+  - CORS, con la enmienda de ADR-0002;
+  - `judgment-day`.
+- [ ] T7 — Los primeros endpoints. Ruta: delegada. **SEG**
+  - el alta con invitación, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de que la contraseña no llega a los registros ni a Sentry (D-SIGNUPPASS), si no la hace T5;
+  - `GET /me`;
+  - `PATCH /me`: la zona horaria, la respuesta del onboarding y el cambio de alias con su regla de 30 días;
+  - todos con contratos, OpenAPI, cliente y pruebas de integración con otra cuenta y de concurrencia.
+- [ ] T8 — La skill `new-endpoint`, a partir de T7. Ruta: delegada.
+- [ ] T9 — Las cuentas de partida. Ruta: delegada. **SEG**
+  - el script de las cuentas de demo, con el Admin SDK y sus filas, en Europe/Madrid;
+  - la cuenta del README, sin privilegios y que no se puede borrar;
+  - el script con el que el PO crea invitaciones;
+  - la entrada de _gitleaks_ para la contraseña del README.
+- [ ] T10 — La sesión en la web. Ruta: delegada. **SEG**
+  - las rutas (D-ROUTER), con wouter (ADR-0012);
+  - el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT), con la primera página de formulario, en T10 o T11;
+  - el SDK de Firebase cargado solo cuando hace falta;
+  - iniciar y cerrar sesión, restablecer la contraseña y la pantalla de verificar el correo;
+  - las rutas protegidas y el cliente con el token;
+  - vigilar Lighthouse y decidir la CSP.
+- [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
+- [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Ruta: delegada.
+- [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
+  - `DELETE /me` en dos pasos, con un inicio de sesión reciente;
+  - borra en Identity Platform y en la base de datos, y retira el alias;
+  - la cuenta del README se niega;
+  - el puerto para borrar las fotos, que M3 conecta;
+  - el diálogo en la web y la e2e.
+- [ ] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
+  - la guía de lo que crea el PO;
+  - la enmienda de ADR-0007;
+  - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está.
+- [ ] T15 — El cierre:
+  - `security-review` de M2;
+  - las medidas y los días con las horas del PO;
+  - los avisos abiertos y la nota del hito;
+  - la versión `v0.3.0`.
+
+  Ruta: delegada, con el PO.
+
+## Decisiones
+
+Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-REGISTRO | **Con invitación.** Entran personas reales, así que hacen falta la pantalla de alta, guardar los códigos, el aviso del art. 13, la regla de edad y la revisión de Legal. Siguen las cuentas de demo y la del README | No |
+| D-AUTHEXTRA | **Lo mínimo para personas reales:** restablecer la contraseña con el correo de Identity Platform, sin Brevo; cerrar sesión en este dispositivo; y borrar la cuenta. El acceso y la portabilidad, por correo. Fuera, cambiar el correo, cerrar sesión en todos los dispositivos y las páginas de acceso y exportación | Sí |
+| D-ALIASUTS39 | **El UTS #39 completo:** el cuadro de confusables de Unicode, incorporado al repositorio con un ADR y su licencia revisada | No |
+| D-ALIASLEN | **Al menos 3 caracteres.** Un punto no puede ir al principio ni al final, ni dos seguidos: «marta...» no vale. Cada error dice su regla (T0-30). Cierra P-39 con D-ALIASUTS39 | Sí |
+| D-ALIASCHANGE | **Se elige al darse de alta y se puede cambiar en Ajustes.** Cada alias anterior queda retirado para siempre | No |
+| D-INVITE | **Código abierto y verificación:** cualquier correo con un código válido, e Identity Platform envía su correo de verificación | No |
+| D-INVITECODE | **Un solo uso y 14 días:** cada código da de alta una sola cuenta y caduca a los 14 días. Los errores dicen si ya se usó o caducó, sin dar más datos. El PO crea los códigos con un script | Sí |
+| D-PASSWORD | **Al menos 12 caracteres, sin reglas de composición** (NIST 800-63B). Sin verificar el correo, la cuenta solo ve la pantalla que pide revisarlo, con la opción de reenviarlo | Sí |
+| D-TZ | **Se detecta con `Intl` al darse de alta y se cambia en Ajustes.** El cambio vale desde el día siguiente. Las cuentas de demo empiezan en Europe/Madrid | Sí |
+| D-ONBOARDING | **17a, 17b y s2 en M2.** Se guarda la respuesta y se vuelve a preguntar en el siguiente inicio si quedó sin responder. 17c espera a M5, y la portada que cambia, a M4 | Sí |
+| D-DELETE | **Las recetas públicas quedan como «Usuario eliminado».** Las fotos y lo demás se borran. Se confirma en dos pasos, con la contraseña otra vez. La API se niega a borrar la cuenta del README | Sí |
+| D-ACCSYNC | **En el primer inicio, la cuenta adopta lo del dispositivo.** Después manda la cuenta al iniciar sesión, y cada cambio la actualiza: gana el último. El botón «Accesibilidad» sigue en la cabecera sin sesión, y con sesión también está en Perfil › Ajustes | Sí |
+| D-ROUTER | **Rutas y cabecera, sin pestañas:** una librería de rutas, con su ADR. Perfil se abre desde la cabecera | Sí |
+| D-DEPLOY | **Se despliega en M2,** con `v0.3.0`. El PO crea las cuentas y los secretos con una guía | Sí |
+| D-ALIASFREQ | **Una vez cada 30 días.** Ajustes dice desde qué fecha se puede volver a cambiar, y lo comprueba el backend | Sí |
+| D-BRUTE | **La limitación propia de Identity Platform,** escrita como desvío de AUTH-2 en el ADR de identidad, con lo que diga su documentación | Sí |
+| D-MEASURE | **Días y horas:** Claude anota los días de calendario de cada tarea aquí, y el PO anota sus horas una vez por semana en la nota del hito de la bóveda | Sí |
+
+Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si coincide con lo que proponían G2 § 15 o el ADR.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-SIGNUPPASS | **La contraseña pasa por la API solo en el alta:** la recibe por HTTPS y se la pasa a Identity Platform, y nunca la guarda ni la registra. ADR-0011 exige una prueba, en T5 o T7, de que no llega a los registros ni a Sentry | Sí |
+| D-EMAILEXISTS | **Se acepta el desvío de AUTH-1** (G2-N21): el alta con un correo que ya tiene cuenta dice «no podemos crear una cuenta con este correo…» | Sí |
+| D-CODEATTEMPTS | **Tres altas con un correo que ya tiene cuenta agotan el código.** El contador vive en la tabla de las invitaciones y se suma fuera de la transacción que se deshace (ADR-0011). El código agotado tiene su error, en borrador | Corrección del orquestador |
+| D-TZPICK | **Ajustes solo ofrece «Usar la de este dispositivo»** (G2-N20). Un selector de todas las zonas queda para después, como aviso abierto | Sí |
+| D-ONBOARDINGAJUSTES | **Ajustes enseña la respuesta del onboarding y la deja cambiar** con las opciones de 17a, como promete 17a, con `PATCH /me`. Sus textos nuevos, en borrador | Sin recomendación |
+| D-ALIASFIRST | **Los 30 días del alias cuentan también desde el alta,** como dice ADR-0013 | Sí |
+| D-FORMLAYOUT | **Los formularios de página** miden como mucho `form.max-width`, un token nuevo de 30 rem, como `overlay.max-width`, centrados con `space.gutter` a los lados, con `space.stack-lg` entre campos y `space.stack-xl` entre grupos. El token entra en G1 y en `packages/tokens` con T10 o T11, no antes | Sin recomendación |
+
+**Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
+
+- el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
+- el token en la cabecera `Authorization`, sin cookies, así que no hay CSRF;
+- el _guard_ solo acepta tokens cuya cuenta existe aquí;
+- la API se niega a arrancar en producción con la variable del emulador.
+
+## Criterios de aceptación
+
+- **Cuentas:** se inicia y se cierra sesión, y se restablece la contraseña. Una persona con un código válido se da de alta, verifica su correo y responde el onboarding. Sin verificar, solo ve la pantalla de verificar.
+- **Alias:**
+  - cumple D-ALIASUTS39 y D-ALIASLEN;
+  - dos alias confundibles chocan;
+  - un alias retirado nunca vuelve;
+  - el cambio respeta los 30 días.
+- **Zona horaria:** se guarda al darse de alta y se cambia en Ajustes.
+- **Borrar la cuenta:** se borra en Identity Platform y en la base de datos, el alias queda retirado y la cuenta del README no se puede borrar.
+- **Autorización:** todo endpoint no público pide sesión. La matriz cubre todos los endpoints, y cada uno tiene su prueba con otra cuenta.
+- **ACC-1:** viaja con la cuenta según D-ACCSYNC, y las pestañas se actualizan solas.
+- **Seguridad:** `security-review` y `judgment-day` sin hallazgos abiertos. La API no arranca en producción con la variable del emulador.
+- **La demo `v0.3.0`:** la cuenta del README funciona en la demo pública.
+- **Legal:** las notas de T2 están en `08-Pendientes.md`, y no se invita a nadie real antes de su respuesta.
+
+## Comprobaciones
+
+- **Por tarea:** lint, tipos y pruebas de lo tocado, con el resultado observado.
+- **Política de pruebas:** primero en rojo cuando haya un ejecutor y un resultado esperado claro.
+- **Revisión nativa:** `gentle-ai review assess` tras cada commit de unidad de trabajo, con el nivel y el resultado anotados en el progreso.
+
+## Entrega
+
+- **Previsión:** muy por encima de las 400 líneas. M1 cambió unas 19.300 frente a una previsión de 4.000-6.000, y M2 tiene más tareas.
+- **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0 y M1. El PR de la versión va de `develop` a `main`, con el tag `v0.3.0`.
+- **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
+  - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
+
+## Progreso
+
+- 2026-11-25 · **Inicio de M2.** Un mapeo de solo lectura comparó el plan, el roadmap, las historias AUTH-1 a AUTH-3, COM-1, UXP-6 y T1-18, los ADR, G2, el código y los avisos de M0 y M1. El PO tomó 17 decisiones, una por una (tabla «Decisiones»). CodeGraph quedó inicializado en el repositorio (`.codegraph/`, ignorado por Git). Este documento se crea en la rama `feat/m2-foundations`, desde `develop` en `1fdf5c4`.
+- 2026-11-25 · **T2 hecha: el diseño y las decisiones escritas, en borrador para el PO.** Ruta: delegada, con un único redactor para T2 y T1, porque toca dos repositorios y lee más de 4 archivos. Un día de calendario, el 25/11/2026 (D-MEASURE). Sin código de la aplicación.
+  - **G2 § 15, «Cuentas»** (bóveda, `db6e14a`): las láminas c1 a c16, con su recorrido, su anatomía, la accesibilidad con la cuenta (D-ACCSYNC), sus textos, su accesibilidad y sus puntos abiertos. Solo usa componentes, tokens y reglas que ya existen, y nombra cada hueco: el campo de texto sin `type="email"` ni `type="password"` ni el propósito de WCAG 1.3.5 (T10 y T11), «Mostrar la contraseña» como casilla, «Perfil» como enlace, el ancho y la separación de los formularios, y elegir otra zona horaria. Los ID c1-c16 quedan reservados: el tablero no las dibuja. § 14 tacha la línea que quitaba el botón «Accesibilidad» de la cabecera, sustituida por D-ACCSYNC, y el anexo C abre G2-N19 (Legal), G2-N20 y G2-N21 (PO).
+  - **El catálogo:** 95 claves nuevas en borrador, cada una con su `uso`, que cita su lámina y acaba en «Borrador pendiente de la aprobación del PO»; reutiliza `comun.*`, `nav.perfil`, `accesibilidad.abrir`, `estado.*`, `comentarios.eliminado` y `onboarding.*`. No entran en `es-ES.json`. Rojo y verde: al añadir las claves, la prueba del catálogo dio 1 fallo (el orden de las claves `accesibilidad.*`, que gana la nota con sesión); con la prueba ampliada, `node prueba_catalogo.mjs`: 0 fallos, y la copia `icu_g2.json` es idéntica byte a byte (`cmp`).
+  - **Los ADR** (este commit): [ADR-0011](../../docs/adr/0011-identidad-y-sesiones.md) (identidad y sesiones), [ADR-0012](../../docs/adr/0012-rutas-de-la-web.md) (wouter 3.13.0), [ADR-0013](../../docs/adr/0013-alias-uts39.md) (el alias con UTS #39 18.0.0) y la enmienda de CORS de [ADR-0002](../../docs/adr/0002-frontend-react-vite-pwa.md), los cuatro propuestos, con su índice. Cada afirmación sobre un proveedor cita su documentación, leída el 25/11/2026, y lo que no se pudo comprobar va en «Sin comprobar». Lo más importante: la documentación de Identity Platform no dice qué cuenta su freno de intentos ni con qué umbral, y lo poco que dice habla del dispositivo, no de la cuenta (D-BRUTE).
+  - **Las notas para Legal** (bóveda, `570159e`): del P-45 al P-50 en `08-Pendientes.md`, para antes de invitar a la primera persona real, con un borrador del aviso del art. 13. P-39 queda cerrado con D-ALIASUTS39 y D-ALIASLEN. El índice de ADR de la bóveda y las historias AUTH-1, AUTH-2, AUTH-3, COM-1 y UXP-6 ganan su nota fechada.
+  - **Sin hacer, fuera de lo autorizado:** la nota de T1-18, que vive en `01-Producto/Backlog/Cocotta_Backlog_Ola_1.md`; el registro de decisiones de la bóveda, que su guía pide antes de cerrar un pendiente; y `00-Inicio.md`, que da ADR-0011 como el siguiente identificador.
+  - **Preguntas para el PO,** al aprobar: el correo ya registrado en el alta, un desvío de AUTH-1 (G2-N21 y ADR-0011); elegir otra zona horaria (G2-N20); la respuesta del onboarding en Ajustes; si los 30 días del alias cuentan desde el alta (ADR-0013); el ancho y la separación de los formularios; y que la contraseña pase una vez por la API en el alta, que ADR-0011 lee como compatible con «el backend nunca las maneja».
+  - **Comprobaciones:** `pnpm format:check` sobre los ADR, y la prueba del catálogo en la bóveda. La revisión nativa no se ejecutó en este tramo: queda para el orquestador.
+- 2026-11-25 · **T1 hecha, salvo una línea de ADR-0004: los avisos de M0 y la medida de partida.** Ruta: delegada, con el mismo redactor que T2. Un día de calendario, el 25/11/2026 (D-MEASURE). Commits `96e3b52` y `c655bf4`, separados de los de T2.
+  - **El `afterEach` de `health.http.test.ts`** (`96e3b52`). Rojo, con una mutación: una prueba que falla antes de `start()` hacía que el gancho añadiera `TypeError: Cannot read properties of undefined (reading 'close')` sobre el fallo de verdad, y la prueba siguiente habría cerrado otra vez la app de la anterior. Verde: la app se guarda antes de `init`, se cierra solo si existe y se olvida al cerrarla, como en las pruebas de CORS y sin DSN. Con la mutación, solo queda el error de la propia prueba; sin ella, 2 de 2.
+  - **La guarda contra un `COMMIT` en una semilla** (`c655bf4`), en el ejecutor que encontró CodeGraph, `apps/api/src/shared/database/seed-runner.ts`. Rojo: con un archivo que hace `COMMIT` y otro que falla después (`test/integration/fixtures/seeds/commit-inside`), el ejecutor nombraba el segundo, y la tabla del primero se quedaba con su fila (`{ fixture_committed: 1 }`), justo lo que ADR-0004 dice que no puede pasar; y las 16 pruebas nuevas de `findTransactionControl` fallaban porque la función no existía. Verde: el ejecutor lee todos los archivos antes de conectar y rechaza la carpeta, nombrando el archivo, si una sentencia empieza por `BEGIN`, `START TRANSACTION`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` o `PREPARE TRANSACTION`. No cuentan las palabras de los comentarios, también anidados, de los textos y los identificadores entre comillas ni de los cuerpos entre `$$`. 17 pruebas unitarias y 11 de integración del ejecutor en verde, y el README de `seeds/demo` lo dice.
+  - **Pendiente:** ADR-0004, en «Migraciones y semillas», sigue con «Un `COMMIT` dentro de un archivo rompería esa garantía, y nada lo impide: es una regla de revisión», y su tabla «Qué impone cada regla» no tiene la fila. No estaba entre los archivos autorizados al redactor. Propuesta: «… rompería esa garantía. Desde M2 (T1), el ejecutor lo impide: rechaza la carpeta antes de conectar si una sentencia de un archivo abre o cierra una transacción», y la fila «Ningún archivo de semillas abre ni cierra la transacción | El ejecutor, con pruebas unitarias y de integración | M2 (T1)».
+  - **La medida de partida,** con lo ya medido en M1 y sin desplegar de nuevo:
+
+    | Medida | Partida de M2 | De dónde |
+    | --- | --- | --- |
+    | Lighthouse en `v0.2.0`, mediana de tres pasadas | Rendimiento 90 (76, 97 y 90), accesibilidad 100, buenas prácticas 100 y SEO 82, frente a los umbrales 90, 100, 95 y 80 | M1, T8.5 (ejecución 45496544555) |
+    | `End-to-end` en los PR | 6 min 16 s de mediana en M1 (18 ejecuciones), 11 min 23 s en las 5 últimas, de 2 min 49 s a 12 min 47 s; `pnpm test:stories`, 8 min 17 s de los 11 min 57 s de la última del #35 | M1, T8.1 |
+    | La compilación de la web, sin DSN | JavaScript de 368,32 kB, 113,85 kB con gzip; CSS de 38,24 kB, 6,56 kB con gzip; precache de 12 entradas y 541,10 KiB; fuentes servidas, 256,68 kB | M1, T8.1 |
+
+    Lo que M2 añadirá, medido en T2 con bundlejs: el SDK de Identity Platform, 32,6 kB con gzip en un trozo aparte (ADR-0011), y wouter, 3,0 kB con gzip (ADR-0012).
+
+  - **Comprobaciones,** al cerrar T1: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 61 archivos y 1.008 pruebas en verde; `docker info` respondía (Docker 29.8.0), y `pnpm test:coverage`, 65 archivos y 1.029 pruebas en verde, con `seed-runner.ts` al 100 % de líneas y la rama que queda, la de `messageOf` con algo que no es un `Error`, ya estaba sin cubrir. La revisión nativa no se ejecutó: queda para el orquestador.
+- 2026-11-25 · **Las respuestas del PO a T2 y sus aprobaciones,** el mismo día. Ruta: delegada, con el mismo redactor. Un día de calendario (D-MEASURE).
+  - **Siete decisiones nuevas** (tabla «Decisiones»): D-SIGNUPPASS, D-EMAILEXISTS, D-CODEATTEMPTS, D-TZPICK, D-ONBOARDINGAJUSTES, D-ALIASFIRST y D-FORMLAYOUT. La restricción de las contraseñas pasa a «nunca la guarda ni la registra; solo la pasa en el alta».
+  - **Los ADR, aceptados:** ADR-0011, ADR-0012, ADR-0013 y la enmienda de CORS de ADR-0002, con sus índices en el repositorio y en la bóveda. ADR-0011 gana el contador de D-CODEATTEMPTS en el orden del alta, la prueba de D-SIGNUPPASS y el desvío aceptado de D-EMAILEXISTS; ADR-0013, D-ALIASFIRST.
+  - **ADR-0004** dice ya que el ejecutor de las semillas impide un `COMMIT`, con su fila en «Qué impone cada regla», así que T1 queda hecha.
+  - **G2 § 15, aprobada** (bóveda, `91b9235`): las 95 claves, aprobadas tal como estaban. Tres nuevas, en borrador: `alta.codigo.error.agotado` (D-CODEATTEMPTS), y `ajustes.onboarding.ayuda` y `ajustes.onboarding.hecho` (D-ONBOARDINGAJUSTES), que reutilizan `onboarding.pregunta`, `onboarding.opcion` y `onboarding.opcion.ayuda`. c6 y c10 cambian, la anatomía gana las medidas de D-FORMLAYOUT, el anexo A gana `form.max-width` como G2-T14, pendiente de G1, y el anexo C cierra G2-N20 y G2-N21. `node prueba_catalogo.mjs`: 0 fallos, tras un rojo de 96 fallos al aprobar las claves antes de cambiar la prueba; la copia es idéntica byte a byte.
+  - **En la bóveda** (`32f646d`): TFM-17 en el registro de decisiones, con las reglas del alias que cierran P-39, que lo cita; P-50 con el contador de los códigos; `00-Inicio.md` con TFM-18 y ADR-0014 como siguientes identificadores; la nota de T1-18 con D-ACCSYNC; y las de AUTH-1 y UXP-6 con D-EMAILEXISTS y D-ONBOARDINGAJUSTES.
+  - **Comprobaciones:** `pnpm format:check`, la prueba del catálogo y la lectura de cada archivo cambiado. La revisión nativa no se ejecutó: queda para el orquestador.
+- 2026-11-25 · **Los tres últimos textos y la revisión nativa del tramo 1.**
+  - **Los tres textos en borrador,** aprobados por el PO el mismo día. Quedan aprobadas las 98 claves de G2 § 15. En la bóveda va `dc23e30`, con la prueba del catálogo en 0 fallos y la copia idéntica.
+  - **La revisión nativa** de `4c3fbb0` a `67f0375` (`review-a2718914933401a5`): riesgo medio por el cambio en `seed-runner.ts`, 953 líneas, con el consentimiento del PO y la lente de fiabilidad. Aprobada sin correcciones y reconocida.
+
+## Avisos abiertos
+
+Para el cierre de M2 (T15), que los pasa a la nota del hito:
+
+- **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
+
+## Siguiente paso
+
+El PR del tramo 1 (`feat/m2-foundations`, T1 y T2) contra `develop`. Después, T3, la base de datos en la API, con el contador de D-CODEATTEMPTS en la migración de las invitaciones y una sola tabla de claves de alias (ADR-0013).
