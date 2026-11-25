@@ -1,0 +1,210 @@
+# M2 · Cuentas
+
+**Objetivo:** que la demo tenga cuentas de verdad:
+
+- iniciar sesión con correo y contraseña;
+- darse de alta con una invitación;
+- el alias con sus reglas;
+- la zona horaria de la cuenta;
+- el onboarding de una pregunta;
+- borrar la cuenta;
+- ACC-1 sincronizado con la cuenta;
+- un _guard_ global que niega por defecto, con su matriz de autorización.
+
+**Problema:** M1 dejó la marca y la accesibilidad, pero nadie puede entrar. La API no tiene _guard_, ni tablas, ni proveedor de identidad. Solo acepta `GET` y `HEAD`, y el servicio desplegado no tiene `DATABASE_URL`. G2 solo dibuja el onboarding de las pantallas de cuenta.
+
+**Por qué:** es el tercer hito del Plan del TFM (`01-Producto/Plan_TFM.md` de la bóveda, fila M2, 2,5-3,5 semanas). El PO lo arranca el 25/11/2026, al cerrar M1 con `v0.2.0`. Después de M2 hay un punto de control: si el desvío pasa del 30 %, se recorta el alcance.
+
+## Alcance autorizado
+
+Plan del TFM, filas «Cuentas» (línea 69), «Autorización» (línea 107) y M2 (línea 187), con las decisiones del PO del 25/11/2026 (tabla «Decisiones»):
+
+- **Identidad** (ADR-0003): Google Identity Platform detrás del puerto `IdentityProvider`. El alta va por el backend con el Admin SDK, el inicio de sesión va con el SDK web, y el backend verifica el token. En local y en la CI, el emulador de Firebase Auth.
+- **Registro cerrado con invitación** (D-REGISTRO, D-INVITE): un código válido permite darse de alta con cualquier correo, e Identity Platform envía su propio correo de verificación. Las cuentas de demo y la del README las crea un script.
+- **Lo mínimo de AUTH-2 y AUTH-3 para personas reales** (D-AUTHEXTRA): iniciar sesión, cerrar sesión en este dispositivo, restablecer la contraseña con el correo de Identity Platform y borrar la cuenta.
+- **El alias** (D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ): se elige al darse de alta y se cambia en Ajustes una vez cada 30 días.
+- **La zona horaria** (D-TZ): se detecta al darse de alta y se puede cambiar en Ajustes.
+- **El onboarding** (D-ONBOARDING): 17a, 17b y s2 de G2 § 4.
+- **Borrar la cuenta** (D-DELETE), con la regla de las recetas y las fotos, que se aplica cuando existan.
+- **ACC-1 sincronizado con la cuenta** (D-ACCSYNC, T1-18) y el evento `storage` entre pestañas.
+- **Rutas en la web** (D-ROUTER): una librería de rutas, con su ADR, sin barra de pestañas.
+- **El _guard_ global:** niega por defecto, con `@Public()`, y una prueba recorre `openapi.json` y falla si un endpoint no está en la matriz. Cada endpoint tiene su prueba de integración, también con otra cuenta.
+- **La skill `new-endpoint`,** después de 2 endpoints reales.
+- **El despliegue con Identity Platform** (D-DEPLOY) y la versión `v0.3.0`.
+- **Los avisos del grupo M2** de «Avisos abiertos al cerrar M1» (`odd/tasks/m1-marca-accesibilidad.md`), cada uno en su tarea.
+
+**Fuera de alcance** (D-AUTHEXTRA):
+
+- cambiar el correo;
+- cerrar sesión en todos los dispositivos;
+- las páginas de acceso (art. 15) y de exportación (art. 20). Esos derechos se atienden por correo, como dirá el aviso del art. 13.
+
+**También fuera de alcance:**
+
+- el saludo 17c, que espera a las poses de M5;
+- la portada que cambia según la respuesta del onboarding, en M4;
+- la barra de pestañas, en M3 o M4;
+- la fecha de nacimiento y la regla de menores de 14 de AUTH-1, salvo que Legal las pida para el alta con invitación (ver «Restricciones»).
+
+## Restricciones
+
+- **Seguridad:**
+  - **El emulador:** la API se niega a arrancar en producción si `FIREBASE_AUTH_EMULATOR_HOST` está definida, porque con ella el Admin SDK puede dejar de comprobar las firmas. El despliegue también lo comprueba.
+  - **Las contraseñas:** el backend nunca las maneja (ADR-0003).
+  - **El _guard_:** solo acepta tokens cuya cuenta existe en nuestra base de datos.
+  - **Revisiones:** `security-review` en los PR de inicio de sesión y de permisos, y al cerrar M2; `judgment-day` (una ronda) sobre el _guard_ (`CLAUDE.md`).
+- **Legal:** con la invitación entran personas reales. Antes de invitar a la primera, Legal tiene que revisar:
+  - el aviso del art. 13;
+  - la regla de edad;
+  - Google como encargado del tratamiento (art. 28);
+  - la sesión guardada en el dispositivo, que el SDK pone en IndexedDB;
+  - las claves de los alias retirados.
+
+  Se anota en `08-Pendientes.md` de la bóveda. Hasta entonces solo se usan las cuentas de demo, con correos ficticios.
+
+- **Textos:** solo del catálogo de G2. Las pantallas nuevas entran antes en G2, y el PO aprueba sus textos antes de construirlas, como en ACC-1.
+- **Valores:** solo de G1, de G2 o de una decisión del PO. Ninguno inventado.
+- **Cuentas y secretos:** los crea el PO. Claude nunca escribe credenciales.
+
+## Tareas
+
+Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos no triviales o con 4 o más archivos que leer. **SEG** marca las tareas sensibles para la seguridad. Cada tarea anota sus días de calendario (D-MEASURE).
+
+- [ ] T1 — Lo pendiente de M0 antes de los endpoints: el `afterEach` que cierra una app que no existe (`apps/api/test/health/health.http.test.ts`) y la guarda contra un `COMMIT` dentro de un _seed_. Además, una medida de partida de Lighthouse y de `End-to-end`. Ruta: delegada.
+- [ ] T2 — Diseño y decisiones escritas. Solo documentación, en la bóveda y en `docs/adr/`. Ruta: delegada.
+  - las láminas de G2 y sus textos, que aprueba el PO:
+    - iniciar sesión;
+    - darse de alta con invitación (código, correo, contraseña y alias);
+    - verificar el correo;
+    - restablecer la contraseña;
+    - Perfil › Ajustes: el alias con su regla de 30 días, la zona horaria, la entrada de accesibilidad, cerrar sesión y borrar la cuenta;
+    - borrar la cuenta en dos pasos;
+    - la sesión caducada;
+  - los ADR:
+    - identidad y sesiones: el SDK web cargado solo cuando hace falta, el token en `Authorization`, la revocación, el emulador y el desvío de AUTH-2 (D-BRUTE);
+    - la librería de rutas;
+    - el alias con UTS #39 y su licencia;
+    - la enmienda de ADR-0002 para CORS;
+  - las notas para Legal.
+- [ ] T3 — La base de datos en la API. Ruta: delegada.
+  - el módulo con el ciclo de vida del _pool_ y `destroy()`;
+  - `DATABASE_URL` leída con una función pura y probada, también en Compose;
+  - una prueba de que existe `enableShutdownHooks()`;
+  - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de los alias retirados y de las invitaciones;
+  - el tipo `Database`.
+- [ ] T4 — El dominio. Ruta: delegada. **SEG**
+  - el alias: el esqueleto UTS #39, los reservados, el mínimo de 3 y los puntos;
+  - la zona horaria IANA;
+  - el código de invitación: un solo uso y caducidad;
+  - la política de contraseña, de 12 caracteres como mínimo;
+  - con fast-check y al 100 %.
+- [ ] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada. **SEG**
+- [ ] T6 — El _guard_ global. Ruta: delegada. **SEG**
+  - `@Public()`, también en `/health`;
+  - la cuenta actual, que tiene que existir;
+  - la puerta del correo sin verificar (D-PASSWORD);
+  - la prueba de la matriz sobre `openapi.json`;
+  - CORS, con la enmienda de ADR-0002;
+  - `judgment-day`.
+- [ ] T7 — Los primeros endpoints. Ruta: delegada. **SEG**
+  - el alta con invitación;
+  - `GET /me`;
+  - `PATCH /me`: la zona horaria, la respuesta del onboarding y el cambio de alias con su regla de 30 días;
+  - todos con contratos, OpenAPI, cliente y pruebas de integración con otra cuenta y de concurrencia.
+- [ ] T8 — La skill `new-endpoint`, a partir de T7. Ruta: delegada.
+- [ ] T9 — Las cuentas de partida. Ruta: delegada. **SEG**
+  - el script de las cuentas de demo, con el Admin SDK y sus filas, en Europe/Madrid;
+  - la cuenta del README, sin privilegios y que no se puede borrar;
+  - el script con el que el PO crea invitaciones;
+  - la entrada de _gitleaks_ para la contraseña del README.
+- [ ] T10 — La sesión en la web. Ruta: delegada. **SEG**
+  - las rutas (D-ROUTER);
+  - el SDK de Firebase cargado solo cuando hace falta;
+  - iniciar y cerrar sesión, restablecer la contraseña y la pantalla de verificar el correo;
+  - las rutas protegidas y el cliente con el token;
+  - vigilar Lighthouse y decidir la CSP.
+- [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
+- [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la zona horaria, la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Ruta: delegada.
+- [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
+  - `DELETE /me` en dos pasos, con un inicio de sesión reciente;
+  - borra en Identity Platform y en la base de datos, y retira el alias;
+  - la cuenta del README se niega;
+  - el puerto para borrar las fotos, que M3 conecta;
+  - el diálogo en la web y la e2e.
+- [ ] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
+  - la guía de lo que crea el PO;
+  - la enmienda de ADR-0007;
+  - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está.
+- [ ] T15 — El cierre:
+  - `security-review` de M2;
+  - las medidas y los días con las horas del PO;
+  - los avisos abiertos y la nota del hito;
+  - la versión `v0.3.0`.
+
+  Ruta: delegada, con el PO.
+
+## Decisiones
+
+Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-REGISTRO | **Con invitación.** Entran personas reales, así que hacen falta la pantalla de alta, guardar los códigos, el aviso del art. 13, la regla de edad y la revisión de Legal. Siguen las cuentas de demo y la del README | No |
+| D-AUTHEXTRA | **Lo mínimo para personas reales:** restablecer la contraseña con el correo de Identity Platform, sin Brevo; cerrar sesión en este dispositivo; y borrar la cuenta. El acceso y la portabilidad, por correo. Fuera, cambiar el correo, cerrar sesión en todos los dispositivos y las páginas de acceso y exportación | Sí |
+| D-ALIASUTS39 | **El UTS #39 completo:** el cuadro de confusables de Unicode, incorporado al repositorio con un ADR y su licencia revisada | No |
+| D-ALIASLEN | **Al menos 3 caracteres.** Un punto no puede ir al principio ni al final, ni dos seguidos: «marta...» no vale. Cada error dice su regla (T0-30). Cierra P-39 con D-ALIASUTS39 | Sí |
+| D-ALIASCHANGE | **Se elige al darse de alta y se puede cambiar en Ajustes.** Cada alias anterior queda retirado para siempre | No |
+| D-INVITE | **Código abierto y verificación:** cualquier correo con un código válido, e Identity Platform envía su correo de verificación | No |
+| D-PASSWORD | **Al menos 12 caracteres, sin reglas de composición** (NIST 800-63B). Sin verificar el correo, la cuenta solo ve la pantalla que pide revisarlo, con la opción de reenviarlo | Sí |
+| D-TZ | **Se detecta con `Intl` al darse de alta y se cambia en Ajustes.** El cambio vale desde el día siguiente. Las cuentas de demo empiezan en Europe/Madrid | Sí |
+| D-ONBOARDING | **17a, 17b y s2 en M2.** Se guarda la respuesta y se vuelve a preguntar en el siguiente inicio si quedó sin responder. 17c espera a M5, y la portada que cambia, a M4 | Sí |
+| D-DELETE | **Las recetas públicas quedan como «Usuario eliminado».** Las fotos y lo demás se borran. Se confirma en dos pasos, con la contraseña otra vez. La API se niega a borrar la cuenta del README | Sí |
+| D-ACCSYNC | **En el primer inicio, la cuenta adopta lo del dispositivo.** Después manda la cuenta al iniciar sesión, y cada cambio la actualiza: gana el último. El botón «Accesibilidad» sigue en la cabecera sin sesión, y con sesión también está en Perfil › Ajustes | Sí |
+| D-ROUTER | **Rutas y cabecera, sin pestañas:** una librería de rutas, con su ADR. Perfil se abre desde la cabecera | Sí |
+| D-DEPLOY | **Se despliega en M2,** con `v0.3.0`. El PO crea las cuentas y los secretos con una guía | Sí |
+| D-ALIASFREQ | **Una vez cada 30 días.** Ajustes dice desde qué fecha se puede volver a cambiar, y lo comprueba el backend | Sí |
+| D-BRUTE | **La limitación propia de Identity Platform,** escrita como desvío de AUTH-2 en el ADR de identidad, con lo que diga su documentación | Sí |
+| D-MEASURE | **Días y horas:** Claude anota los días de calendario de cada tarea aquí, y el PO anota sus horas una vez por semana en la nota del hito de la bóveda | Sí |
+
+**Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas para que el PO las revise:
+
+- el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
+- el token en la cabecera `Authorization`, sin cookies, así que no hay CSRF;
+- el _guard_ solo acepta tokens cuya cuenta existe aquí;
+- la API se niega a arrancar en producción con la variable del emulador.
+
+## Criterios de aceptación
+
+- **Cuentas:** se inicia y se cierra sesión, y se restablece la contraseña. Una persona con un código válido se da de alta, verifica su correo y responde el onboarding. Sin verificar, solo ve la pantalla de verificar.
+- **Alias:**
+  - cumple D-ALIASUTS39 y D-ALIASLEN;
+  - dos alias confundibles chocan;
+  - un alias retirado nunca vuelve;
+  - el cambio respeta los 30 días.
+- **Zona horaria:** se guarda al darse de alta y se cambia en Ajustes.
+- **Borrar la cuenta:** se borra en Identity Platform y en la base de datos, el alias queda retirado y la cuenta del README no se puede borrar.
+- **Autorización:** todo endpoint no público pide sesión. La matriz cubre todos los endpoints, y cada uno tiene su prueba con otra cuenta.
+- **ACC-1:** viaja con la cuenta según D-ACCSYNC, y las pestañas se actualizan solas.
+- **Seguridad:** `security-review` y `judgment-day` sin hallazgos abiertos. La API no arranca en producción con la variable del emulador.
+- **La demo `v0.3.0`:** la cuenta del README funciona en la demo pública.
+- **Legal:** las notas de T2 están en `08-Pendientes.md`, y no se invita a nadie real antes de su respuesta.
+
+## Comprobaciones
+
+- **Por tarea:** lint, tipos y pruebas de lo tocado, con el resultado observado.
+- **Política de pruebas:** primero en rojo cuando haya un ejecutor y un resultado esperado claro.
+- **Revisión nativa:** `gentle-ai review assess` tras cada commit de unidad de trabajo, con el nivel y el resultado anotados en el progreso.
+
+## Entrega
+
+- **Previsión:** muy por encima de las 400 líneas. M1 cambió unas 19.300 frente a una previsión de 4.000-6.000, y M2 tiene más tareas.
+- **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0 y M1. El PR de la versión va de `develop` a `main`, con el tag `v0.3.0`.
+- **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
+
+## Progreso
+
+- 2026-11-25 · **Inicio de M2.** Un mapeo de solo lectura comparó el plan, el roadmap, las historias AUTH-1 a AUTH-3, COM-1, UXP-6 y T1-18, los ADR, G2, el código y los avisos de M0 y M1. El PO tomó 16 decisiones, una por una (tabla «Decisiones»). CodeGraph quedó inicializado en el repositorio (`.codegraph/`, ignorado por Git). Este documento se crea en la rama `feat/m2-foundations`, desde `develop` en `1fdf5c4`.
+
+## Siguiente paso
+
+T1, los avisos de M0 y la medida de partida, y T2, el diseño y las decisiones escritas. T2 termina con los textos de G2 para que los apruebe el PO.
