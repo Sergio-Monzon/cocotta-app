@@ -95,6 +95,18 @@ describe('demo seed runner, on a real Postgres', () => {
     expect(await withDatabase(databaseUrl, rowCounts)).toEqual({});
   });
 
+  // ADR-0004: a COMMIT inside a file would end the runner's transaction, and what ran before it would
+  // stay although a later file fails. The runner refuses the folder before it applies anything.
+  it('refuses a file that controls the transaction, names it and applies nothing', async () => {
+    const databaseUrl = await emptyDatabase();
+
+    await expect(
+      runSeeds({ connectionString: databaseUrl, folder: seedFixture('commit-inside') }),
+    ).rejects.toThrow(/01-commits\.sql.*COMMIT/);
+
+    expect(await withDatabase(databaseUrl, rowCounts)).toEqual({});
+  });
+
   it('exits with 0 and changes nothing when the folder has no .sql files', async () => {
     const databaseUrl = await emptyDatabase();
     const output = recordingOutput();
