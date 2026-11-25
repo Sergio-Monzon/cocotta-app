@@ -86,7 +86,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - el alias con UTS #39 y su licencia;
     - la enmienda de ADR-0002 para CORS;
   - las notas para Legal.
-- [ ] T3 — La base de datos en la API. Ruta: delegada.
+- [x] T3 — La base de datos en la API. Ruta: delegada. Hecha el 25/11/2026 (progreso de ese día).
   - el módulo con el ciclo de vida del _pool_ y `destroy()`;
   - `DATABASE_URL` leída con una función pura y probada, también en Compose;
   - una prueba de que existe `enableShutdownHooks()`;
@@ -215,6 +215,7 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0 y M1. El PR de la versión va de `develop` a `main`, con el tag `v0.3.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
+  - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Sin PR todavía. Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
 
 ## Progreso
 
@@ -252,13 +253,49 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 - 2026-11-25 · **Los tres últimos textos y la revisión nativa del tramo 1.**
   - **Los tres textos en borrador,** aprobados por el PO el mismo día. Quedan aprobadas las 98 claves de G2 § 15. En la bóveda va `dc23e30`, con la prueba del catálogo en 0 fallos y la copia idéntica.
   - **La revisión nativa** de `4c3fbb0` a `67f0375` (`review-a2718914933401a5`): riesgo medio por el cambio en `seed-runner.ts`, 953 líneas, con el consentimiento del PO y la lente de fiabilidad. Aprobada sin correcciones y reconocida.
+- 2026-11-25 · **T3 hecha: la base de datos en la API.** Ruta: delegada, con un redactor, porque lee más de 4 archivos y escribe más de 2 no triviales. Un día de calendario, el 25/11/2026 (D-MEASURE). Commits `b6f4d57` (el _pool_, `DATABASE_URL` y `createApp`; 449 líneas añadidas y 22 quitadas) y `9afc000` (las tablas y el tipo `Database`; 1.066 y 13), más el de este documento.
+  - **El _pool_** (`b6f4d57`). `parseDatabaseUrl` (`shared/database/database-url.ts`) lee `DATABASE_URL` antes de crear la app, como `parsePort`, y falla con `DATABASE_URL_MISSING` o `DATABASE_URL_INVALID`, los dos primeros códigos de `CODES` de la API: un `CodedError` sin el valor y sin causa, porque el error de `new URL()` guarda la URL en su `input`. Rechaza también un espacio o un salto de línea alrededor, el error típico de copiar un secreto con `echo`. `DatabaseModule.forRoot` abre un solo _pool_ global y llama a `destroy()` en `onApplicationShutdown`, después de cerrar el servidor HTTP. `AppModule.forRoot` lo añade a las rutas, y `AppModule` solo sigue sirviendo para el OpenAPI y las pruebas HTTP, sin base de datos. `main.ts` solo lee el entorno y llama a `createApp` (`src/create-app.ts`), que monta CORS, los ganchos de apagado y el _pool_. Compose pasa `DATABASE_URL` al servicio `api`.
+  - **Las tablas** (`9afc000`), en tres migraciones con su bajada:
+
+    | Tabla | Columnas | Restricciones |
+    | --- | --- | --- |
+    | `alias_keys` | `key` (`text`, `COLLATE "C"`), clave primaria. Nada más | No vacía. Un _trigger_ rechaza borrar o cambiar una fila |
+    | `accounts` | `id` (`text`); `alias`; `alias_key`; `alias_changed_at` (`timestamptz`); `time_zone`; `pending_time_zone` y `pending_time_zone_starts_on` (`date`); `onboarding_answer`; `accessibility_preferences` (`jsonb`); `deletion_protected` (`boolean`, `false`); `created_at` y `updated_at` | `id` de 1 a 128; la forma del alias (de 3 a 24 de los 39 caracteres, en NFC, sin punto en los extremos ni dos seguidos); `alias` y `alias_key` únicos; `alias_key` apunta a `alias_keys` sin cascada; zona no vacía; zona pendiente y su día, las dos o ninguna, y distinta de la actual; `gusto` o `diario`; ACC-1 con los cinco campos de v1 y sus valores. Un _trigger_ mueve `updated_at`, y otro rechaza borrar una cuenta protegida |
+    | `invitations` | `code_hash` (`bytea`), clave primaria; `created_at`, `expires_at` y `used_at` (`timestamptz`); `taken_email_attempts` (`smallint`, 0) | 32 bytes de SHA-256; caduca después de crearse y como mucho 336 horas después; se usa entre su creación y su caducidad; de 0 a 3 intentos; con 3, nunca se usa |
+
+  - **Las elecciones, con su motivo** (en los comentarios de cada migración):
+    - **`alias_keys` sin `created_at`,** aunque el encargo lo nombraba: ADR-0013 § 6 dice «Nada más», y P-49 dice que la clave se queda «sin fecha». Con las fechas de cada cuenta, la de la clave diría de quién fue. Añadirla sería una migración pequeña, pero antes tendría que cambiar ADR-0013.
+    - **`id` es `text`, no `uuid`:** el _guard_ busca el `uid` de cualquier token válido, también uno creado a mano en la consola, y esa búsqueda tiene que no encontrar nada, no fallar. El límite de 128 es el de `createUser`.
+    - **`alias` también es único,** aunque la clave ya hace chocar dos alias iguales: con una versión nueva de Unicode, el mismo alias podría tener otra clave (ADR-0013, «Consecuencias»).
+    - **`COLLATE "C"` en las claves:** se comparan byte a byte, y su índice no depende de las reglas del idioma del sistema, que una actualización puede cambiar.
+    - **La zona pendiente con un `date`,** el primer día local, en la zona actual, en que manda la nueva: G2 la enseña como fecha (`ajustes.zona.pendiente`). Por eso un `date` llega ahora como texto `AAAA-MM-DD`: `pg` lo convertiría en la medianoche de la zona del servidor.
+    - **ACC-1 en un solo `jsonb`,** con la forma v1 exacta, porque la web guarda las cuatro elecciones de una vez y gana la última (D-ACCSYNC). `null` hasta el primer inicio de sesión.
+    - **`gusto` y `diario`,** los valores de `onboarding.opcion` del catálogo, sin traducirlos a otro nombre.
+    - **Sin valor por defecto en `alias_changed_at` ni en los instantes de la invitación:** los escribe la API, o el script de T9, con el mismo reloj que comprueba los 30 días o los 14 días. Uno de la base de datos y otro de la API podrían no cuadrar por un instante.
+    - **`code_hash` es la clave primaria:** es único, no cambia y nada apunta a la invitación. Un `bytea` de 32 bytes, para que un código en claro no quepa.
+    - **Los 14 días como un máximo de 336 horas:** sumar días a un instante depende de la zona de la sesión con el cambio de hora; sumar horas, no. `expires_at` es el primer instante en que el código ya no vale.
+    - **`taken_email_attempts`,** un nombre que dice qué cuenta, para que nadie lo sume con otro fallo (D-CODEATTEMPTS).
+    - **Tres _triggers_** para lo que protege a una persona: ninguna clave de alias se borra ni cambia, la cuenta del README no se borra y `updated_at` se mueve solo. El código ya lo evita; el _trigger_ para un error del código o una consulta a mano. `TRUNCATE` no está bloqueado, para que una restauración de la demo siga siendo posible.
+    - **Sin `packages/domain`:** la API no depende de ese paquete, y añadirlo era una dependencia nueva. Los tipos de ACC-1 y del onboarding viven en `shared/database/database.ts`.
+  - **Rojo y verde.** Las pruebas unitarias nuevas fallaron primero porque los módulos no existían (3 archivos); después, 71 pruebas en 8 archivos. Con mutaciones: sin `enableShutdownHooks()`, la prueba de SIGTERM falla («expected [] to have a length of 1»); sin `destroy()`, fallan la del módulo, la de `createApp` y la de integración, que ve una conexión abierta. Las de integración de las tablas fallaron antes de las migraciones, 91 de 92 con «relation … does not exist»; la que pasaba es la comprobación de tipos, que impone `tsc` (quitar `id` de su lista da TS2349). Con las migraciones, 8 archivos y 115 pruebas en verde.
+  - **En Compose,** con `pnpm test:e2e`: `migrate` aplica las tres migraciones; `docker compose stop api` tarda 865 ms y termina con 143, como los 0,8 s de M0 (ADR-0004); y la imagen, con un `DATABASE_URL` sin base de datos, termina con 1, escribe `DATABASE_URL_INVALID` y no la contraseña.
+  - **Comprobaciones,** al cerrar T3: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 64 archivos y 1.033 pruebas en verde; `docker info` respondía (Docker 29.8.0), y `pnpm test:coverage`, 72 archivos y 1.148 pruebas en verde, con 99,87 % de sentencias, 98,01 % de ramas, 100 % de funciones y 100 % de líneas; `pnpm check:no-coverage-ignore`, ninguno en 143 archivos; `pnpm openapi:check`, al día; `pnpm test:e2e`, 45 pruebas en verde, y después `docker compose down` sin `-v`. La revisión nativa no se ejecutó: queda para el orquestador.
+  - **Avisos cerrados** del grupo M2 de «Avisos abiertos al cerrar M1» (`odd/tasks/m1-marca-accesibilidad.md`, «API y datos, de M0»), que no se editó porque no estaba entre los archivos autorizados:
+    - **cada tabla nueva entra en el tipo `Database`:** lo comprueba `test/integration/database/schema.test.ts`;
+    - **el módulo que abre el _pool_ llama a `destroy()` al apagarse:** `DatabaseModule`, con sus pruebas;
+    - **nada detectaba que se quitara `enableShutdownHooks()`:** ahora falla la prueba de SIGTERM de `createApp`.
+
+    Sigue abierto el cuarto, el segundo secreto con la conexión agrupada de Neon, que es de T14.
+
+  - **Corregido en la regla de la API:** el comando para crear una migración necesita `-j sql`; sin él, `node-pg-migrate` crea un archivo de JavaScript (comprobado al crear estas tres).
 
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 - **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
+- **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
 
 ## Siguiente paso
 
-El PR del tramo 1 (`feat/m2-foundations`, T1 y T2) contra `develop`. Después, T3, la base de datos en la API, con el contador de D-CODEATTEMPTS en la migración de las invitaciones y una sola tabla de claves de alias (ADR-0013).
+La revisión nativa del tramo 2 (`b6f4d57` y `9afc000`) y su PR contra `develop`, que decide el orquestador. Después, T4, el dominio, que primero necesita el permiso del PO para descargar `confusables.txt` de Unicode 18.0.0 (ADR-0013 § 4).
