@@ -1,6 +1,6 @@
 # ADR-0004 · Capas del código y ubicación de los datos
 
-**Estado:** aceptada · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
+**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
 
 ## Decisión
 
@@ -87,7 +87,7 @@ Decidido en T4. La API todavía no usa la base de datos: este tramo deja listas 
 - **`node-pg-migrate` es dependencia de producción de la API.** T10 tiene que migrar al desplegar, y así la misma imagen arranca la API o aplica las migraciones que lleva dentro, sin una segunda imagen que construir y publicar. Cuesta lo medido: 13 MB y 25 paquetes más sobre 102 MB de `node_modules`, que el servidor nunca importa. La alternativa, migrar desde la CI, obligaría a darle acceso a la base de datos de producción.
 - **Las extensiones se crean sin `IF NOT EXISTS`,** porque la migración de bajada las elimina y solo debe eliminar lo que creó la de subida. `pg_trgm` y `unaccent` son de confianza (_trusted_), así que el dueño de la base de datos puede crearlas sin ser superusuario.
 - **Las semillas se aplican enteras en cada `up`, y por eso cada archivo se puede repetir** (`ON CONFLICT DO NOTHING`). Lo garantiza una convención, no el ejecutor, y lo comprueba una prueba de integración que aplica `seeds/demo` dos veces y falla si cambia el número de filas. Una tabla que recordara lo aplicado evitaría la convención, pero habría que explicarla y decidir qué pasa cuando cambia un archivo.
-- **Toda la carpeta va en una transacción.** Si un archivo falla, no queda nada aplicado y el proceso termina con error. Un `COMMIT` dentro de un archivo rompería esa garantía, y nada lo impide: es una regla de revisión.
+- **Toda la carpeta va en una transacción.** Si un archivo falla, no queda nada aplicado y el proceso termina con error. Un `COMMIT` dentro de un archivo rompería esa garantía. Desde M2 (T1), el ejecutor lo impide: rechaza la carpeta antes de conectar si una sentencia de un archivo abre o cierra una transacción (`BEGIN`, `START TRANSACTION`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` o `PREPARE TRANSACTION`), y nombra el archivo. No cuentan las palabras de los comentarios, de los textos entre comillas ni de los cuerpos entre `$$`.
 
 ## Entorno local
 
@@ -152,6 +152,7 @@ apps/web/src/
 | Un átomo no pide datos | ESLint, con control negativo ([ADR-0008](0008-puertas-de-la-web.md)) | M1 (T2) |
 | Las migraciones funcionan desde cero | Prueba de integración, y la CI desde T8 | T4 |
 | Las semillas se pueden repetir | Prueba de integración, y la CI desde T8 | T4 |
+| Ningún archivo de semillas abre ni cierra la transacción | El ejecutor, con pruebas unitarias y de integración | M2 (T1) |
 | Esquemas en `packages/contracts`, semillas fuera de las migraciones, organización de la web | Nadie: convención, revisión del PO y reglas de `.claude/rules/` | — |
 
 **Límite conocido:** `@typescript-eslint/no-restricted-imports` solo cubre importaciones estáticas, no `import()` dinámico (documentación de ESLint, y comprobado en T3). Una violación por esa vía la tendría que ver la revisión. Si se cuela alguna, se reabre el uso de `eslint-plugin-boundaries`.

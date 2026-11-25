@@ -1,6 +1,6 @@
 # ADR-0002 · Frontend React + Vite como PWA, solo web para el TFM
 
-**Estado:** aceptada; enmienda de CORS del 2026-11-25 propuesta · **Fecha:** 2026-11-01 · **Decide:** Product Owner · **Registro:** TFM-2 (sustituye a PRD-1 en la interfaz y, solo durante el TFM, a la web y el móvil de PRD-2) · **Fuente:** Plan del TFM § 3 («El frontend») y § 6, decisión 2
+**Estado:** aceptada; enmendada el 2026-11-25 (CORS de M2) · **Fecha:** 2026-11-01 · **Decide:** Product Owner · **Registro:** TFM-2 (sustituye a PRD-1 en la interfaz y, solo durante el TFM, a la web y el móvil de PRD-2) · **Fuente:** Plan del TFM § 3 («El frontend») y § 6, decisión 2
 
 > **Nota de traslado.** Este ADR se trasladó al repositorio el 4/11/2026 sin cambiar su decisión.
 
@@ -33,7 +33,7 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 
 ### Enmienda del 25/11/2026: los métodos y las cabeceras de M2
 
-**Estado:** propuesta · **Registro:** M2 (T2), con [ADR-0011](0011-identidad-y-sesiones.md). La construye T6, con el _guard_.
+**Estado:** aceptada el 2026-11-25 · **Registro:** M2 (T2), con [ADR-0011](0011-identidad-y-sesiones.md). La construye T6, con el _guard_.
 
 - **Los métodos: `GET`, `HEAD`, `POST`, `PATCH` y `DELETE`.** Son los de los endpoints de M2: el alta (`POST`), `GET /me`, `PATCH /me` y `DELETE /me`. Entran todos con el _guard_, en T6, y no uno por endpoint: llegan en el mismo hito, y permitir un método no crea ninguna ruta. Una petición sin endpoint responde 404, y una sin sesión, 401. Un método que no esté aquí, como `PUT`, se añade con su endpoint, como hasta ahora.
 - **Las cabeceras: `Authorization` y `Content-Type`, y ninguna más.** `Authorization` lleva el token de ID (ADR-0011). `Content-Type` hace falta porque el cuerpo de `POST` y `PATCH` es JSON, y `application/json` no es uno de los tipos que el navegador envía a otro origen sin preguntar antes.

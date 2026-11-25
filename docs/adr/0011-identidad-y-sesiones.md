@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** propuesta · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -27,7 +27,7 @@ Vocabulario:
 | Token | El de ID, en la cabecera `Authorization: Bearer`, en cada petición a la API |
 | Verificación | `verifyIdToken` del Admin SDK; con `checkRevoked`, solo en borrar la cuenta y cambiar el alias |
 | _Guard_ | Token válido, y una cuenta con ese `uid` en nuestra base de datos; además, el correo verificado, salvo en `GET /me` |
-| Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse |
+| Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
 | Alta desde el cliente | Desactivada en Identity Platform, y también el borrado desde el cliente |
 | Verificación del correo | El correo de Identity Platform, que pide la web tras el primer inicio de sesión |
 | Contraseña | 12 caracteres o más, sin reglas de composición, en la política de Identity Platform y en el dominio de la API |
@@ -75,22 +75,23 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 1. **Comprueba las reglas en el dominio:** la forma del código, la del correo, la política de la contraseña (D-PASSWORD), las del alias (ADR-0013) y que la zona es IANA (D-TZ). Un fallo responde 400 con el código de esa regla, que la web pinta en su campo.
 2. **Abre una transacción** y, dentro de ella:
-   1. **Gasta el código:** `UPDATE` de la invitación con ese _hash_, sin usar y sin caducar. Si no cambia ninguna fila, lee la invitación para decir si estaba usada, caducada o no existe (D-INVITECODE), y deshace.
+   1. **Gasta el código:** `UPDATE` de la invitación con ese _hash_, sin usar, sin caducar y con menos de tres altas fallidas por un correo que ya tenía cuenta. Si no cambia ninguna fila, lee la invitación para decir si estaba usada, agotada, caducada o no existe, en ese orden (D-INVITECODE y D-CODEATTEMPTS), y deshace.
    2. **Reserva el alias:** inserta su clave en la tabla de claves (ADR-0013). Si ya existe, deshace y responde que no está disponible.
    3. **Inserta la cuenta** con un `uid` que genera la propia API, su alias y su zona horaria.
    4. **Crea el usuario en Identity Platform** con ese `uid`, el correo y la contraseña (`createUser` acepta el `uid`, de 1 a 128 caracteres). Si falla, deshace: el código no se gasta y el alias queda libre.
-3. **Confirma la transacción.** Si eso falla con el usuario ya creado, lo borra (`deleteUser`). Si también falla eso, informa a Sentry con un `CodedError` y nada más: ese usuario no entra, porque no tiene cuenta aquí (punto 3 del _guard_).
-4. Responde 201, y la web inicia sesión con ese correo y esa contraseña.
+3. **Si `createUser` falló porque el correo ya tiene cuenta, cuenta el intento fuera de la transacción deshecha** (D-CODEATTEMPTS): una sola sentencia, que se confirma sola, suma uno al contador de esa invitación si sigue sin usar, y devuelve el total. Dentro de la transacción, el `ROLLBACK` lo desharía. Con tres, el código queda agotado, y la respuesta lleva a la vez el error del correo y el del código agotado (G2 § 15, c6). Los demás fallos no cuentan: ni un alias ocupado, ni una contraseña corta, ni un error de Identity Platform.
+4. **Confirma la transacción.** Si eso falla con el usuario ya creado, lo borra (`deleteUser`). Si también falla eso, informa a Sentry con un `CodedError` y nada más: ese usuario no entra, porque no tiene cuenta aquí (punto 3 del _guard_).
+5. Responde 201, y la web inicia sesión con ese correo y esa contraseña.
 
 **Por qué en este orden:** lo que falla más a menudo, el código y el alias, se comprueba antes de crear nada en Identity Platform. Dentro de la transacción, el código y el alias quedan bloqueados, así que dos altas a la vez no pueden gastar el mismo código ni quedarse el mismo alias. Y solo hay que compensar en el caso raro de que falle la confirmación.
 
 **Lo que cuesta:** la transacción sigue abierta mientras Identity Platform responde, unos cientos de milisegundos, con una conexión del _pool_ y la fila de la invitación bloqueadas. Con el tráfico de la demo no importa.
 
-**La invitación guarda lo mínimo:** el _hash_ SHA-256 del código, cuándo se creó, cuándo caduca (14 días) y cuándo se usó. Ni el correo de la persona invitada ni la cuenta que creó. El código es aleatorio, así que su _hash_ no se puede adivinar probando, y una copia de la base de datos no sirve para darse de alta. El script con el que el PO crea códigos los enseña una sola vez (T9).
+**La invitación guarda lo mínimo:** el _hash_ SHA-256 del código, cuándo se creó, cuándo caduca (14 días), cuándo se usó y cuántas altas fallaron porque el correo ya tenía cuenta (D-CODEATTEMPTS). T3 añade ese contador a su migración. Ni el correo de la persona invitada ni la cuenta que creó. El código es aleatorio, así que su _hash_ no se puede adivinar probando, y una copia de la base de datos no sirve para darse de alta. El script con el que el PO crea códigos los enseña una sola vez (T9).
 
-**La contraseña pasa una vez por la API,** en esta petición, para dársela a Identity Platform. Nunca se guarda, ni se registra, ni se compara, y Sentry no recibe cuerpos de petición (ADR-0006). La restricción de M2 de que el backend nunca maneja las contraseñas se lee así: la API no las guarda ni las verifica. **Pendiente de que el PO lo confirme.**
+**La contraseña pasa una vez por la API,** en esta petición, para dársela a Identity Platform. Nunca se guarda, ni se registra, ni se compara, y Sentry no recibe cuerpos de petición (ADR-0006). **Lo decide el PO** (D-SIGNUPPASS, 25/11/2026): la API recibe la contraseña por HTTPS en el alta y se la pasa a Identity Platform; nunca la guarda ni la registra. **Una prueba lo demuestra** (T5 o T7): un alta con una contraseña reconocible, también cuando falla (el correo ya tiene cuenta, Identity Platform no responde o la API acaba en 5xx), y ni la salida de los registros de la API ni los eventos del Sentry falso (`apps/api/test/shared/observability/fake-sentry.ts`) la contienen.
 
-**Un correo que ya tiene cuenta** hace fallar `createUser`, y el alta lo dice (G2 § 15, c6). Un mensaje neutro del todo no es posible cuando la persona elige su contraseña al darse de alta: le bastaría con probar a iniciar sesión con ella. **Es un desvío del criterio de AUTH-1**, que solo alcanza a quien tenga un código sin usar. El código no se gasta, para que quien se equivocó de correo pueda corregirlo. La documentación de Identity Platform lo reconoce: con la protección contra la enumeración de correos activada, el alta sigue devolviendo `EMAIL_EXISTS`, y recomienda tomar medidas en las altas. Aquí, la medida es la invitación. **Pendiente del PO** (G2-N21).
+**Un correo que ya tiene cuenta** hace fallar `createUser`, y el alta lo dice (G2 § 15, c6). Un mensaje neutro del todo no es posible cuando la persona elige su contraseña al darse de alta: le bastaría con probar a iniciar sesión con ella. **Es un desvío del criterio de AUTH-1**, que solo alcanza a quien tenga un código sin usar. El código no se gasta, para que quien se equivocó de correo pueda corregirlo, pero el intento cuenta: al tercero se agota (D-CODEATTEMPTS), así que un código sirve para probar como mucho tres correos. La documentación de Identity Platform lo reconoce: con la protección contra la enumeración de correos activada, el alta sigue devolviendo `EMAIL_EXISTS`, y recomienda tomar medidas en las altas. Aquí, las medidas son la invitación y ese límite de tres. **El PO acepta el desvío** (D-EMAILEXISTS, 25/11/2026; G2-N21 cerrado).
 
 ## El alta desde el cliente, desactivada
 
@@ -156,6 +157,8 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 | Cookies de sesión (`createSessionCookie`) | Protegen del XSS, pero la web y la API son sitios distintos, así que serían cookies de terceros, que los navegadores bloquean o separan. Además, obligarían a protegerse del CSRF. Harían falta un dominio propio (P-05) y otra pieza |
 | `checkRevoked` en cada petición | Una petición más a Google en todas, que la documentación llama cara. La fila de la cuenta ya rechaza al momento una cuenta borrada |
 | Crear primero el usuario en Identity Platform y después las filas | Habría que borrar el usuario cada vez que el código o el alias fallan, que es lo más frecuente |
+| Gastar el código en la primera alta con un correo que ya tiene cuenta | Quien solo se equivocó de correo perdería su invitación |
+| No contar esas altas fallidas | Un código sin usar serviría para probar tantos correos como se quisiera |
 | Reservar el código y el alias en una transacción, crear el usuario y completar la cuenta en otra | Más estados intermedios que limpiar, para evitar una transacción abierta durante una sola llamada |
 | El alta desde el cliente con una condición que pida la invitación | Poner condiciones al alta en Identity Platform exige sus funciones de bloqueo, que corren en Cloud Functions, y el TFM no las despliega (sin comprobar) |
 | Un contador de intentos propio | La API no ve los intentos: el inicio de sesión va de la web a Google. Contarlos exigiría que la API recibiera las contraseñas en cada inicio de sesión |
@@ -167,6 +170,8 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 - **El SDK web es un trozo aparte,** y la cabecera espera a saber si hay sesión. T10 lo mide con Lighthouse.
 - **Un XSS se llevaría la sesión,** porque el token está en IndexedDB. La CSP de T10 importa más que antes.
+- **Cada código prueba como mucho tres correos que ya tienen cuenta** (D-CODEATTEMPTS). T3 añade el contador a la migración de las invitaciones, y T7 prueba el tercer intento, también con dos a la vez.
+- **La API ve la contraseña en el alta** (D-SIGNUPPASS), y una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry.
 - **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
 - **Las cuentas creadas a mano en la consola de Identity Platform no entran** si no tienen su fila. Las de demo las crea el script de T9, con su fila.
 - **La protección frente a la fuerza bruta es la de Google, sin umbral conocido.** La prueba de AUTH-2 queda sin hacer.

@@ -1,6 +1,6 @@
 # ADR-0013 · El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días
 
-**Estado:** propuesta · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE y D-ALIASFREQ, que cierran P-39; PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
+**Estado:** aceptada el 2026-11-25 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones); PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
 
 ## Contexto
 
@@ -96,7 +96,7 @@ UTS #39 define el esqueleto con un paso previo para los textos de derecha a izqu
 ### 7. El cambio, una vez cada 30 días (D-ALIASFREQ)
 
 - **Desde cuándo se puede:** desde las 00:00 del día que cae 30 días después del día del último cambio, contados en la zona horaria de la cuenta, como el «hoy» de las marcas (`.claude/rules/api.md`). Así coincide con la fecha que enseña Ajustes (G2 § 15, `ajustes.alias.proximo`). El instante sale del puerto `Clock`.
-- **El alta cuenta como cambio:** `alias_changed_at` se escribe al darse de alta, así que quien acaba de darse de alta espera 30 días para cambiarlo. **Pendiente de que el PO lo confirme.**
+- **El alta cuenta como cambio:** `alias_changed_at` se escribe al darse de alta, así que quien acaba de darse de alta espera 30 días para cambiarlo. **Lo decide el PO** (D-ALIASFIRST, 25/11/2026).
 - **El cambio va en una transacción:** bloquea la fila de la cuenta (`SELECT … FOR UPDATE`), comprueba la fecha, inserta la clave nueva en `alias_keys`, que falla si ya existe, y actualiza `alias`, `alias_key` y `alias_changed_at`. Con la fila bloqueada, dos cambios a la vez de la misma cuenta no pasan los dos la comprobación de la fecha.
 - **Pide una sesión sin revocar** (`checkRevoked`, ADR-0011), porque retira el alias anterior para siempre.
 
