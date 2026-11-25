@@ -1,0 +1,38 @@
+import type { NestApplicationOptions } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+
+import { AppModule } from './app.module.js';
+import type { corsOptions } from './shared/http/cors.js';
+
+/** What `main.ts` reads from the environment and checks before the app exists. */
+export interface ApiSettings {
+  databaseUrl: string;
+  cors: ReturnType<typeof corsOptions>;
+}
+
+/**
+ * The API that `main.ts` runs, ready to listen. It lives here, and not in `main.ts`, so that its
+ * tests build the same app: each step below fails a test if it goes away. The tests also pass
+ * `options`, to keep the logs of NestJS quiet.
+ */
+export async function createApp(
+  { databaseUrl, cors }: ApiSettings,
+  options: NestApplicationOptions = {},
+): Promise<NestFastifyApplication> {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.forRoot({ databaseUrl }),
+    new FastifyAdapter(),
+    options,
+  );
+
+  app.enableCors(cors);
+
+  // Cloud Run and Docker stop a container with SIGTERM, and kill it if it is still running 10
+  // seconds later. With this, the signal closes the server and runs the shutdown hooks of NestJS,
+  // which close the database pool, before the process ends. Without it, Node ends at once, or, as
+  // the first process of a container, ignores the signal until it is killed.
+  app.enableShutdownHooks();
+
+  return app;
+}

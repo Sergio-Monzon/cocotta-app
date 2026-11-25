@@ -24,6 +24,8 @@ paths:
 ## Configuración
 
 - Cada variable de entorno se lee al arrancar con una función pura y probada, como `parsePort` en `shared/http/port.ts`. Un valor que no puede ser correcto impide arrancar, con un mensaje que nombra la variable. El mensaje repite el valor solo si no es un secreto.
+- **Una variable que es un secreto,** como `DATABASE_URL`, falla con un `CodedError` cuyo código nombra la variable (`DATABASE_URL_INVALID`), sin el valor y sin causa, porque el error de `new URL()` guarda la URL en su `input` (`shared/database/database-url.ts`). Una prueba comprueba que ni el mensaje, ni la pila, ni el error en JSON contienen la contraseña.
+- **`main.ts` solo lee el entorno** y llama a `createApp` (`src/create-app.ts`), que monta la API tal como corre: CORS, los ganchos de apagado y el _pool_. Sus pruebas construyen esa misma app, así que quitar un paso, como `enableShutdownHooks()`, hace fallar una prueba.
 
 ## Errores y Sentry (ADR-0006)
 
