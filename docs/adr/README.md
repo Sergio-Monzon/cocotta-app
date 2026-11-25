@@ -7,7 +7,7 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | ADR | Decisión | Estado | Fecha | Registro |
 | --- | --- | --- | --- | --- |
 | [ADR-0001](0001-backend-propio-nestjs-postgresql.md) | Backend propio (NestJS/Fastify + PostgreSQL, hexagonal) en lugar de Supabase | aceptada | 2026-11-01 | PL-10 |
-| [ADR-0002](0002-frontend-react-vite-pwa.md) | Frontend React + Vite como PWA, solo web para el TFM | aceptada | 2026-11-01 | TFM-2 |
+| [ADR-0002](0002-frontend-react-vite-pwa.md) | Frontend React + Vite como PWA, solo web para el TFM | aceptada; enmienda de CORS propuesta el 2026-11-25 | 2026-11-01 | TFM-2, M2 |
 | [ADR-0003](0003-login-google-identity-platform.md) | Login con Google Identity Platform detrás de un puerto | aceptada | 2026-11-01 | TFM-3 |
 | [ADR-0004](0004-capas-y-datos.md) | Capas del código y ubicación de los datos | aceptada | 2026-11-04 | TFM-10 |
 | [ADR-0005](0005-puertas-de-calidad.md) | Puertas de calidad, revisión y ramas | aceptada | 2026-11-04 | TFM-10, TFM-11, TFM-13 |
@@ -16,6 +16,9 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0008](0008-puertas-de-la-web.md) | Puertas de la web: tokens, textos, átomos y contraste | aceptada | 2026-11-24 | Hueco 6, M1, D-ADRACCEPT |
 | [ADR-0009](0009-storybook-iconos-y-componentes.md) | Storybook, iconos y los primeros componentes de `shared/ui` | aceptada | 2026-11-24 | M1, D-COMP, D-ICON, D-ADRACCEPT |
 | [ADR-0010](0010-preferencias-de-accesibilidad-en-el-dispositivo.md) | Preferencias de accesibilidad (ACC-1) en el dispositivo: «Sistema» por defecto y la elección explícita manda | aceptada | 2026-11-23 | M1, D-ACC |
+| [ADR-0011](0011-identidad-y-sesiones.md) | Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API | propuesta | 2026-11-25 | M2, D-REGISTRO, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE, D-BRUTE |
+| [ADR-0012](0012-rutas-de-la-web.md) | Las rutas de la web: wouter | propuesta | 2026-11-25 | M2, D-ROUTER |
+| [ADR-0013](0013-alias-uts39.md) | El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días | propuesta | 2026-11-25 | M2, D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ, P-39 |
 
 ## Referencias
 

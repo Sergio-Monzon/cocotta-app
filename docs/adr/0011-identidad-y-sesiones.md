@@ -1,0 +1,214 @@
+# ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
+
+**Estado:** propuesta · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+
+## Contexto
+
+- **ADR-0003 ya decide el proveedor:** Google Identity Platform, con el alta a través del backend (Firebase Admin SDK), el inicio de sesión con el SDK web, el backend que verifica el token, todo detrás de `IdentityProvider`, y el emulador de Firebase Auth en local y en la CI. Este ADR fija cómo se hace cada parte.
+- **M2 abre la puerta a personas reales** con un código de invitación (D-REGISTRO). Cualquier correo con un código válido se da de alta, e Identity Platform envía su correo de verificación (D-INVITE). Cada código da de alta una sola cuenta y caduca a los 14 días (D-INVITECODE). La contraseña tiene al menos 12 caracteres, sin reglas de composición, y sin verificar el correo la cuenta solo ve la pantalla que lo pide (D-PASSWORD).
+- **La web y la API están en orígenes distintos** (ADR-0002): la web en Cloudflare Pages y la API en Cloud Run.
+- **El rendimiento de Lighthouse está en su umbral.** La mediana de `v0.2.0` es 90, justo el umbral de ADR-0007, con un JavaScript de 368,32 kB (113,85 kB con gzip) al cerrar M1.
+- **Las pantallas** están en G2 § 15 (c1 a c16), en borrador para el PO.
+
+Vocabulario:
+
+- **Token de ID:** un JWT que firma Google y dice quién es la persona: su `uid`, si su correo está verificado (`email_verified`) y cuándo inició sesión (`auth_time`). Dura una hora.
+- **Token de actualización:** lo guarda el SDK web y sirve para pedir tokens de ID nuevos sin volver a escribir la contraseña.
+- **Revocar:** invalidar los tokens de actualización de una cuenta, para que ninguna sesión pueda pedir tokens nuevos.
+- **Admin SDK:** la biblioteca de Google para el servidor (`firebase-admin`), que crea y borra cuentas y verifica tokens.
+- **CSRF:** que otra web haga que el navegador de una persona envíe a nuestra API una petición con sus credenciales, sin que ella lo sepa.
+
+## Decisión
+
+| Pieza | Decisión |
+| --- | --- |
+| SDK web | `firebase/app` y `firebase/auth`, cargados con `import()` desde un solo módulo de la web, nunca en el JavaScript de entrada |
+| Sesión en el navegador | La del SDK, en IndexedDB (`indexedDBLocalPersistence`), sin cookies |
+| Token | El de ID, en la cabecera `Authorization: Bearer`, en cada petición a la API |
+| Verificación | `verifyIdToken` del Admin SDK; con `checkRevoked`, solo en borrar la cuenta y cambiar el alias |
+| _Guard_ | Token válido, y una cuenta con ese `uid` en nuestra base de datos; además, el correo verificado, salvo en `GET /me` |
+| Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse |
+| Alta desde el cliente | Desactivada en Identity Platform, y también el borrado desde el cliente |
+| Verificación del correo | El correo de Identity Platform, que pide la web tras el primer inicio de sesión |
+| Contraseña | 12 caracteres o más, sin reglas de composición, en la política de Identity Platform y en el dominio de la API |
+| Fuerza bruta | La limitación propia de Identity Platform, como desvío escrito de AUTH-2 (D-BRUTE) |
+| Enlaces del correo | Una página propia de la web, con los textos de G2 |
+| Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión reciente |
+| Emulador | En local y en la CI. La API no arranca con `FIREBASE_AUTH_EMULATOR_HOST` fuera de un proyecto `demo-` o dentro de Cloud Run |
+
+## El SDK web, cargado solo cuando hace falta
+
+**Lo que pesa:** `firebase@13.4.0`, con `initializeApp` y las funciones de `firebase/auth` que usan las pantallas de G2 § 15 (iniciar y cerrar sesión, verificar, restablecer, volver a autenticar, los enlaces del correo y el emulador), son **115 kB, 32,6 kB con gzip** (medido con bundlejs el 25/11/2026). Es casi un tercio del JavaScript con gzip de toda la web al cerrar M1, con el rendimiento en su umbral.
+
+- **Un solo módulo de la web lo importa con `import()`,** como `main.tsx` hace con Sentry (ADR-0006), así que Vite lo saca a un trozo aparte. ESLint impide importarlo en otro sitio, con su control negativo, como ya hace con `@sentry/*`.
+- **Con `initializeAuth`, no `getAuth`.** La documentación dice que `initializeAuth` sirve «para reducir el tamaño» cuando no se usan `signInWithPopup` ni `signInWithRedirect`, y aquí no se usan. Se le da `indexedDBLocalPersistence`, la primera de las tres que usa `getAuth` por defecto, sin el resolvedor de ventanas emergentes.
+- **Cuándo se carga:** al entrar en una ruta que necesita la sesión y, en cualquier otra, después del primer pintado, para saber si hay sesión sin retrasar la página. La cabecera reserva el hueco de 44 × 44 de «Iniciar sesión» o «Perfil» (G2 § 15, c16) hasta saberlo. T10 lo mide con Lighthouse.
+- **Se descarta la API REST de Identity Toolkit sin SDK.** No pesaría casi nada, pero habría que escribir y mantener lo que el SDK ya resuelve: guardar la sesión, renovar el token, avisar a otras pestañas y aplicar los códigos de los enlaces.
+
+## El token en `Authorization`, sin cookies
+
+- **La web pide el token de ID al SDK antes de cada petición** (`getIdToken()`). El SDK lo da de su caché o lo renueva cuando caduca, y la web lo envía en `Authorization: Bearer <token>`.
+- **Sin cookies no hay CSRF.** El navegador nunca añade solo una cabecera `Authorization`: solo la pone nuestro código. Una página de otro origen puede hacer que el navegador envíe una petición, pero no con el token. Por eso CORS sigue sin credenciales (enmienda de ADR-0002).
+- **El coste, aceptado:** el token y la sesión están en IndexedDB, que cualquier código que corra en nuestro origen puede leer, así que un XSS se llevaría la sesión. Lo frenan React, que escapa lo que pinta, y que la web no carga código de terceros en ejecución. T10 decide la CSP.
+
+## La verificación en la API
+
+- **`verifyIdToken`** devuelve el token descifrado solo si tiene buena forma, no ha caducado y está bien firmado. Por defecto no comprueba si se revocó.
+- **`checkRevoked` cuesta una petición más** a Identity Platform en cada uso: la documentación la llama «una operación cara». Por eso no va en el _guard_, sino solo en las dos operaciones que no tienen vuelta atrás: **borrar la cuenta** y **cambiar el alias**, que retira el anterior para siempre (ADR-0013).
+- **Sin `checkRevoked` en todo lo demás, una sesión robada dura como mucho una hora** tras revocarla, lo que dura su token de ID. Identity Platform revoca solo los tokens de actualización al borrar o desactivar la cuenta y al restablecer la contraseña, así que el ladrón no puede pedir otro token. **Una cuenta borrada se rechaza al momento,** porque el _guard_ exige su fila en nuestra base de datos.
+
+## El _guard_
+
+Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health` y el alta. Para todo lo demás, en este orden:
+
+1. Sin `Authorization: Bearer`, **401**.
+2. Si `verifyIdToken` no lo acepta, **401**.
+3. **Si no hay una cuenta con ese `uid` en nuestra base de datos, 401.** Un usuario de Identity Platform sin cuenta aquí no entra: una cuenta borrada, un alta a medias o un usuario creado a mano en la consola.
+4. Si `email_verified` no es `true`, **403**, salvo en `GET /me`, que dice a la web en qué estado está la cuenta (D-PASSWORD). Tras verificar, la web pide un token nuevo (`getIdToken(true)`), porque el que tiene sigue diciendo `false`.
+5. La cuenta actual llega a los casos de uso, que deciden quién es el dueño de qué (`.claude/rules/api.md`).
+
+La matriz de autorización y su prueba sobre `openapi.json` son de T6.
+
+## El alta con invitación, por la API
+
+Una sola petición pública lleva el código, el correo, la contraseña, el alias y la zona horaria. La API:
+
+1. **Comprueba las reglas en el dominio:** la forma del código, la del correo, la política de la contraseña (D-PASSWORD), las del alias (ADR-0013) y que la zona es IANA (D-TZ). Un fallo responde 400 con el código de esa regla, que la web pinta en su campo.
+2. **Abre una transacción** y, dentro de ella:
+   1. **Gasta el código:** `UPDATE` de la invitación con ese _hash_, sin usar y sin caducar. Si no cambia ninguna fila, lee la invitación para decir si estaba usada, caducada o no existe (D-INVITECODE), y deshace.
+   2. **Reserva el alias:** inserta su clave en la tabla de claves (ADR-0013). Si ya existe, deshace y responde que no está disponible.
+   3. **Inserta la cuenta** con un `uid` que genera la propia API, su alias y su zona horaria.
+   4. **Crea el usuario en Identity Platform** con ese `uid`, el correo y la contraseña (`createUser` acepta el `uid`, de 1 a 128 caracteres). Si falla, deshace: el código no se gasta y el alias queda libre.
+3. **Confirma la transacción.** Si eso falla con el usuario ya creado, lo borra (`deleteUser`). Si también falla eso, informa a Sentry con un `CodedError` y nada más: ese usuario no entra, porque no tiene cuenta aquí (punto 3 del _guard_).
+4. Responde 201, y la web inicia sesión con ese correo y esa contraseña.
+
+**Por qué en este orden:** lo que falla más a menudo, el código y el alias, se comprueba antes de crear nada en Identity Platform. Dentro de la transacción, el código y el alias quedan bloqueados, así que dos altas a la vez no pueden gastar el mismo código ni quedarse el mismo alias. Y solo hay que compensar en el caso raro de que falle la confirmación.
+
+**Lo que cuesta:** la transacción sigue abierta mientras Identity Platform responde, unos cientos de milisegundos, con una conexión del _pool_ y la fila de la invitación bloqueadas. Con el tráfico de la demo no importa.
+
+**La invitación guarda lo mínimo:** el _hash_ SHA-256 del código, cuándo se creó, cuándo caduca (14 días) y cuándo se usó. Ni el correo de la persona invitada ni la cuenta que creó. El código es aleatorio, así que su _hash_ no se puede adivinar probando, y una copia de la base de datos no sirve para darse de alta. El script con el que el PO crea códigos los enseña una sola vez (T9).
+
+**La contraseña pasa una vez por la API,** en esta petición, para dársela a Identity Platform. Nunca se guarda, ni se registra, ni se compara, y Sentry no recibe cuerpos de petición (ADR-0006). La restricción de M2 de que el backend nunca maneja las contraseñas se lee así: la API no las guarda ni las verifica. **Pendiente de que el PO lo confirme.**
+
+**Un correo que ya tiene cuenta** hace fallar `createUser`, y el alta lo dice (G2 § 15, c6). Un mensaje neutro del todo no es posible cuando la persona elige su contraseña al darse de alta: le bastaría con probar a iniciar sesión con ella. **Es un desvío del criterio de AUTH-1**, que solo alcanza a quien tenga un código sin usar. El código no se gasta, para que quien se equivocó de correo pueda corregirlo. La documentación de Identity Platform lo reconoce: con la protección contra la enumeración de correos activada, el alta sigue devolviendo `EMAIL_EXISTS`, y recomienda tomar medidas en las altas. Aquí, la medida es la invitación. **Pendiente del PO** (G2-N21).
+
+## El alta desde el cliente, desactivada
+
+- **Identity Platform deja desactivar dos acciones del cliente:** darse de alta y borrar la cuenta. Desactivadas, el SDK web recibe `auth/admin-restricted-operation`, y el Admin SDK y la consola siguen creando y borrando cuentas. Lo configura el PO en T14.
+- **El alta, para que nadie pueda saltarse la invitación** llamando a Identity Platform con la clave pública de la web.
+- **El borrado, para que nadie borre su usuario sin borrar su cuenta de aquí,** que dejaría el alias y los datos sin dueño. Borrar pasa siempre por la API.
+- **La clave de la web no es un secreto.** La documentación de Firebase dice que solo identifica el proyecto y se puede incluir en el código, así que va en una variable `VITE_`. Recomienda limitar la cuota de `identitytoolkit.googleapis.com`, que se puede llamar con ella (T14).
+
+## La verificación del correo
+
+- **El Admin SDK no envía correos:** solo genera los enlaces, para enviarlos con un servidor propio. Para que los envíe Identity Platform (D-INVITE, sin Brevo), la web llama a `sendEmailVerification` justo después del primer inicio de sesión, y otra vez con «Reenviar el correo».
+- **El límite de Identity Platform** es de 1.000 correos de verificación al día en el plan Spark y de 100.000 en Blaze, y crece con el número de usuarios.
+- **El enlace del correo abre una página propia de la web** (siguiente apartado), que aplica el código, vuelve a leer la cuenta y pide un token nuevo, para que la API vea `email_verified: true`.
+
+## Los enlaces del correo: una página propia
+
+- **Identity Platform permite cambiar la dirección de sus enlaces** por una página propia. Esa dirección vale para todas sus plantillas: la verificación y el restablecimiento. La página recibe `mode` y `oobCode`, y usa `applyActionCode` para verificar, y `verifyPasswordResetCode` y `confirmPasswordReset` para la contraseña nueva.
+- **Con la página propia,** los textos son los del catálogo de G2 (§ 15, c9) y los colores, los de G1. Con la de Google, no.
+- **Las plantillas de los correos** siguen siendo de Identity Platform, no del catálogo. Qué se puede cambiar en ellas y su idioma se comprueban en T14.
+
+## La contraseña (D-PASSWORD)
+
+- **En Identity Platform,** una política de contraseñas con un mínimo de 12 caracteres, sin requisitos de caracteres y en el modo que obliga a cumplirla. La política admite un mínimo de 6 a 30 caracteres y un máximo de 4.096.
+- **En el dominio de la API** (T4), la misma regla, al menos 12 caracteres y como mucho 4.096, con su prueba. No basta con la de Identity Platform: su documentación no dice si se aplica a las cuentas que crea el Admin SDK, y `createUser` solo exige 6 caracteres.
+- **La web la comprueba antes de enviar,** para dar el error en su campo (G2 § 15, c6), pero no es la barrera.
+- **No se comparan con listas de contraseñas filtradas,** que NIST 800-63B también recomienda: D-PASSWORD no lo pide.
+
+## D-BRUTE: el desvío de AUTH-2
+
+**Lo que pide AUTH-2:** retrasar o bloquear tras un número de intentos fallidos, con el contador por cuenta y nunca por la combinación de correo e IP, para que cambiar de IP en cada intento no lo reinicie, y una prueba que lo ataque así.
+
+**Lo que se hace (D-BRUTE):** la limitación propia de Identity Platform. **Lo que dice su documentación,** comprobada el 25/11/2026:
+
+- La página de límites no da ninguno para los intentos fallidos con contraseña. Solo dice que «se pueden activar protecciones contra el abuso sin aviso» en las cuentas con patrones de tráfico sospechosos.
+- El error de demasiados intentos de la API REST dice que bloquea «todas las peticiones de este dispositivo». Habla del dispositivo, no de la cuenta.
+- Con la protección contra la enumeración de correos, activada por defecto en los proyectos creados desde el 15/9/2023, un inicio de sesión fallido devuelve `INVALID_LOGIN_CREDENTIALS`, sin decir si falló el correo o la contraseña. Restablecer la contraseña de un correo sin cuenta no envía nada.
+
+**Por qué es un desvío:** la documentación no dice qué se cuenta ni con qué umbral, y lo poco que dice apunta al dispositivo y al tráfico, no a la cuenta. Nada garantiza que el ataque que describe AUTH-2, cambiar de IP en cada intento, acabe bloqueado. Y la API no puede contar los intentos: el inicio de sesión va de la web a Google sin pasar por ella. **Se acepta para la demo:** las cuentas solo existen con invitación, la contraseña tiene al menos 12 caracteres y los mensajes son neutros. **La prueba de rotación de IP de AUTH-2 no se hace en M2,** porque no hay nada nuestro que probar.
+
+## Borrar la cuenta
+
+- **La web vuelve a pedir la contraseña** (`reauthenticateWithCredential`, G2 § 15, c14), y llama a `DELETE /me` con el token nuevo.
+- **La API exige un inicio de sesión reciente:** `checkRevoked` y un `auth_time` de **5 minutos como mucho**. Es una propuesta: la documentación de Firebase dice que borrar la cuenta exige un inicio de sesión reciente, pero no da el plazo.
+- **Borra en una transacción** la cuenta y lo que depende de ella. La clave del alias se queda, retirada (ADR-0013). **Dentro de la transacción, antes de confirmarla,** llama a `deleteUser`: si Identity Platform falla, no se borra nada y la persona puede repetirlo. Si lo que falla es la confirmación, informa a Sentry, porque ya no hay usuario con el que volver a intentarlo.
+- **La cuenta del README se niega con 403** (D-DELETE). Cómo se marca es de T9 y T13.
+- **Borrar el usuario revoca sus tokens,** y el _guard_ rechaza a las demás sesiones de la cuenta en su siguiente petición, porque ya no tiene fila: la web les muestra «Tu sesión ha caducado» (c15).
+
+## El emulador
+
+- **En local y en la CI,** el emulador de Firebase Auth de Compose, con el proyecto `demo-cocotta` (ADR-0004). Un proyecto `demo-` no tiene recursos reales, así que lo que no esté emulado falla.
+- **Con `FIREBASE_AUTH_EMULATOR_HOST` definida, el Admin SDK se conecta solo al emulador y acepta tokens sin firmar,** porque el emulador los emite así. La documentación pide asegurarse de no definirla en producción.
+- **Por eso la API no arranca** si la variable está definida y además el proyecto no empieza por `demo-`, o el proceso corre en Cloud Run, que define `K_SERVICE` en todos sus servicios. Lo decide una función pura y probada, como `parsePort`, con un mensaje que nombra la variable (`.claude/rules/api.md`).
+- **`NODE_ENV` no sirve para saberlo:** la imagen de la API lo fija en `production` (`apps/api/Dockerfile`), y Compose usa esa misma imagen con el emulador.
+- **El despliegue también lo comprueba** (T14): la variable no está en el servicio.
+- **La web** se conecta al emulador con `connectAuthEmulator` solo en local y en la CI. Cómo se configura es de T10.
+
+## Alternativas
+
+| Alternativa | Por qué no |
+| --- | --- |
+| El SDK web en el JavaScript de entrada | 32,6 kB con gzip más en cada visita, con el rendimiento de Lighthouse en su umbral |
+| La API REST de Identity Toolkit, sin SDK | Habría que escribir la sesión, la renovación del token y los enlaces del correo |
+| Cookies de sesión (`createSessionCookie`) | Protegen del XSS, pero la web y la API son sitios distintos, así que serían cookies de terceros, que los navegadores bloquean o separan. Además, obligarían a protegerse del CSRF. Harían falta un dominio propio (P-05) y otra pieza |
+| `checkRevoked` en cada petición | Una petición más a Google en todas, que la documentación llama cara. La fila de la cuenta ya rechaza al momento una cuenta borrada |
+| Crear primero el usuario en Identity Platform y después las filas | Habría que borrar el usuario cada vez que el código o el alias fallan, que es lo más frecuente |
+| Reservar el código y el alias en una transacción, crear el usuario y completar la cuenta en otra | Más estados intermedios que limpiar, para evitar una transacción abierta durante una sola llamada |
+| El alta desde el cliente con una condición que pida la invitación | Poner condiciones al alta en Identity Platform exige sus funciones de bloqueo, que corren en Cloud Functions, y el TFM no las despliega (sin comprobar) |
+| Un contador de intentos propio | La API no ve los intentos: el inicio de sesión va de la web a Google. Contarlos exigiría que la API recibiera las contraseñas en cada inicio de sesión |
+| reCAPTCHA Enterprise en Identity Platform | Otro servicio de Google y otro tratamiento que explicar en el aviso de privacidad. Queda como mejora si la demo se abre a más personas |
+| La página de Google para los enlaces del correo | Sus textos no son los del catálogo, ni sus colores los de G1 |
+| Saber si es producción con `NODE_ENV` | La imagen lo fija en `production` también en Compose |
+
+## Consecuencias
+
+- **El SDK web es un trozo aparte,** y la cabecera espera a saber si hay sesión. T10 lo mide con Lighthouse.
+- **Un XSS se llevaría la sesión,** porque el token está en IndexedDB. La CSP de T10 importa más que antes.
+- **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
+- **Las cuentas creadas a mano en la consola de Identity Platform no entran** si no tienen su fila. Las de demo las crea el script de T9, con su fila.
+- **La protección frente a la fuerza bruta es la de Google, sin umbral conocido.** La prueba de AUTH-2 queda sin hacer.
+- **Legal tiene que revisar** que Google trata los datos de identidad como encargado, la transferencia, la sesión en IndexedDB y los datos de las invitaciones (`08-Pendientes.md` de la bóveda, del P-45 al P-50).
+- **El PO configura en T14:** la política de contraseñas, las dos acciones del cliente desactivadas, la dirección de los enlaces, el idioma de las plantillas y la cuota de Identity Toolkit.
+
+## Supuestos
+
+**Comprobados en la documentación,** el 25/11/2026:
+
+- Con `FIREBASE_AUTH_EMULATOR_HOST`, el Admin SDK se conecta solo al emulador y acepta sus tokens sin firmar; no hay que definirla en producción.
+- `verifyIdToken` comprueba la forma, la caducidad y la firma, y no la revocación; `checkRevoked` es una petición más.
+- El token de ID dura una hora. Identity Platform revoca los tokens de actualización al borrar o desactivar la cuenta y al restablecer la contraseña.
+- `getAuth` usa por defecto IndexedDB, después `localStorage` y después la sesión de la pestaña; `initializeAuth` deja elegir y reduce el tamaño.
+- `createUser` acepta un `uid` de 1 a 128 caracteres y falla si el correo ya existe; su contraseña solo exige 6 caracteres.
+- El Admin SDK no envía los correos de los enlaces; el SDK web sí, con las plantillas de Google.
+- Las acciones de alta y borrado del cliente se pueden desactivar, el cliente recibe `auth/admin-restricted-operation` y el Admin SDK sigue creando usuarios.
+- La política de contraseñas admite un mínimo de 6 a 30 caracteres y un máximo de 4.096, con requisitos de caracteres opcionales.
+- La protección contra la enumeración de correos está activada por defecto desde el 15/9/2023 y el alta sigue devolviendo `EMAIL_EXISTS`.
+- Los límites de Identity Platform: 100 altas por hora y por IP, y 1.000 correos de verificación al día en Spark.
+- Firebase Authentication funciona solo desde centros de datos de Estados Unidos, guarda las IP de los registros unas semanas y borra los datos de una cuenta borrada de sus copias en 180 días.
+- Identity Platform es gratis hasta 50.000 usuarios activos al mes con correo y contraseña.
+- La clave de la web de Firebase no es un secreto.
+- Cloud Run define `K_SERVICE` en sus servicios.
+
+**Sin comprobar:**
+
+- Qué cuenta Identity Platform para frenar los intentos fallidos, con qué umbral y durante cuánto tiempo. Su documentación no lo dice.
+- Si la política de contraseñas se aplica a los usuarios que crea el Admin SDK.
+- Si el emulador limita los intentos o aplica la política de contraseñas, como el servicio real.
+- El plazo de «inicio de sesión reciente» de Firebase. Los 5 minutos de la API son una propuesta.
+- Si el Admin SDK guarda en caché las claves públicas de Google para no pedirlas en cada verificación.
+- Qué se puede cambiar de las plantillas de los correos y en qué idiomas están.
+- Que el umbral gratuito de Identity Platform sea de 49.999 o de 50.000 usuarios: las versiones de su página de precios no coinciden.
+- Que las condiciones al alta de Identity Platform necesiten Cloud Functions.
+
+## Fuentes
+
+- Firebase, el emulador: [conectar con el emulador de Authentication](https://firebase.google.com/docs/emulator-suite/connect_auth) y [los proyectos `demo-`](https://firebase.google.com/docs/emulator-suite/connect_firestore).
+- Firebase, el Admin SDK: [verificar tokens de ID](https://firebase.google.com/docs/auth/admin/verify-id-tokens), [gestionar sesiones y revocar](https://firebase.google.com/docs/auth/admin/manage-sessions), [gestionar usuarios](https://firebase.google.com/docs/auth/admin/manage-users) y [los enlaces de los correos](https://firebase.google.com/docs/auth/admin/email-action-links).
+- Firebase, el SDK web: [la persistencia de la sesión](https://firebase.google.com/docs/auth/web/auth-state-persistence), [gestionar usuarios](https://firebase.google.com/docs/auth/web/manage-users), [la página propia de los enlaces](https://firebase.google.com/docs/auth/custom-email-handler), [la referencia de `firebase/auth`](https://firebase.google.com/docs/reference/js/auth.md) y [el código de `getAuth` en el navegador](https://github.com/firebase/firebase-js-sdk/blob/main/packages/auth/src/platform_browser/index.ts).
+- Firebase, límites y claves: [los límites de Authentication](https://firebase.google.com/docs/auth/limits), [los errores de la API REST](https://firebase.google.com/docs/reference/rest/auth), [las claves de la API](https://firebase.google.com/docs/projects/api-keys), [privacidad y ubicación de los datos](https://firebase.google.com/support/privacy) y [precios](https://firebase.google.com/pricing).
+- Identity Platform: [la protección contra la enumeración de correos](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection), [la política de contraseñas](https://docs.cloud.google.com/identity-platform/docs/password-policy), [gestionar usuarios y desactivar el alta](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users) y [precios](https://cloud.google.com/identity-platform/pricing).
+- Cloud Run: [el contrato del contenedor](https://docs.cloud.google.com/run/docs/container-contract) (`K_SERVICE`).
+- El peso del SDK: [bundlejs](https://bundlejs.com/), con `firebase@13.4.0/app` y `firebase@13.4.0/auth` y las funciones que usa G2 § 15, el 25/11/2026.
