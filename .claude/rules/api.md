@@ -46,7 +46,11 @@ paths:
 
 ## Migraciones y semillas
 
-- Migraciones en SQL plano, en `apps/api/migrations`. También la lista curada de ingredientes. Se crean con `pnpm --filter @cocotta/api exec node-pg-migrate create <nombre>`, y cada una lleva su bajada.
+- Migraciones en SQL plano, en `apps/api/migrations`. También la lista curada de ingredientes. Se crean con `pnpm --filter @cocotta/api exec node-pg-migrate create <nombre> -j sql`, y cada una lleva su bajada. Sin `-j sql`, la herramienta crea un archivo de JavaScript (comprobado en M2, T3).
+- **Las restricciones llevan nombre** (`accounts_alias_form`), para que una prueba y el adaptador sepan cuál falló. El dominio comprueba cada regla y dice cuál falló; las restricciones de la tabla solo paran un valor que ninguna regla admite, lo escriba quien lo escriba.
+- **Cada tabla nueva entra en el tipo `Database`** (`shared/database/database.ts`) y en la lista de `test/integration/database/schema.test.ts`, que falla si el tipo y el esquema migrado no tienen las mismas tablas y columnas.
+- **Un `date` llega como texto `AAAA-MM-DD`,** no como `Date`: es un día del calendario, y `pg` lo convertiría en la medianoche de la zona del servidor. Un instante es `timestamptz` y llega como `Date`.
+- **El _pool_ es uno para toda la API:** `DatabaseModule.forRoot`, en `AppModule.forRoot`, lo abre y lo cierra al apagarse. Un adaptador de persistencia lo recibe con `@Inject(DATABASE)`, sin importar `DatabaseModule`.
 - Datos de demo solo en `apps/api/seeds/demo`, y nunca en una migración: las migraciones pasan al producto. Los cargan Compose y la restauración nocturna.
 - Cada archivo de semillas se tiene que poder repetir (`ON CONFLICT DO NOTHING`), porque se aplica en cada `up`, y no lleva `BEGIN` ni `COMMIT`, porque el ejecutor ya abre una transacción. Detalle en [`seeds/demo`](../../apps/api/seeds/demo/README.md).
 - Solo los adaptadores de persistencia usan `shared/database`. `application` llega a la base de datos por un puerto.

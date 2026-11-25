@@ -1,0 +1,73 @@
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { sql, type Kysely } from 'kysely';
+import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
+
+import type { Database } from '../../../src/shared/database/database.js';
+import { createMigratedDatabase, startPostgres } from '../support/postgres.js';
+
+/**
+ * Every table and column that the `Database` type declares. `satisfies` refuses a table or a column
+ * that the type does not have, and the check below refuses a list that leaves one out, so this list
+ * is the type, written where a test can read it.
+ */
+const COLUMNS = {
+  accounts: [
+    'accessibility_preferences',
+    'alias',
+    'alias_changed_at',
+    'alias_key',
+    'created_at',
+    'deletion_protected',
+    'id',
+    'onboarding_answer',
+    'pending_time_zone',
+    'pending_time_zone_starts_on',
+    'time_zone',
+    'updated_at',
+  ],
+  alias_keys: ['key'],
+  invitations: ['code_hash', 'created_at', 'expires_at', 'taken_email_attempts', 'used_at'],
+} as const satisfies { [Table in keyof Database]: readonly (keyof Database[Table])[] };
+
+/** The columns of the type that the list above leaves out, which must be none. */
+type Unlisted = {
+  [Table in keyof Database]: Exclude<keyof Database[Table], (typeof COLUMNS)[Table][number]>;
+}[keyof Database];
+
+// M0 left this open (T4): a table that a migration creates and the type does not declare cannot be
+// queried without a cast, and a column that the type declares and the table lacks fails only when
+// a query runs. This compares the two.
+describe('the Database type and the migrated schema', () => {
+  let container: StartedPostgreSqlContainer | undefined;
+  let db: Kysely<Database> | undefined;
+
+  beforeAll(async () => {
+    container = await startPostgres();
+    db = await createMigratedDatabase(container, 'schema');
+  });
+
+  afterAll(async () => {
+    await db?.destroy();
+    await container?.stop();
+  });
+
+  it('lists every column of the type', () => {
+    expectTypeOf<Unlisted>().toBeNever();
+  });
+
+  it('declares exactly the tables and columns that the migrations create', async () => {
+    if (db === undefined) throw new Error('No database: beforeAll did not finish.');
+
+    const { rows } = await sql<{ table_name: string; column_name: string }>`
+      select table_name, column_name from information_schema.columns
+      where table_schema = 'public' and table_name <> 'pgmigrations'
+      order by table_name collate "C", column_name collate "C"
+    `.execute(db);
+    const schema: Record<string, string[]> = {};
+    for (const { table_name: table, column_name: column } of rows) {
+      (schema[table] ??= []).push(column);
+    }
+
+    expect(schema).toEqual(COLUMNS);
+  });
+});

@@ -1,11 +1,69 @@
-import { Kysely, PostgresDialect } from 'kysely';
-import { Pool } from 'pg';
+import { Kysely, PostgresDialect, type Generated } from 'kysely';
+import { Pool, types, type CustomTypesConfig } from 'pg';
 
-/**
- * The tables Kysely knows about. There are no product tables yet, so a query against any table does
- * not compile. Each table joins this type together with the migration that creates it.
- */
-export type Database = object;
+// The tables that Kysely knows about, one per migration that creates a table. A query against any
+// other table does not compile. A new table, or a new column, joins this type with its migration,
+// and `test/integration/database/schema.test.ts` fails until both say the same.
+
+/** Every alias key ever used, active or retired, which is never deleted (ADR-0013). */
+export interface AliasKeysTable {
+  /** The UTS #39 skeleton of the alias, computed by the domain. Never shown. */
+  key: string;
+}
+
+/** The two answers of 17a, the values of `onboarding.opcion` (G2 § 4). */
+export type OnboardingAnswer = 'gusto' | 'diario';
+
+/** The choices of ACC-1 as the device stores them, in their shape v1 (ADR-0010). */
+export interface AccessibilityPreferences {
+  v: 1;
+  theme: 'system' | 'light' | 'dark';
+  contrast: 'system' | 'normal' | 'more';
+  motion: 'system' | 'full' | 'reduce';
+  textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+}
+
+export interface AccountsTable {
+  /** The uid that the API generates and Identity Platform reuses (ADR-0011). */
+  id: string;
+  /** The stored form, shown after its «@» (ADR-0013). */
+  alias: string;
+  alias_key: string;
+  /** The sign-up counts as a change (D-ALIASFIRST). */
+  alias_changed_at: Date;
+  /** An IANA name, such as `Europe/Madrid`. */
+  time_zone: string;
+  /** The zone that takes over on `pending_time_zone_starts_on` (D-TZ). */
+  pending_time_zone: string | null;
+  /** A local day, as `YYYY-MM-DD`, in the current zone of the account. */
+  pending_time_zone_starts_on: string | null;
+  onboarding_answer: OnboardingAnswer | null;
+  /** None until the first sign-in takes those of the device (D-ACCSYNC). */
+  accessibility_preferences: AccessibilityPreferences | null;
+  /** Only the README account has it, and then nothing can delete the row (D-DELETE). */
+  deletion_protected: Generated<boolean>;
+  created_at: Generated<Date>;
+  /** A trigger moves it on every update. */
+  updated_at: Generated<Date>;
+}
+
+/** The sign-up codes (ADR-0011). */
+export interface InvitationsTable {
+  /** The 32 bytes of the SHA-256 of the code, never the code. */
+  code_hash: Buffer;
+  created_at: Date;
+  /** The first instant at which the code no longer works: 14 days after `created_at`, at most. */
+  expires_at: Date;
+  used_at: Date | null;
+  /** Sign-ups that failed because the email already had an account. The third spends the code. */
+  taken_email_attempts: Generated<number>;
+}
+
+export interface Database {
+  accounts: AccountsTable;
+  alias_keys: AliasKeysTable;
+  invitations: InvitationsTable;
+}
 
 // Neon's free plan suspends the database when nobody uses it, and it needs a few seconds to wake.
 // This gives it time, and still fails a query that would otherwise wait forever on a database that
@@ -14,6 +72,22 @@ const CONNECTION_TIMEOUT_MILLIS = 10_000;
 
 // Cloud Run runs at most 3 instances of the API, so the demo never opens more than 15 connections.
 const MAX_CONNECTIONS = 5;
+
+/** Turns the text of a column, as Postgres sends it, into its value. `pg` types it as `any`. */
+type ParseColumn = (value: string) => unknown;
+
+/**
+ * How this pool reads each type of column, which is how `pg` reads them all, but for `date`. A
+ * `date` is a day of the calendar, such as the day a time zone starts on (D-TZ), and `pg` would make
+ * it a `Date` at midnight in the zone of the server, which can be another day somewhere else. Here
+ * it stays the text that Postgres sends, `YYYY-MM-DD`.
+ */
+const COLUMN_TYPES: CustomTypesConfig = {
+  getTypeParser: (id, format): ParseColumn =>
+    id === types.builtins.DATE
+      ? (value: string) => value
+      : (types.getTypeParser(id, format) as ParseColumn),
+};
 
 /**
  * The pool opens connections on the first query. Call `destroy()` to close them. The tests shorten
@@ -25,7 +99,12 @@ export function createDatabase(
     connectionTimeoutMillis = CONNECTION_TIMEOUT_MILLIS,
   }: { connectionTimeoutMillis?: number } = {},
 ): Kysely<Database> {
-  const pool = new Pool({ connectionString, connectionTimeoutMillis, max: MAX_CONNECTIONS });
+  const pool = new Pool({
+    connectionString,
+    connectionTimeoutMillis,
+    max: MAX_CONNECTIONS,
+    types: COLUMN_TYPES,
+  });
   // Postgres can drop a connection while it sits idle, for example when it restarts. `pg` reports
   // that here and discards the connection, so the next query opens a new one. Without a listener,
   // the `error` event would crash the whole process.
