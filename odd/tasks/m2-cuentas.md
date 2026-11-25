@@ -155,6 +155,7 @@ Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincid
 | D-ALIASLEN | **Al menos 3 caracteres.** Un punto no puede ir al principio ni al final, ni dos seguidos: «marta...» no vale. Cada error dice su regla (T0-30). Cierra P-39 con D-ALIASUTS39 | Sí |
 | D-ALIASCHANGE | **Se elige al darse de alta y se puede cambiar en Ajustes.** Cada alias anterior queda retirado para siempre | No |
 | D-INVITE | **Código abierto y verificación:** cualquier correo con un código válido, e Identity Platform envía su correo de verificación | No |
+| D-INVITECODE | **Un solo uso y 14 días:** cada código da de alta una sola cuenta y caduca a los 14 días. Los errores dicen si ya se usó o caducó, sin dar más datos. El PO crea los códigos con un script | Sí |
 | D-PASSWORD | **Al menos 12 caracteres, sin reglas de composición** (NIST 800-63B). Sin verificar el correo, la cuenta solo ve la pantalla que pide revisarlo, con la opción de reenviarlo | Sí |
 | D-TZ | **Se detecta con `Intl` al darse de alta y se cambia en Ajustes.** El cambio vale desde el día siguiente. Las cuentas de demo empiezan en Europe/Madrid | Sí |
 | D-ONBOARDING | **17a, 17b y s2 en M2.** Se guarda la respuesta y se vuelve a preguntar en el siguiente inicio si quedó sin responder. 17c espera a M5, y la portada que cambia, a M4 | Sí |
@@ -203,7 +204,7 @@ Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincid
 
 ## Progreso
 
-- 2026-11-25 · **Inicio de M2.** Un mapeo de solo lectura comparó el plan, el roadmap, las historias AUTH-1 a AUTH-3, COM-1, UXP-6 y T1-18, los ADR, G2, el código y los avisos de M0 y M1. El PO tomó 16 decisiones, una por una (tabla «Decisiones»). CodeGraph quedó inicializado en el repositorio (`.codegraph/`, ignorado por Git). Este documento se crea en la rama `feat/m2-foundations`, desde `develop` en `1fdf5c4`.
+- 2026-11-25 · **Inicio de M2.** Un mapeo de solo lectura comparó el plan, el roadmap, las historias AUTH-1 a AUTH-3, COM-1, UXP-6 y T1-18, los ADR, G2, el código y los avisos de M0 y M1. El PO tomó 17 decisiones, una por una (tabla «Decisiones»). CodeGraph quedó inicializado en el repositorio (`.codegraph/`, ignorado por Git). Este documento se crea en la rama `feat/m2-foundations`, desde `develop` en `1fdf5c4`.
 
 ## Siguiente paso
 
