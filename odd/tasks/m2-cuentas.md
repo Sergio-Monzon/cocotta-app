@@ -70,7 +70,7 @@ Plan del TFM, filas «Cuentas» (línea 69), «Autorización» (línea 107) y M2
 
 Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos no triviales o con 4 o más archivos que leer. **SEG** marca las tareas sensibles para la seguridad. Cada tarea anota sus días de calendario (D-MEASURE).
 
-- [ ] T1 — Lo pendiente de M0 antes de los endpoints: el `afterEach` que cierra una app que no existe (`apps/api/test/health/health.http.test.ts`) y la guarda contra un `COMMIT` dentro de un _seed_. Además, una medida de partida de Lighthouse y de `End-to-end`. Ruta: delegada.
+- [ ] T1 — Lo pendiente de M0 antes de los endpoints: el `afterEach` que cierra una app que no existe (`apps/api/test/health/health.http.test.ts`) y la guarda contra un `COMMIT` dentro de un _seed_. Además, una medida de partida de Lighthouse y de `End-to-end`. Ruta: delegada. Hecha el 25/11/2026 salvo una línea: ADR-0004 sigue diciendo que nada impide un `COMMIT` en una semilla, y el redactor no podía tocarlo (progreso de ese día).
 - [x] T2 — Diseño y decisiones escritas. Solo documentación, en la bóveda y en `docs/adr/`. Ruta: delegada. Hecha el 25/11/2026, en borrador para el PO (progreso de ese día).
   - las láminas de G2 y sus textos, que aprueba el PO:
     - iniciar sesión;
@@ -213,7 +213,22 @@ Del PO, el 25/11/2026, a partir del mapeo de M2. «Recomendada» dice si coincid
   - **Sin hacer, fuera de lo autorizado:** la nota de T1-18, que vive en `01-Producto/Backlog/Cocotta_Backlog_Ola_1.md`; el registro de decisiones de la bóveda, que su guía pide antes de cerrar un pendiente; y `00-Inicio.md`, que da ADR-0011 como el siguiente identificador.
   - **Preguntas para el PO,** al aprobar: el correo ya registrado en el alta, un desvío de AUTH-1 (G2-N21 y ADR-0011); elegir otra zona horaria (G2-N20); la respuesta del onboarding en Ajustes; si los 30 días del alias cuentan desde el alta (ADR-0013); el ancho y la separación de los formularios; y que la contraseña pase una vez por la API en el alta, que ADR-0011 lee como compatible con «el backend nunca las maneja».
   - **Comprobaciones:** `pnpm format:check` sobre los ADR, y la prueba del catálogo en la bóveda. La revisión nativa no se ejecutó en este tramo: queda para el orquestador.
+- 2026-11-25 · **T1 hecha, salvo una línea de ADR-0004: los avisos de M0 y la medida de partida.** Ruta: delegada, con el mismo redactor que T2. Un día de calendario, el 25/11/2026 (D-MEASURE). Commits `96e3b52` y `c655bf4`, separados de los de T2.
+  - **El `afterEach` de `health.http.test.ts`** (`96e3b52`). Rojo, con una mutación: una prueba que falla antes de `start()` hacía que el gancho añadiera `TypeError: Cannot read properties of undefined (reading 'close')` sobre el fallo de verdad, y la prueba siguiente habría cerrado otra vez la app de la anterior. Verde: la app se guarda antes de `init`, se cierra solo si existe y se olvida al cerrarla, como en las pruebas de CORS y sin DSN. Con la mutación, solo queda el error de la propia prueba; sin ella, 2 de 2.
+  - **La guarda contra un `COMMIT` en una semilla** (`c655bf4`), en el ejecutor que encontró CodeGraph, `apps/api/src/shared/database/seed-runner.ts`. Rojo: con un archivo que hace `COMMIT` y otro que falla después (`test/integration/fixtures/seeds/commit-inside`), el ejecutor nombraba el segundo, y la tabla del primero se quedaba con su fila (`{ fixture_committed: 1 }`), justo lo que ADR-0004 dice que no puede pasar; y las 16 pruebas nuevas de `findTransactionControl` fallaban porque la función no existía. Verde: el ejecutor lee todos los archivos antes de conectar y rechaza la carpeta, nombrando el archivo, si una sentencia empieza por `BEGIN`, `START TRANSACTION`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` o `PREPARE TRANSACTION`. No cuentan las palabras de los comentarios, también anidados, de los textos y los identificadores entre comillas ni de los cuerpos entre `$$`. 17 pruebas unitarias y 11 de integración del ejecutor en verde, y el README de `seeds/demo` lo dice.
+  - **Pendiente:** ADR-0004, en «Migraciones y semillas», sigue con «Un `COMMIT` dentro de un archivo rompería esa garantía, y nada lo impide: es una regla de revisión», y su tabla «Qué impone cada regla» no tiene la fila. No estaba entre los archivos autorizados al redactor. Propuesta: «… rompería esa garantía. Desde M2 (T1), el ejecutor lo impide: rechaza la carpeta antes de conectar si una sentencia de un archivo abre o cierra una transacción», y la fila «Ningún archivo de semillas abre ni cierra la transacción | El ejecutor, con pruebas unitarias y de integración | M2 (T1)».
+  - **La medida de partida,** con lo ya medido en M1 y sin desplegar de nuevo:
+
+    | Medida | Partida de M2 | De dónde |
+    | --- | --- | --- |
+    | Lighthouse en `v0.2.0`, mediana de tres pasadas | Rendimiento 90 (76, 97 y 90), accesibilidad 100, buenas prácticas 100 y SEO 82, frente a los umbrales 90, 100, 95 y 80 | M1, T8.5 (ejecución 45496544555) |
+    | `End-to-end` en los PR | 6 min 16 s de mediana en M1 (18 ejecuciones), 11 min 23 s en las 5 últimas, de 2 min 49 s a 12 min 47 s; `pnpm test:stories`, 8 min 17 s de los 11 min 57 s de la última del #35 | M1, T8.1 |
+    | La compilación de la web, sin DSN | JavaScript de 368,32 kB, 113,85 kB con gzip; CSS de 38,24 kB, 6,56 kB con gzip; precache de 12 entradas y 541,10 KiB; fuentes servidas, 256,68 kB | M1, T8.1 |
+
+    Lo que M2 añadirá, medido en T2 con bundlejs: el SDK de Identity Platform, 32,6 kB con gzip en un trozo aparte (ADR-0011), y wouter, 3,0 kB con gzip (ADR-0012).
+
+  - **Comprobaciones,** al cerrar T1: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 61 archivos y 1.008 pruebas en verde; `docker info` respondía (Docker 29.8.0), y `pnpm test:coverage`, 65 archivos y 1.029 pruebas en verde, con `seed-runner.ts` al 100 % de líneas y la rama que queda, la de `messageOf` con algo que no es un `Error`, ya estaba sin cubrir. La revisión nativa no se ejecutó: queda para el orquestador.
 
 ## Siguiente paso
 
-T1, los avisos de M0 y la medida de partida, y T2, el diseño y las decisiones escritas. T2 termina con los textos de G2 para que los apruebe el PO.
+El PO aprueba los textos de G2 § 15 y los cuatro ADR (ADR-0011, ADR-0012, ADR-0013 y la enmienda de ADR-0002), y responde a sus preguntas (progreso de T2). Antes de T3 se corrige la línea de ADR-0004 que T1 deja pendiente. Después, T3: la base de datos en la API.
