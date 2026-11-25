@@ -214,6 +214,7 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 - **Previsión:** muy por encima de las 400 líneas. M1 cambió unas 19.300 frente a una previsión de 4.000-6.000, y M2 tiene más tareas.
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0 y M1. El PR de la versión va de `develop` a `main`, con el tag `v0.3.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
+  - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
 
 ## Progreso
 
@@ -248,6 +249,9 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
   - **G2 § 15, aprobada** (bóveda, `91b9235`): las 95 claves, aprobadas tal como estaban. Tres nuevas, en borrador: `alta.codigo.error.agotado` (D-CODEATTEMPTS), y `ajustes.onboarding.ayuda` y `ajustes.onboarding.hecho` (D-ONBOARDINGAJUSTES), que reutilizan `onboarding.pregunta`, `onboarding.opcion` y `onboarding.opcion.ayuda`. c6 y c10 cambian, la anatomía gana las medidas de D-FORMLAYOUT, el anexo A gana `form.max-width` como G2-T14, pendiente de G1, y el anexo C cierra G2-N20 y G2-N21. `node prueba_catalogo.mjs`: 0 fallos, tras un rojo de 96 fallos al aprobar las claves antes de cambiar la prueba; la copia es idéntica byte a byte.
   - **En la bóveda** (`32f646d`): TFM-17 en el registro de decisiones, con las reglas del alias que cierran P-39, que lo cita; P-50 con el contador de los códigos; `00-Inicio.md` con TFM-18 y ADR-0014 como siguientes identificadores; la nota de T1-18 con D-ACCSYNC; y las de AUTH-1 y UXP-6 con D-EMAILEXISTS y D-ONBOARDINGAJUSTES.
   - **Comprobaciones:** `pnpm format:check`, la prueba del catálogo y la lectura de cada archivo cambiado. La revisión nativa no se ejecutó: queda para el orquestador.
+- 2026-11-25 · **Los tres últimos textos y la revisión nativa del tramo 1.**
+  - **Los tres textos en borrador,** aprobados por el PO el mismo día. Quedan aprobadas las 98 claves de G2 § 15. En la bóveda va `dc23e30`, con la prueba del catálogo en 0 fallos y la copia idéntica.
+  - **La revisión nativa** de `4c3fbb0` a `67f0375` (`review-a2718914933401a5`): riesgo medio por el cambio en `seed-runner.ts`, 953 líneas, con el consentimiento del PO y la lente de fiabilidad. Aprobada sin correcciones y reconocida.
 
 ## Avisos abiertos
 
@@ -257,4 +261,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T3, la base de datos en la API, con el contador de D-CODEATTEMPTS en la migración de las invitaciones y una sola tabla de claves de alias (ADR-0013). El PO aprueba antes de T11 y T12 los tres textos nuevos de G2 § 15, que siguen en borrador.
+El PR del tramo 1 (`feat/m2-foundations`, T1 y T2) contra `develop`. Después, T3, la base de datos en la API, con el contador de D-CODEATTEMPTS en la migración de las invitaciones y una sola tabla de claves de alias (ADR-0013).
