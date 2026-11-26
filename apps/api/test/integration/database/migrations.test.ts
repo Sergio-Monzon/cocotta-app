@@ -98,7 +98,7 @@ describe('migrations, on a real Postgres', () => {
   it('loads no demo data', async () => {
     await migrateUp(databaseUrl);
 
-    expect(await rowCounts(connected())).toEqual({});
+    expect(await rowCounts(connected())).toEqual({ accounts: 0, alias_keys: 0, invitations: 0 });
   });
 
   it('does nothing when applied a second time', async () => {
@@ -123,6 +123,22 @@ describe('migrations, on a real Postgres', () => {
     await expect(sql`select similarity('a', 'b')`.execute(connected())).rejects.toThrow(
       /similarity/,
     );
+  });
+
+  // Each migration has its way down, and the downs together leave nothing of theirs behind: no table,
+  // and no function of the triggers.
+  it('leaves no table and no function on the way down', async () => {
+    await migrateUp(databaseUrl);
+
+    await migrateAllTheWayDown(databaseUrl);
+
+    const { rows } = await sql<{ name: string }>`
+      select table_name as name from information_schema.tables
+      where table_schema = 'public' and table_name <> 'pgmigrations'
+      union all
+      select proname from pg_proc where pronamespace = 'public'::regnamespace
+    `.execute(connected());
+    expect(rows).toEqual([]);
   });
 
   it('applies again after going down', async () => {

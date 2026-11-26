@@ -65,6 +65,16 @@ export function migrateUp(databaseUrl: string): Promise<string> {
   return runApiScript('migrate', databaseUrl);
 }
 
+/** A database of its own with every migration applied, for the tests of the tables. */
+export async function createMigratedDatabase(
+  container: StartedPostgreSqlContainer,
+  name: string,
+): Promise<Kysely<Database>> {
+  const url = await createEmptyDatabase(container, name);
+  await migrateUp(url);
+  return createDatabase(url);
+}
+
 /** Reverts every migration, not just the last one, so this keeps meaning the same as more arrive. */
 export async function migrateAllTheWayDown(databaseUrl: string): Promise<string> {
   const { length } = await readdir(MIGRATIONS_FOLDER);
