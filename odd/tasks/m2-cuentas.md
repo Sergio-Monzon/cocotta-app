@@ -92,7 +92,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - una prueba de que existe `enableShutdownHooks()`;
   - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de las claves de los alias, activas y retiradas, en una sola tabla (ADR-0013), y de las invitaciones, con el contador de altas fallidas por un correo que ya tiene cuenta (D-CODEATTEMPTS, ADR-0011);
   - el tipo `Database`.
-- [ ] T4 — El dominio. Ruta: delegada. **SEG**
+- [x] T4 — El dominio. Ruta: delegada. **SEG** Hecha el 26/11/2026 (progreso de ese día).
   - el alias: el esqueleto UTS #39, los reservados, el mínimo de 3 y los puntos;
   - la zona horaria IANA;
   - el código de invitación: un solo uso y caducidad;
@@ -215,7 +215,8 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0 y M1. El PR de la versión va de `develop` a `main`, con el tag `v0.3.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
-  - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Sin PR todavía. Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
+  - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
+  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña) y el commit que anota T4. Sin PR todavía. Son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026).
 
 ## Progreso
 
@@ -290,6 +291,42 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
   - **Corregido en la regla de la API:** el comando para crear una migración necesita `-j sql`; sin él, `node-pg-migrate` crea un archivo de JavaScript (comprobado al crear estas tres).
 - 2026-11-26 · **La revisión nativa del tramo 2,** de `b6f4d57` a `2abaa92` (`review-1f3a1a1fc759a08d`): riesgo medio por el cambio en `.claude/rules/api.md`, 1.591 líneas, con el consentimiento del PO y la lente de fiabilidad. Aprobada sin correcciones y reconocida. `pnpm test`, repetido por el orquestador: 1.033 de 1.033. `alias_keys` queda sin `created_at`, como dicen ADR-0013 y P-49: el encargo que lo pedía estaba mal.
 - 2026-11-26 · **El PO da el permiso para T4:** descargar `confusables.txt` de Unicode 18.0.0 (`https://www.unicode.org/Public/18.0.0/security/confusables.txt`) y la licencia (`https://www.unicode.org/license.txt`), a `packages/domain/vendor/unicode-18.0.0/` (ADR-0013 § 4).
+- 2026-11-26 · **T4 hecha: el dominio.** Ruta: delegada, con un redactor, porque lee más de 4 archivos y escribe más de 2 no triviales. Un día de calendario, el 26/11/2026 (D-MEASURE). Rama `feat/m2-domain`, desde `develop` en `c00ae5f`. Commits `753f719` (los datos de Unicode, solos; 30 líneas sin contarlos), `d4f068c` (el alias; 970 añadidas y 67 quitadas, 96 de ellas del módulo generado), `c62b16f` (la zona horaria y el cambio del alias; 707) y `fba2c9c` (la invitación y la contraseña; 594 y 1), más el de este documento.
+  - **Los archivos de Unicode,** descargados sin tocar con el permiso del PO, en `packages/domain/vendor/unicode-18.0.0/`:
+
+    | Archivo | Tamaño | SHA-256 |
+    | --- | --- | --- |
+    | `confusables.txt` | 763.128 bytes | `6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92` |
+    | `LICENSE.txt` | 1.995 bytes | `e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96` |
+
+    `confusables.txt` dice «Version: 18.0.0» y «Date: 2026-08-06», y trae 6.712 entradas, todas de tipo `MA`, con finales LF y sin BOM. `LICENSE.txt` es la Unicode License v3. El SHA-256 del _blob_ confirmado es el mismo. Su `README.md` da el origen, el tamaño y el SHA-256; Prettier no los toca (`.prettierignore`) y un `.editorconfig` en `vendor/` impide que el editor les quite los espacios del final, que algunas líneas tienen.
+
+  - **El alias** (`d4f068c`), como dice ADR-0013:
+    - `parseAliasFormat` sigue con su nombre: NFC, los caracteres, de 3 a 24 y los puntos, en ese orden. `parseAlias` añade los reservados y devuelve la forma guardada y su clave. «No disponible» queda para T7, que pregunta a `alias_keys`. Cada violación tiene su error de G2 § 15: `invalid_characters` (`alias.error.caracteres`), `too_short` (`corto`), `too_long` (`largo`), `misplaced_dot` (`puntos`) y `reserved` (`reservado`).
+    - **Cambios de comportamiento,** que ADR-0013 ya pedía: una «ñ» escrita como «n» y la tilde se acepta como «ñ»; el texto vacío es `too_short`, porque G2 no tiene un error de vacío, y desaparece la violación `empty`. NFC también convierte el signo de kelvin en «K», así que se guarda como «k»; ADR-0013 § 1 lo dice ahora.
+    - **La clave:** el esqueleto de UTS #39 18.0.0 (NFD, quitar `Default_Ignorable_Code_Point` con la propiedad de JavaScript, los prototipos y NFD) y un confusable propio, «O» → «o». **De los caracteres permitidos, solo tres tienen entrada en la tabla:** «0» da «O», en mayúscula; «1» da «l»; y «m» da «rn». Los demás, también la tilde de la «ñ» y el acento de «anónimo», son su propio prototipo. Por eso «rnarta» choca con «marta», «1ola» con «lola» y, con el confusable propio, «c0cotta» con «cocotta»; «peña» y «pena», no. La tabla tampoco junta «vv» con «w», ni «cl» con «d», ni «i» con «l».
+    - **El módulo generado** (`src/alias/confusables.generated.ts`) tiene los prototipos de 40 caracteres, con el aviso de Unicode arriba. Lo escribe `scripts/generate-confusables.mjs` (`pnpm --filter @cocotta/domain run confusables:generate`), que lee los caracteres y los reservados de `src/alias/alias-lists.ts`, el mismo archivo que el dominio, y se para ante cualquier línea de la tabla que no entienda. Un carácter sin prototipo en el dominio hace fallar la clave, en lugar de quedarse como el suyo.
+    - **Las tres pruebas de ADR-0013 § 4,** comprobadas con una mutación cada una: un byte de la cabecera de `confusables.txt` cambiado hace fallar la del SHA-256; un comentario del módulo, la de la salida del script; y «m» con su propio prototipo, la de los prototipos fijados y siete más.
+  - **La zona horaria y el cambio del alias** (`c62b16f`):
+    - `parseTimeZone` usa `Intl`, que es parte de JavaScript y no lee nada de la máquina si recibe la zona. Rechaza los desplazamientos como «+01:00», que `Intl` acepta, y guarda el nombre que da `Intl`: «europe/madrid» se guarda como Europe/Madrid, y Node 24 guarda Asia/Kolkata como Asia/Calcutta.
+    - `nextLocalDay` da el día en que empieza un cambio, el siguiente día local en la zona en vigor; `effectiveTimeZone`, la zona en vigor en un instante; y `scheduleTimeZoneChange`, lo que guarda la cuenta: asienta antes un cambio pendiente que ya empezó, cancela el pendiente si se pide la zona en vigor y nunca deja la pendiente igual a la actual, como pide la tabla.
+    - `aliasChangeWindow` compara días locales: el primer día permitido es el del último cambio más 30, y el alta cuenta (D-ALIASFIRST). Probado con el cambio de hora de Madrid y con Santiago de Chile, donde el 6/9/2026 no tiene 00:00.
+    - `localDateOf` y `addDays` (`src/time-zone/local-date.ts`) son los días locales que también usarán las marcas.
+  - **La invitación y la contraseña** (`fba2c9c`):
+    - **El código:** 24 símbolos de la base 32 de Crockford (sin «I», «L», «O» ni «U»), en seis grupos de cuatro. Son 120 bits: la tabla de T3 guarda un SHA-256 de 32 bytes sin sal, y NIST SP 800-63B solo admite guardar así un secreto de 112 bits o más; por debajo pide sal y un esquema de contraseñas. Quien escribe «O», «I» o «L» obtiene el dígito que parece, y solo cuentan letras y dígitos ASCII. `invitationCodeFromRandom` recibe los 24 bytes aleatorios del script de T9, sin sesgo, porque 256 es 8 × 32.
+    - **El _hash_ no está en el dominio,** que no tiene tipos de Node: el puerto que lo calcula es de los casos de uso de la API (ADR-0004), en T7, sobre la forma canónica en UTF-8.
+    - `checkInvitation` responde en el orden de ADR-0011: usada, agotada, caducada y no existe, con `expires_at` como primer instante en que ya no vale. `invitationExpiresAt` suma 336 horas, e `isInvitationSpent` dice si el contador llegó a 3 (D-CODEATTEMPTS).
+    - `checkPassword`: de 12 a 4.096 puntos de código, como cuenta NIST, sin normalizar, porque Identity Platform guarda la contraseña tal como le llega y la web inicia sesión con lo que se escribe. Sin reglas de composición, y la respuesta es siempre uno de tres valores fijos, así que nunca lleva la contraseña.
+  - **Rojo y verde.** Las pruebas del formato del alias dieron 18 fallos con el código anterior (el mínimo de 3, los puntos, NFC y la forma que pide la tabla); las de los demás módulos fallaron primero porque no existían. Con el código, 318 pruebas en 10 archivos, al 100 % de sentencias, ramas, funciones y líneas. Las propiedades de fast-check comparan la clave con las equivalencias de la tabla, rechazan cualquier variante de un reservado, comprueban que lo que se guarda cumple las restricciones de T3 y que un cambio de zona nunca mueve el día de hoy.
+  - **Comprobaciones,** al cerrar T4: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 73 archivos y 1.277 pruebas en verde; `pnpm test:domain`, 10 archivos y 318 pruebas, al 100 %; `pnpm check:no-coverage-ignore`, ninguno en 167 archivos; `pnpm lint:control`, 14 reglas. **`pnpm test:coverage` no se ejecutó:** Docker no estaba arrancado (`docker info` no encuentra el servicio), y el encargo pedía no arrancarlo. La revisión nativa no se ejecutó: queda para el orquestador.
+  - **Para las tareas siguientes:**
+    - **T7:** el puerto del _hash_ del código; la condición `created_at <= now` en el `UPDATE` que gasta el código, porque la restricción `invitations_used_in_time` fallaría si el reloj de la API va por detrás del del script; y `scheduleTimeZoneChange` para `PATCH /me`.
+    - **T11:** la web puede usar `parseAliasFormat` sin el módulo de los confusables, y tiene que limitar la contraseña a 4.096 caracteres, porque `too_long` no tiene texto en G2.
+    - **T12:** comparar la zona del dispositivo con la de la cuenta después de pasar las dos por `Intl` del navegador, porque cada motor nombra a su manera algunas zonas (Asia/Kolkata y Asia/Calcutta).
+  - **Sin hacer, fuera de lo autorizado:** ADR-0013 § 5 pide el aviso de Unicode también «en las licencias de terceros del repositorio», que hoy es el apartado «Licencia» del `README.md` de la raíz; ADR-0011 podría anotar la forma del código.
+  - **Preguntas para el PO:**
+    - **La contraseña:** NIST SP 800-63B-4, que sustituye a la revisión 3 desde el 1/8/2025, pide al menos 15 caracteres cuando la contraseña es el único factor, como aquí (§ 3.1.1.2). D-PASSWORD cita NIST con 12. ¿Se quedan los 12 o pasan a 15? Cambiarlo toca D-PASSWORD, ADR-0011, dos textos de G2 y la política de Identity Platform (T14).
+    - **Los reservados:** ADR-0013 («Consecuencias») deja para T4 y el PO si la lista necesita más entradas, porque solo chocan las variantes confusables. Hoy «cocotta_oficial» o «soporte_cocotta» se aceptan. ¿Se añaden entradas?
 
 ## Avisos abiertos
 
@@ -300,4 +337,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El PR del tramo 2 (`feat/m2-database`, T3) contra `develop`. Después, T4, el dominio, con el permiso de descarga ya dado.
+La revisión nativa de T4 y el PR del tramo 3 (`feat/m2-domain`) contra `develop`. Después, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
