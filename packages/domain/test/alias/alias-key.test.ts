@@ -65,7 +65,7 @@ describe('ADR-0013 § 3: our own confusables, where the table falls short of COM
 
 describe('ADR-0013: what the key keeps apart', () => {
   it('keeps the tilde, so «peña» and «pena» are two aliases', () => {
-    expect(aliasKey('peña')).not.toBe(aliasKey('pena'));
+    expect(aliasKey('pe\u00F1a')).not.toBe(aliasKey('pena'));
   });
 
   it.each([
@@ -106,17 +106,17 @@ describe('ADR-0013: what the key keeps apart', () => {
 
 describe('UTS #39: the skeleton, step by step', () => {
   it('decomposes first, so an «ñ» meets the table as «n» and its tilde', () => {
-    expect(skeleton('ñ')).toBe('ñ');
+    expect(skeleton('\u00F1')).toBe('n\u0303');
   });
 
   it('drops the characters with the Default_Ignorable_Code_Point property', () => {
-    expect(skeleton('a​b­c')).toBe('abc');
+    expect(skeleton('a\u200Bb\u00ADc')).toBe('abc');
   });
 
   it.each([
     ['an uppercase letter', 'A'],
     ['a full-width letter', 'ｍ'],
-    ['a Cyrillic «а»', 'а'],
+    ['a Cyrillic «\u0430»', '\u0430'],
   ])('refuses %s, whose prototype the domain does not keep (ADR-0013 § 4)', (_d, text) => {
     expect(() => skeleton(text)).toThrow(RangeError);
   });

@@ -68,7 +68,7 @@ describe('ADR-0013 § 4: the prototypes of the allowed characters are pinned', (
     m: 'rn',
   };
   // The characters of a stored alias after NFD, and the acute accent of the reserved «anónimo».
-  const OWN = [...new Set(`${ALIAS_CHARACTERS}́`.normalize('NFD'))].filter(
+  const OWN = [...new Set(`${ALIAS_CHARACTERS}\u0301`.normalize('NFD'))].filter(
     (character) => !(character in PINNED),
   );
 

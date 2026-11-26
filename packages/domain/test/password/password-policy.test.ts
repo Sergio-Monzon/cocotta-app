@@ -56,7 +56,7 @@ describe('NIST SP 800-63B: each code point is one character', () => {
 
   it('counts the password as it comes, without normalizing it: Identity Platform keeps it so', () => {
     // «é» as «e» and a combining accent is two code points; in NFC it would be one.
-    expect(checkPassword('é'.repeat(6))).toEqual({ ok: true });
+    expect(checkPassword('e\u0301'.repeat(6))).toEqual({ ok: true });
   });
 
   it('property: a password is accepted exactly when it has 12 to 4096 code points', () => {

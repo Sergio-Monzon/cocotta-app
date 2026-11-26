@@ -68,9 +68,9 @@ describe('PO-15 and D-ALIASLEN: from 3 to 24 characters, not counting «@»', ()
   });
 
   it('counts a decomposed «ñ» as the one character it is', () => {
-    const written = `${'a'.repeat(23)}ñ`;
+    const written = `${'a'.repeat(23)}n\u0303`;
 
-    expect(parseAliasFormat(written)).toEqual({ ok: true, alias: `${'a'.repeat(23)}ñ` });
+    expect(parseAliasFormat(written)).toEqual({ ok: true, alias: `${'a'.repeat(23)}\u00F1` });
   });
 
   it('property: an alias without dots is accepted exactly when it has 3 to 24 characters', () => {
@@ -140,19 +140,19 @@ describe('PO-21.2 and ADR-0013 § 1: NFC, then only uppercase letters are conver
   });
 
   it('converts «Ñ» to «ñ»', () => {
-    expect(parseAliasFormat('ÑORA')).toEqual({ ok: true, alias: 'ñora' });
+    expect(parseAliasFormat('\u00D1ORA')).toEqual({ ok: true, alias: '\u00F1ora' });
   });
 
   it('stores an «ñ» written as «n» and a combining tilde as the one «ñ» that it looks like', () => {
-    expect(parseAliasFormat('ñora')).toEqual({ ok: true, alias: 'ñora' });
+    expect(parseAliasFormat('n\u0303ora')).toEqual({ ok: true, alias: '\u00F1ora' });
   });
 
   it('stores an «Ñ» written as «N» and a combining tilde as «ñ»', () => {
-    expect(parseAliasFormat('ÑORA')).toEqual({ ok: true, alias: 'ñora' });
+    expect(parseAliasFormat('N\u0303ORA')).toEqual({ ok: true, alias: '\u00F1ora' });
   });
 
   it('stores the Kelvin sign as «k», because NFC makes it the «K» that Unicode says it is', () => {
-    expect(parseAliasFormat('Karta')).toEqual({ ok: true, alias: 'karta' });
+    expect(parseAliasFormat('\u212Aarta')).toEqual({ ok: true, alias: 'karta' });
   });
 
   it('property: normalizing is idempotent', () => {
@@ -203,22 +203,22 @@ describe('PO-21.2: only a-z, ñ, 0-9, «_» and «.»', () => {
     ['a leading space, which is not trimmed', ' marta'],
     ['a trailing line feed', 'marta\n'],
     ['an accented letter', 'martá'],
-    ['an accented letter written as a letter and its accent', 'martá'],
-    ['a combining tilde on a letter other than «n»', 'mãrta'],
+    ['an accented letter written as a letter and its accent', 'marta\u0301'],
+    ['a combining tilde on a letter other than «n»', 'ma\u0303rta'],
     ['an emoji', 'marta🍲'],
     ['half of an emoji', 'marta\uD83C'],
-    ['a zero-width space', 'marta​cocina'],
-    ['a zero-width joiner', 'marta‍cocina'],
-    ['a soft hyphen', 'marta­cocina'],
-    ['a byte order mark', '﻿marta'],
+    ['a zero-width space', 'marta\u200Bcocina'],
+    ['a zero-width joiner', 'marta\u200Dcocina'],
+    ['a soft hyphen', 'marta\u00ADcocina'],
+    ['a byte order mark', '\uFEFFmarta'],
     ['a control character', 'marta\u0000'],
-    ['a right-to-left override', 'marta‮cocina'],
-    ['a right-to-left mark', 'marta‏cocina'],
+    ['a right-to-left override', 'marta\u202Ecocina'],
+    ['a right-to-left mark', 'marta\u200Fcocina'],
     ['the «…» that would fake a cut', 'marta…'],
     ['a full-width lowercase «ｍ», which NFC leaves as it is', 'ｍarta'],
     ['a full-width uppercase «Ｍ»', 'Ｍarta'],
-    ['an Angstrom sign, which NFC turns into «Å»', 'Åarta'],
-    ['a dotted capital «İ»', 'İnes'],
+    ['an Angstrom sign, which NFC turns into «Å»', '\u212Barta'],
+    ['a dotted capital «\u0130»', '\u0130nes'],
     ['the «@» shown in front of an alias', '@marta_cocina'],
     ['a hyphen', 'marta-cocina'],
   ])('rejects %s, as written', (_description, written) => {
