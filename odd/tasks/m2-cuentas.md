@@ -180,6 +180,13 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 | D-ALIASFIRST | **Los 30 días del alias cuentan también desde el alta,** como dice ADR-0013 | Sí |
 | D-FORMLAYOUT | **Los formularios de página** miden como mucho `form.max-width`, un token nuevo de 30 rem, como `overlay.max-width`, centrados con `space.gutter` a los lados, con `space.stack-lg` entre campos y `space.stack-xl` entre grupos. El token entra en G1 y en `packages/tokens` con T10 o T11, no antes | Sin recomendación |
 
+Respuestas del PO del 26/11/2026 a las preguntas de T4. «Recomendada» dice si coincide con lo que proponía la pregunta.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-PASSWORD15 | **Al menos 15 caracteres,** como pide NIST SP 800-63B-4 (§ 3.1.1.2) cuando la contraseña es el único factor. Corrige los 12 de D-PASSWORD; siguen el máximo de 4.096, sin reglas de composición y sin normalizar. También en la política de Identity Platform (T14). Los dos textos de G2 que dicen 12 pasan a 15 y vuelven a borrador | Sí |
+| D-ALIASBRAND | **Ningún alias lleva la marca:** se rechaza todo alias cuya clave contenga la de «cocotta», lleve lo que lleve además («cocotta_oficial», «soporte_cocotta», «admin.cocotta», «c0cotta_x»), con el error `alias.error.reservado`. Los demás reservados siguen rechazándose solo con la clave entera | Sin recomendación |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -216,7 +223,7 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
   - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
-  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña) y el commit que anota T4. Sin PR todavía. Son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026).
+  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota. En la bóveda, `148298b`, sin publicar. Sin PR todavía. Son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026).
 
 ## Progreso
 
@@ -327,6 +334,19 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
   - **Preguntas para el PO:**
     - **La contraseña:** NIST SP 800-63B-4, que sustituye a la revisión 3 desde el 1/8/2025, pide al menos 15 caracteres cuando la contraseña es el único factor, como aquí (§ 3.1.1.2). D-PASSWORD cita NIST con 12. ¿Se quedan los 12 o pasan a 15? Cambiarlo toca D-PASSWORD, ADR-0011, dos textos de G2 y la política de Identity Platform (T14).
     - **Los reservados:** ADR-0013 («Consecuencias») deja para T4 y el PO si la lista necesita más entradas, porque solo chocan las variantes confusables. Hoy «cocotta_oficial» o «soporte_cocotta» se aceptan. ¿Se añaden entradas?
+- 2026-11-26 · **Las respuestas del PO a T4, aplicadas** el mismo día, en la misma rama: D-PASSWORD15 y D-ALIASBRAND (tabla «Decisiones»), y los dos pendientes que quedaban fuera de lo autorizado. Ruta: delegada, con el mismo redactor. Un día de calendario (D-MEASURE).
+  - **Antes, una corrección** (`94f03b5`; 22 líneas cambiadas): las pruebas del alias, de la clave y de la contraseña tenían como caracteres literales las marcas que se combinan, los de ancho cero, los de dirección, el signo de kelvin y una «а» cirílica, que no se ven o no se distinguen de las latinas. Ahora son escapes `\u…`, como antes de T4. Las pruebas no cambian de sentido: 318 en verde.
+  - **D-PASSWORD15** (`fcf22f6`; 35 añadidas y 32 quitadas): `PASSWORD_MIN_LENGTH` es 15. Rojo: con el mínimo de 12, fallaron 4 pruebas (el mínimo publicado y las contraseñas de 12, 13 y 14 puntos de código); verde con 15. ADR-0011 pone 15 en la política de Identity Platform, dentro de su margen de 6 a 30, y cita NIST SP 800-63B-4 § 3.1.1.2, comprobado en `https://pages.nist.gov/800-63-4/sp800-63b/authenticators/` el 26/11/2026.
+  - **D-ALIASBRAND** (`74ed1f9`; 92 y 16): `BRAND_ALIAS` en `alias-lists.ts`, y `parseAlias` rechaza como `reserved` toda clave que contenga la de «cocotta». Rojo: 9 fallos (la constante, siete alias como «cocotta_oficial» o «la_c0c0tta_de_ana», y la propiedad); verde después. Dos propiedades nuevas: cualquier alias construido alrededor de una forma de «cocotta» que se lee como ella se rechaza, y un alias cuya clave no la contiene recibe la misma respuesta que sin la regla. «soporte_tecnico», «admin2» y «coco_tta» se siguen aceptando. ADR-0013 § 2 y «Consecuencias» lo dicen.
+  - **Los pendientes** (`995132e`; 14): el apartado «Licencia» del `README.md` nombra los datos de Unicode y el módulo generado bajo la Unicode License v3 (ADR-0013 § 5), y ADR-0011 anota la forma del código de invitación.
+  - **En la bóveda** (`148298b`; 40 y 27): los dos textos de G2 § 15, con la misma voz y en borrador pendiente de la aprobación del PO:
+    - `cuenta.campo.contrasena.ayuda`: «Al menos 15 caracteres. No hace falta mezclar mayúsculas, números ni símbolos: una frase que recuerdes sirve.»
+    - `cuenta.contrasena.error.corta`: «Error: la contraseña necesita al menos 15 caracteres.»
+
+    § 15 cambia su estado, c6 y la nota de «Textos», y gana su entrada en el registro de cambios. La prueba del catálogo espera ahora esos dos borradores, 15 en los dos textos y ningún 12. **Ya fallaba antes de este cambio:** `dc23e30` aprobó en el catálogo los tres textos de D-CODEATTEMPTS y D-ONBOARDINGAJUSTES, pero la prueba los seguía esperando como borradores, y daba 3 fallos; `prueba_catalogo.txt` no se había regenerado y seguía diciendo 0. Rojo, con la prueba nueva y el catálogo viejo: 4 fallos. Verde: 0 fallos, la copia `icu_g2.json` idéntica byte a byte (`cmp`) y `prueba_catalogo.txt` regenerado.
+
+  - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 73 archivos y 1.297 pruebas en verde; `pnpm test:domain`, 10 archivos y 338 pruebas, al 100 % de sentencias, ramas, funciones y líneas; `pnpm check:no-coverage-ignore`, ninguno en 167 archivos. Docker ya respondía (29.8.0), y `pnpm test:coverage`: 81 archivos y 1.412 pruebas en verde, con 99,88 % de sentencias, 98,2 % de ramas, 100 % de funciones y 100 % de líneas. La revisión nativa no se ejecutó: queda para el orquestador.
+  - **Pregunta para el PO:** NIST SP 800-63B-4 también exige («SHALL», § 3.1.1.2) comparar la contraseña con una lista de contraseñas comunes, esperables o filtradas, y D-PASSWORD no lo pide. ¿Se añade, por ejemplo en T7, o queda como desvío escrito en ADR-0011?
 
 ## Avisos abiertos
 
@@ -337,4 +357,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-La revisión nativa de T4 y el PR del tramo 3 (`feat/m2-domain`) contra `develop`. Después, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
+La aprobación por el PO de los dos textos de la contraseña (G2 § 15) y su respuesta sobre la lista de contraseñas filtradas; la revisión nativa de T4 y el PR del tramo 3 (`feat/m2-domain`) contra `develop`. Después, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
