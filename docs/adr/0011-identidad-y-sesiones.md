@@ -89,6 +89,18 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 **La invitación guarda lo mínimo:** el _hash_ SHA-256 del código, cuándo se creó, cuándo caduca (14 días), cuándo se usó y cuántas altas fallaron porque el correo ya tenía cuenta (D-CODEATTEMPTS). T3 añade ese contador a su migración. Ni el correo de la persona invitada ni la cuenta que creó. El código es aleatorio, así que su _hash_ no se puede adivinar probando, y una copia de la base de datos no sirve para darse de alta. El script con el que el PO crea códigos los enseña una sola vez (T9).
 
+**La forma del código** (T4, en `packages/domain/src/invitation/invitation-code.ts`):
+
+- **24 símbolos de la base 32 de Crockford:** las cifras y las mayúsculas sin «I», «L», «O» ni «U», que se confunden con otras o se leen mal. Son 120 bits, 5 por símbolo.
+- **Por qué 120 bits:** la tabla guarda un SHA-256 sin sal. NIST SP 800-63B solo admite guardar así un secreto de 112 bits o más; por debajo pide sal y un esquema de contraseñas (§ 3.1.2.2 de la revisión 4). Con 120 bits, probarlos todos contra una copia de la tabla no es posible.
+- **Se enseña en seis grupos de cuatro,** separados por guiones: `0123-4567-89AB-CDEF-GHJK-MNPQ`.
+- **Al leerlo,** se quitan los espacios y los guiones, se pasa a mayúsculas, y una «I» o una «L» se leen como «1» y una «O» como «0». Solo cuentan las letras y las cifras ASCII, para que ningún otro carácter se convierta en una de ellas al pasar a mayúsculas, como «ß» en «SS». Lo que no queda en 24 símbolos del alfabeto es un código no válido (`alta.codigo.error.no_valido`), sin buscarlo en la tabla.
+- **Cada símbolo sale de un byte aleatorio,** que da el script de T9: 256 es 8 × 32, así que ninguno sale más que otro. La API calcula el SHA-256 de la forma canónica en UTF-8, con un puerto suyo, porque el dominio no tiene funciones de _hash_ (ADR-0004).
+
+**La contraseña pasa una vez por la API,** en esta petición, para dársela a Identity Platform. Nunca se guarda, ni se registra, ni se compara, y Sentry no recibe cuerpos de petición (ADR-0006). **Lo decide el PO** (D-SIGNUPPASS, 25/11/2026): la API recibe la contraseña por HTTPS en el alta y se la pasa a Identity Platform; nunca la guarda ni la registra. **Una prueba lo demuestra** (T5 o T7): un alta con una contraseña reconocible, también cuando falla (el correo ya tiene cuenta, Identity Platform no responde o la API acaba en 5xx), y ni la salida de los registros de la API ni los eventos del Sentry falso (`apps/api/test/shared/observability/fake-sentry.ts`) la contienen.
+
+**Un correo que ya tiene cuenta** hace fallar `createUser`, y el alta lo dice (G2 § 15, c6). Un mensaje neutro del todo no es posible cuando la persona elige su contraseña al darse de alta: le bastaría con probar a iniciar sesión con ella. **Es un desvío del criterio de AUTH-1**, que solo alcanza a quien tenga un código sin usar. El código no se gasta, para que quien se equivocó de correo pueda corregirlo, pero el intento cuenta: al tercero se agota (D-CODEATTEMPTS), así que un código sirve para probar como mucho tres correos. La documentación de Identity Platform lo reconoce: con la protección contra la enumeración de correos activada, el alta sigue devolviendo `EMAIL_EXISTS`, y recomienda tomar medidas en las altas. Aquí, las medidas son la invitación y ese límite de tres. **El PO acepta el desvío** (D-EMAILEXISTS, 25/11/2026; G2-N21 cerrado).
+
 ## El alta desde el cliente, desactivada
 
 - **Identity Platform deja desactivar dos acciones del cliente:** darse de alta y borrar la cuenta. Desactivadas, el SDK web recibe `auth/admin-restricted-operation`, y el Admin SDK y la consola siguen creando y borrando cuentas. Lo configura el PO en T14.
