@@ -1,0 +1,5 @@
+# The data files of Unicode are kept byte for byte as downloaded, and a test of the domain compares
+# their SHA-256 (ADR-0013 § 4). Some of their lines end in a space.
+[unicode-*/*.txt]
+trim_trailing_whitespace = false
+insert_final_newline = false
