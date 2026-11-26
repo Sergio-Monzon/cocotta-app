@@ -5,7 +5,7 @@ paths:
 
 # Reglas del dominio
 
-`packages/domain` contiene las reglas de negocio: alias, dificultad, alérgenos, marcas y celebración, y temporizadores. Las capas están en `docs/adr/0004-capas-y-datos.md`.
+`packages/domain` contiene las reglas de negocio: alias, zona horaria, invitaciones, contraseña, dificultad, alérgenos, marcas y celebración, y temporizadores. Las capas están en `docs/adr/0004-capas-y-datos.md`.
 
 ## Pureza
 
@@ -13,6 +13,12 @@ paths:
 - Sin tipos de DOM ni de Node.
 - Prohibidos `Date.now()`, `new Date()` sin argumentos y `Math.random()`. El instante y la zona horaria entran como argumentos, y en la API salen del puerto `Clock`.
 - `Intl` sí se puede usar, porque es parte de JavaScript, pero siempre con un `timeZone` explícito: sin él, lee la zona de la máquina. Los días locales salen de `localDateOf` y se suman con `addDays` (`src/time-zone/local-date.ts`), nunca con horas.
+- Sin _hash_ ni azar propios, porque no hay tipos de Node ni de DOM. El _hash_ de un código de invitación lo calcula la API con un puerto suyo, y los bytes aleatorios entran como argumento (`invitationCodeFromRandom`).
+
+## Datos de Unicode
+
+- `vendor/unicode-18.0.0/` se guarda byte a byte como se descargó: no se formatea ni se edita. Su `README.md` da el SHA-256 de cada archivo, y una prueba lo compara.
+- `src/alias/confusables.generated.ts` no se edita a mano: lo escribe `pnpm --filter @cocotta/domain run confusables:generate`, y una prueba falla si no es exactamente su salida. Cambiar de versión de Unicode necesita el permiso del PO (ADR-0013 § 4).
 
 ## Alérgenos
 
