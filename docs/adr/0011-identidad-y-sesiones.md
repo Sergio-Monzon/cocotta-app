@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15 y la forma del código de invitación, y el 2026-11-27 con D-PASSWORDWORDS (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 27/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -122,7 +122,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 ## La contraseña (D-PASSWORD, D-PASSWORD15 y D-PASSWORDWORDS)
 
-**NIST SP 800-63B-4 es una referencia, no un requisito.** Es una guía del Gobierno federal de Estados Unidos, que sustituye a la revisión 3 desde el 1/8/2025, y no obliga a Cocotta. Aquí se cita como buena práctica, donde explica el mínimo de 15 y la ausencia de reglas de composición. La norma que obliga es el art. 32 del RGPD, que pide «medidas técnicas y organizativas apropiadas» para un nivel de seguridad adecuado al riesgo y no fija ninguna regla concreta para las contraseñas. **Lo decide el PO** el 27/11/2026 (D-PASSWORDWORDS).
+**NIST SP 800-63B-4 es una referencia, no un requisito.** Es una guía del Gobierno federal de Estados Unidos, que sustituye a la revisión 3 desde el 1/8/2025, y no obliga a Cocotta. Aquí se cita como buena práctica, donde explica el mínimo de 15 y la ausencia de reglas de composición. La norma que obliga es el art. 32 del RGPD, que pide «medidas técnicas y organizativas apropiadas» para un nivel de seguridad adecuado al riesgo y no fija ninguna regla concreta para las contraseñas. **Lo decide el PO** el 26/11/2026 (D-PASSWORDWORDS).
 
 - **15 caracteres como mínimo.** Es lo que recomienda NIST SP 800-63B-4 cuando la contraseña es el único factor de autenticación, como aquí, y 8 cuando hay otro (§ 3.1.1.2). **Lo decide el PO** el 26/11/2026 (D-PASSWORD15), y corrige los 12 de D-PASSWORD.
 - **En Identity Platform,** una política de contraseñas con un mínimo de 15 caracteres, sin requisitos de caracteres y en el modo que obliga a cumplirla. La política admite un mínimo de 6 a 30 caracteres y un máximo de 4.096, así que 15 cabe.
@@ -132,7 +132,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 ### Las palabras del contexto (D-PASSWORDWORDS)
 
-**La contraseña no puede contener** «cocotta», el alias de la persona ni la parte de su correo antes de la «@». Son las primeras palabras que probaría quien la conoce: el alias es público y el correo se comparte. **Lo decide el PO** el 27/11/2026 (D-PASSWORDWORDS).
+**La contraseña no puede contener** «cocotta», el alias de la persona ni la parte de su correo antes de la «@». Son las primeras palabras que probaría quien la conoce: el alias es público y el correo se comparte. **Lo decide el PO** el 26/11/2026 (D-PASSWORDWORDS).
 
 - **«cocotta» se comprueba siempre;** el alias y el correo, cuando quien llama los conoce. El dominio toma la parte del correo antes de su última «@», porque la de un dominio nunca lleva una; un correo sin «@» se compara entero, así que la regla no depende del orden en que se comprueban los campos.
 - **Sin distinguir mayúsculas,** porque «Cocotta2026» se adivina igual que «cocotta2026», con `toLowerCase`, que sigue Unicode sin configuración regional.
@@ -147,7 +147,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 ### Sin lista de contraseñas comunes (D-PASSWORDWORDS)
 
-**La contraseña no se compara con ninguna lista de contraseñas comunes, esperables o filtradas,** de NIST ni de ninguna otra fuente. **Lo decide el PO** el 27/11/2026 (D-PASSWORDWORDS), porque:
+**La contraseña no se compara con ninguna lista de contraseñas comunes, esperables o filtradas,** de NIST ni de ninguna otra fuente. **Lo decide el PO** el 26/11/2026 (D-PASSWORDWORDS), porque:
 
 1. **NIST SP 800-63B-4 no obliga a Cocotta.** Lo pide a los verificadores (§ 3.1.1.2), pero es una guía federal de Estados Unidos.
 2. **El RGPD no fija esa regla.** Su art. 32 pide medidas apropiadas al riesgo, sin decir cuáles.
