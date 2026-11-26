@@ -1,11 +1,11 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15 y la forma del código de invitación (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
 - **ADR-0003 ya decide el proveedor:** Google Identity Platform, con el alta a través del backend (Firebase Admin SDK), el inicio de sesión con el SDK web, el backend que verifica el token, todo detrás de `IdentityProvider`, y el emulador de Firebase Auth en local y en la CI. Este ADR fija cómo se hace cada parte.
-- **M2 abre la puerta a personas reales** con un código de invitación (D-REGISTRO). Cualquier correo con un código válido se da de alta, e Identity Platform envía su correo de verificación (D-INVITE). Cada código da de alta una sola cuenta y caduca a los 14 días (D-INVITECODE). La contraseña tiene al menos 12 caracteres, sin reglas de composición, y sin verificar el correo la cuenta solo ve la pantalla que lo pide (D-PASSWORD).
+- **M2 abre la puerta a personas reales** con un código de invitación (D-REGISTRO). Cualquier correo con un código válido se da de alta, e Identity Platform envía su correo de verificación (D-INVITE). Cada código da de alta una sola cuenta y caduca a los 14 días (D-INVITECODE). La contraseña tiene al menos 15 caracteres (D-PASSWORD15, que corrige los 12 de D-PASSWORD), sin reglas de composición, y sin verificar el correo la cuenta solo ve la pantalla que lo pide (D-PASSWORD).
 - **La web y la API están en orígenes distintos** (ADR-0002): la web en Cloudflare Pages y la API en Cloud Run.
 - **El rendimiento de Lighthouse está en su umbral.** La mediana de `v0.2.0` es 90, justo el umbral de ADR-0007, con un JavaScript de 368,32 kB (113,85 kB con gzip) al cerrar M1.
 - **Las pantallas** están en G2 § 15 (c1 a c16), en borrador para el PO.
@@ -30,7 +30,7 @@ Vocabulario:
 | Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
 | Alta desde el cliente | Desactivada en Identity Platform, y también el borrado desde el cliente |
 | Verificación del correo | El correo de Identity Platform, que pide la web tras el primer inicio de sesión |
-| Contraseña | 12 caracteres o más, sin reglas de composición, en la política de Identity Platform y en el dominio de la API |
+| Contraseña | 15 caracteres o más (D-PASSWORD15), sin reglas de composición, en la política de Identity Platform y en el dominio de la API |
 | Fuerza bruta | La limitación propia de Identity Platform, como desvío escrito de AUTH-2 (D-BRUTE) |
 | Enlaces del correo | Una página propia de la web, con los textos de G2 |
 | Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión reciente |
@@ -89,10 +89,6 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 **La invitación guarda lo mínimo:** el _hash_ SHA-256 del código, cuándo se creó, cuándo caduca (14 días), cuándo se usó y cuántas altas fallaron porque el correo ya tenía cuenta (D-CODEATTEMPTS). T3 añade ese contador a su migración. Ni el correo de la persona invitada ni la cuenta que creó. El código es aleatorio, así que su _hash_ no se puede adivinar probando, y una copia de la base de datos no sirve para darse de alta. El script con el que el PO crea códigos los enseña una sola vez (T9).
 
-**La contraseña pasa una vez por la API,** en esta petición, para dársela a Identity Platform. Nunca se guarda, ni se registra, ni se compara, y Sentry no recibe cuerpos de petición (ADR-0006). **Lo decide el PO** (D-SIGNUPPASS, 25/11/2026): la API recibe la contraseña por HTTPS en el alta y se la pasa a Identity Platform; nunca la guarda ni la registra. **Una prueba lo demuestra** (T5 o T7): un alta con una contraseña reconocible, también cuando falla (el correo ya tiene cuenta, Identity Platform no responde o la API acaba en 5xx), y ni la salida de los registros de la API ni los eventos del Sentry falso (`apps/api/test/shared/observability/fake-sentry.ts`) la contienen.
-
-**Un correo que ya tiene cuenta** hace fallar `createUser`, y el alta lo dice (G2 § 15, c6). Un mensaje neutro del todo no es posible cuando la persona elige su contraseña al darse de alta: le bastaría con probar a iniciar sesión con ella. **Es un desvío del criterio de AUTH-1**, que solo alcanza a quien tenga un código sin usar. El código no se gasta, para que quien se equivocó de correo pueda corregirlo, pero el intento cuenta: al tercero se agota (D-CODEATTEMPTS), así que un código sirve para probar como mucho tres correos. La documentación de Identity Platform lo reconoce: con la protección contra la enumeración de correos activada, el alta sigue devolviendo `EMAIL_EXISTS`, y recomienda tomar medidas en las altas. Aquí, las medidas son la invitación y ese límite de tres. **El PO acepta el desvío** (D-EMAILEXISTS, 25/11/2026; G2-N21 cerrado).
-
 ## El alta desde el cliente, desactivada
 
 - **Identity Platform deja desactivar dos acciones del cliente:** darse de alta y borrar la cuenta. Desactivadas, el SDK web recibe `auth/admin-restricted-operation`, y el Admin SDK y la consola siguen creando y borrando cuentas. Lo configura el PO en T14.
@@ -112,12 +108,14 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **Con la página propia,** los textos son los del catálogo de G2 (§ 15, c9) y los colores, los de G1. Con la de Google, no.
 - **Las plantillas de los correos** siguen siendo de Identity Platform, no del catálogo. Qué se puede cambiar en ellas y su idioma se comprueban en T14.
 
-## La contraseña (D-PASSWORD)
+## La contraseña (D-PASSWORD y D-PASSWORD15)
 
-- **En Identity Platform,** una política de contraseñas con un mínimo de 12 caracteres, sin requisitos de caracteres y en el modo que obliga a cumplirla. La política admite un mínimo de 6 a 30 caracteres y un máximo de 4.096.
-- **En el dominio de la API** (T4), la misma regla, al menos 12 caracteres y como mucho 4.096, con su prueba. No basta con la de Identity Platform: su documentación no dice si se aplica a las cuentas que crea el Admin SDK, y `createUser` solo exige 6 caracteres.
+- **15 caracteres como mínimo.** NIST SP 800-63B-4, que sustituye a la revisión 3 desde el 1/8/2025, pide 15 cuando la contraseña es el único factor de autenticación, como aquí, y 8 cuando hay otro (§ 3.1.1.2). **Lo decide el PO** el 26/11/2026 (D-PASSWORD15), y corrige los 12 de D-PASSWORD.
+- **En Identity Platform,** una política de contraseñas con un mínimo de 15 caracteres, sin requisitos de caracteres y en el modo que obliga a cumplirla. La política admite un mínimo de 6 a 30 caracteres y un máximo de 4.096, así que 15 cabe.
+- **En el dominio de la API** (T4), la misma regla, de 15 a 4.096 caracteres, con su prueba. No basta con la de Identity Platform: su documentación no dice si se aplica a las cuentas que crea el Admin SDK, y `createUser` solo exige 6 caracteres.
+- **Cada punto de código de Unicode cuenta como un carácter,** como pide NIST (§ 3.1.1.2), y la contraseña se cuenta tal como llega, sin normalizarla: NIST pide NFC antes de calcular el _hash_, y ese _hash_ es de Identity Platform, que guarda la contraseña como la recibe.
 - **La web la comprueba antes de enviar,** para dar el error en su campo (G2 § 15, c6), pero no es la barrera.
-- **No se comparan con listas de contraseñas filtradas,** que NIST 800-63B también recomienda: D-PASSWORD no lo pide.
+- **No se comparan con listas de contraseñas filtradas.** NIST SP 800-63B-4 lo exige (§ 3.1.1.2: los verificadores «SHALL compare» la contraseña con una lista de las comunes, esperables o filtradas), y D-PASSWORD no lo pide. Queda como pregunta para el PO.
 
 ## D-BRUTE: el desvío de AUTH-2
 
@@ -129,7 +127,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - El error de demasiados intentos de la API REST dice que bloquea «todas las peticiones de este dispositivo». Habla del dispositivo, no de la cuenta.
 - Con la protección contra la enumeración de correos, activada por defecto en los proyectos creados desde el 15/9/2023, un inicio de sesión fallido devuelve `INVALID_LOGIN_CREDENTIALS`, sin decir si falló el correo o la contraseña. Restablecer la contraseña de un correo sin cuenta no envía nada.
 
-**Por qué es un desvío:** la documentación no dice qué se cuenta ni con qué umbral, y lo poco que dice apunta al dispositivo y al tráfico, no a la cuenta. Nada garantiza que el ataque que describe AUTH-2, cambiar de IP en cada intento, acabe bloqueado. Y la API no puede contar los intentos: el inicio de sesión va de la web a Google sin pasar por ella. **Se acepta para la demo:** las cuentas solo existen con invitación, la contraseña tiene al menos 12 caracteres y los mensajes son neutros. **La prueba de rotación de IP de AUTH-2 no se hace en M2,** porque no hay nada nuestro que probar.
+**Por qué es un desvío:** la documentación no dice qué se cuenta ni con qué umbral, y lo poco que dice apunta al dispositivo y al tráfico, no a la cuenta. Nada garantiza que el ataque que describe AUTH-2, cambiar de IP en cada intento, acabe bloqueado. Y la API no puede contar los intentos: el inicio de sesión va de la web a Google sin pasar por ella. **Se acepta para la demo:** las cuentas solo existen con invitación, la contraseña tiene al menos 15 caracteres y los mensajes son neutros. **La prueba de rotación de IP de AUTH-2 no se hace en M2,** porque no hay nada nuestro que probar.
 
 ## Borrar la cuenta
 
@@ -216,4 +214,5 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Firebase, límites y claves: [los límites de Authentication](https://firebase.google.com/docs/auth/limits), [los errores de la API REST](https://firebase.google.com/docs/reference/rest/auth), [las claves de la API](https://firebase.google.com/docs/projects/api-keys), [privacidad y ubicación de los datos](https://firebase.google.com/support/privacy) y [precios](https://firebase.google.com/pricing).
 - Identity Platform: [la protección contra la enumeración de correos](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection), [la política de contraseñas](https://docs.cloud.google.com/identity-platform/docs/password-policy), [gestionar usuarios y desactivar el alta](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users) y [precios](https://cloud.google.com/identity-platform/pricing).
 - Cloud Run: [el contrato del contenedor](https://docs.cloud.google.com/run/docs/container-contract) (`K_SERVICE`).
+- NIST: [SP 800-63B-4, los autenticadores](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/), § 3.1.1.2 (las contraseñas: 15 caracteres para un solo factor, cada punto de código como un carácter, sin reglas de composición y la lista de contraseñas filtradas) y § 3.1.2.2 (los secretos de 112 bits o más, con un _hash_ sin sal), leída el 26/11/2026.
 - El peso del SDK: [bundlejs](https://bundlejs.com/), con `firebase@13.4.0/app` y `firebase@13.4.0/auth` y las funciones que usa G2 § 15, el 25/11/2026.

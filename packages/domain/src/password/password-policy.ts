@@ -1,7 +1,8 @@
 /**
- * The password policy (D-PASSWORD and ADR-0011): from 12 to 4096 characters, with no composition
- * rules, as NIST SP 800-63B recommends. The domain checks it because `createUser` of Identity
- * Platform only asks for 6 characters.
+ * The password policy (D-PASSWORD, D-PASSWORD15 and ADR-0011): from 15 to 4096 characters, with no
+ * composition rules. NIST SP 800-63B-4 (§ 3.1.1.2) asks for 15 when the password is the only
+ * factor, as it is here. The domain checks it because `createUser` of Identity Platform only asks
+ * for 6 characters.
  *
  * - **Counted in Unicode code points,** as NIST asks (§ 3.1.1.2): an emoji is one character.
  * - **Without normalizing.** NIST suggests NFC before hashing, and the hash is not ours: Identity
@@ -15,8 +16,8 @@
  * | `too_long`  | none yet: the web stops it first |
  */
 
-/** D-PASSWORD. */
-export const PASSWORD_MIN_LENGTH = 12;
+/** D-PASSWORD15, which raises the 12 of D-PASSWORD. */
+export const PASSWORD_MIN_LENGTH = 15;
 /** The maximum of the password policy of Identity Platform (ADR-0011). */
 export const PASSWORD_MAX_LENGTH = 4096;
 
