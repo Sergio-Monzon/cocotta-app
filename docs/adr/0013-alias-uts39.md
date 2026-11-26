@@ -1,6 +1,6 @@
 # ADR-0013 · El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con los datos reales de la 18.0.0 (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones); PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con los datos reales de la 18.0.0 y con D-ALIASBRAND (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones), y D-ALIASBRAND, del 26/11/2026; PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
 
 ## Contexto
 
@@ -15,7 +15,8 @@
   - el cuadro completo de confusables de Unicode, incorporado al repositorio, con este ADR y su licencia revisada (D-ALIASUTS39);
   - al menos 3 caracteres, y un punto no puede ir al principio ni al final, ni dos seguidos (D-ALIASLEN);
   - el alias se elige al darse de alta y se cambia en Ajustes, y cada alias anterior queda retirado para siempre (D-ALIASCHANGE);
-  - una vez cada 30 días: Ajustes dice desde qué fecha, y lo comprueba la API (D-ALIASFREQ).
+  - una vez cada 30 días: Ajustes dice desde qué fecha, y lo comprueba la API (D-ALIASFREQ);
+  - ningún alias puede llevar la marca: se rechaza todo alias cuya clave contenga la de «cocotta», lleve lo que lleve además (D-ALIASBRAND, 26/11/2026).
 - **Unicode:** UTS #39 va por su versión 18.0.0 (revisión 34, del 27/8/2026). Sus datos están en `https://www.unicode.org/Public/18.0.0/security/`, y `Public/security/latest/` apunta a esa misma versión (listado del 1/9/2026).
 
 Vocabulario:
@@ -42,7 +43,7 @@ Cada una tiene su error, que dice su regla (T0-30 y G2 § 15). La primera que fa
 1. **Los caracteres** (PO-21.2).
 2. **La longitud,** de 3 a 24 (D-ALIASLEN y PO-15). Todos los permitidos son un solo carácter, así que contar es fácil.
 3. **Los puntos:** ni al principio, ni al final, ni dos seguidos (D-ALIASLEN).
-4. **Reservado,** si su clave es la de un alias reservado.
+4. **Reservado,** si su clave es la de un alias reservado, o si contiene en cualquier parte la de «cocotta» (D-ALIASBRAND). Así se rechazan «cocotta_oficial», «soporte_cocotta», «admin.cocotta» y «c0cotta_x», con el mismo error, `alias.error.reservado`. Los demás reservados solo se rechazan si la clave entera es la suya: «soporte_tecnico» vale.
 5. **No disponible,** si su clave ya existe: un alias activo, uno retirado o uno confusable con cualquiera de los dos. El error nunca dice cuál.
 
 ### 3. La clave: el esqueleto de UTS #39
@@ -127,7 +128,7 @@ P-39 preguntaba qué significa «simplificadas» en el Plan del TFM, si hay long
 - **Una versión nueva de Unicode no se adopta sola.** Si cambia el prototipo de un carácter permitido, las claves retiradas no se pueden recalcular, porque solo se guarda la clave. Un retirado podría quedar libre con la clave nueva, o dos alias activos podrían chocar. La prueba de los prototipos fijados lo detecta, y entonces decide el PO: quedarse en la versión anterior, o migrar sabiendo lo que se pierde.
 - **Ninguna clave se borra nunca.** La tabla solo crece, con una fila por alias elegido.
 - **El cuadro de Unicode y su licencia van en el repositorio,** con su aviso en cada copia.
-- **Las variantes de los reservados** solo se rechazan si son confusables por su clave. Otra forma de «cocotta», como «cocotta_oficial», no lo es, y T4 decide con el PO si la lista necesita más entradas.
+- **Las variantes de los reservados** solo se rechazan si son confusables por su clave. Para la marca, el PO decide en T4 rechazar también todo alias que la contenga (D-ALIASBRAND, 26/11/2026), así que «cocotta_oficial» ya no vale. La comparación es sobre la clave, con sus «_» y sus «.»: «coco_tta» no contiene «cocotta» y vale.
 
 ## Supuestos
 

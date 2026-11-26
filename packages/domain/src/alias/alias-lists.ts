@@ -9,6 +9,12 @@
 export const ALIAS_CHARACTERS = 'abcdefghijklmnñopqrstuvwxyz0123456789_.';
 
 /**
+ * D-ALIASBRAND: the brand. No alias may hold its key anywhere, whatever else it holds, so that
+ * nobody passes as Cocotta with «cocotta_oficial» or «soporte_c0cotta». It is a reserved alias too.
+ */
+export const BRAND_ALIAS = 'cocotta';
+
+/**
  * PO-21.2 and T0-29: nobody can take these aliases, nor any other with the same key (ADR-0013 § 2).
  * «anónimo» cannot be written, because «ó» is not allowed, but its key is reserved all the same.
  */

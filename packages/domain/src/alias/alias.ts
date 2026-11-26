@@ -12,7 +12,7 @@
  */
 import { parseAliasFormat, type AliasFormatViolation } from './alias-format.js';
 import { aliasKey } from './alias-key.js';
-import { RESERVED_ALIASES } from './alias-lists.js';
+import { BRAND_ALIAS, RESERVED_ALIASES } from './alias-lists.js';
 
 export type AliasViolation = AliasFormatViolation | 'reserved';
 
@@ -25,13 +25,21 @@ const RESERVED_KEYS: ReadonlySet<string> = new Set(
   RESERVED_ALIASES.map((alias) => aliasKey(alias)),
 );
 
+/**
+ * D-ALIASBRAND: a key that holds this one anywhere is reserved, with the same violation and text.
+ * The other reserved aliases only match a whole key.
+ */
+const BRAND_KEY = aliasKey(BRAND_ALIAS);
+
 /** Returns the stored form and its key, or the first rule that the written alias breaks. */
 export function parseAlias(written: string): AliasResult {
   const format = parseAliasFormat(written);
   if (!format.ok) return format;
 
   const key = aliasKey(format.alias);
-  if (RESERVED_KEYS.has(key)) return { ok: false, violation: 'reserved' };
+  if (RESERVED_KEYS.has(key) || key.includes(BRAND_KEY)) {
+    return { ok: false, violation: 'reserved' };
+  }
 
   return { ok: true, alias: format.alias, key };
 }

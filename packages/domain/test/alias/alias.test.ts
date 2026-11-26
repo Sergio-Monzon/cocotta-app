@@ -2,11 +2,13 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { parseAlias } from '../../src/alias/alias.js';
+import { parseAliasFormat } from '../../src/alias/alias-format.js';
 import { aliasKey } from '../../src/alias/alias-key.js';
-import { RESERVED_ALIASES } from '../../src/alias/alias-lists.js';
+import { BRAND_ALIAS, RESERVED_ALIASES } from '../../src/alias/alias-lists.js';
 
-// Sources: PO-21.2 and T0-29 (the reserved aliases, compared by their key), ADR-0013 § 2 (the rule
-// order; «not available» is left to the caller, which asks the table of keys) and § 3 (the key).
+// Sources: PO-21.2 and T0-29 (the reserved aliases, compared by their key), D-ALIASBRAND (no key may
+// hold that of «cocotta»), ADR-0013 § 2 (the rule order; «not available» is left to the caller,
+// which asks the table of keys) and § 3 (the key).
 
 /** The reserved aliases of PO-21.2, as T0-29 lists them. */
 const RESERVED = [
@@ -68,18 +70,77 @@ describe('PO-21.2 and T0-29: the reserved aliases', () => {
     expect(parseAlias('anónimo')).toEqual({ ok: false, violation: 'invalid_characters' });
   });
 
-  it('accepts another alias that only contains a reserved one (ADR-0013, «Consecuencias»)', () => {
-    expect(parseAlias('cocotta_oficial')).toEqual({
-      ok: true,
-      alias: 'cocotta_oficial',
-      key: 'cocotta_oficial',
-    });
-  });
+  it.each(['soporte_tecnico', 'admin2', 'equipo_rojo', 'ayudante', 'oficial.de_cocina'])(
+    'accepts «%s»: the other reserved aliases match only whole (ADR-0013, «Consecuencias»)',
+    (alias) => {
+      expect(parseAlias(alias)).toEqual({ ok: true, alias, key: aliasKey(alias) });
+    },
+  );
 
   it('property: every way of writing a reserved alias that a reader takes for it is rejected', () => {
     fc.assert(
       fc.property(fc.constantFrom(...WRITABLE_RESERVED).chain(lookalikeOf), (written) => {
         expect(parseAlias(written)).toEqual({ ok: false, violation: 'reserved' });
+      }),
+    );
+  });
+});
+
+describe('D-ALIASBRAND: no alias holds the brand, whatever else it holds', () => {
+  /** Characters around the brand, without dots so that every alias keeps a valid format. */
+  const around = (maxLength: number) =>
+    fc.string({ maxLength, unit: fc.constantFrom(...Array.from('abcdeilmnorstuxz0123456789_ñ')) });
+
+  it('publishes «cocotta» as the brand', () => {
+    expect(BRAND_ALIAS).toBe('cocotta');
+  });
+
+  it.each([
+    'cocotta_oficial',
+    'soporte_cocotta',
+    'admin.cocotta',
+    'c0cotta_x',
+    'micocotta',
+    'la_c0c0tta_de_ana',
+    'COCOTTA_ES',
+  ])('rejects «%s» as reserved', (written) => {
+    expect(parseAlias(written)).toEqual({ ok: false, violation: 'reserved' });
+  });
+
+  it.each(['cocota', 'cocot_tas', 'coco_tta', 'ricotta'])(
+    'accepts «%s», whose key does not hold that of «cocotta»',
+    (alias) => {
+      expect(parseAlias(alias)).toEqual({ ok: true, alias, key: aliasKey(alias) });
+    },
+  );
+
+  it('property: any alias built around a form of «cocotta» that a reader takes for it is rejected', () => {
+    fc.assert(
+      fc.property(around(8), lookalikeOf(BRAND_ALIAS), around(8), (before, brand, after) => {
+        expect(parseAlias(before + brand + after)).toEqual({ ok: false, violation: 'reserved' });
+      }),
+    );
+  });
+
+  it('property: an alias whose key does not hold «cocotta» is judged as if the rule did not exist', () => {
+    const exactKeys = new Set(RESERVED.map((alias) => aliasKey(alias)));
+    const nearMiss = fc.string({
+      minLength: 1,
+      maxLength: 26,
+      unit: fc.constantFrom(...Array.from('cot0a_.xm')),
+    });
+
+    fc.assert(
+      fc.property(nearMiss, (written) => {
+        const format = parseAliasFormat(written);
+        if (format.ok && aliasKey(format.alias).includes('cocotta')) return;
+        const expected = !format.ok
+          ? format
+          : exactKeys.has(aliasKey(format.alias))
+            ? { ok: false, violation: 'reserved' }
+            : { ok: true, alias: format.alias, key: aliasKey(format.alias) };
+
+        expect(parseAlias(written)).toEqual(expected);
       }),
     );
   });
