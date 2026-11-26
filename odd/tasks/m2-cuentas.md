@@ -386,6 +386,8 @@ Respuesta del PO del 26/11/2026 a la pregunta de la lista de contraseñas. «Rec
 
   - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores. `pnpm test`: 73 archivos y 1.321 pruebas en verde. `pnpm test:domain`: 10 archivos y 362 pruebas, al 100 % de sentencias, ramas, funciones y líneas. `pnpm check:no-coverage-ignore`: ninguno en 167 archivos. Docker respondía (29.8.0), y `pnpm test:coverage` dio 81 archivos y 1.436 pruebas en verde, con 99,89 % de sentencias, 98,23 % de ramas, 100 % de funciones y 100 % de líneas. La revisión nativa no se ejecutó: queda para el orquestador.
 
+- 2026-11-26 · **El texto de las palabras del contexto, aprobado.** El PO aprueba `cuenta.contrasena.error.contexto` tal como está («Error: la contraseña no puede contener «cocotta», tu alias ni tu correo.»). En la bóveda, `3654d3b`; la prueba del catálogo sale con código 0. La fecha de D-PASSWORDWORDS se corrige al 26/11/2026, el día en que el PO la tomó (`5385296` y, en la bóveda, `15a17ad`).
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -395,4 +397,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-La aprobación por el PO del texto nuevo, `cuenta.contrasena.error.contexto` (G2 § 15, D-PASSWORDWORDS). Después, la revisión nativa del tramo 3 y su PR (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
+La revisión nativa del tramo 3 y su PR (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
