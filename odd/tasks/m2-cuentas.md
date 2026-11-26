@@ -288,6 +288,8 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
     Sigue abierto el cuarto, el segundo secreto con la conexión agrupada de Neon, que es de T14.
 
   - **Corregido en la regla de la API:** el comando para crear una migración necesita `-j sql`; sin él, `node-pg-migrate` crea un archivo de JavaScript (comprobado al crear estas tres).
+- 2026-11-26 · **La revisión nativa del tramo 2,** de `b6f4d57` a `2abaa92` (`review-1f3a1a1fc759a08d`): riesgo medio por el cambio en `.claude/rules/api.md`, 1.591 líneas, con el consentimiento del PO y la lente de fiabilidad. Aprobada sin correcciones y reconocida. `pnpm test`, repetido por el orquestador: 1.033 de 1.033. `alias_keys` queda sin `created_at`, como dicen ADR-0013 y P-49: el encargo que lo pedía estaba mal.
+- 2026-11-26 · **El PO da el permiso para T4:** descargar `confusables.txt` de Unicode 18.0.0 (`https://www.unicode.org/Public/18.0.0/security/confusables.txt`) y la licencia (`https://www.unicode.org/license.txt`), a `packages/domain/vendor/unicode-18.0.0/` (ADR-0013 § 4).
 
 ## Avisos abiertos
 
@@ -298,4 +300,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-La revisión nativa del tramo 2 (`b6f4d57` y `9afc000`) y su PR contra `develop`, que decide el orquestador. Después, T4, el dominio, que primero necesita el permiso del PO para descargar `confusables.txt` de Unicode 18.0.0 (ADR-0013 § 4).
+El PR del tramo 2 (`feat/m2-database`, T3) contra `develop`. Después, T4, el dominio, con el permiso de descarga ya dado.
