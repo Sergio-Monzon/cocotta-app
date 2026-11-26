@@ -1,11 +1,11 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15 y la forma del código de invitación (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15 y la forma del código de invitación, y el 2026-11-27 con D-PASSWORDWORDS (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 27/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
 - **ADR-0003 ya decide el proveedor:** Google Identity Platform, con el alta a través del backend (Firebase Admin SDK), el inicio de sesión con el SDK web, el backend que verifica el token, todo detrás de `IdentityProvider`, y el emulador de Firebase Auth en local y en la CI. Este ADR fija cómo se hace cada parte.
-- **M2 abre la puerta a personas reales** con un código de invitación (D-REGISTRO). Cualquier correo con un código válido se da de alta, e Identity Platform envía su correo de verificación (D-INVITE). Cada código da de alta una sola cuenta y caduca a los 14 días (D-INVITECODE). La contraseña tiene al menos 15 caracteres (D-PASSWORD15, que corrige los 12 de D-PASSWORD), sin reglas de composición, y sin verificar el correo la cuenta solo ve la pantalla que lo pide (D-PASSWORD).
+- **M2 abre la puerta a personas reales** con un código de invitación (D-REGISTRO). Cualquier correo con un código válido se da de alta, e Identity Platform envía su correo de verificación (D-INVITE). Cada código da de alta una sola cuenta y caduca a los 14 días (D-INVITECODE). La contraseña tiene al menos 15 caracteres (D-PASSWORD15, que corrige los 12 de D-PASSWORD), sin reglas de composición, y no puede contener «cocotta», el alias ni el correo de la persona (D-PASSWORDWORDS). Sin verificar el correo la cuenta solo ve la pantalla que lo pide (D-PASSWORD).
 - **La web y la API están en orígenes distintos** (ADR-0002): la web en Cloudflare Pages y la API en Cloud Run.
 - **El rendimiento de Lighthouse está en su umbral.** La mediana de `v0.2.0` es 90, justo el umbral de ADR-0007, con un JavaScript de 368,32 kB (113,85 kB con gzip) al cerrar M1.
 - **Las pantallas** están en G2 § 15 (c1 a c16), en borrador para el PO.
@@ -30,7 +30,7 @@ Vocabulario:
 | Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
 | Alta desde el cliente | Desactivada en Identity Platform, y también el borrado desde el cliente |
 | Verificación del correo | El correo de Identity Platform, que pide la web tras el primer inicio de sesión |
-| Contraseña | 15 caracteres o más (D-PASSWORD15), sin reglas de composición, en la política de Identity Platform y en el dominio de la API |
+| Contraseña | 15 caracteres o más (D-PASSWORD15), sin reglas de composición, en la política de Identity Platform y en el dominio. Sin «cocotta», el alias ni el correo, solo en el dominio (D-PASSWORDWORDS). Sin lista de contraseñas comunes |
 | Fuerza bruta | La limitación propia de Identity Platform, como desvío escrito de AUTH-2 (D-BRUTE) |
 | Enlaces del correo | Una página propia de la web, con los textos de G2 |
 | Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión reciente |
@@ -73,7 +73,7 @@ La matriz de autorización y su prueba sobre `openapi.json` son de T6.
 
 Una sola petición pública lleva el código, el correo, la contraseña, el alias y la zona horaria. La API:
 
-1. **Comprueba las reglas en el dominio:** la forma del código, la del correo, la política de la contraseña (D-PASSWORD), las del alias (ADR-0013) y que la zona es IANA (D-TZ). Un fallo responde 400 con el código de esa regla, que la web pinta en su campo.
+1. **Comprueba las reglas en el dominio:** la forma del código, la del correo, la política de la contraseña, con el alias y el correo de la misma petición como palabras del contexto (D-PASSWORD, D-PASSWORD15 y D-PASSWORDWORDS), las del alias (ADR-0013) y que la zona es IANA (D-TZ). Un fallo responde 400 con el código de esa regla, que la web pinta en su campo.
 2. **Abre una transacción** y, dentro de ella:
    1. **Gasta el código:** `UPDATE` de la invitación con ese _hash_, sin usar, sin caducar y con menos de tres altas fallidas por un correo que ya tenía cuenta. Si no cambia ninguna fila, lee la invitación para decir si estaba usada, agotada, caducada o no existe, en ese orden (D-INVITECODE y D-CODEATTEMPTS), y deshace.
    2. **Reserva el alias:** inserta su clave en la tabla de claves (ADR-0013). Si ya existe, deshace y responde que no está disponible.
@@ -120,14 +120,39 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **Con la página propia,** los textos son los del catálogo de G2 (§ 15, c9) y los colores, los de G1. Con la de Google, no.
 - **Las plantillas de los correos** siguen siendo de Identity Platform, no del catálogo. Qué se puede cambiar en ellas y su idioma se comprueban en T14.
 
-## La contraseña (D-PASSWORD y D-PASSWORD15)
+## La contraseña (D-PASSWORD, D-PASSWORD15 y D-PASSWORDWORDS)
 
-- **15 caracteres como mínimo.** NIST SP 800-63B-4, que sustituye a la revisión 3 desde el 1/8/2025, pide 15 cuando la contraseña es el único factor de autenticación, como aquí, y 8 cuando hay otro (§ 3.1.1.2). **Lo decide el PO** el 26/11/2026 (D-PASSWORD15), y corrige los 12 de D-PASSWORD.
+**NIST SP 800-63B-4 es una referencia, no un requisito.** Es una guía del Gobierno federal de Estados Unidos, que sustituye a la revisión 3 desde el 1/8/2025, y no obliga a Cocotta. Aquí se cita como buena práctica, donde explica el mínimo de 15 y la ausencia de reglas de composición. La norma que obliga es el art. 32 del RGPD, que pide «medidas técnicas y organizativas apropiadas» para un nivel de seguridad adecuado al riesgo y no fija ninguna regla concreta para las contraseñas. **Lo decide el PO** el 27/11/2026 (D-PASSWORDWORDS).
+
+- **15 caracteres como mínimo.** Es lo que recomienda NIST SP 800-63B-4 cuando la contraseña es el único factor de autenticación, como aquí, y 8 cuando hay otro (§ 3.1.1.2). **Lo decide el PO** el 26/11/2026 (D-PASSWORD15), y corrige los 12 de D-PASSWORD.
 - **En Identity Platform,** una política de contraseñas con un mínimo de 15 caracteres, sin requisitos de caracteres y en el modo que obliga a cumplirla. La política admite un mínimo de 6 a 30 caracteres y un máximo de 4.096, así que 15 cabe.
-- **En el dominio de la API** (T4), la misma regla, de 15 a 4.096 caracteres, con su prueba. No basta con la de Identity Platform: su documentación no dice si se aplica a las cuentas que crea el Admin SDK, y `createUser` solo exige 6 caracteres.
-- **Cada punto de código de Unicode cuenta como un carácter,** como pide NIST (§ 3.1.1.2), y la contraseña se cuenta tal como llega, sin normalizarla: NIST pide NFC antes de calcular el _hash_, y ese _hash_ es de Identity Platform, que guarda la contraseña como la recibe.
+- **En el dominio** (T4), la misma regla, de 15 a 4.096 caracteres, con su prueba. No basta con la de Identity Platform: su documentación no dice si se aplica a las cuentas que crea el Admin SDK, y `createUser` solo exige 6 caracteres.
+- **Cada punto de código de Unicode cuenta como un carácter,** como recomienda la misma guía (§ 3.1.1.2), y la contraseña se cuenta tal como llega, sin normalizarla: NIST recomienda NFC antes de calcular el _hash_, y ese _hash_ es de Identity Platform, que guarda la contraseña como la recibe.
 - **La web la comprueba antes de enviar,** para dar el error en su campo (G2 § 15, c6), pero no es la barrera.
-- **No se comparan con listas de contraseñas filtradas.** NIST SP 800-63B-4 lo exige (§ 3.1.1.2: los verificadores «SHALL compare» la contraseña con una lista de las comunes, esperables o filtradas), y D-PASSWORD no lo pide. Queda como pregunta para el PO.
+
+### Las palabras del contexto (D-PASSWORDWORDS)
+
+**La contraseña no puede contener** «cocotta», el alias de la persona ni la parte de su correo antes de la «@». Son las primeras palabras que probaría quien la conoce: el alias es público y el correo se comparte. **Lo decide el PO** el 27/11/2026 (D-PASSWORDWORDS).
+
+- **«cocotta» se comprueba siempre;** el alias y el correo, cuando quien llama los conoce. El dominio toma la parte del correo antes de su última «@», porque la de un dominio nunca lleva una; un correo sin «@» se compara entero, así que la regla no depende del orden en que se comprueban los campos.
+- **Sin distinguir mayúsculas,** porque «Cocotta2026» se adivina igual que «cocotta2026», con `toLowerCase`, que sigue Unicode sin configuración regional.
+- **En NFC, solo para comparar,** porque una «ñ» puede llegar como un carácter o como «n» y la tilde. Lo que se cuenta, lo que se envía a Identity Platform y lo que se guarda no cambia.
+- **Una palabra cuenta desde 4 puntos de código,** medidos en la forma que se compara (`PASSWORD_CONTEXT_MIN_LENGTH`). Una vacía está dentro de toda contraseña, y una de 3 o menos está dentro de muchas palabras corrientes, como «ana» en «banana»: la regla rechazaría frases por un motivo que la persona no ve. Un alias de 3 caracteres, el mínimo de D-ALIASLEN, no se comprueba.
+- **Contener, no coincidir:** basta con que la palabra aparezca en cualquier parte, con lo que lleve alrededor. No se buscan sus variantes, como «c0cotta»: el esqueleto del alias solo cubre 40 caracteres (ADR-0013), y la contraseña admite cualquiera.
+- **La respuesta** es la violación `contains_context`, con el error `cuenta.contrasena.error.contexto` de G2 § 15, que no dice cuál de las tres palabras encontró. Sigue siendo uno de cuatro valores fijos, así que nunca lleva la contraseña.
+- **Dónde se comprueba:**
+  - **en el alta, en la API,** con el alias y el correo de la misma petición;
+  - **en la web, antes de enviar,** en el alta y en la página de la contraseña nueva (c9), con la misma regla del dominio (T10 y T11). En c9, la contraseña va de la web a Identity Platform (`confirmPasswordReset`) sin pasar por la API, así que allí solo la aplica la web, que no es una barrera. La web pasa el correo que devuelve `verifyPasswordResetCode` y, si lo conoce, el alias.
+- **Identity Platform no lo comprueba:** su política solo tiene la longitud y los requisitos de caracteres («Supuestos»).
+
+### Sin lista de contraseñas comunes (D-PASSWORDWORDS)
+
+**La contraseña no se compara con ninguna lista de contraseñas comunes, esperables o filtradas,** de NIST ni de ninguna otra fuente. **Lo decide el PO** el 27/11/2026 (D-PASSWORDWORDS), porque:
+
+1. **NIST SP 800-63B-4 no obliga a Cocotta.** Lo pide a los verificadores (§ 3.1.1.2), pero es una guía federal de Estados Unidos.
+2. **El RGPD no fija esa regla.** Su art. 32 pide medidas apropiadas al riesgo, sin decir cuáles.
+3. **El mínimo de 15 ya deja fuera casi todas.** De las 99.840 contraseñas de la lista del NCSC del Reino Unido, solo 331, un 0,33 %, tienen 15 puntos de código o más (contadas en T4 el 26/11/2026).
+4. **La única lista pública revisada tiene posibles datos personales.** Es la de las 100.000 contraseñas más usadas que publicó el NCSC con los datos de Have I Been Pwned, copiada en SecLists. La web del NCSC la deja reutilizar con la Open Government Licence v3.0, pero esa licencia no cubre los datos personales. Entre esas 331 hay una entrada con forma de dirección de correo personal y muchas con forma de nombre y apellidos, a menudo con un año. Nada de la lista entra en el repositorio.
 
 ## D-BRUTE: el desvío de AUTH-2
 
@@ -175,6 +200,9 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 | reCAPTCHA Enterprise en Identity Platform | Otro servicio de Google y otro tratamiento que explicar en el aviso de privacidad. Queda como mejora si la demo se abre a más personas |
 | La página de Google para los enlaces del correo | Sus textos no son los del catálogo, ni sus colores los de G1 |
 | Saber si es producción con `NODE_ENV` | La imagen lo fija en `production` también en Compose |
+| Comparar la contraseña con una lista de contraseñas comunes o filtradas, como la del NCSC | El PO no la adopta (D-PASSWORDWORDS): NIST no obliga, el RGPD no fija esa regla, el mínimo de 15 ya deja fuera casi todas y la lista revisada tiene posibles datos personales |
+| Contar las palabras del contexto desde 1 o 3 caracteres | Una palabra tan corta está dentro de muchas otras, y la regla rechazaría frases sin motivo visible |
+| Buscar también las variantes confusables de las palabras, como «c0cotta» | El esqueleto del alias solo cubre los 40 caracteres de ADR-0013, y la contraseña admite cualquiera. Rechazaría más contraseñas sin un error que lo explique |
 
 ## Consecuencias
 
@@ -185,6 +213,8 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
 - **Las cuentas creadas a mano en la consola de Identity Platform no entran** si no tienen su fila. Las de demo las crea el script de T9, con su fila.
 - **La protección frente a la fuerza bruta es la de Google, sin umbral conocido.** La prueba de AUTH-2 queda sin hacer.
+- **Una contraseña común de 15 caracteres o más se acepta** si no lleva ninguna palabra del contexto, como «qwertyuiopasdfghjkl», que está en la lista del NCSC, porque no se compara con ninguna (D-PASSWORDWORDS).
+- **La contraseña nueva de c9 solo la comprueba la web,** porque va a Identity Platform sin pasar por la API. Cambiar el alias tampoco vuelve a comprobar la contraseña, porque la API no la conoce.
 - **Legal tiene que revisar** que Google trata los datos de identidad como encargado, la transferencia, la sesión en IndexedDB y los datos de las invitaciones (`08-Pendientes.md` de la bóveda, del P-45 al P-50).
 - **El PO configura en T14:** la política de contraseñas, las dos acciones del cliente desactivadas, la dirección de los enlaces, el idioma de las plantillas y la cuota de Identity Toolkit.
 
@@ -207,6 +237,14 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - La clave de la web de Firebase no es un secreto.
 - Cloud Run define `K_SERVICE` en sus servicios.
 
+**Comprobados el 26/11/2026,** al revisar la lista del NCSC (D-PASSWORDWORDS):
+
+- El NCSC publicó el 21/4/2019 las 100.000 contraseñas más repetidas en los datos de Have I Been Pwned, de Troy Hunt. La entrada de su blog que daba el archivo dice hoy «Page removed».
+- Según las condiciones de la web del NCSC, su contenido es Crown copyright salvo que se diga otra cosa, y se puede reutilizar sin permiso con la Open Government Licence v3.0, citando la fuente.
+- La Open Government Licence v3.0 permite copiar, publicar, distribuir y adaptar, pero no cubre los datos personales.
+- Have I Been Pwned dice que Pwned Passwords no tiene requisitos de licencia ni de atribución.
+- La copia de SecLists (`100k-most-used-passwords-NCSC.txt`, 835.538 bytes) tiene 99.840 líneas, de las que 331 tienen 15 puntos de código o más. El archivo se descargó para revisarlo, fuera del repositorio, y se borró.
+
 **Sin comprobar:**
 
 - Qué cuenta Identity Platform para frenar los intentos fallidos, con qué umbral y durante cuánto tiempo. Su documentación no lo dice.
@@ -226,5 +264,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Firebase, límites y claves: [los límites de Authentication](https://firebase.google.com/docs/auth/limits), [los errores de la API REST](https://firebase.google.com/docs/reference/rest/auth), [las claves de la API](https://firebase.google.com/docs/projects/api-keys), [privacidad y ubicación de los datos](https://firebase.google.com/support/privacy) y [precios](https://firebase.google.com/pricing).
 - Identity Platform: [la protección contra la enumeración de correos](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection), [la política de contraseñas](https://docs.cloud.google.com/identity-platform/docs/password-policy), [gestionar usuarios y desactivar el alta](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users) y [precios](https://cloud.google.com/identity-platform/pricing).
 - Cloud Run: [el contrato del contenedor](https://docs.cloud.google.com/run/docs/container-contract) (`K_SERVICE`).
-- NIST: [SP 800-63B-4, los autenticadores](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/), § 3.1.1.2 (las contraseñas: 15 caracteres para un solo factor, cada punto de código como un carácter, sin reglas de composición y la lista de contraseñas filtradas) y § 3.1.2.2 (los secretos de 112 bits o más, con un _hash_ sin sal), leída el 26/11/2026.
+- NIST, citada como buena práctica y no como requisito: [SP 800-63B-4, los autenticadores](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/), § 3.1.1.2 (las contraseñas: 15 caracteres para un solo factor, cada punto de código como un carácter, sin reglas de composición y la lista de contraseñas filtradas, que el PO no adopta) y § 3.1.2.2 (los secretos de 112 bits o más, con un _hash_ sin sal), leída el 26/11/2026.
+- El RGPD: [el Reglamento (UE) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj), art. 32 (la seguridad del tratamiento).
+- La lista del NCSC (D-PASSWORDWORDS), leídas el 26/11/2026: [la nota del NCSC del 21/4/2019](https://www.ncsc.gov.uk/news/most-hacked-passwords-revealed-as-uk-cyber-survey-exposes-gaps-in-online-security), [las condiciones de su web](https://www.ncsc.gov.uk/section/about-this-website/terms-and-conditions), [la Open Government Licence v3.0, en SPDX](https://spdx.org/licenses/OGL-UK-3.0.html), porque la página de The National Archives no respondía, y [la API de Have I Been Pwned](https://haveibeenpwned.com/API/v3), con la licencia de Pwned Passwords.
 - El peso del SDK: [bundlejs](https://bundlejs.com/), con `firebase@13.4.0/app` y `firebase@13.4.0/auth` y las funciones que usa G2 § 15, el 25/11/2026.
