@@ -92,11 +92,11 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - una prueba de que existe `enableShutdownHooks()`;
   - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de las claves de los alias, activas y retiradas, en una sola tabla (ADR-0013), y de las invitaciones, con el contador de altas fallidas por un correo que ya tiene cuenta (D-CODEATTEMPTS, ADR-0011);
   - el tipo `Database`.
-- [x] T4 — El dominio. Ruta: delegada. **SEG** Hecha el 26/11/2026 (progreso de ese día).
+- [x] T4 — El dominio. Ruta: delegada. **SEG** Hecha el 26/11/2026, con las respuestas del PO del 26 y el 27/11/2026 (progreso de esos días).
   - el alias: el esqueleto UTS #39, los reservados, el mínimo de 3 y los puntos;
   - la zona horaria IANA;
   - el código de invitación: un solo uso y caducidad;
-  - la política de contraseña, de 12 caracteres como mínimo;
+  - la política de contraseña, de 15 caracteres como mínimo (D-PASSWORD15) y sin las palabras del contexto (D-PASSWORDWORDS);
   - con fast-check y al 100 %.
 - [ ] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada. **SEG**
 - [ ] T6 — El _guard_ global. Ruta: delegada. **SEG**
@@ -184,8 +184,14 @@ Respuestas del PO del 26/11/2026 a las preguntas de T4. «Recomendada» dice si 
 
 | ID | Decisión | Recomendada |
 | --- | --- | --- |
-| D-PASSWORD15 | **Al menos 15 caracteres,** como pide NIST SP 800-63B-4 (§ 3.1.1.2) cuando la contraseña es el único factor. Corrige los 12 de D-PASSWORD; siguen el máximo de 4.096, sin reglas de composición y sin normalizar. También en la política de Identity Platform (T14). Los dos textos de G2 que dicen 12 pasan a 15 y vuelven a borrador | Sí |
+| D-PASSWORD15 | **Al menos 15 caracteres,** la buena práctica que recomienda NIST SP 800-63B-4 (§ 3.1.1.2) cuando la contraseña es el único factor, citada como referencia y no como requisito (D-PASSWORDWORDS). Corrige los 12 de D-PASSWORD; siguen el máximo de 4.096, sin reglas de composición y sin normalizar. También en la política de Identity Platform (T14). Los dos textos de G2 que dicen 12 pasan a 15 y vuelven a borrador | Sí |
 | D-ALIASBRAND | **Ningún alias lleva la marca:** se rechaza todo alias cuya clave contenga la de «cocotta», lleve lo que lleve además («cocotta_oficial», «soporte_cocotta», «admin.cocotta», «c0cotta_x»), con el error `alias.error.reservado`. Los demás reservados siguen rechazándose solo con la clave entera | Sin recomendación |
+
+Respuesta del PO del 27/11/2026 a la pregunta de la lista de contraseñas. «Recomendada» dice si coincide con lo que proponía el redactor.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-PASSWORDWORDS | **Sin lista de contraseñas comunes, con las palabras del contexto:** la contraseña no puede contener «cocotta», el alias ni la parte del correo antes de la «@», con mayúsculas o sin ellas. NIST SP 800-63B-4 es una referencia de buena práctica, no un requisito: es una guía federal de Estados Unidos, y la norma que obliga, el art. 32 del RGPD, no fija ninguna regla concreta para las contraseñas. Sustituye a D-PASSWORDLIST, del 26/11/2026, que pedía la lista del NCSC filtrada a 15 caracteres y no llegó a aplicarse | No |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -223,7 +229,7 @@ Respuestas del PO del 26/11/2026 a las preguntas de T4. «Recomendada» dice si 
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
   - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
-  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota. En la bóveda, `148298b`, sin publicar. Sin PR todavía. Son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026).
+  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota (`f68556e`); tras D-PASSWORDWORDS, `a6d7e6f` (las palabras del contexto) y el commit que la anota. En la bóveda, `148298b`, `126516f` (los textos de 15 caracteres, aprobados) y `34dd1db` (el error de las palabras del contexto), sin publicar. Sin PR todavía. Hasta las respuestas del 26/11/2026, son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026). D-PASSWORDWORDS añade 320 en `a6d7e6f` (progreso del 27/11/2026).
 
 ## Progreso
 
@@ -347,6 +353,38 @@ Respuestas del PO del 26/11/2026 a las preguntas de T4. «Recomendada» dice si 
 
   - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 73 archivos y 1.297 pruebas en verde; `pnpm test:domain`, 10 archivos y 338 pruebas, al 100 % de sentencias, ramas, funciones y líneas; `pnpm check:no-coverage-ignore`, ninguno en 167 archivos. Docker ya respondía (29.8.0), y `pnpm test:coverage`: 81 archivos y 1.412 pruebas en verde, con 99,88 % de sentencias, 98,2 % de ramas, 100 % de funciones y 100 % de líneas. La revisión nativa no se ejecutó: queda para el orquestador.
   - **Pregunta para el PO:** NIST SP 800-63B-4 también exige («SHALL», § 3.1.1.2) comparar la contraseña con una lista de contraseñas comunes, esperables o filtradas, y D-PASSWORD no lo pide. ¿Se añade, por ejemplo en T7, o queda como desvío escrito en ADR-0011?
+- 2026-11-26 · **Los dos textos de la contraseña, aprobados** por el PO (bóveda, `126516f`): el error tal cual y una ayuda nueva, «Al menos 15 caracteres. Puedes usar una frase con espacios, como tres o cuatro palabras que recuerdes.»
+- 2026-11-27 · **D-PASSWORDWORDS: las palabras del contexto en la contraseña, sin lista.** Ruta: delegada, con el mismo redactor, porque escribe en dos repositorios y en más de 2 archivos no triviales.
+  - **Por qué no hay lista** (tabla «Decisiones»). El PO había pedido el 26/11/2026 la lista de las 100.000 contraseñas más usadas del NCSC, filtrada a las de 15 o más (D-PASSWORDLIST), y el redactor se detuvo antes de incorporarla:
+    - la web del NCSC deja reutilizar su contenido con la Open Government Licence v3.0, y Have I Been Pwned no pone condiciones a Pwned Passwords;
+    - pero la OGL v3.0 no cubre los datos personales, y entre las 331 entradas de 15 o más hay una con forma de dirección de correo personal y muchas con forma de nombre y apellidos, a menudo con un año.
+
+    El PO decidió entonces no adoptar ninguna lista. Las fuentes y las razones están en ADR-0011. La copia descargada para revisarla estaba fuera del repositorio y se borró.
+
+  - **La regla** (`a6d7e6f`; 284 añadidas y 36 quitadas, 60 de ellas en ADR-0011). `checkPassword(password, context?)` recibe, si se conocen, el alias y el correo (`PasswordContext`), y rechaza con `contains_context` una contraseña que contenga «cocotta», que se comprueba siempre, el alias o la parte del correo antes de su última «@», o el correo entero si no tiene ninguna. La longitud se sigue comprobando primero.
+    - **La comparación:** sin distinguir mayúsculas, con `toLowerCase`, y en NFC, solo para comparar. Lo que se cuenta y lo que se envía no cambia.
+    - **Las palabras cuentan desde 4 puntos de código** (`PASSWORD_CONTEXT_MIN_LENGTH`), medidos en la forma que se compara. Una palabra vacía o muy corta nunca rechaza todo: «ana» no rechaza «una banana muy grande». Un alias de 3 caracteres no se comprueba.
+    - **La respuesta** sigue siendo uno de cuatro valores fijos, sin la contraseña. `index.ts` exporta la constante y el tipo nuevos, y `checkPassword(password)` sigue valiendo, porque el contexto es opcional.
+  - **Rojo y verde.** Con la regla anterior, 14 de las 44 pruebas de la contraseña fallaron: la constante, «cocotta» en cuatro posiciones, el alias, el correo, la última «@», el correo sin «@», NFC y la propiedad. Verde: 44 de 44.
+
+    Con mutaciones, dos sobrevivieron al principio: el correo sin «@» cortado en su último carácter y `indexOf` en lugar de `lastIndexOf`. Dos ejemplos nuevos las matan. Las demás fallan todas: el mínimo en 3, sin NFC, sin minúsculas, el mínimo en 0, `every` en lugar de `some` y una palabra que falta tomada como encontrada.
+
+    Tres propiedades de fast-check:
+    - una palabra de 4 o más, en cualquier caja y con lo que lleve alrededor, se rechaza;
+    - una de menos de 4 nunca cambia la respuesta;
+    - el contexto solo puede añadir `contains_context`.
+
+  - **ADR-0011:** el apartado de la contraseña cita NIST SP 800-63B-4 como buena práctica, no como requisito, y nombra el art. 32 del RGPD como la norma que obliga. Gana dos apartados:
+    - «Las palabras del contexto», con la comparación y dónde se comprueban: en el alta, en la API; en la web, antes de enviar, también en c9, donde solo la aplica la web. Identity Platform no lo hace;
+    - «Sin lista de contraseñas comunes», con sus cuatro razones.
+
+    También ganan entradas las alternativas, las consecuencias, los supuestos comprobados y las fuentes. D-PASSWORD15, en la tabla «Decisiones», ya dice «la buena práctica que recomienda».
+
+  - **En la bóveda** (`34dd1db`; 44 añadidas y 17 quitadas): `cuenta.contrasena.error.contexto`, «Error: la contraseña no puede contener «cocotta», tu alias ni tu correo.», en borrador pendiente de la aprobación del PO, con su `uso`, que cita G2 § 15. § 15 cambia su estado, c6, «Textos» y su tabla, y gana su entrada en el registro de cambios. El `uso` de `cuenta.contrasena.error.corta` ya no dice que no hay otra regla.
+
+    Rojo: con la prueba nueva y el catálogo viejo, 3 fallos (las 99 claves, el mensaje de estado en minúscula y el texto fijado). Verde: `node prueba_catalogo.mjs > ../icu/prueba_catalogo.txt` termina con 0 y 0 fallos, y la copia `icu_g2.json` es idéntica byte a byte (`cmp`).
+
+  - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores. `pnpm test`: 73 archivos y 1.321 pruebas en verde. `pnpm test:domain`: 10 archivos y 362 pruebas, al 100 % de sentencias, ramas, funciones y líneas. `pnpm check:no-coverage-ignore`: ninguno en 167 archivos. Docker respondía (29.8.0), y `pnpm test:coverage` dio 81 archivos y 1.436 pruebas en verde, con 99,89 % de sentencias, 98,23 % de ramas, 100 % de funciones y 100 % de líneas. La revisión nativa no se ejecutó: queda para el orquestador.
 
 ## Avisos abiertos
 
@@ -357,4 +395,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-La aprobación por el PO de los dos textos de la contraseña (G2 § 15) y su respuesta sobre la lista de contraseñas filtradas; la revisión nativa de T4 y el PR del tramo 3 (`feat/m2-domain`) contra `develop`. Después, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
+La aprobación por el PO del texto nuevo, `cuenta.contrasena.error.contexto` (G2 § 15, D-PASSWORDWORDS). Después, la revisión nativa del tramo 3 y su PR (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
