@@ -12,6 +12,7 @@ paths:
 - Sin dependencias de ejecución en `package.json`. No importa nada de fuera del paquete, tampoco `packages/contracts`.
 - Sin tipos de DOM ni de Node.
 - Prohibidos `Date.now()`, `new Date()` sin argumentos y `Math.random()`. El instante y la zona horaria entran como argumentos, y en la API salen del puerto `Clock`.
+- `Intl` sí se puede usar, porque es parte de JavaScript, pero siempre con un `timeZone` explícito: sin él, lee la zona de la máquina. Los días locales salen de `localDateOf` y se suman con `addDays` (`src/time-zone/local-date.ts`), nunca con horas.
 
 ## Alérgenos
 
