@@ -388,6 +388,17 @@ Respuesta del PO del 26/11/2026 a la pregunta de la lista de contraseñas. «Rec
 
 - 2026-11-26 · **El texto de las palabras del contexto, aprobado.** El PO aprueba `cuenta.contrasena.error.contexto` tal como está («Error: la contraseña no puede contener «cocotta», tu alias ni tu correo.»). En la bóveda, `3654d3b`; la prueba del catálogo sale con código 0. La fecha de D-PASSWORDWORDS se corrige al 26/11/2026, el día en que el PO la tomó (`5385296` y, en la bóveda, `15a17ad`).
 
+- 2026-11-29 · **La revisión nativa del tramo 3, en cuatro partes,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad:
+
+  | Parte | Commits | Revisión | Resultado |
+  | --- | --- | --- | --- |
+  | 1 | `753f719`, los datos de Unicode | — | Sin revisión nativa: sus 9.931 líneas superan el límite de contexto (`lens_context_budget_exceeded`) y no se pueden partir. No se creó ninguna autoridad. La cubre la prueba que fija su SHA-256 frente al archivo oficial |
+  | 2 | `d4f068c`, la regla del alias | `review-fcb83073405c7894` | Aprobada tras una corrección |
+  | 3 | `c62b16f` y `fba2c9c` | `review-1399b61849a49aad` | Aprobada sin correcciones |
+  | 4 | `f145a0a` a `9073a15` | `review-36ce212864a0490c` | Aprobada sin correcciones |
+  - **El hallazgo de la parte 2** era falso. Decía que la prueba del esqueleto esperaba una «ñ» precompuesta y que fallaría. En `d4f068c`, el valor esperado ya era «n» más U+0303, y la prueba pasaba; pero las dos formas se ven iguales en pantalla.
+  - **La corrección obligatoria** (`ce2c9f2`, sobre `d4f068c`): los caracteres invisibles de esa prueba, como escapes `\u`, el mismo cambio que `94f03b5` hace después en la rama. Pasan 18 de 18. El validador dirigido la aprobó. La punta ya tiene esos escapes, así que la corrección no se lleva a la rama.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -397,4 +408,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-La revisión nativa del tramo 3 y su PR (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
+El PR del tramo 3 (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
