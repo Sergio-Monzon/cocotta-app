@@ -1,6 +1,7 @@
 // First, so that Sentry starts before anything else loads, when it has a DSN (ADR-0006).
 import './instrument.js';
 
+import { readIdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { createApp } from './create-app.js';
 import { parseDatabaseUrl } from './shared/database/database-url.js';
 import { corsOptions } from './shared/http/cors.js';
@@ -11,6 +12,9 @@ import { parsePort } from './shared/http/port.js';
 const port = parsePort(process.env.PORT);
 const databaseUrl = parseDatabaseUrl(process.env.DATABASE_URL);
 const cors = corsOptions(process.env.CORS_ALLOWED_ORIGINS);
+// Also refuses the variable of the Firebase Auth emulator in Cloud Run or with a project that is not
+// a `demo-` one, because with it the Admin SDK accepts unsigned tokens (ADR-0011).
+readIdentitySettings(process.env);
 
 const app = await createApp({ databaseUrl, cors });
 
