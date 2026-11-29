@@ -50,7 +50,7 @@ Plan del TFM, filas «Cuentas» (línea 69), «Autorización» (línea 107) y M2
 
 - **Seguridad:**
   - **El emulador:** la API se niega a arrancar en producción si `FIREBASE_AUTH_EMULATOR_HOST` está definida, porque con ella el Admin SDK puede dejar de comprobar las firmas. El despliegue también lo comprueba.
-  - **La contraseña:** el backend nunca la guarda ni la registra; solo la pasa en el alta (ADR-0003 y D-SIGNUPPASS). Una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry (ADR-0011).
+  - **La contraseña:** el backend nunca la guarda ni la registra; solo la pasa en el alta (ADR-0003 y D-SIGNUPPASS). T5 demuestra que el adaptador no la devuelve, ni la lanza, ni la escribe, y T7, que no llega a los registros ni a Sentry por HTTP (ADR-0011).
   - **El _guard_:** solo acepta tokens cuya cuenta existe en nuestra base de datos.
   - **Revisiones:** `security-review` en los PR de inicio de sesión y de permisos, y al cerrar M2; `judgment-day` (una ronda) sobre el _guard_ (`CLAUDE.md`).
 - **Legal:** con la invitación entran personas reales. Antes de invitar a la primera, Legal tiene que revisar:
@@ -98,7 +98,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - el código de invitación: un solo uso y caducidad;
   - la política de contraseña, de 15 caracteres como mínimo (D-PASSWORD15) y sin las palabras del contexto (D-PASSWORDWORDS);
   - con fast-check y al 100 %.
-- [ ] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada. **SEG**
+- [x] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada, porque es sensible para la seguridad, escribe más de 2 archivos no triviales y lee más de 4. **SEG** Hecha el 29/11/2026 (progreso de ese día).
 - [ ] T6 — El _guard_ global. Ruta: delegada. **SEG**
   - `@Public()`, también en `/health`;
   - la cuenta actual, que tiene que existir;
@@ -107,7 +107,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - CORS, con la enmienda de ADR-0002;
   - `judgment-day`.
 - [ ] T7 — Los primeros endpoints. Ruta: delegada. **SEG**
-  - el alta con invitación, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de que la contraseña no llega a los registros ni a Sentry (D-SIGNUPPASS), si no la hace T5;
+  - el alta con invitación, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de extremo a extremo de D-SIGNUPPASS: por HTTP, la contraseña no llega a los registros de la API ni al Sentry falso, tampoco cuando el alta falla. T5 ya lo prueba en el adaptador;
   - `GET /me`;
   - `PATCH /me`: la zona horaria, la respuesta del onboarding y el cambio de alias con su regla de 30 días;
   - todos con contratos, OpenAPI, cliente y pruebas de integración con otra cuenta y de concurrencia.
@@ -172,7 +172,7 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 
 | ID | Decisión | Recomendada |
 | --- | --- | --- |
-| D-SIGNUPPASS | **La contraseña pasa por la API solo en el alta:** la recibe por HTTPS y se la pasa a Identity Platform, y nunca la guarda ni la registra. ADR-0011 exige una prueba, en T5 o T7, de que no llega a los registros ni a Sentry | Sí |
+| D-SIGNUPPASS | **La contraseña pasa por la API solo en el alta:** la recibe por HTTPS y se la pasa a Identity Platform, y nunca la guarda ni la registra. ADR-0011 exige una prueba, en T5 o T7, de que no llega a los registros ni a Sentry. Se reparte: el adaptador en T5 y el recorrido por HTTP en T7 (29/11/2026) | Sí |
 | D-EMAILEXISTS | **Se acepta el desvío de AUTH-1** (G2-N21): el alta con un correo que ya tiene cuenta dice «no podemos crear una cuenta con este correo…» | Sí |
 | D-CODEATTEMPTS | **Tres altas con un correo que ya tiene cuenta agotan el código.** El contador vive en la tabla de las invitaciones y se suma fuera de la transacción que se deshace (ADR-0011). El código agotado tiene su error, en borrador | Corrección del orquestador |
 | D-TZPICK | **Ajustes solo ofrece «Usar la de este dispositivo»** (G2-N20). Un selector de todas las zonas queda para después, como aviso abierto | Sí |
@@ -229,7 +229,8 @@ Respuesta del PO del 26/11/2026 a la pregunta de la lista de contraseñas. «Rec
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
   - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
-  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota (`f68556e`); tras D-PASSWORDWORDS, `a6d7e6f` (las palabras del contexto) y el commit que la anota. En la bóveda, `148298b`, `126516f` (los textos de 15 caracteres, aprobados) y `34dd1db` (el error de las palabras del contexto), sin publicar. Sin PR todavía. Hasta las respuestas del 26/11/2026, son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026). D-PASSWORDWORDS añade 320 en `a6d7e6f` (progreso del 26/11/2026).
+  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota (`f68556e`); tras D-PASSWORDWORDS, `a6d7e6f` (las palabras del contexto) y el commit que la anota. En la bóveda, `148298b`, `126516f` (los textos de 15 caracteres, aprobados) y `34dd1db` (el error de las palabras del contexto), sin publicar. Fusionado en `develop` con el PR #43 (`9e17c90`) el 29/11/2026. Hasta las respuestas del 26/11/2026, son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026). D-PASSWORDWORDS añade 320 en `a6d7e6f` (progreso del 26/11/2026).
+  - Tramo 4, rama `feat/m2-identity` (T5), desde `develop` en `9e17c90`: `f48c529` (la negativa a arrancar con el emulador), `29173a7` (el puerto, el adaptador y las pruebas con el emulador) y el commit que anota T5. Sin PR todavía. Son 1.448 líneas escritas sin contar las 387 del lockfile (291 y 1.157), por encima de las 400 del presupuesto: más de dos tercios son pruebas (progreso del 29/11/2026).
 
 ## Progreso
 
@@ -399,13 +400,68 @@ Respuesta del PO del 26/11/2026 a la pregunta de la lista de contraseñas. «Rec
   - **El hallazgo de la parte 2** era falso. Decía que la prueba del esqueleto esperaba una «ñ» precompuesta y que fallaría. En `d4f068c`, el valor esperado ya era «n» más U+0303, y la prueba pasaba; pero las dos formas se ven iguales en pantalla.
   - **La corrección obligatoria** (`ce2c9f2`, sobre `d4f068c`): los caracteres invisibles de esa prueba, como escapes `\u`, el mismo cambio que `94f03b5` hace después en la rama. Pasan 18 de 18. El validador dirigido la aprobó. La punta ya tiene esos escapes, así que la corrección no se lleva a la rama.
 
+- 2026-11-29 · **El tramo 3, fusionado** en `develop` con el PR #43 (`9e17c90`).
+- 2026-11-29 · **T5 hecha: el puerto `IdentityProvider` y su adaptador de Firebase.** Ruta: delegada, con un redactor, porque es sensible para la seguridad, escribe más de 2 archivos no triviales y lee más de 4. Un día de calendario, el 29/11/2026 (D-MEASURE). Rama `feat/m2-identity`, desde `develop` en `9e17c90`. Commits `f48c529` (la negativa a arrancar; 291 líneas) y `29173a7` (el puerto, el adaptador y sus pruebas; 1.143 añadidas y 14 quitadas, sin las 387 del lockfile), más el de este documento.
+  - **La dependencia,** con el permiso del PO: `firebase-admin` 14.5.1, con licencia Apache-2.0 y publicada el 12/11/2026, que trae 47 paquetes.
+    - **`ignoredOptionalDependencies`** deja fuera `@google-cloud/firestore` y `@google-cloud/storage`, sus dependencias opcionales, que la API nunca carga. En pnpm 11 es el ajuste vigente. La documentación de pnpm 12 lo da por obsoleto en favor de `overrides` con `:optional`, que llegó en la 12.17: al subir de versión, hay que cambiarlo.
+    - **`@firebase/util` trae un script de instalación** para Firebase App Hosting: con `FIREBASE_WEBAPP_CONFIG`, puede pedir esa configuración a Google y la escribe en el paquete, con los hosts de los emuladores de ese momento. `allowBuilds` lo deja sin ejecutar, y el paquete conserva su valor por defecto, que no devuelve nada.
+    - **`testcontainers` 12.2.2** pasa a dependencia de desarrollo directa de la API, para construir la imagen del emulador. Ya estaba en el lockfile, en la misma versión, como dependencia de `@testcontainers/postgresql`: no se descarga nada nuevo.
+    - `pnpm audit --prod`: ninguna vulnerabilidad conocida. La CI usa Snyk, que no se ejecutó aquí.
+  - **La negativa a arrancar** (`f48c529`): `readIdentitySettings` (`accounts/adapters/identity/identity-settings.ts`) se lee en `main.ts`, como `parsePort`.
+    - **`FIREBASE_PROJECT_ID`,** siempre obligatoria, con la regla de Google para un ID de proyecto. El nombre dice el proveedor y qué es, y no es ninguno de los que el Admin SDK lee por su cuenta (`GOOGLE_CLOUD_PROJECT` y `GCLOUD_PROJECT`): la API pasa el proyecto siempre, y nada lo adivina de la máquina.
+    - **`FIREBASE_AUTH_EMULATOR_HOST`** impide arrancar si existe `K_SERVICE`, también vacía, o si el proyecto no empieza por `demo-`, y también si está vacía o no es `host:puerto`. `NODE_ENV` no cuenta. Cada mensaje nombra la variable, y repite el proyecto o el host, que no son secretos.
+    - **Comprobado fuera de las pruebas:** la API compilada termina con código 1 y el mensaje en los tres casos (Cloud Run, un proyecto real y sin proyecto), y la imagen de Compose con `K_SERVICE`, también.
+  - **El puerto** (`accounts/application/ports/identity-provider.ts`), con su _token_ `IDENTITY_PROVIDER` y sin tipos de NestJS ni de Firebase:
+    - `verifyIdToken(token, { checkRevoked })` devuelve el `uid`, `emailVerified` y `signedInAt`, que es `auth_time`, en segundos enteros;
+    - `createUser({ uid, email, password })` recibe el `uid`, porque ADR-0011 dice que lo genera la API, y devuelve el que guardó Identity Platform;
+    - `deleteUser(uid)` y `revokeRefreshTokens(uid)`.
+  - **El correo de verificación, conciliado con ADR-0011:** el Admin SDK no envía correos, y la web llama a `sendEmailVerification`. Así que la parte de la API es solo leer `emailVerified` del token, y el puerto no tiene ninguna operación de correo. Una prueba de integración recorre con el emulador lo que hará la web: pide el correo, sigue el código de su enlace y comprueba que solo un token posterior dice `true`.
+  - **El adaptador** (`firebase-identity-provider.ts`) y `IdentityModule.forRoot`, global como `DatabaseModule`:
+    - **una app de Firebase con nombre propio,** `cocotta-api`, que el módulo borra al apagarse, también con SIGTERM. `docker compose stop api` tarda 850 ms y termina con 143, como en T3;
+    - **`getAuth` lee la variable del emulador una sola vez,** al crear el servicio (comprobado en el código de 14.5.1), y el módulo lo crea al arrancar;
+    - **cada error del SDK es un `CodedError` sin causa,** porque el error del SDK guarda la petición, con la contraseña y el correo. Los códigos nuevos de `CODES`:
+
+      | Código | Error del SDK |
+      | --- | --- |
+      | `IDENTITY_TOKEN_INVALID` | `auth/argument-error`: mal formado, mal firmado o de otro proyecto |
+      | `IDENTITY_TOKEN_EXPIRED` | `auth/id-token-expired` |
+      | `IDENTITY_TOKEN_REVOKED` | Al verificar: `auth/id-token-revoked`, `auth/user-disabled` y `auth/user-not-found` |
+      | `IDENTITY_EMAIL_EXISTS` | `auth/email-already-exists` |
+      | `IDENTITY_USER_NOT_FOUND` | Al borrar o revocar: `auth/user-not-found` |
+      | `IDENTITY_PROVIDER_UNAVAILABLE` | `app/network-error` y `app/network-timeout` |
+      | `IDENTITY_PROVIDER_FAILED` | Cualquier otro error, también uno sin código |
+
+  - **El emulador en Testcontainers** (`test/integration/support/firebase-auth.ts`): construye `docker/firebase-auth`, sin imágenes de terceros, y espera a que responda. El proyecto sale del `Dockerfile`, y la prueba falla si Compose da otro a la API. Las cuentas se borran por la API REST del emulador antes de cada prueba del adaptador. La imagen se llama `cocotta-firebase-auth-test` y se queda en la máquina, 911 MB, para no instalar `firebase-tools` en cada ejecución: la primera tardó 98 s, y las siguientes, 11 s. `docker image rm cocotta-firebase-auth-test` la borra.
+  - **En Compose,** el servicio `api` recibe `FIREBASE_PROJECT_ID: demo-cocotta` y `FIREBASE_AUTH_EMULATOR_HOST: firebase-auth:9099`, y espera a que el emulador esté sano. `.env.example` documenta las dos variables para la API ejecutada desde la máquina.
+  - **D-SIGNUPPASS, la parte del adaptador** (`test/integration/identity/signup-password.test.ts`): `createUser` con una contraseña reconocible, cuando el alta va bien, cuando el correo ya tiene cuenta y cuando el emulador no responde. La contraseña no está en lo que devuelve, ni en el mensaje, la pila, el JSON, la inspección completa y la cadena de causas del error, ni en nada de lo escrito en `stdout`, `stderr`, la consola o los avisos del proceso durante la llamada. El recorrido por HTTP, los registros y el Sentry falso quedan para T7.
+  - **Rojo y verde:**
+    - **La negativa:** contra una versión que no comprobaba nada, fallaron 30 de las 40 pruebas; las 10 que pasaban eran las que aceptan. Verde: 40 de 40. Cuatro mutaciones, cada una con una prueba que falla: `K_SERVICE` vacía tomada como ausente, `demo` sin el guion, la variable del emulador vacía tomada como ausente y sin límite de puerto.
+    - **Las pruebas unitarias:** la de `CODES` falló, con 2 códigos donde esperaba 9, y otros tres archivos no encontraban los módulos. Verde: 74 pruebas en esos seis archivos.
+    - **Las de integración** pasaron, 16 de 16, la primera vez que se ejecutaron, ya con el adaptador escrito. El rojo se observó con mutaciones:
+      - reenviar el error del SDK hace fallar 2 pruebas de D-SIGNUPPASS;
+      - guardarlo como causa del `CodedError` también, porque la prueba encuentra la contraseña en el error, cuando el correo ya tiene cuenta y cuando el emulador no responde;
+      - un usuario borrado tomado como token no válido, y el error de red sin traducir, una prueba cada uno.
+    - **El módulo y `createApp`:** pedir siempre `checkRevoked` hace fallar la prueba unitaria del adaptador. Sin `deleteApp`, falla la del módulo, y en las de `createApp` la segunda app choca con el nombre de la primera: NestJS aborta el proceso (código 134). Sin `IdentityModule` en `AppModule.forRoot`, fallan 2 pruebas de `createApp`.
+    - **Después del verde,** cuatro casos unitarios para lo que el emulador no puede provocar: un tiempo agotado y errores sin código de Firebase. Quitar el tiempo agotado de la traducción hace fallar uno. Una mutación sobrevive, sin consecuencias: tomar como texto un código que no lo es, porque nunca coincide con ningún caso.
+  - **Lo observado en el emulador,** anotado en ADR-0011 («Supuestos»):
+    - con él, `verifyIdToken` pregunta siempre por la cuenta, con `checkRevoked` o sin él, así que solo la prueba unitaria ve lo que pide el adaptador;
+    - `revokeRefreshTokens` cuenta en segundos enteros, y la prueba espera al segundo siguiente al inicio de sesión;
+    - no aplica ninguna política de contraseñas: acepta 6 caracteres, rechaza menos con `WEAK_PASSWORD`, y `getPasswordPolicy` responde 501.
+  - **Comprobaciones,** en `29173a7`: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm lint:control`, 14 reglas; `pnpm check:no-coverage-ignore`, ninguno en 171 archivos. Docker respondía (29.8.0), y `pnpm test:coverage` dio 86 archivos y 1.502 pruebas en verde, con 99,89 % de sentencias, 98,34 % de ramas, 100 % de funciones y 100 % de líneas, y los cuatro archivos nuevos al 100 %. `pnpm test:integration`: 10 archivos y 131 pruebas. `pnpm openapi:check`: al día, sin cambios. `pnpm test:e2e`: 45 pruebas en verde, con la API sana junto al emulador. _gitleaks_ sobre `develop..HEAD`: sin fugas en 2 commits. La revisión nativa no se ejecutó: queda para el orquestador.
+  - **Para las tareas siguientes:**
+    - **T6:** `IDENTITY_TOKEN_INVALID`, `IDENTITY_TOKEN_EXPIRED` e `IDENTITY_TOKEN_REVOKED` responden 401, e `IDENTITY_PROVIDER_UNAVAILABLE`, 503. El _guard_ no pide `checkRevoked`. Con el emulador, una sesión revocada, desactivada o borrada se rechaza siempre, cosa que Identity Platform solo hace con `checkRevoked`: una prueba del _guard_ no puede apoyarse en esa diferencia.
+    - **T7:** el `uid` lo genera la API y se pasa a `createUser`. `IDENTITY_EMAIL_EXISTS` suma el intento de D-CODEATTEMPTS. `IDENTITY_PROVIDER_FAILED` e `IDENTITY_PROVIDER_UNAVAILABLE` acaban en 5xx. Con el emulador, solo el dominio exige los 15 caracteres.
+    - **T13:** `revokeRefreshTokens` cuenta en segundos, y `deleteUser` responde `IDENTITY_USER_NOT_FOUND` si el usuario ya no existe.
+    - **T14:** `FIREBASE_PROJECT_ID` en el servicio, y la cuenta de servicio de Cloud Run necesita permiso para crear y borrar usuarios, sin comprobar cuál.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 - **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
 - **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
+- **`FIREBASE_PROJECT_ID` en el servicio de Cloud Run** (T14), junto a `DATABASE_URL`: desde T5, la API tampoco arranca sin ella. Nunca `FIREBASE_AUTH_EMULATOR_HOST`, con la que la API se niega a arrancar en Cloud Run. La cuenta de servicio del servicio necesita además permiso para gestionar los usuarios de Identity Platform, sin comprobar con qué rol.
 
 ## Siguiente paso
 
-El PR del tramo 3 (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.
+El PR del tramo 4 (`feat/m2-identity`) contra `develop`. Luego, T6: el _guard_ global.
