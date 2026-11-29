@@ -2,5 +2,10 @@
   // Separate from the domain's tsconfig because test libraries can pull in Node types.
   // Editors and typed linting pick this file up for everything under `test/`.
   "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // The tests import the generator of the confusables, a plain script with JSDoc types
+    // (`scripts/generate-confusables.mjs`), to compare its output with the module it wrote.
+    "allowJs": true
+  },
   "include": [".", "../src", "../vitest.config.ts"]
 }

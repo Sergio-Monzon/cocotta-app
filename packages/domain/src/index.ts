@@ -1,2 +1,53 @@
-export { ALIAS_MAX_LENGTH, parseAliasFormat } from './alias/alias-format.js';
+export { parseAlias } from './alias/alias.js';
+export type { AliasResult, AliasViolation } from './alias/alias.js';
+export { ALIAS_CHANGE_INTERVAL_DAYS, aliasChangeWindow } from './alias/alias-change.js';
+export type { AliasChangeInput, AliasChangeWindow } from './alias/alias-change.js';
+export { ALIAS_MAX_LENGTH, ALIAS_MIN_LENGTH, parseAliasFormat } from './alias/alias-format.js';
 export type { AliasFormatResult, AliasFormatViolation } from './alias/alias-format.js';
+export {
+  checkInvitation,
+  INVITATION_VALIDITY_HOURS,
+  invitationExpiresAt,
+  isInvitationSpent,
+  MAX_TAKEN_EMAIL_ATTEMPTS,
+} from './invitation/invitation.js';
+export type {
+  InvitationCheck,
+  InvitationRefusal,
+  InvitationState,
+} from './invitation/invitation.js';
+export {
+  formatInvitationCode,
+  INVITATION_CODE_ALPHABET,
+  INVITATION_CODE_BITS,
+  INVITATION_CODE_LENGTH,
+  invitationCodeFromRandom,
+  parseInvitationCode,
+} from './invitation/invitation-code.js';
+export type { InvitationCodeResult } from './invitation/invitation-code.js';
+export {
+  checkPassword,
+  PASSWORD_CONTEXT_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from './password/password-policy.js';
+export type {
+  PasswordCheck,
+  PasswordContext,
+  PasswordViolation,
+} from './password/password-policy.js';
+export { addDays, localDateOf } from './time-zone/local-date.js';
+export type { LocalDate } from './time-zone/local-date.js';
+export {
+  effectiveTimeZone,
+  nextLocalDay,
+  parseTimeZone,
+  scheduleTimeZoneChange,
+} from './time-zone/time-zone.js';
+export type {
+  AccountTimeZone,
+  PendingTimeZone,
+  TimeZoneChange,
+  TimeZoneResult,
+  TimeZoneViolation,
+} from './time-zone/time-zone.js';

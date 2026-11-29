@@ -92,11 +92,11 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - una prueba de que existe `enableShutdownHooks()`;
   - las migraciones de las cuentas (uid, alias, clave del alias única, zona horaria, respuesta del onboarding, preferencias de ACC-1, fecha del último cambio de alias), de las claves de los alias, activas y retiradas, en una sola tabla (ADR-0013), y de las invitaciones, con el contador de altas fallidas por un correo que ya tiene cuenta (D-CODEATTEMPTS, ADR-0011);
   - el tipo `Database`.
-- [ ] T4 — El dominio. Ruta: delegada. **SEG**
+- [x] T4 — El dominio. Ruta: delegada. **SEG** Hecha el 26/11/2026, con las respuestas del PO del 26/11/2026 (progreso de ese día).
   - el alias: el esqueleto UTS #39, los reservados, el mínimo de 3 y los puntos;
   - la zona horaria IANA;
   - el código de invitación: un solo uso y caducidad;
-  - la política de contraseña, de 12 caracteres como mínimo;
+  - la política de contraseña, de 15 caracteres como mínimo (D-PASSWORD15) y sin las palabras del contexto (D-PASSWORDWORDS);
   - con fast-check y al 100 %.
 - [ ] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada. **SEG**
 - [ ] T6 — El _guard_ global. Ruta: delegada. **SEG**
@@ -180,6 +180,19 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 | D-ALIASFIRST | **Los 30 días del alias cuentan también desde el alta,** como dice ADR-0013 | Sí |
 | D-FORMLAYOUT | **Los formularios de página** miden como mucho `form.max-width`, un token nuevo de 30 rem, como `overlay.max-width`, centrados con `space.gutter` a los lados, con `space.stack-lg` entre campos y `space.stack-xl` entre grupos. El token entra en G1 y en `packages/tokens` con T10 o T11, no antes | Sin recomendación |
 
+Respuestas del PO del 26/11/2026 a las preguntas de T4. «Recomendada» dice si coincide con lo que proponía la pregunta.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-PASSWORD15 | **Al menos 15 caracteres,** la buena práctica que recomienda NIST SP 800-63B-4 (§ 3.1.1.2) cuando la contraseña es el único factor, citada como referencia y no como requisito (D-PASSWORDWORDS). Corrige los 12 de D-PASSWORD; siguen el máximo de 4.096, sin reglas de composición y sin normalizar. También en la política de Identity Platform (T14). Los dos textos de G2 que dicen 12 pasan a 15 y vuelven a borrador | Sí |
+| D-ALIASBRAND | **Ningún alias lleva la marca:** se rechaza todo alias cuya clave contenga la de «cocotta», lleve lo que lleve además («cocotta_oficial», «soporte_cocotta», «admin.cocotta», «c0cotta_x»), con el error `alias.error.reservado`. Los demás reservados siguen rechazándose solo con la clave entera | Sin recomendación |
+
+Respuesta del PO del 26/11/2026 a la pregunta de la lista de contraseñas. «Recomendada» dice si coincide con lo que proponía el redactor.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-PASSWORDWORDS | **Sin lista de contraseñas comunes, con las palabras del contexto:** la contraseña no puede contener «cocotta», el alias ni la parte del correo antes de la «@», con mayúsculas o sin ellas. NIST SP 800-63B-4 es una referencia de buena práctica, no un requisito: es una guía federal de Estados Unidos, y la norma que obliga, el art. 32 del RGPD, no fija ninguna regla concreta para las contraseñas. Sustituye a D-PASSWORDLIST, del 26/11/2026, que pedía la lista del NCSC filtrada a 15 caracteres y no llegó a aplicarse | No |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -215,7 +228,8 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
 - **Estrategia:** `ask-on-risk`, con tramos independientes contra `develop`, como en M0 y M1. El PR de la versión va de `develop` a `main`, con el tag `v0.3.0`.
 - **Tramos:** se anotan aquí según se cierren, con los commits de cada PR.
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
-  - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Sin PR todavía. Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
+  - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
+  - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota (`f68556e`); tras D-PASSWORDWORDS, `a6d7e6f` (las palabras del contexto) y el commit que la anota. En la bóveda, `148298b`, `126516f` (los textos de 15 caracteres, aprobados) y `34dd1db` (el error de las palabras del contexto), sin publicar. Sin PR todavía. Hasta las respuestas del 26/11/2026, son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026). D-PASSWORDWORDS añade 320 en `a6d7e6f` (progreso del 26/11/2026).
 
 ## Progreso
 
@@ -290,6 +304,100 @@ Respuestas del PO del 25/11/2026 a las preguntas de T2. «Recomendada» dice si 
   - **Corregido en la regla de la API:** el comando para crear una migración necesita `-j sql`; sin él, `node-pg-migrate` crea un archivo de JavaScript (comprobado al crear estas tres).
 - 2026-11-26 · **La revisión nativa del tramo 2,** de `b6f4d57` a `2abaa92` (`review-1f3a1a1fc759a08d`): riesgo medio por el cambio en `.claude/rules/api.md`, 1.591 líneas, con el consentimiento del PO y la lente de fiabilidad. Aprobada sin correcciones y reconocida. `pnpm test`, repetido por el orquestador: 1.033 de 1.033. `alias_keys` queda sin `created_at`, como dicen ADR-0013 y P-49: el encargo que lo pedía estaba mal.
 - 2026-11-26 · **El PO da el permiso para T4:** descargar `confusables.txt` de Unicode 18.0.0 (`https://www.unicode.org/Public/18.0.0/security/confusables.txt`) y la licencia (`https://www.unicode.org/license.txt`), a `packages/domain/vendor/unicode-18.0.0/` (ADR-0013 § 4).
+- 2026-11-26 · **T4 hecha: el dominio.** Ruta: delegada, con un redactor, porque lee más de 4 archivos y escribe más de 2 no triviales. Un día de calendario, el 26/11/2026 (D-MEASURE). Rama `feat/m2-domain`, desde `develop` en `c00ae5f`. Commits `753f719` (los datos de Unicode, solos; 30 líneas sin contarlos), `d4f068c` (el alias; 970 añadidas y 67 quitadas, 96 de ellas del módulo generado), `c62b16f` (la zona horaria y el cambio del alias; 707) y `fba2c9c` (la invitación y la contraseña; 594 y 1), más el de este documento.
+  - **Los archivos de Unicode,** descargados sin tocar con el permiso del PO, en `packages/domain/vendor/unicode-18.0.0/`:
+
+    | Archivo | Tamaño | SHA-256 |
+    | --- | --- | --- |
+    | `confusables.txt` | 763.128 bytes | `6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92` |
+    | `LICENSE.txt` | 1.995 bytes | `e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96` |
+
+    `confusables.txt` dice «Version: 18.0.0» y «Date: 2026-08-06», y trae 6.712 entradas, todas de tipo `MA`, con finales LF y sin BOM. `LICENSE.txt` es la Unicode License v3. El SHA-256 del _blob_ confirmado es el mismo. Su `README.md` da el origen, el tamaño y el SHA-256; Prettier no los toca (`.prettierignore`) y un `.editorconfig` en `vendor/` impide que el editor les quite los espacios del final, que algunas líneas tienen.
+
+  - **El alias** (`d4f068c`), como dice ADR-0013:
+    - `parseAliasFormat` sigue con su nombre: NFC, los caracteres, de 3 a 24 y los puntos, en ese orden. `parseAlias` añade los reservados y devuelve la forma guardada y su clave. «No disponible» queda para T7, que pregunta a `alias_keys`. Cada violación tiene su error de G2 § 15: `invalid_characters` (`alias.error.caracteres`), `too_short` (`corto`), `too_long` (`largo`), `misplaced_dot` (`puntos`) y `reserved` (`reservado`).
+    - **Cambios de comportamiento,** que ADR-0013 ya pedía: una «ñ» escrita como «n» y la tilde se acepta como «ñ»; el texto vacío es `too_short`, porque G2 no tiene un error de vacío, y desaparece la violación `empty`. NFC también convierte el signo de kelvin en «K», así que se guarda como «k»; ADR-0013 § 1 lo dice ahora.
+    - **La clave:** el esqueleto de UTS #39 18.0.0 (NFD, quitar `Default_Ignorable_Code_Point` con la propiedad de JavaScript, los prototipos y NFD) y un confusable propio, «O» → «o». **De los caracteres permitidos, solo tres tienen entrada en la tabla:** «0» da «O», en mayúscula; «1» da «l»; y «m» da «rn». Los demás, también la tilde de la «ñ» y el acento de «anónimo», son su propio prototipo. Por eso «rnarta» choca con «marta», «1ola» con «lola» y, con el confusable propio, «c0cotta» con «cocotta»; «peña» y «pena», no. La tabla tampoco junta «vv» con «w», ni «cl» con «d», ni «i» con «l».
+    - **El módulo generado** (`src/alias/confusables.generated.ts`) tiene los prototipos de 40 caracteres, con el aviso de Unicode arriba. Lo escribe `scripts/generate-confusables.mjs` (`pnpm --filter @cocotta/domain run confusables:generate`), que lee los caracteres y los reservados de `src/alias/alias-lists.ts`, el mismo archivo que el dominio, y se para ante cualquier línea de la tabla que no entienda. Un carácter sin prototipo en el dominio hace fallar la clave, en lugar de quedarse como el suyo.
+    - **Las tres pruebas de ADR-0013 § 4,** comprobadas con una mutación cada una: un byte de la cabecera de `confusables.txt` cambiado hace fallar la del SHA-256; un comentario del módulo, la de la salida del script; y «m» con su propio prototipo, la de los prototipos fijados y siete más.
+  - **La zona horaria y el cambio del alias** (`c62b16f`):
+    - `parseTimeZone` usa `Intl`, que es parte de JavaScript y no lee nada de la máquina si recibe la zona. Rechaza los desplazamientos como «+01:00», que `Intl` acepta, y guarda el nombre que da `Intl`: «europe/madrid» se guarda como Europe/Madrid, y Node 24 guarda Asia/Kolkata como Asia/Calcutta.
+    - `nextLocalDay` da el día en que empieza un cambio, el siguiente día local en la zona en vigor; `effectiveTimeZone`, la zona en vigor en un instante; y `scheduleTimeZoneChange`, lo que guarda la cuenta: asienta antes un cambio pendiente que ya empezó, cancela el pendiente si se pide la zona en vigor y nunca deja la pendiente igual a la actual, como pide la tabla.
+    - `aliasChangeWindow` compara días locales: el primer día permitido es el del último cambio más 30, y el alta cuenta (D-ALIASFIRST). Probado con el cambio de hora de Madrid y con Santiago de Chile, donde el 6/9/2026 no tiene 00:00.
+    - `localDateOf` y `addDays` (`src/time-zone/local-date.ts`) son los días locales que también usarán las marcas.
+  - **La invitación y la contraseña** (`fba2c9c`):
+    - **El código:** 24 símbolos de la base 32 de Crockford (sin «I», «L», «O» ni «U»), en seis grupos de cuatro. Son 120 bits: la tabla de T3 guarda un SHA-256 de 32 bytes sin sal, y NIST SP 800-63B solo admite guardar así un secreto de 112 bits o más; por debajo pide sal y un esquema de contraseñas. Quien escribe «O», «I» o «L» obtiene el dígito que parece, y solo cuentan letras y dígitos ASCII. `invitationCodeFromRandom` recibe los 24 bytes aleatorios del script de T9, sin sesgo, porque 256 es 8 × 32.
+    - **El _hash_ no está en el dominio,** que no tiene tipos de Node: el puerto que lo calcula es de los casos de uso de la API (ADR-0004), en T7, sobre la forma canónica en UTF-8.
+    - `checkInvitation` responde en el orden de ADR-0011: usada, agotada, caducada y no existe, con `expires_at` como primer instante en que ya no vale. `invitationExpiresAt` suma 336 horas, e `isInvitationSpent` dice si el contador llegó a 3 (D-CODEATTEMPTS).
+    - `checkPassword`: de 12 a 4.096 puntos de código, como cuenta NIST, sin normalizar, porque Identity Platform guarda la contraseña tal como le llega y la web inicia sesión con lo que se escribe. Sin reglas de composición, y la respuesta es siempre uno de tres valores fijos, así que nunca lleva la contraseña.
+  - **Rojo y verde.** Las pruebas del formato del alias dieron 18 fallos con el código anterior (el mínimo de 3, los puntos, NFC y la forma que pide la tabla); las de los demás módulos fallaron primero porque no existían. Con el código, 318 pruebas en 10 archivos, al 100 % de sentencias, ramas, funciones y líneas. Las propiedades de fast-check comparan la clave con las equivalencias de la tabla, rechazan cualquier variante de un reservado, comprueban que lo que se guarda cumple las restricciones de T3 y que un cambio de zona nunca mueve el día de hoy.
+  - **Comprobaciones,** al cerrar T4: `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 73 archivos y 1.277 pruebas en verde; `pnpm test:domain`, 10 archivos y 318 pruebas, al 100 %; `pnpm check:no-coverage-ignore`, ninguno en 167 archivos; `pnpm lint:control`, 14 reglas. **`pnpm test:coverage` no se ejecutó:** Docker no estaba arrancado (`docker info` no encuentra el servicio), y el encargo pedía no arrancarlo. La revisión nativa no se ejecutó: queda para el orquestador.
+  - **Para las tareas siguientes:**
+    - **T7:** el puerto del _hash_ del código; la condición `created_at <= now` en el `UPDATE` que gasta el código, porque la restricción `invitations_used_in_time` fallaría si el reloj de la API va por detrás del del script; y `scheduleTimeZoneChange` para `PATCH /me`.
+    - **T11:** la web puede usar `parseAliasFormat` sin el módulo de los confusables, y tiene que limitar la contraseña a 4.096 caracteres, porque `too_long` no tiene texto en G2.
+    - **T12:** comparar la zona del dispositivo con la de la cuenta después de pasar las dos por `Intl` del navegador, porque cada motor nombra a su manera algunas zonas (Asia/Kolkata y Asia/Calcutta).
+  - **Sin hacer, fuera de lo autorizado:** ADR-0013 § 5 pide el aviso de Unicode también «en las licencias de terceros del repositorio», que hoy es el apartado «Licencia» del `README.md` de la raíz; ADR-0011 podría anotar la forma del código.
+  - **Preguntas para el PO:**
+    - **La contraseña:** NIST SP 800-63B-4, que sustituye a la revisión 3 desde el 1/8/2025, pide al menos 15 caracteres cuando la contraseña es el único factor, como aquí (§ 3.1.1.2). D-PASSWORD cita NIST con 12. ¿Se quedan los 12 o pasan a 15? Cambiarlo toca D-PASSWORD, ADR-0011, dos textos de G2 y la política de Identity Platform (T14).
+    - **Los reservados:** ADR-0013 («Consecuencias») deja para T4 y el PO si la lista necesita más entradas, porque solo chocan las variantes confusables. Hoy «cocotta_oficial» o «soporte_cocotta» se aceptan. ¿Se añaden entradas?
+- 2026-11-26 · **Las respuestas del PO a T4, aplicadas** el mismo día, en la misma rama: D-PASSWORD15 y D-ALIASBRAND (tabla «Decisiones»), y los dos pendientes que quedaban fuera de lo autorizado. Ruta: delegada, con el mismo redactor. Un día de calendario (D-MEASURE).
+  - **Antes, una corrección** (`94f03b5`; 22 líneas cambiadas): las pruebas del alias, de la clave y de la contraseña tenían como caracteres literales las marcas que se combinan, los de ancho cero, los de dirección, el signo de kelvin y una «а» cirílica, que no se ven o no se distinguen de las latinas. Ahora son escapes `\u…`, como antes de T4. Las pruebas no cambian de sentido: 318 en verde.
+  - **D-PASSWORD15** (`fcf22f6`; 35 añadidas y 32 quitadas): `PASSWORD_MIN_LENGTH` es 15. Rojo: con el mínimo de 12, fallaron 4 pruebas (el mínimo publicado y las contraseñas de 12, 13 y 14 puntos de código); verde con 15. ADR-0011 pone 15 en la política de Identity Platform, dentro de su margen de 6 a 30, y cita NIST SP 800-63B-4 § 3.1.1.2, comprobado en `https://pages.nist.gov/800-63-4/sp800-63b/authenticators/` el 26/11/2026.
+  - **D-ALIASBRAND** (`74ed1f9`; 92 y 16): `BRAND_ALIAS` en `alias-lists.ts`, y `parseAlias` rechaza como `reserved` toda clave que contenga la de «cocotta». Rojo: 9 fallos (la constante, siete alias como «cocotta_oficial» o «la_c0c0tta_de_ana», y la propiedad); verde después. Dos propiedades nuevas: cualquier alias construido alrededor de una forma de «cocotta» que se lee como ella se rechaza, y un alias cuya clave no la contiene recibe la misma respuesta que sin la regla. «soporte_tecnico», «admin2» y «coco_tta» se siguen aceptando. ADR-0013 § 2 y «Consecuencias» lo dicen.
+  - **Los pendientes** (`995132e`; 14): el apartado «Licencia» del `README.md` nombra los datos de Unicode y el módulo generado bajo la Unicode License v3 (ADR-0013 § 5), y ADR-0011 anota la forma del código de invitación.
+  - **En la bóveda** (`148298b`; 40 y 27): los dos textos de G2 § 15, con la misma voz y en borrador pendiente de la aprobación del PO:
+    - `cuenta.campo.contrasena.ayuda`: «Al menos 15 caracteres. No hace falta mezclar mayúsculas, números ni símbolos: una frase que recuerdes sirve.»
+    - `cuenta.contrasena.error.corta`: «Error: la contraseña necesita al menos 15 caracteres.»
+
+    § 15 cambia su estado, c6 y la nota de «Textos», y gana su entrada en el registro de cambios. La prueba del catálogo espera ahora esos dos borradores, 15 en los dos textos y ningún 12. **Ya fallaba antes de este cambio:** `dc23e30` aprobó en el catálogo los tres textos de D-CODEATTEMPTS y D-ONBOARDINGAJUSTES, pero la prueba los seguía esperando como borradores, y daba 3 fallos; `prueba_catalogo.txt` no se había regenerado y seguía diciendo 0. Rojo, con la prueba nueva y el catálogo viejo: 4 fallos. Verde: 0 fallos, la copia `icu_g2.json` idéntica byte a byte (`cmp`) y `prueba_catalogo.txt` regenerado.
+
+  - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores; `pnpm test`, 73 archivos y 1.297 pruebas en verde; `pnpm test:domain`, 10 archivos y 338 pruebas, al 100 % de sentencias, ramas, funciones y líneas; `pnpm check:no-coverage-ignore`, ninguno en 167 archivos. Docker ya respondía (29.8.0), y `pnpm test:coverage`: 81 archivos y 1.412 pruebas en verde, con 99,88 % de sentencias, 98,2 % de ramas, 100 % de funciones y 100 % de líneas. La revisión nativa no se ejecutó: queda para el orquestador.
+  - **Pregunta para el PO:** NIST SP 800-63B-4 también exige («SHALL», § 3.1.1.2) comparar la contraseña con una lista de contraseñas comunes, esperables o filtradas, y D-PASSWORD no lo pide. ¿Se añade, por ejemplo en T7, o queda como desvío escrito en ADR-0011?
+- 2026-11-26 · **Los dos textos de la contraseña, aprobados** por el PO (bóveda, `126516f`): el error tal cual y una ayuda nueva, «Al menos 15 caracteres. Puedes usar una frase con espacios, como tres o cuatro palabras que recuerdes.»
+- 2026-11-26 · **D-PASSWORDWORDS: las palabras del contexto en la contraseña, sin lista.** Ruta: delegada, con el mismo redactor, porque escribe en dos repositorios y en más de 2 archivos no triviales.
+  - **Por qué no hay lista** (tabla «Decisiones»). El PO había pedido el 26/11/2026 la lista de las 100.000 contraseñas más usadas del NCSC, filtrada a las de 15 o más (D-PASSWORDLIST), y el redactor se detuvo antes de incorporarla:
+    - la web del NCSC deja reutilizar su contenido con la Open Government Licence v3.0, y Have I Been Pwned no pone condiciones a Pwned Passwords;
+    - pero la OGL v3.0 no cubre los datos personales, y entre las 331 entradas de 15 o más hay una con forma de dirección de correo personal y muchas con forma de nombre y apellidos, a menudo con un año.
+
+    El PO decidió entonces no adoptar ninguna lista. Las fuentes y las razones están en ADR-0011. La copia descargada para revisarla estaba fuera del repositorio y se borró.
+
+  - **La regla** (`a6d7e6f`; 284 añadidas y 36 quitadas, 60 de ellas en ADR-0011). `checkPassword(password, context?)` recibe, si se conocen, el alias y el correo (`PasswordContext`), y rechaza con `contains_context` una contraseña que contenga «cocotta», que se comprueba siempre, el alias o la parte del correo antes de su última «@», o el correo entero si no tiene ninguna. La longitud se sigue comprobando primero.
+    - **La comparación:** sin distinguir mayúsculas, con `toLowerCase`, y en NFC, solo para comparar. Lo que se cuenta y lo que se envía no cambia.
+    - **Las palabras cuentan desde 4 puntos de código** (`PASSWORD_CONTEXT_MIN_LENGTH`), medidos en la forma que se compara. Una palabra vacía o muy corta nunca rechaza todo: «ana» no rechaza «una banana muy grande». Un alias de 3 caracteres no se comprueba.
+    - **La respuesta** sigue siendo uno de cuatro valores fijos, sin la contraseña. `index.ts` exporta la constante y el tipo nuevos, y `checkPassword(password)` sigue valiendo, porque el contexto es opcional.
+  - **Rojo y verde.** Con la regla anterior, 14 de las 44 pruebas de la contraseña fallaron: la constante, «cocotta» en cuatro posiciones, el alias, el correo, la última «@», el correo sin «@», NFC y la propiedad. Verde: 44 de 44.
+
+    Con mutaciones, dos sobrevivieron al principio: el correo sin «@» cortado en su último carácter y `indexOf` en lugar de `lastIndexOf`. Dos ejemplos nuevos las matan. Las demás fallan todas: el mínimo en 3, sin NFC, sin minúsculas, el mínimo en 0, `every` en lugar de `some` y una palabra que falta tomada como encontrada.
+
+    Tres propiedades de fast-check:
+    - una palabra de 4 o más, en cualquier caja y con lo que lleve alrededor, se rechaza;
+    - una de menos de 4 nunca cambia la respuesta;
+    - el contexto solo puede añadir `contains_context`.
+
+  - **ADR-0011:** el apartado de la contraseña cita NIST SP 800-63B-4 como buena práctica, no como requisito, y nombra el art. 32 del RGPD como la norma que obliga. Gana dos apartados:
+    - «Las palabras del contexto», con la comparación y dónde se comprueban: en el alta, en la API; en la web, antes de enviar, también en c9, donde solo la aplica la web. Identity Platform no lo hace;
+    - «Sin lista de contraseñas comunes», con sus cuatro razones.
+
+    También ganan entradas las alternativas, las consecuencias, los supuestos comprobados y las fuentes. D-PASSWORD15, en la tabla «Decisiones», ya dice «la buena práctica que recomienda».
+
+  - **En la bóveda** (`34dd1db`; 44 añadidas y 17 quitadas): `cuenta.contrasena.error.contexto`, «Error: la contraseña no puede contener «cocotta», tu alias ni tu correo.», en borrador pendiente de la aprobación del PO, con su `uso`, que cita G2 § 15. § 15 cambia su estado, c6, «Textos» y su tabla, y gana su entrada en el registro de cambios. El `uso` de `cuenta.contrasena.error.corta` ya no dice que no hay otra regla.
+
+    Rojo: con la prueba nueva y el catálogo viejo, 3 fallos (las 99 claves, el mensaje de estado en minúscula y el texto fijado). Verde: `node prueba_catalogo.mjs > ../icu/prueba_catalogo.txt` termina con 0 y 0 fallos, y la copia `icu_g2.json` es idéntica byte a byte (`cmp`).
+
+  - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin errores. `pnpm test`: 73 archivos y 1.321 pruebas en verde. `pnpm test:domain`: 10 archivos y 362 pruebas, al 100 % de sentencias, ramas, funciones y líneas. `pnpm check:no-coverage-ignore`: ninguno en 167 archivos. Docker respondía (29.8.0), y `pnpm test:coverage` dio 81 archivos y 1.436 pruebas en verde, con 99,89 % de sentencias, 98,23 % de ramas, 100 % de funciones y 100 % de líneas. La revisión nativa no se ejecutó: queda para el orquestador.
+
+- 2026-11-26 · **El texto de las palabras del contexto, aprobado.** El PO aprueba `cuenta.contrasena.error.contexto` tal como está («Error: la contraseña no puede contener «cocotta», tu alias ni tu correo.»). En la bóveda, `3654d3b`; la prueba del catálogo sale con código 0. La fecha de D-PASSWORDWORDS se corrige al 26/11/2026, el día en que el PO la tomó (`5385296` y, en la bóveda, `15a17ad`).
+
+- 2026-11-29 · **La revisión nativa del tramo 3, en cuatro partes,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad:
+
+  | Parte | Commits | Revisión | Resultado |
+  | --- | --- | --- | --- |
+  | 1 | `753f719`, los datos de Unicode | — | Sin revisión nativa: sus 9.931 líneas superan el límite de contexto (`lens_context_budget_exceeded`) y no se pueden partir. No se creó ninguna autoridad. La cubre la prueba que fija su SHA-256 frente al archivo oficial |
+  | 2 | `d4f068c`, la regla del alias | `review-fcb83073405c7894` | Aprobada tras una corrección |
+  | 3 | `c62b16f` y `fba2c9c` | `review-1399b61849a49aad` | Aprobada sin correcciones |
+  | 4 | `f145a0a` a `9073a15` | `review-36ce212864a0490c` | Aprobada sin correcciones |
+  - **El hallazgo de la parte 2** era falso. Decía que la prueba del esqueleto esperaba una «ñ» precompuesta y que fallaría. En `d4f068c`, el valor esperado ya era «n» más U+0303, y la prueba pasaba; pero las dos formas se ven iguales en pantalla.
+  - **La corrección obligatoria** (`ce2c9f2`, sobre `d4f068c`): los caracteres invisibles de esa prueba, como escapes `\u`, el mismo cambio que `94f03b5` hace después en la rama. Pasan 18 de 18. El validador dirigido la aprobó. La punta ya tiene esos escapes, así que la corrección no se lleva a la rama.
 
 ## Avisos abiertos
 
@@ -300,4 +408,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El PR del tramo 2 (`feat/m2-database`, T3) contra `develop`. Después, T4, el dominio, con el permiso de descarga ya dado.
+El PR del tramo 3 (`feat/m2-domain`) contra `develop`. Luego, T5: `IdentityProvider` y su adaptador de Firebase, con el emulador.

@@ -1,6 +1,6 @@
 # ADR-0013 · El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días
 
-**Estado:** aceptada el 2026-11-25 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones); PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con los datos reales de la 18.0.0 y con D-ALIASBRAND (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones), y D-ALIASBRAND, del 26/11/2026; PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
 
 ## Contexto
 
@@ -15,7 +15,8 @@
   - el cuadro completo de confusables de Unicode, incorporado al repositorio, con este ADR y su licencia revisada (D-ALIASUTS39);
   - al menos 3 caracteres, y un punto no puede ir al principio ni al final, ni dos seguidos (D-ALIASLEN);
   - el alias se elige al darse de alta y se cambia en Ajustes, y cada alias anterior queda retirado para siempre (D-ALIASCHANGE);
-  - una vez cada 30 días: Ajustes dice desde qué fecha, y lo comprueba la API (D-ALIASFREQ).
+  - una vez cada 30 días: Ajustes dice desde qué fecha, y lo comprueba la API (D-ALIASFREQ);
+  - ningún alias puede llevar la marca: se rechaza todo alias cuya clave contenga la de «cocotta», lleve lo que lleve además (D-ALIASBRAND, 26/11/2026).
 - **Unicode:** UTS #39 va por su versión 18.0.0 (revisión 34, del 27/8/2026). Sus datos están en `https://www.unicode.org/Public/18.0.0/security/`, y `Public/security/latest/` apunta a esa misma versión (listado del 1/9/2026).
 
 Vocabulario:
@@ -29,7 +30,7 @@ Vocabulario:
 
 ### 1. La forma guardada
 
-1. **NFC primero.** Una «ñ» puede llegar como un solo carácter o como «n» más la tilde que se combina, según el sistema que la escribe, y las dos se ven igual. NFC las deja en una. No toca la «ｍ» de ancho completo, que NFKC sí convertiría y T0-29 pide rechazar.
+1. **NFC primero.** Una «ñ» puede llegar como un solo carácter o como «n» más la tilde que se combina, según el sistema que la escribe, y las dos se ven igual. NFC las deja en una. No toca la «ｍ» de ancho completo, que NFKC sí convertiría y T0-29 pide rechazar. Sí convierte el signo de kelvin (U+212A) en «K», porque para Unicode son el mismo carácter, así que «Karta» escrito con él se guarda como «karta» (comprobado en T4).
 2. **Solo se convierten las mayúsculas** «A» a «Z» y «Ñ», a su minúscula, sin configuración regional.
 3. **Cada carácter tiene que ser uno de los 39 permitidos:** a-z, ñ, 0-9, «_» y «.». Si no, el alias se rechaza tal como se escribió, también una «@».
 
@@ -42,7 +43,7 @@ Cada una tiene su error, que dice su regla (T0-30 y G2 § 15). La primera que fa
 1. **Los caracteres** (PO-21.2).
 2. **La longitud,** de 3 a 24 (D-ALIASLEN y PO-15). Todos los permitidos son un solo carácter, así que contar es fácil.
 3. **Los puntos:** ni al principio, ni al final, ni dos seguidos (D-ALIASLEN).
-4. **Reservado,** si su clave es la de un alias reservado.
+4. **Reservado,** si su clave es la de un alias reservado, o si contiene en cualquier parte la de «cocotta» (D-ALIASBRAND). Así se rechazan «cocotta_oficial», «soporte_cocotta», «admin.cocotta» y «c0cotta_x», con el mismo error, `alias.error.reservado`. Los demás reservados solo se rechazan si la clave entera es la suya: «soporte_tecnico» vale.
 5. **No disponible,** si su clave ya existe: un alias activo, uno retirado o uno confusable con cualquiera de los dos. El error nunca dice cuál.
 
 ### 3. La clave: el esqueleto de UTS #39
@@ -57,6 +58,10 @@ Cada una tiene su error, que dice su regla (T0-30 y G2 § 15). La primera que fa
 UTS #39 define el esqueleto con un paso previo para los textos de derecha a izquierda (`bidiSkeleton`). Los caracteres permitidos son todos de izquierda a derecha, así que el resultado es el mismo.
 
 - **Los confusables propios** se aplican después, carácter a carácter, cuando la tabla no trae una equivalencia que COM-1 pide. T4 los decide con pruebas de propiedades y fast-check, a la vista de la tabla. Un ejemplo que hay que mirar: el esqueleto distingue mayúsculas y minúsculas, y la documentación no lo convierte. Si la tabla da a «0» un prototipo en mayúscula, «c0cotta» y «cocotta» no chocarían.
+- **Lo que trae la tabla de la 18.0.0** (T4, 26/11/2026). De los caracteres de una forma guardada, solo tres tienen entrada: «0» da «O», en mayúscula; «1» da «l»; y «m» da «rn». Los demás, también la tilde de la «ñ», son su propio prototipo, así que «peña» y «pena» no chocan.
+- **Un solo confusable propio:** «O» pasa a «o» en el esqueleto. Así «0» y «o» tienen la misma clave, y «c0cotta» choca con «cocotta». Una «O» solo llega al esqueleto desde un «0», porque una forma guardada no tiene mayúsculas. Ninguno más: la tabla tampoco junta «vv» con «w», ni «cl» con «d», ni «i» con «l», y COM-1 no lo pide.
+- **El paso 2** usa la propiedad `Default_Ignorable_Code_Point` que JavaScript ya trae (`\p{…}`), sin otro archivo de Unicode. Con los caracteres permitidos no quita nada.
+- **Un carácter sin prototipo en el dominio hace fallar la clave,** en lugar de quedarse como su propio prototipo cuando la tabla podría decir otra cosa. Nunca llega uno, porque la clave se calcula sobre la forma guardada y sobre la lista de reservados.
 - **La clave nunca se enseña.** UTS #39 avisa de que el esqueleto no sirve para mostrarlo y solo se usa para comparar.
 - **La clave no cambia mientras no cambie la tabla,** porque los esqueletos son idempotentes desde la versión 7.0 de Unicode. Al cambiar de versión, sí puede cambiar: «Consecuencias» dice qué se hace entonces.
 
@@ -64,7 +69,7 @@ UTS #39 define el esqueleto con un paso previo para los textos de derecha a izqu
 
 - **El dominio no lee archivos.** `packages/domain` no tiene tipos de Node (ADR-0004). Por eso se guardan dos cosas:
   - **El archivo de Unicode, sin tocar,** en `packages/domain/vendor/unicode-18.0.0/confusables.txt`, con la licencia de Unicode al lado (`LICENSE.txt`) y un `README.md` que dice de dónde viene, su versión, la fecha de la descarga y su SHA-256.
-  - **Un módulo generado,** `packages/domain/src/alias/confusables.generated.ts`, con los prototipos que el dominio necesita: los de los caracteres que puede tener una forma guardada, después de NFD, y los de los alias reservados. Lo escribe un script desde el archivo, y lleva arriba el aviso de copyright y de permiso de Unicode.
+  - **Un módulo generado,** `packages/domain/src/alias/confusables.generated.ts`, con los prototipos que el dominio necesita: los de los caracteres que puede tener una forma guardada, después de NFD, y los de los alias reservados. Lo escribe un script desde el archivo, y lleva arriba el aviso de copyright y de permiso de Unicode. Son 40 caracteres: los 39 permitidos, con la «ñ» como «n» y su tilde, y el acento agudo de «anónimo». El script es `packages/domain/scripts/generate-confusables.mjs` (`pnpm --filter @cocotta/domain run confusables:generate`), y lee los caracteres y los reservados del mismo archivo que el dominio, `src/alias/alias-lists.ts`.
 - **Lo que de verdad usa la clave.** Con el alfabeto de PO-21.2, solo cuentan los prototipos de esos caracteres: el resto del cuadro nunca llega a usarse, porque un carácter fuera de ellos se rechaza antes de calcular la clave. El cuadro completo se guarda porque así lo decidió el PO (D-ALIASUTS39), para poder revisar de dónde sale cada prototipo y por si el alfabeto se amplía.
 - **Tres pruebas en el dominio,** que T4 escribe primero:
   - **el SHA-256 del archivo** es el de su `README.md`, así que no cambia sin querer;
@@ -110,7 +115,7 @@ P-39 preguntaba qué significa «simplificadas» en el Plan del TFM, si hay long
 | --- | --- |
 | **Una lista propia de confusables para el alfabeto de PO-21.2** | Era la opción recomendada, y el PO eligió el cuadro de Unicode (D-ALIASUTS39) |
 | **Leer `confusables.txt` en ejecución** | El dominio no puede leer archivos (ADR-0004) |
-| **Generar el módulo con el cuadro entero** | Unos 6.000 prototipos, de los que la clave solo usa los de unos 40 caracteres. Si la web llega a usarlo, irían en su JavaScript |
+| **Generar el módulo con el cuadro entero** | 6.712 prototipos en la 18.0.0, de los que la clave solo usa los de 40 caracteres. Si la web llega a usarlo, irían en su JavaScript |
 | **Una tabla de retirados aparte de las claves activas** | Dos transacciones pueden cruzarse y reutilizar una clave (apartado 6) |
 | **Guardar el alias retirado en lugar de su clave** | Permitiría recalcular las claves al cambiar de versión, pero guardaría para siempre el alias tal como era. Son más datos de los que la regla necesita |
 | **Guardar un _hash_ de la clave retirada** | Sin una clave secreta, se descubre probando: el alfabeto es pequeño. Con una, como HMAC, hay un secreto más que custodiar, y perderlo liberaría todos los retirados |
@@ -123,7 +128,7 @@ P-39 preguntaba qué significa «simplificadas» en el Plan del TFM, si hay long
 - **Una versión nueva de Unicode no se adopta sola.** Si cambia el prototipo de un carácter permitido, las claves retiradas no se pueden recalcular, porque solo se guarda la clave. Un retirado podría quedar libre con la clave nueva, o dos alias activos podrían chocar. La prueba de los prototipos fijados lo detecta, y entonces decide el PO: quedarse en la versión anterior, o migrar sabiendo lo que se pierde.
 - **Ninguna clave se borra nunca.** La tabla solo crece, con una fila por alias elegido.
 - **El cuadro de Unicode y su licencia van en el repositorio,** con su aviso en cada copia.
-- **Las variantes de los reservados** solo se rechazan si son confusables por su clave. Otra forma de «cocotta», como «cocotta_oficial», no lo es, y T4 decide con el PO si la lista necesita más entradas.
+- **Las variantes de los reservados** solo se rechazan si son confusables por su clave. Para la marca, el PO decide en T4 rechazar también todo alias que la contenga (D-ALIASBRAND, 26/11/2026), así que «cocotta_oficial» ya no vale. La comparación es sobre la clave, con sus «_» y sus «.»: «coco_tta» no contiene «cocotta» y vale.
 
 ## Supuestos
 
@@ -133,11 +138,11 @@ P-39 preguntaba qué significa «simplificadas» en el Plan del TFM, si hay long
 - Los datos de la 18.0.0 están en `Public/18.0.0/security/`, y `Public/security/latest/` lista `confusables.txt` y `uts39-data-18.0.0.zip`, del 1/9/2026.
 - Los archivos de datos de Unicode están bajo la Unicode License v3, que permite usarlos, modificarlos y distribuirlos si el aviso acompaña a cada copia.
 
-**Sin comprobar hasta tener el archivo en T4:**
+**Comprobados con el archivo, en T4,** el 26/11/2026 (`confusables.txt` de la 18.0.0, con fecha del 2026-08-06, SHA-256 en `packages/domain/vendor/unicode-18.0.0/README.md`):
 
-- Los prototipos de los caracteres permitidos en la 18.0.0, también que «m» dé «rn», como dice COM-1, y que la tilde se quede como está, para que «peña» y «pena» no choquen.
-- Si algún prototipo de un carácter permitido es una mayúscula, y qué confusables propios hacen falta por eso.
-- El número de entradas del cuadro, unas 6.000 según versiones anteriores.
+- De los caracteres permitidos, solo «0» (da «O»), «1» (da «l») y «m» (da «rn», como dice COM-1) tienen entrada. La tilde de la «ñ» y el acento de «anónimo» no tienen, así que «peña» y «pena» no chocan.
+- El prototipo de «0» es una mayúscula, y por eso hace falta el confusable propio «O» → «o» (apartado 3).
+- El cuadro tiene 6.712 entradas, todas de tipo `MA`, y cada una sale de un solo carácter.
 
 ## Fuentes
 

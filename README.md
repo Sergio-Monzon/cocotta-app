@@ -186,6 +186,8 @@ El código es [MIT](LICENSE). El nombre «Cocotta», el logotipo, la mascota y l
 
 Los 19 iconos propios de la guía de marca también son identidad visual reservada, fuera de la licencia MIT: los archivos de `apps/web/src/shared/ui/atoms/icon/own/` y su dibujo en `own-icons.tsx`. Los iconos de Lucide conservan su licencia ISC, con la parte que hereda de Feather bajo MIT.
 
+Los datos de Unicode de [`packages/domain/vendor/unicode-18.0.0/`](packages/domain/vendor/unicode-18.0.0/README.md), el cuadro de confusables de UTS #39, y el módulo que el dominio genera con ellos, `packages/domain/src/alias/confusables.generated.ts`, están bajo la [Unicode License v3](packages/domain/vendor/unicode-18.0.0/LICENSE.txt): Copyright © 1991-2026 Unicode, Inc. Su aviso de copyright y de permiso va con cada copia, como pide la licencia ([ADR-0013](docs/adr/0013-alias-uts39.md) § 5).
+
 ## Uso de IA
 
 El máster es de IA y permite su uso completo. Este proyecto lo hacen una persona, el Product Owner, y Claude Code, sin más equipo.
