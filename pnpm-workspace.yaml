@@ -21,6 +21,19 @@ allowBuilds:
   # as an optional dependency, over a JavaScript shim, and checks its version. Without the script,
   # the shim runs that same binary. Only if that package were missing would it download one.
   esbuild: false
+  # Pulled in by firebase-admin. Its script is for Firebase App Hosting: when FIREBASE_WEBAPP_CONFIG
+  # is set, it may fetch that config from Google and writes it into the package, together with the
+  # emulator hosts of the moment. The API never sets that variable, and without the script the
+  # package keeps its shipped default, which returns nothing.
+  '@firebase/util': false
+
+# Optional dependencies that are never installed. firebase-admin lists the clients of Firestore and
+# Cloud Storage as optional, and loads each one only when its service is called. The API uses only
+# Authentication (ADR-0011), so neither would ever run, and they would add their own dependencies
+# to the image and to every install. If a service of theirs is ever needed, it comes back here.
+ignoredOptionalDependencies:
+  - '@google-cloud/firestore'
+  - '@google-cloud/storage'
 
 # Versions forced below what a dependency pins, each one for a known vulnerability.
 overrides:

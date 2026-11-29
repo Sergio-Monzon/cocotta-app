@@ -2,12 +2,14 @@ import type { NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 
+import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { AppModule } from './app.module.js';
 import type { corsOptions } from './shared/http/cors.js';
 
 /** What `main.ts` reads from the environment and checks before the app exists. */
 export interface ApiSettings {
   databaseUrl: string;
+  identity: IdentitySettings;
   cors: ReturnType<typeof corsOptions>;
 }
 
@@ -17,11 +19,11 @@ export interface ApiSettings {
  * `options`, to keep the logs of NestJS quiet.
  */
 export async function createApp(
-  { databaseUrl, cors }: ApiSettings,
+  { databaseUrl, identity, cors }: ApiSettings,
   options: NestApplicationOptions = {},
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ databaseUrl }),
+    AppModule.forRoot({ databaseUrl, identity }),
     new FastifyAdapter(),
     options,
   );
@@ -30,7 +32,7 @@ export async function createApp(
 
   // Cloud Run and Docker stop a container with SIGTERM, and kill it if it is still running 10
   // seconds later. With this, the signal closes the server and runs the shutdown hooks of NestJS,
-  // which close the database pool, before the process ends. Without it, Node ends at once, or, as
+  // which close the database pool and the Firebase app, before the process ends. Without it, Node ends at once, or, as
   // the first process of a container, ignores the signal until it is killed.
   app.enableShutdownHooks();
 

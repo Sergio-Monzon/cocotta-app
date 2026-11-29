@@ -14,9 +14,9 @@ const databaseUrl = parseDatabaseUrl(process.env.DATABASE_URL);
 const cors = corsOptions(process.env.CORS_ALLOWED_ORIGINS);
 // Also refuses the variable of the Firebase Auth emulator in Cloud Run or with a project that is not
 // a `demo-` one, because with it the Admin SDK accepts unsigned tokens (ADR-0011).
-readIdentitySettings(process.env);
+const identity = readIdentitySettings(process.env);
 
-const app = await createApp({ databaseUrl, cors });
+const app = await createApp({ databaseUrl, identity, cors });
 
 // Docker and Cloud Run reach the server from outside the container, so it cannot listen only on
 // localhost, and Cloud Run chooses the port through `PORT`.
