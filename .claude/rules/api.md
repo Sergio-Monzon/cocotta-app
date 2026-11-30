@@ -25,7 +25,8 @@ paths:
 
 - Cada variable de entorno se lee al arrancar con una función pura y probada, como `parsePort` en `shared/http/port.ts`. Un valor que no puede ser correcto impide arrancar, con un mensaje que nombra la variable. El mensaje repite el valor solo si no es un secreto.
 - **Una variable que es un secreto,** como `DATABASE_URL`, falla con un `CodedError` cuyo código nombra la variable (`DATABASE_URL_INVALID`), sin el valor y sin causa, porque el error de `new URL()` guarda la URL en su `input` (`shared/database/database-url.ts`). Una prueba comprueba que ni el mensaje, ni la pila, ni el error en JSON contienen la contraseña.
-- **`main.ts` solo lee el entorno** y llama a `createApp` (`src/create-app.ts`), que monta la API tal como corre: CORS, los ganchos de apagado y el _pool_. Sus pruebas construyen esa misma app, así que quitar un paso, como `enableShutdownHooks()`, hace fallar una prueba.
+- **La variable del emulador de Firebase Auth** se comprueba contra las otras dos. `readIdentitySettings` (`accounts/adapters/identity/identity-settings.ts`) exige `FIREBASE_PROJECT_ID` y rechaza `FIREBASE_AUTH_EMULATOR_HOST` si existe `K_SERVICE`, también vacía, o si el proyecto no empieza por `demo-`, porque con ella el Admin SDK acepta tokens sin firmar (ADR-0011). Nunca se mira `NODE_ENV`: la imagen lo fija en `production` también en Compose.
+- **`main.ts` solo lee el entorno** y llama a `createApp` (`src/create-app.ts`), que monta la API tal como corre: CORS, los ganchos de apagado, el _pool_ y la app de Firebase. Sus pruebas construyen esa misma app, así que quitar un paso, como `enableShutdownHooks()`, hace fallar una prueba.
 
 ## Errores y Sentry (ADR-0006)
 
@@ -36,6 +37,16 @@ paths:
 - Los errores de configuración al arrancar, como el de `parsePort`, siguen con un mensaje que nombra la variable (ver «Configuración»): paran la API antes de que atienda a nadie, y su texto tampoco sale hacia Sentry.
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
 - Sin DSN, Sentry no arranca. Las pruebas que lo necesitan usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
+
+## Identidad (ADR-0011)
+
+- **El puerto `IdentityProvider`** vive en `accounts/application/ports`, con su _token_ `IDENTITY_PROVIDER`. Su adaptador de Firebase y `IdentityModule` viven en `accounts/adapters/identity`. Un módulo recibe el puerto con `@Inject(IDENTITY_PROVIDER)`, sin importar `IdentityModule`, como el _pool_.
+- **Una sola app de Firebase, con nombre propio,** que `IdentityModule.forRoot` crea y borra al apagarse. `getAuth` lee `FIREBASE_AUTH_EMULATOR_HOST` una sola vez, al crear el servicio, y lo guarda mientras vive la app (firebase-admin 14.5.1). Por eso `main.ts` lo comprueba antes, y una prueba lo fija con `vi.stubEnv` antes de crear el módulo y lo quita con `vi.unstubAllEnvs()` después de cerrarlo.
+- **Identity Platform se comprueba al arrancar:** `IdentityModule.onApplicationBootstrap` llama a `FirebaseIdentityProvider.checkConnection`, y si falla, la API no escucha (ADR-0011). Las pruebas unitarias que montan la app la sustituyen con `vi.spyOn`, y `startIdentity` solo compila el módulo: `init()` la hace contra el emulador.
+- **Cada error del Admin SDK se traduce a un `CodedError` sin causa,** en el `switch` del adaptador. El error del SDK guarda la petición que falló, con la contraseña y el correo (comprobado con 14.5.1). Un código del SDK sin traducción acaba en `IDENTITY_PROVIDER_FAILED`, y nunca se reenvía su error.
+- **`checkRevoked`, solo para borrar la cuenta y cambiar el alias.** Con el emulador, el SDK comprueba siempre la revocación y la cuenta, así que solo la prueba unitaria del adaptador ve lo que pide.
+- **La API no envía correos.** El de verificación lo pide la web, y la API solo lee `emailVerified` del token.
+- **Las pruebas de integración** usan el emulador de Compose, construido desde `docker/firebase-auth` con Testcontainers (`test/integration/support/firebase-auth.ts`), con correos de `example.com`. Las del adaptador borran las cuentas del emulador antes de cada prueba.
 
 ## Autorización
 

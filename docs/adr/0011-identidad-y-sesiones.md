@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -35,6 +35,7 @@ Vocabulario:
 | Enlaces del correo | Una página propia de la web, con los textos de G2 |
 | Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión reciente |
 | Emulador | En local y en la CI. La API no arranca con `FIREBASE_AUTH_EMULATOR_HOST` fuera de un proyecto `demo-` o dentro de Cloud Run |
+| Arranque | La API pregunta a Identity Platform por un usuario que no puede existir antes de escuchar, y no arranca si no obtiene respuesta |
 
 ## El SDK web, cargado solo cuando hace falta
 
@@ -111,6 +112,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 ## La verificación del correo
 
 - **El Admin SDK no envía correos:** solo genera los enlaces, para enviarlos con un servidor propio. Para que los envíe Identity Platform (D-INVITE, sin Brevo), la web llama a `sendEmailVerification` justo después del primer inicio de sesión, y otra vez con «Reenviar el correo».
+- **Por eso el puerto `IdentityProvider` no tiene ninguna operación de correo** (T5): la API solo lee `email_verified` del token. Una prueba de integración recorre con el emulador lo que hará la web: pide el correo, sigue el código de su enlace y comprueba que solo un token posterior dice `true`.
 - **El límite de Identity Platform** es de 1.000 correos de verificación al día en el plan Spark y de 100.000 en Blaze, y crece con el número de usuarios.
 - **El enlace del correo abre una página propia de la web** (siguiente apartado), que aplica el código, vuelve a leer la cuenta y pide un token nuevo, para que la API vea `email_verified: true`.
 
@@ -179,9 +181,23 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **En local y en la CI,** el emulador de Firebase Auth de Compose, con el proyecto `demo-cocotta` (ADR-0004). Un proyecto `demo-` no tiene recursos reales, así que lo que no esté emulado falla.
 - **Con `FIREBASE_AUTH_EMULATOR_HOST` definida, el Admin SDK se conecta solo al emulador y acepta tokens sin firmar,** porque el emulador los emite así. La documentación pide asegurarse de no definirla en producción.
 - **Por eso la API no arranca** si la variable está definida y además el proyecto no empieza por `demo-`, o el proceso corre en Cloud Run, que define `K_SERVICE` en todos sus servicios. Lo decide una función pura y probada, como `parsePort`, con un mensaje que nombra la variable (`.claude/rules/api.md`).
+- **Cómo se aplica** (T5, `readIdentitySettings`):
+  - el proyecto llega en `FIREBASE_PROJECT_ID`, que siempre hace falta y sigue la regla de Google: de 6 a 30 minúsculas, cifras y guiones, empezando por una letra. No se usan `GOOGLE_CLOUD_PROJECT` ni `GCLOUD_PROJECT`, que el Admin SDK lee por su cuenta: la API pasa el proyecto siempre, y nada lo adivina de la máquina;
+  - un `K_SERVICE` vacío también cuenta como Cloud Run, y una variable del emulador vacía o que no sea `host:puerto` impide arrancar;
+  - el Admin SDK lee la variable una sola vez, al crear el servicio de Auth de la app (`getAuth`), y la API lo crea al arrancar, justo después de comprobarla.
 - **`NODE_ENV` no sirve para saberlo:** la imagen de la API lo fija en `production` (`apps/api/Dockerfile`), y Compose usa esa misma imagen con el emulador.
 - **El despliegue también lo comprueba** (T14): la variable no está en el servicio.
 - **La web** se conecta al emulador con `connectAuthEmulator` solo en local y en la CI. Cómo se configura es de T10.
+
+## La comprobación al arrancar
+
+**Lo decide el PO** el 30/11/2026, tras la revisión de T5. Sin ella, nada habla con Identity Platform hasta la primera petición que lo necesita, y `/health` no lo usa: un ID de proyecto equivocado pero con buena forma, una cuenta de servicio sin permisos o la salida hacia Google bloqueada pasarían el despliegue y solo fallarían en la primera alta o el primer inicio de sesión.
+
+- **Qué pregunta:** antes de escuchar, `IdentityModule` (`onApplicationBootstrap`, que `listen` ejecuta primero) pide con el Admin SDK el usuario `cocotta-startup-probe`, que no puede existir, porque cada cuenta tiene un UUID. Cualquier respuesta, también `auth/user-not-found`, prueba a la vez el proyecto, las credenciales y la red.
+- **Solo se repite lo que no obtiene respuesta:** un error de red o un plazo agotado (`IDENTITY_PROVIDER_UNAVAILABLE`) se intenta hasta 3 veces, con 1 s entre intentos y 10 s como máximo cada uno, porque el Admin SDK, por su cuenta, espera 25 s por petición y repite un plazo agotado 4 veces (código de `firebase-admin` 14.5.1). En el peor caso son 32 s, lejos de los 240 s de la [sonda de arranque por defecto de Cloud Run](https://docs.cloud.google.com/run/docs/configuring/healthchecks), comprobados el 30/11/2026. Cualquier otro fallo (`IDENTITY_PROVIDER_FAILED`: permisos, proyecto o credenciales) para la API al momento. Un fallo al pedir el token de acceso también, porque el SDK lo da como `app/invalid-credential` aunque la causa sea la red.
+- **Si falla, la API no arranca:** el `CodedError` sin causa sale de `listen`, y Cloud Run deja el tráfico en la revisión anterior. `/health` sigue sin depender de nada (ADR-0004 y ADR-0007).
+- **Lo que cuesta:** la hace cada instancia al arrancar, no solo el despliegue. Con 0 instancias mínimas (ADR-0007), cada arranque en frío añade una llamada a Identity Platform antes de escuchar, y hasta 32 s si no responde. Mientras Identity Platform no responda, no arranca ninguna instancia nueva, cuando sin la comprobación solo fallarían las rutas que lo usan. El PO lo acepta con la decisión.
+- **En las pruebas,** las de integración y Compose la hacen contra el emulador. Las unitarias que montan la app sustituyen `checkConnection` con `vi.spyOn`, para no llamar nunca a Google.
 
 ## Alternativas
 
@@ -200,6 +216,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 | reCAPTCHA Enterprise en Identity Platform | Otro servicio de Google y otro tratamiento que explicar en el aviso de privacidad. Queda como mejora si la demo se abre a más personas |
 | La página de Google para los enlaces del correo | Sus textos no son los del catálogo, ni sus colores los de G1 |
 | Saber si es producción con `NODE_ENV` | La imagen lo fija en `production` también en Compose |
+| Comprobar Identity Platform solo en el despliegue (T14) | Nada lo comprobaría hasta T14. Y el motivo para no comprobar la base de datos al arrancar, que Neon puede estar dormido (ADR-0004), no se da en Identity Platform, que no se suspende sin uso |
 | Comparar la contraseña con una lista de contraseñas comunes o filtradas, como la del NCSC | El PO no la adopta (D-PASSWORDWORDS): NIST no obliga, el RGPD no fija esa regla, el mínimo de 15 ya deja fuera casi todas y la lista revisada tiene posibles datos personales |
 | Contar las palabras del contexto desde 1 o 3 caracteres | Una palabra tan corta está dentro de muchas otras, y la regla rechazaría frases sin motivo visible |
 | Buscar también las variantes confusables de las palabras, como «c0cotta» | El esqueleto del alias solo cubre los 40 caracteres de ADR-0013, y la contraseña admite cualquiera. Rechazaría más contraseñas sin un error que lo explique |
@@ -245,11 +262,19 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Have I Been Pwned dice que Pwned Passwords no tiene requisitos de licencia ni de atribución.
 - La copia de SecLists (`100k-most-used-passwords-NCSC.txt`, 835.538 bytes) tiene 99.840 líneas, de las que 331 tienen 15 puntos de código o más. El archivo se descargó para revisarlo, fuera del repositorio, y se borró.
 
+**Comprobados el 29/11/2026,** al construir el adaptador (T5), en el código de `firebase-admin` 14.5.1 y con el emulador de `firebase-tools` 15.34.2:
+
+- El Admin SDK lee `FIREBASE_AUTH_EMULATOR_HOST` al crear el servicio de Auth de cada app (`getAuth`), y desde entonces usa ese valor (`lib/auth/auth-api-request.js` y `lib/auth/base-auth.js`).
+- Con el emulador, `verifyIdToken` pregunta siempre por la cuenta, con `checkRevoked` o sin él: rechaza el token de una sesión revocada o de una cuenta desactivada o borrada (`lib/auth/base-auth.js`, y las pruebas de integración). Con Identity Platform, solo con `checkRevoked`.
+- `revokeRefreshTokens` cuenta en segundos enteros, con el reloj de quien llama: un token del mismo segundo de la revocación sigue valiendo.
+- El error del Admin SDK guarda la petición que falló, con la contraseña y el correo: lo dejan ver las pruebas de D-SIGNUPPASS, al conservarlo como causa, cuando el correo ya tiene cuenta y cuando el emulador no responde. Por eso el adaptador lo traduce a un `CodedError` sin causa.
+- El emulador no aplica ninguna política de contraseñas: acepta 6 caracteres y rechaza menos con `WEAK_PASSWORD`, y `getPasswordPolicy` responde 501, sin implementar. Con el emulador, solo el dominio exige los 15 caracteres.
+
 **Sin comprobar:**
 
 - Qué cuenta Identity Platform para frenar los intentos fallidos, con qué umbral y durante cuánto tiempo. Su documentación no lo dice.
 - Si la política de contraseñas se aplica a los usuarios que crea el Admin SDK.
-- Si el emulador limita los intentos o aplica la política de contraseñas, como el servicio real.
+- Si el emulador limita los intentos, como el servicio real.
 - El plazo de «inicio de sesión reciente» de Firebase. Los 5 minutos de la API son una propuesta.
 - Si el Admin SDK guarda en caché las claves públicas de Google para no pedirlas en cada verificación.
 - Qué se puede cambiar de las plantillas de los correos y en qué idiomas están.
@@ -264,6 +289,8 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Firebase, límites y claves: [los límites de Authentication](https://firebase.google.com/docs/auth/limits), [los errores de la API REST](https://firebase.google.com/docs/reference/rest/auth), [las claves de la API](https://firebase.google.com/docs/projects/api-keys), [privacidad y ubicación de los datos](https://firebase.google.com/support/privacy) y [precios](https://firebase.google.com/pricing).
 - Identity Platform: [la protección contra la enumeración de correos](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection), [la política de contraseñas](https://docs.cloud.google.com/identity-platform/docs/password-policy), [gestionar usuarios y desactivar el alta](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users) y [precios](https://cloud.google.com/identity-platform/pricing).
 - Cloud Run: [el contrato del contenedor](https://docs.cloud.google.com/run/docs/container-contract) (`K_SERVICE`).
+- Google Cloud: [`gcloud projects create`](https://docs.cloud.google.com/sdk/gcloud/reference/projects/create), con la forma de un ID de proyecto, leída el 29/11/2026.
+- El código de `firebase-admin` 14.5.1, tal como lo publica npm (`lib/auth/base-auth.js` y `lib/auth/auth-api-request.js`), leído el 29/11/2026.
 - NIST, citada como buena práctica y no como requisito: [SP 800-63B-4, los autenticadores](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/), § 3.1.1.2 (las contraseñas: 15 caracteres para un solo factor, cada punto de código como un carácter, sin reglas de composición y la lista de contraseñas filtradas, que el PO no adopta) y § 3.1.2.2 (los secretos de 112 bits o más, con un _hash_ sin sal), leída el 26/11/2026.
 - El RGPD: [el Reglamento (UE) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj), art. 32 (la seguridad del tratamiento).
 - La lista del NCSC (D-PASSWORDWORDS), leídas el 26/11/2026: [la nota del NCSC del 21/4/2019](https://www.ncsc.gov.uk/news/most-hacked-passwords-revealed-as-uk-cyber-survey-exposes-gaps-in-online-security), [las condiciones de su web](https://www.ncsc.gov.uk/section/about-this-website/terms-and-conditions), [la Open Government Licence v3.0, en SPDX](https://spdx.org/licenses/OGL-UK-3.0.html), porque la página de The National Archives no respondía, y [la API de Have I Been Pwned](https://haveibeenpwned.com/API/v3), con la licencia de Pwned Passwords.

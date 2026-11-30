@@ -13,6 +13,20 @@ const codes = {
   DATABASE_URL_INVALID: 'DATABASE_URL_INVALID',
   /** `DATABASE_URL` is not set, or is empty, so the API has no database to work with. */
   DATABASE_URL_MISSING: 'DATABASE_URL_MISSING',
+  /** Identity Platform already has a user with that email (D-EMAILEXISTS). */
+  IDENTITY_EMAIL_EXISTS: 'IDENTITY_EMAIL_EXISTS',
+  /** Identity Platform refused a request for a reason that has no code of its own here. */
+  IDENTITY_PROVIDER_FAILED: 'IDENTITY_PROVIDER_FAILED',
+  /** Identity Platform did not answer: the network failed or the request timed out. */
+  IDENTITY_PROVIDER_UNAVAILABLE: 'IDENTITY_PROVIDER_UNAVAILABLE',
+  /** The ID token was valid, but it has expired: it lasts an hour. */
+  IDENTITY_TOKEN_EXPIRED: 'IDENTITY_TOKEN_EXPIRED',
+  /** The ID token is not one that this API accepts: malformed, badly signed or of another project. */
+  IDENTITY_TOKEN_INVALID: 'IDENTITY_TOKEN_INVALID',
+  /** The session of the ID token ended: revoked, or its user was disabled or deleted. */
+  IDENTITY_TOKEN_REVOKED: 'IDENTITY_TOKEN_REVOKED',
+  /** Identity Platform has no user with that uid. */
+  IDENTITY_USER_NOT_FOUND: 'IDENTITY_USER_NOT_FOUND',
 } as const;
 
 export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);
