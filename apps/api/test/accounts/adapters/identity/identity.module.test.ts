@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { getApps } from 'firebase-admin/app';
+import { deleteApp, getApps } from 'firebase-admin/app';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FirebaseIdentityProvider } from '../../../../src/accounts/adapters/identity/firebase-identity-provider.js';
@@ -74,5 +74,22 @@ describe('IdentityModule', () => {
     moduleRef = undefined;
 
     expect(getApps()).toEqual([]);
+  });
+
+  // R4-SHUTDOWNGUARD, from the review of T5: a failure here must not stop the shutdown, or the pool
+  // would stay open and the process would only end when Cloud Run or Docker kills it.
+  it('goes on shutting down if deleting its Firebase app fails, and says so in the log', async () => {
+    const started = await start();
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    // Deleted already, so deleting it again on shutdown fails, as the SDK does with `app/app-deleted`.
+    await Promise.all(getApps().map((app) => deleteApp(app)));
+
+    await expect(started.close()).resolves.toBeUndefined();
+    moduleRef = undefined;
+
+    expect(logged).toHaveBeenCalledOnce();
+    expect(logged.mock.calls[0]).toEqual([
+      'Could not delete the Firebase app while shutting down; shutting down anyway.',
+    ]);
   });
 });

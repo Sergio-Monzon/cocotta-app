@@ -1,6 +1,6 @@
 # ADR-0004 · Capas del código y ubicación de los datos
 
-**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
+**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3) y el 2026-11-30 (el apagado con conexiones abiertas, M2, T6) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
 
 ## Decisión
 
@@ -93,7 +93,8 @@ Decidido en T4. La API todavía no usaba la base de datos: ese tramo dejó lista
 
 Decidido en M2 (T3), con las tablas de las cuentas, las claves de los alias y las invitaciones.
 
-- **Un solo _pool_ para toda la API.** `DatabaseModule.forRoot` lo crea con `createDatabase` y lo ofrece a todos los módulos con el _token_ `DATABASE`. Se cierra con `destroy()` en `onApplicationShutdown`, que llega después de cerrar el servidor HTTP, así que ninguna petición en curso pierde su conexión. `AppModule` solo, sin `forRoot`, tiene las rutas y ninguna base de datos: así se genera el OpenAPI y se prueban las rutas que no la usan.
+- **Un solo _pool_ para toda la API.** `DatabaseModule.forRoot` lo crea con `createDatabase` y lo ofrece a todos los módulos con el _token_ `DATABASE`. Se cierra con `destroy()` en `onApplicationShutdown`, que llega después de cerrar el servidor HTTP, así que ninguna petición en curso pierde su conexión. `AppModule` solo, sin `forRoot`, tiene las rutas y su _guard_, que necesita el _pool_ y la app de Firebase: el OpenAPI lo lee con `forRoot` en modo `preview`, que no crea ninguno, y las pruebas sin Docker le dan sustitutos (M2, T6).
+- **Cerrar el servidor espera a que terminen las conexiones,** y Fastify solo cierra las que están libres cuando empieza a cerrar. Una conexión que se mantiene abierta (_keep-alive_) con una petición en curso seguía abierta después de responder, hasta los 72 s de Fastify, y los ganchos de apagado esperaban más de los 10 s que da Cloud Run. Desde M2 (T6), mientras la API se apaga, cada respuesta pide al cliente que cierre la conexión (`Connection: close`), como Fastify ya hace con una petición que llega entonces (`createApp`). Si borrar la app de Firebase falla, el apagado sigue y se registra un texto fijo.
 - **`DATABASE_URL` se lee antes de crear la app,** como `PORT`. Si falta o no sirve, la API no arranca, con un `CodedError` que nunca repite la URL ni su contraseña. La API arranca sin conectarse: el _pool_ abre la primera conexión con la primera consulta, así que `/health` responde aunque Neon esté dormido.
 - **El tipo `Database` y el esquema se comparan:** una prueba de integración lee las columnas de `information_schema` y las compara con una lista que el compilador obliga a ser la del tipo.
 - **Las reglas que protegen a una persona también las impone la base de datos,** con un _trigger_ y su prueba: ninguna clave de alias se borra ni cambia (ADR-0013), y la cuenta del README no se borra (D-DELETE). El código ya lo evita; el _trigger_ para un error del código o una consulta a mano.
@@ -165,6 +166,7 @@ apps/web/src/
 | Ningún archivo de semillas abre ni cierra la transacción | El ejecutor, con pruebas unitarias y de integración | M2 (T1) |
 | El tipo `Database` nombra las mismas tablas y columnas que el esquema migrado | Prueba de integración y comprobación de tipos | M2 (T3) |
 | El _pool_ se cierra al apagarse la API, también con SIGTERM | Pruebas unitarias de `createApp` y `DatabaseModule`, y de integración | M2 (T3) |
+| Al apagarse, una petición en curso termina antes de que se cierren el _pool_ y la app de Firebase, también con la conexión abierta, y un fallo al borrar la app no para el apagado | Pruebas unitarias de `createApp`, de `IdentityModule` y del orden de apagado | M2 (T6) |
 | Ninguna clave de alias se borra ni cambia, y la cuenta del README no se borra | _Triggers_ de las migraciones, con pruebas de integración | M2 (T3) |
 | Esquemas en `packages/contracts`, semillas fuera de las migraciones, organización de la web | Nadie: convención, revisión del PO y reglas de `.claude/rules/` | — |
 

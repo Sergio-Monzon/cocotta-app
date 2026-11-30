@@ -1,11 +1,15 @@
+import type { HealthResponse } from '@cocotta/contracts';
+import { Logger } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { getApps } from 'firebase-admin/app';
+import { deleteApp, getApps } from 'firebase-admin/app';
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FirebaseIdentityProvider } from '../src/accounts/adapters/identity/firebase-identity-provider.js';
+import { IdentityModule } from '../src/accounts/adapters/identity/identity.module.js';
 import { IDENTITY_PROVIDER } from '../src/accounts/application/ports/identity-provider.js';
 import { createApp } from '../src/create-app.js';
+import { GetHealth } from '../src/health/application/use-cases/get-health.js';
 import type { Database } from '../src/shared/database/database.js';
 import { DATABASE } from '../src/shared/database/database.module.js';
 import { CodedError } from '../src/shared/errors/coded-error.js';
@@ -117,5 +121,65 @@ describe('createApp', () => {
     // Closed, it stops listening for signals.
     expect(process.listeners('SIGTERM')).toEqual([...before]);
     app = undefined;
+  });
+
+  // Found in T6, while proving that a request in flight ends before the Firebase app is deleted:
+  // Fastify only closes the connections that are idle when it starts closing. A kept-alive one whose
+  // request was in flight stayed open after its answer, for the 72 s of Fastify's keep-alive, so the
+  // shutdown hooks would have waited past the 10 s that Cloud Run gives before it kills the process.
+  it('answers a request in flight, closes its kept-alive connection, and only then closes the pool and the Firebase app', async () => {
+    // Called when the use case has its answer.
+    const answered = vi.fn();
+    const execute = vi.spyOn(GetHealth.prototype, 'execute').mockImplementation(() => {
+      const later = new Promise((resolve) =>
+        setTimeout(() => {
+          answered();
+          resolve({ status: 'ok' });
+        }, 300),
+      );
+      // The controller returns what the use case returns, and NestJS awaits it.
+      return later as unknown as HealthResponse;
+    });
+    const started = await createApp(
+      { databaseUrl: UNREACHABLE_DATABASE, identity: IDENTITY, cors: corsOptions(WEB_ORIGIN) },
+      { logger: false },
+    );
+    app = started;
+    // The real hooks, which close the pool and delete the app: the spies only record when they ran.
+    const destroy = vi.spyOn(started.get<Kysely<Database>>(DATABASE), 'destroy');
+    const shutdown = vi.spyOn(IdentityModule.prototype, 'onApplicationShutdown');
+    await started.listen(0, '127.0.0.1');
+
+    // `fetch` keeps its connection alive, as the front end of Cloud Run does.
+    const response = fetch(`${await started.getUrl()}/health`);
+    await vi.waitFor(() => {
+      expect(execute).toHaveBeenCalledOnce();
+    });
+    const closing = started.close();
+    app = undefined;
+
+    const answer = await response;
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get('connection')).toBe('close');
+    await closing;
+    // Vitest numbers every call of every mock in the order they happened.
+    const answeredAt = answered.mock.invocationCallOrder[0] ?? Infinity;
+    expect(destroy.mock.invocationCallOrder[0]).toBeGreaterThan(answeredAt);
+    expect(shutdown.mock.invocationCallOrder[0]).toBeGreaterThan(answeredAt);
+    expect(getApps()).toEqual([]);
+  });
+
+  // R4-SHUTDOWNGUARD, from the review of T5: whatever the order of the shutdown hooks, a Firebase app
+  // that cannot be deleted does not leave the pool open.
+  it('still closes its database pool when deleting its Firebase app fails', async () => {
+    const started = await start();
+    const destroy = vi.spyOn(started.get<Kysely<Database>>(DATABASE), 'destroy');
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    await Promise.all(getApps().map((firebaseApp) => deleteApp(firebaseApp)));
+
+    await expect(started.close()).resolves.toBeUndefined();
+    app = undefined;
+
+    expect(destroy).toHaveBeenCalledOnce();
   });
 });
