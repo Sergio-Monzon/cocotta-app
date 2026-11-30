@@ -1,14 +1,14 @@
 import { healthResponseSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test, type TestingModule } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppModule } from '../../src/app.module.js';
 import { GetHealth } from '../../src/health/application/use-cases/get-health.js';
+import { testingAppModule } from '../support/testing-app.js';
 
 // These tests go through the real Fastify adapter with `inject`, which sends a request through the
-// whole HTTP stack without opening a port. They use the real module, so they also fail if NestJS
-// cannot resolve a dependency.
+// whole HTTP stack without opening a port. They use the real module, behind its guard, so they also
+// fail if NestJS cannot resolve a dependency or if the route stops being public.
 describe('GET /health', () => {
   // Only the app that the running test created, if it got that far.
   let app: NestFastifyApplication | undefined;
@@ -32,7 +32,7 @@ describe('GET /health', () => {
   });
 
   it('answers 200 with a JSON body that matches the contract', async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await testingAppModule().compile();
     const server = await start(moduleRef);
 
     const response = await server.inject({ method: 'GET', url: '/health' });
@@ -46,7 +46,7 @@ describe('GET /health', () => {
 
   it('answers 500 rather than send a body outside the contract', async () => {
     const execute = vi.fn(() => ({ status: 'down' }));
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    const moduleRef = await testingAppModule()
       .overrideProvider(GetHealth)
       .useValue({ execute })
       .compile();

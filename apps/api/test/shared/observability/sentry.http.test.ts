@@ -9,19 +9,21 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
 import { close, flush } from '@sentry/nestjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { AppModule } from '../../../src/app.module.js';
 import { GetHealth } from '../../../src/health/application/use-cases/get-health.js';
+import { Public } from '../../../src/shared/auth/access.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { startSentry } from '../../../src/shared/observability/start-sentry.js';
+import { testingAppModule } from '../../support/testing-app.js';
 import { startFakeSentry, type FakeSentry } from './fake-sentry.js';
 
 // Two of these errors put what the request carries in their text, the mistake that D-SENTRY guards
 // against (ADR-0006). The text is built at run time, so the source lines that the SDK sends around
-// each frame never hold it: only the text of the error could carry it to Sentry.
+// each frame never hold it: only the text of the error could carry it to Sentry. All of its routes
+// are public, so that the guard lets them through: these tests are about errors, not sessions.
+@Public()
 @Controller('test')
 class FailingController {
   @Post('crash')
@@ -77,10 +79,7 @@ describe('Sentry in the API, with a DSN', () => {
     });
     expect(started).toBe(true);
 
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-      controllers: [FailingController],
-    })
+    const moduleRef = await testingAppModule({ controllers: [FailingController] })
       .overrideProvider(GetHealth)
       .useValue({ execute: () => ({ status: 'celiac' }) })
       .compile();

@@ -1,9 +1,8 @@
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AppModule } from '../../../src/app.module.js';
 import { corsOptions } from '../../../src/shared/http/cors.js';
+import { testingAppModule } from '../../support/testing-app.js';
 
 const WEB_ORIGIN = 'https://web.cocotta.test';
 const OTHER_ORIGIN = 'https://other.cocotta.test';
@@ -14,7 +13,7 @@ describe('CORS on a real HTTP server', () => {
   let app: NestFastifyApplication | undefined;
 
   async function start(allowedOrigins: string | undefined): Promise<string> {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await testingAppModule().compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
     });

@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5) y con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -27,6 +27,7 @@ Vocabulario:
 | Token | El de ID, en la cabecera `Authorization: Bearer`, en cada petición a la API |
 | Verificación | `verifyIdToken` del Admin SDK; con `checkRevoked`, solo en borrar la cuenta y cambiar el alias |
 | _Guard_ | Token válido, y una cuenta con ese `uid` en nuestra base de datos; además, el correo verificado, salvo en `GET /me` |
+| Errores | Un cuerpo con el estado y un código fijo, `{ statusCode, code }` (`ApiError`), sin ningún dato de la petición |
 | Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
 | Alta desde el cliente | Desactivada en Identity Platform, y también el borrado desde el cliente |
 | Verificación del correo | El correo de Identity Platform, que pide la web tras el primer inicio de sesión |
@@ -68,7 +69,56 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
 4. Si `email_verified` no es `true`, **403**, salvo en `GET /me`, que dice a la web en qué estado está la cuenta (D-PASSWORD). Tras verificar, la web pide un token nuevo (`getIdToken(true)`), porque el que tiene sigue diciendo `false`.
 5. La cuenta actual llega a los casos de uso, que deciden quién es el dueño de qué (`.claude/rules/api.md`).
 
-La matriz de autorización y su prueba sobre `openapi.json` son de T6.
+### Cómo se construye (T6)
+
+- **`SessionGuard`** (`accounts/adapters/http/session.guard.ts`) es el _guard_ global: `AppModule` lo registra con `APP_GUARD`, así que delante de cada ruta de cada módulo, también de las rutas de una prueba. Los pasos 2 y 3 son el caso de uso `AuthenticateAccount`, que llama a `verifyIdToken` solo con el token, nunca con `checkRevoked`, y busca la fila con el puerto `AccountRepository` y su adaptador de Kysely.
+- **Cada ruta dice lo que pide** con un decorador de `shared/auth/access.ts`:
+  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Hoy solo `/health`; el alta lo tendrá en T7.
+  - `@AllowUnverifiedEmail()`: sesión, con el correo verificado o sin verificar. Solo `GET /me` (T7).
+  - Sin decorador: sesión y correo verificado. Es lo que niega por defecto.
+- **La cabecera** tiene que ser exactamente `Bearer`, un espacio y el token, con los caracteres de RFC 6750. El esquema no distingue mayúsculas (RFC 7235). RFC 6750 admite más de un espacio, pero el único cliente es la web, que envía uno, así que cualquier otra forma responde 401 sin preguntar a Identity Platform. Node se queda con la primera de dos cabeceras `Authorization`.
+- **La cuenta actual** llega al _handler_ con `@CurrentAccount()`, como `SignedInAccount` (`shared/auth/signed-in-account.ts`): el `uid`, si el correo está verificado y `auth_time`. Nunca el token. Pedirla en una ruta pública es un error del código, y responde 500.
+- **`HEAD`:** Fastify responde a `HEAD` con el _handler_ de `GET`, así que el _guard_ también está ahí.
+
+### La matriz de autorización
+
+`shared/auth/authorization-matrix.ts` dice, para cada endpoint, lo que pide: `public`, `signed-in` o `verified`. Es la lista que el PO lee y revisa, y la fuente de la seguridad de cada operación del OpenAPI. Tres comprobaciones la mantienen cierta:
+
+- **`pnpm openapi:generate` falla** con un endpoint que no está en ella, y lo nombra.
+- **Una prueba compara la matriz con `apps/api/openapi.json`,** y falla si una nombra una operación que la otra no tiene.
+- **Otra prueba envía a cada endpoint de la matriz** una petición sin sesión, una con el correo sin verificar y otra con el correo verificado, y falla si el _guard_ no responde lo que la matriz dice. Así, los decoradores de la ruta y la matriz no pueden decir cosas distintas.
+
+**El OpenAPI declara el token** (`bearer`, de tipo `http`, con `bearerFormat: JWT`) y, en cada operación, `security`: vacía en las públicas, el token en las demás, que además documentan sus respuestas 401, 403 (solo con `verified`) y 503 con el cuerpo de los errores.
+
+## El cuerpo de los errores (T6)
+
+**Lo elige Claude** el 30/11/2026, como elección técnica pendiente de que el PO la confirme. El 401, el 403 y el 503 del _guard_ necesitan un cuerpo que la web pueda leer sin texto, y el 400 del alta llevará «el código de esa regla» (T7).
+
+- **El cuerpo es `{ "statusCode": 401, "code": "IDENTITY_TOKEN_EXPIRED" }`, y nada más:** el estado HTTP y un código fijo de `CODES`. Es el contrato `ApiError` de `packages/contracts`, con la lista cerrada de los códigos que la API responde (`API_ERROR_CODES`), y el OpenAPI lo publica como `components.schemas.ApiError`, así que el cliente de la web tiene su tipo.
+- **Los códigos y sus estados,** hoy:
+
+  | Código | Estado | Cuándo |
+  | --- | --- | --- |
+  | `AUTHORIZATION_MISSING` | 401 | Sin cabecera `Authorization` |
+  | `AUTHORIZATION_MALFORMED` | 401 | Con una cabecera que no es `Bearer <token>` |
+  | `IDENTITY_TOKEN_INVALID` | 401 | Un token mal formado, mal firmado o de otro proyecto |
+  | `IDENTITY_TOKEN_EXPIRED` | 401 | Un token caducado |
+  | `IDENTITY_TOKEN_REVOKED` | 401 | La sesión terminó: revocada, o su usuario desactivado o borrado |
+  | `ACCOUNT_NOT_FOUND` | 401 | Un token válido sin cuenta aquí |
+  | `EMAIL_NOT_VERIFIED` | 403 | El correo sin verificar, en una ruta que lo pide |
+  | `IDENTITY_PROVIDER_UNAVAILABLE` | 503 | Identity Platform no respondió |
+
+- **Por qué así:**
+  - la web distingue «inicia sesión otra vez», «verifica tu correo» e «inténtalo más tarde» por el código, y sus textos salen del catálogo de G2, no del cuerpo;
+  - el código es el mismo del `CodedError`, así que la respuesta, los registros y Sentry hablan del mismo fallo con la misma palabra;
+  - un código fijo no puede llevar un token, un correo ni un `uid`;
+  - `statusCode` se llama como en los cuerpos que NestJS ya da a un 404 o a un 500.
+- **Dónde se decide:** el código de cada error está en `shared/http/error-answers.ts`, la única tabla de estados de la API. Sus claves son miembros de `CODES`, y el compilador rechaza un código del contrato sin estado o un estado de un código que no está en el contrato. Nuestro código solo lanza `CodedError` (`CLAUDE.md`), y el filtro global, `AnswerErrorsFilter` (`shared/http/answer-errors.filter.ts`), lo convierte en su respuesta.
+- **El filtro extiende `ReportServerErrorsFilter`** (ADR-0006), que sigue informando a Sentry de lo que termina en 5xx:
+  - un 4xx con código se responde como NestJS responde una `HttpException`: sin informar y sin registrar, porque es la respuesta esperada a una petición equivocada;
+  - un 5xx con código llega a Sentry tal cual, con su código, y después se responde con su estado y su cuerpo, y se registra con su código y su pila;
+  - todo lo demás sigue como antes: un `CodedError` sin estado en la tabla, como `IDENTITY_PROVIDER_FAILED`, responde 500 con el cuerpo de NestJS y llega a Sentry con su código.
+- **Lo que no cubre:** un 404 de una ruta que no existe o un 500 sin código conservan el cuerpo de NestJS, fuera del contrato. La web los trata como un error sin código. T7 añade sus códigos a la lista, con el mismo cuerpo, sin los detalles de la validación.
 
 ## El alta con invitación, por la API
 
@@ -220,6 +270,10 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 | Comparar la contraseña con una lista de contraseñas comunes o filtradas, como la del NCSC | El PO no la adopta (D-PASSWORDWORDS): NIST no obliga, el RGPD no fija esa regla, el mínimo de 15 ya deja fuera casi todas y la lista revisada tiene posibles datos personales |
 | Contar las palabras del contexto desde 1 o 3 caracteres | Una palabra tan corta está dentro de muchas otras, y la regla rechazaría frases sin motivo visible |
 | Buscar también las variantes confusables de las palabras, como «c0cotta» | El esqueleto del alias solo cubre los 40 caracteres de ADR-0013, y la contraseña admite cualquiera. Rechazaría más contraseñas sin un error que lo explique |
+| El cuerpo de errores de RFC 9457 (`application/problem+json`, con `type`, `title` y `detail`) | Más campos que mantener, y `title` y `detail` son textos libres que invitan a poner datos. La web no los mostraría: sus textos salen del catálogo |
+| El cuerpo de NestJS, `{ statusCode, message, error }` | `message` es texto libre, y el de NestJS está en inglés |
+| Que el _guard_ lance `UnauthorizedException` y las demás `HttpException` | Nuestro código solo lanza `CodedError` (`CLAUDE.md`), y el 503 llegaría a Sentry como `ServiceUnavailableException`, sin su código |
+| La matriz deducida de los decoradores | No habría nada que comparar: la matriz es lo que alguien decidió, y los decoradores, lo que hace el código |
 
 ## Consecuencias
 
@@ -270,6 +324,13 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - El error del Admin SDK guarda la petición que falló, con la contraseña y el correo: lo dejan ver las pruebas de D-SIGNUPPASS, al conservarlo como causa, cuando el correo ya tiene cuenta y cuando el emulador no responde. Por eso el adaptador lo traduce a un `CodedError` sin causa.
 - El emulador no aplica ninguna política de contraseñas: acepta 6 caracteres y rechaza menos con `WEAK_PASSWORD`, y `getPasswordPolicy` responde 501, sin implementar. Con el emulador, solo el dominio exige los 15 caracteres.
 
+**Comprobados el 30/11/2026,** al construir el _guard_ (T6), con NestJS 12.5.1, Node 24.19.0 y el emulador:
+
+- Con el emulador, el _guard_ responde 401 (`IDENTITY_TOKEN_REVOKED`) al token de un usuario borrado, desactivado o con la sesión revocada, porque el Admin SDK pregunta siempre por el usuario. Lo que también vale con Identity Platform lo prueba otra prueba: borrada la fila, el mismo token válido responde 401 (`ACCOUNT_NOT_FOUND`) en la petición siguiente.
+- Fastify responde a `HEAD` con el _handler_ de `GET`, y el _guard_ también corre ahí.
+- Node se queda con la primera de dos cabeceras `Authorization` (comprobado con un servidor de `node:http`).
+- El modo `preview` de NestJS no crea ningún proveedor, pero sí busca los de cada constructor. Por eso el OpenAPI se genera con `AppModule.forRoot` y unos ajustes que nadie lee, y una prueba comprueba que no se crea ninguna app de Firebase.
+
 **Sin comprobar:**
 
 - Qué cuenta Identity Platform para frenar los intentos fallidos, con qué umbral y durante cuánto tiempo. Su documentación no lo dice.
@@ -291,6 +352,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Cloud Run: [el contrato del contenedor](https://docs.cloud.google.com/run/docs/container-contract) (`K_SERVICE`).
 - Google Cloud: [`gcloud projects create`](https://docs.cloud.google.com/sdk/gcloud/reference/projects/create), con la forma de un ID de proyecto, leída el 29/11/2026.
 - El código de `firebase-admin` 14.5.1, tal como lo publica npm (`lib/auth/base-auth.js` y `lib/auth/auth-api-request.js`), leído el 29/11/2026.
+- La cabecera `Authorization`: [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750#section-2.1), § 2.1 (`Bearer` y el b64token), y [RFC 7235](https://www.rfc-editor.org/rfc/rfc7235#section-2.1), § 2.1 (el esquema no distingue mayúsculas), citadas de memoria y no leídas de nuevo en T6. El código de NestJS 12.5.1 (`BaseExceptionFilter` e `Injector`), leído el 30/11/2026.
 - NIST, citada como buena práctica y no como requisito: [SP 800-63B-4, los autenticadores](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/), § 3.1.1.2 (las contraseñas: 15 caracteres para un solo factor, cada punto de código como un carácter, sin reglas de composición y la lista de contraseñas filtradas, que el PO no adopta) y § 3.1.2.2 (los secretos de 112 bits o más, con un _hash_ sin sal), leída el 26/11/2026.
 - El RGPD: [el Reglamento (UE) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj), art. 32 (la seguridad del tratamiento).
 - La lista del NCSC (D-PASSWORDWORDS), leídas el 26/11/2026: [la nota del NCSC del 21/4/2019](https://www.ncsc.gov.uk/news/most-hacked-passwords-revealed-as-uk-cyber-survey-exposes-gaps-in-online-security), [las condiciones de su web](https://www.ncsc.gov.uk/section/about-this-website/terms-and-conditions), [la Open Government Licence v3.0, en SPDX](https://spdx.org/licenses/OGL-UK-3.0.html), porque la página de The National Archives no respondía, y [la API de Have I Been Pwned](https://haveibeenpwned.com/API/v3), con la licencia de Pwned Passwords.

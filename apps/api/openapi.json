@@ -31,7 +31,8 @@
         },
         "tags": [
           "Health"
-        ]
+        ],
+        "security": []
       }
     }
   },
@@ -44,6 +45,42 @@
   "tags": [],
   "servers": [],
   "components": {
-    "schemas": {}
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "AUTHORIZATION_MISSING",
+              "AUTHORIZATION_MALFORMED",
+              "IDENTITY_TOKEN_INVALID",
+              "IDENTITY_TOKEN_EXPIRED",
+              "IDENTITY_TOKEN_REVOKED",
+              "ACCOUNT_NOT_FOUND",
+              "EMAIL_NOT_VERIFIED",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
   }
 }

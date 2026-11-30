@@ -17,7 +17,7 @@ paths:
 - Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
 - Cada respuesta se documenta desde el mismo esquema, con `@ApiOkResponse({ standardSchema })`. Si cambia una ruta o un contrato, ejecuta `pnpm openapi:generate` y sube `apps/api/openapi.json`.
 - Ese interceptor solo valida objetos: un texto o `null` pasan sin validar. En una lista valida cada elemento, así que el esquema es el del elemento, no el de la lista.
-- Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`.
+- Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`. Sin Docker, `testingAppModule` (`test/support/testing-app.ts`) monta `AppModule` con su _guard_ y su filtro, y sustitutos del proveedor de identidad y de la tabla de cuentas; las de integración usan `AppModule.forRoot`, con Postgres y el emulador.
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 - CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`, y un endpoint con un método nuevo lo añade en `shared/http/cors.ts` (ADR-0002).
 
@@ -35,6 +35,7 @@ paths:
 - **Los errores de nuestro código son `CodedError`,** de `shared/errors/coded-error.ts`, con un código fijo en mayúsculas y guiones bajos, como `RECIPE_NOT_FOUND`. Ese código es todo su mensaje y lo único del error que llega a Sentry: solo en el error capturado, nunca en su causa. ESLint solo acepta en `new CodedError(...)` un miembro de `CODES`, de `shared/errors/codes.ts`, como `CODES.RECIPE_NOT_FOUND`, y rechaza todo lo demás, también un literal (ADR-0008 y ADR-0009).
 - **Cada código vive una vez en `CODES` y nunca se compone con datos:** ni un identificador, ni alérgenos, ni dieta, ni alias, ni el valor que no pasó una validación. El constructor rechaza lo que no tiene forma de código, sin repetirlo.
 - Los errores de configuración al arrancar, como el de `parsePort`, siguen con un mensaje que nombra la variable (ver «Configuración»): paran la API antes de que atienda a nadie, y su texto tampoco sale hacia Sentry.
+- **Un error que la web puede atender responde `{ statusCode, code }`** (`ApiError`, de `packages/contracts`), sin ningún dato. Su código está en `API_ERROR_CODES` del contrato, y su estado, en `shared/http/error-answers.ts`, la única tabla de estados: el compilador obliga a que los dos digan los mismos códigos. Lo responde `AnswerErrorsFilter`, que extiende `ReportServerErrorsFilter`: un 4xx no se informa ni se registra, y un 5xx llega a Sentry con su código. Nunca se lanza una `HttpException` desde nuestro código (ADR-0011).
 - Lo que sale está en una lista de lo permitido, en `shared/observability/scrub-event.ts`. Añadir algo exige escribir el motivo en ADR-0006 y una prueba.
 - Sin DSN, Sentry no arranca. Las pruebas que lo necesitan usan el Sentry falso de `test/shared/observability/fake-sentry.ts`, nunca sentry.io.
 
@@ -50,10 +51,15 @@ paths:
 
 ## Autorización
 
-- **Desde M2:** un guard global deniega por defecto, y lo público se marca con `@Public()`.
-- **Desde M2:** una prueba recorre el OpenAPI y falla si un endpoint no está en la matriz de autorización.
+- **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado, salvo que diga otra cosa con un decorador de `shared/auth/access.ts`:
+  - `@Public()`: sin sesión. Solo `/health` y el alta.
+  - `@AllowUnverifiedEmail()`: sesión, con el correo sin verificar. Solo `GET /me`.
+- **En `src`, el decorador va en el método,** no en el controlador, para que una ruta nueva del mismo controlador no herede sin querer lo público. Las rutas de las pruebas también pasan por el _guard_, y un controlador de prueba que no trata de sesiones puede ser `@Public()` entero.
+- **La cuenta actual llega con `@CurrentAccount()`** (`shared/auth/current-account.decorator.ts`): `me(@CurrentAccount() account: SignedInAccount)`. El _handler_ se la pasa a su caso de uso, nunca el token. En una ruta pública no hay cuenta, y pedirla responde 500.
+- **Cada endpoint nuevo entra en la matriz** (`shared/auth/authorization-matrix.ts`), en el mismo commit que su ruta, con lo que pide: `public`, `signed-in` o `verified`. Sin eso, `pnpm openapi:generate` falla y lo nombra. Una prueba compara la matriz con `openapi.json`, y otra comprueba que el _guard_ responde lo que dice la matriz.
+- **El _guard_ nunca pide `checkRevoked`.** Borrar la cuenta y cambiar el alias lo piden en su caso de uso (ADR-0011).
 - En cada caso de uso se comprueba quién es el dueño y qué es público. No se usan políticas por fila en la base de datos.
-- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno.
+- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno. `test/support/probe.controller.ts` tiene una ruta de prueba para cada clase de acceso.
 
 ## Migraciones y semillas
 

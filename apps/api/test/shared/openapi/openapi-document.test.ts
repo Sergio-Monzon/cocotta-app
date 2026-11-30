@@ -1,16 +1,35 @@
-import { healthResponseSchema } from '@cocotta/contracts';
-import { Module } from '@nestjs/common';
+import { apiErrorSchema, healthResponseSchema } from '@cocotta/contracts';
+import { Controller, Delete, Get, Module } from '@nestjs/common';
+import { getApps } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AppModule } from '../../../src/app.module.js';
 import {
   createOpenApiDocument,
+  documentedApi,
   renderOpenApiDocument,
 } from '../../../src/shared/openapi/openapi-document.js';
 
+@Controller('things')
+class ThingsController {
+  @Get(':id')
+  read(): void {
+    // Only its route matters here.
+  }
+
+  @Delete(':id')
+  remove(): void {
+    // Only its route matters here.
+  }
+}
+
+@Module({ controllers: [ThingsController] })
+class ThingsModule {}
+
+const ERROR = { $ref: '#/components/schemas/ApiError' };
+
 describe('createOpenApiDocument', () => {
   it('describes GET /health with the schema from the contract', async () => {
-    const document = await createOpenApiDocument(AppModule);
+    const document = await createOpenApiDocument(documentedApi());
 
     const contract = healthResponseSchema['~standard'].jsonSchema.output({
       target: 'openapi-3.0',
@@ -21,8 +40,8 @@ describe('createOpenApiDocument', () => {
   });
 
   it('gives the same bytes every time, so the file only changes with the API', async () => {
-    const first = renderOpenApiDocument(await createOpenApiDocument(AppModule));
-    const second = renderOpenApiDocument(await createOpenApiDocument(AppModule));
+    const first = renderOpenApiDocument(await createOpenApiDocument(documentedApi()));
+    const second = renderOpenApiDocument(await createOpenApiDocument(documentedApi()));
 
     expect(second).toBe(first);
   });
@@ -36,5 +55,64 @@ describe('createOpenApiDocument', () => {
     await createOpenApiDocument(ModuleThatConnects);
 
     expect(connectToDatabase).not.toHaveBeenCalled();
+  });
+
+  // The routes of the API need the pool and the Firebase app of `forRoot`, which it never creates.
+  it('reads the API as it runs without opening its Firebase app', async () => {
+    await createOpenApiDocument(documentedApi());
+
+    expect(getApps()).toEqual([]);
+  });
+
+  // The ID token of Identity Platform, in `Authorization: Bearer` (ADR-0011).
+  it('declares the bearer token, and the body of an error, from the contract', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    expect(document.components?.securitySchemes).toEqual({
+      bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    });
+    expect(document.components?.schemas?.ApiError).toEqual(
+      apiErrorSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+    );
+  });
+
+  it('says that /health needs no token, as the matrix does', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    expect(document.paths['/health']?.get?.security).toEqual([]);
+    expect(Object.keys(document.paths['/health']?.get?.responses ?? {})).toEqual(['200']);
+  });
+
+  // The matrix is where each endpoint says what it needs, so the document takes it from there.
+  it('asks for the token and documents the answers of the guard on every endpoint that is not public', async () => {
+    const document = await createOpenApiDocument(ThingsModule, [
+      { method: 'GET', path: '/things/{id}', access: 'signed-in' },
+      { method: 'DELETE', path: '/things/{id}', access: 'verified' },
+    ]);
+
+    const read = document.paths['/things/{id}']?.get;
+    const remove = document.paths['/things/{id}']?.delete;
+    expect(read?.security).toEqual([{ bearer: [] }]);
+    expect(remove?.security).toEqual([{ bearer: [] }]);
+    expect(read?.responses).toMatchObject({
+      401: { content: { 'application/json': { schema: ERROR } } },
+      503: { content: { 'application/json': { schema: ERROR } } },
+    });
+    // Only a route that asks for a verified email can answer 403 (D-PASSWORD).
+    expect(read?.responses).not.toHaveProperty('403');
+    expect(remove?.responses).toMatchObject({
+      401: { content: { 'application/json': { schema: ERROR } } },
+      403: { content: { 'application/json': { schema: ERROR } } },
+      503: { content: { 'application/json': { schema: ERROR } } },
+    });
+  });
+
+  // So that `pnpm openapi:generate` cannot write a document with an endpoint that nobody decided on.
+  it('fails, naming it, for an endpoint that is not in the matrix', async () => {
+    await expect(
+      createOpenApiDocument(ThingsModule, [
+        { method: 'GET', path: '/things/{id}', access: 'verified' },
+      ]),
+    ).rejects.toThrow('DELETE /things/{id} is not in the authorization matrix');
   });
 });

@@ -1,0 +1,81 @@
+import { apiErrorSchema } from '@cocotta/contracts';
+import type { OpenAPIObject } from '@nestjs/swagger';
+
+import type { Access } from '../auth/access.js';
+import type { AuthorizationEntry } from '../auth/authorization-matrix.js';
+
+type PathItem = OpenAPIObject['paths'][string];
+type Operation = NonNullable<PathItem['get']>;
+
+/** The methods that OpenAPI 3.0 can give a path. */
+const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
+
+/** The name of the bearer token in the document: the ID token of Identity Platform (ADR-0011). */
+const BEARER = 'bearer';
+
+/** An error answer of the guard, with the body of the contract. */
+function guardAnswer(description: string): Operation['responses'][string] {
+  return {
+    description,
+    content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } },
+  };
+}
+
+/** What the guard can answer before the handler of a route with `access` runs. */
+function guardAnswers(access: Exclude<Access, 'public'>): Operation['responses'] {
+  return {
+    401: guardAnswer(
+      'No session that the API accepts: no bearer token, one that Identity Platform does not ' +
+        'accept, or no account here with its uid.',
+    ),
+    ...(access === 'verified'
+      ? { 403: guardAnswer('The account has not verified its email yet (D-PASSWORD).') }
+      : {}),
+    503: guardAnswer('Identity Platform did not answer, so the token could not be verified.'),
+  };
+}
+
+/**
+ * Writes the authorization matrix into the document: the bearer token and the body of an error, and
+ * for each operation, whether it needs the token and what the guard can answer. An operation that
+ * is not in the matrix stops the generation, naming it: nobody has decided who may call it.
+ */
+export function withAuthorization(
+  document: OpenAPIObject,
+  matrix: readonly AuthorizationEntry[],
+): OpenAPIObject {
+  const accessOf = new Map(matrix.map(({ method, path, access }) => [`${method} ${path}`, access]));
+
+  for (const [path, item] of Object.entries(document.paths)) {
+    for (const method of METHODS) {
+      const operation = item[method];
+      if (operation === undefined) continue;
+      const name = `${method.toUpperCase()} ${path}`;
+      const access = accessOf.get(name);
+      if (access === undefined) {
+        // An error of the build, for whoever adds the route, like one of configuration: it names the
+        // route, which is code, not data (ADR-0006).
+        throw new Error(
+          `${name} is not in the authorization matrix ` +
+            '(apps/api/src/shared/auth/authorization-matrix.ts). Add it with what it asks for.',
+        );
+      }
+      if (access === 'public') {
+        operation.security = [];
+      } else {
+        operation.security = [{ [BEARER]: [] }];
+        Object.assign(operation.responses, guardAnswers(access));
+      }
+    }
+  }
+
+  document.components = {
+    ...document.components,
+    schemas: {
+      ...document.components?.schemas,
+      ApiError: apiErrorSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+    },
+    securitySchemes: { [BEARER]: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+  };
+  return document;
+}
