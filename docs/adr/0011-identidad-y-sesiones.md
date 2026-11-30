@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), y el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -35,6 +35,7 @@ Vocabulario:
 | Enlaces del correo | Una página propia de la web, con los textos de G2 |
 | Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión reciente |
 | Emulador | En local y en la CI. La API no arranca con `FIREBASE_AUTH_EMULATOR_HOST` fuera de un proyecto `demo-` o dentro de Cloud Run |
+| Arranque | La API pregunta a Identity Platform por un usuario que no puede existir antes de escuchar, y no arranca si no obtiene respuesta |
 
 ## El SDK web, cargado solo cuando hace falta
 
@@ -188,6 +189,15 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **El despliegue también lo comprueba** (T14): la variable no está en el servicio.
 - **La web** se conecta al emulador con `connectAuthEmulator` solo en local y en la CI. Cómo se configura es de T10.
 
+## La comprobación al arrancar
+
+**Lo decide el PO** el 30/11/2026, tras la revisión de T5. Sin ella, nada habla con Identity Platform hasta la primera petición que lo necesita, y `/health` no lo usa: un ID de proyecto equivocado pero con buena forma, una cuenta de servicio sin permisos o la salida hacia Google bloqueada pasarían el despliegue y solo fallarían en la primera alta o el primer inicio de sesión.
+
+- **Qué pregunta:** antes de escuchar, `IdentityModule` (`onApplicationBootstrap`, que `listen` ejecuta primero) pide con el Admin SDK el usuario `cocotta-startup-probe`, que no puede existir, porque cada cuenta tiene un UUID. Cualquier respuesta, también `auth/user-not-found`, prueba a la vez el proyecto, las credenciales y la red.
+- **Solo se repite lo que no obtiene respuesta:** un error de red o un plazo agotado (`IDENTITY_PROVIDER_UNAVAILABLE`) se intenta hasta 3 veces, con 1 s entre intentos y 10 s como máximo cada uno, porque el Admin SDK, por su cuenta, espera 25 s por petición y repite un plazo agotado 4 veces (código de `firebase-admin` 14.5.1). En el peor caso son 32 s, lejos de los 240 s de la [sonda de arranque por defecto de Cloud Run](https://docs.cloud.google.com/run/docs/configuring/healthchecks), comprobados el 30/11/2026. Cualquier otro fallo (`IDENTITY_PROVIDER_FAILED`: permisos, proyecto o credenciales) para la API al momento. Un fallo al pedir el token de acceso también, porque el SDK lo da como `app/invalid-credential` aunque la causa sea la red.
+- **Si falla, la API no arranca:** el `CodedError` sin causa sale de `listen`, y Cloud Run deja el tráfico en la revisión anterior. `/health` sigue sin depender de nada (ADR-0004 y ADR-0007).
+- **En las pruebas,** las de integración y Compose la hacen contra el emulador. Las unitarias que montan la app sustituyen `checkConnection` con `vi.spyOn`, para no llamar nunca a Google.
+
 ## Alternativas
 
 | Alternativa | Por qué no |
@@ -205,6 +215,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 | reCAPTCHA Enterprise en Identity Platform | Otro servicio de Google y otro tratamiento que explicar en el aviso de privacidad. Queda como mejora si la demo se abre a más personas |
 | La página de Google para los enlaces del correo | Sus textos no son los del catálogo, ni sus colores los de G1 |
 | Saber si es producción con `NODE_ENV` | La imagen lo fija en `production` también en Compose |
+| Comprobar Identity Platform solo en el despliegue (T14) | Nada lo comprobaría hasta T14. Y el motivo para no comprobar la base de datos al arrancar, que Neon puede estar dormido (ADR-0004), no se da en Identity Platform, que no se suspende sin uso |
 | Comparar la contraseña con una lista de contraseñas comunes o filtradas, como la del NCSC | El PO no la adopta (D-PASSWORDWORDS): NIST no obliga, el RGPD no fija esa regla, el mínimo de 15 ya deja fuera casi todas y la lista revisada tiene posibles datos personales |
 | Contar las palabras del contexto desde 1 o 3 caracteres | Una palabra tan corta está dentro de muchas otras, y la regla rechazaría frases sin motivo visible |
 | Buscar también las variantes confusables de las palabras, como «c0cotta» | El esqueleto del alias solo cubre los 40 caracteres de ADR-0013, y la contraseña admite cualquiera. Rechazaría más contraseñas sin un error que lo explique |

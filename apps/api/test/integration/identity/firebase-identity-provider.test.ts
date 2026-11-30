@@ -88,6 +88,11 @@ describe('FirebaseIdentityProvider, against the Auth emulator of Compose', () =>
       vi.unstubAllEnvs();
     });
 
+    // The check before the API listens (ADR-0011): the emulator says that its user does not exist.
+    it('starts, once Identity Platform answers the check of the connection', async () => {
+      await expect(Promise.resolve(moduleRef?.init())).resolves.toBe(moduleRef);
+    });
+
     it('creates the user with the uid that the API chose, and reads the token of its sign-in', async () => {
       const user = newUser();
 
@@ -255,6 +260,14 @@ describe('FirebaseIdentityProvider, against the Auth emulator of Compose', () =>
     afterAll(async () => {
       await moduleRef?.close();
       vi.unstubAllEnvs();
+    });
+
+    // A network error is retried, and the third one keeps the API from listening (ADR-0011).
+    it('does not start, after waiting a second twice to try again', async () => {
+      const startedAt = Date.now();
+      await expectCoded(Promise.resolve(moduleRef?.init()), CODES.IDENTITY_PROVIDER_UNAVAILABLE);
+      // Two waits of a second, give or take the clock: without retries, it fails in milliseconds.
+      expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1900);
     });
 
     // A 503 for the person, and a report for us: nothing is wrong with their request.

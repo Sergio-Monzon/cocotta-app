@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getApps } from 'firebase-admin/app';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FirebaseIdentityProvider } from '../../../../src/accounts/adapters/identity/firebase-identity-provider.js';
 import { IdentityModule } from '../../../../src/accounts/adapters/identity/identity.module.js';
@@ -10,8 +10,9 @@ import {
   type IdentityProvider,
 } from '../../../../src/accounts/application/ports/identity-provider.js';
 
-// Creating the Firebase app and its Auth service connects to nothing, so these tests need neither
-// the network nor the emulator. The integration tests talk to the emulator (`test/integration/`).
+// Creating the Firebase app and its Auth service connects to nothing, and `beforeEach` replaces the
+// check of the connection, so these tests need neither the network nor the emulator. The integration
+// tests talk to the emulator (`test/integration/`).
 const SETTINGS = { projectId: 'demo-cocotta' };
 
 const SHARED = Symbol('SHARED');
@@ -32,6 +33,10 @@ class FeatureModule {}
 describe('IdentityModule', () => {
   let moduleRef: TestingModule | undefined;
 
+  beforeEach(() => {
+    vi.spyOn(FirebaseIdentityProvider.prototype, 'checkConnection').mockResolvedValue();
+  });
+
   async function start(): Promise<TestingModule> {
     moduleRef = await Test.createTestingModule({
       imports: [IdentityModule.forRoot(SETTINGS), FeatureModule],
@@ -41,6 +46,7 @@ describe('IdentityModule', () => {
   }
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await moduleRef?.close();
     moduleRef = undefined;
   });

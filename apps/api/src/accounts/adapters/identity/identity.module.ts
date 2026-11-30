@@ -1,4 +1,10 @@
-import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  type DynamicModule,
+  Inject,
+  Module,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { applicationDefault, deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
@@ -21,8 +27,12 @@ const FIREBASE_APP_NAME = 'cocotta-api';
  * like the pool of `DatabaseModule`.
  */
 @Module({})
-export class IdentityModule implements OnApplicationShutdown {
-  constructor(@Inject(FIREBASE_APP) private readonly app: App) {}
+export class IdentityModule implements OnApplicationBootstrap, OnApplicationShutdown {
+  constructor(
+    @Inject(FIREBASE_APP) private readonly app: App,
+    // The one that `forRoot` creates below, with the check that the port does not have.
+    @Inject(IDENTITY_PROVIDER) private readonly identity: FirebaseIdentityProvider,
+  ) {}
 
   static forRoot({ projectId }: IdentitySettings): DynamicModule {
     return {
@@ -33,7 +43,7 @@ export class IdentityModule implements OnApplicationShutdown {
           provide: FIREBASE_APP,
           // In Cloud Run, the credentials are those of the service account of the service. The
           // project is always given: the SDK would otherwise guess it from the machine. Nothing
-          // connects here: the first request does.
+          // connects here: `onApplicationBootstrap` does, before the API listens.
           useFactory: () =>
             initializeApp({ credential: applicationDefault(), projectId }, FIREBASE_APP_NAME),
         },
@@ -48,6 +58,11 @@ export class IdentityModule implements OnApplicationShutdown {
       ],
       exports: [IDENTITY_PROVIDER],
     };
+  }
+
+  /** Run by `listen` before it listens: if the check fails, the API does not start (ADR-0011). */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.identity.checkConnection();
   }
 
   /**

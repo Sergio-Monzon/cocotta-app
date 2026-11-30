@@ -30,9 +30,11 @@ const API_KEY = 'fake-api-key';
 export const UNREACHABLE_EMULATOR = '127.0.0.1:1';
 
 /**
- * `IdentityModule` as the API runs it, with its own Firebase app. The Admin SDK reads
+ * `IdentityModule` as the API builds it, with its own Firebase app. The Admin SDK reads
  * `FIREBASE_AUTH_EMULATOR_HOST` when the module creates the Auth service, so it is set first, and
- * stays set until the test calls `vi.unstubAllEnvs()` after closing the module, as in Compose.
+ * stays set until the test calls `vi.unstubAllEnvs()` after closing the module, as in Compose. The
+ * check of the connection runs on `moduleRef.init()`, as `listen` runs it in `main.ts`, so that a test
+ * can use a module whose emulator does not answer.
  */
 export async function startIdentity(
   projectId: string,
@@ -42,7 +44,6 @@ export async function startIdentity(
   const moduleRef = await Test.createTestingModule({
     imports: [IdentityModule.forRoot({ projectId })],
   }).compile();
-  await moduleRef.init();
   return { moduleRef, identity: moduleRef.get<IdentityProvider>(IDENTITY_PROVIDER) };
 }
 
