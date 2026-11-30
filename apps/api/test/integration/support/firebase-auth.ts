@@ -165,6 +165,10 @@ export async function startFirebaseAuthEmulator(): Promise<FirebaseAuthEmulator>
   const container = await image
     .withExposedPorts(EMULATOR_PORT)
     .withWaitStrategy(Wait.forHttp('/', EMULATOR_PORT))
+    // Alone, it answers in seconds. `pnpm test:coverage` starts three of them at once, next to the
+    // Postgres of every file and the unit tests, and the default 60 s ran out there (M2, T6). The
+    // hooks of these tests already wait up to 180 s.
+    .withStartupTimeout(150_000)
     .start();
   return withEmulator(container, projectId);
 }
