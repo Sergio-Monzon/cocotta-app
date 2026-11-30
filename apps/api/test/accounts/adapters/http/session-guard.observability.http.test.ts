@@ -2,9 +2,17 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { close, flush } from '@sentry/nestjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { FirebaseIdentityProvider } from '../../../../src/accounts/adapters/identity/firebase-identity-provider.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
 import { startSentry } from '../../../../src/shared/observability/start-sentry.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
+import {
+  idToken,
+  MALFORMED_TOKENS,
+  startOfflineIdentityPlatform,
+  type FakeGoogle,
+  type OfflineIdentityPlatform,
+} from '../../../support/identity-platform.js';
 import { ProbeController } from '../../../support/probe.controller.js';
 import { recordingLogger } from '../../../support/recording-logger.js';
 import { testingAppModule } from '../../../support/testing-app.js';
@@ -67,8 +75,8 @@ describe('The answers of the guard, in Sentry and in the logs', () => {
   });
 
   /** Sends `token` to the route that asks for a verified email, and waits for Sentry. */
-  async function send(token: string): Promise<{ status: number; body: string }> {
-    const response = await fetch(`${url}/probe/verified`, {
+  async function send(token: string, api = url): Promise<{ status: number; body: string }> {
+    const response = await fetch(`${api}/probe/verified`, {
       headers: { authorization: `Bearer ${token}` },
     });
     const body = await response.text();
@@ -117,5 +125,83 @@ describe('The answers of the guard, in Sentry and in the logs', () => {
       exception: { values: [{ type: 'CodedError', value: CODES.IDENTITY_PROVIDER_FAILED }] },
     });
     expectNoSecretIn([answer.body, ...sentry.envelopes, ...logs]);
+  });
+
+  // The adapter of Firebase, on an Identity Platform with no network (`support/identity-platform`):
+  // what the Admin SDK throws for each token decides the answer, not a stand-in that knows it.
+  describe('with the adapter of Firebase', () => {
+    let platform: OfflineIdentityPlatform | undefined;
+    let api: NestFastifyApplication | undefined;
+    let apiUrl: string;
+
+    function google(): FakeGoogle {
+      if (platform === undefined) throw new Error('beforeAll did not finish.');
+      return platform.google;
+    }
+
+    beforeAll(async () => {
+      platform = startOfflineIdentityPlatform();
+      const moduleRef = await testingAppModule({
+        identity: new FirebaseIdentityProvider(platform.auth),
+        accounts: fakeAccounts([UID]),
+        controllers: [ProbeController],
+      }).compile();
+      api = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+        logger: recordingLogger(logs),
+      });
+      await api.listen(0, '127.0.0.1');
+      apiUrl = await api.getUrl();
+    });
+
+    afterAll(async () => {
+      await api?.close();
+      await platform?.stop();
+    });
+
+    beforeEach(() => {
+      google().answer('its keys');
+    });
+
+    // JD-2: anyone can send these, and each one used to cost a 500, an event in Sentry and a log.
+    it.each(MALFORMED_TOKENS)(
+      'answers 401 to a token with %s, and neither reports it nor logs it',
+      async (_name, token) => {
+        const answer = await send(token, apiUrl);
+
+        expect(answer.status).toBe(401);
+        expect(JSON.parse(answer.body)).toEqual({
+          statusCode: 401,
+          code: CODES.IDENTITY_TOKEN_INVALID,
+        });
+        expect(sentry.events()).toEqual([]);
+        expect(logs).toEqual([]);
+      },
+    );
+
+    // JD-1: with no keys, no token can be checked, and operators have to see it.
+    it('reports the keys of Google out of reach as a 503, with its code', async () => {
+      const token = idToken(UID);
+      google().answer('no connection');
+
+      const answer = await send(token, apiUrl);
+
+      expect(answer.status).toBe(503);
+      expect(JSON.parse(answer.body)).toEqual({
+        statusCode: 503,
+        code: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+      });
+      const events = sentry.events();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        exception: {
+          values: [{ type: 'CodedError', value: CODES.IDENTITY_PROVIDER_UNAVAILABLE }],
+        },
+      });
+      expect(logs.join('\n')).toContain(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
+      for (const text of [answer.body, ...sentry.envelopes, ...logs]) {
+        expect(text).not.toContain(token);
+      }
+      expectNoSecretIn([answer.body, ...sentry.envelopes, ...logs]);
+    });
   });
 });

@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5) y con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -59,6 +59,16 @@ Vocabulario:
 - **`checkRevoked` cuesta una petición más** a Identity Platform en cada uso: la documentación la llama «una operación cara». Por eso no va en el _guard_, sino solo en las dos operaciones que no tienen vuelta atrás: **borrar la cuenta** y **cambiar el alias**, que retira el anterior para siempre (ADR-0013).
 - **Sin `checkRevoked` en todo lo demás, una sesión robada dura como mucho una hora** tras revocarla, lo que dura su token de ID. Identity Platform revoca solo los tokens de actualización al borrar o desactivar la cuenta y al restablecer la contraseña, así que el ladrón no puede pedir otro token. **Una cuenta borrada se rechaza al momento,** porque el _guard_ exige su fila en nuestra base de datos.
 
+### Dos fallos que el Admin SDK no distingue (30/11/2026)
+
+`judgment-day` sobre el _guard_ (T6) encontró dos traducciones del adaptador, `FirebaseIdentityProvider`, que el _guard_ es el primero en usar con peticiones reales. El PO decide el 30/11/2026 corregir las dos antes del PR.
+
+- **Sin las claves de Google, 503 y no 401 (JD-1).** Con Identity Platform, `verifyIdToken` sin `checkRevoked` solo habla con Google para pedir las claves públicas con las que comprueba la firma, y las guarda el tiempo que dice su `max-age`. Si esa petición falla, `firebase-admin` 14.5.1 lo da con el código de un token no válido, `auth/argument-error`, y sin causa. Antes, una caída de ese servicio de Google cerraba así todas las sesiones con un 401, sin que nadie lo viera, y la comprobación al arrancar no lo cubre, porque pregunta a Identity Toolkit y no por las claves. Solo el principio del mensaje distingue los dos casos, así que el adaptador responde `IDENTITY_PROVIDER_UNAVAILABLE` (503, que llega a Sentry) cuando empieza por uno de estos dos textos del SDK. Un texto sobre el token nunca empieza así, aunque cite uno de sus _claims_, así que nadie consigue un 503 escribiéndolo en su token.
+  - «Error while making request: », de una petición sin respuesta (`HttpClient`, en `lib/utils/api-request.js`), que pierde por el camino su código `app/network-error` o `app/network-timeout`;
+  - «Error fetching public keys for Google certs: », de una respuesta que no son las claves, como un 5xx (`UrlKeyFetcher`, en `lib/utils/jwt.js`).
+- **Un token cuyo contenido no es un objeto JSON, 401 (JD-2).** Cualquiera puede enviarlo: por ejemplo, con la cabecera `{"typ":"JWT"}` y un contenido que no es JSON o que es `null`. `firebase-admin` 14.5.1 falla entonces sin código, con un `SyntaxError` al descifrarlo o con un `TypeError` al leer sus _claims_, y antes acababa en `IDENTITY_PROVIDER_FAILED`: un 500, un evento en Sentry y un registro por petición, con los que cualquiera podía gastar la cuota de Sentry. Ahora el adaptador responde `IDENTITY_TOKEN_INVALID` (401, sin informar ni registrar), solo al verificar un token y solo con esos dos tipos de error. Cualquier otro error sin código no lo causa un token, y sigue llegando a Sentry.
+- **Las dos dependen de 14.5.1.** Unas pruebas pasan por el Admin SDK real, sin emulador y sin red, con un Google falso como `httpAgent` de la app (`test/support/identity-platform.ts`), y fallan si una versión nueva cambia esos textos o esos errores.
+
 ## El _guard_
 
 Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health` y el alta. Para todo lo demás, en este orden:
@@ -92,7 +102,7 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
 
 ## El cuerpo de los errores (T6)
 
-**Lo elige Claude** el 30/11/2026, como elección técnica pendiente de que el PO la confirme. El 401, el 403 y el 503 del _guard_ necesitan un cuerpo que la web pueda leer sin texto, y el 400 del alta llevará «el código de esa regla» (T7).
+**Lo elige Claude** el 30/11/2026 como elección técnica, y **el PO lo confirma** el mismo día, con la opción recomendada (D-ERRORBODY). El 401, el 403 y el 503 del _guard_ necesitan un cuerpo que la web pueda leer sin texto, y el 400 del alta llevará «el código de esa regla» (T7).
 
 - **El cuerpo es `{ "statusCode": 401, "code": "IDENTITY_TOKEN_EXPIRED" }`, y nada más:** el estado HTTP y un código fijo de `CODES`. Es el contrato `ApiError` de `packages/contracts`, con la lista cerrada de los códigos que la API responde (`API_ERROR_CODES`), y el OpenAPI lo publica como `components.schemas.ApiError`, así que el cliente de la web tiene su tipo.
 - **Los códigos y sus estados,** hoy:
@@ -101,12 +111,12 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
   | --- | --- | --- |
   | `AUTHORIZATION_MISSING` | 401 | Sin cabecera `Authorization` |
   | `AUTHORIZATION_MALFORMED` | 401 | Con una cabecera que no es `Bearer <token>` |
-  | `IDENTITY_TOKEN_INVALID` | 401 | Un token mal formado, mal firmado o de otro proyecto |
+  | `IDENTITY_TOKEN_INVALID` | 401 | Un token mal formado, también si su contenido no es un objeto JSON, mal firmado o de otro proyecto |
   | `IDENTITY_TOKEN_EXPIRED` | 401 | Un token caducado |
   | `IDENTITY_TOKEN_REVOKED` | 401 | La sesión terminó: revocada, o su usuario desactivado o borrado |
   | `ACCOUNT_NOT_FOUND` | 401 | Un token válido sin cuenta aquí |
   | `EMAIL_NOT_VERIFIED` | 403 | El correo sin verificar, en una ruta que lo pide |
-  | `IDENTITY_PROVIDER_UNAVAILABLE` | 503 | Identity Platform no respondió |
+  | `IDENTITY_PROVIDER_UNAVAILABLE` | 503 | Identity Platform no respondió, o no se pudieron pedir a Google las claves con las que se comprueba la firma |
 
 - **Por qué así:**
   - la web distingue «inicia sesión otra vez», «verifica tu correo» e «inténtalo más tarde» por el código, y sus textos salen del catálogo de G2, no del cuerpo;
@@ -282,6 +292,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **Cada código prueba como mucho tres correos que ya tienen cuenta** (D-CODEATTEMPTS). T3 añade el contador a la migración de las invitaciones, y T7 prueba el tercer intento, también con dos a la vez.
 - **La API ve la contraseña en el alta** (D-SIGNUPPASS), y una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry.
 - **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
+- **Al actualizar `firebase-admin`,** el adaptador puede volver a confundir la falta de las claves de Google con un token no válido, porque la reconoce por el texto de 14.5.1. Las pruebas que pasan por el SDK lo detectan.
 - **Las cuentas creadas a mano en la consola de Identity Platform no entran** si no tienen su fila. Las de demo las crea el script de T9, con su fila.
 - **La protección frente a la fuerza bruta es la de Google, sin umbral conocido.** La prueba de AUTH-2 queda sin hacer.
 - **Una contraseña común de 15 caracteres o más se acepta** si no lleva ninguna palabra del contexto, como «qwertyuiopasdfghjkl», que está en la lista del NCSC, porque no se compara con ninguna (D-PASSWORDWORDS).
@@ -331,13 +342,19 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Node se queda con la primera de dos cabeceras `Authorization` (comprobado con un servidor de `node:http`).
 - El modo `preview` de NestJS no crea ningún proveedor, pero sí busca los de cada constructor. Por eso el OpenAPI se genera con `AppModule.forRoot` y unos ajustes que nadie lee, y una prueba comprueba que no se crea ninguna app de Firebase.
 
+**Comprobados el 30/11/2026,** tras `judgment-day` (T6), en el código de `firebase-admin` 14.5.1, `jsonwebtoken` 9.0.3 y `jws` 4.0.1, y con pruebas que pasan por el Admin SDK sin red:
+
+- Sin el emulador, `verifyIdToken` pide las claves públicas a `https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com`, con el `httpAgent` de la app, y las guarda lo que dice el `max-age` de `Cache-Control`. Sin esa cabecera, las vuelve a pedir en cada verificación (`UrlKeyFetcher`, en `lib/utils/jwt.js`).
+- Un fallo al pedirlas llega como `auth/argument-error`, sin causa y con el mensaje del fallo: `jsonwebtoken` lo envuelve, `verifyJwtSignature` lo clasifica como `key-fetch-error` y `mapJwtErrorToAuthError` no tiene un caso para él (`lib/utils/jwt.js` y `lib/auth/token-verifier.js`). Una respuesta con un estado de error, o que no es JSON, se lee «Error fetching public keys for Google certs: …», y una petición sin respuesta, «Error while making request: …».
+- La petición de las claves no tiene plazo propio. El SDK repite hasta 4 veces un 503, una conexión reiniciada o un plazo agotado, con esperas de 0, 1, 2 y 4 s: un 503 tarda unos 7 s en fallar.
+- Un token con `"typ": "JWT"` cuyo contenido no es JSON falla con un `SyntaxError` sin código (`jws`, `lib/verify-stream.js`), lanzado fuera de la promesa que lo captura. Uno cuyo contenido es `null`, o con la forma de un token personalizado antiguo y un `d` que no es un objeto, falla con un `TypeError` sin código (`verifyContent`). Ninguno llega a pedir las claves.
+
 **Sin comprobar:**
 
 - Qué cuenta Identity Platform para frenar los intentos fallidos, con qué umbral y durante cuánto tiempo. Su documentación no lo dice.
 - Si la política de contraseñas se aplica a los usuarios que crea el Admin SDK.
 - Si el emulador limita los intentos, como el servicio real.
 - El plazo de «inicio de sesión reciente» de Firebase. Los 5 minutos de la API son una propuesta.
-- Si el Admin SDK guarda en caché las claves públicas de Google para no pedirlas en cada verificación.
 - Qué se puede cambiar de las plantillas de los correos y en qué idiomas están.
 - Que el umbral gratuito de Identity Platform sea de 49.999 o de 50.000 usuarios: las versiones de su página de precios no coinciden.
 - Que las condiciones al alta de Identity Platform necesiten Cloud Functions.
@@ -351,7 +368,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Identity Platform: [la protección contra la enumeración de correos](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection), [la política de contraseñas](https://docs.cloud.google.com/identity-platform/docs/password-policy), [gestionar usuarios y desactivar el alta](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users) y [precios](https://cloud.google.com/identity-platform/pricing).
 - Cloud Run: [el contrato del contenedor](https://docs.cloud.google.com/run/docs/container-contract) (`K_SERVICE`).
 - Google Cloud: [`gcloud projects create`](https://docs.cloud.google.com/sdk/gcloud/reference/projects/create), con la forma de un ID de proyecto, leída el 29/11/2026.
-- El código de `firebase-admin` 14.5.1, tal como lo publica npm (`lib/auth/base-auth.js` y `lib/auth/auth-api-request.js`), leído el 29/11/2026.
+- El código de `firebase-admin` 14.5.1, tal como lo publica npm (`lib/auth/base-auth.js` y `lib/auth/auth-api-request.js`), leído el 29/11/2026, y `lib/auth/token-verifier.js`, `lib/utils/jwt.js` y `lib/utils/api-request.js`, con `jsonwebtoken` 9.0.3 (`verify.js` y `decode.js`) y `jws` 4.0.1 (`lib/verify-stream.js`), leídos el 30/11/2026.
 - La cabecera `Authorization`: [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750#section-2.1), § 2.1 (`Bearer` y el b64token), y [RFC 7235](https://www.rfc-editor.org/rfc/rfc7235#section-2.1), § 2.1 (el esquema no distingue mayúsculas), citadas de memoria y no leídas de nuevo en T6. El código de NestJS 12.5.1 (`BaseExceptionFilter` e `Injector`), leído el 30/11/2026.
 - NIST, citada como buena práctica y no como requisito: [SP 800-63B-4, los autenticadores](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/), § 3.1.1.2 (las contraseñas: 15 caracteres para un solo factor, cada punto de código como un carácter, sin reglas de composición y la lista de contraseñas filtradas, que el PO no adopta) y § 3.1.2.2 (los secretos de 112 bits o más, con un _hash_ sin sal), leída el 26/11/2026.
 - El RGPD: [el Reglamento (UE) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj), art. 32 (la seguridad del tratamiento).
