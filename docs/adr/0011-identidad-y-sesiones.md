@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -208,10 +208,10 @@ Todas con el cuerpo `{ statusCode, code }` del contrato, salvo los 500, que cons
 | 409 | `ALIAS_UNAVAILABLE` | La clave del alias ya existe: activa, retirada o confundible (regla 5 de ADR-0013 § 2) |
 | 409 | `IDENTITY_EMAIL_EXISTS` | El correo ya tiene cuenta en Identity Platform. Cuenta el intento |
 | 409 | `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT` | Lo mismo, en el tercer intento, que agota el código |
-| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió, y el usuario que pudo crear se borró o nunca existió (D-SIGNUPORPHAN) |
+| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió, o el SDK repitió la petición y encontró su `uid` ya creado, y el usuario que pudo crear se borró o nunca existió (D-SIGNUPORPHAN) |
 | 500 | `IDENTITY_PROVIDER_FAILED` | Identity Platform rechazó el alta por otro motivo |
 | 500 | `SIGNUP_NOT_COMMITTED` | La confirmación falló con el usuario creado, y se borró |
-| 500 | `SIGNUP_USER_ORPHANED` | La confirmación falló, o `createUser` no respondió, y tampoco se pudo borrar el usuario |
+| 500 | `SIGNUP_USER_ORPHANED` | La confirmación falló, o `createUser` no respondió o encontró su `uid` ya creado, y tampoco se pudo borrar el usuario. También con Identity Platform caído del todo |
 
 Los dos 500 del alta no están en el contrato: la web no puede hacer nada distinto con ellos, y su código es para Sentry.
 
@@ -221,14 +221,23 @@ Los dos 500 del alta no están en el contrato: la web no puede hacer nada distin
 
 ### Sin respuesta de `createUser` (D-SIGNUPORPHAN)
 
-**Lo decide el PO** el 1/12/2026, con la opción recomendada, «Borrarlo al fallar». Sin respuesta de `createUser` (`IDENTITY_PROVIDER_UNAVAILABLE`), Identity Platform pudo crear el usuario igualmente. Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _guard_ lo rechaza, pero su correo respondía después que ya tenía cuenta, para siempre.
+**Lo decide el PO** el 1/12/2026, con la opción recomendada, «Borrarlo al fallar», y lo amplía el mismo día, también con las opciones recomendadas, «Limpiarlo igual» y «Mantener el 500». Identity Platform pudo crear el usuario sin que la API lo sepa en dos casos de `createUser`:
+
+- **sin respuesta** (`IDENTITY_PROVIDER_UNAVAILABLE`);
+- **con su `uid` ya creado** (`auth/uid-already-exists`, que el adaptador traduce a `IDENTITY_UID_EXISTS`). El Admin SDK repite una creación cuya respuesta se perdió con un `ECONNRESET`, y la repetición encuentra el usuario que creó la primera. El `uid` es aleatorio y lo genera esta alta, así que no hay otra forma de encontrarlo ocupado.
+
+Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _guard_ lo rechaza, pero su correo respondía después que ya tenía cuenta, para siempre.
 
 - **Después del `ROLLBACK`, el caso de uso borra ese usuario por su `uid`.** Es seguro: el `uid` lo generó esta alta, así que no puede ser de otra persona.
-- **Si se borra, o no existía** (`IDENTITY_USER_NOT_FOUND`), la respuesta sigue siendo 503 `IDENTITY_PROVIDER_UNAVAILABLE`, y repetir más tarde puede funcionar.
+- **Si se borra, o no existía** (`IDENTITY_USER_NOT_FOUND`), la respuesta es 503 `IDENTITY_PROVIDER_UNAVAILABLE` en los dos casos, y repetir más tarde puede funcionar. `IDENTITY_UID_EXISTS` nunca llega a una respuesta, así que no está en el contrato.
 - **Si el borrado también falla,** se trata como una confirmación fallida: 500 `SIGNUP_USER_ORPHANED`, que llega a Sentry con su código y nada más, ni el correo, ni la contraseña, ni el `uid`.
-- **Solo en ese caso.** `IDENTITY_EMAIL_EXISTS`, `IDENTITY_PROVIDER_FAILED` y los demás fallos siguen igual: el usuario de un correo que ya tiene cuenta es de otra persona.
+- **Con Identity Platform caído del todo, se mantiene el 500** («Mantener el 500»). Tampoco se puede borrar, así que cada alta de ese rato responde 500 `SIGNUP_USER_ORPHANED`, con un evento en Sentry, y no 503: la API no puede saber si el usuario llegó a crearse.
+- **Solo en esos dos casos.** `IDENTITY_EMAIL_EXISTS`, `IDENTITY_PROVIDER_FAILED` y los demás fallos siguen igual: el usuario de un correo que ya tiene cuenta es de otra persona.
 - **Sin plazo propio para `createUser`.** Una petición abandonada podría crear el usuario después del borrado, y el huérfano volvería. El plazo de D-VERIFYDEADLINE es solo para verificar el token.
-- **La prueba de integración** pone un _proxy_ entre el Admin SDK y el emulador (`test/integration/support/identity-proxy.ts`). El emulador crea el usuario, y el _proxy_ cierra la conexión en lugar de devolver su respuesta. El SDK repite la petición 4 veces tras `ECONNRESET`, con unos 7 s de esperas, y termina con un error de red, que el adaptador traduce a `IDENTITY_PROVIDER_UNAVAILABLE`.
+- **La prueba de integración** pone un _proxy_ entre el Admin SDK y el emulador (`test/integration/support/identity-proxy.ts`). El emulador crea el usuario, y el _proxy_ cierra la conexión en lugar de devolver su respuesta.
+  - Si pierde todas las respuestas, el SDK repite la petición 4 veces tras `ECONNRESET`, con unos 7 s de esperas, y termina con un error de red.
+  - Si pierde solo la primera, la repetición responde `auth/uid-already-exists`.
+  - En los dos casos, la prueba comprueba que el usuario ya no existe.
 
 ## El alta desde el cliente, desactivada
 
@@ -358,8 +367,8 @@ Los dos 500 del alta no están en el contrato: la web no puede hacer nada distin
 - **El SDK web es un trozo aparte,** y la cabecera espera a saber si hay sesión. T10 lo mide con Lighthouse.
 - **Un XSS se llevaría la sesión,** porque el token está en IndexedDB. La CSP de T10 importa más que antes.
 - **Cada código prueba como mucho tres correos que ya tienen cuenta** (D-CODEATTEMPTS). T3 añade el contador a la migración de las invitaciones, y T7 prueba el tercer intento, también con dos a la vez.
-- **Un usuario que `createUser` creó sin responder se borra** (D-SIGNUPORPHAN, 1/12/2026). Si Identity Platform no responde en absoluto, tampoco se puede borrar, así que cada alta de ese rato responde 500 `SIGNUP_USER_ORPHANED`, con un evento en Sentry, y no 503: la API no puede saber si el usuario llegó a crearse.
-- **Una respuesta perdida que el SDK repite con éxito deja otro huérfano, sin borrar.** El Admin SDK repite `createUser` tras un `ECONNRESET`. Si solo se pierde la primera respuesta, la repetición encuentra el `uid` ya creado, `auth/uid-already-exists`, que acaba en `IDENTITY_PROVIDER_FAILED`, un 500. D-SIGNUPORPHAN no lo cubre, así que el usuario se queda (comprobado con el emulador el 1/12/2026). Queda como aviso abierto.
+- **Un usuario que `createUser` creó sin que la API lo sepa se borra** (D-SIGNUPORPHAN, 1/12/2026): sin respuesta, o cuando la repetición del SDK encuentra su `uid` ya creado.
+- **Con Identity Platform caído del todo, cada alta responde 500** `SIGNUP_USER_ORPHANED`, con un evento en Sentry, y no 503, porque tampoco se puede borrar y la API no puede saber si el usuario llegó a crearse. El PO lo mantiene el 1/12/2026.
 - **La API ve la contraseña en el alta** (D-SIGNUPPASS), y una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry.
 - **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
 - **Al actualizar `firebase-admin`,** el adaptador puede volver a confundir la falta de las claves de Google con un token no válido, porque la reconoce por el texto de 14.5.1. Las pruebas que pasan por el SDK lo detectan.
@@ -424,9 +433,10 @@ Los dos 500 del alta no están en el contrato: la web no puede hacer nada distin
 - El _pipe_ de NestJS para esquemas estándar (`StandardSchemaValidationPipe`) responde por defecto con los mensajes de cada problema, con su ruta delante, y acepta un rechazo propio (`exceptionFactory`), que recibe los problemas y puede no usarlos.
 - Fastify rechaza un cuerpo que no es JSON con `FST_ERR_CTP_INVALID_JSON_BODY` y un texto fijo, sin el cuerpo, y NestJS lo responde como un 400 sin registrarlo.
 - Kysely confirma la transacción después de que su función termina, así que una confirmación que falla rechaza cuando el usuario ya existe: una prueba lo provoca con una restricción diferida que solo tiene su base de datos de pruebas, y comprueba que el usuario se borra.
-- Con un `uid` que ya existe, el emulador responde `auth/uid-already-exists`, que el adaptador no traduce: acaba en `IDENTITY_PROVIDER_FAILED`, un 500.
+- Con un `uid` que ya existe, el emulador responde `auth/uid-already-exists`, que el adaptador traduce a `IDENTITY_UID_EXISTS` desde D-SIGNUPORPHAN.
 - Dos `UPDATE` de la misma invitación a la vez esperan uno al otro: el segundo vuelve a evaluar sus condiciones después de que el primero confirma, y no cambia ninguna fila si ya está usada. Lo mismo con la clave de un alias, con `ON CONFLICT DO NOTHING`.
-- `firebase-admin` 14.5.1 repite una petición hasta 4 veces tras `ECONNRESET` o `ETIMEDOUT` (`defaultRetryConfig`, en `lib/utils/api-request.js`), también `createUser`, y no tras `ECONNREFUSED`. Con un _proxy_ que pierde las respuestas de la creación, el emulador crea el usuario y el SDK termina con un error de red. Si solo pierde la primera, la repetición responde `auth/uid-already-exists`.
+- `firebase-admin` 14.5.1 repite una petición hasta 4 veces tras `ECONNRESET` o `ETIMEDOUT` (`defaultRetryConfig`, en `lib/utils/api-request.js`), también `createUser`, y no tras `ECONNREFUSED`. Con un _proxy_ que pierde las respuestas de la creación, el emulador crea el usuario y el SDK termina con un error de red. Si solo pierde la primera, la repetición responde `auth/uid-already-exists`, y el usuario de la primera sigue existiendo.
+- `createUser` falla con `auth/invalid-email` sin enviar nada si el correo no tiene la forma que exige el SDK, y con `auth/operation-not-allowed` si Identity Platform responde `OPERATION_NOT_ALLOWED`, como con el proveedor de correo desactivado. Los dos acaban en `IDENTITY_PROVIDER_FAILED`.
 - La integración Dedupe de Sentry, que está entre las de por defecto, descarta un evento idéntico al anterior: dos `SIGNUP_USER_ORPHANED` seguidos, lanzados desde la misma línea, llegan como uno.
 
 **Sin comprobar:**

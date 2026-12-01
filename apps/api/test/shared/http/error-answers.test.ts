@@ -67,6 +67,8 @@ describe('errorAnswerOf', () => {
     CODES.DATABASE_URL_INVALID,
     CODES.SIGNUP_NOT_COMMITTED,
     CODES.SIGNUP_USER_ORPHANED,
+    // Never answered: the sign-up turns it into a 503 or a 500 (D-SIGNUPORPHAN).
+    CODES.IDENTITY_UID_EXISTS,
   ])('has no answer for %s, which is not in the contract', (code) => {
     expect(errorAnswerOf(new CodedError(code))).toBeUndefined();
   });

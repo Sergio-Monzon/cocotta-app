@@ -7,9 +7,9 @@
 //
 // Each operation fails with a `CodedError`, whose code says what happened and nothing else, never
 // the token, the email or the password: `IDENTITY_TOKEN_INVALID`, `IDENTITY_TOKEN_EXPIRED` and
-// `IDENTITY_TOKEN_REVOKED` for a token; `IDENTITY_EMAIL_EXISTS` and `IDENTITY_USER_NOT_FOUND` for a
-// user; and, for any operation, `IDENTITY_PROVIDER_UNAVAILABLE` when the provider does not answer
-// and `IDENTITY_PROVIDER_FAILED` for anything else that it refuses.
+// `IDENTITY_TOKEN_REVOKED` for a token; `IDENTITY_EMAIL_EXISTS`, `IDENTITY_UID_EXISTS` and
+// `IDENTITY_USER_NOT_FOUND` for a user; and, for any operation, `IDENTITY_PROVIDER_UNAVAILABLE` when
+// the provider does not answer and `IDENTITY_PROVIDER_FAILED` for anything else that it refuses.
 
 /** Identifies the port before NestJS, which cannot see an interface at run time (ADR-0004). */
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');
@@ -46,7 +46,10 @@ export interface NewIdentityUser {
 
 export interface IdentityProvider {
   verifyIdToken(idToken: string, options?: VerifyIdTokenOptions): Promise<VerifiedIdentity>;
-  /** Creates the user, with its email not verified yet, and returns its uid. */
+  /**
+   * Creates the user, with its email not verified yet, and returns its uid. `IDENTITY_UID_EXISTS`
+   * if a user already has that uid, as after a resend of a request whose answer was lost.
+   */
   createUser(user: NewIdentityUser): Promise<string>;
   /** Deletes the user, which also ends every session of it. */
   deleteUser(uid: string): Promise<void>;

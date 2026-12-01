@@ -9,11 +9,6 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ACCOUNT_IDS } from '../../../src/accounts/application/ports/account-ids.js';
-import {
-  IDENTITY_PROVIDER,
-  type IdentityProvider,
-} from '../../../src/accounts/application/ports/identity-provider.js';
 import { AppModule } from '../../../src/app.module.js';
 import { createDatabase, type Database } from '../../../src/shared/database/database.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
@@ -80,8 +75,6 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
   let app: NestFastifyApplication | undefined;
   let url: string;
   const logs: string[] = [];
-  /** The uids that the API takes next, before random ones: to make one collide on purpose. */
-  const nextUids: string[] = [];
 
   function started() {
     if (
@@ -138,10 +131,7 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule.forRoot({ databaseUrl, identity: { projectId: emulator.projectId } })],
       controllers: [ProbeController],
-    })
-      .overrideProvider(ACCOUNT_IDS)
-      .useValue({ next: () => nextUids.shift() ?? randomUUID() })
-      .compile();
+    }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: recordingLogger(logs),
     });
@@ -443,14 +433,11 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
   });
 
   describe('Identity Platform refuses for another reason', () => {
-    // A uid that Identity Platform already has, which the API never generates: `auth/uid-already-
-    // exists`, which the adapter does not translate (`IDENTITY_PROVIDER_FAILED`).
+    // As Identity Platform answers when its email provider is turned off: `OPERATION_NOT_ALLOWED`,
+    // which the adapter does not translate (`IDENTITY_PROVIDER_FAILED`).
     it('answers 500, reports its code, and keeps nothing', async () => {
-      const uid = randomUUID();
-      const identity = started().app.get<IdentityProvider>(IDENTITY_PROVIDER);
-      await identity.createUser({ uid, email: newEmail(), password: 'another-fake-phrase-x' });
-      nextUids.push(uid);
       const request = await newRequest();
+      started().proxy.mode = 'refuse-creation';
 
       const answer = await signUp(request);
 
@@ -568,9 +555,25 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
       expect(await canSignIn(request.email)).toBe(true);
       await expectNothingKept(request);
     });
+
+    // Only the first answer is lost: the resend of the SDK reaches the emulator, which answers that
+    // the uid already has a user, the one the first request created. Not next to the first test of
+    // this group, whose event is the same: Sentry's Dedupe integration would drop this one.
+    it('deletes that user when the resend finds its uid taken, and answers 503', async () => {
+      const request = await newRequest();
+      started().proxy.mode = 'lose-first-creation-answer';
+
+      const answer = await signUp(request);
+
+      expect(answer.json).toEqual({ statusCode: 503, code: CODES.IDENTITY_PROVIDER_UNAVAILABLE });
+      expect(sentryCodes()).toEqual([CODES.IDENTITY_PROVIDER_UNAVAILABLE]);
+      expect(await canSignIn(request.email)).toBe(false);
+      await expectNothingKept(request);
+    });
   });
 
-  // Last, because it closes the proxy for good: from then on, nothing answers the API.
+  // Last, because it closes the proxy for good: from then on, nothing answers the API. The PO keeps
+  // this 500 (D-SIGNUPORPHAN): the API cannot know whether the user was created.
   describe('Identity Platform out of reach', () => {
     it('cannot delete the user either, so answers 500 and reports it, and keeps nothing', async () => {
       const request = await newRequest();
@@ -581,9 +584,7 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
 
       expect(answer.status).toBe(500);
       expect(logs.join('\n')).toContain(CODES.SIGNUP_USER_ORPHANED);
-      // The Dedupe integration of Sentry drops an event identical to the one before it, which the
-      // previous test sent from the same line: Sentry gets this code once, or not again.
-      for (const code of sentryCodes()) expect(code).toBe(CODES.SIGNUP_USER_ORPHANED);
+      expect(sentryCodes()).toEqual([CODES.SIGNUP_USER_ORPHANED]);
       expect(await canSignIn(request.email)).toBe(false);
       await expectNothingKept(request);
     });

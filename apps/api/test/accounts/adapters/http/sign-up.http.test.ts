@@ -245,6 +245,21 @@ describe('POST /accounts, the sign-up with an invitation', () => {
     expect(steps.slice(-2)).toEqual(['rollback', 'deleteUser']);
   });
 
+  // D-SIGNUPORPHAN: the SDK resent a request whose first answer was lost, and the resend found the
+  // uid taken by the user that the first one created.
+  it('answers 503 to a uid already taken, after deleting that user', async () => {
+    await start({ createUser: CODES.IDENTITY_UID_EXISTS });
+
+    const response = await post(REQUEST);
+
+    expect(response.json()).toEqual({
+      statusCode: 503,
+      code: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+    });
+    expect(steps.slice(-2)).toEqual(['rollback', 'deleteUser']);
+    expectNothingRepeated(response.body);
+  });
+
   it('answers 500, outside the contract, when that user cannot be deleted either', async () => {
     await start({
       createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,

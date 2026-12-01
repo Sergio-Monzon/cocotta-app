@@ -64,8 +64,9 @@ interface CheckedSignUp {
  *    outside that transaction, which would undo it; the third one spends the code (D-CODEATTEMPTS);
  * 4. if the commit fails once the user exists, the user is deleted again; if that fails too, a coded
  *    error says so, for Sentry, and nothing more;
- * 5. if `createUser` got no answer, Identity Platform may still have created the user, so it is
- *    deleted by its uid after the rollback, with the same fallback (D-SIGNUPORPHAN).
+ * 5. if `createUser` got no answer, or its uid was already taken, Identity Platform may have created
+ *    the user, so it is deleted by its uid after the rollback, with the same fallback
+ *    (D-SIGNUPORPHAN).
  *
  * Every failure is a `CodedError` with no cause, so none can carry the password, the email or the
  * code to a log or to Sentry (D-SIGNUPPASS).
@@ -132,8 +133,8 @@ export class SignUp {
     } catch (error) {
       if (progress.userCreated) return this.undoUser(uid);
       if (codeOf(error) === CODES.IDENTITY_EMAIL_EXISTS) return this.countTakenEmail(codeHash);
-      if (progress.userRequested && codeOf(error) === CODES.IDENTITY_PROVIDER_UNAVAILABLE) {
-        return this.deleteUnansweredUser(uid, error);
+      if (progress.userRequested && USER_MAY_EXIST.has(codeOf(error))) {
+        return this.deleteUnconfirmedUser(uid);
       }
       throw error;
     }
@@ -168,13 +169,13 @@ export class SignUp {
   }
 
   /**
-   * D-SIGNUPORPHAN: `createUser` got no answer, and the sign-up was rolled back, but Identity
-   * Platform may have created the user. Its uid is the one this sign-up generated, so deleting it
-   * can only delete this sign-up's user. Deleted, or never created, the answer stays the one of a
-   * provider that did not answer: trying again later can work. If the deletion fails too, the error
-   * says so, for Sentry, as when the commit fails.
+   * D-SIGNUPORPHAN: the sign-up was rolled back, but Identity Platform may have created the user
+   * (`USER_MAY_EXIST`). Its uid is the one this sign-up generated, so deleting it can only delete
+   * this sign-up's user. Deleted, or never created, the answer is the one of a provider that did not
+   * answer: trying again later can work. If the deletion fails too, the error says so, for Sentry,
+   * as when the commit fails.
    */
-  private async deleteUnansweredUser(uid: string, unanswered: unknown): Promise<never> {
+  private async deleteUnconfirmedUser(uid: string): Promise<never> {
     try {
       await this.identity.deleteUser(uid);
     } catch (failure) {
@@ -182,9 +183,19 @@ export class SignUp {
         throw new CodedError(CODES.SIGNUP_USER_ORPHANED);
       }
     }
-    throw unanswered;
+    throw new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
   }
 }
+
+/**
+ * The failures of `createUser` after which the user may exist all the same (D-SIGNUPORPHAN): no
+ * answer at all, or a uid already taken, which only a resend of the SDK can meet, because the first
+ * request created that user and its answer was lost.
+ */
+const USER_MAY_EXIST: ReadonlySet<string | undefined> = new Set([
+  CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+  CODES.IDENTITY_UID_EXISTS,
+]);
 
 /**
  * Step 1 of ADR-0011: the code, the email, the password, the alias and the zone, in that order. The

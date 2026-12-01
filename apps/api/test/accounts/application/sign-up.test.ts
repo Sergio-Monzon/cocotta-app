@@ -332,13 +332,16 @@ describe('An email that already has an account (D-EMAILEXISTS, D-CODEATTEMPTS)',
   });
 });
 
-// D-SIGNUPORPHAN: with no answer, Identity Platform may still have created the user. Its uid is the
-// one the API generated, so deleting it can only delete this sign-up's user.
-describe('Identity Platform that does not answer createUser (D-SIGNUPORPHAN)', () => {
-  it('rolls back, then deletes the user by the same uid, and still answers that it did not answer', async () => {
-    const { signUp, tables, identity } = signUpWith({
-      createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
-    });
+// D-SIGNUPORPHAN: Identity Platform may have created the user without the API knowing: with no
+// answer at all, or when the SDK resent the request after losing the first answer, and the resend
+// found the uid taken by the user that the first one created. That uid is the one this sign-up
+// generated, so deleting it can only delete this sign-up's user.
+describe.each([
+  ['does not answer createUser', CODES.IDENTITY_PROVIDER_UNAVAILABLE],
+  ['answers that the uid of createUser is taken', CODES.IDENTITY_UID_EXISTS],
+])('Identity Platform that %s (D-SIGNUPORPHAN)', (_name, createUser) => {
+  it('rolls back, then deletes the user by the same uid, and answers that it did not answer', async () => {
+    const { signUp, tables, identity } = signUpWith({ createUser });
 
     expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
     expect(steps).toEqual([
@@ -359,10 +362,7 @@ describe('Identity Platform that does not answer createUser (D-SIGNUPORPHAN)', (
   });
 
   it('answers the same when Identity Platform never created the user', async () => {
-    const { signUp } = signUpWith({
-      createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
-      deleteUser: CODES.IDENTITY_USER_NOT_FOUND,
-    });
+    const { signUp } = signUpWith({ createUser, deleteUser: CODES.IDENTITY_USER_NOT_FOUND });
 
     expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
     expect(steps.at(-1)).toBe('deleteUser');
@@ -371,10 +371,7 @@ describe('Identity Platform that does not answer createUser (D-SIGNUPORPHAN)', (
   it.each([CODES.IDENTITY_PROVIDER_UNAVAILABLE, CODES.IDENTITY_PROVIDER_FAILED])(
     'only says so, for Sentry, when the deletion fails too, with %s',
     async (code) => {
-      const { signUp } = signUpWith({
-        createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
-        deleteUser: code,
-      });
+      const { signUp } = signUpWith({ createUser, deleteUser: code });
 
       expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.SIGNUP_USER_ORPHANED);
       expect(steps.at(-1)).toBe('deleteUser');

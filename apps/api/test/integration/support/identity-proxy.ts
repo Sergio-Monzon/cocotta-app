@@ -12,9 +12,19 @@ import type { AddressInfo } from 'node:net';
  *   instead of passing on its answer. The SDK repeats the request on `ECONNRESET`, 4 times, and
  *   the proxy loses those answers too, so `createUser` ends with a network error.
  * - `lose-creation-answers-refuse-deletion`: the same, and a deletion never reaches the emulator.
+ * - `lose-first-creation-answer`: only the answer of the first creation is lost, and then the
+ *   proxy forwards everything again. The resend of the SDK reaches the emulator, which answers that
+ *   the uid already has a user: the one that the first request created.
+ * - `refuse-creation`: the proxy answers a creation itself, without forwarding it, as Identity
+ *   Platform answers when its email provider is turned off: `OPERATION_NOT_ALLOWED`, which the
+ *   adapter does not translate.
  */
 export type IdentityProxyMode =
-  'forward' | 'lose-creation-answers' | 'lose-creation-answers-refuse-deletion';
+  | 'forward'
+  | 'lose-creation-answers'
+  | 'lose-creation-answers-refuse-deletion'
+  | 'lose-first-creation-answer'
+  | 'refuse-creation';
 
 export interface IdentityProxy {
   /** `host:port`, the value of `FIREBASE_AUTH_EMULATOR_HOST` for the Admin SDK. */
@@ -40,11 +50,20 @@ export async function startIdentityProxy(emulatorHost: string): Promise<Identity
 
   const server = createServer((incoming, outgoing) => {
     const path = incoming.url ?? '';
-    const losesAnswer = proxy.mode !== 'forward' && isCreation(incoming.method, path);
+    const creation = isCreation(incoming.method, path);
     if (proxy.mode === 'lose-creation-answers-refuse-deletion' && isDeletion(path)) {
       incoming.socket.destroy();
       return;
     }
+    if (proxy.mode === 'refuse-creation' && creation) {
+      incoming.resume();
+      outgoing
+        .writeHead(400, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ error: { code: 400, message: 'OPERATION_NOT_ALLOWED' } }));
+      return;
+    }
+    const losesAnswer = proxy.mode !== 'forward' && creation;
+    if (losesAnswer && proxy.mode === 'lose-first-creation-answer') proxy.mode = 'forward';
     const upstream = request(
       { hostname, port, method: incoming.method, path, headers: incoming.headers },
       (answer) => {

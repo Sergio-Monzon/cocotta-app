@@ -54,6 +54,12 @@ const codes = {
   IDENTITY_TOKEN_INVALID: 'IDENTITY_TOKEN_INVALID',
   /** The session of the ID token ended: revoked, or its user was disabled or deleted. */
   IDENTITY_TOKEN_REVOKED: 'IDENTITY_TOKEN_REVOKED',
+  /**
+   * Identity Platform already has a user with that uid. The API generates each one at random, so
+   * only a resend of the SDK whose first answer was lost can meet it: the sign-up deletes that user
+   * and never answers with this code (D-SIGNUPORPHAN).
+   */
+  IDENTITY_UID_EXISTS: 'IDENTITY_UID_EXISTS',
   /** Identity Platform has no user with that uid. */
   IDENTITY_USER_NOT_FOUND: 'IDENTITY_USER_NOT_FOUND',
   /** The invitation code does not have its form, or no invitation has it (D-INVITECODE). */
