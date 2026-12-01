@@ -252,7 +252,10 @@ describe('POST /accounts, the sign-up with an invitation', () => {
         }),
     );
     await start({ identity, invitations: { [CODE]: invitation(), [second]: invitation() } });
-    const running = [post(REQUEST), post({ ...REQUEST, invitationCode: second })];
+    // Each one with its own email and alias, as two real sign-ups at once would need: the same alias
+    // would collide on its key in Postgres, even if the fake store cannot see the other transaction.
+    const other = { email: 'otra-persona-http-test@example.com', alias: 'Lucia_Cocina' };
+    const running = [post(REQUEST), post({ ...REQUEST, ...other, invitationCode: second })];
     await vi.waitFor(() => {
       expect(answers).toHaveLength(2);
     });
