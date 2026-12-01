@@ -129,7 +129,7 @@
             }
           },
           "503": {
-            "description": "Identity Platform did not answer. Nothing was kept, and the code was not spent.",
+            "description": "Identity Platform did not answer, or this instance was already running the two sign-ups it takes at once (SIGNUP_BUSY). Nothing was kept, and the code was not spent.",
             "content": {
               "application/json": {
                 "schema": {
@@ -192,7 +192,8 @@
               "INVITATION_EXPIRED",
               "ALIAS_UNAVAILABLE",
               "IDENTITY_EMAIL_EXISTS",
-              "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT"
+              "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT",
+              "SIGNUP_BUSY"
             ]
           }
         },

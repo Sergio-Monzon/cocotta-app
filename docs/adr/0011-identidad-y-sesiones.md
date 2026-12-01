@@ -148,6 +148,8 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 
 **Lo que cuesta:** la transacción sigue abierta mientras Identity Platform responde, unos cientos de milisegundos, con una conexión del _pool_ y la fila de la invitación bloqueadas. Con el tráfico de la demo no importa.
 
+**Como mucho dos altas a la vez en cada instancia:** lo decide el PO el 1/12/2026, tras la revisión. Con un Identity Platform lento, no caído, el SDK puede tardar unos dos minutos con sus reintentos, y cada alta en curso retiene una de las 5 conexiones del _pool_ (`MAX_CONNECTIONS`). Sin límite, unas pocas altas a la vez se quedarían con todas, y las demás rutas fallarían tras esperar 10 s una conexión. Con dos, quedan siempre tres para el resto. La tercera alta responde al momento 503 con `SIGNUP_BUSY` («inténtalo más tarde»): no toca la invitación ni cuenta como intento. El orden de arriba no cambia. El límite está en el caso de uso, después de las reglas del dominio, que no usan el _pool_, y antes de abrir la transacción.
+
 **La invitación guarda lo mínimo:** el _hash_ SHA-256 del código, cuándo se creó, cuándo caduca (14 días), cuándo se usó y cuántas altas fallaron porque el correo ya tenía cuenta (D-CODEATTEMPTS). T3 añade ese contador a su migración. Ni el correo de la persona invitada ni la cuenta que creó. El código es aleatorio, así que su _hash_ no se puede adivinar probando, y una copia de la base de datos no sirve para darse de alta. El script con el que el PO crea códigos los enseña una sola vez (T9).
 
 **La forma del código** (T4, en `packages/domain/src/invitation/invitation-code.ts`):

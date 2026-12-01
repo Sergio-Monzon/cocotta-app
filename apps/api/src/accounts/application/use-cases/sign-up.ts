@@ -35,6 +35,14 @@ export interface SignedUpAccount {
   timeZone: string;
 }
 
+/**
+ * How many sign-ups an instance of the API runs at once (the PO, 1/12/2026, ADR-0011). Each one holds
+ * a connection of the pool while Identity Platform answers, which can take about two minutes with the
+ * retries of the SDK, and the pool has 5 (`MAX_CONNECTIONS` in `shared/database/database.ts`). With
+ * 2, at least 3 are always left for every other route.
+ */
+const MAX_SIGN_UPS_AT_ONCE = 2;
+
 /** The request once the domain accepted every field (ADR-0011, step 1). */
 interface CheckedSignUp {
   code: string;
@@ -69,8 +77,28 @@ export class SignUp {
     private readonly clock: Clock,
   ) {}
 
+  /**
+   * The sign-ups that are past the rules of the domain and not finished yet. The module builds a
+   * single `SignUp`, so these are all those of the instance of the API.
+   */
+  private running = 0;
+
+  /**
+   * The rules of the domain need no connection, so they answer first. Then, with two sign-ups running
+   * already, this one is refused before it touches the store: its invitation is not even read.
+   */
   async execute(command: SignUpCommand): Promise<SignedUpAccount> {
     const request = checked(command);
+    if (this.running >= MAX_SIGN_UPS_AT_ONCE) throw new CodedError(CODES.SIGNUP_BUSY);
+    this.running += 1;
+    try {
+      return await this.signUp(request);
+    } finally {
+      this.running -= 1;
+    }
+  }
+
+  private async signUp(request: CheckedSignUp): Promise<SignedUpAccount> {
     const codeHash = this.codeHash.of(request.code);
     const uid = this.ids.next();
     const now = this.clock.now();

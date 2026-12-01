@@ -38,6 +38,8 @@ const STATUS = {
   [CODES.ALIAS_UNAVAILABLE]: 409,
   [CODES.IDENTITY_EMAIL_EXISTS]: 409,
   [CODES.IDENTITY_EMAIL_EXISTS_INVITATION_SPENT]: 409,
+  // Two sign-ups already wait for Identity Platform on this instance: later can work.
+  [CODES.SIGNUP_BUSY]: 503,
 } as const satisfies Record<ApiErrorCode, number>;
 
 function isAnswered(code: string): code is ApiErrorCode {

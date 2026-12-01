@@ -37,6 +37,8 @@ const EXPECTED: Record<string, number> = {
   ALIAS_UNAVAILABLE: 409,
   IDENTITY_EMAIL_EXISTS: 409,
   IDENTITY_EMAIL_EXISTS_INVITATION_SPENT: 409,
+  // Two sign-ups already wait for Identity Platform on this instance: later can work.
+  SIGNUP_BUSY: 503,
 };
 
 describe('errorAnswerOf', () => {

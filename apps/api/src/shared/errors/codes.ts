@@ -73,6 +73,11 @@ const codes = {
   /** The body of the request is not what the contract of its endpoint describes. */
   REQUEST_BODY_INVALID: 'REQUEST_BODY_INVALID',
   /**
+   * This instance was already running the two sign-ups it takes at once, so that a slow Identity
+   * Platform cannot take every connection of the pool (ADR-0011). Nothing was touched: later can work.
+   */
+  SIGNUP_BUSY: 'SIGNUP_BUSY',
+  /**
    * The sign-up could not commit after it created the user in Identity Platform, and deleted that
    * user again (ADR-0011): nothing was kept.
    */

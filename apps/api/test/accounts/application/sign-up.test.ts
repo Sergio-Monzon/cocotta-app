@@ -1,5 +1,5 @@
 import { parseAlias } from '@cocotta/domain';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SignUp, type SignUpCommand } from '../../../src/accounts/application/use-cases/sign-up.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
@@ -351,5 +351,101 @@ describe('A commit that fails after the user was created (ADR-0011, step 4)', ()
 
     expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.SIGNUP_USER_ORPHANED);
     expect(steps.at(-1)).toBe('deleteUser');
+  });
+});
+
+// The PO, on 1/12/2026 (ADR-0011): each sign-up holds a connection of the pool while Identity
+// Platform answers, so an instance runs two at most, and refuses the next one with a 503.
+describe('At most two sign-ups at a time', () => {
+  const SECOND = 'TEST00000000000000000002';
+  const THIRD = 'TEST00000000000000000003';
+
+  /** Sign-ups whose user Identity Platform creates, or refuses, only when the test says so. */
+  function slowSignUps() {
+    const { signUp, tables, identity } = signUpWith({
+      invitations: { [CODE]: invitation(), [SECOND]: invitation(), [THIRD]: invitation() },
+    });
+    const pending: { resolve: () => void; reject: () => void }[] = [];
+    identity.createUser.mockImplementation(({ uid }) => {
+      steps.push('createUser');
+      return new Promise<string>((resolve, reject) => {
+        pending.push({
+          resolve: () => {
+            resolve(uid);
+          },
+          reject: () => {
+            reject(new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE));
+          },
+        });
+      });
+    });
+    // Each one with its own alias, which the one before may have taken already.
+    const start = (invitationCode: string) =>
+      signUp.execute({ ...REQUEST, invitationCode, alias: `marta_${invitationCode.slice(-1)}` });
+    const waitingFor = (count: number) =>
+      vi.waitFor(() => {
+        expect(pending).toHaveLength(count);
+      });
+    return { start, tables, pending, waitingFor };
+  }
+
+  it('refuses a third one while two wait for Identity Platform, before it touches the store', async () => {
+    const { start, tables, pending, waitingFor } = slowSignUps();
+    const running = [start(CODE), start(SECOND)];
+    await waitingFor(2);
+
+    expect(await codeOfFailure(start(THIRD))).toBe(CODES.SIGNUP_BUSY);
+    expect(steps.filter((step) => step === 'begin')).toHaveLength(2);
+    // Not an attempt of D-CODEATTEMPTS: its invitation is as it was.
+    expect(tables.invitation(THIRD)).toMatchObject({ usedAt: null, takenEmailAttempts: 0 });
+
+    for (const call of pending) call.resolve();
+    await Promise.all(running);
+  });
+
+  it.each([
+    ['works', 'resolve'],
+    ['fails', 'reject'],
+  ] as const)('takes a new one as soon as one of the two %s', async (_name, end) => {
+    const { start, pending, waitingFor } = slowSignUps();
+    const [first, second] = [start(CODE), start(SECOND)];
+    await waitingFor(2);
+
+    pending[0]?.[end]();
+    await Promise.allSettled([first]);
+    const third = start(THIRD);
+    await waitingFor(3);
+
+    for (const call of pending.slice(1)) call.resolve();
+    await expect(Promise.all([second, third])).resolves.toHaveLength(2);
+  });
+
+  it.each([
+    ['an invitation that does not work', { invitations: {} }],
+    ['an email that has an account', { createUser: CODES.IDENTITY_EMAIL_EXISTS }],
+    [
+      'an Identity Platform that does not answer',
+      { createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE },
+    ],
+    ['a commit that fails', {}],
+    ['a user that cannot be deleted again', { deleteUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE }],
+  ])('frees the slot of a sign-up that fails with %s', async (_name, options) => {
+    const { signUp, tables } = signUpWith(options);
+    // Only the cases that get as far as the commit reach it.
+    tables.failNextCommit();
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(signUp.execute(REQUEST)).rejects.toBeInstanceOf(CodedError);
+    }
+    expect(steps.filter((step) => step === 'begin')).toHaveLength(3);
+  });
+
+  it('frees the slot of a sign-up whose store throws an error that has no code', async () => {
+    const { signUp, tables } = signUpWith();
+    vi.spyOn(tables.store, 'inTransaction').mockRejectedValue(new Error('No connection.'));
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(signUp.execute(REQUEST)).rejects.toThrow('No connection.');
+    }
   });
 });

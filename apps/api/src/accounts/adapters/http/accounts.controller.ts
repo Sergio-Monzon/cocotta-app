@@ -58,7 +58,9 @@ export class AccountsController {
     schema: API_ERROR,
   })
   @ApiServiceUnavailableResponse({
-    description: 'Identity Platform did not answer. Nothing was kept, and the code was not spent.',
+    description:
+      'Identity Platform did not answer, or this instance was already running the two sign-ups it ' +
+      'takes at once (SIGNUP_BUSY). Nothing was kept, and the code was not spent.',
     schema: API_ERROR,
   })
   // Checks each response against the contract at run time, and answers 500 if it does not match.

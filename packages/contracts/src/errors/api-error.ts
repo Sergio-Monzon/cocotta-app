@@ -41,6 +41,8 @@ export const API_ERROR_CODES = [
   'ALIAS_UNAVAILABLE',
   'IDENTITY_EMAIL_EXISTS',
   'IDENTITY_EMAIL_EXISTS_INVITATION_SPENT',
+  // 503: the instance already runs the two sign-ups it takes at once (ADR-0011). Later can work.
+  'SIGNUP_BUSY',
 ] as const;
 
 /**

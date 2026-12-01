@@ -1,7 +1,8 @@
 import { apiErrorSchema, signUpResponseSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { IdentityProvider } from '../../../../src/accounts/application/ports/identity-provider.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
 import { recordingLogger } from '../../../support/recording-logger.js';
 import {
@@ -59,12 +60,14 @@ describe('POST /accounts, the sign-up with an invitation', () => {
   async function start({
     invitations = { [CODE]: invitation() },
     createUser,
-  }: { invitations?: Record<string, FakeInvitation>; createUser?: string } = {}) {
+    identity = fakeSignUpIdentity(steps, createUser === undefined ? {} : { createUser }),
+  }: {
+    invitations?: Record<string, FakeInvitation>;
+    createUser?: string;
+    identity?: IdentityProvider;
+  } = {}) {
     const tables = fakeSignUpStore(steps, { invitations });
-    const moduleRef = await testingAppModule({
-      identity: fakeSignUpIdentity(steps, createUser === undefined ? {} : { createUser }),
-      signUpStore: tables.store,
-    }).compile();
+    const moduleRef = await testingAppModule({ identity, signUpStore: tables.store }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: recordingLogger(logs),
     });
@@ -233,6 +236,35 @@ describe('POST /accounts, the sign-up with an invitation', () => {
     });
     expect(logs.join('\n')).toContain(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
     expectNothingRepeated(response.body);
+  });
+
+  // ADR-0011, the PO on 1/12/2026: a slow Identity Platform cannot take every connection of the pool.
+  it('answers 503 SIGNUP_BUSY at once to a third sign-up while two wait for Identity Platform', async () => {
+    const [second, third] = ['TEST00000000000000000002', 'TEST00000000000000000003'] as const;
+    const identity = fakeSignUpIdentity(steps);
+    const answers: (() => void)[] = [];
+    identity.createUser.mockImplementation(
+      ({ uid }) =>
+        new Promise<string>((resolve) => {
+          answers.push(() => {
+            resolve(uid);
+          });
+        }),
+    );
+    await start({ identity, invitations: { [CODE]: invitation(), [second]: invitation() } });
+    const running = [post(REQUEST), post({ ...REQUEST, invitationCode: second })];
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+
+    const response = await post({ ...REQUEST, invitationCode: third });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({ statusCode: 503, code: CODES.SIGNUP_BUSY });
+    expect(logs.join('\n')).toContain(CODES.SIGNUP_BUSY);
+    expectNothingRepeated(response.body);
+    for (const answer of answers) answer();
+    expect((await Promise.all(running)).map(({ statusCode }) => statusCode)).toEqual([201, 201]);
   });
 
   it('answers 500, outside the contract, to anything else that Identity Platform refuses', async () => {
