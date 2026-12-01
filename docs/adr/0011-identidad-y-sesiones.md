@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -28,7 +28,7 @@ Vocabulario:
 | Verificación | `verifyIdToken` del Admin SDK; con `checkRevoked`, solo en borrar la cuenta y cambiar el alias |
 | _Guard_ | Token válido, y una cuenta con ese `uid` en nuestra base de datos; además, el correo verificado, salvo en `GET /me` |
 | Errores | Un cuerpo con el estado y un código fijo, `{ statusCode, code }` (`ApiError`), sin ningún dato de la petición |
-| Alta | Por la API, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
+| Alta | Por la API, `POST /accounts`, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
 | Alta desde el cliente | Desactivada en Identity Platform, y también el borrado desde el cliente |
 | Verificación del correo | El correo de Identity Platform, que pide la web tras el primer inicio de sesión |
 | Contraseña | 15 caracteres o más (D-PASSWORD15), sin reglas de composición, en la política de Identity Platform y en el dominio. Sin «cocotta», el alias ni el correo, solo en el dominio (D-PASSWORDWORDS). Sin lista de contraseñas comunes |
@@ -128,7 +128,8 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
   - un 4xx con código se responde como NestJS responde una `HttpException`: sin informar y sin registrar, porque es la respuesta esperada a una petición equivocada;
   - un 5xx con código llega a Sentry tal cual, con su código, y después se responde con su estado y su cuerpo, y se registra con su código y su pila;
   - todo lo demás sigue como antes: un `CodedError` sin estado en la tabla, como `IDENTITY_PROVIDER_FAILED`, responde 500 con el cuerpo de NestJS y llega a Sentry con su código.
-- **Lo que no cubre:** un 404 de una ruta que no existe o un 500 sin código conservan el cuerpo de NestJS, fuera del contrato. La web los trata como un error sin código. T7 añade sus códigos a la lista, con el mismo cuerpo, sin los detalles de la validación.
+- **Lo que no cubre:** un 404 de una ruta que no existe o un 500 sin código conservan el cuerpo de NestJS, fuera del contrato. La web los trata como un error sin código. T7 añade sus códigos a la lista, con el mismo cuerpo, sin los detalles de la validación («Las respuestas del alta», más abajo).
+- **Un cuerpo que no es JSON** tampoco llega al contrato: Fastify lo rechaza antes que NestJS con su propio texto fijo, «Body is not valid JSON but content-type is set to 'application/json'», que nunca repite el cuerpo, y NestJS responde un 400 con ese texto, sin registrarlo ni informar (comprobado en T7 con Fastify 5.12.8 y NestJS 12.6.3). Un cuerpo JSON que no es el del contrato sí responde con el contrato: 400 `REQUEST_BODY_INVALID` (T7).
 
 ## El alta con invitación, por la API
 
@@ -163,6 +164,60 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 **La contraseña pasa una vez por la API,** en esta petición, para dársela a Identity Platform. Nunca se guarda, ni se registra, ni se compara, y Sentry no recibe cuerpos de petición (ADR-0006). **Lo decide el PO** (D-SIGNUPPASS, 25/11/2026): la API recibe la contraseña por HTTPS en el alta y se la pasa a Identity Platform; nunca la guarda ni la registra. **Una prueba lo demuestra** (T5 o T7): un alta con una contraseña reconocible, también cuando falla (el correo ya tiene cuenta, Identity Platform no responde o la API acaba en 5xx), y ni la salida de los registros de la API ni los eventos del Sentry falso (`apps/api/test/shared/observability/fake-sentry.ts`) la contienen.
 
 **Un correo que ya tiene cuenta** hace fallar `createUser`, y el alta lo dice (G2 § 15, c6). Un mensaje neutro del todo no es posible cuando la persona elige su contraseña al darse de alta: le bastaría con probar a iniciar sesión con ella. **Es un desvío del criterio de AUTH-1**, que solo alcanza a quien tenga un código sin usar. El código no se gasta, para que quien se equivocó de correo pueda corregirlo, pero el intento cuenta: al tercero se agota (D-CODEATTEMPTS), así que un código sirve para probar como mucho tres correos. La documentación de Identity Platform lo reconoce: con la protección contra la enumeración de correos activada, el alta sigue devolviendo `EMAIL_EXISTS`, y recomienda tomar medidas en las altas. Aquí, las medidas son la invitación y ese límite de tres. **El PO acepta el desvío** (D-EMAILEXISTS, 25/11/2026; G2-N21 cerrado).
+
+### El alta por HTTP (T7)
+
+**Elecciones técnicas de Claude** en el tramo 6 de M2, el 1/12/2026, que el orquestador da por buenas antes de construirlas.
+
+- **La ruta es `POST /accounts`:** crea una cuenta en la colección de las cuentas. Es `@Public()` y está en la matriz de autorización como `public`. La cuenta de quien ya tiene sesión será `/me` (tramo 7), así que ninguna ruta con sesión toma de la dirección el id de una cuenta.
+- **El cuerpo** (`signUpRequestSchema`, en `packages/contracts`) tiene los cinco campos del punto 1, como textos, y nada más: `invitationCode`, `email`, `password`, `alias` y `timeZone`, tal como los escribió la persona. El contrato solo comprueba que cada uno es un texto. Las reglas de cada campo son las del dominio, para que cada rechazo nombre la suya.
+- **Un cuerpo que no es el del contrato** responde 400 `REQUEST_BODY_INVALID` y nada más. Lo hace `@ContractBody` (`shared/http/contract-body.ts`), con el _pipe_ de NestJS para esquemas estándar y un rechazo propio. El rechazo de NestJS respondería con los mensajes de Zod, que nombran los campos y las reglas, y un código fijo no puede llevar ningún valor. Un cuerpo que no es JSON lo rechaza Fastify antes («El cuerpo de los errores»).
+- **La respuesta 201 es `{ alias, timeZone }`,** tal como se guardaron: el alias en su forma guardada, en minúsculas y en NFC, y la zona como la nombra `Intl`, que puede no ser la que se envió (Node 24 guarda Asia/Kolkata como Asia/Calcutta). Es lo único que la web no puede saber de antemano. Nada más, porque la web inicia sesión a continuación con lo que escribió la persona, y lee el resto de la cuenta de `GET /me`.
+- **El dominio comprueba la forma del correo** (`parseEmail`, en `packages/domain/src/email/email.ts`), antes que la contraseña, para que Identity Platform nunca rechace un correo que la API dejó pasar. Su rechazo acabaría en un 500 sin rastro del motivo, como avisó la revisión de T5.
+  - Una sola «@», con átomos de letras, cifras y los símbolos que RFC 5322 admite sin comillas delante, unidos por un punto. Detrás, dos etiquetas o más de letras, cifras y guiones, sin guion en los extremos.
+  - Solo ASCII, como el campo `type="email"` de un navegador.
+  - Como mucho 64 caracteres antes de la «@», 63 en cada etiqueta y 254 en total (RFC 5321).
+  - El correo no se cambia: se pasa a Identity Platform tal como llegó.
+- **Un código creado después de ahora** no se puede gastar: el `UPDATE` exige `created_at <= now`, para que la restricción `invitations_used_in_time` no falle si el reloj del script de T9 va por delante del de la API. El dominio lo da por válido, así que la API responde que el código no es válido. Funcionará un momento después.
+- **Los puertos del caso de uso `SignUp`:**
+  - `SignUpStore`, con `inTransaction` como frontera de la transacción, para que `application` no conozca Kysely, y el contador de D-CODEATTEMPTS fuera de ella;
+  - `InvitationCodeHash`, el SHA-256 del punto anterior;
+  - `AccountIds`, un UUID aleatorio para cada cuenta;
+  - `Clock` (`shared/clock/clock.ts`), el instante con el que se gasta el código y empieza la cuenta de los 30 días del alias (D-ALIASFIRST).
+- **D-SIGNUPPASS, por HTTP:** `test/integration/accounts/sign-up.test.ts` envía en todas sus altas la misma contraseña reconocible, también en las que fallan y en las que acaban en 5xx, y después de cada una comprueba que no está en la respuesta, en lo que la API escribió en `stdout`, `stderr`, la consola o su _logger_, ni en lo que llegó al Sentry falso.
+
+### Las respuestas del alta (T7)
+
+Todas con el cuerpo `{ statusCode, code }` del contrato, salvo los 500, que conservan el cuerpo de NestJS y llegan a Sentry con su código. **Los estados los elige Claude**, porque este ADR no los fijaba, con un criterio por clase:
+
+- **400:** la petición está mal, y cambiarla lo arregla. La web pinta el error en su campo.
+- **410:** la invitación existió y ya no sirve. Repetir la petición no cambia nada.
+- **409:** lo que se pide es de otra persona.
+- **503:** Identity Platform no respondió. Repetir más tarde puede funcionar, y no se guardó nada.
+
+| Estado | Código | Cuándo |
+| --- | --- | --- |
+| 201 | — | La cuenta se creó |
+| 400 | `REQUEST_BODY_INVALID` | El cuerpo no es el del contrato |
+| 400 | `INVITATION_CODE_INVALID` | El código no tiene su forma, ninguna invitación lo tiene, o se creó después de ahora (`alta.codigo.error.no_valido`) |
+| 400 | `EMAIL_INVALID` | El correo no tiene la forma de una dirección |
+| 400 | `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` y `PASSWORD_CONTAINS_CONTEXT` | La contraseña tiene menos de 15 caracteres, más de 4.096, o contiene «cocotta», el alias o el correo |
+| 400 | `ALIAS_INVALID_CHARACTERS`, `ALIAS_TOO_SHORT`, `ALIAS_TOO_LONG`, `ALIAS_MISPLACED_DOT` y `ALIAS_RESERVED` | Las reglas 1 a 4 del alias (ADR-0013 § 2) |
+| 400 | `TIME_ZONE_INVALID` | La zona no es una zona IANA que la API conozca |
+| 410 | `INVITATION_USED`, `INVITATION_SPENT` e `INVITATION_EXPIRED` | La invitación ya dio de alta una cuenta, la agotaron tres correos con cuenta o caducó, en ese orden |
+| 409 | `ALIAS_UNAVAILABLE` | La clave del alias ya existe: activa, retirada o confundible (regla 5 de ADR-0013 § 2) |
+| 409 | `IDENTITY_EMAIL_EXISTS` | El correo ya tiene cuenta en Identity Platform. Cuenta el intento |
+| 409 | `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT` | Lo mismo, en el tercer intento, que agota el código |
+| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió |
+| 500 | `IDENTITY_PROVIDER_FAILED` | Identity Platform rechazó el alta por otro motivo |
+| 500 | `SIGNUP_NOT_COMMITTED` | La confirmación falló con el usuario creado, y se borró |
+| 500 | `SIGNUP_USER_ORPHANED` | La confirmación falló y tampoco se pudo borrar el usuario |
+
+Los dos 500 del alta no están en el contrato: la web no puede hacer nada distinto con ellos, y su código es para Sentry.
+
+**Los dos errores del tercer intento, en un solo código.** Al tercer intento con un correo que ya tiene cuenta, la respuesta tiene que llevar a la vez el error del correo y el del código agotado (G2 § 15, c6). El cuerpo sigue siendo `{ statusCode, code }`, con un código más, `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, que la web lee como los dos y pinta cada uno en su campo. Así el contrato no cambia de forma, la lista de códigos sigue cerrada y el código sigue siendo el mismo en la respuesta, los registros y Sentry. La otra opción, una lista de códigos en el cuerpo, cambiaría la forma del contrato para un solo caso.
+
+**Dos intentos a la vez en el último:** el contador suma con `least(taken_email_attempts + 1, 3)`, así que nunca pasa de 3, como pide la restricción `invitations_taken_email_attempts_range`. Cada respuesta dice que el código se agotó: con el código combinado, o con `INVITATION_SPENT` si el otro intento ya lo había agotado antes de que este gastara el código. Una prueba de integración lo comprueba con dos altas a la vez.
 
 ## El alta desde el cliente, desactivada
 
@@ -292,6 +347,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - **El SDK web es un trozo aparte,** y la cabecera espera a saber si hay sesión. T10 lo mide con Lighthouse.
 - **Un XSS se llevaría la sesión,** porque el token está en IndexedDB. La CSP de T10 importa más que antes.
 - **Cada código prueba como mucho tres correos que ya tienen cuenta** (D-CODEATTEMPTS). T3 añade el contador a la migración de las invitaciones, y T7 prueba el tercer intento, también con dos a la vez.
+- **Un usuario creado cuya respuesta no llega queda sin cuenta.** Si Identity Platform crea el usuario pero la API no recibe su respuesta (un plazo agotado), el alta se deshace como cualquier `IDENTITY_PROVIDER_UNAVAILABLE`, y ese correo responde después que ya tiene cuenta. No se compensa: el orden del punto 2 solo compensa un fallo de la confirmación. Queda como aviso abierto (T7).
 - **La API ve la contraseña en el alta** (D-SIGNUPPASS), y una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry.
 - **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
 - **Al actualizar `firebase-admin`,** el adaptador puede volver a confundir la falta de las claves de Google con un token no válido, porque la reconoce por el texto de 14.5.1. Las pruebas que pasan por el SDK lo detectan.
@@ -350,6 +406,14 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
 - Un fallo al pedirlas llega como `auth/argument-error`, sin causa y con el mensaje del fallo: `jsonwebtoken` lo envuelve, `verifyJwtSignature` lo clasifica como `key-fetch-error` y `mapJwtErrorToAuthError` no tiene un caso para él (`lib/utils/jwt.js` y `lib/auth/token-verifier.js`). Una respuesta con un estado de error, o que no es JSON, se lee «Error fetching public keys for Google certs: …», y una petición sin respuesta, «Error while making request: …».
 - La petición de las claves no tiene plazo propio. El SDK repite hasta 4 veces un 503, una conexión reiniciada o un plazo agotado, con esperas de 0, 1, 2 y 4 s: un 503 tarda unos 7 s en fallar.
 - Un token con `"typ": "JWT"` cuyo contenido no es JSON falla con un `SyntaxError` sin código (`jws`, `lib/verify-stream.js`), lanzado fuera de la promesa que lo captura. Uno cuyo contenido es `null`, o con la forma de un token personalizado antiguo y un `d` que no es un objeto, falla con un `TypeError` sin código (`verifyContent`). Ninguno llega a pedir las claves.
+
+**Comprobados el 1/12/2026,** al construir el alta por HTTP (T7), con NestJS 12.6.3, Fastify 5.12.8, Kysely 0.29.9, Postgres y el emulador:
+
+- El _pipe_ de NestJS para esquemas estándar (`StandardSchemaValidationPipe`) responde por defecto con los mensajes de cada problema, con su ruta delante, y acepta un rechazo propio (`exceptionFactory`), que recibe los problemas y puede no usarlos.
+- Fastify rechaza un cuerpo que no es JSON con `FST_ERR_CTP_INVALID_JSON_BODY` y un texto fijo, sin el cuerpo, y NestJS lo responde como un 400 sin registrarlo.
+- Kysely confirma la transacción después de que su función termina, así que una confirmación que falla rechaza cuando el usuario ya existe: una prueba lo provoca con una restricción diferida que solo tiene su base de datos de pruebas, y comprueba que el usuario se borra.
+- Con un `uid` que ya existe, el emulador responde `auth/uid-already-exists`, que el adaptador no traduce: acaba en `IDENTITY_PROVIDER_FAILED`, un 500.
+- Dos `UPDATE` de la misma invitación a la vez esperan uno al otro: el segundo vuelve a evaluar sus condiciones después de que el primero confirma, y no cambia ninguna fila si ya está usada. Lo mismo con la clave de un alias, con `ON CONFLICT DO NOTHING`.
 
 **Sin comprobar:**
 

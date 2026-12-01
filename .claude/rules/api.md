@@ -9,15 +9,17 @@ paths:
 
 - Módulos por capacidad de negocio: `apps/api/src/<módulo>/application/{use-cases,ports}` y `apps/api/src/<módulo>/adapters/{http,persistence,...}`. En `apps/api/src/shared/` solo lo que es de verdad transversal.
 - `application` no importa `@nestjs/*`, Kysely ni `packages/contracts`. El módulo de NestJS conecta adaptadores y puertos con `useFactory`.
-- Los casos de uso no son dominio: las reglas puras van a `packages/domain`, y los casos de uso cuentan para el 80 %.
+- Los casos de uso no son dominio: las reglas puras van a `packages/domain`, que la API importa como `@cocotta/domain` desde M2 (T7), y los casos de uso cuentan para el 80 %.
+- **Una transacción pasa por un puerto:** el caso de uso recibe una frontera como `SignUpStore.inTransaction(work)`, y su adaptador la abre con Kysely. Lo que tiene que sobrevivir a un `ROLLBACK`, como el contador de D-CODEATTEMPTS, es otro método del puerto, que usa el _pool_ fuera de la transacción (ADR-0011).
 - Los esquemas Zod van a `packages/contracts`. El caso de uso devuelve su propio tipo, y el adaptador HTTP lo entrega como contrato.
 
 ## Endpoints
 
+- **El cuerpo de una petición** llega con `@ContractBody(schema)` (`shared/http/contract-body.ts`), que lo comprueba contra el contrato y rechaza el que no encaja con 400 `REQUEST_BODY_INVALID`, nunca con los mensajes de Zod. El contrato solo comprueba la forma; las reglas son del dominio, y cada una responde con su código.
 - Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
 - Cada respuesta se documenta desde el mismo esquema, con `@ApiOkResponse({ standardSchema })`. Si cambia una ruta o un contrato, ejecuta `pnpm openapi:generate` y sube `apps/api/openapi.json`.
 - Ese interceptor solo valida objetos: un texto o `null` pasan sin validar. En una lista valida cada elemento, así que el esquema es el del elemento, no el de la lista.
-- Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`. Sin Docker, `testingAppModule` (`test/support/testing-app.ts`) monta `AppModule` con su _guard_ y su filtro, y sustitutos del proveedor de identidad y de la tabla de cuentas; las de integración usan `AppModule.forRoot`, con Postgres y el emulador.
+- Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`. Sin Docker, `testingAppModule` (`test/support/testing-app.ts`) monta `AppModule` con su _guard_ y su filtro, y sustitutos del proveedor de identidad, de la tabla de cuentas y de las tablas del alta (`test/support/sign-up-fakes.ts`); las de integración usan `AppModule.forRoot`, con Postgres y el emulador.
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 - CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`. Permite `GET`, `HEAD`, `POST`, `PATCH` y `DELETE`, con las cabeceras `Authorization` y `Content-Type` y sin credenciales; un endpoint con otro método u otra cabecera lo añade en `shared/http/cors.ts` (ADR-0002).
 
@@ -77,7 +79,7 @@ paths:
 - «Hoy» lo define la **zona horaria de la cuenta**, nunca la del servidor ni UTC. La cuenta la guarda desde M2.
 - Una sola marca por receta y día, hasta la medianoche local de la cuenta. Es regla de servidor: la API rechaza la segunda (PO-22.1).
 - Quitar una marca se rechaza pasados los 30 minutos que siguen a esa medianoche.
-- El instante sale del puerto `Clock`, para poder probar el cambio de día.
+- El instante sale del puerto `Clock` (`shared/clock/clock.ts`, desde M2), para poder probar el cambio de día.
 
 ## Fotos
 

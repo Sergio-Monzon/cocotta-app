@@ -106,10 +106,13 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la prueba de la matriz sobre `openapi.json`;
   - CORS, con la enmienda de ADR-0002;
   - `judgment-day`, hecho el 30/11/2026: una ronda, aprobada, con dos avisos que el PO pidió corregir y que corrige `387a121` (progreso de ese día).
-- [ ] T7 — Los primeros endpoints. Ruta: delegada. **SEG**
-  - el alta con invitación, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de extremo a extremo de D-SIGNUPPASS: por HTTP, la contraseña no llega a los registros de la API ni al Sentry falso, tampoco cuando el alta falla. T5 ya lo prueba en el adaptador;
-  - `GET /me`;
-  - `PATCH /me`: la zona horaria, la respuesta del onboarding y el cambio de alias con su regla de 30 días;
+- [ ] T7 — Los primeros endpoints, en dos tramos, como los parte el orquestador el 1/12/2026. Ruta: delegada. **SEG**
+  - [x] tramo 6: el alta con invitación, `POST /accounts`, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de extremo a extremo de D-SIGNUPPASS: por HTTP, la contraseña no llega a los registros de la API ni al Sentry falso, tampoco cuando el alta falla. T5 ya lo prueba en el adaptador. Hecho el 1/12/2026 (progreso de ese día), salvo la revisión nativa, que queda para el orquestador;
+  - [ ] tramo 7:
+    - `GET /me`;
+    - `PATCH /me`: la zona horaria y la respuesta del onboarding;
+    - `PATCH /me/alias`: el cambio de alias con su regla de 30 días, en su propia ruta, con `@RequireFreshSession()` (D-FRESHSESSION);
+    - el plazo de 10 s para verificar el token (D-VERIFYDEADLINE);
   - todos con contratos, OpenAPI, cliente y pruebas de integración con otra cuenta y de concurrencia.
 - [ ] T8 — La skill `new-endpoint`, a partir de T7. Ruta: delegada.
 - [ ] T9 — Las cuentas de partida. Ruta: delegada. **SEG**
@@ -127,7 +130,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
 - [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
 - [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Ruta: delegada.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
-  - `DELETE /me` en dos pasos, con un inicio de sesión reciente;
+  - `DELETE /me` en dos pasos, con un inicio de sesión reciente y el decorador de D-FRESHSESSION;
   - borra en Identity Platform y en la base de datos, y retira el alias;
   - la cuenta del README se niega;
   - el puerto para borrar las fotos, que M3 conecta;
@@ -205,6 +208,13 @@ Respuesta del PO del 30/11/2026 a la pregunta de T6 sobre el cuerpo de los error
 | --- | --- | --- |
 | D-ERRORBODY | **El cuerpo de los errores es `{ statusCode, code }`, sin texto,** con una lista cerrada de códigos: los de `API_ERROR_CODES`, en el contrato `ApiError`. La web elige su texto del catálogo por el código, y el código es el mismo que ven los registros y Sentry. Confirma la elección técnica de Claude en T6 (ADR-0011, «El cuerpo de los errores»), que T7 amplía con los códigos del alta | Sí |
 
+Respuestas del PO del 1/12/2026 a los avisos de las revisiones del tramo 5 sobre `checkRevoked` y el plazo para verificar el token. Son para el tramo 7, que las construye. «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-FRESHSESSION | **Un decorador nuevo, como `@RequireFreshSession()`, hace que el _guard_ llame a `verifyIdToken` con `checkRevoked` en esa ruta.** El token nunca sale del _guard_, y la matriz de autorización lo recibe como un nivel de acceso más. El cambio de alias pasa a su propia ruta, `PATCH /me/alias`, para que los cambios de la zona horaria y del onboarding no paguen la llamada de más a Google. T13 reutiliza el decorador en `DELETE /me`. La línea de T7 en «Tareas» cambia con ella | Sí |
+| D-VERIFYDEADLINE | **El adaptador corta la verificación del token a los 10 s** y responde 503 `IDENTITY_PROVIDER_UNAVAILABLE`, que llega a Sentry. Es el mismo plazo por intento que la comprobación al arrancar, y deja sitio a los unos 7 s de reintentos propios del SDK | Sí |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -243,7 +253,8 @@ Respuesta del PO del 30/11/2026 a la pregunta de T6 sobre el cuerpo de los error
   - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
   - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota (`f68556e`); tras D-PASSWORDWORDS, `a6d7e6f` (las palabras del contexto) y el commit que la anota. En la bóveda, `148298b`, `126516f` (los textos de 15 caracteres, aprobados) y `34dd1db` (el error de las palabras del contexto), sin publicar. Fusionado en `develop` con el PR #43 (`9e17c90`) el 29/11/2026. Hasta las respuestas del 26/11/2026, son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026). D-PASSWORDWORDS añade 320 en `a6d7e6f` (progreso del 26/11/2026).
   - Tramo 4, rama `feat/m2-identity` (T5), desde `develop` en `9e17c90`: `f48c529` (la negativa a arrancar con el emulador), `29173a7` (el puerto, el adaptador y las pruebas con el emulador), `640efc1` (la comprobación al arrancar, la corrección de la revisión), `105adff` (anota T5) y el commit que anota la revisión (`f402376`), más `746576c` (el _override_ de `@fastify/middie` 9.3.10, que el PO autorizó por la alerta SNYK-JS-FASTIFYMIDDIE-23050805). Fusionado en `develop` con el PR #45 (`e79fe27`) el 30/11/2026. Son 1.640 líneas escritas sin contar las 387 del lockfile (291, 1.157 y 192), por encima de las 400 del presupuesto: más de dos tercios son pruebas (progreso del 29/11/2026 y del 30/11/2026).
-  - Tramo 5, rama `feat/m2-guard` (T6), desde `develop` en `e79fe27`: `9fa42b1` (el _guard_, la cuenta actual, el cuerpo de los errores, la matriz y el OpenAPI), `2904a79` (CORS), `9f4f774` (el apagado: los avisos de T5 y la conexión abierta), `6e334c8` (la prueba del filtro con una respuesta empezada), `42f6f2f` (más tiempo para que arranque el emulador) y el commit que anota T6 (`e121a00`); tras `judgment-day`, `387a121` (las correcciones de JD-1 y JD-2, con ADR-0011) y el commit que las anota (`11bac64`); y el commit que anota las revisiones. El PR se abre el 1/12/2026. Son 2.383 líneas escritas sin contar las 49 generadas del OpenAPI y del cliente (1.974, 119, 239, 47 y 4), por encima de las 400 del presupuesto: dos tercios del primer commit son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración), y el resto es el _guard_ con lo que necesita para no dejar nada abierto (progreso del 30/11/2026). `387a121` suma 504, de las que 439 son pruebas y su ayuda (progreso del 30/11/2026).
+  - Tramo 5, rama `feat/m2-guard` (T6), desde `develop` en `e79fe27`: `9fa42b1` (el _guard_, la cuenta actual, el cuerpo de los errores, la matriz y el OpenAPI), `2904a79` (CORS), `9f4f774` (el apagado: los avisos de T5 y la conexión abierta), `6e334c8` (la prueba del filtro con una respuesta empezada), `42f6f2f` (más tiempo para que arranque el emulador) y el commit que anota T6 (`e121a00`); tras `judgment-day`, `387a121` (las correcciones de JD-1 y JD-2, con ADR-0011) y el commit que las anota (`11bac64`); y el commit que anota las revisiones. Fusionado en `develop` con el PR #49 (`50dd4e1`) el 1/12/2026; la punta de `develop`, `f3f42e5`, lleva además los PR #46, #47 y #48 de Dependabot, el último el de la imagen de Docker de la API. Son 2.383 líneas escritas sin contar las 49 generadas del OpenAPI y del cliente (1.974, 119, 239, 47 y 4), por encima de las 400 del presupuesto: dos tercios del primer commit son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración), y el resto es el _guard_ con lo que necesita para no dejar nada abierto (progreso del 30/11/2026). `387a121` suma 504, de las que 439 son pruebas y su ayuda (progreso del 30/11/2026).
+  - Tramo 6, rama `feat/m2-signup` (T7, el alta), desde `develop` en `f3f42e5`: `f6e8350` (el caso de uso, sus puertos y el contrato, con la dependencia del dominio), `7c509dc` (el endpoint, sus adaptadores, el OpenAPI y las pruebas de integración) y el commit que anota el tramo. Son 2.468 líneas escritas sin contar las 220 generadas del OpenAPI, del cliente y del lockfile (1.208 y 1.260), por encima de las 400 del presupuesto: casi siete de cada diez son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración, con la concurrencia y D-SIGNUPPASS), y el código es el alta entera, que no se puede partir sin dejar un endpoint a medias (progreso del 1/12/2026).
 
 ## Progreso
 
@@ -568,6 +579,63 @@ Respuesta del PO del 30/11/2026 a la pregunta de T6 sobre el cuerpo de los error
 
 - 2026-12-01 · **`security-review` sobre la rama,** de `e79fe27` a `11bac64`: ningún hallazgo de gravedad alta o media con una confianza de al menos 8 sobre 10. Comprobó que no hay forma de saltarse el _guard_, el token `Bearer`, la cuenta por petición, el SQL, los errores, lo que sale hacia Sentry y CORS. La sesión tuvo que moverse a la carpeta del repositorio, porque la skill solo corre desde un repositorio git.
 
+- 2026-12-01 · **El tramo 5, fusionado** en `develop` con el PR #49 (`50dd4e1`). La punta de `develop`, `f3f42e5`, lleva además los PR #46, #47 y #48 de Dependabot.
+- 2026-12-01 · **T7, en dos tramos.** El orquestador parte T7: el tramo 6 es el alta con invitación, con la prueba de extremo a extremo de D-SIGNUPPASS; el tramo 7, `GET /me`, `PATCH /me`, `PATCH /me/alias` con `@RequireFreshSession()`, y el plazo de 10 s para verificar el token. El PO decide para el tramo 7 D-FRESHSESSION y D-VERIFYDEADLINE, las dos con la opción recomendada (tabla «Decisiones»), y la línea de T7 en «Tareas» cambia con ellas.
+- 2026-12-01 · **Tramo 6 hecho: el alta con invitación, `POST /accounts`.** Ruta: delegada, con un redactor, porque es sensible para la seguridad, escribe más de 2 archivos no triviales (el caso de uso, el adaptador de Kysely, el controlador, el _pipe_ del cuerpo y sus pruebas) y lee más de 4 (los ADR 0004, 0006, 0011 y 0013, las reglas, el dominio y unos 30 archivos de la API). Un día de calendario, el 1/12/2026 (D-MEASURE). Rama `feat/m2-signup`, desde `develop` en `f3f42e5`. La revisión nativa queda para el orquestador.
+  - **La API depende del dominio** (`f6e8350`). Hasta ahora no lo declaraba: T3 lo dejó fuera porque nada lo usaba. El alta comprueba sus reglas (ADR-0011, punto 1), así que el redactor se detuvo antes de escribir, y el PO autorizó el 1/12/2026 tres archivos más:
+    - `apps/api/package.json`, con `@cocotta/domain` como paquete del espacio de trabajo;
+    - `pnpm-lock.yaml`, con su enlace (3 líneas);
+    - `apps/api/Dockerfile`, que copia el dominio y lo compila antes de `pnpm deploy`, como el contrato.
+
+    `pnpm install` instaló además las versiones del PR #46 de Dependabot, que `develop` ya fijaba y faltaban en la máquina, y ninguna otra. ADR-0004 lo anota, y `pnpm test:e2e` comprueba que la imagen arranca con el dominio dentro.
+
+  - **El caso de uso `SignUp`** (`f6e8350`) sigue el orden de ADR-0011:
+    - las reglas del dominio, en el orden del código, el correo, la contraseña con su contexto, el alias y la zona, cada una con su código;
+    - una transacción que gasta el código, reserva la clave del alias, inserta la cuenta con un `uid` de la API y crea el usuario;
+    - el contador de D-CODEATTEMPTS, después del `ROLLBACK`;
+    - y, si la confirmación falla con el usuario creado, `deleteUser`, o `SIGNUP_USER_ORPHANED` para Sentry si eso también falla.
+
+    Cada fallo es un `CodedError` sin causa. Los puertos son `SignUpStore` (con `inTransaction`, la frontera de la transacción), `InvitationCodeHash`, `AccountIds` y `Clock`, este último en `shared/clock`, el primero de la API. El dominio gana `parseEmail`, la forma del correo, al 100 %.
+
+  - **El contrato y los códigos** (`f6e8350`): `signUpRequestSchema` (cinco textos y nada más) y `signUpResponseSchema` (`{ alias, timeZone }`, tal como se guardaron). `CODES` gana 19 códigos, y `API_ERROR_CODES`, 18, cada uno con su estado: los dos 500 del alta quedan fuera del contrato, y `IDENTITY_EMAIL_EXISTS`, que ya existía, entra. Las respuestas, sus estados y los dos errores del tercer intento en un solo código, `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, están en ADR-0011, «Las respuestas del alta».
+  - **El endpoint** (`7c509dc`):
+    - `AccountsController`, `@Public()` y en la matriz;
+    - `@ContractBody`, que rechaza un cuerpo que no es el del contrato con 400 `REQUEST_BODY_INVALID`, sin los mensajes de Zod;
+    - `KyselySignUpStore`, con el `UPDATE` que gasta el código, `ON CONFLICT DO NOTHING` sobre la clave del alias y el contador con `least(… + 1, 3)` en una sola sentencia fuera de la transacción;
+    - el SHA-256 y los UUID, con `node:crypto`;
+    - el OpenAPI y el cliente de la web.
+  - **Rojo y verde:**
+    - **El correo del dominio:** el módulo no existía; verde, 35 pruebas.
+    - **Los códigos:** con el código anterior, fallaron 4 de las 10 pruebas de `CODES` y de la tabla de estados.
+    - **El caso de uso:** el módulo no existía; verde, 32 pruebas.
+    - **HTTP:** antes de la ruta, fallaron las 23 pruebas HTTP. Dos arreglos de las pruebas, no del código: el sustituto de las tablas busca por el texto del código, así que `testingAppModule` sustituye también el _hash_, y las pruebas olvidan lo que NestJS registra al arrancar.
+    - **Integración:** las 22 pasaron la primera vez que se ejecutaron, ya con el código escrito; su rojo se observó con las mutaciones.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan:
+
+    | Mutación | Falla |
+    | --- | --- |
+    | El contador dentro de la transacción que se deshace | 3 de integración (los tres intentos, la que deshace la cuenta y la de dos a la vez) y 4 unitarias y HTTP |
+    | «Caducada» antes que «usada» en `checkInvitation` | 2 de integración (usada o agotada, y además caducada) y la unitaria del orden |
+    | Sin `deleteUser` tras la confirmación fallida | La de integración de la confirmación y 2 unitarias |
+    | El controlador registra el cuerpo | 20 de las 22 de integración, por D-SIGNUPPASS (las otras dos se rechazan antes del controlador), y 12 HTTP |
+    | El adaptador traduce todo error de `createUser` a `IDENTITY_PROVIDER_FAILED` y guarda el del SDK como causa | 5 de integración: las tres del correo con cuenta, que acaban en 500; la del 503, que encuentra la contraseña en el registro; y la del 500, que no ve su código en Sentry |
+    | `@ContractBody` sin el rechazo propio | Las 8 HTTP del cuerpo que no es el del contrato |
+
+  - **La confirmación que falla, de verdad:** la prueba de integración crea, solo en su base de datos, una restricción diferida que Postgres comprueba en el `COMMIT`, así que la confirmación falla con el usuario ya creado en el emulador, y la prueba comprueba que se borra. Un 500 de Identity Platform se provoca con un `uid` que el emulador ya tiene, y un 503, parando el emulador en la última prueba.
+  - **Comprobaciones,** con el código de `7c509dc`, repetidas en el commit de este documento:
+    - sin errores: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm lint:control` (14 reglas) y `pnpm check:no-coverage-ignore` (ninguno en 197 archivos);
+    - `pnpm test:domain`: 11 archivos y 397 pruebas, al 100 %;
+    - `pnpm test:coverage`: 102 archivos y 1.746 pruebas en verde, con 99,91 % de sentencias, 98,31 % de ramas, 100 % de funciones y 100 % de líneas, y los archivos nuevos del alta al 100 % de líneas;
+    - `pnpm test:integration`: 13 archivos y 173 pruebas;
+    - `pnpm openapi:check` y `pnpm client:check`: al día;
+    - `pnpm test:e2e`: 45 en verde, con la imagen de la API construida con el dominio. En Compose, `POST /accounts` responde 400 `INVITATION_CODE_INVALID` a un código sin su forma. Después, `docker compose down` sin `-v`;
+    - _gitleaks_ sobre `develop..HEAD`: sin fugas.
+  - **`pnpm audit --prod` no sale limpio:** un aviso moderado, GHSA-qxr8-q827-836c, en `glob` de 13.0.5 a 14.0.5, que corrige la 14.0.6. Llega por `node-pg-migrate`, con el _override_ a 14.0.3 de `pnpm-workspace.yaml`, y por `@sentry/bundler-plugins`. Ya estaba en el lockfile de `develop`: este tramo solo le añade el enlace del dominio. Corregirlo necesita subir el _override_ y descargar esa versión, fuera de lo autorizado.
+  - **Para las tareas siguientes:**
+    - **Tramo 7:** `@ContractBody` para los cuerpos de `PATCH /me` y `PATCH /me/alias`, y `SignUpStore` como ejemplo de una transacción por un puerto. El cambio de alias reutiliza `reserveAliasKey` y la regla de ADR-0013 § 7.
+    - **T9:** el script de las invitaciones escribe el SHA-256 de la forma canónica, como `sha256InvitationCodeHash`. Un `created_at` por delante del reloj de la API hace que el código responda `INVITATION_CODE_INVALID` hasta que lo alcance.
+    - **T11:** la web lee el `code` de cada respuesta del alta (ADR-0011, «Las respuestas del alta»). `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT` pinta dos errores, uno en el correo y otro en el código. `parseEmail` sirve también en la web. Después del 201, la web inicia sesión con lo que se escribió.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -575,7 +643,9 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 - **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
 - **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
 - **`FIREBASE_PROJECT_ID` en el servicio de Cloud Run** (T14), junto a `DATABASE_URL`: desde T5, la API tampoco arranca sin ella. Nunca `FIREBASE_AUTH_EMULATOR_HOST`, con la que la API se niega a arrancar en Cloud Run. La cuenta de servicio del servicio necesita además permiso para gestionar los usuarios de Identity Platform, sin comprobar con qué rol.
+- **Un usuario creado cuya respuesta no llega** (T7, ADR-0011, «Consecuencias»): si Identity Platform crea el usuario pero la API no recibe su respuesta, el alta se deshace y ese correo responde después que ya tiene cuenta, sin cuenta aquí. Para que el PO decida: borrar también entonces el usuario por su `uid`, que es de la API y no puede ser de otra persona, o dejarlo así para la demo.
+- **`glob` con el aviso GHSA-qxr8-q827-836c** (T7): `pnpm audit --prod` da un aviso moderado en `glob` 14.0.3, la versión que fuerza el _override_ de `node-pg-migrate`. Lo corrige la 14.0.6. Subir el _override_ necesita el permiso del PO para la descarga.
 
 ## Siguiente paso
 
-El PR del tramo 5 (`feat/m2-guard`) contra `develop`. Luego, T7: los primeros endpoints, empezando por cómo pide `checkRevoked` el cambio de alias.
+La revisión nativa del tramo 6 y su `security-review`, porque es el PR del alta. Después, el PR de `feat/m2-signup` contra `develop`, cuando el PO lo autorice, y el tramo 7: `GET /me`, `PATCH /me`, `PATCH /me/alias` con D-FRESHSESSION y el plazo de D-VERIFYDEADLINE.

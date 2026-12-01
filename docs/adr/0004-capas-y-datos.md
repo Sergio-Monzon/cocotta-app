@@ -1,6 +1,6 @@
 # ADR-0004 · Capas del código y ubicación de los datos
 
-**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3) y el 2026-11-30 (el apagado con conexiones abiertas, M2, T6) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
+**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3) el 2026-11-30 (el apagado con conexiones abiertas, M2, T6) y el 2026-12-01 (la API depende del dominio, M2, T7) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
 
 ## Decisión
 
@@ -33,6 +33,8 @@ packages/contracts <-- adapters/http --> application/use-cases --> packages/doma
 ```
 
 Las flechas siempre apuntan hacia el negocio. Nada de `application` conoce a sus adaptadores.
+
+**La API depende de `packages/domain` desde M2 (T7).** Hasta el alta, ningún caso de uso usaba una regla del dominio, y `apps/api/package.json` no lo declaraba: T3 lo dejó fuera para no añadir una dependencia sin uso. El alta comprueba las reglas del dominio antes de crear nada (ADR-0011), así que la API declara `@cocotta/domain` como paquete del espacio de trabajo, y su imagen lo copia y lo compila antes de `pnpm deploy`, como a `@cocotta/contracts`. Lo autoriza el PO el 1/12/2026. Solo los casos de uso y sus adaptadores lo importan; el contrato, no.
 
 ## Motivos
 
