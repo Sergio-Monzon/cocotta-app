@@ -11,7 +11,7 @@ x-database-url: &database-url postgres://${POSTGRES_USER:-cocotta}:${POSTGRES_PA
 services:
   postgres:
     # The integration tests read this line: it is the only place that names the version (ADR-0005).
-    image: postgres:18.6-trixie
+    image: postgres:18.7-trixie
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-cocotta}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cocotta-dev-only}
