@@ -1,11 +1,13 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 
+import { AccountsModule } from './accounts/accounts.module.js';
+import { SessionGuard } from './accounts/adapters/http/session.guard.js';
 import { IdentityModule } from './accounts/adapters/identity/identity.module.js';
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { HealthModule } from './health/health.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
-import { ReportServerErrorsFilter } from './shared/observability/report-server-errors.filter.js';
+import { AnswerErrorsFilter } from './shared/http/answer-errors.filter.js';
 
 /** What the running API takes from its environment, read and checked by `main.ts`. */
 export interface AppSettings {
@@ -14,14 +16,20 @@ export interface AppSettings {
 }
 
 /**
- * Every route of the API. On its own it has no database and no identity provider, which is all that
- * the OpenAPI document and the HTTP tests of `/health` need. `forRoot` is the API that runs, with its
- * pool and its Firebase app.
+ * Every route of the API, behind the guard and the filter. The guard needs the pool and the Firebase
+ * app, which only `forRoot` adds, the API that runs: on its own, this module is what the OpenAPI
+ * document reads, without running any provider, and the tests give it stand-ins for both.
  */
 @Module({
-  imports: [HealthModule],
-  // Every error that ends in a 5xx goes to Sentry, when it is on (ADR-0006).
-  providers: [{ provide: APP_FILTER, useClass: ReportServerErrorsFilter }],
+  imports: [HealthModule, AccountsModule],
+  providers: [
+    // Every route of every module, also those of a test, asks for a session with a verified email
+    // unless it says otherwise: it denies by default (ADR-0011).
+    { provide: APP_GUARD, useClass: SessionGuard },
+    // Answers a coded error with its status and body, and sends to Sentry, when it is on, every
+    // error that ends in a 5xx (ADR-0006, ADR-0011).
+    { provide: APP_FILTER, useClass: AnswerErrorsFilter },
+  ],
 })
 export class AppModule {
   static forRoot({ databaseUrl, identity }: AppSettings): DynamicModule {

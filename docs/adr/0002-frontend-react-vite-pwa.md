@@ -1,6 +1,6 @@
 # ADR-0002 · Frontend React + Vite como PWA, solo web para el TFM
 
-**Estado:** aceptada; enmendada el 2026-11-25 (CORS de M2) · **Fecha:** 2026-11-01 · **Decide:** Product Owner · **Registro:** TFM-2 (sustituye a PRD-1 en la interfaz y, solo durante el TFM, a la web y el móvil de PRD-2) · **Fuente:** Plan del TFM § 3 («El frontend») y § 6, decisión 2
+**Estado:** aceptada; enmendada el 2026-11-25 (CORS de M2), construida el 2026-11-30 (M2, T6) · **Fecha:** 2026-11-01 · **Decide:** Product Owner · **Registro:** TFM-2 (sustituye a PRD-1 en la interfaz y, solo durante el TFM, a la web y el móvil de PRD-2) · **Fuente:** Plan del TFM § 3 («El frontend») y § 6, decisión 2
 
 > **Nota de traslado.** Este ADR se trasladó al repositorio el 4/11/2026 sin cambiar su decisión.
 
@@ -33,15 +33,15 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 
 ### Enmienda del 25/11/2026: los métodos y las cabeceras de M2
 
-**Estado:** aceptada el 2026-11-25 · **Registro:** M2 (T2), con [ADR-0011](0011-identidad-y-sesiones.md). La construye T6, con el _guard_.
+**Estado:** aceptada el 2026-11-25; construida el 2026-11-30 en T6, con el _guard_ (`corsOptions`, en `apps/api/src/shared/http/cors.ts`) · **Registro:** M2 (T2), con [ADR-0011](0011-identidad-y-sesiones.md).
 
 - **Los métodos: `GET`, `HEAD`, `POST`, `PATCH` y `DELETE`.** Son los de los endpoints de M2: el alta (`POST`), `GET /me`, `PATCH /me` y `DELETE /me`. Entran todos con el _guard_, en T6, y no uno por endpoint: llegan en el mismo hito, y permitir un método no crea ninguna ruta. Una petición sin endpoint responde 404, y una sin sesión, 401. Un método que no esté aquí, como `PUT`, se añade con su endpoint, como hasta ahora.
 - **Las cabeceras: `Authorization` y `Content-Type`, y ninguna más.** `Authorization` lleva el token de ID (ADR-0011). `Content-Type` hace falta porque el cuerpo de `POST` y `PATCH` es JSON, y `application/json` no es uno de los tipos que el navegador envía a otro origen sin preguntar antes.
 - **La lista se escribe entera.** Sin `allowedHeaders`, `@fastify/cors` devuelve las cabeceras que el navegador pida en `Access-Control-Request-Headers`, así que autorizaría cualquiera. Escrita, la API niega por defecto también las cabeceras, como ya hace con los orígenes.
 - **Sigue sin credenciales.** El token va en una cabecera y no en una cookie, así que `Access-Control-Allow-Credentials` sigue sin enviarse: `@fastify/cors` solo lo envía con `credentials: true`. Por eso no hay CSRF (ADR-0011).
 - **Ninguna cabecera expuesta.** La web solo lee el estado y el cuerpo de la respuesta.
-- **Cada petición con `Authorization` pregunta antes** (_preflight_), porque esa cabecera nunca va sin preguntar. Es una petición `OPTIONS` más en cada llamada. `Access-Control-Max-Age`, que deja al navegador recordar la respuesta un tiempo, no se fija ahora: T6 mide lo que cuesta y, si hace falta, lo propone aquí con su valor.
-- **La prueba de CORS** (`apps/api/test/shared/http/cors.http.test.ts`) comprueba, sobre un servidor real, que la pregunta previa con `Authorization` y `Content-Type` pasa, que una con otra cabecera o con `PUT` no pasa, y que ninguna respuesta lleva `Access-Control-Allow-Credentials`.
+- **Cada petición con `Authorization` pregunta antes** (_preflight_), porque esa cabecera nunca va sin preguntar. Es una petición `OPTIONS` más en cada llamada. `Access-Control-Max-Age`, que deja al navegador recordar la respuesta un tiempo, no se fija ahora. **T6 no lo midió:** lo que cuesta es el tiempo de ida y vuelta entre el navegador y Cloud Run, que en local no se ve, y ninguna pantalla llama todavía a la API con sesión. Sin la cabecera, la norma Fetch deja que el navegador recuerde la respuesta 5 segundos. Lo mide T10, con la primera pantalla que usa la sesión, y, si hace falta, lo propone aquí con su valor.
+- **La prueba de CORS** (`apps/api/test/shared/http/cors.http.test.ts`) comprueba, sobre un servidor real, que la pregunta previa con `Authorization` y `Content-Type` pasa con `GET`, `POST`, `PATCH` y `DELETE`, que la respuesta no nombra otra cabecera ni `PUT`, que ninguna respuesta lleva `Access-Control-Allow-Credentials`, `Access-Control-Expose-Headers` ni `Access-Control-Max-Age`, y que la web puede leer el 401 del _guard_. `@fastify/cors` nombra sus listas fijas a cualquier origen, también a uno que no está en la lista, pero solo los de la lista reciben `Access-Control-Allow-Origin`, sin la que el navegador rechaza la petición (comprobado en T6).
 - **CORS sigue sin ser control de acceso,** como dice este apartado. Quien decide es el _guard_ (ADR-0011).
 
 Fuentes: el [README de `@fastify/cors`](https://github.com/fastify/fastify-cors) (`methods`, `allowedHeaders`, `credentials`, `exposedHeaders` y `maxAge`), consultado el 25/11/2026, y la [norma Fetch](https://fetch.spec.whatwg.org/#cors-safelisted-request-header) (las cabeceras que no necesitan pregunta previa).
@@ -79,6 +79,6 @@ Decidido en T5.
 - La tarjeta tipográfica de las recetas sin foto (MKT-5) se hace solo en CSS.
 - Las apps nativas, COM-7, la publicación en tiendas y la mascota en móvil quedan para después del TFM.
 - **Solo mientras dure el TFM** sustituye a la web de Next.js; el roadmap del producto no cambia.
-- **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, hasta que T6 decida si la API deja recordarla.
+- **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, hasta que T10 mida si conviene que la API deje recordarla.
 - La lista de CORS compara orígenes exactos, así que cada URL de vista previa de Pages tiene un origen propio y no puede llamar a la API si no se añade.
 - **Los iconos no se pueden hacer públicos todavía.** G3 los da por terminados, pero solo permite publicarlos cuando llegue el informe de color y silueta, salvo en la prueba cerrada. Hay que resolverlo antes de publicar el repositorio, o retirarlos de su historial.

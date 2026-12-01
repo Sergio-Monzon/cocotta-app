@@ -45,12 +45,44 @@ function providerError(code: string): CodedError {
   }
 }
 
+// To check a signature, the SDK needs the public keys of Google, and fetches them when its copy has
+// expired. `firebase-admin` 14.5.1 reports a failure to fetch them with the code of a bad token,
+// `auth/argument-error`, and only the start of the message tells the two apart (ADR-0011):
+// `verifyJwtSignature` (`lib/utils/jwt.js`) and `mapJwtErrorToAuthError`
+// (`lib/auth/token-verifier.js`) keep nothing else of the failure. It starts with one of these:
+// - the request got no answer: the words of `HttpClient` (`lib/utils/api-request.js`), whose code,
+//   `app/network-error` or `app/network-timeout`, is lost on the way;
+// - Google answered something other than its keys, such as a 5xx: those of `UrlKeyFetcher`.
+// A text about the token never starts so, also when it quotes a claim, so no client can turn its
+// token into a 503. Tests through the SDK pin both texts.
+const KEY_FETCH_FAILURES = [
+  'Error while making request: ',
+  'Error fetching public keys for Google certs: ',
+];
+
+function isKeyFetchFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return KEY_FETCH_FAILURES.some((start) => error.message.startsWith(start));
+}
+
+/**
+ * What the SDK throws, with no code, on a token whose payload is not a JSON object, which anyone
+ * can send: a `SyntaxError` while decoding it, or a `TypeError` while reading its claims (14.5.1).
+ * Any other error with no code is not something a token causes, so it stays a failure for Sentry.
+ */
+function isMalformedToken(error: unknown, code: string): boolean {
+  return code === '' && (error instanceof SyntaxError || error instanceof TypeError);
+}
+
 function tokenError(error: unknown): CodedError {
   const code = firebaseCodeOf(error);
+  if (isMalformedToken(error, code)) return new CodedError(CODES.IDENTITY_TOKEN_INVALID);
   switch (code) {
-    // Malformed, badly signed, or with the audience or the issuer of another project.
+    // Malformed, badly signed, or with the audience or the issuer of another project; or no keys.
     case 'auth/argument-error':
-      return new CodedError(CODES.IDENTITY_TOKEN_INVALID);
+      return isKeyFetchFailure(error)
+        ? new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE)
+        : new CodedError(CODES.IDENTITY_TOKEN_INVALID);
     case 'auth/id-token-expired':
       return new CodedError(CODES.IDENTITY_TOKEN_EXPIRED);
     // Only when the SDK asks about the user: with `checkRevoked`, and always with the emulator.

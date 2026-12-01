@@ -2,15 +2,17 @@ import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 
 import { Controller, Get } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
 import { flush, getClient, isInitialized } from '@sentry/nestjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AppModule } from '../../../src/app.module.js';
+import { Public } from '../../../src/shared/auth/access.js';
 import { startSentry } from '../../../src/shared/observability/start-sentry.js';
+import { testingAppModule } from '../../support/testing-app.js';
 
+// Public, so that the guard lets it through: these tests are about the error, not the session.
 @Controller('test')
 class FailingController {
+  @Public()
   @Get('crash')
   crash(): never {
     throw new Error('The recipe could not be saved');
@@ -42,10 +44,7 @@ describe('Sentry in the API, without a DSN', () => {
         SENTRY_SAMPLE_RATE: '1',
       });
 
-      const moduleRef = await Test.createTestingModule({
-        imports: [AppModule],
-        controllers: [FailingController],
-      }).compile();
+      const moduleRef = await testingAppModule({ controllers: [FailingController] }).compile();
       app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
         logger: false,
       });

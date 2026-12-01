@@ -1,5 +1,5 @@
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   FirebaseIdentityProvider,
@@ -7,10 +7,20 @@ import {
 } from '../../../../src/accounts/adapters/identity/firebase-identity-provider.js';
 import { CodedError } from '../../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
+import {
+  GOOGLE_KEYS_URL,
+  idToken,
+  MALFORMED_TOKENS,
+  startOfflineIdentityPlatform,
+  type FakeGoogle,
+  type GoogleAnswer,
+  type OfflineIdentityPlatform,
+} from '../../../support/identity-platform.js';
 
 const UID = 'a-uid-chosen-by-the-api';
 const SIGNED_IN_AT = 1_795_000_000;
 const FAILED = CODES.IDENTITY_PROVIDER_FAILED;
+const INVALID = CODES.IDENTITY_TOKEN_INVALID;
 const UNAVAILABLE = CODES.IDENTITY_PROVIDER_UNAVAILABLE;
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -44,7 +54,8 @@ function providerWith(token: DecodedIdToken): {
 }
 
 // With the emulator, the Admin SDK checks revocation on every token, so only these tests can show
-// what the adapter asks Identity Platform for. The rest is tested against the emulator.
+// what the adapter asks Identity Platform for. The rest is tested against the emulator, except what
+// only Identity Platform does, which goes through the Admin SDK with a fake Google, below.
 describe('FirebaseIdentityProvider', () => {
   // Checking revocation costs a request to Identity Platform each time: only deleting the account
   // and changing the alias ask for it (ADR-0011).
@@ -84,7 +95,7 @@ describe('FirebaseIdentityProvider', () => {
   // What the emulator cannot be made to throw: a timeout, and errors that are not of Firebase.
   it.each([
     ['a timeout', { code: 'app/network-timeout' }, CODES.IDENTITY_PROVIDER_UNAVAILABLE],
-    ['an error with no code', new TypeError('Cannot read properties of undefined'), FAILED],
+    ['an error with no code', new Error('Something broke'), FAILED],
     ['a code that is not a text', { code: 503 }, FAILED],
     ['something that is not an object', 'a text', FAILED],
   ])('turns %s into a coded error with no cause', async (_name, thrown, code) => {
@@ -107,6 +118,130 @@ describe('FirebaseIdentityProvider', () => {
       expect(error).toMatchObject({ code, message: code });
       expect((error as CodedError).cause).toBeUndefined();
     }
+  });
+
+  // What the SDK throws, with no code, on a token whose payload is not a JSON object (JD-2): only
+  // `verifyIdToken` reads what a client sent, so only there is it the client's mistake.
+  it.each([
+    ['a SyntaxError', new SyntaxError('Unexpected token')],
+    ['a TypeError', new TypeError("Cannot read properties of null (reading 'aud')")],
+  ])(
+    'takes %s with no code as an invalid token, only when verifying one',
+    async (_name, thrown) => {
+      const auth = {
+        verifyIdToken: vi.fn().mockRejectedValue(thrown),
+        createUser: vi.fn().mockRejectedValue(thrown),
+        deleteUser: vi.fn().mockRejectedValue(thrown),
+        revokeRefreshTokens: vi.fn().mockRejectedValue(thrown),
+      } as unknown as FirebaseAuth;
+      const identity = new FirebaseIdentityProvider(auth);
+
+      await expect(identity.verifyIdToken('a-token')).rejects.toStrictEqual(
+        new CodedError(INVALID),
+      );
+      for (const call of [
+        identity.createUser({ uid: UID, email: 'person@example.com', password: 'fake-phrase' }),
+        identity.deleteUser(UID),
+        identity.revokeRefreshTokens(UID),
+      ]) {
+        await expect(call).rejects.toStrictEqual(new CodedError(FAILED));
+      }
+    },
+  );
+
+  // `auth/argument-error` is a bad token, and also a failure to fetch the keys of Google (JD-1):
+  // only the start of its message tells them apart. The tests through the SDK, below, pin the texts
+  // of 14.5.1. These two are what it cannot be made to throw here, as a request that timed out.
+  it.each([
+    ['an error with no message', INVALID, { code: 'auth/argument-error' }],
+    [
+      'a request for the keys that timed out',
+      UNAVAILABLE,
+      Object.assign(new Error('Error while making request: connect ETIMEDOUT.'), {
+        code: 'auth/argument-error',
+      }),
+    ],
+  ])('turns an auth/argument-error that is %s into %s', async (_name, code, thrown) => {
+    const auth = { verifyIdToken: vi.fn().mockRejectedValue(thrown) } as unknown as FirebaseAuth;
+
+    await expect(new FirebaseIdentityProvider(auth).verifyIdToken('a-token')).rejects.toStrictEqual(
+      new CodedError(code),
+    );
+  });
+
+  // Through the Admin SDK as it runs with Identity Platform, with a fake Google in memory, because
+  // the emulator neither signs its tokens nor fetches keys. What the SDK throws in each case is its
+  // own, from `firebase-admin` 14.5.1, so these tests fail if a new version throws something else.
+  describe('through the Admin SDK, with Identity Platform and no network', () => {
+    let platform: OfflineIdentityPlatform | undefined;
+    let identity: FirebaseIdentityProvider;
+
+    function google(): FakeGoogle {
+      if (platform === undefined) throw new Error('beforeAll did not finish.');
+      return platform.google;
+    }
+
+    beforeAll(() => {
+      platform = startOfflineIdentityPlatform();
+      identity = new FirebaseIdentityProvider(platform.auth);
+    });
+
+    afterAll(async () => {
+      await platform?.stop();
+    });
+
+    beforeEach(() => {
+      google().answer('its keys');
+      google().requests.length = 0;
+    });
+
+    it('accepts a token signed with a key that Google publishes, after fetching it', async () => {
+      await expect(identity.verifyIdToken(idToken(UID))).resolves.toMatchObject({
+        uid: UID,
+        emailVerified: true,
+      });
+      expect(google().requests).toEqual([GOOGLE_KEYS_URL]);
+    });
+
+    // JD-1. Without the keys, the SDK cannot tell a good token from a bad one: the person did
+    // nothing wrong, so it is a 503 that Sentry sees, not a 401 that signs everyone out unseen.
+    it.each([
+      ['no connection', 'no connection'],
+      ['a 500', { status: 500, contentType: 'text/plain', body: 'Internal Server Error' }],
+      ['an answer that is not JSON', { status: 200, contentType: 'text/html', body: '<html>' }],
+    ] satisfies [string, GoogleAnswer][])(
+      'says that Identity Platform is unavailable when Google answers its keys with %s',
+      async (_name, answer) => {
+        google().answer(answer);
+
+        await expect(identity.verifyIdToken(idToken(UID))).rejects.toStrictEqual(
+          new CodedError(UNAVAILABLE),
+        );
+        expect(google().requests).toEqual([GOOGLE_KEYS_URL]);
+      },
+    );
+
+    // A failure to fetch the keys is told apart by how the message of the SDK starts. A token can
+    // put that text in a claim, which the SDK quotes, but never at the start, or it would be a 503.
+    it.each([
+      ['a kid that Google does not publish', idToken(UID, { kid: 'a-kid-that-nobody-publishes' })],
+      ['a signature of another key', idToken(UID, { signedBy: 'someone else' })],
+      [
+        'an audience that reads like a failure to fetch the keys',
+        idToken(UID, { claims: { aud: 'Error while making request: connect ECONNREFUSED' } }),
+      ],
+    ])('still refuses a token with %s as invalid', async (_name, token) => {
+      await expect(identity.verifyIdToken(token)).rejects.toStrictEqual(new CodedError(INVALID));
+    });
+
+    // JD-2. Anyone can send these, so they must not end in a 500 and a report to Sentry each.
+    it.each(MALFORMED_TOKENS)(
+      'refuses a token with %s as invalid, without fetching any key',
+      async (_name, token) => {
+        await expect(identity.verifyIdToken(token)).rejects.toStrictEqual(new CodedError(INVALID));
+        expect(google().requests).toEqual([]);
+      },
+    );
   });
 
   // The check before the API listens (ADR-0011). Fake timers, from 0, run the waits and deadlines.

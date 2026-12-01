@@ -99,13 +99,13 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la política de contraseña, de 15 caracteres como mínimo (D-PASSWORD15) y sin las palabras del contexto (D-PASSWORDWORDS);
   - con fast-check y al 100 %.
 - [x] T5 — `IdentityProvider` y su adaptador de Firebase: verificar el token, crear, borrar, revocar y el correo de verificación. Incluye el emulador en Testcontainers y en Compose, y la negativa a arrancar con la variable del emulador en producción. Ruta: delegada, porque es sensible para la seguridad, escribe más de 2 archivos no triviales y lee más de 4. **SEG** Hecha el 29/11/2026 (progreso de ese día).
-- [ ] T6 — El _guard_ global. Ruta: delegada. **SEG**
+- [x] T6 — El _guard_ global. Ruta: delegada, porque es sensible para la seguridad, escribe más de 2 archivos no triviales y lee más de 4. **SEG** Hecha el 30/11/2026 (progreso de ese día), salvo la revisión nativa, que queda para el orquestador.
   - `@Public()`, también en `/health`;
   - la cuenta actual, que tiene que existir;
   - la puerta del correo sin verificar (D-PASSWORD);
   - la prueba de la matriz sobre `openapi.json`;
   - CORS, con la enmienda de ADR-0002;
-  - `judgment-day`.
+  - `judgment-day`, hecho el 30/11/2026: una ronda, aprobada, con dos avisos que el PO pidió corregir y que corrige `387a121` (progreso de ese día).
 - [ ] T7 — Los primeros endpoints. Ruta: delegada. **SEG**
   - el alta con invitación, con el contador de D-CODEATTEMPTS fuera de la transacción deshecha (ADR-0011), y la prueba de extremo a extremo de D-SIGNUPPASS: por HTTP, la contraseña no llega a los registros de la API ni al Sentry falso, tampoco cuando el alta falla. T5 ya lo prueba en el adaptador;
   - `GET /me`;
@@ -199,6 +199,12 @@ Respuesta del PO del 30/11/2026 al hallazgo de la revisión de T5. «Recomendada
 | --- | --- | --- |
 | D-IDENTITYSTARTUP | **La API comprueba Identity Platform al arrancar:** antes de escuchar, pide un usuario que no puede existir, repite solo los fallos de red (3 intentos, 32 s como máximo) y no arranca si no obtiene respuesta, así que un despliegue mal configurado no recibe tráfico. Cuesta una llamada en cada arranque en frío y, si Identity Platform no responde, no arrancan instancias nuevas. `/health` sigue sin depender de nada. La otra opción era dejar la comprobación para el despliegue (T14) | Sí |
 
+Respuesta del PO del 30/11/2026 a la pregunta de T6 sobre el cuerpo de los errores. «Recomendada» dice si coincide con lo que proponía la pregunta.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-ERRORBODY | **El cuerpo de los errores es `{ statusCode, code }`, sin texto,** con una lista cerrada de códigos: los de `API_ERROR_CODES`, en el contrato `ApiError`. La web elige su texto del catálogo por el código, y el código es el mismo que ven los registros y Sentry. Confirma la elección técnica de Claude en T6 (ADR-0011, «El cuerpo de los errores»), que T7 amplía con los códigos del alta | Sí |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -236,7 +242,8 @@ Respuesta del PO del 30/11/2026 al hallazgo de la revisión de T5. «Recomendada
   - Tramo 1, rama `feat/m2-foundations` (T1 y T2), desde `develop` en `1fdf5c4`: `4c3fbb0` y `a051a3b` (este documento), `b388ad2` (los ADR de M2), `96e3b52` y `c655bf4` (T1), `0c2d444` (la medida de partida), `69d75e6` (los ADR aceptados), `67f0375` (las respuestas del PO) y el commit que anota la revisión. En la bóveda, `db6e14a`, `570159e`, `91b9235`, `32f646d` y `dc23e30`, sin publicar.
   - Tramo 2, rama `feat/m2-database` (T3), desde `develop` en `0a11fc7`: `b6f4d57` (el _pool_), `9afc000` (las tablas) y el commit que anota T3. Fusionado en `develop` con el PR #42 (`c00ae5f`). Son 1.550 líneas, por encima de las 400 del presupuesto: casi la mitad son las pruebas de integración de las restricciones (progreso del 25/11/2026).
   - Tramo 3, rama `feat/m2-domain` (T4), desde `develop` en `c00ae5f`: `753f719` (los datos de Unicode, solos), `d4f068c` (el alias), `c62b16f` (la zona horaria y el cambio del alias), `fba2c9c` (la invitación y la contraseña), `f145a0a` (este documento); tras las respuestas del PO, `94f03b5` (los caracteres invisibles de las pruebas, como escapes), `fcf22f6` (D-PASSWORD15), `74ed1f9` (D-ALIASBRAND), `995132e` (el aviso de Unicode y la forma del código) y el commit que las anota (`f68556e`); tras D-PASSWORDWORDS, `a6d7e6f` (las palabras del contexto) y el commit que la anota. En la bóveda, `148298b`, `126516f` (los textos de 15 caracteres, aprobados) y `34dd1db` (el error de las palabras del contexto), sin publicar. Fusionado en `develop` con el PR #43 (`9e17c90`) el 29/11/2026. Hasta las respuestas del 26/11/2026, son 2.273 líneas escritas, sin contar los 9.901 de los archivos de Unicode ni las 96 del módulo generado: casi dos tercios son pruebas (progreso del 26/11/2026). D-PASSWORDWORDS añade 320 en `a6d7e6f` (progreso del 26/11/2026).
-  - Tramo 4, rama `feat/m2-identity` (T5), desde `develop` en `9e17c90`: `f48c529` (la negativa a arrancar con el emulador), `29173a7` (el puerto, el adaptador y las pruebas con el emulador), `640efc1` (la comprobación al arrancar, la corrección de la revisión), `105adff` (anota T5) y el commit que anota la revisión. Sin PR todavía. Son 1.640 líneas escritas sin contar las 387 del lockfile (291, 1.157 y 192), por encima de las 400 del presupuesto: más de dos tercios son pruebas (progreso del 29/11/2026 y del 30/11/2026).
+  - Tramo 4, rama `feat/m2-identity` (T5), desde `develop` en `9e17c90`: `f48c529` (la negativa a arrancar con el emulador), `29173a7` (el puerto, el adaptador y las pruebas con el emulador), `640efc1` (la comprobación al arrancar, la corrección de la revisión), `105adff` (anota T5) y el commit que anota la revisión (`f402376`), más `746576c` (el _override_ de `@fastify/middie` 9.3.10, que el PO autorizó por la alerta SNYK-JS-FASTIFYMIDDIE-23050805). Fusionado en `develop` con el PR #45 (`e79fe27`) el 30/11/2026. Son 1.640 líneas escritas sin contar las 387 del lockfile (291, 1.157 y 192), por encima de las 400 del presupuesto: más de dos tercios son pruebas (progreso del 29/11/2026 y del 30/11/2026).
+  - Tramo 5, rama `feat/m2-guard` (T6), desde `develop` en `e79fe27`: `9fa42b1` (el _guard_, la cuenta actual, el cuerpo de los errores, la matriz y el OpenAPI), `2904a79` (CORS), `9f4f774` (el apagado: los avisos de T5 y la conexión abierta), `6e334c8` (la prueba del filtro con una respuesta empezada), `42f6f2f` (más tiempo para que arranque el emulador) y el commit que anota T6 (`e121a00`); tras `judgment-day`, `387a121` (las correcciones de JD-1 y JD-2, con ADR-0011) y el commit que las anota (`11bac64`); y el commit que anota las revisiones. El PR se abre el 1/12/2026. Son 2.383 líneas escritas sin contar las 49 generadas del OpenAPI y del cliente (1.974, 119, 239, 47 y 4), por encima de las 400 del presupuesto: dos tercios del primer commit son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración), y el resto es el _guard_ con lo que necesita para no dejar nada abierto (progreso del 30/11/2026). `387a121` suma 504, de las que 439 son pruebas y su ayuda (progreso del 30/11/2026).
 
 ## Progreso
 
@@ -470,6 +477,97 @@ Respuesta del PO del 30/11/2026 al hallazgo de la revisión de T5. «Recomendada
     - **T13:** la revocación en segundos enteros deja pasar un token emitido en el mismo segundo, y ninguna prueba lo observa (R3-same-second-revocation-race-untested). Al borrar la cuenta, la fila ya no existe, así que el _guard_ lo rechaza igual.
     - **Menores:** el nombre fijo de la app de Firebase (R3), el mismo `auth/user-not-found` traducido a dos códigos según la operación (R2), una prueba que busca «400» en el mensaje (R3) y la imagen de pruebas del emulador que se queda en la máquina (R4).
 
+- 2026-11-30 · **El tramo 4, fusionado** en `develop` con el PR #45 (`e79fe27`). Lleva también `746576c`, que fuerza `@fastify/middie` 9.3.10 por la alerta crítica SNYK-JS-FASTIFYMIDDIE-23050805, con la autorización del PO.
+- 2026-11-30 · **T6 hecha: el _guard_ global, la matriz de autorización y CORS.** Ruta: delegada, con un redactor, porque es sensible para la seguridad, escribe más de 2 archivos no triviales (el primer commit crea 28 y cambia 17) y lee más de 4 (los ADR 0002, 0004, 0006 y 0011, las reglas y unos 30 archivos de la API). Un día de calendario, el 30/11/2026 (D-MEASURE). Rama `feat/m2-guard`, desde `develop` en `e79fe27`. `judgment-day` y la revisión nativa quedan para el orquestador.
+  - **El _guard_** (`9fa42b1`): `SessionGuard` (`accounts/adapters/http/session.guard.ts`), registrado con `APP_GUARD` en `AppModule`, así que delante de toda ruta, también de las de las pruebas. Sigue el orden de ADR-0011:
+    - una ruta con `@Public()` pasa sin que se lea la cabecera;
+    - sin `Authorization`, 401 `AUTHORIZATION_MISSING`; con una cabecera que no es exactamente `Bearer`, un espacio y el token, 401 `AUTHORIZATION_MALFORMED`, sin preguntar a Identity Platform. El esquema no distingue mayúsculas;
+    - un token que Identity Platform no acepta, 401 con `IDENTITY_TOKEN_INVALID`, `_EXPIRED` o `_REVOKED`; si no responde, 503 `IDENTITY_PROVIDER_UNAVAILABLE`; cualquier otro fallo, 500, que llega a Sentry con su código;
+    - un token válido sin fila en `accounts`, 401 `ACCOUNT_NOT_FOUND`;
+    - el correo sin verificar, 403 `EMAIL_NOT_VERIFIED`, salvo con `@AllowUnverifiedEmail()`, el decorador que usará `GET /me` (T7);
+    - nunca `checkRevoked`: el caso de uso `AuthenticateAccount` llama a `verifyIdToken` solo con el token.
+  - **La cuenta actual:** el puerto `AccountRepository` (`exists`) y su adaptador de Kysely, que responde `false`, y nunca falla, para cualquier texto. El _handler_ la recibe con `@CurrentAccount()`, como `SignedInAccount` (el `uid`, si el correo está verificado y `auth_time`), nunca el token; pedirla en una ruta pública responde 500 (`CURRENT_ACCOUNT_MISSING`). `/health` es `@Public()`. `application` no importa NestJS, Kysely ni el contrato.
+  - **El cuerpo de los errores, elección técnica de Claude, pendiente de que el PO la confirme** (ADR-0011, «El cuerpo de los errores»): `{ "statusCode": 401, "code": "IDENTITY_TOKEN_EXPIRED" }`, el contrato `ApiError` de `packages/contracts`, con la lista cerrada de los 8 códigos que la API responde hoy. Sin texto, así que no puede llevar un dato; la web elige su texto del catálogo por el código, y el código es el mismo que ven los registros y Sentry. La tabla de estados (`shared/http/error-answers.ts`) y el contrato se comprueban entre sí al compilar. Lo responde `AnswerErrorsFilter`, que extiende `ReportServerErrorsFilter`: un 4xx no se informa ni se registra, y un 5xx llega a Sentry con su código. Nuestro código sigue sin lanzar más que `CodedError`.
+  - **La matriz** (`shared/auth/authorization-matrix.ts`), hoy con `GET /health` pública. `pnpm openapi:generate` falla con un endpoint que no está en ella, y escribe desde ella el esquema `bearer`, la `security` de cada operación y sus respuestas 401, 403 y 503; el cliente de la web gana el tipo `ApiError`. Una prueba la compara con `openapi.json`, y otra envía a cada endpoint una petición sin sesión, una con el correo sin verificar y otra verificada, y comprueba que el _guard_ responde lo que dice la matriz. El OpenAPI se genera ahora con `AppModule.forRoot` en modo `preview`, porque ese modo busca los proveedores de cada constructor aunque no los cree; una prueba comprueba que no se abre ninguna app de Firebase.
+  - **CORS** (`2904a79`), con la enmienda de ADR-0002: `GET`, `HEAD`, `POST`, `PATCH` y `DELETE`, las cabeceras `Authorization` y `Content-Type` escritas enteras, sin credenciales ni cabeceras expuestas. Sin la lista, `@fastify/cors` devolvía las cabeceras que pidiera la pregunta previa, también `x-other`. `Access-Control-Max-Age` sigue sin fijarse y **no se midió**: en local no se ve el coste, y ninguna pantalla usa todavía la sesión. Lo mide T10.
+  - **Los avisos de T5** (`9f4f774`):
+    - **R4-SHUTDOWNGUARD:** `IdentityModule` captura el fallo de `deleteApp` y registra un texto fijo, así que el apagado sigue y cierra el _pool_. NestJS 12.5.1 ya capturaba ese fallo, pero lo registra entero, con el texto del SDK: por eso la prueba de `createApp` que comprueba que el _pool_ se cierra pasaba antes del cambio, y la que falla sin él es la del registro.
+    - **R3-shutdown-ordering-unproven, demostrado:** una petición que está usando el proveedor de identidad termina, con su app de Firebase todavía viva, antes de que se borre la app.
+    - **R2:** la línea del comentario de apagado de `create-app.ts` vuelve al ancho del archivo.
+    - **Un hallazgo nuevo, al demostrar R3:** Fastify 5.12.8 solo cierra las conexiones que están libres al empezar a cerrar. Una conexión abierta (_keep-alive_) con una petición en curso seguía abierta después de responder, hasta los 72 s de Fastify, y los ganchos de apagado esperaban más de los 10 s que da Cloud Run. `createApp` responde ahora con `Connection: close` mientras la API se apaga, como Fastify ya hace con una petición que llega entonces (ADR-0004).
+  - **Rojo y verde:**
+    - **Rojo:** con las pruebas nuevas y sin el código, fallaron 13 de 28 archivos de la API: 8 porque los módulos no existían (`bearer-token`, `authenticate-account`, `access`, `authorization-matrix`, `error-answers` y `account-repository`, este último a través de la ayuda de las pruebas HTTP), 4 pruebas del OpenAPI sin `security` ni `components`, y la de `CODES`, con 9 códigos donde esperaba 14. CORS falló en 6 de 10, con `GET, HEAD` y las cabeceras que pedía la pregunta, `authorization, x-other` incluida. El apagado falló en 2: el registro con texto fijo no existía, y la respuesta en curso decía `keep-alive`; después, el `close()` colgado hizo que la app de la prueba siguiente abortara el proceso (código 134), como anotó T5.
+    - **Verde:** las 18 pruebas de integración nuevas pasaron la primera vez que se ejecutaron, ya con el código escrito; el rojo de esas, y de las demás, se observó con mutaciones, cada una deshecha después.
+    - **Dos correcciones de las pruebas, no del código:** el falso de Identity Platform construía sus errores en el archivo de la prueba, y Sentry enviaba, como contexto de la pila, las líneas de ese archivo con los tokens; ahora los construye al lanzarlos, como el adaptador. Y el token de ejemplo con forma de JWT de `bearer-token.test.ts` lo marcó _gitleaks_ (`generic-api-key`), así que es `fake-header.fake-payload.fake-signature`.
+  - **Mutaciones,** cada una con las pruebas que fallan:
+
+    | Mutación | Falla |
+    | --- | --- |
+    | El caso de uso no busca la fila | 2 de integración: el token sin cuenta y la fila borrada responden 200 |
+    | El _guard_ no mira el correo | La de integración del 403 |
+    | `verifyIdToken` con `checkRevoked: true` | La unitaria del caso de uso |
+    | `/health` sin `@Public()` | 2 de `/health` (401) y la de la matriz contra el _guard_ |
+    | La matriz dice `verified` para `/health` | La de la matriz contra el _guard_ |
+    | La matriz nombra `GET /me`, que no existe | La de la matriz contra `openapi.json` |
+    | Sin `APP_GUARD` | 22 del _guard_ y de Sentry |
+    | Una ruta sin decorador, pública | 15 del _guard_ |
+    | El filtro informa de un 4xx | 3 de Sentry y los registros |
+    | El filtro responde 500 al 503 | 2, en Sentry y en el _guard_ |
+    | La cabecera admite varios espacios | La de dos espacios |
+    | El OpenAPI no se para sin la entrada | La del endpoint fuera de la matriz |
+    | CORS con `credentials: true` | 7 de CORS |
+    | CORS sin `allowedHeaders` | 5 de CORS |
+    | `createApp` sin cerrar la conexión abierta | La de `createApp` con la petición en curso |
+    | `deleteApp` sin capturar | La del registro de `IdentityModule` |
+    | La app de Firebase borrada antes de cerrar el servidor | La del orden de apagado |
+
+  - **Dos commits más, de pruebas:** `6e334c8` cubre la única línea del filtro que ninguna prueba alcanzaba, un error con código cuando la respuesta ya ha empezado: el filtro la termina, como NestJS (con la mutación, la prueba recibe un 503). Y `42f6f2f` deja al emulador 150 s para arrancar: `pnpm test:coverage` arranca ahora tres a la vez, junto al Postgres de cada archivo de integración y las pruebas unitarias, y en una ejecución los 60 s por defecto se agotaron en los tres.
+  - **Comprobaciones,** con el código final (`42f6f2f`), repetidas en el commit de este documento: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm lint:control` (14 reglas) y `pnpm check:no-coverage-ignore` (ninguno en 185 archivos), sin errores; `pnpm openapi:check` y `pnpm client:check`, al día. `pnpm test:coverage`: 97 archivos y 1.611 pruebas en verde, con 99,9 % de sentencias, 98,32 % de ramas, 100 % de funciones y 100 % de líneas; `accounts`, `shared/auth`, `shared/http`, `shared/openapi` y `create-app.ts` al 100 % de líneas. **No salió a la primera:** de cuatro ejecuciones, la primera, en `9f4f774`, falló por el emulador (de ahí `42f6f2f`) y por una prueba de `tools/` que pasó de 5 s; la segunda, ya con los 150 s del emulador, por dos de `.claude/hooks` que lanzan `node` y pasaron de 5 s (6 y 18 s); la tercera salió en verde, y la cuarta, con el código final, también. Esas pruebas no son de T6 ni estaban entre los archivos autorizados, y fallan por la carga de la máquina, que T6 aumenta con 10 archivos de pruebas y dos contenedores más. `pnpm test:integration`: 12 archivos y 151 pruebas. `pnpm test:e2e`: 45 en verde, y `docker compose stop api` termina con 143 en 1,8 s; después, `docker compose down` sin `-v`. _gitleaks_ sobre `develop..HEAD`: sin fugas en los 6 commits. `pnpm audit --prod`: ninguna vulnerabilidad conocida.
+  - **Para las tareas siguientes:**
+    - **T7:** cada endpoint entra en la matriz en el mismo commit que su ruta; el alta con `@Public()` y `GET /me` con `@AllowUnverifiedEmail()`; sus códigos de error, en `API_ERROR_CODES` y en la tabla de estados, con el mismo cuerpo. **Cambiar el alias pide `checkRevoked`** (ADR-0011), y el _handler_ solo recibe `SignedInAccount`, sin el token: T7 decide cómo vuelve a verificarlo, por ejemplo con un tercer nivel de acceso del _guard_ o pasando el token a ese caso de uso.
+    - **T10:** la web lee `code` del cuerpo `ApiError` para elegir su texto, y mide el coste de la pregunta previa de CORS para decidir `Access-Control-Max-Age`.
+    - **T13:** `DELETE /me` tiene `signedInAt` en `SignedInAccount` para el inicio de sesión reciente, y la misma pregunta que T7 sobre `checkRevoked`.
+  - **Sin hacer, fuera de lo autorizado:** ADR-0006 dice que `ReportServerErrorsFilter` «deja la respuesta a NestJS»; ahora `AnswerErrorsFilter` responde los errores con código, y ADR-0011 lo recoge. Unir los dos filtros en uno sería más simple, pero tocaba `shared/observability` y ADR-0006, que no estaban entre los archivos autorizados.
+  - **Pregunta para el PO:** ¿se confirma el cuerpo de los errores, `{ statusCode, code }`, sin texto? Es lo que la web leerá desde T10, y lo que T7 amplía con los códigos del alta.
+- 2026-11-30 · **`judgment-day` sobre el _guard_ (T6), una ronda,** sobre `e121a00`: dos jueces a ciegas, con el veredicto **APROBADO** y ningún hallazgo grave. Quedan dos avisos, los dos en la traducción de los errores del token del adaptador de T5 (`tokenError`), que el _guard_ es el primero en usar con peticiones reales:
+  - **JD-1, de los dos jueces:** con Identity Platform, si falla la petición de las claves públicas de Google (sin conexión, un 5xx), `firebase-admin` 14.5.1 da `auth/argument-error`, el código de un token no válido, y el adaptador respondía 401 sin informar ni registrar. Una caída de ese servicio cerraba todas las sesiones sin que nadie lo viera, aunque el _guard_, el OpenAPI y ADR-0011 prometían un 503.
+  - **JD-2, de un juez:** un token cuyo contenido no es un objeto JSON hace que el SDK lance un `SyntaxError` o un `TypeError` sin código, que acababa en `IDENTITY_PROVIDER_FAILED`: un 500, un evento en Sentry y un registro por petición. Cualquiera, sin sesión, podía gastar así la cuota de Sentry.
+  - **El PO elige corregir los dos antes del PR**, el 30/11/2026, y confirma el cuerpo de los errores (D-ERRORBODY).
+- 2026-11-30 · **Las correcciones de `judgment-day`, en `387a121`.** Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (el adaptador, sus pruebas, las del _guard_ y una ayuda nueva) y lee más de 4 (el código del SDK). El mismo día de calendario (D-MEASURE).
+  - **JD-1:** con `auth/argument-error`, el adaptador responde `IDENTITY_PROVIDER_UNAVAILABLE` (503, que llega a Sentry) si el mensaje empieza por «Error while making request: » (una petición sin respuesta) o por «Error fetching public keys for Google certs: » (una respuesta que no son las claves). Es la única señal que deja el SDK: el error no guarda causa ni el código de red. Se compara el principio del mensaje, porque el SDK cita los _claims_ del token en medio de los suyos, y así nadie consigue un 503 escribiendo ese texto en su token.
+  - **JD-2:** al verificar un token, y solo ahí, un `SyntaxError` o un `TypeError` sin código responde `IDENTITY_TOKEN_INVALID` (401). Se limita a esos dos tipos, que son los que un token puede provocar en 14.5.1: cualquier otro error sin código no lo causa el cliente, y sigue siendo un 500 que llega a Sentry, en lugar de un 401 silencioso como el de JD-1.
+  - **Lo comprobado en el código del SDK** (`firebase-admin` 14.5.1, `jsonwebtoken` 9.0.3 y `jws` 4.0.1), anotado en ADR-0011: la descripción de los avisos era correcta, con tres matices. `UrlKeyFetcher.refresh` solo vuelve a lanzar el error de red; ante una respuesta que no son las claves lanza uno nuevo, con el otro texto. El SDK repite un 503 hasta 4 veces, unos 7 s, antes de fallar. Y hay un tercer token que lanza un `TypeError`: la forma de un token personalizado antiguo con un `d` que no es un objeto.
+  - **Las pruebas pasan por el Admin SDK real,** sin emulador y sin red: `test/support/identity-platform.ts` crea una app de Firebase con un Google falso como `httpAgent`, que el SDK usa para pedir las claves, y las claves se generan al ejecutar las pruebas. Una prueba acepta un token bien firmado; tres dan 503 sin conexión, con un 500 y con una respuesta que no es JSON; tres siguen en 401, con un `kid` desconocido, con otra firma y con el texto de un fallo en el `aud`; y tres tokens mal formados dan 401 sin pedir claves. En el _guard_, con el adaptador real, esos tres tokens responden 401 sin Sentry ni registros, y las claves fuera de alcance, 503 con un evento en Sentry. Los tokens se construyen en la ayuda, así que el repositorio no tiene texto con forma de JWT, y _gitleaks_ no encuentra nada.
+  - **Rojo y verde:** con las pruebas nuevas y sin el código, fallaron 12 de las 16 nuevas (35 en los dos archivos), cada una por lo esperado: 401 donde se esperaba 503, 500 donde se esperaba 401, `IDENTITY_PROVIDER_FAILED` donde se esperaba `IDENTITY_TOKEN_INVALID`. Las 4 que pasaban son las que ya debían pasar: el token bien firmado y los tres que siguen en 401. En la primera ejecución también falló la del token bien firmado, por un error de la ayuda, que no veía la ruta de la petición; se corrigió antes de escribir el código. Verde: 37 de 37, con 2 pruebas unitarias añadidas tras el verde para lo que el SDK no puede lanzar aquí, como una petición que agotó su plazo.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan:
+
+    | Mutación | Falla |
+    | --- | --- |
+    | Sin el caso del token mal formado | 8: las 2 unitarias, las 3 del SDK y las 3 del _guard_ |
+    | Cualquier error sin código, como token mal formado | 3 unitarias con errores sin código |
+    | Sin reconocer la falta de las claves | 5: la unitaria del plazo, las 3 del SDK y la del _guard_ |
+    | `includes` en lugar de `startsWith` | La del texto del fallo en el `aud` |
+    | Sin el texto de `UrlKeyFetcher` | 2 del SDK: el 500 y la respuesta que no es JSON |
+    | Sin el texto de `HttpClient` | 3: la unitaria del plazo, la del SDK sin conexión y la del _guard_ |
+    | El token mal formado también en `userError` | Las 2 unitarias, que esperan `IDENTITY_PROVIDER_FAILED` al crear, borrar y revocar |
+
+  - **Comprobaciones,** en `387a121`: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm lint:control` (14 reglas) y `pnpm check:no-coverage-ignore` (ninguno en 185 archivos), sin errores. Docker respondía (29.8.0), y `pnpm test:coverage` dio 97 archivos y 1.629 pruebas en verde, con 99,91 % de sentencias, 98,34 % de ramas, 100 % de funciones y 100 % de líneas, y `accounts/adapters/identity` al 100 %. `pnpm test:integration`: 12 archivos y 151 pruebas. `pnpm openapi:check`: al día, sin cambios. _gitleaks_ sobre `develop..HEAD`: sin fugas en 7 commits. Son 504 líneas: 36 de código, 439 de pruebas y su ayuda y 29 de ADR-0011, por encima de las 400 del presupuesto por las pruebas que pasan por el SDK.
+  - **Visto y sin tocar, para que el PO decida:** la petición de las claves no tiene plazo propio en 14.5.1. Si Google acepta la conexión y no responde, la verificación espera lo que dure la conexión, y la petición al _guard_ con ella; y un 503 de Google tarda unos 7 s en llegar como 503. Un plazo en el adaptador, como el de `checkConnection`, lo acotaría, pero no era parte de JD-1 ni de JD-2.
+- 2026-12-01 · **La revisión nativa del tramo 5, en tres partes,** cada una con el consentimiento del PO y aprobada sin correcciones:
+
+  | Parte | Commits | Riesgo y lentes | Revisión |
+  | --- | --- | --- | --- |
+  | 1 | `9fa42b1`, el _guard_ | Alto, las cuatro lentes | `review-20030563f704f7c2` |
+  | 2 | `2904a79` a `6e334c8`, CORS y el apagado | Medio, la de fiabilidad: llega al presupuesto de 400 líneas | `review-b04afe3f21c62056` |
+  | 3 | `42f6f2f` a `11bac64`, con las correcciones de `judgment-day` | Alto, las cuatro lentes | `review-2ac928a0b452a7b7` |
+  - **Los avisos que no bloquean,** para las tareas siguientes:
+    - **T7 y T13:** el _guard_ nunca pide `checkRevoked`, y los casos de uso reciben la cuenta, no el token, así que cambiar el alias y borrar la cuenta necesitan otra vía: un tercer nivel de acceso en el _guard_ o pasar el token a esos casos de uso (R1-checkrevoked-gap). La revocación solo se prueba contra el emulador, que siempre pregunta por la cuenta (R3).
+    - **Un plazo para verificar el token:** ni la petición de las claves ni `verifyIdToken` tienen uno propio (R4-no-timeout-on-identity-call y R4-002). Queda para que el PO decida, junto con el aviso del 30/11/2026.
+    - **El texto del SDK:** JD-1 depende del principio de los mensajes de `firebase-admin` 14.5.1 (R1-001, R3 y R4-001). ADR-0011 lo dice, y las pruebas que pasan por el SDK fallan si cambia.
+    - **Menores:** la lista de métodos de OpenAPI repetida en una prueba (R2), `Connection: close` sin una prueba en contra (R3), una prueba del apagado que depende de un retardo real (R3), y que `withAuthorization` pisaría un 401, 403 o 503 propio de una ruta (R3).
+
+- 2026-12-01 · **`security-review` sobre la rama,** de `e79fe27` a `11bac64`: ningún hallazgo de gravedad alta o media con una confianza de al menos 8 sobre 10. Comprobó que no hay forma de saltarse el _guard_, el token `Bearer`, la cuenta por petición, el SQL, los errores, lo que sale hacia Sentry y CORS. La sesión tuvo que moverse a la carpeta del repositorio, porque la skill solo corre desde un repositorio git.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -480,4 +578,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El PR del tramo 4 (`feat/m2-identity`) contra `develop`. Luego, T6: el _guard_ global.
+El PR del tramo 5 (`feat/m2-guard`) contra `develop`. Luego, T7: los primeros endpoints, empezando por cómo pide `checkRevoked` el cambio de alias.

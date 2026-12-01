@@ -1,6 +1,7 @@
 import {
   type DynamicModule,
   Inject,
+  Logger,
   Module,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
@@ -28,6 +29,8 @@ const FIREBASE_APP_NAME = 'cocotta-api';
  */
 @Module({})
 export class IdentityModule implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(IdentityModule.name);
+
   constructor(
     @Inject(FIREBASE_APP) private readonly app: App,
     // The one that `forRoot` creates below, with the check that the port does not have.
@@ -68,8 +71,18 @@ export class IdentityModule implements OnApplicationBootstrap, OnApplicationShut
   /**
    * Deletes the Firebase app when the API shuts down, also on SIGTERM (`createApp`), after the HTTP
    * server has closed, so no request in progress loses it. It frees what the SDK keeps open.
+   *
+   * A failure does not stop the shutdown: the pool still has to close, and the process to end. It is
+   * logged with a fixed text, not the error of the SDK, which is not ours to repeat. NestJS 12.5.1
+   * would also catch it, and log it whole; this does not depend on that.
    */
   async onApplicationShutdown(): Promise<void> {
-    await deleteApp(this.app);
+    try {
+      await deleteApp(this.app);
+    } catch {
+      this.logger.error(
+        'Could not delete the Firebase app while shutting down; shutting down anyway.',
+      );
+    }
   }
 }

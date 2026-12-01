@@ -9,10 +9,20 @@
 type SelfNamed<T> = { readonly [K in keyof T]: K };
 
 const codes = {
+  /** Identity Platform accepted the token, but no account here has its uid (ADR-0011). */
+  ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',
+  /** The request has an `Authorization` header, but not `Bearer <token>`. */
+  AUTHORIZATION_MALFORMED: 'AUTHORIZATION_MALFORMED',
+  /** The request has no `Authorization` header, on a route that needs a session. */
+  AUTHORIZATION_MISSING: 'AUTHORIZATION_MISSING',
+  /** A route asked for the current account where the guard gave none: a public route. A bug. */
+  CURRENT_ACCOUNT_MISSING: 'CURRENT_ACCOUNT_MISSING',
   /** `DATABASE_URL` is a URL that the API cannot use: not `postgres:`, or with no host or database. */
   DATABASE_URL_INVALID: 'DATABASE_URL_INVALID',
   /** `DATABASE_URL` is not set, or is empty, so the API has no database to work with. */
   DATABASE_URL_MISSING: 'DATABASE_URL_MISSING',
+  /** The account has not verified its email yet, and the route asks for it (D-PASSWORD). */
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
   /** Identity Platform already has a user with that email (D-EMAILEXISTS). */
   IDENTITY_EMAIL_EXISTS: 'IDENTITY_EMAIL_EXISTS',
   /** Identity Platform refused a request for a reason that has no code of its own here. */

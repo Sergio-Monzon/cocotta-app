@@ -1,0 +1,27 @@
+import type { Access } from './access.js';
+
+// The authorization matrix (Plan del TFM, «Autorización»): who may call each endpoint of the API,
+// written down in one place for the PO to read and review. It is the source of the `security` of
+// each operation of the OpenAPI document, and three checks keep it true:
+//
+// - `pnpm openapi:generate` fails for an endpoint that is not here;
+// - a test fails if this list and `apps/api/openapi.json` do not name the same operations;
+// - another test sends each endpoint here a request with no session, one with an unverified email
+//   and one with a verified email, and fails if the guard does not answer as `access` says, which
+//   is what the decorators of its route decide (`access.ts`).
+//
+// A new endpoint joins this list with its route, in the same commit.
+
+/** An endpoint and what it asks for. */
+export interface AuthorizationEntry {
+  /** As OpenAPI writes it. */
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** As OpenAPI writes it, with `{name}` for each parameter. */
+  path: string;
+  access: Access;
+}
+
+export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
+  // Liveness, for Cloud Run and the web, with no session and nothing about anyone.
+  { method: 'GET', path: '/health', access: 'public' },
+];

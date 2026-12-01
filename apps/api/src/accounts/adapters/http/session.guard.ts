@@ -1,0 +1,49 @@
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+
+import { accessOf } from '../../../shared/auth/access.js';
+import { bearerTokenOf } from '../../../shared/auth/bearer-token.js';
+import { rememberAccount } from '../../../shared/auth/signed-in-account.js';
+import { CodedError } from '../../../shared/errors/coded-error.js';
+import { CODES } from '../../../shared/errors/codes.js';
+import { AuthenticateAccount } from '../../application/use-cases/authenticate-account.js';
+
+/** What the guard reads of a request of Fastify. Node keeps only the first `Authorization` header. */
+interface GuardedRequest {
+  headers: { authorization?: string | string[] };
+}
+
+/**
+ * The global guard, which denies by default (ADR-0011). `AppModule` puts it in front of every route
+ * of every module, in this order:
+ *
+ * 1. a route marked `@Public()` lets the request through, without reading it;
+ * 2. no `Authorization: Bearer <token>`: 401, without asking Identity Platform;
+ * 3. a token that Identity Platform does not accept: 401, or 503 if it does not answer;
+ * 4. no account here with its uid: 401;
+ * 5. an email that is not verified: 403, unless the route is marked `@AllowUnverifiedEmail()`;
+ * 6. the route receives the account with `@CurrentAccount()`, and its use case decides what
+ *    belongs to whom.
+ *
+ * Each refusal is a `CodedError`, which `AnswerErrorsFilter` turns into its status and its body.
+ */
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly authenticate: AuthenticateAccount,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const access = accessOf(this.reflector, context);
+    if (access === 'public') return true;
+
+    const request = context.switchToHttp().getRequest<GuardedRequest>();
+    const account = await this.authenticate.execute(bearerTokenOf(request.headers.authorization));
+    if (access === 'verified' && !account.emailVerified) {
+      throw new CodedError(CODES.EMAIL_NOT_VERIFIED);
+    }
+    rememberAccount(request, account);
+    return true;
+  }
+}

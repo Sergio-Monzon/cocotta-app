@@ -32,9 +32,30 @@ export async function createApp(
 
   // Cloud Run and Docker stop a container with SIGTERM, and kill it if it is still running 10
   // seconds later. With this, the signal closes the server and runs the shutdown hooks of NestJS,
-  // which close the database pool and the Firebase app, before the process ends. Without it, Node ends at once, or, as
-  // the first process of a container, ignores the signal until it is killed.
+  // which close the database pool and the Firebase app, before the process ends. Without it, Node
+  // ends at once, or, as the first process of a container, ignores the signal until it is killed.
   app.enableShutdownHooks();
+  closeKeptAliveConnectionsOnShutdown(app);
 
   return app;
+}
+
+/**
+ * Closing the server waits for every connection to end, and Fastify only closes those that are idle
+ * when it starts closing. A kept-alive connection whose request was still in flight would stay open
+ * after its answer, for the 72 s of Fastify's keep-alive, and the shutdown hooks would wait past the
+ * 10 s that Cloud Run gives. So, while the API shuts down, each answer asks the client to close its
+ * connection, as Fastify already does for a request that arrives then. Found in M2 (T6).
+ */
+function closeKeptAliveConnectionsOnShutdown(app: NestFastifyApplication): void {
+  const server = app.getHttpAdapter().getInstance();
+  let shuttingDown = false;
+  server.addHook('preClose', (done) => {
+    shuttingDown = true;
+    done();
+  });
+  server.addHook('onSend', (_request, reply, payload, done) => {
+    if (shuttingDown) reply.header('connection', 'close');
+    done(null, payload);
+  });
 }
