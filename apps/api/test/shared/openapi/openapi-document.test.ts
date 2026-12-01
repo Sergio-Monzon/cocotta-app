@@ -1,4 +1,9 @@
-import { apiErrorSchema, healthResponseSchema } from '@cocotta/contracts';
+import {
+  apiErrorSchema,
+  healthResponseSchema,
+  signUpRequestSchema,
+  signUpResponseSchema,
+} from '@cocotta/contracts';
 import { Controller, Delete, Get, Module } from '@nestjs/common';
 import { getApps } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
@@ -74,6 +79,34 @@ describe('createOpenApiDocument', () => {
     expect(document.components?.schemas?.ApiError).toEqual(
       apiErrorSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
     );
+  });
+
+  // The web sends what `signUpRequestSchema` describes, and its client is generated from here.
+  it('describes POST /accounts with the schemas of the contract, its errors and no token', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const signUp = document.paths['/accounts']?.post;
+
+    expect(signUp?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': {
+          schema: signUpRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    expect(signUp?.responses['201']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: signUpResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    for (const status of ['400', '409', '410', '503']) {
+      expect(signUp?.responses[status]).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+    expect(signUp?.security).toEqual([]);
   });
 
   it('says that /health needs no token, as the matrix does', async () => {
