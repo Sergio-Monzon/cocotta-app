@@ -687,6 +687,7 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 - **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
 - **`FIREBASE_PROJECT_ID` en el servicio de Cloud Run** (T14), junto a `DATABASE_URL`: desde T5, la API tampoco arranca sin ella. Nunca `FIREBASE_AUTH_EMULATOR_HOST`, con la que la API se niega a arrancar en Cloud Run. La cuenta de servicio del servicio necesita además permiso para gestionar los usuarios de Identity Platform, sin comprobar con qué rol.
 - **`glob` con el aviso GHSA-qxr8-q827-836c** (T7): `pnpm audit --prod` da un aviso moderado en `glob` 14.0.3, la versión que fuerza el _override_ de `node-pg-migrate`. Ya estaba en `develop`. Lo corrige la 14.0.6, y subir el _override_ necesita el permiso del PO para la descarga. No hace fallar la CI, porque el umbral de Snyk es alto.
+- **El procedimiento para los usuarios huérfanos** (T14): comparar los usuarios de Identity Platform con la tabla de cuentas y borrar los que no tienen cuenta. Sentry solo avisa con al menos un evento por racha, por su integración Dedupe, y ninguno lleva el `uid` (ADR-0011, D-SIGNUPORPHAN).
 
 ## Siguiente paso
 

@@ -173,7 +173,9 @@ export class SignUp {
    * (`USER_MAY_EXIST`). Its uid is the one this sign-up generated, so deleting it can only delete
    * this sign-up's user. Deleted, or never created, the answer is the one of a provider that did not
    * answer: trying again later can work. If the deletion fails too, the error says so, for Sentry,
-   * as when the commit fails.
+   * as when the commit fails. Sentry's Dedupe keeps one of a run of identical events, so the log
+   * line of each answer is what counts them, and no event names the uid: the orphans are found by
+   * comparing the users of Identity Platform with the accounts table (ADR-0011, T14).
    */
   private async deleteUnconfirmedUser(uid: string): Promise<never> {
     try {
