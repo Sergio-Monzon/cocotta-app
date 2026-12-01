@@ -17,6 +17,30 @@ export const API_ERROR_CODES = [
   'EMAIL_NOT_VERIFIED',
   // 503: Identity Platform did not answer. Trying again later can work.
   'IDENTITY_PROVIDER_UNAVAILABLE',
+  // 400: a body that is not the one the contract of the endpoint describes.
+  'REQUEST_BODY_INVALID',
+  // The sign-up (ADR-0011). 400: a rule of the domain, which the web shows in its field.
+  'INVITATION_CODE_INVALID',
+  'EMAIL_INVALID',
+  'PASSWORD_TOO_SHORT',
+  'PASSWORD_TOO_LONG',
+  'PASSWORD_CONTAINS_CONTEXT',
+  'ALIAS_INVALID_CHARACTERS',
+  'ALIAS_TOO_SHORT',
+  'ALIAS_TOO_LONG',
+  'ALIAS_MISPLACED_DOT',
+  'ALIAS_RESERVED',
+  'TIME_ZONE_INVALID',
+  // 410: the invitation existed and no longer signs anyone up (D-INVITECODE, D-CODEATTEMPTS).
+  'INVITATION_USED',
+  'INVITATION_SPENT',
+  'INVITATION_EXPIRED',
+  // 409: the alias or the email is someone else's. The last one is the third sign-up with an email
+  // that already has an account, which also spends the code: the web shows both errors (G2 § 15,
+  // c6), each in its field.
+  'ALIAS_UNAVAILABLE',
+  'IDENTITY_EMAIL_EXISTS',
+  'IDENTITY_EMAIL_EXISTS_INVITATION_SPENT',
 ] as const;
 
 /**

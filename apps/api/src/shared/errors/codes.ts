@@ -11,6 +11,18 @@ type SelfNamed<T> = { readonly [K in keyof T]: K };
 const codes = {
   /** Identity Platform accepted the token, but no account here has its uid (ADR-0011). */
   ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',
+  /** The alias has a character outside the 39 that PO-21.2 allows (ADR-0013). */
+  ALIAS_INVALID_CHARACTERS: 'ALIAS_INVALID_CHARACTERS',
+  /** The alias has a dot at the start, at the end, or two in a row (D-ALIASLEN). */
+  ALIAS_MISPLACED_DOT: 'ALIAS_MISPLACED_DOT',
+  /** The alias is, or is confusable with, a reserved one, or holds the brand (D-ALIASBRAND). */
+  ALIAS_RESERVED: 'ALIAS_RESERVED',
+  /** The alias has more than 24 characters (PO-15). */
+  ALIAS_TOO_LONG: 'ALIAS_TOO_LONG',
+  /** The alias has fewer than 3 characters (D-ALIASLEN). */
+  ALIAS_TOO_SHORT: 'ALIAS_TOO_SHORT',
+  /** The key of the alias is taken: an active alias, a retired one, or one confusable with either. */
+  ALIAS_UNAVAILABLE: 'ALIAS_UNAVAILABLE',
   /** The request has an `Authorization` header, but not `Bearer <token>`. */
   AUTHORIZATION_MALFORMED: 'AUTHORIZATION_MALFORMED',
   /** The request has no `Authorization` header, on a route that needs a session. */
@@ -21,10 +33,17 @@ const codes = {
   DATABASE_URL_INVALID: 'DATABASE_URL_INVALID',
   /** `DATABASE_URL` is not set, or is empty, so the API has no database to work with. */
   DATABASE_URL_MISSING: 'DATABASE_URL_MISSING',
+  /** The email does not have the shape of an address that Identity Platform takes (ADR-0011). */
+  EMAIL_INVALID: 'EMAIL_INVALID',
   /** The account has not verified its email yet, and the route asks for it (D-PASSWORD). */
   EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
   /** Identity Platform already has a user with that email (D-EMAILEXISTS). */
   IDENTITY_EMAIL_EXISTS: 'IDENTITY_EMAIL_EXISTS',
+  /**
+   * Identity Platform already has a user with that email, and this was the third sign-up with such an
+   * email, which spent the code (D-CODEATTEMPTS): both errors at once.
+   */
+  IDENTITY_EMAIL_EXISTS_INVITATION_SPENT: 'IDENTITY_EMAIL_EXISTS_INVITATION_SPENT',
   /** Identity Platform refused a request for a reason that has no code of its own here. */
   IDENTITY_PROVIDER_FAILED: 'IDENTITY_PROVIDER_FAILED',
   /** Identity Platform did not answer: the network failed or the request timed out. */
@@ -37,6 +56,35 @@ const codes = {
   IDENTITY_TOKEN_REVOKED: 'IDENTITY_TOKEN_REVOKED',
   /** Identity Platform has no user with that uid. */
   IDENTITY_USER_NOT_FOUND: 'IDENTITY_USER_NOT_FOUND',
+  /** The invitation code does not have its form, or no invitation has it (D-INVITECODE). */
+  INVITATION_CODE_INVALID: 'INVITATION_CODE_INVALID',
+  /** The invitation expired: 14 days after it was created (D-INVITECODE). */
+  INVITATION_EXPIRED: 'INVITATION_EXPIRED',
+  /** Three sign-ups with an email that already had an account spent the invitation (D-CODEATTEMPTS). */
+  INVITATION_SPENT: 'INVITATION_SPENT',
+  /** The invitation already signed someone up (D-INVITECODE). */
+  INVITATION_USED: 'INVITATION_USED',
+  /** The password holds «cocotta», the alias or the email (D-PASSWORDWORDS). */
+  PASSWORD_CONTAINS_CONTEXT: 'PASSWORD_CONTAINS_CONTEXT',
+  /** The password has more than 4,096 characters (ADR-0011). */
+  PASSWORD_TOO_LONG: 'PASSWORD_TOO_LONG',
+  /** The password has fewer than 15 characters (D-PASSWORD15). */
+  PASSWORD_TOO_SHORT: 'PASSWORD_TOO_SHORT',
+  /** The body of the request is not what the contract of its endpoint describes. */
+  REQUEST_BODY_INVALID: 'REQUEST_BODY_INVALID',
+  /**
+   * The sign-up could not commit after it created the user in Identity Platform, and deleted that
+   * user again (ADR-0011): nothing was kept.
+   */
+  SIGNUP_NOT_COMMITTED: 'SIGNUP_NOT_COMMITTED',
+  /**
+   * The sign-up could not commit after it created the user in Identity Platform, and could not delete
+   * that user either. The user cannot sign in to anything, because it has no account here, but it
+   * holds its email until someone deletes it in the console (ADR-0011).
+   */
+  SIGNUP_USER_ORPHANED: 'SIGNUP_USER_ORPHANED',
+  /** The time zone is not an IANA zone that the API knows (D-TZ). */
+  TIME_ZONE_INVALID: 'TIME_ZONE_INVALID',
 } as const;
 
 export const CODES: SelfNamed<typeof codes> = Object.freeze(codes);

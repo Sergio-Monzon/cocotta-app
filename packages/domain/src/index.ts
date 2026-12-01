@@ -4,6 +4,8 @@ export { ALIAS_CHANGE_INTERVAL_DAYS, aliasChangeWindow } from './alias/alias-cha
 export type { AliasChangeInput, AliasChangeWindow } from './alias/alias-change.js';
 export { ALIAS_MAX_LENGTH, ALIAS_MIN_LENGTH, parseAliasFormat } from './alias/alias-format.js';
 export type { AliasFormatResult, AliasFormatViolation } from './alias/alias-format.js';
+export { EMAIL_LOCAL_PART_MAX_LENGTH, EMAIL_MAX_LENGTH, parseEmail } from './email/email.js';
+export type { EmailResult, EmailViolation } from './email/email.js';
 export {
   checkInvitation,
   INVITATION_VALIDITY_HOURS,

@@ -1,3 +1,5 @@
+export { signUpRequestSchema, signUpResponseSchema } from './accounts/sign-up.js';
+export type { SignUpRequest, SignUpResponse } from './accounts/sign-up.js';
 export { API_ERROR_CODES, apiErrorSchema } from './errors/api-error.js';
 export type { ApiError, ApiErrorCode } from './errors/api-error.js';
 export { healthResponseSchema } from './health/health-response.js';

@@ -16,6 +16,27 @@ const EXPECTED: Record<string, number> = {
   IDENTITY_TOKEN_EXPIRED: 401,
   IDENTITY_TOKEN_INVALID: 401,
   IDENTITY_TOKEN_REVOKED: 401,
+  REQUEST_BODY_INVALID: 400,
+  // The sign-up (ADR-0011): each rule of the domain, a 400, so the web shows it in its field.
+  INVITATION_CODE_INVALID: 400,
+  EMAIL_INVALID: 400,
+  PASSWORD_TOO_SHORT: 400,
+  PASSWORD_TOO_LONG: 400,
+  PASSWORD_CONTAINS_CONTEXT: 400,
+  ALIAS_INVALID_CHARACTERS: 400,
+  ALIAS_TOO_SHORT: 400,
+  ALIAS_TOO_LONG: 400,
+  ALIAS_MISPLACED_DOT: 400,
+  ALIAS_RESERVED: 400,
+  TIME_ZONE_INVALID: 400,
+  // An invitation that existed and no longer works.
+  INVITATION_USED: 410,
+  INVITATION_SPENT: 410,
+  INVITATION_EXPIRED: 410,
+  // Someone else's alias or email.
+  ALIAS_UNAVAILABLE: 409,
+  IDENTITY_EMAIL_EXISTS: 409,
+  IDENTITY_EMAIL_EXISTS_INVITATION_SPENT: 409,
 };
 
 describe('errorAnswerOf', () => {
@@ -42,7 +63,8 @@ describe('errorAnswerOf', () => {
   it.each([
     CODES.IDENTITY_PROVIDER_FAILED,
     CODES.DATABASE_URL_INVALID,
-    CODES.IDENTITY_EMAIL_EXISTS,
+    CODES.SIGNUP_NOT_COMMITTED,
+    CODES.SIGNUP_USER_ORPHANED,
   ])('has no answer for %s, which is not in the contract', (code) => {
     expect(errorAnswerOf(new CodedError(code))).toBeUndefined();
   });
