@@ -313,15 +313,71 @@ describe('An email that already has an account (D-EMAILEXISTS, D-CODEATTEMPTS)',
     expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.IDENTITY_EMAIL_EXISTS);
   });
 
-  it.each([CODES.IDENTITY_PROVIDER_UNAVAILABLE, CODES.IDENTITY_PROVIDER_FAILED])(
-    'does not count %s, which is not the email’s fault',
-    async (code) => {
-      const { signUp, tables } = signUpWith({ createUser: code });
+  it('does not count a refusal of Identity Platform for another reason, nor deletes anything', async () => {
+    const { signUp, tables, identity } = signUpWith({ createUser: CODES.IDENTITY_PROVIDER_FAILED });
 
-      expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(code);
-      expect(steps).toEqual(['begin', 'spend', 'reserve', 'insert', 'createUser', 'rollback']);
-      expect(tables.store.countTakenEmailAttempt).not.toHaveBeenCalled();
-      expect(tables.invitation(CODE)).toMatchObject({ usedAt: null, takenEmailAttempts: 0 });
+    expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.IDENTITY_PROVIDER_FAILED);
+    expect(steps).toEqual(['begin', 'spend', 'reserve', 'insert', 'createUser', 'rollback']);
+    expect(tables.store.countTakenEmailAttempt).not.toHaveBeenCalled();
+    expect(identity.deleteUser).not.toHaveBeenCalled();
+    expect(tables.invitation(CODE)).toMatchObject({ usedAt: null, takenEmailAttempts: 0 });
+  });
+
+  it('deletes nothing when the email already has an account: that user is someone else’s', async () => {
+    const { signUp, identity } = signUpWith({ createUser: CODES.IDENTITY_EMAIL_EXISTS });
+
+    await codeOfFailure(signUp.execute(REQUEST));
+
+    expect(identity.deleteUser).not.toHaveBeenCalled();
+  });
+});
+
+// D-SIGNUPORPHAN: with no answer, Identity Platform may still have created the user. Its uid is the
+// one the API generated, so deleting it can only delete this sign-up's user.
+describe('Identity Platform that does not answer createUser (D-SIGNUPORPHAN)', () => {
+  it('rolls back, then deletes the user by the same uid, and still answers that it did not answer', async () => {
+    const { signUp, tables, identity } = signUpWith({
+      createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+    });
+
+    expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
+    expect(steps).toEqual([
+      'begin',
+      'spend',
+      'reserve',
+      'insert',
+      'createUser',
+      'rollback',
+      'deleteUser',
+    ]);
+    const [created] = identity.createUser.mock.calls[0] ?? [];
+    expect(identity.deleteUser).toHaveBeenCalledExactlyOnceWith(created?.uid);
+    // Not the email's fault: the attempt does not count.
+    expect(tables.store.countTakenEmailAttempt).not.toHaveBeenCalled();
+    expect(tables.invitation(CODE)).toMatchObject({ usedAt: null, takenEmailAttempts: 0 });
+    expect(tables.accounts()).toEqual([]);
+  });
+
+  it('answers the same when Identity Platform never created the user', async () => {
+    const { signUp } = signUpWith({
+      createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+      deleteUser: CODES.IDENTITY_USER_NOT_FOUND,
+    });
+
+    expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
+    expect(steps.at(-1)).toBe('deleteUser');
+  });
+
+  it.each([CODES.IDENTITY_PROVIDER_UNAVAILABLE, CODES.IDENTITY_PROVIDER_FAILED])(
+    'only says so, for Sentry, when the deletion fails too, with %s',
+    async (code) => {
+      const { signUp } = signUpWith({
+        createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+        deleteUser: code,
+      });
+
+      expect(await codeOfFailure(signUp.execute(REQUEST))).toBe(CODES.SIGNUP_USER_ORPHANED);
+      expect(steps.at(-1)).toBe('deleteUser');
     },
   );
 });

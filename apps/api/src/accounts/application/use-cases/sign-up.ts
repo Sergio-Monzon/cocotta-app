@@ -63,7 +63,9 @@ interface CheckedSignUp {
  * 3. if Identity Platform said that the email already has an account, the attempt is counted
  *    outside that transaction, which would undo it; the third one spends the code (D-CODEATTEMPTS);
  * 4. if the commit fails once the user exists, the user is deleted again; if that fails too, a coded
- *    error says so, for Sentry, and nothing more.
+ *    error says so, for Sentry, and nothing more;
+ * 5. if `createUser` got no answer, Identity Platform may still have created the user, so it is
+ *    deleted by its uid after the rollback, with the same fallback (D-SIGNUPORPHAN).
  *
  * Every failure is a `CodedError` with no cause, so none can carry the password, the email or the
  * code to a log or to Sentry (D-SIGNUPPASS).
@@ -103,10 +105,11 @@ export class SignUp {
     const uid = this.ids.next();
     const now = this.clock.now();
 
-    // Set once the user exists in Identity Platform. If the transaction still fails after that,
-    // only its commit can have failed. A property, because the work below sets it from a callback,
-    // where the compiler does not follow an assignment to a local variable.
-    const progress = { userCreated: false };
+    // How far the work below got with Identity Platform: whether it asked for the user, and whether
+    // the user exists. If the transaction still fails once the user exists, only its commit can
+    // have failed. Properties, because the work sets them from a callback, where the compiler does
+    // not follow an assignment to a local variable.
+    const progress = { userRequested: false, userCreated: false };
     try {
       await this.store.inTransaction(async (transaction) => {
         if (!(await transaction.spendInvitation(codeHash, now))) {
@@ -122,12 +125,16 @@ export class SignUp {
           timeZone: request.timeZone,
           aliasChangedAt: now,
         });
+        progress.userRequested = true;
         await this.identity.createUser({ uid, email: request.email, password: request.password });
         progress.userCreated = true;
       });
     } catch (error) {
       if (progress.userCreated) return this.undoUser(uid);
       if (codeOf(error) === CODES.IDENTITY_EMAIL_EXISTS) return this.countTakenEmail(codeHash);
+      if (progress.userRequested && codeOf(error) === CODES.IDENTITY_PROVIDER_UNAVAILABLE) {
+        return this.deleteUnansweredUser(uid, error);
+      }
       throw error;
     }
 
@@ -158,6 +165,24 @@ export class SignUp {
       throw new CodedError(CODES.SIGNUP_USER_ORPHANED);
     }
     throw new CodedError(CODES.SIGNUP_NOT_COMMITTED);
+  }
+
+  /**
+   * D-SIGNUPORPHAN: `createUser` got no answer, and the sign-up was rolled back, but Identity
+   * Platform may have created the user. Its uid is the one this sign-up generated, so deleting it
+   * can only delete this sign-up's user. Deleted, or never created, the answer stays the one of a
+   * provider that did not answer: trying again later can work. If the deletion fails too, the error
+   * says so, for Sentry, as when the commit fails.
+   */
+  private async deleteUnansweredUser(uid: string, unanswered: unknown): Promise<never> {
+    try {
+      await this.identity.deleteUser(uid);
+    } catch (failure) {
+      if (codeOf(failure) !== CODES.IDENTITY_USER_NOT_FOUND) {
+        throw new CodedError(CODES.SIGNUP_USER_ORPHANED);
+      }
+    }
+    throw unanswered;
   }
 }
 

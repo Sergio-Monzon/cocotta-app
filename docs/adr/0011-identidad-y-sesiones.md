@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -140,7 +140,7 @@ Una sola petición pública lleva el código, el correo, la contraseña, el alia
    1. **Gasta el código:** `UPDATE` de la invitación con ese _hash_, sin usar, sin caducar y con menos de tres altas fallidas por un correo que ya tenía cuenta. Si no cambia ninguna fila, lee la invitación para decir si estaba usada, agotada, caducada o no existe, en ese orden (D-INVITECODE y D-CODEATTEMPTS), y deshace.
    2. **Reserva el alias:** inserta su clave en la tabla de claves (ADR-0013). Si ya existe, deshace y responde que no está disponible.
    3. **Inserta la cuenta** con un `uid` que genera la propia API, su alias y su zona horaria.
-   4. **Crea el usuario en Identity Platform** con ese `uid`, el correo y la contraseña (`createUser` acepta el `uid`, de 1 a 128 caracteres). Si falla, deshace: el código no se gasta y el alias queda libre.
+   4. **Crea el usuario en Identity Platform** con ese `uid`, el correo y la contraseña (`createUser` acepta el `uid`, de 1 a 128 caracteres). Si falla, deshace: el código no se gasta y el alias queda libre. Si no respondió, después borra el usuario que pudo crear (D-SIGNUPORPHAN, más abajo).
 3. **Si `createUser` falló porque el correo ya tiene cuenta, cuenta el intento fuera de la transacción deshecha** (D-CODEATTEMPTS): una sola sentencia, que se confirma sola, suma uno al contador de esa invitación si sigue sin usar, y devuelve el total. Dentro de la transacción, el `ROLLBACK` lo desharía. Con tres, el código queda agotado, y la respuesta lleva a la vez el error del correo y el del código agotado (G2 § 15, c6). Los demás fallos no cuentan: ni un alias ocupado, ni una contraseña corta, ni un error de Identity Platform.
 4. **Confirma la transacción.** Si eso falla con el usuario ya creado, lo borra (`deleteUser`). Si también falla eso, informa a Sentry con un `CodedError` y nada más: ese usuario no entra, porque no tiene cuenta aquí (punto 3 del _guard_).
 5. Responde 201, y la web inicia sesión con ese correo y esa contraseña.
@@ -208,16 +208,27 @@ Todas con el cuerpo `{ statusCode, code }` del contrato, salvo los 500, que cons
 | 409 | `ALIAS_UNAVAILABLE` | La clave del alias ya existe: activa, retirada o confundible (regla 5 de ADR-0013 § 2) |
 | 409 | `IDENTITY_EMAIL_EXISTS` | El correo ya tiene cuenta en Identity Platform. Cuenta el intento |
 | 409 | `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT` | Lo mismo, en el tercer intento, que agota el código |
-| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió |
+| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió, y el usuario que pudo crear se borró o nunca existió (D-SIGNUPORPHAN) |
 | 500 | `IDENTITY_PROVIDER_FAILED` | Identity Platform rechazó el alta por otro motivo |
 | 500 | `SIGNUP_NOT_COMMITTED` | La confirmación falló con el usuario creado, y se borró |
-| 500 | `SIGNUP_USER_ORPHANED` | La confirmación falló y tampoco se pudo borrar el usuario |
+| 500 | `SIGNUP_USER_ORPHANED` | La confirmación falló, o `createUser` no respondió, y tampoco se pudo borrar el usuario |
 
 Los dos 500 del alta no están en el contrato: la web no puede hacer nada distinto con ellos, y su código es para Sentry.
 
 **Los dos errores del tercer intento, en un solo código.** Al tercer intento con un correo que ya tiene cuenta, la respuesta tiene que llevar a la vez el error del correo y el del código agotado (G2 § 15, c6). El cuerpo sigue siendo `{ statusCode, code }`, con un código más, `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, que la web lee como los dos y pinta cada uno en su campo. Así el contrato no cambia de forma, la lista de códigos sigue cerrada y el código sigue siendo el mismo en la respuesta, los registros y Sentry. La otra opción, una lista de códigos en el cuerpo, cambiaría la forma del contrato para un solo caso.
 
 **Dos intentos a la vez en el último:** el contador suma con `least(taken_email_attempts + 1, 3)`, así que nunca pasa de 3, como pide la restricción `invitations_taken_email_attempts_range`. Cada respuesta dice que el código se agotó: con el código combinado, o con `INVITATION_SPENT` si el otro intento ya lo había agotado antes de que este gastara el código. Una prueba de integración lo comprueba con dos altas a la vez.
+
+### Sin respuesta de `createUser` (D-SIGNUPORPHAN)
+
+**Lo decide el PO** el 1/12/2026, con la opción recomendada, «Borrarlo al fallar». Sin respuesta de `createUser` (`IDENTITY_PROVIDER_UNAVAILABLE`), Identity Platform pudo crear el usuario igualmente. Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _guard_ lo rechaza, pero su correo respondía después que ya tenía cuenta, para siempre.
+
+- **Después del `ROLLBACK`, el caso de uso borra ese usuario por su `uid`.** Es seguro: el `uid` lo generó esta alta, así que no puede ser de otra persona.
+- **Si se borra, o no existía** (`IDENTITY_USER_NOT_FOUND`), la respuesta sigue siendo 503 `IDENTITY_PROVIDER_UNAVAILABLE`, y repetir más tarde puede funcionar.
+- **Si el borrado también falla,** se trata como una confirmación fallida: 500 `SIGNUP_USER_ORPHANED`, que llega a Sentry con su código y nada más, ni el correo, ni la contraseña, ni el `uid`.
+- **Solo en ese caso.** `IDENTITY_EMAIL_EXISTS`, `IDENTITY_PROVIDER_FAILED` y los demás fallos siguen igual: el usuario de un correo que ya tiene cuenta es de otra persona.
+- **Sin plazo propio para `createUser`.** Una petición abandonada podría crear el usuario después del borrado, y el huérfano volvería. El plazo de D-VERIFYDEADLINE es solo para verificar el token.
+- **La prueba de integración** pone un _proxy_ entre el Admin SDK y el emulador (`test/integration/support/identity-proxy.ts`). El emulador crea el usuario, y el _proxy_ cierra la conexión en lugar de devolver su respuesta. El SDK repite la petición 4 veces tras `ECONNRESET`, con unos 7 s de esperas, y termina con un error de red, que el adaptador traduce a `IDENTITY_PROVIDER_UNAVAILABLE`.
 
 ## El alta desde el cliente, desactivada
 
@@ -347,7 +358,8 @@ Los dos 500 del alta no están en el contrato: la web no puede hacer nada distin
 - **El SDK web es un trozo aparte,** y la cabecera espera a saber si hay sesión. T10 lo mide con Lighthouse.
 - **Un XSS se llevaría la sesión,** porque el token está en IndexedDB. La CSP de T10 importa más que antes.
 - **Cada código prueba como mucho tres correos que ya tienen cuenta** (D-CODEATTEMPTS). T3 añade el contador a la migración de las invitaciones, y T7 prueba el tercer intento, también con dos a la vez.
-- **Un usuario creado cuya respuesta no llega queda sin cuenta.** Si Identity Platform crea el usuario pero la API no recibe su respuesta (un plazo agotado), el alta se deshace como cualquier `IDENTITY_PROVIDER_UNAVAILABLE`, y ese correo responde después que ya tiene cuenta. No se compensa: el orden del punto 2 solo compensa un fallo de la confirmación. Queda como aviso abierto (T7).
+- **Un usuario que `createUser` creó sin responder se borra** (D-SIGNUPORPHAN, 1/12/2026). Si Identity Platform no responde en absoluto, tampoco se puede borrar, así que cada alta de ese rato responde 500 `SIGNUP_USER_ORPHANED`, con un evento en Sentry, y no 503: la API no puede saber si el usuario llegó a crearse.
+- **Una respuesta perdida que el SDK repite con éxito deja otro huérfano, sin borrar.** El Admin SDK repite `createUser` tras un `ECONNRESET`. Si solo se pierde la primera respuesta, la repetición encuentra el `uid` ya creado, `auth/uid-already-exists`, que acaba en `IDENTITY_PROVIDER_FAILED`, un 500. D-SIGNUPORPHAN no lo cubre, así que el usuario se queda (comprobado con el emulador el 1/12/2026). Queda como aviso abierto.
 - **La API ve la contraseña en el alta** (D-SIGNUPPASS), y una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry.
 - **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
 - **Al actualizar `firebase-admin`,** el adaptador puede volver a confundir la falta de las claves de Google con un token no válido, porque la reconoce por el texto de 14.5.1. Las pruebas que pasan por el SDK lo detectan.
@@ -414,6 +426,8 @@ Los dos 500 del alta no están en el contrato: la web no puede hacer nada distin
 - Kysely confirma la transacción después de que su función termina, así que una confirmación que falla rechaza cuando el usuario ya existe: una prueba lo provoca con una restricción diferida que solo tiene su base de datos de pruebas, y comprueba que el usuario se borra.
 - Con un `uid` que ya existe, el emulador responde `auth/uid-already-exists`, que el adaptador no traduce: acaba en `IDENTITY_PROVIDER_FAILED`, un 500.
 - Dos `UPDATE` de la misma invitación a la vez esperan uno al otro: el segundo vuelve a evaluar sus condiciones después de que el primero confirma, y no cambia ninguna fila si ya está usada. Lo mismo con la clave de un alias, con `ON CONFLICT DO NOTHING`.
+- `firebase-admin` 14.5.1 repite una petición hasta 4 veces tras `ECONNRESET` o `ETIMEDOUT` (`defaultRetryConfig`, en `lib/utils/api-request.js`), también `createUser`, y no tras `ECONNREFUSED`. Con un _proxy_ que pierde las respuestas de la creación, el emulador crea el usuario y el SDK termina con un error de red. Si solo pierde la primera, la repetición responde `auth/uid-already-exists`.
+- La integración Dedupe de Sentry, que está entre las de por defecto, descarta un evento idéntico al anterior: dos `SIGNUP_USER_ORPHANED` seguidos, lanzados desde la misma línea, llegan como uno.
 
 **Sin comprobar:**
 

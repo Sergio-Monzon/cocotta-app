@@ -22,6 +22,7 @@ import { ProbeController } from '../../support/probe.controller.js';
 import { recordingLogger } from '../../support/recording-logger.js';
 import { startFakeSentry, type FakeSentry } from '../../shared/observability/fake-sentry.js';
 import { startFirebaseAuthEmulator, type FirebaseAuthEmulator } from '../support/firebase-auth.js';
+import { startIdentityProxy, type IdentityProxy } from '../support/identity-proxy.js';
 import { insertInvitation, invitationOf, newInvitationCode } from '../support/invitations.js';
 import { createEmptyDatabase, migrateUp, startPostgres } from '../support/postgres.js';
 
@@ -71,7 +72,9 @@ async function capture<T>(call: () => Promise<T>): Promise<{ result: T; output: 
 describe('The sign-up with an invitation, against Postgres and the Auth emulator', () => {
   let postgres: StartedPostgreSqlContainer | undefined;
   let emulator: FirebaseAuthEmulator | undefined;
-  let emulatorStopped = false;
+  /** Between the API and the emulator, to lose the answers of Identity Platform on purpose. */
+  let proxy: IdentityProxy | undefined;
+  let proxyClosed = false;
   let database: Kysely<Database> | undefined;
   let sentry: FakeSentry | undefined;
   let app: NestFastifyApplication | undefined;
@@ -81,10 +84,16 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
   const nextUids: string[] = [];
 
   function started() {
-    if (emulator === undefined || database === undefined || app === undefined || !sentry) {
+    if (
+      emulator === undefined ||
+      proxy === undefined ||
+      database === undefined ||
+      app === undefined ||
+      !sentry
+    ) {
       throw new Error('beforeAll did not finish.');
     }
-    return { emulator, db: database, app, sentry };
+    return { emulator, proxy, db: database, app, sentry };
   }
 
   beforeAll(async () => {
@@ -122,8 +131,10 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
       deferrable initially deferred for each row execute function refuse_commit_for_the_test()
     `.execute(database);
 
-    // The Admin SDK reads it when the Auth service is created, as `main.ts` lets it in Compose.
-    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', emulator.host);
+    // The Admin SDK reads it when the Auth service is created, as `main.ts` lets it in Compose. It
+    // reaches the emulator through the proxy, which forwards everything unless a test says not to.
+    proxy = await startIdentityProxy(emulator.host);
+    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', proxy.host);
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule.forRoot({ databaseUrl, identity: { projectId: emulator.projectId } })],
       controllers: [ProbeController],
@@ -145,7 +156,8 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
     await close();
     await Promise.all([
       postgres?.stop(),
-      emulatorStopped ? undefined : emulator?.stop(),
+      emulator?.stop(),
+      proxyClosed ? undefined : proxy?.close(),
       sentry?.close(),
     ]);
   });
@@ -153,6 +165,7 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
   beforeEach(() => {
     logs.length = 0;
     started().sentry.envelopes.length = 0;
+    started().proxy.mode = 'forward';
   });
 
   let aliases = 0;
@@ -528,17 +541,50 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
     });
   });
 
-  // Last, because it stops the emulator for good.
-  describe('Identity Platform out of reach', () => {
-    it('answers 503, reports its code, and keeps nothing', async () => {
+  // D-SIGNUPORPHAN: Identity Platform creates the user, and its answer never arrives. The SDK
+  // repeats the request on the reset connection, 4 times, and ends with a network error.
+  describe('Identity Platform that creates the user and does not answer (D-SIGNUPORPHAN)', () => {
+    it('deletes that user after the rollback, answers 503 and keeps nothing', async () => {
       const request = await newRequest();
-      await started().emulator.stop();
-      emulatorStopped = true;
+      started().proxy.mode = 'lose-creation-answers';
 
       const answer = await signUp(request);
 
       expect(answer.json).toEqual({ statusCode: 503, code: CODES.IDENTITY_PROVIDER_UNAVAILABLE });
       expect(sentryCodes()).toEqual([CODES.IDENTITY_PROVIDER_UNAVAILABLE]);
+      expect(await canSignIn(request.email)).toBe(false);
+      await expectNothingKept(request);
+    });
+
+    it('answers 500 and reports it when that user cannot be deleted either', async () => {
+      const request = await newRequest();
+      started().proxy.mode = 'lose-creation-answers-refuse-deletion';
+
+      const answer = await signUp(request);
+
+      expect(answer.status).toBe(500);
+      expect(sentryCodes()).toEqual([CODES.SIGNUP_USER_ORPHANED]);
+      // The orphan: a user with no account here, which the guard refuses (ADR-0011).
+      expect(await canSignIn(request.email)).toBe(true);
+      await expectNothingKept(request);
+    });
+  });
+
+  // Last, because it closes the proxy for good: from then on, nothing answers the API.
+  describe('Identity Platform out of reach', () => {
+    it('cannot delete the user either, so answers 500 and reports it, and keeps nothing', async () => {
+      const request = await newRequest();
+      await started().proxy.close();
+      proxyClosed = true;
+
+      const answer = await signUp(request);
+
+      expect(answer.status).toBe(500);
+      expect(logs.join('\n')).toContain(CODES.SIGNUP_USER_ORPHANED);
+      // The Dedupe integration of Sentry drops an event identical to the one before it, which the
+      // previous test sent from the same line: Sentry gets this code once, or not again.
+      for (const code of sentryCodes()) expect(code).toBe(CODES.SIGNUP_USER_ORPHANED);
+      expect(await canSignIn(request.email)).toBe(false);
       await expectNothingKept(request);
     });
   });

@@ -60,10 +60,15 @@ describe('POST /accounts, the sign-up with an invitation', () => {
   async function start({
     invitations = { [CODE]: invitation() },
     createUser,
-    identity = fakeSignUpIdentity(steps, createUser === undefined ? {} : { createUser }),
+    deleteUser,
+    identity = fakeSignUpIdentity(steps, {
+      ...(createUser === undefined ? {} : { createUser }),
+      ...(deleteUser === undefined ? {} : { deleteUser }),
+    }),
   }: {
     invitations?: Record<string, FakeInvitation>;
     createUser?: string;
+    deleteUser?: string;
     identity?: IdentityProvider;
   } = {}) {
     const tables = fakeSignUpStore(steps, { invitations });
@@ -235,6 +240,22 @@ describe('POST /accounts, the sign-up with an invitation', () => {
       code: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
     });
     expect(logs.join('\n')).toContain(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
+    expectNothingRepeated(response.body);
+    // D-SIGNUPORPHAN: the user it may have created is deleted, after the rollback.
+    expect(steps.slice(-2)).toEqual(['rollback', 'deleteUser']);
+  });
+
+  it('answers 500, outside the contract, when that user cannot be deleted either', async () => {
+    await start({
+      createUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+      deleteUser: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+    });
+
+    const response = await post(REQUEST);
+
+    expect(response.statusCode).toBe(500);
+    expect(apiErrorSchema.safeParse(response.json()).success).toBe(false);
+    expect(logs.join('\n')).toContain(CODES.SIGNUP_USER_ORPHANED);
     expectNothingRepeated(response.body);
   });
 
