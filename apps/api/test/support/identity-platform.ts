@@ -26,11 +26,14 @@ const GOOGLE_KEY = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const ANOTHER_KEY = generateKeyPairSync('rsa', { modulusLength: 2048 });
 
 /**
- * What the fake Google answers when the SDK asks for its keys: the keys, no connection at all, or
- * any other answer, such as a 500.
+ * What the fake Google answers when the SDK asks for its keys: the keys, no connection at all, a
+ * connection that it accepts and never answers, or any other answer, such as a 500.
  */
 export type GoogleAnswer =
-  'its keys' | 'no connection' | { status: number; contentType: string; body: string };
+  | 'its keys'
+  | 'no connection'
+  | 'no answer'
+  | { status: number; contentType: string; body: string };
 
 export interface FakeGoogle {
   /** The host and path of every request that the SDK sent, in order. */
@@ -80,10 +83,12 @@ function fakeGoogle(): { agent: Agent; google: FakeGoogle } {
       const key = GOOGLE_KEY.publicKey.export({ type: 'spki', format: 'pem' });
       response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       response.end(JSON.stringify({ [KID]: key }));
-    } else if (current !== 'no connection') {
+    } else if (current !== 'no connection' && current !== 'no answer') {
       response.writeHead(current.status, { 'content-type': current.contentType });
       response.end(current.body);
     }
+    // With 'no answer', the request stays open until the agent is destroyed, as with a Google that
+    // takes the connection and then hangs: the SDK has no deadline of its own for it (ADR-0011).
   });
 
   class GoogleAgent extends Agent {

@@ -28,6 +28,28 @@ const PROBE_ATTEMPTS = 3;
 const PROBE_RETRY_DELAY_MS = 1000;
 const PROBE_TIMEOUT_MS = 10_000;
 
+// D-VERIFYDEADLINE: the same deadline as each try of the check above. It leaves room for the SDK's
+// own retries of a 503 from Google, about 7 s, and stops a request for the keys that Google accepts
+// and never answers, which has no deadline of its own in 14.5.1 (ADR-0011).
+const VERIFY_TIMEOUT_MS = 10_000;
+
+/**
+ * `work`, or a rejection with `noAnswer` once `ms` have passed. The SDK cannot cancel a request, so
+ * the work goes on in the background, and however it ends later is ignored: `Promise.race` has
+ * already handled it, so it never becomes an unhandled rejection either.
+ */
+async function withinDeadline<T>(work: Promise<T>, ms: number, noAnswer: CodedError): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => (timer = setTimeout(reject, ms, noAnswer))),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The code of an error of the Admin SDK, such as `auth/user-not-found`, or `''` with none. */
 function firebaseCodeOf(error: unknown): string {
   if (typeof error !== 'object' || error === null || !('code' in error)) return '';
@@ -111,22 +133,46 @@ function userError(error: unknown): CodedError {
   }
 }
 
-export class FirebaseIdentityProvider implements IdentityProvider {
-  constructor(private readonly auth: FirebaseAuth) {}
+export interface FirebaseIdentityOptions {
+  /** How long a verification may take: 10 s (D-VERIFYDEADLINE). Only a test shortens it. */
+  verifyTimeoutMs?: number;
+}
 
+export class FirebaseIdentityProvider implements IdentityProvider {
+  private readonly verifyTimeoutMs: number;
+
+  constructor(
+    private readonly auth: FirebaseAuth,
+    { verifyTimeoutMs = VERIFY_TIMEOUT_MS }: FirebaseIdentityOptions = {},
+  ) {
+    this.verifyTimeoutMs = verifyTimeoutMs;
+  }
+
+  /**
+   * Cut at 10 s with `IDENTITY_PROVIDER_UNAVAILABLE`, a 503 that reaches Sentry (D-VERIFYDEADLINE).
+   * With `checkRevoked`, the SDK also asks for the user (`getUser`) inside this same call, so the
+   * deadline covers both requests. An abandoned verification only reads: it fetches the public keys
+   * of Google, and maybe the user, and changes nothing anywhere, so letting it end in the background
+   * is harmless.
+   */
   async verifyIdToken(
     idToken: string,
     { checkRevoked = false }: VerifyIdTokenOptions = {},
   ): Promise<VerifiedIdentity> {
+    const noAnswer = new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
     try {
-      const token = await this.auth.verifyIdToken(idToken, checkRevoked);
+      const token = await withinDeadline(
+        this.auth.verifyIdToken(idToken, checkRevoked),
+        this.verifyTimeoutMs,
+        noAnswer,
+      );
       return {
         uid: token.uid,
         emailVerified: token.email_verified === true,
         signedInAt: new Date(token.auth_time * 1000),
       };
     } catch (error) {
-      throw tokenError(error);
+      throw error === noAnswer ? noAnswer : tokenError(error);
     }
   }
 
@@ -163,19 +209,13 @@ export class FirebaseIdentityProvider implements IdentityProvider {
   async checkConnection(): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
       const noAnswer = new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE);
-      let timer: NodeJS.Timeout | undefined;
       try {
-        await Promise.race([
-          this.auth.getUser(PROBE_UID),
-          new Promise((_, reject) => (timer = setTimeout(reject, PROBE_TIMEOUT_MS, noAnswer))),
-        ]);
+        await withinDeadline(this.auth.getUser(PROBE_UID), PROBE_TIMEOUT_MS, noAnswer);
         return;
       } catch (error) {
         const failure = error === noAnswer ? noAnswer : userError(error);
         if (failure.code === CODES.IDENTITY_USER_NOT_FOUND) return;
         if (failure.code !== noAnswer.code || attempt === PROBE_ATTEMPTS) throw failure;
-      } finally {
-        clearTimeout(timer);
       }
       await new Promise((resolve) => setTimeout(resolve, PROBE_RETRY_DELAY_MS));
     }
