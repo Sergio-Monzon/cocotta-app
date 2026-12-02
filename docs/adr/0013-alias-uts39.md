@@ -1,6 +1,6 @@
 # ADR-0013 · El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con los datos reales de la 18.0.0 y con D-ALIASBRAND (M2, T4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones), y D-ALIASBRAND, del 26/11/2026; PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con los datos reales de la 18.0.0 y con D-ALIASBRAND (M2, T4), y el 2026-12-02 con el cambio del alias por HTTP (M2, T7, tramo 7) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ y D-ALIASFIRST, que cierran P-39 (TFM-17 del registro de decisiones), y D-ALIASBRAND, del 26/11/2026; PO-15 y PO-21.2 · **Completa:** [ADR-0004](0004-capas-y-datos.md): la regla vive en `packages/domain`, y las tablas, en las migraciones
 
 ## Contexto
 
@@ -104,6 +104,11 @@ UTS #39 define el esqueleto con un paso previo para los textos de derecha a izqu
 - **El alta cuenta como cambio:** `alias_changed_at` se escribe al darse de alta, así que quien acaba de darse de alta espera 30 días para cambiarlo. **Lo decide el PO** (D-ALIASFIRST, 25/11/2026).
 - **El cambio va en una transacción:** bloquea la fila de la cuenta (`SELECT … FOR UPDATE`), comprueba la fecha, inserta la clave nueva en `alias_keys`, que falla si ya existe, y actualiza `alias`, `alias_key` y `alias_changed_at`. Con la fila bloqueada, dos cambios a la vez de la misma cuenta no pasan los dos la comprobación de la fecha.
 - **Pide una sesión sin revocar** (`checkRevoked`, ADR-0011), porque retira el alias anterior para siempre.
+- **Cómo se construye** (M2, T7, tramo 7, 2/12/2026): `PATCH /me/alias`, con `@RequireFreshSession()` (D-FRESHSESSION), y el caso de uso `ChangeAlias`, con el orden y las respuestas de ADR-0011, «`PATCH /me/alias`». Dos casos que este apartado no decía, elecciones técnicas de Claude:
+  - **El alias que la cuenta ya tiene no es un cambio:** responde la cuenta tal como está, sin tocar la tabla de claves ni `alias_changed_at`, también dentro de los 30 días. Así, repetir la petición tras perder la respuesta no falla.
+  - **Una forma confundible con el alias propio, como «rnarta» para «marta», no está disponible:** su clave ya existe, la de la propia cuenta, y la regla 5 no hace excepciones. Para este ADR son el mismo alias, y aceptarla cambiaría lo que ven los demás sin retirar nada.
+- **Demasiado pronto responde 409 `ALIAS_CHANGE_TOO_SOON`,** sin la fecha en el cuerpo: `GET /me` la da en `aliasChange.firstAllowedOn`, contada igual (ADR-0011).
+- **Comprobado con Postgres** (pruebas de integración de `/me`): con la fila bloqueada, de dos cambios a la vez de la misma cuenta solo gana uno, y el otro responde `ALIAS_CHANGE_TOO_SOON`; sin el bloqueo, ganaban los dos. De dos cuentas que piden a la vez el mismo alias, solo una se lo queda. Y el alias anterior no vuelve, ni para otra cuenta ni para la suya.
 
 ### 8. P-39, cerrado
 

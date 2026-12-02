@@ -31,4 +31,6 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'GET', path: '/me', access: 'signed-in' },
   // The zone and the answer of 17a, which Ajustes changes (D-TZ, D-ONBOARDINGAJUSTES).
   { method: 'PATCH', path: '/me', access: 'verified' },
+  // The alias, whose old one is retired for good: a session that was not revoked (D-FRESHSESSION).
+  { method: 'PATCH', path: '/me/alias', access: 'fresh-session' },
 ];

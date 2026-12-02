@@ -1,3 +1,4 @@
+import { parseAlias } from '@cocotta/domain';
 import { vi } from 'vitest';
 
 import type {
@@ -20,29 +21,53 @@ export function settingsOf(alias: string, changes: Partial<AccountSettings> = {}
   };
 }
 
+/** The key of an alias, as the domain computes it (ADR-0013). */
+export function keyOf(alias: string): string {
+  const parsed = parseAlias(alias);
+  if (!parsed.ok) throw new Error('A test alias has to follow the rules of the domain.');
+  return parsed.key;
+}
+
+interface Tables {
+  rows: Map<string, AccountSettings>;
+  aliasKeys: Set<string>;
+}
+
 /**
- * The accounts of `/me`, in memory, by id. A transaction works on a copy, which replaces them when it
- * commits and is thrown away when it rolls back. Each step is written to `steps`, so that a test can
- * read their order.
+ * The accounts of `/me`, in memory, by id, with the table of alias keys: those of their aliases, and
+ * any `retired` ones. A transaction works on a copy, which replaces them when it commits and is
+ * thrown away when it rolls back. Each step is written to `steps`, so that a test can read their
+ * order.
  */
 export function fakeAccountSettingsStore(
   accounts: Record<string, AccountSettings> = {},
   steps: string[] = [],
+  { retired = [] }: { retired?: string[] } = {},
 ) {
-  let rows = new Map(Object.entries(accounts));
+  let tables: Tables = {
+    rows: new Map(Object.entries(accounts)),
+    aliasKeys: new Set([...Object.values(accounts).map(({ alias }) => keyOf(alias)), ...retired]),
+  };
 
-  function transactionOn(draft: Map<string, AccountSettings>): AccountSettingsTransaction {
+  function transactionOn(draft: Tables): AccountSettingsTransaction {
     return {
       lock: (id) => {
         steps.push('lock');
-        return Promise.resolve(draft.get(id));
+        return Promise.resolve(draft.rows.get(id));
       },
-      update: (id, { timeZone, onboardingAnswer }) => {
+      reserveAliasKey: (key) => {
+        steps.push('reserve');
+        if (draft.aliasKeys.has(key)) return Promise.resolve(false);
+        draft.aliasKeys.add(key);
+        return Promise.resolve(true);
+      },
+      update: (id, { alias, timeZone, onboardingAnswer }) => {
         steps.push('update');
-        const row = draft.get(id);
+        const row = draft.rows.get(id);
         if (row === undefined) return Promise.reject(new Error('The fake has no such row.'));
-        draft.set(id, {
+        draft.rows.set(id, {
           ...row,
+          ...(alias === undefined ? {} : { alias: alias.alias, aliasChangedAt: alias.at }),
           ...(timeZone === undefined ? {} : { timeZone }),
           ...(onboardingAnswer === undefined ? {} : { onboardingAnswer }),
         });
@@ -54,13 +79,13 @@ export function fakeAccountSettingsStore(
   const store = {
     read: vi.fn((id: string): Promise<AccountSettings | undefined> => {
       steps.push('read');
-      return Promise.resolve(rows.get(id));
+      return Promise.resolve(tables.rows.get(id));
     }),
     async inTransaction<T>(
       work: (transaction: AccountSettingsTransaction) => Promise<T>,
     ): Promise<T> {
       steps.push('begin');
-      const draft = new Map(rows);
+      const draft = { rows: new Map(tables.rows), aliasKeys: new Set(tables.aliasKeys) };
       let result: T;
       try {
         result = await work(transactionOn(draft));
@@ -69,10 +94,15 @@ export function fakeAccountSettingsStore(
         throw error;
       }
       steps.push('commit');
-      rows = draft;
+      tables = draft;
       return result;
     },
   } satisfies AccountSettingsStore;
 
-  return { store, steps, account: (id: string) => rows.get(id) };
+  return {
+    store,
+    steps,
+    account: (id: string) => tables.rows.get(id),
+    aliasKeys: () => [...tables.aliasKeys],
+  };
 }

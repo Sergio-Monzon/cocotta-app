@@ -49,3 +49,14 @@ export const updateMeRequestSchema = z.strictObject({
 });
 
 export type UpdateMeRequest = z.infer<typeof updateMeRequestSchema>;
+
+/**
+ * `PATCH /me/alias`: the new alias, as written, without its «@». The rules are those of the domain
+ * (ADR-0013 § 2), so that each refusal names its own; the answer is the account, as `GET /me` gives
+ * it, with the new alias and the next day on which it can change again.
+ */
+export const changeAliasRequestSchema = z.strictObject({
+  alias: z.string(),
+});
+
+export type ChangeAliasRequest = z.infer<typeof changeAliasRequestSchema>;

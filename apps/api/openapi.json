@@ -407,6 +407,166 @@
           }
         ]
       }
+    },
+    "/me/alias": {
+      "patch": {
+        "operationId": "MeController_changeAlias",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "alias": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "alias"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account with its new alias, and the next day on which it can change again. Asking for the alias that the account already has changes nothing, within the 30 days too.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the one of the contract, or the alias breaks a rule of the domain: the code names the rule (ADR-0013 § 2).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. Here Identity Platform is also asked whether the session was revoked, and a revoked one is refused too (D-FRESHSESSION).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The alias is not available: in use, retired, or confusable with either (ALIAS_UNAVAILABLE); or the alias changed less than 30 local days ago (ALIAS_CHANGE_TOO_SOON), and `GET /me` says from which day it can.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "info": {
@@ -456,7 +616,8 @@
               "ALIAS_UNAVAILABLE",
               "IDENTITY_EMAIL_EXISTS",
               "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT",
-              "SIGNUP_BUSY"
+              "SIGNUP_BUSY",
+              "ALIAS_CHANGE_TOO_SOON"
             ]
           }
         },

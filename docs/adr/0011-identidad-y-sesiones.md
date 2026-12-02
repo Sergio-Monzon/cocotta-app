@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION), y con `/me`, la cuenta de la sesión (M2, T7, tramo 7) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION), y con `/me`, la cuenta de la sesión, y el cambio de alias, con el código `ALIAS_CHANGE_TOO_SOON` (M2, T7, tramo 7) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -273,6 +273,7 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   | --- | --- | --- |
   | `GET /me` | `signed-in` (`@AllowUnverifiedEmail()`) | La cuenta, también con el correo sin verificar: la web sabe así que tiene que enseñar c7 |
   | `PATCH /me` | `verified` | La zona horaria y la respuesta de 17a, cada una por su lado |
+  | `PATCH /me/alias` | `fresh-session` (`@RequireFreshSession()`) | El alias, una vez cada 30 días, con el anterior retirado para siempre (ADR-0013 § 7) |
 
 ### Lo que responde `GET /me`
 
@@ -300,6 +301,32 @@ Lo que la web necesita para sus rutas (G2 § 15, «El recorrido») y para Perfil
 - **Un cuerpo sin campos no cambia nada,** como un _merge patch_ vacío (RFC 7396): responde la cuenta tal como está, sin abrir una transacción.
 - **La respuesta 200** es la cuenta, como en `GET /me`, para que la web no tenga que volver a pedirla.
 - **Las respuestas:** 200; 400 `REQUEST_BODY_INVALID` o `TIME_ZONE_INVALID`; y las del _guard_ (401, 403 y 503).
+
+### `PATCH /me/alias`
+
+Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-FRESHSESSION), y sigue el orden de ADR-0013 § 7. El cuerpo es `{ alias }` (`changeAliasRequestSchema`), tal como lo escribió la persona; la respuesta 200 es la cuenta, como en `GET /me`, con el alias nuevo y el día desde el que se podrá volver a cambiar.
+
+1. **Las reglas 1 a 4 del alias en el dominio** (ADR-0013 § 2), antes de tocar nada, cada una con su código de 400, los mismos del alta.
+2. **Una transacción que bloquea la fila de la cuenta** (`SELECT … FOR UPDATE`). Dos cambios a la vez de la misma cuenta esperan uno al otro: el segundo encuentra los 30 días empezados otra vez.
+3. **El mismo alias no es un cambio.** Pedir el alias que la cuenta ya tiene, en su forma guardada, también en mayúsculas, responde 200 con la cuenta tal como está, sin tocar la tabla de claves ni la fecha del último cambio, aunque no hayan pasado los 30 días. Así, repetir la petición tras perder la respuesta no falla.
+4. **Los 30 días,** en días locales de la zona en vigor, la misma cuenta que enseña `GET /me` (`aliasChange`): antes, 409 `ALIAS_CHANGE_TOO_SOON`, sin tocar la tabla de claves.
+5. **La clave nueva entra en `alias_keys`** con `ON CONFLICT DO NOTHING`, la misma sentencia del alta (`alias-keys.ts`). Si ya está, 409 `ALIAS_UNAVAILABLE`: un alias en uso, uno retirado o uno confundible con cualquiera de los dos. **También la clave de la propia cuenta:** una forma confundible con el alias que ya tiene, como «rnarta» para «marta», es el mismo alias para ADR-0013 y no está disponible. Dos cuentas que piden a la vez la misma clave no se la quedan las dos: la segunda inserción espera a la primera.
+6. **La cuenta apunta a la clave nueva** (`alias`, `alias_key` y `alias_changed_at`, con el instante del puerto `Clock`). La anterior se queda en `alias_keys`, retirada: nada la saca de ahí, y un _trigger_ de la tabla lo impediría igual.
+
+**`ALIAS_CHANGE_TOO_SOON` responde 409, elección técnica de Claude del 2/12/2026.** Lo que impide el cambio es el estado de la cuenta, su último cambio, y no la petición: cambiarla no lo arregla, como pide un 400, y repetirla después de la fecha sí funciona. RFC 9110 define el 409 como un conflicto con el estado actual del recurso que la persona puede resolver y volver a enviar. Se descartan el 403, que en esta API solo significa el correo sin verificar, así que la web no puede confundir los dos; el 429, que es para frenar el ritmo de las peticiones y que algunos clientes repiten solos; y el 422, que no usa ninguna otra respuesta de la API. **El cuerpo no lleva la fecha** (D-ERRORBODY): `alias.cambiar.espera` la toma de `aliasChange.firstAllowedOn` de `GET /me`, que la web ya tiene, o vuelve a pedirla si este cambio se le adelantó en otro dispositivo.
+
+| Estado | Código | Cuándo |
+| --- | --- | --- |
+| 200 | — | El alias cambió, o era el que la cuenta ya tenía |
+| 400 | `REQUEST_BODY_INVALID` | El cuerpo no es el del contrato |
+| 400 | `ALIAS_INVALID_CHARACTERS`, `ALIAS_TOO_SHORT`, `ALIAS_TOO_LONG`, `ALIAS_MISPLACED_DOT` y `ALIAS_RESERVED` | Las reglas 1 a 4 del alias (ADR-0013 § 2) |
+| 409 | `ALIAS_CHANGE_TOO_SOON` | No han pasado 30 días locales desde el último cambio o desde el alta (D-ALIASFREQ, D-ALIASFIRST) |
+| 409 | `ALIAS_UNAVAILABLE` | La clave ya existe: en uso, retirada o confundible, también con el alias de la propia cuenta (regla 5) |
+| 401 | `IDENTITY_TOKEN_REVOKED` y los demás del _guard_ | Sin sesión, o una sesión revocada (D-FRESHSESSION) |
+| 403 | `EMAIL_NOT_VERIFIED` | El correo sin verificar |
+| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió, ni en 10 s |
+
+**Las pruebas de integración** cambian el alias a ambos lados de la medianoche local del día 30, con una cuenta dada de alta a las 00:30 de Madrid, cuando en UTC todavía es el día anterior; comprueban que el alias anterior no vuelve, ni para otra cuenta ni para la suya; y lanzan dos cambios a la vez, de dos cuentas al mismo alias y de una cuenta a dos alias, y solo uno gana.
 
 ## El alta desde el cliente, desactivada
 

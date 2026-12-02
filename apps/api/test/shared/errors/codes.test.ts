@@ -13,6 +13,7 @@ describe('CODES', () => {
   it('holds the codes that the API throws, each one named after itself', () => {
     expect(Object.entries(CODES)).toEqual([
       ['ACCOUNT_NOT_FOUND', 'ACCOUNT_NOT_FOUND'],
+      ['ALIAS_CHANGE_TOO_SOON', 'ALIAS_CHANGE_TOO_SOON'],
       ['ALIAS_INVALID_CHARACTERS', 'ALIAS_INVALID_CHARACTERS'],
       ['ALIAS_MISPLACED_DOT', 'ALIAS_MISPLACED_DOT'],
       ['ALIAS_RESERVED', 'ALIAS_RESERVED'],

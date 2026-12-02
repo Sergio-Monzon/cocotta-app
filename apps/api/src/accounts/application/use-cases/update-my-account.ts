@@ -48,7 +48,7 @@ export class UpdateMyAccount {
       const settings = await transaction.lock(account.id);
       if (settings === undefined) throw new CodedError(CODES.ACCOUNT_NOT_FOUND);
       const now = this.clock.now();
-      const written: AccountSettingsChanges = {
+      const written: Omit<AccountSettingsChanges, 'alias'> = {
         ...(timeZone === undefined
           ? {}
           : { timeZone: changeTimeZone(settings.timeZone, timeZone, now) }),

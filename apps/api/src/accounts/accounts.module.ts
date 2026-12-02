@@ -26,6 +26,7 @@ import {
 } from './application/ports/invitation-code-hash.js';
 import { SIGN_UP_STORE, type SignUpStore } from './application/ports/sign-up-store.js';
 import { AuthenticateAccount } from './application/use-cases/authenticate-account.js';
+import { ChangeAlias } from './application/use-cases/change-alias.js';
 import { GetMyAccount } from './application/use-cases/get-my-account.js';
 import { SignUp } from './application/use-cases/sign-up.js';
 import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
@@ -82,6 +83,11 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
     {
       provide: UpdateMyAccount,
       useFactory: (store: AccountSettingsStore, clock: Clock) => new UpdateMyAccount(store, clock),
+      inject: [ACCOUNT_SETTINGS_STORE, CLOCK],
+    },
+    {
+      provide: ChangeAlias,
+      useFactory: (store: AccountSettingsStore, clock: Clock) => new ChangeAlias(store, clock),
       inject: [ACCOUNT_SETTINGS_STORE, CLOCK],
     },
   ],

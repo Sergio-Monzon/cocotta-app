@@ -11,6 +11,7 @@ import { AppModule } from '../../../src/app.module.js';
 import { CLOCK, type Clock } from '../../../src/shared/clock/clock.js';
 import { createDatabase, type Database } from '../../../src/shared/database/database.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
+import { keyOf } from '../../support/account-settings-fakes.js';
 import { recordingLogger } from '../../support/recording-logger.js';
 import { startFirebaseAuthEmulator, type FirebaseAuthEmulator } from '../support/firebase-auth.js';
 import { insertInvitation, newInvitationCode } from '../support/invitations.js';
@@ -318,6 +319,188 @@ describe('/me, against Postgres and the Auth emulator', () => {
       pending_time_zone: 'Europe/Lisbon',
       pending_time_zone_starts_on: '2026-12-03',
       onboarding_answer: 'gusto',
+    });
+  });
+
+  // ADR-0013 § 7, with D-ALIASCHANGE, D-ALIASFREQ, D-ALIASFIRST and D-FRESHSESSION.
+  describe('PATCH /me/alias', () => {
+    // 1/12 at 00:30 in Madrid, and still 30/11 in UTC: the next change opens at 00:00 of 31/12 in
+    // Madrid. Counted in UTC days, it would open an hour earlier.
+    const SIGNED_UP_AT = new Date('2026-11-30T23:30:00Z');
+    const LAST_INSTANT_BEFORE = new Date('2026-12-30T22:59:59.999Z');
+    const FIRST_INSTANT = new Date('2026-12-30T23:00:00Z');
+
+    function changeAlias(person: Person, alias: string) {
+      return call('PATCH', '/me/alias', person.token, { alias });
+    }
+
+    /** Whether `alias_keys` has the key of `alias`, active or retired (ADR-0013 § 6). */
+    async function keyKept(alias: string): Promise<boolean> {
+      const row = await started()
+        .db.selectFrom('alias_keys')
+        .select('key')
+        .where('key', '=', keyOf(alias))
+        .executeTakeFirst();
+      return row !== undefined;
+    }
+
+    it('refuses a change until 00:00 of the 30th local day, and takes one from then', async () => {
+      const person = await newPerson('ana', { at: SIGNED_UP_AT });
+      const wanted = newAlias('ana.nueva');
+
+      now = LAST_INSTANT_BEFORE;
+      const early = await changeAlias(person, wanted);
+      expect(early.json()).toEqual({ statusCode: 409, code: CODES.ALIAS_CHANGE_TOO_SOON });
+      expect(await keyKept(wanted)).toBe(false);
+      expect(await rowOf(person.alias)).toMatchObject({ alias_changed_at: SIGNED_UP_AT });
+
+      now = FIRST_INSTANT;
+      const onTime = await changeAlias(person, wanted.toUpperCase());
+      expect(onTime.statusCode).toBe(200);
+      expect(onTime.json()).toMatchObject({
+        alias: wanted,
+        aliasChange: { allowed: false, firstAllowedOn: '2027-01-30' },
+      });
+      expect(meResponseSchema.safeParse(onTime.json()).success).toBe(true);
+      expect(await rowOf(wanted)).toMatchObject({
+        alias_key: keyOf(wanted),
+        alias_changed_at: FIRST_INSTANT,
+      });
+      expectNothingOf(person, onTime.body);
+    });
+
+    // D-ALIASCHANGE and PO-21.2: the old alias is retired for good, for everyone.
+    it('never frees the old alias, neither for someone else nor for its old owner', async () => {
+      const ana = await newPerson('ana', { at: SIGNED_UP_AT });
+      const bea = await newPerson('bea', { at: SIGNED_UP_AT });
+      const old = ana.alias;
+      now = FIRST_INSTANT;
+      expect((await changeAlias(ana, newAlias('ana.otra'))).statusCode).toBe(200);
+
+      const byBea = await changeAlias(bea, old);
+      now = new Date('2027-03-01T12:00:00Z');
+      const byAna = await changeAlias(ana, old);
+
+      for (const answer of [byBea, byAna]) {
+        expect(answer.json()).toEqual({ statusCode: 409, code: CODES.ALIAS_UNAVAILABLE });
+      }
+      expect(await keyKept(old)).toBe(true);
+    });
+
+    // Rule 5 of ADR-0013 § 2: the key decides, and the answer never says which alias it met.
+    it.each([
+      ['as it is', (alias: string) => alias],
+      ['in capitals', (alias: string) => alias.toUpperCase()],
+      ['confusable with it, «rn» for «m»', (alias: string) => alias.replace('m', 'rn')],
+    ])('refuses an alias in use, written %s, and changes nothing', async (_name, written) => {
+      const marta = await newPerson('marta', { at: SIGNED_UP_AT });
+      const ana = await newPerson('ana', { at: SIGNED_UP_AT });
+      now = FIRST_INSTANT;
+
+      const answer = await changeAlias(ana, written(marta.alias));
+
+      expect(answer.json()).toEqual({ statusCode: 409, code: CODES.ALIAS_UNAVAILABLE });
+      expect(await rowOf(ana.alias)).toMatchObject({ alias_changed_at: SIGNED_UP_AT });
+      expect(answer.body).not.toContain(marta.alias);
+    });
+
+    // A resend after a lost answer must not fail, within the 30 days too.
+    it('changes nothing when asked for the alias that the account already has', async () => {
+      const person = await newPerson('ana', { at: SIGNED_UP_AT });
+      now = FIRST_INSTANT;
+      const wanted = newAlias('ana.nueva');
+      expect((await changeAlias(person, wanted)).statusCode).toBe(200);
+      const before = await rowOf(wanted);
+
+      now = new Date('2027-01-02T12:00:00Z');
+      const resent = await changeAlias(person, wanted);
+
+      expect(resent.statusCode).toBe(200);
+      expect(resent.json()).toMatchObject({ alias: wanted, aliasChange: { allowed: false } });
+      expect(await rowOf(wanted)).toEqual(before);
+    });
+
+    // Its key is the account's own, and a key that exists is not available (rule 5).
+    it('refuses a form confusable with the alias that the account already has', async () => {
+      const person = await newPerson('marta', { at: SIGNED_UP_AT });
+      now = FIRST_INSTANT;
+
+      const answer = await changeAlias(person, person.alias.replace('m', 'rn'));
+
+      expect(answer.json()).toEqual({ statusCode: 409, code: CODES.ALIAS_UNAVAILABLE });
+      expect(await rowOf(person.alias)).toMatchObject({ alias_changed_at: SIGNED_UP_AT });
+    });
+
+    it('answers 400 with the code of the rule, and 403 to an email not verified yet', async () => {
+      const verified = await newPerson('ana', { at: SIGNED_UP_AT });
+      const unverified = await newPerson('bea', { at: SIGNED_UP_AT, verified: false });
+      now = FIRST_INSTANT;
+
+      expect((await changeAlias(verified, 'fan_de_cocotta')).json()).toEqual({
+        statusCode: 400,
+        code: CODES.ALIAS_RESERVED,
+      });
+      expect((await changeAlias(unverified, newAlias('bea.nueva'))).json()).toEqual({
+        statusCode: 403,
+        code: CODES.EMAIL_NOT_VERIFIED,
+      });
+    });
+
+    it('changes the alias of the session and of no other account', async () => {
+      const ana = await newPerson('ana', { at: SIGNED_UP_AT });
+      const bea = await newPerson('bea', { at: SIGNED_UP_AT });
+      const beaBefore = await rowOf(bea.alias);
+      now = FIRST_INSTANT;
+
+      const naming = await call('PATCH', '/me/alias', ana.token, {
+        id: beaBefore.id,
+        alias: newAlias('ana.nueva'),
+      });
+      const changed = await changeAlias(ana, newAlias('ana.nueva'));
+
+      expect(naming.json()).toEqual({ statusCode: 400, code: CODES.REQUEST_BODY_INVALID });
+      expect(changed.statusCode).toBe(200);
+      expect(await rowOf(bea.alias)).toEqual(beaBefore);
+    });
+
+    // The primary key of `alias_keys`: the second insert waits for the first, and finds it taken.
+    it('gives a new alias to only one of two accounts that ask for it at once', async () => {
+      const ana = await newPerson('ana', { at: SIGNED_UP_AT });
+      const bea = await newPerson('bea', { at: SIGNED_UP_AT });
+      now = FIRST_INSTANT;
+      const wanted = newAlias('disputado');
+
+      const answers = await Promise.all([changeAlias(ana, wanted), changeAlias(bea, wanted)]);
+
+      expect(answers.map((answer) => answer.statusCode).sort()).toEqual([200, 409]);
+      expect(answers.find((answer) => answer.statusCode === 409)?.json()).toEqual({
+        statusCode: 409,
+        code: CODES.ALIAS_UNAVAILABLE,
+      });
+      const owners = await started()
+        .db.selectFrom('accounts')
+        .select('id')
+        .where('alias', '=', wanted)
+        .execute();
+      expect(owners).toHaveLength(1);
+    });
+
+    // The lock of the row: the second change waits, and then finds the 30 days started again.
+    it('lets only one of two changes that the same account sends at once through', async () => {
+      const person = await newPerson('ana', { at: SIGNED_UP_AT });
+      now = FIRST_INSTANT;
+      const wanted = [newAlias('primera'), newAlias('segunda')];
+
+      const answers = await Promise.all(wanted.map((alias) => changeAlias(person, alias)));
+
+      expect(answers.map((answer) => answer.statusCode).sort()).toEqual([200, 409]);
+      const won = answers.findIndex((answer) => answer.statusCode === 200);
+      expect(answers[1 - won]?.json()).toEqual({
+        statusCode: 409,
+        code: CODES.ALIAS_CHANGE_TOO_SOON,
+      });
+      expect(await keyKept(wanted[won] ?? '')).toBe(true);
+      expect(await keyKept(wanted[1 - won] ?? '')).toBe(false);
     });
   });
 });

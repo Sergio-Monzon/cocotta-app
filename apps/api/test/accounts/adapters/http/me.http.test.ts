@@ -25,10 +25,13 @@ const TOKENS = {
   'ana-verified': identityOf(ANA, true),
   'ana-unverified': identityOf(ANA, false),
   'bea-verified': identityOf(BEA, true),
+  // Revoked since it was issued: only a verification with `checkRevoked` sees it (ADR-0011).
+  'ana-revoked-session': { revokedSession: identityOf(ANA, true) },
 };
 
 describe('/me, the account of the session', () => {
   let app: NestFastifyApplication | undefined;
+  let identity: ReturnType<typeof fakeIdentity>;
   const logs: string[] = [];
 
   beforeEach(() => {
@@ -47,8 +50,9 @@ describe('/me, the account of the session', () => {
     },
   ) {
     const tables = fakeAccountSettingsStore(accounts);
+    identity = fakeIdentity(TOKENS);
     const moduleRef = await testingAppModule({
-      identity: fakeIdentity(TOKENS),
+      identity,
       accounts: fakeAccounts([ANA, BEA]),
       accountSettings: tables.store,
     })
@@ -64,11 +68,11 @@ describe('/me, the account of the session', () => {
     return { app, tables };
   }
 
-  async function send(method: 'GET' | 'PATCH', token: string, payload?: unknown) {
+  async function send(method: 'GET' | 'PATCH', token: string, payload?: unknown, url = '/me') {
     const started = app ?? (await start()).app;
     return started.inject({
       method,
-      url: '/me',
+      url,
       headers: { authorization: `Bearer ${token}` },
       ...(payload === undefined ? {} : { payload: payload as object }),
     });
@@ -199,6 +203,96 @@ describe('/me, the account of the session', () => {
         CODES.EMAIL_NOT_VERIFIED,
       );
       expect(tables.steps).toEqual([]);
+    });
+  });
+
+  // ADR-0013 § 7, with D-FRESHSESSION: the old alias is retired for good, so the route asks
+  // Identity Platform whether the session was revoked.
+  describe('PATCH /me/alias', () => {
+    // Ana changed hers on 1/10, so she can change it now; Bea's last change is too recent.
+    const accounts = {
+      [ANA]: settingsOf('ana_cocina', { aliasChangedAt: new Date('2026-10-01T09:00:00Z') }),
+      [BEA]: settingsOf('bea_horno'),
+    };
+
+    function changeAlias(token: string, payload: unknown) {
+      return send('PATCH', token, payload, '/me/alias');
+    }
+
+    it('asks whether the session was revoked, and answers the account with its new alias', async () => {
+      const { tables } = await start(accounts);
+
+      const response = await changeAlias('ana-verified', { alias: 'Ana.Horno' });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        alias: 'ana.horno',
+        aliasChange: { allowed: false, firstAllowedOn: '2027-01-01' },
+      });
+      expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
+      expect(identity.verifyIdToken).toHaveBeenCalledExactlyOnceWith('ana-verified', {
+        checkRevoked: true,
+      });
+      expect(tables.account(ANA)?.alias).toBe('ana.horno');
+      expect(tables.account(BEA)).toEqual(accounts[BEA]);
+    });
+
+    it('answers 401 to a session revoked since its token was issued, and changes nothing', async () => {
+      const { tables } = await start(accounts);
+
+      expectRefusal(
+        await changeAlias('ana-revoked-session', { alias: 'ana.horno' }),
+        401,
+        CODES.IDENTITY_TOKEN_REVOKED,
+      );
+      expect(tables.steps).toEqual([]);
+    });
+
+    it('answers 409 with its own code within the 30 days', async () => {
+      await start(accounts);
+
+      expectRefusal(
+        await changeAlias('bea-verified', { alias: 'bea.cocina' }),
+        409,
+        CODES.ALIAS_CHANGE_TOO_SOON,
+      );
+    });
+
+    it('answers 409 to an alias that is not available', async () => {
+      await start(accounts);
+
+      expectRefusal(
+        await changeAlias('ana-verified', { alias: 'Bea_Horno' }),
+        409,
+        CODES.ALIAS_UNAVAILABLE,
+      );
+    });
+
+    it('answers 400 with the code of the rule that the alias breaks', async () => {
+      await start(accounts);
+
+      expectRefusal(await changeAlias('ana-verified', { alias: 'an' }), 400, CODES.ALIAS_TOO_SHORT);
+    });
+
+    it.each([
+      ['an alias that is not a text', { alias: ['ana.horno'] }],
+      ['the id of an account', { alias: 'ana.horno', id: BEA }],
+      ['no alias', {}],
+    ])('answers 400 to a body with %s, and changes nothing', async (_name, body) => {
+      const { tables } = await start(accounts);
+
+      expectRefusal(await changeAlias('ana-verified', body), 400, CODES.REQUEST_BODY_INVALID);
+      expect(tables.steps).toEqual([]);
+    });
+
+    it('answers 403 to an account whose email is not verified yet', async () => {
+      await start(accounts);
+
+      expectRefusal(
+        await changeAlias('ana-unverified', { alias: 'ana.horno' }),
+        403,
+        CODES.EMAIL_NOT_VERIFIED,
+      );
     });
   });
 });

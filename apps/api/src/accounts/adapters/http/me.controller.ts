@@ -1,6 +1,8 @@
 import {
+  changeAliasRequestSchema,
   meResponseSchema,
   updateMeRequestSchema,
+  type ChangeAliasRequest,
   type MeResponse,
   type UpdateMeRequest,
 } from '@cocotta/contracts';
@@ -12,13 +14,14 @@ import {
   StandardSchemaSerializerInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiOkResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiOkResponse } from '@nestjs/swagger';
 
-import { AllowUnverifiedEmail } from '../../../shared/auth/access.js';
+import { AllowUnverifiedEmail, RequireFreshSession } from '../../../shared/auth/access.js';
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { ContractBody } from '../../../shared/http/contract-body.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
+import { ChangeAlias } from '../../application/use-cases/change-alias.js';
 import { GetMyAccount } from '../../application/use-cases/get-my-account.js';
 import { UpdateMyAccount } from '../../application/use-cases/update-my-account.js';
 
@@ -36,6 +39,7 @@ export class MeController {
   constructor(
     private readonly getMyAccount: GetMyAccount,
     private readonly updateMyAccount: UpdateMyAccount,
+    private readonly changeAliasOf: ChangeAlias,
   ) {}
 
   // The one route that an unverified email may call: it tells the web to show c7 (D-PASSWORD).
@@ -68,5 +72,35 @@ export class MeController {
     @ContractBody(updateMeRequestSchema) changes: UpdateMeRequest,
   ): Promise<MeResponse> {
     return this.updateMyAccount.execute(account, changes);
+  }
+
+  // The old alias is retired for good, so the guard also asks Identity Platform whether the session
+  // was revoked (D-FRESHSESSION). Its own route, so that `PATCH /me` does not pay for that request.
+  @RequireFreshSession()
+  @Patch('alias')
+  @ApiOkResponse({
+    description:
+      'The account with its new alias, and the next day on which it can change again. Asking ' +
+      'for the alias that the account already has changes nothing, within the 30 days too.',
+    standardSchema: meResponseSchema,
+  })
+  @ApiBadRequestResponse({
+    description:
+      'The body is not the one of the contract, or the alias breaks a rule of the domain: the ' +
+      'code names the rule (ADR-0013 § 2).',
+    schema: API_ERROR,
+  })
+  @ApiConflictResponse({
+    description:
+      'The alias is not available: in use, retired, or confusable with either (ALIAS_UNAVAILABLE); ' +
+      'or the alias changed less than 30 local days ago (ALIAS_CHANGE_TOO_SOON), and `GET /me` ' +
+      'says from which day it can.',
+    schema: API_ERROR,
+  })
+  changeAlias(
+    @CurrentAccount() account: SignedInAccount,
+    @ContractBody(changeAliasRequestSchema) { alias }: ChangeAliasRequest,
+  ): Promise<MeResponse> {
+    return this.changeAliasOf.execute(account, alias);
   }
 }

@@ -22,8 +22,17 @@ export interface AccountSettings {
   onboardingAnswer: OnboardingAnswer | null;
 }
 
+/** A new alias, in its stored form and with its key, kept from `at` (ADR-0013 § 7). */
+export interface NewAlias {
+  alias: string;
+  key: string;
+  at: Date;
+}
+
 /** What a change writes. A field that is missing stays as it was. */
 export interface AccountSettingsChanges {
+  /** Points the account to a new key. The old one stays in the table of keys, retired. */
+  alias?: NewAlias;
   timeZone?: AccountTimeZone;
   onboardingAnswer?: OnboardingAnswer;
 }
@@ -36,6 +45,13 @@ export interface AccountSettingsTransaction {
    * as when it was deleted after the guard let the request through.
    */
   lock(id: string): Promise<AccountSettings | undefined>;
+  /**
+   * Keeps the key of an alias for good, as the sign-up does (ADR-0013 § 6). `false` if the key is
+   * already there: an active alias, a retired one, or one confusable with either, this account's
+   * own too. Another transaction that wants the same key waits for this one to end, and then finds
+   * it taken. Nothing is ever taken out of that table.
+   */
+  reserveAliasKey(key: string): Promise<boolean>;
   /** Writes `changes` to the row of `id`, and to no other. */
   update(id: string, changes: AccountSettingsChanges): Promise<void>;
 }

@@ -11,6 +11,11 @@ type SelfNamed<T> = { readonly [K in keyof T]: K };
 const codes = {
   /** Identity Platform accepted the token, but no account here has its uid (ADR-0011). */
   ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',
+  /**
+   * The account changed its alias, or signed up, less than 30 local days ago (D-ALIASFREQ,
+   * D-ALIASFIRST). `GET /me` says from which day it can.
+   */
+  ALIAS_CHANGE_TOO_SOON: 'ALIAS_CHANGE_TOO_SOON',
   /** The alias has a character outside the 39 that PO-21.2 allows (ADR-0013). */
   ALIAS_INVALID_CHARACTERS: 'ALIAS_INVALID_CHARACTERS',
   /** The alias has a dot at the start, at the end, or two in a row (D-ALIASLEN). */

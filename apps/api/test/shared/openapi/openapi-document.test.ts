@@ -1,5 +1,6 @@
 import {
   apiErrorSchema,
+  changeAliasRequestSchema,
   healthResponseSchema,
   meResponseSchema,
   signUpRequestSchema,
@@ -147,6 +148,39 @@ describe('createOpenApiDocument', () => {
     // `GET /me` is the one route that an unverified email may call (D-PASSWORD).
     expect(read?.responses).not.toHaveProperty('403');
     expect(update?.responses).toHaveProperty('403');
+  });
+
+  // D-FRESHSESSION: the change of alias says that a revoked session is refused too.
+  it('describes PATCH /me/alias with its contract, its conflicts and a fresh session', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const changeAlias = document.paths['/me/alias']?.patch;
+
+    expect(changeAlias?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': {
+          schema: changeAliasRequestSchema['~standard'].jsonSchema.input({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(changeAlias?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: meResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    for (const status of ['400', '403', '409', '503']) {
+      expect(changeAlias?.responses[status]).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+    expect(changeAlias?.responses['401']).toMatchObject({
+      description: expect.stringContaining('revoked') as string,
+    });
+    expect(changeAlias?.security).toEqual([{ bearer: [] }]);
   });
 
   it('says that /health needs no token, as the matrix does', async () => {

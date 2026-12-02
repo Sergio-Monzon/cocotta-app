@@ -7,6 +7,7 @@ import type {
   AccountSettingsStore,
   AccountSettingsTransaction,
 } from '../../application/ports/account-settings-store.js';
+import { reserveAliasKey } from './alias-keys.js';
 
 /** The columns of `accounts` that `/me` reads: never the id, the key or the ACC-1 choices. */
 const COLUMNS = [
@@ -76,12 +77,24 @@ class KyselyAccountSettingsTransaction implements AccountSettingsTransaction {
     );
   }
 
-  async update(id: string, { timeZone, onboardingAnswer }: AccountSettingsChanges): Promise<void> {
-    // A new zone writes its three columns together, so the checks of the table always see the zone
-    // and its pending change as the domain left them. `updated_at` moves by itself (T3).
+  reserveAliasKey(key: string): Promise<boolean> {
+    return reserveAliasKey(this.transaction, key);
+  }
+
+  async update(
+    id: string,
+    { alias, timeZone, onboardingAnswer }: AccountSettingsChanges,
+  ): Promise<void> {
+    // A new alias points the account to its new key, which `reserveAliasKey` has just inserted, and
+    // leaves the old one in `alias_keys`, retired (ADR-0013 § 6). A new zone writes its three columns
+    // together, so the checks of the table always see the zone and its pending change as the domain
+    // left them. `updated_at` moves by itself (T3).
     await this.transaction
       .updateTable('accounts')
       .set({
+        ...(alias === undefined
+          ? {}
+          : { alias: alias.alias, alias_key: alias.key, alias_changed_at: alias.at }),
         ...(timeZone === undefined
           ? {}
           : {
