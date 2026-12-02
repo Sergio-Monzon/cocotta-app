@@ -18,11 +18,20 @@ export class AuthenticateAccount {
    * The account of `idToken`. Fails with the error of the provider if it does not accept the token,
    * and with `ACCOUNT_NOT_FOUND` if it does but no account here has its uid: a deleted account, a
    * sign-up that did not finish or a user made by hand in the console.
+   *
+   * `checkRevoked` also asks the provider whether the session was revoked. It costs a request to
+   * Identity Platform each time, so the guard only asks it for a route marked
+   * `@RequireFreshSession()`: changing the alias and deleting the account (D-FRESHSESSION). Every
+   * other route takes a revoked session for up to the hour that its token lasts, and the row below
+   * already refuses a deleted account at once.
    */
-  async execute(idToken: string): Promise<SignedInAccount> {
-    // Never `checkRevoked`: it costs a request to Identity Platform each time, so only deleting the
-    // account and changing the alias ask for it. The row below already refuses a deleted account.
-    const { uid, emailVerified, signedInAt } = await this.identity.verifyIdToken(idToken);
+  async execute(
+    idToken: string,
+    { checkRevoked = false }: { checkRevoked?: boolean } = {},
+  ): Promise<SignedInAccount> {
+    const { uid, emailVerified, signedInAt } = await this.identity.verifyIdToken(idToken, {
+      checkRevoked,
+    });
     if (!(await this.accounts.exists(uid))) throw new CodedError(CODES.ACCOUNT_NOT_FOUND);
     return { id: uid, emailVerified, signedInAt };
   }

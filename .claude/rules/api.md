@@ -11,10 +11,12 @@ paths:
 - `application` no importa `@nestjs/*`, Kysely ni `packages/contracts`. El módulo de NestJS conecta adaptadores y puertos con `useFactory`.
 - Los casos de uso no son dominio: las reglas puras van a `packages/domain`, que la API importa como `@cocotta/domain` desde M2 (T7), y los casos de uso cuentan para el 80 %.
 - **Una transacción pasa por un puerto:** el caso de uso recibe una frontera como `SignUpStore.inTransaction(work)`, y su adaptador la abre con Kysely. Lo que tiene que sobrevivir a un `ROLLBACK`, como el contador de D-CODEATTEMPTS, es otro método del puerto, que usa el _pool_ fuera de la transacción (ADR-0011).
+- **Un cambio que lee una fila y la escribe la bloquea primero,** dentro de esa frontera: `AccountSettingsStore` de `/me` empieza por `lock(id)`, un `SELECT … FOR UPDATE`, y solo después comprueba y escribe. Así, dos cambios a la vez de la misma fila no pasan los dos la misma comprobación (ADR-0013 § 7). Las reglas del dominio que no necesitan la fila van antes, sin abrir la transacción.
 - Los esquemas Zod van a `packages/contracts`. El caso de uso devuelve su propio tipo, y el adaptador HTTP lo entrega como contrato.
 
 ## Endpoints
 
+- **La cuenta propia es `/me`:** ninguna ruta con sesión toma de la dirección ni del cuerpo el id de una cuenta. El caso de uso recibe la de `@CurrentAccount()`, y el contrato del cuerpo es un `z.strictObject`, así que un campo como `id` responde 400 (ADR-0011).
 - **El cuerpo de una petición** llega con `@ContractBody(schema)` (`shared/http/contract-body.ts`), que lo comprueba contra el contrato y rechaza el que no encaja con 400 `REQUEST_BODY_INVALID`, nunca con los mensajes de Zod. El contrato solo comprueba la forma; las reglas son del dominio, y cada una responde con su código.
 - Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
 - Cada respuesta se documenta desde el mismo esquema, con `@ApiOkResponse({ standardSchema })`. Si cambia una ruta o un contrato, ejecuta `pnpm openapi:generate` y sube `apps/api/openapi.json`.
@@ -46,22 +48,25 @@ paths:
 - **El puerto `IdentityProvider`** vive en `accounts/application/ports`, con su _token_ `IDENTITY_PROVIDER`. Su adaptador de Firebase y `IdentityModule` viven en `accounts/adapters/identity`. Un módulo recibe el puerto con `@Inject(IDENTITY_PROVIDER)`, sin importar `IdentityModule`, como el _pool_.
 - **Una sola app de Firebase, con nombre propio,** que `IdentityModule.forRoot` crea y borra al apagarse, después de las peticiones en curso. Si borrarla falla, el apagado sigue y se registra un texto fijo. `getAuth` lee `FIREBASE_AUTH_EMULATOR_HOST` una sola vez, al crear el servicio, y lo guarda mientras vive la app (firebase-admin 14.5.1). Por eso `main.ts` lo comprueba antes, y una prueba lo fija con `vi.stubEnv` antes de crear el módulo y lo quita con `vi.unstubAllEnvs()` después de cerrarlo.
 - **Identity Platform se comprueba al arrancar:** `IdentityModule.onApplicationBootstrap` llama a `FirebaseIdentityProvider.checkConnection`, y si falla, la API no escucha (ADR-0011). Las pruebas unitarias que montan la app la sustituyen con `vi.spyOn`, y `startIdentity` solo compila el módulo: `init()` la hace contra el emulador.
+- **`verifyIdToken` tiene un plazo de 10 s** (D-VERIFYDEADLINE): pasado, el adaptador responde `IDENTITY_PROVIDER_UNAVAILABLE`, un 503 que llega a Sentry, y deja que la verificación, que solo lee, termine sola. Con `checkRevoked`, el mismo plazo cubre la petición del usuario. Una operación que escribe, como `createUser`, no lleva plazo: abandonada, podría crear algo después (ADR-0011).
 - **Cada error del Admin SDK se traduce a un `CodedError` sin causa,** en el `switch` del adaptador. El error del SDK guarda la petición que falló, con la contraseña y el correo (comprobado con 14.5.1). Un código del SDK sin traducción acaba en `IDENTITY_PROVIDER_FAILED`, y nunca se reenvía su error.
-- **`checkRevoked`, solo para borrar la cuenta y cambiar el alias.** Con el emulador, el SDK comprueba siempre la revocación y la cuenta, así que solo la prueba unitaria del adaptador ve lo que pide.
+- **`checkRevoked`, solo para borrar la cuenta y cambiar el alias,** y solo desde el _guard_, con `@RequireFreshSession()` («Autorización»). Con el emulador, el SDK comprueba siempre la revocación y la cuenta, así que solo las pruebas unitarias y HTTP, con el proveedor sustituto, ven lo que se pide.
 - **La API no envía correos.** El de verificación lo pide la web, y la API solo lee `emailVerified` del token.
 - **Las pruebas de integración** usan el emulador de Compose, construido desde `docker/firebase-auth` con Testcontainers (`test/integration/support/firebase-auth.ts`), con correos de `example.com`. Las del adaptador borran las cuentas del emulador antes de cada prueba.
 
 ## Autorización
 
-- **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado, salvo que diga otra cosa con un decorador de `shared/auth/access.ts`:
-  - `@Public()`: sin sesión. Solo `/health` y el alta.
-  - `@AllowUnverifiedEmail()`: sesión, con el correo sin verificar. Solo `GET /me`.
+- **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado (`verified`), salvo que diga otra cosa con un decorador de `shared/auth/access.ts`. Son los cuatro niveles de la matriz:
+  - `@Public()` (`public`): sin sesión. Solo `/health` y el alta.
+  - `@AllowUnverifiedEmail()` (`signed-in`): sesión, con el correo sin verificar. Solo `GET /me`.
+  - Sin decorador (`verified`): sesión y correo verificado.
+  - `@RequireFreshSession()` (`fresh-session`): lo mismo, y además el _guard_ pregunta a Identity Platform si la sesión se revocó (`checkRevoked`). Una revocada responde 401 `IDENTITY_TOKEN_REVOKED`. Solo para lo que no tiene vuelta atrás: `PATCH /me/alias` y, en T13, `DELETE /me` (D-FRESHSESSION). Cuesta una petición más a Google en cada uso, así que una ruta nueva no lo lleva sin un motivo escrito en ADR-0011. Solo cubre `checkRevoked`: un inicio de sesión reciente (`signedInAt`) lo añadiría T13.
 - **En `src`, el decorador va en el método,** no en el controlador, para que una ruta nueva del mismo controlador no herede sin querer lo público. Las rutas de las pruebas también pasan por el _guard_, y un controlador de prueba que no trata de sesiones puede ser `@Public()` entero.
 - **La cuenta actual llega con `@CurrentAccount()`** (`shared/auth/current-account.decorator.ts`): `me(@CurrentAccount() account: SignedInAccount)`. El _handler_ se la pasa a su caso de uso, nunca el token. En una ruta pública no hay cuenta, y pedirla responde 500.
-- **Cada endpoint nuevo entra en la matriz** (`shared/auth/authorization-matrix.ts`), en el mismo commit que su ruta, con lo que pide: `public`, `signed-in` o `verified`. Sin eso, `pnpm openapi:generate` falla y lo nombra. Una prueba compara la matriz con `openapi.json`, y otra comprueba que el _guard_ responde lo que dice la matriz.
-- **El _guard_ nunca pide `checkRevoked`.** Borrar la cuenta y cambiar el alias lo piden en su caso de uso (ADR-0011).
+- **Cada endpoint nuevo entra en la matriz** (`shared/auth/authorization-matrix.ts`), en el mismo commit que su ruta, con lo que pide: `public`, `signed-in`, `verified` o `fresh-session`. Sin eso, `pnpm openapi:generate` falla y lo nombra. Una prueba compara la matriz con `openapi.json`, y otra envía a cada endpoint una petición sin sesión, una con el correo sin verificar, una verificada y una con la sesión revocada, y comprueba que el _guard_ responde lo que dice la matriz.
+- **`checkRevoked` lo pide el _guard_, nunca un caso de uso** (D-FRESHSESSION): la ruta lleva `@RequireFreshSession()`, y el token no sale del _guard_. El caso de uso recibe la cuenta, como en cualquier otra ruta (ADR-0011).
 - En cada caso de uso se comprueba quién es el dueño y qué es público. No se usan políticas por fila en la base de datos.
-- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno. `test/support/probe.controller.ts` tiene una ruta de prueba para cada clase de acceso.
+- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno. `test/support/probe.controller.ts` tiene una ruta de prueba para cada clase de acceso, y el proveedor sustituto de `test/support/fakes.ts` sabe de una sesión revocada (`revokedSession`), que solo rechaza con `checkRevoked`, como Identity Platform.
 
 ## Migraciones y semillas
 

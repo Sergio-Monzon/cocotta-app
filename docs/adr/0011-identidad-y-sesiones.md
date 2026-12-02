@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION), y con `/me`, la cuenta de la sesión, y el cambio de alias, con el código `ALIAS_CHANGE_TOO_SOON` (M2, T7, tramo 7) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -25,7 +25,7 @@ Vocabulario:
 | SDK web | `firebase/app` y `firebase/auth`, cargados con `import()` desde un solo módulo de la web, nunca en el JavaScript de entrada |
 | Sesión en el navegador | La del SDK, en IndexedDB (`indexedDBLocalPersistence`), sin cookies |
 | Token | El de ID, en la cabecera `Authorization: Bearer`, en cada petición a la API |
-| Verificación | `verifyIdToken` del Admin SDK; con `checkRevoked`, solo en borrar la cuenta y cambiar el alias |
+| Verificación | `verifyIdToken` del Admin SDK, con un plazo de 10 s (D-VERIFYDEADLINE); con `checkRevoked`, solo en borrar la cuenta y cambiar el alias, que lo piden al _guard_ con `@RequireFreshSession()` (D-FRESHSESSION) |
 | _Guard_ | Token válido, y una cuenta con ese `uid` en nuestra base de datos; además, el correo verificado, salvo en `GET /me` |
 | Errores | Un cuerpo con el estado y un código fijo, `{ statusCode, code }` (`ApiError`), sin ningún dato de la petición |
 | Alta | Por la API, `POST /accounts`, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
@@ -56,7 +56,7 @@ Vocabulario:
 ## La verificación en la API
 
 - **`verifyIdToken`** devuelve el token descifrado solo si tiene buena forma, no ha caducado y está bien firmado. Por defecto no comprueba si se revocó.
-- **`checkRevoked` cuesta una petición más** a Identity Platform en cada uso: la documentación la llama «una operación cara». Por eso no va en el _guard_, sino solo en las dos operaciones que no tienen vuelta atrás: **borrar la cuenta** y **cambiar el alias**, que retira el anterior para siempre (ADR-0013).
+- **`checkRevoked` cuesta una petición más** a Identity Platform en cada uso: la documentación la llama «una operación cara». Por eso no se pide en todas las rutas, sino solo en las dos operaciones que no tienen vuelta atrás: **borrar la cuenta** y **cambiar el alias**, que retira el anterior para siempre (ADR-0013). Las dos lo piden al _guard_ con `@RequireFreshSession()` («El _guard_», D-FRESHSESSION).
 - **Sin `checkRevoked` en todo lo demás, una sesión robada dura como mucho una hora** tras revocarla, lo que dura su token de ID. Identity Platform revoca solo los tokens de actualización al borrar o desactivar la cuenta y al restablecer la contraseña, así que el ladrón no puede pedir otro token. **Una cuenta borrada se rechaza al momento,** porque el _guard_ exige su fila en nuestra base de datos.
 
 ### Dos fallos que el Admin SDK no distingue (30/11/2026)
@@ -69,36 +69,58 @@ Vocabulario:
 - **Un token cuyo contenido no es un objeto JSON, 401 (JD-2).** Cualquiera puede enviarlo: por ejemplo, con la cabecera `{"typ":"JWT"}` y un contenido que no es JSON o que es `null`. `firebase-admin` 14.5.1 falla entonces sin código, con un `SyntaxError` al descifrarlo o con un `TypeError` al leer sus _claims_, y antes acababa en `IDENTITY_PROVIDER_FAILED`: un 500, un evento en Sentry y un registro por petición, con los que cualquiera podía gastar la cuota de Sentry. Ahora el adaptador responde `IDENTITY_TOKEN_INVALID` (401, sin informar ni registrar), solo al verificar un token y solo con esos dos tipos de error. Cualquier otro error sin código no lo causa un token, y sigue llegando a Sentry.
 - **Las dos dependen de 14.5.1.** Unas pruebas pasan por el Admin SDK real, sin emulador y sin red, con un Google falso como `httpAgent` de la app (`test/support/identity-platform.ts`), y fallan si una versión nueva cambia esos textos o esos errores.
 
+### El plazo para verificar el token (D-VERIFYDEADLINE, 2/12/2026)
+
+**Lo decide el PO** el 1/12/2026, con la opción recomendada, tras los avisos de las revisiones del tramo 5. La petición de las claves de Google no tiene plazo propio en `firebase-admin` 14.5.1: si Google acepta la conexión y no responde, la verificación espera lo que dure la conexión, y la petición al _guard_ con ella.
+
+- **El adaptador corta `verifyIdToken` a los 10 s** y responde `IDENTITY_PROVIDER_UNAVAILABLE`: 503, que llega a Sentry. Es el mismo plazo que cada intento de la comprobación al arrancar, y deja sitio a los unos 7 s que el SDK tarda en repetir un 503 de Google.
+- **Con `checkRevoked`,** el SDK pide además el usuario (`getUser`) dentro de la misma llamada, así que el mismo plazo cubre las dos peticiones.
+- **La verificación abandonada sigue sola.** El SDK no deja cancelarla, y no hace falta: solo lee las claves de Google y, quizá, el usuario. No cambia nada en ningún sitio, y lo que responda después se descarta sin que llegue a un error sin capturar.
+- **Cómo se construye:** el mismo patrón que `checkConnection`, una carrera con un temporizador que se limpia siempre (`withinDeadline`, en `firebase-identity-provider.ts`). Las pruebas unitarias fijan los 10 s con temporizadores falsos, con `checkRevoked` y sin él; y una prueba HTTP pasa por el Admin SDK real con un Google falso que acepta la conexión y no responde: el _guard_ responde 503 al plazo, con un evento en Sentry y sin el token.
+- **`createUser` sigue sin plazo propio** (D-SIGNUPORPHAN): una creación abandonada sí podría cambiar algo después.
+
 ## El _guard_
 
 Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health` y el alta. Para todo lo demás, en este orden:
 
 1. Sin `Authorization: Bearer`, **401**.
-2. Si `verifyIdToken` no lo acepta, **401**.
+2. Si `verifyIdToken` no lo acepta, **401**. En una ruta con `@RequireFreshSession()`, la verificación lleva `checkRevoked`, y una sesión revocada también es un **401** (D-FRESHSESSION).
 3. **Si no hay una cuenta con ese `uid` en nuestra base de datos, 401.** Un usuario de Identity Platform sin cuenta aquí no entra: una cuenta borrada, un alta a medias o un usuario creado a mano en la consola.
 4. Si `email_verified` no es `true`, **403**, salvo en `GET /me`, que dice a la web en qué estado está la cuenta (D-PASSWORD). Tras verificar, la web pide un token nuevo (`getIdToken(true)`), porque el que tiene sigue diciendo `false`.
 5. La cuenta actual llega a los casos de uso, que deciden quién es el dueño de qué (`.claude/rules/api.md`).
 
 ### Cómo se construye (T6)
 
-- **`SessionGuard`** (`accounts/adapters/http/session.guard.ts`) es el _guard_ global: `AppModule` lo registra con `APP_GUARD`, así que delante de cada ruta de cada módulo, también de las rutas de una prueba. Los pasos 2 y 3 son el caso de uso `AuthenticateAccount`, que llama a `verifyIdToken` solo con el token, nunca con `checkRevoked`, y busca la fila con el puerto `AccountRepository` y su adaptador de Kysely.
+- **`SessionGuard`** (`accounts/adapters/http/session.guard.ts`) es el _guard_ global: `AppModule` lo registra con `APP_GUARD`, así que delante de cada ruta de cada módulo, también de las rutas de una prueba. Los pasos 2 y 3 son el caso de uso `AuthenticateAccount`, que llama a `verifyIdToken` con el token y con `checkRevoked` solo si la ruta lo pide, y busca la fila con el puerto `AccountRepository` y su adaptador de Kysely.
 - **Cada ruta dice lo que pide** con un decorador de `shared/auth/access.ts`:
-  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Hoy solo `/health`; el alta lo tendrá en T7.
+  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Solo `/health` y el alta.
   - `@AllowUnverifiedEmail()`: sesión, con el correo verificado o sin verificar. Solo `GET /me` (T7).
   - Sin decorador: sesión y correo verificado. Es lo que niega por defecto.
+  - `@RequireFreshSession()`: sesión, correo verificado y una sesión que Identity Platform dice que no se revocó, preguntado en esa misma petición (D-FRESHSESSION, más abajo).
 - **La cabecera** tiene que ser exactamente `Bearer`, un espacio y el token, con los caracteres de RFC 6750. El esquema no distingue mayúsculas (RFC 7235). RFC 6750 admite más de un espacio, pero el único cliente es la web, que envía uno, así que cualquier otra forma responde 401 sin preguntar a Identity Platform. Node se queda con la primera de dos cabeceras `Authorization`.
 - **La cuenta actual** llega al _handler_ con `@CurrentAccount()`, como `SignedInAccount` (`shared/auth/signed-in-account.ts`): el `uid`, si el correo está verificado y `auth_time`. Nunca el token. Pedirla en una ruta pública es un error del código, y responde 500.
 - **`HEAD`:** Fastify responde a `HEAD` con el _handler_ de `GET`, así que el _guard_ también está ahí.
 
+### La sesión sin revocar: `@RequireFreshSession()` (D-FRESHSESSION, 2/12/2026)
+
+**Lo decide el PO** el 1/12/2026, con la opción recomendada, tras los avisos de las revisiones del tramo 5: el _guard_ nunca pedía `checkRevoked`, y los casos de uso solo reciben la cuenta, nunca el token.
+
+- **Un decorador nuevo, `@RequireFreshSession()`,** hace que el _guard_ verifique el token con `checkRevoked` en esa ruta. Una sesión revocada, o con su usuario desactivado o borrado, responde 401 `IDENTITY_TOKEN_REVOKED`, como cualquier otro token que Identity Platform no acepta. Después, como en cualquier ruta, la fila de la cuenta y el correo verificado.
+- **El token nunca sale del _guard_.** El caso de uso recibe la cuenta, como en cualquier otra ruta, y no puede olvidarse de pedir la comprobación: la pide la ruta, y la matriz lo dice.
+- **Es un nivel de acceso más de la matriz,** `fresh-session`, con sus pruebas: la del _guard_ contra la matriz envía además un token cuya sesión se revocó, que solo rechaza una ruta `fresh-session`; y el OpenAPI documenta en su 401 que la sesión revocada también se rechaza.
+- **Solo dos rutas:** `PATCH /me/alias` (tramo 7) y `DELETE /me` (T13). Por eso el cambio de alias tiene su propia ruta, y los cambios de la zona horaria y del onboarding (`PATCH /me`) no pagan la petición de más.
+- **Solo `checkRevoked`.** T13 reutiliza el decorador en `DELETE /me`, y puede añadir el inicio de sesión reciente que pide «Borrar la cuenta» (`auth_time`, que llega como `signedInAt`), en el mismo decorador o en otro. No se construye ahora.
+- **Con el emulador,** el Admin SDK pregunta siempre por el usuario, así que las pruebas de integración no distinguen las dos verificaciones: lo ven las pruebas unitarias y HTTP, con el proveedor sustituto, que solo rechaza una sesión revocada con `checkRevoked`, como Identity Platform.
+
 ### La matriz de autorización
 
-`shared/auth/authorization-matrix.ts` dice, para cada endpoint, lo que pide: `public`, `signed-in` o `verified`. Es la lista que el PO lee y revisa, y la fuente de la seguridad de cada operación del OpenAPI. Tres comprobaciones la mantienen cierta:
+`shared/auth/authorization-matrix.ts` dice, para cada endpoint, lo que pide: `public`, `signed-in`, `verified` o `fresh-session`. Es la lista que el PO lee y revisa, y la fuente de la seguridad de cada operación del OpenAPI. Tres comprobaciones la mantienen cierta:
 
 - **`pnpm openapi:generate` falla** con un endpoint que no está en ella, y lo nombra.
 - **Una prueba compara la matriz con `apps/api/openapi.json`,** y falla si una nombra una operación que la otra no tiene.
-- **Otra prueba envía a cada endpoint de la matriz** una petición sin sesión, una con el correo sin verificar y otra con el correo verificado, y falla si el _guard_ no responde lo que la matriz dice. Así, los decoradores de la ruta y la matriz no pueden decir cosas distintas.
+- **Otra prueba envía a cada endpoint de la matriz** una petición sin sesión, una con el correo sin verificar, otra con el correo verificado y otra con la sesión revocada, y falla si el _guard_ no responde lo que la matriz dice. Así, los decoradores de la ruta y la matriz no pueden decir cosas distintas.
 
-**El OpenAPI declara el token** (`bearer`, de tipo `http`, con `bearerFormat: JWT`) y, en cada operación, `security`: vacía en las públicas, el token en las demás, que además documentan sus respuestas 401, 403 (solo con `verified`) y 503 con el cuerpo de los errores.
+**El OpenAPI declara el token** (`bearer`, de tipo `http`, con `bearerFormat: JWT`) y, en cada operación, `security`: vacía en las públicas, el token en las demás, que además documentan sus respuestas 401, 403 (con `verified` y `fresh-session`) y 503 con el cuerpo de los errores.
 
 ## El cuerpo de los errores (T6)
 
@@ -116,7 +138,7 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
   | `IDENTITY_TOKEN_REVOKED` | 401 | La sesión terminó: revocada, o su usuario desactivado o borrado |
   | `ACCOUNT_NOT_FOUND` | 401 | Un token válido sin cuenta aquí |
   | `EMAIL_NOT_VERIFIED` | 403 | El correo sin verificar, en una ruta que lo pide |
-  | `IDENTITY_PROVIDER_UNAVAILABLE` | 503 | Identity Platform no respondió, o no se pudieron pedir a Google las claves con las que se comprueba la firma |
+  | `IDENTITY_PROVIDER_UNAVAILABLE` | 503 | Identity Platform no respondió, ni en 10 s (D-VERIFYDEADLINE), o no se pudieron pedir a Google las claves con las que se comprueba la firma |
 
 - **Por qué así:**
   - la web distingue «inicia sesión otra vez», «verifica tu correo» e «inténtalo más tarde» por el código, y sus textos salen del catálogo de G2, no del cuerpo;
@@ -240,6 +262,72 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   - Si pierde solo la primera, la repetición responde `auth/uid-already-exists`.
   - En los dos casos, la prueba comprueba que el usuario ya no existe.
 
+## La cuenta de la sesión: `/me` (T7, tramo 7)
+
+**Elecciones técnicas de Claude** del 2/12/2026, dentro de lo que deciden D-TZ, D-TZPICK, D-ONBOARDING, D-ONBOARDINGAJUSTES, D-ALIASFREQ, D-ALIASFIRST y D-FRESHSESSION.
+
+- **Ninguna ruta de `/me` toma el id de una cuenta.** La cuenta sale siempre de la sesión, con `@CurrentAccount()`: no hay un id que cambiar, y un cuerpo que nombra otro campo, como `id`, responde 400 `REQUEST_BODY_INVALID` (los contratos son `z.strictObject`). Las pruebas de integración lo comprueban con dos cuentas: lo que hace una nunca llega a la fila de la otra.
+- **Las rutas y lo que piden** (la matriz de autorización):
+
+  | Ruta | Acceso | Para qué |
+  | --- | --- | --- |
+  | `GET /me` | `signed-in` (`@AllowUnverifiedEmail()`) | La cuenta, también con el correo sin verificar: la web sabe así que tiene que enseñar c7 |
+  | `PATCH /me` | `verified` | La zona horaria y la respuesta de 17a, cada una por su lado |
+  | `PATCH /me/alias` | `fresh-session` (`@RequireFreshSession()`) | El alias, una vez cada 30 días, con el anterior retirado para siempre (ADR-0013 § 7) |
+
+### Lo que responde `GET /me`
+
+Lo que la web necesita para sus rutas (G2 § 15, «El recorrido») y para Perfil › Ajustes (c10 a c12), y nada más (`meResponseSchema`, en `packages/contracts`):
+
+| Campo | Qué es | Para qué |
+| --- | --- | --- |
+| `alias` | La forma guardada (ADR-0013) | c10, y los avisos de c11 y c13, que lo citan |
+| `emailVerified` | Lo que dice el token de esta petición, no una columna | Enseñar c7 hasta que se verifique (D-PASSWORD) |
+| `timeZone` | La zona en vigor en el instante de la petición, como la nombra `Intl` | `ajustes.zona.valor`, y comparar con la del dispositivo (c12) |
+| `pendingTimeZone` | `{ timeZone, startsOn }`: el cambio que espera a su día, o `null` | `ajustes.zona.pendiente` (D-TZ) |
+| `onboardingAnswer` | `gusto`, `diario` o `null` | Volver a preguntar 17a si falta, y enseñarla en Ajustes (D-ONBOARDING, D-ONBOARDINGAJUSTES) |
+| `aliasChange` | `{ allowed, firstAllowedOn }`: si hoy se puede cambiar el alias, y desde qué día local | «Cambiar el alias» o `ajustes.alias.proximo` (D-ALIASFREQ) |
+
+- **Lo que no va:** el id, que la web no necesita y el SDK ya tiene; el correo, que vive en Identity Platform y la web lee del SDK; la clave del alias, que nunca se enseña (ADR-0013); `deletion_protected`, porque el error de la cuenta del README llega al intentar borrarla (T13); y las preferencias de ACC-1, que llegan con su sincronización (T12, D-ACCSYNC).
+- **Los días son de la cuenta,** como texto `AAAA-MM-DD` (`z.iso.date()`), en la zona en vigor. La web los pinta con `{fecha, date, long}`.
+- **Un cambio de zona que ya empezó** se enseña como la zona en vigor, sin escribir nada (`settleTimeZone`, en el dominio). La fila sigue con su cambio pendiente hasta el siguiente cambio de zona, que la asienta (`changeTimeZone`). Los 30 días del alias se cuentan en esa zona en vigor (ADR-0013 § 7).
+- **Una cuenta borrada entre el _guard_ y la lectura** responde 401 `ACCOUNT_NOT_FOUND`, como habría respondido el _guard_.
+
+### `PATCH /me`
+
+- **El cuerpo** (`updateMeRequestSchema`) tiene dos campos opcionales: `timeZone`, un texto, y `onboardingAnswer`, `gusto` o `diario`. El que falta se queda como estaba. La zona la comprueba el dominio, para que su rechazo tenga su código; la respuesta de 17a es una de dos opciones que la web elige, así que la comprueba el contrato, y el OpenAPI la publica como un `enum`.
+- **El orden:** primero las reglas del dominio, sin tocar la base de datos (`TIME_ZONE_INVALID`, 400). Después, una transacción que bloquea la fila de la cuenta (`SELECT … FOR UPDATE`), la lee y escribe solo lo que llegó. Con la fila bloqueada, dos cambios de la misma cuenta, o un cambio y un cambio de alias, esperan uno al otro y trabajan sobre lo que dejó el anterior. La zona escribe sus tres columnas juntas, así que las restricciones de la tabla siempre ven la zona y su cambio pendiente como los dejó el dominio.
+- **La zona nueva vale desde el día local siguiente,** en la zona en vigor (D-TZ). Pedir la zona en vigor cancela un cambio pendiente; pedir otra sustituye al que esperaba.
+- **Un cuerpo sin campos no cambia nada,** como un _merge patch_ vacío (RFC 7396): responde la cuenta tal como está, sin abrir una transacción.
+- **La respuesta 200** es la cuenta, como en `GET /me`, para que la web no tenga que volver a pedirla.
+- **Las respuestas:** 200; 400 `REQUEST_BODY_INVALID` o `TIME_ZONE_INVALID`; y las del _guard_ (401, 403 y 503).
+
+### `PATCH /me/alias`
+
+Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-FRESHSESSION), y sigue el orden de ADR-0013 § 7. El cuerpo es `{ alias }` (`changeAliasRequestSchema`), tal como lo escribió la persona; la respuesta 200 es la cuenta, como en `GET /me`, con el alias nuevo y el día desde el que se podrá volver a cambiar.
+
+1. **Las reglas 1 a 4 del alias en el dominio** (ADR-0013 § 2), antes de tocar nada, cada una con su código de 400, los mismos del alta.
+2. **Una transacción que bloquea la fila de la cuenta** (`SELECT … FOR UPDATE`). Dos cambios a la vez de la misma cuenta esperan uno al otro: el segundo encuentra los 30 días empezados otra vez.
+3. **El mismo alias no es un cambio.** Pedir el alias que la cuenta ya tiene, en su forma guardada, también en mayúsculas, responde 200 con la cuenta tal como está, sin tocar la tabla de claves ni la fecha del último cambio, aunque no hayan pasado los 30 días. Así, repetir la petición tras perder la respuesta no falla.
+4. **Los 30 días,** en días locales de la zona en vigor, la misma cuenta que enseña `GET /me` (`aliasChange`): antes, 409 `ALIAS_CHANGE_TOO_SOON`, sin tocar la tabla de claves.
+5. **La clave nueva entra en `alias_keys`** con `ON CONFLICT DO NOTHING`, la misma sentencia del alta (`alias-keys.ts`). Si ya está, 409 `ALIAS_UNAVAILABLE`: un alias en uso, uno retirado o uno confundible con cualquiera de los dos. **También la clave de la propia cuenta:** una forma confundible con el alias que ya tiene, como «rnarta» para «marta», es el mismo alias para ADR-0013 y no está disponible. Dos cuentas que piden a la vez la misma clave no se la quedan las dos: la segunda inserción espera a la primera.
+6. **La cuenta apunta a la clave nueva** (`alias`, `alias_key` y `alias_changed_at`, con el instante del puerto `Clock`). La anterior se queda en `alias_keys`, retirada: nada la saca de ahí, y un _trigger_ de la tabla lo impediría igual.
+
+**`ALIAS_CHANGE_TOO_SOON` responde 409, elección técnica de Claude del 2/12/2026.** Lo que impide el cambio es el estado de la cuenta, su último cambio, y no la petición: cambiarla no lo arregla, como pide un 400, y repetirla después de la fecha sí funciona. RFC 9110 define el 409 como un conflicto con el estado actual del recurso que la persona puede resolver y volver a enviar. Se descartan el 403, que en esta API solo significa el correo sin verificar, así que la web no puede confundir los dos; el 429, que es para frenar el ritmo de las peticiones y que algunos clientes repiten solos; y el 422, que no usa ninguna otra respuesta de la API. **El cuerpo no lleva la fecha** (D-ERRORBODY): `alias.cambiar.espera` la toma de `aliasChange.firstAllowedOn` de `GET /me`, que la web ya tiene, o vuelve a pedirla si este cambio se le adelantó en otro dispositivo.
+
+| Estado | Código | Cuándo |
+| --- | --- | --- |
+| 200 | — | El alias cambió, o era el que la cuenta ya tenía |
+| 400 | `REQUEST_BODY_INVALID` | El cuerpo no es el del contrato |
+| 400 | `ALIAS_INVALID_CHARACTERS`, `ALIAS_TOO_SHORT`, `ALIAS_TOO_LONG`, `ALIAS_MISPLACED_DOT` y `ALIAS_RESERVED` | Las reglas 1 a 4 del alias (ADR-0013 § 2) |
+| 409 | `ALIAS_CHANGE_TOO_SOON` | No han pasado 30 días locales desde el último cambio o desde el alta (D-ALIASFREQ, D-ALIASFIRST) |
+| 409 | `ALIAS_UNAVAILABLE` | La clave ya existe: en uso, retirada o confundible, también con el alias de la propia cuenta (regla 5) |
+| 401 | `IDENTITY_TOKEN_REVOKED` y los demás del _guard_ | Sin sesión, o una sesión revocada (D-FRESHSESSION) |
+| 403 | `EMAIL_NOT_VERIFIED` | El correo sin verificar |
+| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió, ni en 10 s |
+
+**Las pruebas de integración** cambian el alias a ambos lados de la medianoche local del día 30, con una cuenta dada de alta a las 00:30 de Madrid, cuando en UTC todavía es el día anterior; comprueban que el alias anterior no vuelve, ni para otra cuenta ni para la suya; y lanzan dos cambios a la vez, de dos cuentas al mismo alias y de una cuenta a dos alias, y solo uno gana.
+
 ## El alta desde el cliente, desactivada
 
 - **Identity Platform deja desactivar dos acciones del cliente:** darse de alta y borrar la cuenta. Desactivadas, el SDK web recibe `auth/admin-restricted-operation`, y el Admin SDK y la consola siguen creando y borrando cuentas. Lo configura el PO en T14.
@@ -345,6 +433,7 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
 | La API REST de Identity Toolkit, sin SDK | Habría que escribir la sesión, la renovación del token y los enlaces del correo |
 | Cookies de sesión (`createSessionCookie`) | Protegen del XSS, pero la web y la API son sitios distintos, así que serían cookies de terceros, que los navegadores bloquean o separan. Además, obligarían a protegerse del CSRF. Harían falta un dominio propio (P-05) y otra pieza |
 | `checkRevoked` en cada petición | Una petición más a Google en todas, que la documentación llama cara. La fila de la cuenta ya rechaza al momento una cuenta borrada |
+| Pasar el token al caso de uso que pide `checkRevoked` | El token saldría del _guard_ y llegaría a `application`, y cada caso de uso tendría que acordarse de volver a verificarlo. Con el decorador, lo dice la ruta y lo comprueba la matriz (D-FRESHSESSION) |
 | Crear primero el usuario en Identity Platform y después las filas | Habría que borrar el usuario cada vez que el código o el alias fallan, que es lo más frecuente |
 | Gastar el código en la primera alta con un correo que ya tiene cuenta | Quien solo se equivocó de correo perdería su invitación |
 | No contar esas altas fallidas | Un código sin usar serviría para probar tantos correos como se quisiera |
@@ -371,7 +460,8 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
 - **Un usuario que `createUser` creó sin que la API lo sepa se borra** (D-SIGNUPORPHAN, 1/12/2026): sin respuesta, o cuando la repetición del SDK encuentra su `uid` ya creado.
 - **Con Identity Platform caído del todo, cada alta responde 500** `SIGNUP_USER_ORPHANED`, con una línea en el registro por alta y al menos un evento en Sentry, y no 503, porque tampoco se puede borrar y la API no puede saber si el usuario llegó a crearse. El PO lo mantiene el 1/12/2026.
 - **La API ve la contraseña en el alta** (D-SIGNUPPASS), y una prueba de T5 o T7 demuestra que no llega a los registros ni a Sentry.
-- **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias.
+- **Una sesión revocada dura hasta una hora** en todo lo que no es borrar la cuenta ni cambiar el alias. Esas dos rutas llevan `@RequireFreshSession()` y la rechazan al momento, a cambio de una petición más a Identity Platform en cada uso (D-FRESHSESSION).
+- **Una petición con sesión espera a Identity Platform como mucho 10 s** (D-VERIFYDEADLINE). Después responde 503, aunque Google contestara un poco más tarde.
 - **Al actualizar `firebase-admin`,** el adaptador puede volver a confundir la falta de las claves de Google con un token no válido, porque la reconoce por el texto de 14.5.1. Las pruebas que pasan por el SDK lo detectan.
 - **Las cuentas creadas a mano en la consola de Identity Platform no entran** si no tienen su fila. Las de demo las crea el script de T9, con su fila.
 - **La protección frente a la fuerza bruta es la de Google, sin umbral conocido.** La prueba de AUTH-2 queda sin hacer.
@@ -426,7 +516,7 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
 
 - Sin el emulador, `verifyIdToken` pide las claves públicas a `https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com`, con el `httpAgent` de la app, y las guarda lo que dice el `max-age` de `Cache-Control`. Sin esa cabecera, las vuelve a pedir en cada verificación (`UrlKeyFetcher`, en `lib/utils/jwt.js`).
 - Un fallo al pedirlas llega como `auth/argument-error`, sin causa y con el mensaje del fallo: `jsonwebtoken` lo envuelve, `verifyJwtSignature` lo clasifica como `key-fetch-error` y `mapJwtErrorToAuthError` no tiene un caso para él (`lib/utils/jwt.js` y `lib/auth/token-verifier.js`). Una respuesta con un estado de error, o que no es JSON, se lee «Error fetching public keys for Google certs: …», y una petición sin respuesta, «Error while making request: …».
-- La petición de las claves no tiene plazo propio. El SDK repite hasta 4 veces un 503, una conexión reiniciada o un plazo agotado, con esperas de 0, 1, 2 y 4 s: un 503 tarda unos 7 s en fallar.
+- La petición de las claves no tiene plazo propio. El SDK repite hasta 4 veces un 503, una conexión reiniciada o un plazo agotado, con esperas de 0, 1, 2 y 4 s: un 503 tarda unos 7 s en fallar. Desde el 2/12/2026, el adaptador corta la verificación a los 10 s (D-VERIFYDEADLINE).
 - Un token con `"typ": "JWT"` cuyo contenido no es JSON falla con un `SyntaxError` sin código (`jws`, `lib/verify-stream.js`), lanzado fuera de la promesa que lo captura. Uno cuyo contenido es `null`, o con la forma de un token personalizado antiguo y un `d` que no es un objeto, falla con un `TypeError` sin código (`verifyContent`). Ninguno llega a pedir las claves.
 
 **Comprobados el 1/12/2026,** al construir el alta por HTTP (T7), con NestJS 12.6.3, Fastify 5.12.8, Kysely 0.29.9, Postgres y el emulador:

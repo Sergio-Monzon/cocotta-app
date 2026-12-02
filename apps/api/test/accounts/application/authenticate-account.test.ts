@@ -20,15 +20,35 @@ describe('AuthenticateAccount', () => {
     });
   });
 
-  // `checkRevoked` costs a request to Identity Platform each time, so only deleting the account and
-  // changing the alias ask for it (ADR-0011). Here, the token alone, and nothing else.
-  it('verifies the token without asking whether its session was revoked', async () => {
+  // `checkRevoked` costs a request to Identity Platform each time, so only the routes marked
+  // `@RequireFreshSession()` ask for it, through the guard (D-FRESHSESSION, ADR-0011).
+  it('verifies the token without asking whether its session was revoked, unless told to', async () => {
     const identity = fakeIdentity({ 'token-of-ana': identityOf(ANA, true) });
+    const authenticate = new AuthenticateAccount(identity, fakeAccounts([ANA]));
 
-    await new AuthenticateAccount(identity, fakeAccounts([ANA])).execute('token-of-ana');
+    await authenticate.execute('token-of-ana');
+    await authenticate.execute('token-of-ana', { checkRevoked: false });
+    await authenticate.execute('token-of-ana', { checkRevoked: true });
 
-    expect(identity.verifyIdToken).toHaveBeenCalledOnce();
-    expect(identity.verifyIdToken.mock.calls[0]).toEqual(['token-of-ana']);
+    expect(identity.verifyIdToken.mock.calls).toEqual([
+      ['token-of-ana', { checkRevoked: false }],
+      ['token-of-ana', { checkRevoked: false }],
+      ['token-of-ana', { checkRevoked: true }],
+    ]);
+  });
+
+  // A session revoked since its token was issued: only `checkRevoked` sees it (ADR-0011).
+  it('refuses a revoked session only when it asks, and then asks nothing of the accounts', async () => {
+    const identity = fakeIdentity({ 'token-of-ana': { revokedSession: identityOf(ANA, true) } });
+    const accounts = fakeAccounts([ANA]);
+    const authenticate = new AuthenticateAccount(identity, accounts);
+
+    await expect(authenticate.execute('token-of-ana')).resolves.toMatchObject({ id: ANA });
+    accounts.exists.mockClear();
+    await expect(authenticate.execute('token-of-ana', { checkRevoked: true })).rejects.toThrow(
+      new CodedError(CODES.IDENTITY_TOKEN_REVOKED),
+    );
+    expect(accounts.exists).not.toHaveBeenCalled();
   });
 
   // A deleted account, a sign-up that did not finish or a user made by hand in the console: a valid

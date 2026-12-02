@@ -6,9 +6,9 @@ import type { Access } from './access.js';
 //
 // - `pnpm openapi:generate` fails for an endpoint that is not here;
 // - a test fails if this list and `apps/api/openapi.json` do not name the same operations;
-// - another test sends each endpoint here a request with no session, one with an unverified email
-//   and one with a verified email, and fails if the guard does not answer as `access` says, which
-//   is what the decorators of its route decide (`access.ts`).
+// - another test sends each endpoint here a request with no session, one with an unverified email,
+//   one with a verified email and one whose session was revoked, and fails if the guard does not
+//   answer as `access` says, which is what the decorators of its route decide (`access.ts`).
 //
 // A new endpoint joins this list with its route, in the same commit.
 
@@ -26,4 +26,11 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'GET', path: '/health', access: 'public' },
   // The sign-up: whoever has an invitation has no session yet (D-REGISTRO, ADR-0011).
   { method: 'POST', path: '/accounts', access: 'public' },
+  // The account of the session, also with the email not verified yet: it tells the web to show the
+  // screen that asks for it (D-PASSWORD).
+  { method: 'GET', path: '/me', access: 'signed-in' },
+  // The zone and the answer of 17a, which Ajustes changes (D-TZ, D-ONBOARDINGAJUSTES).
+  { method: 'PATCH', path: '/me', access: 'verified' },
+  // The alias, whose old one is retired for good: a session that was not revoked (D-FRESHSESSION).
+  { method: 'PATCH', path: '/me/alias', access: 'fresh-session' },
 ];

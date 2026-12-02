@@ -26,8 +26,8 @@ import { SignUp } from '../../application/use-cases/sign-up.js';
 
 /**
  * The accounts of Cocotta, as a collection: `POST /accounts` creates one, with an invitation
- * (ADR-0011). The account of whoever is signed in will be `/me` (tramo 7), so that no route of a
- * session ever takes the id of an account from the path.
+ * (ADR-0011). The account of whoever is signed in is `/me` (`me.controller.ts`), so that no route
+ * of a session ever takes the id of an account from the path.
  */
 @Controller('accounts')
 export class AccountsController {

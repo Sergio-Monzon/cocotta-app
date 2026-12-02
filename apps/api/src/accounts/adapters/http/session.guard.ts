@@ -19,11 +19,13 @@ interface GuardedRequest {
  *
  * 1. a route marked `@Public()` lets the request through, without reading it;
  * 2. no `Authorization: Bearer <token>`: 401, without asking Identity Platform;
- * 3. a token that Identity Platform does not accept: 401, or 503 if it does not answer;
+ * 3. a token that Identity Platform does not accept: 401, or 503 if it does not answer. On a route
+ *    marked `@RequireFreshSession()`, it is also asked whether the session was revoked
+ *    (`checkRevoked`), and a revoked one is a 401 too (D-FRESHSESSION);
  * 4. no account here with its uid: 401;
  * 5. an email that is not verified: 403, unless the route is marked `@AllowUnverifiedEmail()`;
  * 6. the route receives the account with `@CurrentAccount()`, and its use case decides what
- *    belongs to whom.
+ *    belongs to whom. The token never goes further than this guard.
  *
  * Each refusal is a `CodedError`, which `AnswerErrorsFilter` turns into its status and its body.
  */
@@ -39,8 +41,10 @@ export class SessionGuard implements CanActivate {
     if (access === 'public') return true;
 
     const request = context.switchToHttp().getRequest<GuardedRequest>();
-    const account = await this.authenticate.execute(bearerTokenOf(request.headers.authorization));
-    if (access === 'verified' && !account.emailVerified) {
+    const account = await this.authenticate.execute(bearerTokenOf(request.headers.authorization), {
+      checkRevoked: access === 'fresh-session',
+    });
+    if (access !== 'signed-in' && !account.emailVerified) {
       throw new CodedError(CODES.EMAIL_NOT_VERIFIED);
     }
     rememberAccount(request, account);

@@ -66,6 +66,15 @@ export function effectiveTimeZone(account: AccountTimeZone, instant: Date): stri
 }
 
 /**
+ * The account as it stands at `instant`: a pending change whose day has come is the current zone,
+ * and one that is still waiting stays pending. What `GET /me` shows, without writing anything.
+ */
+export function settleTimeZone(account: AccountTimeZone, instant: Date): AccountTimeZone {
+  const timeZone = effectiveTimeZone(account, instant);
+  return timeZone === account.timeZone ? account : { timeZone, pending: null };
+}
+
+/**
  * What the account stores after asking for `requested` at `now` (D-TZ, D-TZPICK).
  *
  * A pending change that has already started is settled first. Asking for the zone in force cancels
@@ -79,16 +88,20 @@ export function scheduleTimeZoneChange(
 ): TimeZoneChange {
   const parsed = parseTimeZone(requested);
   if (!parsed.ok) return parsed;
+  return { ok: true, account: changeTimeZone(account, parsed.timeZone, now) };
+}
 
+/**
+ * `scheduleTimeZoneChange` for a zone that `parseTimeZone` already accepted, given as it returned
+ * it, so it cannot fail: for a caller that checks the zone first and changes the account later, as
+ * `PATCH /me` does inside its transaction.
+ */
+export function changeTimeZone(
+  account: AccountTimeZone,
+  timeZone: string,
+  now: Date,
+): AccountTimeZone {
   const current = effectiveTimeZone(account, now);
-  if (parsed.timeZone === current) {
-    return { ok: true, account: { timeZone: current, pending: null } };
-  }
-  return {
-    ok: true,
-    account: {
-      timeZone: current,
-      pending: { timeZone: parsed.timeZone, startsOn: nextLocalDay(now, current) },
-    },
-  };
+  if (timeZone === current) return { timeZone: current, pending: null };
+  return { timeZone: current, pending: { timeZone, startsOn: nextLocalDay(now, current) } };
 }

@@ -1,10 +1,13 @@
 import {
   apiErrorSchema,
+  changeAliasRequestSchema,
   healthResponseSchema,
+  meResponseSchema,
   signUpRequestSchema,
   signUpResponseSchema,
+  updateMeRequestSchema,
 } from '@cocotta/contracts';
-import { Controller, Delete, Get, Module } from '@nestjs/common';
+import { Controller, Delete, Get, Module, Patch } from '@nestjs/common';
 import { getApps } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +26,11 @@ class ThingsController {
 
   @Delete(':id')
   remove(): void {
+    // Only its route matters here.
+  }
+
+  @Patch(':id/name')
+  rename(): void {
     // Only its route matters here.
   }
 }
@@ -109,6 +117,72 @@ describe('createOpenApiDocument', () => {
     expect(signUp?.security).toEqual([]);
   });
 
+  // The account of the session: the web reads it and changes it with the schemas of the contract.
+  it('describes /me with the schemas of the contract, and asks for the token', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const read = document.paths['/me']?.get;
+    const update = document.paths['/me']?.patch;
+    const account = {
+      content: {
+        'application/json': {
+          schema: meResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    };
+
+    expect(read?.responses['200']).toMatchObject(account);
+    expect(update?.responses['200']).toMatchObject(account);
+    expect(update?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': {
+          schema: updateMeRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    expect(update?.responses['400']).toMatchObject({
+      content: { 'application/json': { schema: ERROR } },
+    });
+    expect(read?.security).toEqual([{ bearer: [] }]);
+    expect(update?.security).toEqual([{ bearer: [] }]);
+    // `GET /me` is the one route that an unverified email may call (D-PASSWORD).
+    expect(read?.responses).not.toHaveProperty('403');
+    expect(update?.responses).toHaveProperty('403');
+  });
+
+  // D-FRESHSESSION: the change of alias says that a revoked session is refused too.
+  it('describes PATCH /me/alias with its contract, its conflicts and a fresh session', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const changeAlias = document.paths['/me/alias']?.patch;
+
+    expect(changeAlias?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': {
+          schema: changeAliasRequestSchema['~standard'].jsonSchema.input({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(changeAlias?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: meResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    for (const status of ['400', '403', '409', '503']) {
+      expect(changeAlias?.responses[status]).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+    expect(changeAlias?.responses['401']).toMatchObject({
+      description: expect.stringContaining('revoked') as string,
+    });
+    expect(changeAlias?.security).toEqual([{ bearer: [] }]);
+  });
+
   it('says that /health needs no token, as the matrix does', async () => {
     const document = await createOpenApiDocument(documentedApi());
 
@@ -121,12 +195,15 @@ describe('createOpenApiDocument', () => {
     const document = await createOpenApiDocument(ThingsModule, [
       { method: 'GET', path: '/things/{id}', access: 'signed-in' },
       { method: 'DELETE', path: '/things/{id}', access: 'verified' },
+      { method: 'PATCH', path: '/things/{id}/name', access: 'fresh-session' },
     ]);
 
     const read = document.paths['/things/{id}']?.get;
     const remove = document.paths['/things/{id}']?.delete;
+    const rename = document.paths['/things/{id}/name']?.patch;
     expect(read?.security).toEqual([{ bearer: [] }]);
     expect(remove?.security).toEqual([{ bearer: [] }]);
+    expect(rename?.security).toEqual([{ bearer: [] }]);
     expect(read?.responses).toMatchObject({
       401: { content: { 'application/json': { schema: ERROR } } },
       503: { content: { 'application/json': { schema: ERROR } } },
@@ -137,6 +214,18 @@ describe('createOpenApiDocument', () => {
       401: { content: { 'application/json': { schema: ERROR } } },
       403: { content: { 'application/json': { schema: ERROR } } },
       503: { content: { 'application/json': { schema: ERROR } } },
+    });
+    // D-FRESHSESSION: a verified email too, and its 401 also says that the session was revoked.
+    expect(rename?.responses).toMatchObject({
+      401: {
+        description: expect.stringContaining('revoked') as string,
+        content: { 'application/json': { schema: ERROR } },
+      },
+      403: { content: { 'application/json': { schema: ERROR } } },
+      503: { content: { 'application/json': { schema: ERROR } } },
+    });
+    expect(remove?.responses['401']).not.toMatchObject({
+      description: expect.stringContaining('revoked') as string,
     });
   });
 

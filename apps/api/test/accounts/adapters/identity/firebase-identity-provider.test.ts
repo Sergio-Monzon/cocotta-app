@@ -169,6 +169,86 @@ describe('FirebaseIdentityProvider', () => {
     );
   });
 
+  // D-VERIFYDEADLINE: Google can accept the connection for its keys and never answer, and the SDK has
+  // no deadline of its own for that request, so the verification, and the request to the guard with
+  // it, would wait as long as the connection lasts. Fake timers, from 0, run the deadline.
+  describe('the deadline of a verification', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ now: 0 });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function providerThatAnswers(
+      verifyIdToken: ReturnType<typeof vi.fn>,
+    ): FirebaseIdentityProvider {
+      return new FirebaseIdentityProvider({ verifyIdToken } as unknown as FirebaseAuth);
+    }
+
+    // With `checkRevoked`, the SDK also asks Identity Platform for the user inside the same call, so
+    // the same deadline covers both requests.
+    it.each([
+      ['without asking about the session', {}],
+      ['asking whether the session was revoked', { checkRevoked: true }],
+    ])(
+      'says that Identity Platform is unavailable after 10 s with no answer, %s',
+      async (_name, options) => {
+        const identity = providerThatAnswers(vi.fn(() => new Promise(() => undefined)));
+        let settled = false;
+        const outcome = identity.verifyIdToken('a-token', options).catch((error: unknown) => error);
+        void outcome.finally(() => (settled = true));
+
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+
+        const error = await outcome;
+        expect(error).toStrictEqual(new CodedError(UNAVAILABLE));
+        expect((error as CodedError).cause).toBeUndefined();
+      },
+    );
+
+    it('answers a verification that ends in time, and leaves no timer running', async () => {
+      const identity = providerThatAnswers(
+        vi.fn(() => new Promise((resolve) => setTimeout(resolve, 9_999, decoded()))),
+      );
+
+      const outcome = identity.verifyIdToken('a-token');
+      await vi.advanceTimersByTimeAsync(9_999);
+
+      await expect(outcome).resolves.toMatchObject({ uid: UID });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('still translates an error that arrives in time', async () => {
+      const identity = providerThatAnswers(
+        vi.fn().mockRejectedValue({ code: 'auth/id-token-expired' }),
+      );
+
+      await expect(identity.verifyIdToken('a-token')).rejects.toStrictEqual(
+        new CodedError(CODES.IDENTITY_TOKEN_EXPIRED),
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    // The abandoned verification only reads, so it may go on: whatever it ends with is ignored.
+    it('ignores how an abandoned verification ends later', async () => {
+      const identity = providerThatAnswers(
+        vi.fn(
+          () =>
+            new Promise((_, reject) => setTimeout(reject, 30_000, { code: 'auth/argument-error' })),
+        ),
+      );
+
+      const outcome = identity.verifyIdToken('a-token').catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(await outcome).toStrictEqual(new CodedError(UNAVAILABLE));
+    });
+  });
+
   // Through the Admin SDK as it runs with Identity Platform, with a fake Google in memory, because
   // the emulator neither signs its tokens nor fetches keys. What the SDK throws in each case is its
   // own, from `firebase-admin` 14.5.1, so these tests fail if a new version throws something else.

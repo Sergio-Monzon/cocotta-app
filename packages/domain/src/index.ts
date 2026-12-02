@@ -41,10 +41,12 @@ export type {
 export { addDays, localDateOf } from './time-zone/local-date.js';
 export type { LocalDate } from './time-zone/local-date.js';
 export {
+  changeTimeZone,
   effectiveTimeZone,
   nextLocalDay,
   parseTimeZone,
   scheduleTimeZoneChange,
+  settleTimeZone,
 } from './time-zone/time-zone.js';
 export type {
   AccountTimeZone,

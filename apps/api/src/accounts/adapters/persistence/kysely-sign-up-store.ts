@@ -7,6 +7,7 @@ import type {
   SignUpStore,
   SignUpTransaction,
 } from '../../application/ports/sign-up-store.js';
+import { reserveAliasKey } from './alias-keys.js';
 
 /**
  * The port of the sign-up on the tables `invitations`, `alias_keys` and `accounts` of Postgres
@@ -79,16 +80,10 @@ class KyselySignUpTransaction implements SignUpTransaction {
     );
   }
 
-  async reserveAliasKey(key: string): Promise<boolean> {
-    // On the primary key of `alias_keys`. A second sign-up with the same key waits for this
-    // transaction to end, and then inserts nothing (ADR-0013 § 6).
-    const row = await this.transaction
-      .insertInto('alias_keys')
-      .values({ key })
-      .onConflict((conflict) => conflict.column('key').doNothing())
-      .returning('key')
-      .executeTakeFirst();
-    return row !== undefined;
+  reserveAliasKey(key: string): Promise<boolean> {
+    // A second sign-up with the same key waits for this transaction to end, and then inserts
+    // nothing (ADR-0013 § 6).
+    return reserveAliasKey(this.transaction, key);
   }
 
   async insertAccount({

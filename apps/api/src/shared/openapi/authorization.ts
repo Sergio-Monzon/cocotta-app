@@ -26,14 +26,19 @@ function guardAnswer(description: string): Operation['responses'][string] {
 
 /** What the guard can answer before the handler of a route with `access` runs. */
 function guardAnswers(access: Exclude<Access, 'public'>): Operation['responses'] {
+  const noSession =
+    'No session that the API accepts: no bearer token, one that Identity Platform does not ' +
+    'accept, or no account here with its uid.';
   return {
     401: guardAnswer(
-      'No session that the API accepts: no bearer token, one that Identity Platform does not ' +
-        'accept, or no account here with its uid.',
+      access === 'fresh-session'
+        ? `${noSession} Here Identity Platform is also asked whether the session was revoked, ` +
+            'and a revoked one is refused too (D-FRESHSESSION).'
+        : noSession,
     ),
-    ...(access === 'verified'
-      ? { 403: guardAnswer('The account has not verified its email yet (D-PASSWORD).') }
-      : {}),
+    ...(access === 'signed-in'
+      ? {}
+      : { 403: guardAnswer('The account has not verified its email yet (D-PASSWORD).') }),
     503: guardAnswer('Identity Platform did not answer, so the token could not be verified.'),
   };
 }

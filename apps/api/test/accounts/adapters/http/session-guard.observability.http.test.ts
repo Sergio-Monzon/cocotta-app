@@ -31,6 +31,9 @@ const TOKENS = {
 };
 const SECRETS = [...Object.keys(TOKENS), FORGED, UID, STRANGER];
 
+/** Instead of the 10 s of D-VERIFYDEADLINE, so that the test of a Google that hangs ends soon. */
+const VERIFY_TIMEOUT_FOR_THE_TEST = 300;
+
 // Over a real socket, with a DSN that points at a local fake, as in `sentry.http.test.ts`: the
 // guard's answers reach Sentry only when they are a 5xx, with their code, and nothing that the
 // request carried reaches Sentry, the logs or the body of the answer.
@@ -142,7 +145,11 @@ describe('The answers of the guard, in Sentry and in the logs', () => {
     beforeAll(async () => {
       platform = startOfflineIdentityPlatform();
       const moduleRef = await testingAppModule({
-        identity: new FirebaseIdentityProvider(platform.auth),
+        // D-VERIFYDEADLINE is 10 s, which the unit tests of the adapter pin with fake timers. Here
+        // the request goes over a real socket, so a shorter deadline keeps the test fast.
+        identity: new FirebaseIdentityProvider(platform.auth, {
+          verifyTimeoutMs: VERIFY_TIMEOUT_FOR_THE_TEST,
+        }),
         accounts: fakeAccounts([UID]),
         controllers: [ProbeController],
       }).compile();
@@ -202,6 +209,32 @@ describe('The answers of the guard, in Sentry and in the logs', () => {
         expect(text).not.toContain(token);
       }
       expectNoSecretIn([answer.body, ...sentry.envelopes, ...logs]);
+    });
+
+    // D-VERIFYDEADLINE: Google takes the connection and never answers, and the SDK would wait as
+    // long as the connection lasts, with the request to the API waiting behind it.
+    it('reports a Google that never answers as a 503 at the deadline, with its code', async () => {
+      const token = idToken(UID);
+      google().answer('no answer');
+      const sent = Date.now();
+
+      const answer = await send(token, apiUrl);
+
+      expect(answer.status).toBe(503);
+      expect(Date.now() - sent).toBeGreaterThanOrEqual(VERIFY_TIMEOUT_FOR_THE_TEST);
+      expect(JSON.parse(answer.body)).toEqual({
+        statusCode: 503,
+        code: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+      });
+      expect(sentry.events()).toHaveLength(1);
+      expect(sentry.events()[0]).toMatchObject({
+        exception: {
+          values: [{ type: 'CodedError', value: CODES.IDENTITY_PROVIDER_UNAVAILABLE }],
+        },
+      });
+      for (const text of [answer.body, ...sentry.envelopes, ...logs]) {
+        expect(text).not.toContain(token);
+      }
     });
   });
 });

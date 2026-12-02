@@ -1,11 +1,13 @@
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { Access } from '../../../src/shared/auth/access.js';
 import {
   AUTHORIZATION_MATRIX,
   type AuthorizationEntry,
 } from '../../../src/shared/auth/authorization-matrix.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
+import { fakeAccountSettingsStore, settingsOf } from '../../support/account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../support/fakes.js';
 import { testingAppModule } from '../../support/testing-app.js';
 
@@ -18,6 +20,7 @@ const REFUSALS: string[] = [
   CODES.AUTHORIZATION_MALFORMED,
   CODES.ACCOUNT_NOT_FOUND,
   CODES.EMAIL_NOT_VERIFIED,
+  CODES.IDENTITY_TOKEN_REVOKED,
 ];
 
 /** The path with a made-up value in each of its parameters, as `/recipes/{id}`. */
@@ -36,8 +39,14 @@ describe('Each endpoint of the matrix, against the guard of the running routes',
       identity: fakeIdentity({
         unverified: identityOf(ACCOUNT, false),
         verified: identityOf(ACCOUNT, true),
+        // Revoked since it was issued: only a route that asks with `checkRevoked` refuses it.
+        revoked: { revokedSession: identityOf(ACCOUNT, true) },
       }),
       accounts: fakeAccounts([ACCOUNT]),
+      // So that a route of `/me` that the guard lets through answers as it would, not with the
+      // `ACCOUNT_NOT_FOUND` of a row that the stand-in does not have.
+      accountSettings: fakeAccountSettingsStore({ [ACCOUNT]: settingsOf('cook_of_the_test') })
+        .store,
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
@@ -80,22 +89,35 @@ describe('Each endpoint of the matrix, against the guard of the running routes',
       const withoutSession = await refusalOf(entry);
       const unverified = await refusalOf(entry, 'unverified');
       const verified = await refusalOf(entry, 'verified');
+      const revoked = await refusalOf(entry, 'revoked');
 
-      expect({ withoutSession, unverified, verified }).toEqual(
-        {
-          public: { withoutSession: undefined, unverified: undefined, verified: undefined },
-          'signed-in': {
-            withoutSession: CODES.AUTHORIZATION_MISSING,
-            unverified: undefined,
-            verified: undefined,
-          },
-          verified: {
-            withoutSession: CODES.AUTHORIZATION_MISSING,
-            unverified: CODES.EMAIL_NOT_VERIFIED,
-            verified: undefined,
-          },
-        }[entry.access],
-      );
+      const expected: Record<Access, object> = {
+        public: {
+          withoutSession: undefined,
+          unverified: undefined,
+          verified: undefined,
+          revoked: undefined,
+        },
+        'signed-in': {
+          withoutSession: CODES.AUTHORIZATION_MISSING,
+          unverified: undefined,
+          verified: undefined,
+          revoked: undefined,
+        },
+        verified: {
+          withoutSession: CODES.AUTHORIZATION_MISSING,
+          unverified: CODES.EMAIL_NOT_VERIFIED,
+          verified: undefined,
+          revoked: undefined,
+        },
+        'fresh-session': {
+          withoutSession: CODES.AUTHORIZATION_MISSING,
+          unverified: CODES.EMAIL_NOT_VERIFIED,
+          verified: undefined,
+          revoked: CODES.IDENTITY_TOKEN_REVOKED,
+        },
+      };
+      expect({ withoutSession, unverified, verified, revoked }).toEqual(expected[entry.access]);
     },
   );
 });

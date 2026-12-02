@@ -6,7 +6,6 @@ import {
   parseEmail,
   parseInvitationCode,
   parseTimeZone,
-  type AliasViolation,
   type InvitationCheck,
   type PasswordViolation,
 } from '@cocotta/domain';
@@ -18,6 +17,7 @@ import type { AccountIds } from '../ports/account-ids.js';
 import type { IdentityProvider } from '../ports/identity-provider.js';
 import type { InvitationCodeHash } from '../ports/invitation-code-hash.js';
 import type { SignUpStore } from '../ports/sign-up-store.js';
+import { aliasError } from './alias-error.js';
 
 /** What a person sends to sign up, as written (D-REGISTRO, D-INVITE). */
 export interface SignUpCommand {
@@ -239,21 +239,6 @@ function passwordError(violation: PasswordViolation): CodedError {
       return new CodedError(CODES.PASSWORD_TOO_LONG);
     case 'contains_context':
       return new CodedError(CODES.PASSWORD_CONTAINS_CONTEXT);
-  }
-}
-
-function aliasError(violation: AliasViolation): CodedError {
-  switch (violation) {
-    case 'invalid_characters':
-      return new CodedError(CODES.ALIAS_INVALID_CHARACTERS);
-    case 'too_short':
-      return new CodedError(CODES.ALIAS_TOO_SHORT);
-    case 'too_long':
-      return new CodedError(CODES.ALIAS_TOO_LONG);
-    case 'misplaced_dot':
-      return new CodedError(CODES.ALIAS_MISPLACED_DOT);
-    case 'reserved':
-      return new CodedError(CODES.ALIAS_RESERVED);
   }
 }
 

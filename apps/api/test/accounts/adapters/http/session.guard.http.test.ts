@@ -16,6 +16,9 @@ const TOKENS = {
   'ana-unverified': identityOf(ANA, false),
   'bea-verified': identityOf(BEA, true),
   'stranger-verified': identityOf(STRANGER, true),
+  // A session of Ana that was revoked since this token was issued, as a sign-out of every device
+  // or a password reset do (ADR-0011): only a verification with `checkRevoked` sees it.
+  'ana-revoked-session': { revokedSession: identityOf(ANA, true) },
   expired: { fails: CODES.IDENTITY_TOKEN_EXPIRED },
   revoked: { fails: CODES.IDENTITY_TOKEN_REVOKED },
   unavailable: { fails: CODES.IDENTITY_PROVIDER_UNAVAILABLE },
@@ -188,6 +191,61 @@ describe('The global guard', () => {
         await get('/probe/signed-in', 'Bearer stranger-verified'),
         401,
         CODES.ACCOUNT_NOT_FOUND,
+      );
+    });
+  });
+
+  // D-FRESHSESSION: what changing the alias and deleting the account ask for, neither of which can
+  // be undone (ADR-0011, ADR-0013).
+  describe('on a route marked @RequireFreshSession()', () => {
+    it('asks Identity Platform whether the session was revoked, and lets a live one through', async () => {
+      const response = await get('/probe/fresh-session', 'Bearer ana-verified');
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ id: ANA, emailVerified: true });
+      expect(identity.verifyIdToken).toHaveBeenCalledExactlyOnceWith('ana-verified', {
+        checkRevoked: true,
+      });
+    });
+
+    it('answers 401 to a session revoked since its token was issued', async () => {
+      const response = await get('/probe/fresh-session', 'Bearer ana-revoked-session');
+
+      expectRefusal(response, 401, CODES.IDENTITY_TOKEN_REVOKED);
+      expect(accounts.exists).not.toHaveBeenCalled();
+    });
+
+    // Every other route takes the same token for up to the hour that it lasts: asking costs a
+    // request to Identity Platform each time (ADR-0011).
+    it('is the only kind of route that asks, so the same token passes elsewhere', async () => {
+      for (const route of ['/probe/verified', '/probe/signed-in']) {
+        expect((await get(route, 'Bearer ana-revoked-session')).statusCode).toBe(200);
+      }
+      expect(identity.verifyIdToken.mock.calls).toEqual([
+        ['ana-revoked-session', { checkRevoked: false }],
+        ['ana-revoked-session', { checkRevoked: false }],
+      ]);
+    });
+
+    it('still asks for a session, its account and a verified email', async () => {
+      expectRefusal(await get('/probe/fresh-session'), 401, CODES.AUTHORIZATION_MISSING);
+      expectRefusal(
+        await get('/probe/fresh-session', 'Bearer stranger-verified'),
+        401,
+        CODES.ACCOUNT_NOT_FOUND,
+      );
+      expectRefusal(
+        await get('/probe/fresh-session', 'Bearer ana-unverified'),
+        403,
+        CODES.EMAIL_NOT_VERIFIED,
+      );
+    });
+
+    it('answers 503 when the provider does not answer', async () => {
+      expectRefusal(
+        await get('/probe/fresh-session', 'Bearer unavailable'),
+        503,
+        CODES.IDENTITY_PROVIDER_UNAVAILABLE,
       );
     });
   });
