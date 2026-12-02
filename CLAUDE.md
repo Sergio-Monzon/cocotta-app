@@ -130,4 +130,5 @@ Sin bucles: una corrección como máximo por hallazgo, lo que quede abierto pasa
 - Reglas por zona: [`domain`](.claude/rules/domain.md), [`api`](.claude/rules/api.md) y [`web`](.claude/rules/web.md).
 - Skills de diseño de terceros: dan criterio, y los valores salen de G1 y G2 ([regla](.claude/rules/web.md), [origen y licencia](.claude/skills/THIRD-PARTY.md)).
 - Skill propia [`new-component`](.claude/skills/new-component/SKILL.md): para cada componente nuevo de `shared/ui`. Parte de la lámina de G2 y de los tokens de G1, escribe primero las pruebas y termina con las historias y axe en los cuatro temas.
+- Skill propia [`new-endpoint`](.claude/skills/new-endpoint/SKILL.md): para cada endpoint nuevo de la API. Parte de los cuatro de M2, el alta y `/me`: decide la ruta, el nivel de acceso y los códigos, escribe primero las pruebas en tres capas y termina con la matriz, el OpenAPI y el cliente.
 - Trabajo en curso: `odd/tasks/`.
