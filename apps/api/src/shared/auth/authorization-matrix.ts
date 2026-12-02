@@ -24,4 +24,6 @@ export interface AuthorizationEntry {
 export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // Liveness, for Cloud Run and the web, with no session and nothing about anyone.
   { method: 'GET', path: '/health', access: 'public' },
+  // The sign-up: whoever has an invitation has no session yet (D-REGISTRO, ADR-0011).
+  { method: 'POST', path: '/accounts', access: 'public' },
 ];

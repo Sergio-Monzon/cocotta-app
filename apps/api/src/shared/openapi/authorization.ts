@@ -13,12 +13,15 @@ const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'tr
 /** The name of the bearer token in the document: the ID token of Identity Platform (ADR-0011). */
 const BEARER = 'bearer';
 
+/**
+ * The body of an error answer, `ApiError`, which `withAuthorization` declares below. A route
+ * documents its own error answers with it, as in `@ApiConflictResponse({ schema: API_ERROR })`.
+ */
+export const API_ERROR = { $ref: '#/components/schemas/ApiError' };
+
 /** An error answer of the guard, with the body of the contract. */
 function guardAnswer(description: string): Operation['responses'][string] {
-  return {
-    description,
-    content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } },
-  };
+  return { description, content: { 'application/json': { schema: API_ERROR } } };
 }
 
 /** What the guard can answer before the handler of a route with `access` runs. */

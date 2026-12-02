@@ -100,6 +100,10 @@ function userError(error: unknown): CodedError {
   switch (code) {
     case 'auth/email-already-exists':
       return new CodedError(CODES.IDENTITY_EMAIL_EXISTS);
+    // Only `createUser` takes a uid to create. The SDK resends a creation whose answer was lost, and
+    // the resend meets the user that the first request created (D-SIGNUPORPHAN).
+    case 'auth/uid-already-exists':
+      return new CodedError(CODES.IDENTITY_UID_EXISTS);
     case 'auth/user-not-found':
       return new CodedError(CODES.IDENTITY_USER_NOT_FOUND);
     default:

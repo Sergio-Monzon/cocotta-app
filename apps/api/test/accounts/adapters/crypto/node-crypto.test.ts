@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  randomAccountIds,
+  sha256InvitationCodeHash,
+} from '../../../../src/accounts/adapters/crypto/node-crypto.js';
+
+describe('The hash of an invitation code (ADR-0011)', () => {
+  // The test vector of FIPS 180-2 for «abc», so that the table and the script of T9 agree with any
+  // other SHA-256.
+  it('is the SHA-256 of the text, in 32 bytes', () => {
+    const hash = sha256InvitationCodeHash.of('abc');
+
+    expect(hash).toHaveLength(32);
+    expect(Buffer.from(hash).toString('hex')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
+});
+
+describe('The id of a new account (ADR-0011)', () => {
+  it('is a random UUID, within the 128 characters that createUser takes', () => {
+    const ids = Array.from({ length: 100 }, () => randomAccountIds.next());
+
+    for (const id of ids) {
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
