@@ -6,6 +6,15 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 **Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, una CI en GitHub Actions que las repite, y Sentry en la API y en la web, apagado mientras no tenga DSN. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
+## Cuenta de prueba
+
+Una cuenta compartida para probar la demo sin invitación, en cuanto la web tenga el inicio de sesión (M2, T10):
+
+- **Correo:** `demo@example.com`
+- **Contraseña:** `tomate azul lunes cuchara`
+
+Es una cuenta sin privilegios, con el alias `demo`, y nadie la puede borrar. El correo es de `example.com`, un dominio reservado que no recibe mensajes, así que la cuenta nace ya verificada. Lo que cambie quien la use lo deshace el script de las cuentas de demo, que el PO vuelve a ejecutar cuando hace falta: la contraseña, el correo, la zona horaria o la respuesta del onboarding ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)). En el entorno local, Compose la crea en cada arranque.
+
 ## Stack previsto
 
 | Pieza    | Elección                                                          |
@@ -164,12 +173,15 @@ docker compose up -d --build --wait
 | `firebase-auth` | Emulador de Firebase Auth, con el proyecto `demo-cocotta` | `127.0.0.1:9099` |
 | `migrate`       | Aplica las migraciones pendientes y termina               | —                |
 | `seed`          | Aplica las semillas de demo y termina                     | —                |
+| `demo-accounts` | Crea o restaura las cuentas de demo y termina             | —                |
 | `api`           | La API, en `GET /health`                                  | `127.0.0.1:3000` |
 | `web`           | La web, compilada y servida como archivos estáticos       | `127.0.0.1:8080` |
 
 Si la migración o las semillas fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
 
 Las contraseñas son de usar y tirar, y los puertos solo escuchan en esta máquina. Para cambiarlos, copia `.env.example` en `.env`.
+
+Las cuentas de demo están en el emulador y en Postgres: la [cuenta de prueba](#cuenta-de-prueba) y dos privadas, `pruebas_uno` y `pruebas_dos`, con las contraseñas de usar y tirar de `apps/api/seeds/demo/accounts.json`, que solo valen en el emulador. `docker compose down` conserva las filas, pero el emulador pierde sus usuarios cada vez que se para: el siguiente `up` los vuelve a crear con el mismo `uid`.
 
 ```sh
 docker compose down     # Para todo y conserva los datos

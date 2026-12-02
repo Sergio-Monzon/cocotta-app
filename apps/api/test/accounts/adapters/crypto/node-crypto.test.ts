@@ -1,7 +1,9 @@
+import { checkPassword } from '@cocotta/domain';
 import { describe, expect, it } from 'vitest';
 
 import {
   nodeRandomBytes,
+  nodeRandomPasswords,
   randomAccountIds,
   sha256InvitationCodeHash,
 } from '../../../../src/accounts/adapters/crypto/node-crypto.js';
@@ -36,5 +38,18 @@ describe('The random bytes of an invitation code (T9)', () => {
 
     for (const bytes of draws) expect(bytes).toHaveLength(24);
     expect(new Set(draws.map((bytes) => Buffer.from(bytes).toString('hex'))).size).toBe(100);
+  });
+});
+
+describe('The drawn password of a private demo account (T9, D3)', () => {
+  it('has 20 characters of base64url, 120 bits, different each time', () => {
+    const passwords = Array.from({ length: 100 }, () => nodeRandomPasswords.next());
+
+    for (const password of passwords) expect(password).toMatch(/^[A-Za-z0-9_-]{20}$/);
+    expect(new Set(passwords).size).toBe(100);
+  });
+
+  it('keeps the password policy (D-PASSWORD15)', () => {
+    expect(checkPassword(nodeRandomPasswords.next())).toEqual({ ok: true });
   });
 });

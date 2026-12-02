@@ -38,6 +38,11 @@ const codes = {
   DATABASE_URL_INVALID: 'DATABASE_URL_INVALID',
   /** `DATABASE_URL` is not set, or is empty, so the API has no database to work with. */
   DATABASE_URL_MISSING: 'DATABASE_URL_MISSING',
+  /**
+   * The script of the demo accounts drew ten passwords for a private account, and each one held a
+   * word of its context (D-PASSWORDWORDS). With 120 random bits, it does not happen (T9).
+   */
+  DEMO_PASSWORD_NOT_DRAWN: 'DEMO_PASSWORD_NOT_DRAWN',
   /** The email does not have the shape of an address that Identity Platform takes (ADR-0011). */
   EMAIL_INVALID: 'EMAIL_INVALID',
   /** The account has not verified its email yet, and the route asks for it (D-PASSWORD). */

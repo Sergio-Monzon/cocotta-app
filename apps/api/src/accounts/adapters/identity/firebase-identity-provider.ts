@@ -117,7 +117,8 @@ function tokenError(error: unknown): CodedError {
   }
 }
 
-function userError(error: unknown): CodedError {
+/** Also for the demo users of T9 (`firebase-demo-users.ts`), which meet the same refusals. */
+export function userError(error: unknown): CodedError {
   const code = firebaseCodeOf(error);
   switch (code) {
     case 'auth/email-already-exists':

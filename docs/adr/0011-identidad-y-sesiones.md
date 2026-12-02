@@ -410,6 +410,44 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - **La cuenta del README se niega con 403** (D-DELETE). Cómo se marca es de T9 y T13.
 - **Borrar el usuario revoca sus tokens,** y el _guard_ rechaza a las demás sesiones de la cuenta en su siguiente petición, porque ya no tiene fila: la web les muestra «Tu sesión ha caducado» (c15).
 
+## Las cuentas de demo (T9)
+
+**Lo decide el PO** el 2/12/2026, con las opciones recomendadas: D-READMERESTORE, D-DEMOACCOUNTS y D-READMECREDS (`odd/tasks/m2-cuentas.md`, «Decisiones»).
+
+- **Qué son:** la cuenta del README, que publica su correo y su contraseña para que cualquiera pruebe la demo (ADR-0003), y dos cuentas privadas del PO. Todas empiezan en Europe/Madrid (D-TZ) y con el correo ya verificado, porque un correo de `example.com` no recibe mensajes y nadie podría verificarlo.
+
+  | Cuenta | Alias | Correo | Contraseña |
+  | --- | --- | --- | --- |
+  | Del README | `demo` | `demo@example.com` | La que publica el README, en `accounts.json` |
+  | Privada | `pruebas_uno` | `pruebas.uno@example.com` | En el emulador, la del archivo; fuera de él, sorteada |
+  | Privada | `pruebas_dos` | `pruebas.dos@example.com` | Igual |
+
+- **Dónde están:** en `apps/api/seeds/demo/accounts.json`, que solo lleva la imagen `seed` (ADR-0004). Cada cuenta tiene un `uid` fijo, el mismo aquí y en Identity Platform, para que el script la encuentre cada vez. El script comprueba cada campo con las mismas reglas del dominio que el alta: el alias en su forma guardada, el correo, la política de la contraseña con el alias y el correo, y la zona.
+- **El script:** `npm run demo:accounts`, en `apps/api`. Compose lo ejecuta en cada `up`, contra el emulador, y el PO, contra la demo pública (T14). Para cada cuenta, en el orden del archivo:
+  1. **La fila.** Si no existe y la clave del alias está libre, escribe la clave y la fila en una transacción, con la misma sentencia de `alias_keys` que el alta. Si la clave está ocupada, como después de borrar la cuenta, la salta y lo dice: su alias no vuelve nunca (ADR-0013).
+  2. **El usuario,** con el Admin SDK, por un puerto propio, `DemoIdentityUsers`, porque `IdentityProvider` crea el correo sin verificar. Sus errores se traducen como los del alta, a un `CodedError` sin causa, porque el error del SDK guarda la contraseña.
+
+  Un rechazo de Identity Platform con código hace fallar solo su cuenta, y el script termina con 1. Un error sin código es un fallo del código, y para el script.
+
+- **La cuenta del README se restaura en cada ejecución** (D-READMERESTORE):
+  - en Identity Platform, su correo y su contraseña, el correo verificado y la cuenta activada, y se terminan sus sesiones;
+  - en su fila, Europe/Madrid, sin cambio de zona pendiente, sin respuesta de 17a, sin preferencias de ACC-1 (que hasta T12 nadie escribe) y protegida.
+- **El riesgo que se acepta** (D-READMERESTORE): con la contraseña publicada y la clave pública de la web, cualquiera puede cambiar en Identity Platform la contraseña (`updatePassword`) o el correo (`verifyBeforeUpdateEmail`, a una dirección suya), o pedir correos de restablecimiento.
+  - Identity Platform solo deja desactivar el alta y el borrado desde el cliente («El alta desde el cliente, desactivada»).
+  - Sus funciones de bloqueo solo existen antes de crear un usuario, de iniciar sesión, de enviar un correo y de enviar un SMS, y necesitan Cloud Functions, que el TFM no despliega (documentación de Firebase, «Extend Firebase Authentication with blocking functions», leída el 2/12/2026).
+  - Así que la cuenta puede dejar de funcionar hasta que el PO vuelva a ejecutar el script. La restauración automática llega con la nocturna, en M6 (ADR-0007).
+- **Las contraseñas privadas** (D-DEMOACCOUNTS):
+  - **en el emulador,** las de usar y tirar del archivo, que solo valen allí;
+  - **fuera de él,** el script sortea una: 15 bytes aleatorios en base64url, 20 caracteres y 120 bits, como un código de invitación. Comprueba la política con el alias y el correo, sortea otra si no la cumple, y la enseña una sola vez. Nunca la guarda ni la registra.
+  - **Las de usar y tirar nunca salen del emulador:** el script lo decide por `FIREBASE_AUTH_EMULATOR_HOST`, que `readIdentitySettings` solo admite con un proyecto `demo-` y fuera de Cloud Run.
+- **Una cuenta privada que ya existe conserva su contraseña:** el script nunca la cambia en silencio. **Si el PO la pierde,** `npm run demo:accounts -- --reset-password <alias>` sortea otra, la enseña una vez y termina sus sesiones; en el emulador, vuelve a la del archivo. La del README no lo necesita, porque se restaura siempre.
+- **Lo que escribe en la terminal:** una línea por cuenta, con la contraseña solo cuando la acaba de sortear. Nunca `DATABASE_URL` ni las contraseñas del archivo. Como un job de Cloud Run guardaría esa salida en Cloud Logging, una contraseña se sortea desde la máquina del PO (T14).
+- **Sin entrada de _gitleaks_** (D-READMECREDS): la contraseña publicada es una frase con espacios, y _gitleaks_ 8.30.1, con sus reglas, no la marca, ni en `accounts.json` ni en el README (comprobado el 2/12/2026 sobre los commits de T9). Una contraseña aleatoria sí la marcaría, como `generic-api-key`. Si una versión futura la marca, la excepción va en `.gitleaksignore`, con su huella (ADR-0005).
+- **Las pruebas:**
+  - **unitarias** del caso de uso `SetUpDemoAccounts`, con sustitutos;
+  - **de integración** del script contra Postgres y el emulador: la creación, la repetición sin cambios, la restauración tras los cambios de un visitante con sus sesiones terminadas, la cuenta borrada, `--reset-password` y el _trigger_ de T3; y el caso de uso con contraseñas sorteadas;
+  - **la e2e,** que inicia sesión con el correo y la contraseña que lee del README y llama a `GET /me` en Compose.
+
 ## El emulador
 
 - **En local y en la CI,** el emulador de Firebase Auth de Compose, con el proyecto `demo-cocotta` (ADR-0004). Un proyecto `demo-` no tiene recursos reales, así que lo que no esté emulado falla.
