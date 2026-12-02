@@ -185,6 +185,21 @@ describe('The global guard, against Postgres and the Auth emulator', () => {
     expect(typeof response.json<{ signedInAt: unknown }>().signedInAt).toBe('string');
   });
 
+  // D-FRESHSESSION, through the real Admin SDK: with `checkRevoked`, it also asks the emulator for
+  // the user. The emulator always does, so this proves that the route works, not what it asks: the
+  // unit test of the adapter and the HTTP tests of the guard see that.
+  it('lets a verified account through on a route marked @RequireFreshSession()', async () => {
+    const person = await newAccount('ana');
+    const unverified = await signIn(person);
+    expect((await get('/probe/fresh-session', unverified)).statusCode).toBe(403);
+    await started().emulator.verifyEmail(person.email, unverified);
+
+    const response = await get('/probe/fresh-session', await signIn(person));
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ id: person.uid, emailVerified: true });
+  });
+
   // Ana's token is Ana's account, however many accounts there are.
   it('never gives one account the token of another', async () => {
     const ana = await newAccount('ana');

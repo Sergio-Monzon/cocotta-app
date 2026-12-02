@@ -6,9 +6,9 @@ import type { Access } from './access.js';
 //
 // - `pnpm openapi:generate` fails for an endpoint that is not here;
 // - a test fails if this list and `apps/api/openapi.json` do not name the same operations;
-// - another test sends each endpoint here a request with no session, one with an unverified email
-//   and one with a verified email, and fails if the guard does not answer as `access` says, which
-//   is what the decorators of its route decide (`access.ts`).
+// - another test sends each endpoint here a request with no session, one with an unverified email,
+//   one with a verified email and one whose session was revoked, and fails if the guard does not
+//   answer as `access` says, which is what the decorators of its route decide (`access.ts`).
 //
 // A new endpoint joins this list with its route, in the same commit.
 

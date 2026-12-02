@@ -48,21 +48,23 @@ paths:
 - **Identity Platform se comprueba al arrancar:** `IdentityModule.onApplicationBootstrap` llama a `FirebaseIdentityProvider.checkConnection`, y si falla, la API no escucha (ADR-0011). Las pruebas unitarias que montan la app la sustituyen con `vi.spyOn`, y `startIdentity` solo compila el módulo: `init()` la hace contra el emulador.
 - **`verifyIdToken` tiene un plazo de 10 s** (D-VERIFYDEADLINE): pasado, el adaptador responde `IDENTITY_PROVIDER_UNAVAILABLE`, un 503 que llega a Sentry, y deja que la verificación, que solo lee, termine sola. Con `checkRevoked`, el mismo plazo cubre la petición del usuario. Una operación que escribe, como `createUser`, no lleva plazo: abandonada, podría crear algo después (ADR-0011).
 - **Cada error del Admin SDK se traduce a un `CodedError` sin causa,** en el `switch` del adaptador. El error del SDK guarda la petición que falló, con la contraseña y el correo (comprobado con 14.5.1). Un código del SDK sin traducción acaba en `IDENTITY_PROVIDER_FAILED`, y nunca se reenvía su error.
-- **`checkRevoked`, solo para borrar la cuenta y cambiar el alias.** Con el emulador, el SDK comprueba siempre la revocación y la cuenta, así que solo la prueba unitaria del adaptador ve lo que pide.
+- **`checkRevoked`, solo para borrar la cuenta y cambiar el alias,** y solo desde el _guard_, con `@RequireFreshSession()` («Autorización»). Con el emulador, el SDK comprueba siempre la revocación y la cuenta, así que solo las pruebas unitarias y HTTP, con el proveedor sustituto, ven lo que se pide.
 - **La API no envía correos.** El de verificación lo pide la web, y la API solo lee `emailVerified` del token.
 - **Las pruebas de integración** usan el emulador de Compose, construido desde `docker/firebase-auth` con Testcontainers (`test/integration/support/firebase-auth.ts`), con correos de `example.com`. Las del adaptador borran las cuentas del emulador antes de cada prueba.
 
 ## Autorización
 
-- **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado, salvo que diga otra cosa con un decorador de `shared/auth/access.ts`:
-  - `@Public()`: sin sesión. Solo `/health` y el alta.
-  - `@AllowUnverifiedEmail()`: sesión, con el correo sin verificar. Solo `GET /me`.
+- **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado (`verified`), salvo que diga otra cosa con un decorador de `shared/auth/access.ts`. Son los cuatro niveles de la matriz:
+  - `@Public()` (`public`): sin sesión. Solo `/health` y el alta.
+  - `@AllowUnverifiedEmail()` (`signed-in`): sesión, con el correo sin verificar. Solo `GET /me`.
+  - Sin decorador (`verified`): sesión y correo verificado.
+  - `@RequireFreshSession()` (`fresh-session`): lo mismo, y además el _guard_ pregunta a Identity Platform si la sesión se revocó (`checkRevoked`). Una revocada responde 401 `IDENTITY_TOKEN_REVOKED`. Solo para lo que no tiene vuelta atrás: `PATCH /me/alias` y, en T13, `DELETE /me` (D-FRESHSESSION). Cuesta una petición más a Google en cada uso, así que una ruta nueva no lo lleva sin un motivo escrito en ADR-0011. Solo cubre `checkRevoked`: un inicio de sesión reciente (`signedInAt`) lo añadiría T13.
 - **En `src`, el decorador va en el método,** no en el controlador, para que una ruta nueva del mismo controlador no herede sin querer lo público. Las rutas de las pruebas también pasan por el _guard_, y un controlador de prueba que no trata de sesiones puede ser `@Public()` entero.
 - **La cuenta actual llega con `@CurrentAccount()`** (`shared/auth/current-account.decorator.ts`): `me(@CurrentAccount() account: SignedInAccount)`. El _handler_ se la pasa a su caso de uso, nunca el token. En una ruta pública no hay cuenta, y pedirla responde 500.
-- **Cada endpoint nuevo entra en la matriz** (`shared/auth/authorization-matrix.ts`), en el mismo commit que su ruta, con lo que pide: `public`, `signed-in` o `verified`. Sin eso, `pnpm openapi:generate` falla y lo nombra. Una prueba compara la matriz con `openapi.json`, y otra comprueba que el _guard_ responde lo que dice la matriz.
-- **El _guard_ nunca pide `checkRevoked`.** Borrar la cuenta y cambiar el alias lo piden en su caso de uso (ADR-0011).
+- **Cada endpoint nuevo entra en la matriz** (`shared/auth/authorization-matrix.ts`), en el mismo commit que su ruta, con lo que pide: `public`, `signed-in`, `verified` o `fresh-session`. Sin eso, `pnpm openapi:generate` falla y lo nombra. Una prueba compara la matriz con `openapi.json`, y otra envía a cada endpoint una petición sin sesión, una con el correo sin verificar, una verificada y una con la sesión revocada, y comprueba que el _guard_ responde lo que dice la matriz.
+- **`checkRevoked` lo pide el _guard_, nunca un caso de uso** (D-FRESHSESSION): la ruta lleva `@RequireFreshSession()`, y el token no sale del _guard_. El caso de uso recibe la cuenta, como en cualquier otra ruta (ADR-0011).
 - En cada caso de uso se comprueba quién es el dueño y qué es público. No se usan políticas por fila en la base de datos.
-- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno. `test/support/probe.controller.ts` tiene una ruta de prueba para cada clase de acceso.
+- Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno. `test/support/probe.controller.ts` tiene una ruta de prueba para cada clase de acceso, y el proveedor sustituto de `test/support/fakes.ts` sabe de una sesión revocada (`revokedSession`), que solo rechaza con `checkRevoked`, como Identity Platform.
 
 ## Migraciones y semillas
 

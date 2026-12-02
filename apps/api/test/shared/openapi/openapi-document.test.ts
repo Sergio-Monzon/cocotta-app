@@ -4,7 +4,7 @@ import {
   signUpRequestSchema,
   signUpResponseSchema,
 } from '@cocotta/contracts';
-import { Controller, Delete, Get, Module } from '@nestjs/common';
+import { Controller, Delete, Get, Module, Patch } from '@nestjs/common';
 import { getApps } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +23,11 @@ class ThingsController {
 
   @Delete(':id')
   remove(): void {
+    // Only its route matters here.
+  }
+
+  @Patch(':id/name')
+  rename(): void {
     // Only its route matters here.
   }
 }
@@ -121,12 +126,15 @@ describe('createOpenApiDocument', () => {
     const document = await createOpenApiDocument(ThingsModule, [
       { method: 'GET', path: '/things/{id}', access: 'signed-in' },
       { method: 'DELETE', path: '/things/{id}', access: 'verified' },
+      { method: 'PATCH', path: '/things/{id}/name', access: 'fresh-session' },
     ]);
 
     const read = document.paths['/things/{id}']?.get;
     const remove = document.paths['/things/{id}']?.delete;
+    const rename = document.paths['/things/{id}/name']?.patch;
     expect(read?.security).toEqual([{ bearer: [] }]);
     expect(remove?.security).toEqual([{ bearer: [] }]);
+    expect(rename?.security).toEqual([{ bearer: [] }]);
     expect(read?.responses).toMatchObject({
       401: { content: { 'application/json': { schema: ERROR } } },
       503: { content: { 'application/json': { schema: ERROR } } },
@@ -137,6 +145,18 @@ describe('createOpenApiDocument', () => {
       401: { content: { 'application/json': { schema: ERROR } } },
       403: { content: { 'application/json': { schema: ERROR } } },
       503: { content: { 'application/json': { schema: ERROR } } },
+    });
+    // D-FRESHSESSION: a verified email too, and its 401 also says that the session was revoked.
+    expect(rename?.responses).toMatchObject({
+      401: {
+        description: expect.stringContaining('revoked') as string,
+        content: { 'application/json': { schema: ERROR } },
+      },
+      403: { content: { 'application/json': { schema: ERROR } } },
+      503: { content: { 'application/json': { schema: ERROR } } },
+    });
+    expect(remove?.responses['401']).not.toMatchObject({
+      description: expect.stringContaining('revoked') as string,
     });
   });
 

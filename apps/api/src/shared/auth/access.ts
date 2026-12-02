@@ -11,8 +11,11 @@ import type { Reflector } from '@nestjs/core';
  * - `signed-in`: a valid token whose uid has an account here, with the email verified or not. Only
  *   `GET /me`, which tells the web what state the account is in (D-PASSWORD).
  * - `verified`: all of that, and the email verified. Every route that says nothing else.
+ * - `fresh-session`: all of that, and Identity Platform asked, on this request, whether the session
+ *   was revoked (`checkRevoked`). Only what cannot be undone: changing the alias, and deleting the
+ *   account in T13 (D-FRESHSESSION).
  */
-export type Access = 'public' | 'signed-in' | 'verified';
+export type Access = 'public' | 'signed-in' | 'verified' | 'fresh-session';
 
 const ACCESS = 'cocotta:access';
 
@@ -27,6 +30,19 @@ export function Public(): CustomDecorator {
  */
 export function AllowUnverifiedEmail(): CustomDecorator {
   return SetMetadata(ACCESS, 'signed-in' satisfies Access);
+}
+
+/**
+ * The route needs a verified email and a session that was not revoked: the guard verifies the token
+ * with `checkRevoked`, which costs one more request to Identity Platform, so only a route that
+ * cannot be undone asks for it (D-FRESHSESSION, ADR-0011). Without it, a revoked session still
+ * works for up to the hour that its token lasts. The token never leaves the guard.
+ *
+ * Only `checkRevoked`. A recent sign-in (`signedInAt`), which deleting the account will also need,
+ * is for T13 to add.
+ */
+export function RequireFreshSession(): CustomDecorator {
+  return SetMetadata(ACCESS, 'fresh-session' satisfies Access);
 }
 
 /**
