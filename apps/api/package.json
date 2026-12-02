@@ -18,6 +18,7 @@
     "migrate": "node-pg-migrate up --migrations-dir migrations",
     "migrate:down": "node-pg-migrate down --migrations-dir migrations",
     "seed": "node dist/shared/database/seed.js seeds/demo",
+    "invitation:create": "node dist/accounts/adapters/cli/create-invitation.js",
     "openapi:generate": "node dist/shared/openapi/generate.js",
     "openapi:check": "node dist/shared/openapi/check.js"
   },

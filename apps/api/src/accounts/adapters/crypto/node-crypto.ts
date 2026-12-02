@@ -1,7 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import type { AccountIds } from '../../application/ports/account-ids.js';
 import type { InvitationCodeHash } from '../../application/ports/invitation-code-hash.js';
+import type { RandomBytes } from '../../application/ports/random-bytes.js';
 
 /**
  * SHA-256 of the canonical form of the code, as UTF-8 (ADR-0011): the 32 bytes that the table keeps,
@@ -17,4 +18,9 @@ export const sha256InvitationCodeHash: InvitationCodeHash = {
  */
 export const randomAccountIds: AccountIds = {
   next: () => randomUUID(),
+};
+
+/** The secure source of Node, the one that `randomUUID` also uses (T9). */
+export const nodeRandomBytes: RandomBytes = {
+  next: (length) => randomBytes(length),
 };

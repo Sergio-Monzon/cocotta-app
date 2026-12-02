@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  nodeRandomBytes,
   randomAccountIds,
   sha256InvitationCodeHash,
 } from '../../../../src/accounts/adapters/crypto/node-crypto.js';
@@ -26,5 +27,14 @@ describe('The id of a new account (ADR-0011)', () => {
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     }
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('The random bytes of an invitation code (T9)', () => {
+  it('gives as many bytes as asked, different each time', () => {
+    const draws = Array.from({ length: 100 }, () => nodeRandomBytes.next(24));
+
+    for (const bytes of draws) expect(bytes).toHaveLength(24);
+    expect(new Set(draws.map((bytes) => Buffer.from(bytes).toString('hex'))).size).toBe(100);
   });
 });
