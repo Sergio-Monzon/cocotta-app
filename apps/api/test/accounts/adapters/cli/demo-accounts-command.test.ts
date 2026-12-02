@@ -100,6 +100,12 @@ describe('The command of the demo accounts, before it connects (T9)', () => {
     expect(await refused([folder])).toContain('accounts.json is not JSON');
   });
 
+  it('says that nothing was set up when the database does not answer, without its password', async () => {
+    const text = await refused([SEEDS]);
+
+    expect(text).toContain('The demo accounts were not set up.');
+  });
+
   it('resets only the password of a private account that the file names', async () => {
     expect(await refused([SEEDS, '--reset-password', 'nadie'])).toContain(
       'nadie is not a private demo account',

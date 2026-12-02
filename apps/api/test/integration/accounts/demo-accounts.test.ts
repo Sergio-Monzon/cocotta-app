@@ -244,6 +244,33 @@ describe('The demo accounts, on a real Postgres and the emulator (T9)', () => {
     await expect(admin().getUser(DOS_ID)).rejects.toMatchObject({ code: 'auth/user-not-found' });
   });
 
+  it('reports the code of a refusal, goes on with the rest, and ends with 1', async () => {
+    if (emulator === undefined) throw new Error('No emulator: beforeAll did not finish.');
+    // Someone else already has the email of pruebas_uno, as Identity Platform would say.
+    await admin().createUser({
+      email: 'pruebas.uno@example.com',
+      password: 'someone else entirely',
+    });
+    const output = recordingOutput();
+
+    const exitCode = await runDemoAccountsCommand(
+      [DEMO_SEEDS_FOLDER],
+      {
+        DATABASE_URL: databaseUrl,
+        FIREBASE_PROJECT_ID: emulator.projectId,
+        FIREBASE_AUTH_EMULATOR_HOST: emulator.host,
+      },
+      output,
+    );
+
+    expect(exitCode).toBe(1);
+    expect(output.text()).toContain(
+      'pruebas_uno <pruebas.uno@example.com>: failed with IDENTITY_EMAIL_EXISTS.',
+    );
+    expect(output.text()).toContain('pruebas_dos <pruebas.dos@example.com>: created');
+    expect(output.text()).not.toContain('someone else entirely');
+  });
+
   it('keeps the README account from deletion, with the trigger of T3 (D-DELETE)', async () => {
     await command();
 

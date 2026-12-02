@@ -61,6 +61,7 @@ describe('The file of the demo accounts (T9)', () => {
     expect(problemsOf(null)).toEqual(['the file is not an object']);
     expect(problemsOf(file({ readme: undefined }))).toContain('readme: not an object');
     expect(problemsOf(file({ private: {} }))).toContain('private: not a list');
+    expect(problemsOf(file({ private: ['pruebas_uno'] }))).toContain('private[0]: not an object');
     expect(problemsOf(file({ timeZone: 3 }))).toContain('timeZone: not a text');
   });
 
