@@ -87,9 +87,11 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm db:migrate` | Aplica las migraciones pendientes a la base de datos de `DATABASE_URL` |
 | `pnpm db:migrate:down` | Deshace la última migración de esa base de datos |
 | `pnpm db:seed` | Compila la API y aplica `apps/api/seeds/demo` a esa base de datos |
+| `pnpm db:invitation` | Compila la API, crea una invitación en esa base de datos y enseña su código una sola vez. La base de datos solo guarda su SHA-256 |
+| `pnpm db:demo-accounts` | Compila la API, y crea o restaura las cuentas de demo en esa base de datos y en Identity Platform. Necesita además `FIREBASE_PROJECT_ID` y unas credenciales, o el emulador ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)) |
 | `pnpm check:no-coverage-ignore` | Falla si el código que mide una puerta de cobertura tiene comentarios que la ignoran |
 | `pnpm check:vendored-skills` | Falla si una skill de terceros de `.claude/skills/` ya no coincide byte a byte con su commit de origen. Necesita red |
-| `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones o las semillas. Necesita Docker y el proyecto parado, y borra lo que arranca |
+| `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Necesita Docker y el proyecto parado, y borra lo que arranca |
 | `pnpm check:deploy-config` | Decide si la CI de `main` puede desplegar: con ninguna variable del despliegue lo omite, y con solo algunas, o con una de otra forma, falla y las nombra ([ADR-0007](docs/adr/0007-despliegue.md)) |
 | `pnpm check:deployment` | Comprueba la demo desplegada: la revisión de Cloud Run, `/health` con CORS, y que Pages sirve la compilación nueva con las cabeceras de `_headers`. Necesita red |
 
@@ -146,7 +148,7 @@ GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TO
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
-| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
 | Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
@@ -177,7 +179,7 @@ docker compose up -d --build --wait
 | `api`           | La API, en `GET /health`                                  | `127.0.0.1:3000` |
 | `web`           | La web, compilada y servida como archivos estáticos       | `127.0.0.1:8080` |
 
-Si la migración o las semillas fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
+Si la migración, las semillas o las cuentas de demo fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
 
 Las contraseñas son de usar y tirar, y los puertos solo escuchan en esta máquina. Para cambiarlos, copia `.env.example` en `.env`.
 

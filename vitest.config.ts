@@ -37,8 +37,9 @@ export default defineConfig(({ mode }) => ({
         // `apps/web/test/shared/ui`, and those tests are what counts.
         '**/*.stories.tsx',
         // Entry points: they only start the app or a command, and what they start is tested. They
-        // run for real elsewhere: Compose starts the API, the web and the seeds, the web image
-        // compiles the tokens, and CI runs `pnpm openapi:check` on every push. `instrument.ts`
+        // run for real elsewhere: Compose starts the API, the web, the seeds and the demo accounts,
+        // the web image compiles the tokens, and CI runs `pnpm openapi:check` on every push. The PO
+        // runs the invitation script, whose command the integration tests run against Postgres. `instrument.ts`
         // only hands the environment to `startSentry`, which has its own tests.
         'apps/api/src/main.ts',
         'apps/api/src/instrument.ts',
@@ -48,6 +49,8 @@ export default defineConfig(({ mode }) => ({
         // e2e tests run the page from the Compose build.
         'apps/web/src/main.tsx',
         'apps/api/src/shared/database/seed.ts',
+        'apps/api/src/accounts/adapters/cli/create-invitation.ts',
+        'apps/api/src/accounts/adapters/cli/demo-accounts.ts',
         'apps/api/src/shared/openapi/generate.ts',
         'apps/api/src/shared/openapi/check.ts',
         'packages/tokens/src/cli.ts',
