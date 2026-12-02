@@ -7,6 +7,10 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  ACCOUNT_SETTINGS_STORE,
+  type AccountSettingsStore,
+} from '../../../src/accounts/application/ports/account-settings-store.js';
 import { AppModule } from '../../../src/app.module.js';
 import { CLOCK, type Clock } from '../../../src/shared/clock/clock.js';
 import { createDatabase, type Database } from '../../../src/shared/database/database.js';
@@ -235,6 +239,23 @@ describe('/me, against Postgres and the Auth emulator', () => {
       });
     });
 
+    // D-TZ: asking for the zone in force again, as «Usar la de este dispositivo» does after a trip,
+    // cancels the change that waits, and the row drops both of its columns.
+    it('cancels a pending zone when asked for the zone in force', async () => {
+      const person = await newPerson('ana', { at: new Date('2026-12-02T09:00:00Z') });
+      now = new Date('2026-12-02T10:00:00Z');
+      await call('PATCH', '/me', person.token, { timeZone: 'Asia/Tokyo' });
+
+      const response = await call('PATCH', '/me', person.token, { timeZone: 'Europe/Madrid' });
+
+      expect(response.json()).toMatchObject({ timeZone: 'Europe/Madrid', pendingTimeZone: null });
+      expect(await rowOf(person.alias)).toMatchObject({
+        time_zone: 'Europe/Madrid',
+        pending_time_zone: null,
+        pending_time_zone_starts_on: null,
+      });
+    });
+
     // D-ONBOARDINGAJUSTES: Ajustes shows the answer of 17a and lets the person change it.
     it('saves the answer of 17a, and changes it again', async () => {
       const person = await newPerson('ana');
@@ -300,6 +321,18 @@ describe('/me, against Postgres and the Auth emulator', () => {
       expect(await rowOf(bea.alias)).toEqual(beaBefore);
       expect(asAna.body).not.toContain(beaBefore.id);
     });
+  });
+
+  // An account deleted after the guard let the request through (ADR-0011): the port finds no row,
+  // with a lock or without, and the use cases answer `ACCOUNT_NOT_FOUND`.
+  it('finds no account for an id without a row, with or without a lock', async () => {
+    const store = started().app.get<AccountSettingsStore>(ACCOUNT_SETTINGS_STORE);
+    const id = randomUUID();
+
+    await expect(store.read(id)).resolves.toBeUndefined();
+    await expect(
+      store.inTransaction((transaction) => transaction.lock(id)),
+    ).resolves.toBeUndefined();
   });
 
   // The row is locked while a change works on it, and each change writes only what it was sent, so
