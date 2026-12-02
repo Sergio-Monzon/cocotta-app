@@ -144,6 +144,269 @@
         ],
         "security": []
       }
+    },
+    "/me": {
+      "get": {
+        "operationId": "MeController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The account of the session, as the web needs it for its routes and for Perfil › Ajustes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "MeController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timeZone": {
+                    "type": "string"
+                  },
+                  "onboardingAnswer": {
+                    "type": "string",
+                    "enum": [
+                      "gusto",
+                      "diario"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. A body with no field changes nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the one of the contract, or the zone is not an IANA zone (TIME_ZONE_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "info": {

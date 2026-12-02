@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION) (M2, T7, tramo 7) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION), y con `/me`, la cuenta de la sesión (M2, T7, tramo 7) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -261,6 +261,45 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   - Si pierde todas las respuestas, el SDK repite la petición 4 veces tras `ECONNRESET`, con unos 7 s de esperas, y termina con un error de red.
   - Si pierde solo la primera, la repetición responde `auth/uid-already-exists`.
   - En los dos casos, la prueba comprueba que el usuario ya no existe.
+
+## La cuenta de la sesión: `/me` (T7, tramo 7)
+
+**Elecciones técnicas de Claude** del 2/12/2026, dentro de lo que deciden D-TZ, D-TZPICK, D-ONBOARDING, D-ONBOARDINGAJUSTES, D-ALIASFREQ, D-ALIASFIRST y D-FRESHSESSION.
+
+- **Ninguna ruta de `/me` toma el id de una cuenta.** La cuenta sale siempre de la sesión, con `@CurrentAccount()`: no hay un id que cambiar, y un cuerpo que nombra otro campo, como `id`, responde 400 `REQUEST_BODY_INVALID` (los contratos son `z.strictObject`). Las pruebas de integración lo comprueban con dos cuentas: lo que hace una nunca llega a la fila de la otra.
+- **Las rutas y lo que piden** (la matriz de autorización):
+
+  | Ruta | Acceso | Para qué |
+  | --- | --- | --- |
+  | `GET /me` | `signed-in` (`@AllowUnverifiedEmail()`) | La cuenta, también con el correo sin verificar: la web sabe así que tiene que enseñar c7 |
+  | `PATCH /me` | `verified` | La zona horaria y la respuesta de 17a, cada una por su lado |
+
+### Lo que responde `GET /me`
+
+Lo que la web necesita para sus rutas (G2 § 15, «El recorrido») y para Perfil › Ajustes (c10 a c12), y nada más (`meResponseSchema`, en `packages/contracts`):
+
+| Campo | Qué es | Para qué |
+| --- | --- | --- |
+| `alias` | La forma guardada (ADR-0013) | c10, y los avisos de c11 y c13, que lo citan |
+| `emailVerified` | Lo que dice el token de esta petición, no una columna | Enseñar c7 hasta que se verifique (D-PASSWORD) |
+| `timeZone` | La zona en vigor en el instante de la petición, como la nombra `Intl` | `ajustes.zona.valor`, y comparar con la del dispositivo (c12) |
+| `pendingTimeZone` | `{ timeZone, startsOn }`: el cambio que espera a su día, o `null` | `ajustes.zona.pendiente` (D-TZ) |
+| `onboardingAnswer` | `gusto`, `diario` o `null` | Volver a preguntar 17a si falta, y enseñarla en Ajustes (D-ONBOARDING, D-ONBOARDINGAJUSTES) |
+| `aliasChange` | `{ allowed, firstAllowedOn }`: si hoy se puede cambiar el alias, y desde qué día local | «Cambiar el alias» o `ajustes.alias.proximo` (D-ALIASFREQ) |
+
+- **Lo que no va:** el id, que la web no necesita y el SDK ya tiene; el correo, que vive en Identity Platform y la web lee del SDK; la clave del alias, que nunca se enseña (ADR-0013); `deletion_protected`, porque el error de la cuenta del README llega al intentar borrarla (T13); y las preferencias de ACC-1, que llegan con su sincronización (T12, D-ACCSYNC).
+- **Los días son de la cuenta,** como texto `AAAA-MM-DD` (`z.iso.date()`), en la zona en vigor. La web los pinta con `{fecha, date, long}`.
+- **Un cambio de zona que ya empezó** se enseña como la zona en vigor, sin escribir nada (`settleTimeZone`, en el dominio). La fila sigue con su cambio pendiente hasta el siguiente cambio de zona, que la asienta (`changeTimeZone`). Los 30 días del alias se cuentan en esa zona en vigor (ADR-0013 § 7).
+- **Una cuenta borrada entre el _guard_ y la lectura** responde 401 `ACCOUNT_NOT_FOUND`, como habría respondido el _guard_.
+
+### `PATCH /me`
+
+- **El cuerpo** (`updateMeRequestSchema`) tiene dos campos opcionales: `timeZone`, un texto, y `onboardingAnswer`, `gusto` o `diario`. El que falta se queda como estaba. La zona la comprueba el dominio, para que su rechazo tenga su código; la respuesta de 17a es una de dos opciones que la web elige, así que la comprueba el contrato, y el OpenAPI la publica como un `enum`.
+- **El orden:** primero las reglas del dominio, sin tocar la base de datos (`TIME_ZONE_INVALID`, 400). Después, una transacción que bloquea la fila de la cuenta (`SELECT … FOR UPDATE`), la lee y escribe solo lo que llegó. Con la fila bloqueada, dos cambios de la misma cuenta, o un cambio y un cambio de alias, esperan uno al otro y trabajan sobre lo que dejó el anterior. La zona escribe sus tres columnas juntas, así que las restricciones de la tabla siempre ven la zona y su cambio pendiente como los dejó el dominio.
+- **La zona nueva vale desde el día local siguiente,** en la zona en vigor (D-TZ). Pedir la zona en vigor cancela un cambio pendiente; pedir otra sustituye al que esperaba.
+- **Un cuerpo sin campos no cambia nada,** como un _merge patch_ vacío (RFC 7396): responde la cuenta tal como está, sin abrir una transacción.
+- **La respuesta 200** es la cuenta, como en `GET /me`, para que la web no tenga que volver a pedirla.
+- **Las respuestas:** 200; 400 `REQUEST_BODY_INVALID` o `TIME_ZONE_INVALID`; y las del _guard_ (401, 403 y 503).
 
 ## El alta desde el cliente, desactivada
 

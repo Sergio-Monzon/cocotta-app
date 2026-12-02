@@ -7,6 +7,7 @@ import {
   type AuthorizationEntry,
 } from '../../../src/shared/auth/authorization-matrix.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
+import { fakeAccountSettingsStore, settingsOf } from '../../support/account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../support/fakes.js';
 import { testingAppModule } from '../../support/testing-app.js';
 
@@ -42,6 +43,10 @@ describe('Each endpoint of the matrix, against the guard of the running routes',
         revoked: { revokedSession: identityOf(ACCOUNT, true) },
       }),
       accounts: fakeAccounts([ACCOUNT]),
+      // So that a route of `/me` that the guard lets through answers as it would, not with the
+      // `ACCOUNT_NOT_FOUND` of a row that the stand-in does not have.
+      accountSettings: fakeAccountSettingsStore({ [ACCOUNT]: settingsOf('cook_of_the_test') })
+        .store,
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,

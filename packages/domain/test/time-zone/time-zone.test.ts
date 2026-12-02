@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { addDays, localDateOf } from '../../src/time-zone/local-date.js';
 import {
+  changeTimeZone,
   effectiveTimeZone,
   nextLocalDay,
   parseTimeZone,
   scheduleTimeZoneChange,
+  settleTimeZone,
   type AccountTimeZone,
 } from '../../src/time-zone/time-zone.js';
 
@@ -212,6 +214,65 @@ describe('D-TZ: the zone in force at an instant', () => {
 
         expect(switched(earlier) && !switched(later)).toBe(false);
       }),
+    );
+  });
+});
+
+// What `GET /me` shows: the zone in force, and the pending change only while it waits for its day.
+// Nothing is written: the row keeps the pending change until the next change of zone settles it.
+describe('D-TZ: the zone of the account as it stands at an instant', () => {
+  const account: AccountTimeZone = {
+    timeZone: 'Europe/Madrid',
+    pending: { timeZone: 'America/Mexico_City', startsOn: '2026-11-27' },
+  };
+
+  it('is the account itself without a pending change', () => {
+    expect(settleTimeZone(MADRID, at('2030-01-01T00:00:00Z'))).toEqual(MADRID);
+  });
+
+  it('keeps the pending change until the last instant of the day before, in the current zone', () => {
+    expect(settleTimeZone(account, at('2026-11-26T22:59:59.999Z'))).toEqual(account);
+  });
+
+  it('makes the pending zone the current one from the first instant of its day', () => {
+    expect(settleTimeZone(account, at('2026-11-26T23:00:00Z'))).toEqual({
+      timeZone: 'America/Mexico_City',
+      pending: null,
+    });
+  });
+
+  it('property: it keeps the zone in force, and settling twice changes nothing more', () => {
+    fc.assert(
+      fc.property(instant, (now) => {
+        const settled = settleTimeZone(account, now);
+
+        expect(settled.timeZone).toBe(effectiveTimeZone(account, now));
+        expect(effectiveTimeZone(settled, now)).toBe(effectiveTimeZone(account, now));
+        expect(settleTimeZone(settled, now)).toEqual(settled);
+      }),
+    );
+  });
+});
+
+// `PATCH /me` checks the zone before it opens its transaction, and changes the row inside it.
+describe('D-TZ: a change to a zone that was already accepted', () => {
+  it('property: is what scheduling the change of the zone as written gives', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...ZONES),
+        fc.constantFrom(...ZONES),
+        instant,
+        (current, requested, now) => {
+          const account: AccountTimeZone = { timeZone: current, pending: null };
+          const parsed = parseTimeZone(requested.toLowerCase());
+          if (!parsed.ok) throw new Error(`${requested} should have been accepted`);
+
+          expect(scheduleTimeZoneChange(account, requested.toLowerCase(), now)).toEqual({
+            ok: true,
+            account: changeTimeZone(account, parsed.timeZone, now),
+          });
+        },
+      ),
     );
   });
 });

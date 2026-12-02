@@ -26,4 +26,9 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'GET', path: '/health', access: 'public' },
   // The sign-up: whoever has an invitation has no session yet (D-REGISTRO, ADR-0011).
   { method: 'POST', path: '/accounts', access: 'public' },
+  // The account of the session, also with the email not verified yet: it tells the web to show the
+  // screen that asks for it (D-PASSWORD).
+  { method: 'GET', path: '/me', access: 'signed-in' },
+  // The zone and the answer of 17a, which Ajustes changes (D-TZ, D-ONBOARDINGAJUSTES).
+  { method: 'PATCH', path: '/me', access: 'verified' },
 ];

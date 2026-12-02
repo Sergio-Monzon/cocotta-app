@@ -17,7 +17,7 @@ export class ProbeController {
     return { ok: true };
   }
 
-  // What `GET /me` will be: a session, with the email verified or not (ADR-0011).
+  // As `GET /me`: a session, with the email verified or not (ADR-0011).
   @AllowUnverifiedEmail()
   @Get('signed-in')
   signedIn(@CurrentAccount() account: SignedInAccount): SignedInAccount {

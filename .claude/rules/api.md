@@ -11,10 +11,12 @@ paths:
 - `application` no importa `@nestjs/*`, Kysely ni `packages/contracts`. El módulo de NestJS conecta adaptadores y puertos con `useFactory`.
 - Los casos de uso no son dominio: las reglas puras van a `packages/domain`, que la API importa como `@cocotta/domain` desde M2 (T7), y los casos de uso cuentan para el 80 %.
 - **Una transacción pasa por un puerto:** el caso de uso recibe una frontera como `SignUpStore.inTransaction(work)`, y su adaptador la abre con Kysely. Lo que tiene que sobrevivir a un `ROLLBACK`, como el contador de D-CODEATTEMPTS, es otro método del puerto, que usa el _pool_ fuera de la transacción (ADR-0011).
+- **Un cambio que lee una fila y la escribe la bloquea primero,** dentro de esa frontera: `AccountSettingsStore` de `/me` empieza por `lock(id)`, un `SELECT … FOR UPDATE`, y solo después comprueba y escribe. Así, dos cambios a la vez de la misma fila no pasan los dos la misma comprobación (ADR-0013 § 7). Las reglas del dominio que no necesitan la fila van antes, sin abrir la transacción.
 - Los esquemas Zod van a `packages/contracts`. El caso de uso devuelve su propio tipo, y el adaptador HTTP lo entrega como contrato.
 
 ## Endpoints
 
+- **La cuenta propia es `/me`:** ninguna ruta con sesión toma de la dirección ni del cuerpo el id de una cuenta. El caso de uso recibe la de `@CurrentAccount()`, y el contrato del cuerpo es un `z.strictObject`, así que un campo como `id` responde 400 (ADR-0011).
 - **El cuerpo de una petición** llega con `@ContractBody(schema)` (`shared/http/contract-body.ts`), que lo comprueba contra el contrato y rechaza el que no encaja con 400 `REQUEST_BODY_INVALID`, nunca con los mensajes de Zod. El contrato solo comprueba la forma; las reglas son del dominio, y cada una responde con su código.
 - Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
 - Cada respuesta se documenta desde el mismo esquema, con `@ApiOkResponse({ standardSchema })`. Si cambia una ruta o un contrato, ejecuta `pnpm openapi:generate` y sube `apps/api/openapi.json`.

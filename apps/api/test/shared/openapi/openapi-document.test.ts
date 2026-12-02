@@ -1,8 +1,10 @@
 import {
   apiErrorSchema,
   healthResponseSchema,
+  meResponseSchema,
   signUpRequestSchema,
   signUpResponseSchema,
+  updateMeRequestSchema,
 } from '@cocotta/contracts';
 import { Controller, Delete, Get, Module, Patch } from '@nestjs/common';
 import { getApps } from 'firebase-admin/app';
@@ -112,6 +114,39 @@ describe('createOpenApiDocument', () => {
       });
     }
     expect(signUp?.security).toEqual([]);
+  });
+
+  // The account of the session: the web reads it and changes it with the schemas of the contract.
+  it('describes /me with the schemas of the contract, and asks for the token', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const read = document.paths['/me']?.get;
+    const update = document.paths['/me']?.patch;
+    const account = {
+      content: {
+        'application/json': {
+          schema: meResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    };
+
+    expect(read?.responses['200']).toMatchObject(account);
+    expect(update?.responses['200']).toMatchObject(account);
+    expect(update?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': {
+          schema: updateMeRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    expect(update?.responses['400']).toMatchObject({
+      content: { 'application/json': { schema: ERROR } },
+    });
+    expect(read?.security).toEqual([{ bearer: [] }]);
+    expect(update?.security).toEqual([{ bearer: [] }]);
+    // `GET /me` is the one route that an unverified email may call (D-PASSWORD).
+    expect(read?.responses).not.toHaveProperty('403');
+    expect(update?.responses).toHaveProperty('403');
   });
 
   it('says that /health needs no token, as the matrix does', async () => {
