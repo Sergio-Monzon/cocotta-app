@@ -41,5 +41,13 @@ test.describe('The account of the README', () => {
       emailVerified: true,
       timeZone: 'Europe/Madrid',
     });
+
+    // D-READMEALIAS: whoever holds the password cannot take its alias away from the next visitor.
+    const rename = await request.patch(`${API_URL}/me/alias`, {
+      headers: { authorization: `Bearer ${idToken}` },
+      data: { alias: 'otro.nombre' },
+    });
+    expect(rename.status()).toBe(403);
+    expect(await rename.json()).toEqual({ statusCode: 403, code: 'ACCOUNT_PROTECTED' });
   });
 });

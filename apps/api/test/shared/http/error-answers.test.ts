@@ -42,6 +42,9 @@ const EXPECTED: Record<string, number> = {
   // The account changed its alias less than 30 local days ago (D-ALIASFREQ): the state of the
   // account, not the request, is what stands in the way, and the web shows the day from `GET /me`.
   ALIAS_CHANGE_TOO_SOON: 409,
+  // The README account, whose alias nobody may change (D-READMEALIAS): the account, not the session
+  // or the request, refuses it, and no other request of the same account changes that.
+  ACCOUNT_PROTECTED: 403,
 };
 
 describe('errorAnswerOf', () => {

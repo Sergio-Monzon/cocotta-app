@@ -377,6 +377,27 @@ describe('/me, against Postgres and the Auth emulator', () => {
       return row !== undefined;
     }
 
+    // D-READMEALIAS: the row says it is the README account, and nobody may change its alias.
+    it('refuses the README account with 403, keeps no key, and still lets PATCH /me through', async () => {
+      const person = await newPerson('demo', { at: SIGNED_UP_AT });
+      await started()
+        .db.updateTable('accounts')
+        .set({ deletion_protected: true })
+        .where('alias', '=', person.alias)
+        .execute();
+      const wanted = newAlias('otra');
+      now = FIRST_INSTANT;
+
+      const refused = await changeAlias(person, wanted);
+
+      expect(refused.json()).toEqual({ statusCode: 403, code: CODES.ACCOUNT_PROTECTED });
+      expect(await keyKept(wanted)).toBe(false);
+      expect(await rowOf(person.alias)).toMatchObject({ alias_changed_at: SIGNED_UP_AT });
+      const answered = await call('PATCH', '/me', person.token, { onboardingAnswer: 'gusto' });
+      expect(answered.statusCode).toBe(200);
+      expectNothingOf(person, refused.body);
+    });
+
     it('refuses a change until 00:00 of the 30th local day, and takes one from then', async () => {
       const person = await newPerson('ana', { at: SIGNED_UP_AT });
       const wanted = newAlias('ana.nueva');

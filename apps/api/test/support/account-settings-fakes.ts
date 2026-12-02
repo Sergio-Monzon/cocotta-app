@@ -17,6 +17,7 @@ export function settingsOf(alias: string, changes: Partial<AccountSettings> = {}
     aliasChangedAt: new Date('2026-11-30T09:00:00Z'),
     timeZone: { timeZone: 'Europe/Madrid', pending: null },
     onboardingAnswer: null,
+    protected: false,
     ...changes,
   };
 }

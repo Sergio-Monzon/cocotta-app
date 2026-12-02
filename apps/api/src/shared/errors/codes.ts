@@ -12,6 +12,11 @@ const codes = {
   /** Identity Platform accepted the token, but no account here has its uid (ADR-0011). */
   ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',
   /**
+   * The README account, whose password anyone may hold, refuses what it marks as protected: its
+   * alias never changes (D-READMEALIAS), and in T13 it is never deleted (D-DELETE).
+   */
+  ACCOUNT_PROTECTED: 'ACCOUNT_PROTECTED',
+  /**
    * The account changed its alias, or signed up, less than 30 local days ago (D-ALIASFREQ,
    * D-ALIASFIRST). `GET /me` says from which day it can.
    */

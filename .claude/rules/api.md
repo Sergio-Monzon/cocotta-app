@@ -77,6 +77,7 @@ paths:
 - **Un `date` llega como texto `AAAA-MM-DD`,** no como `Date`: es un día del calendario, y `pg` lo convertiría en la medianoche de la zona del servidor. Un instante es `timestamptz` y llega como `Date`.
 - **El _pool_ es uno para toda la API:** `DatabaseModule.forRoot`, en `AppModule.forRoot`, lo abre y lo cierra al apagarse. Un adaptador de persistencia lo recibe con `@Inject(DATABASE)`, sin importar `DatabaseModule`.
 - Datos de demo solo en `apps/api/seeds/demo`, y nunca en una migración: las migraciones pasan al producto. Los cargan Compose y la restauración nocturna.
+- **Las cuentas de demo** viven en `seeds/demo/accounts.json` y las aplica `npm run demo:accounts`, no el ejecutor de las semillas, porque cada una necesita también su usuario en Identity Platform. Una cuenta de demo nueva entra en ese archivo, nunca en un `.sql`. La del README está marcada con `deletion_protected`: no se borra y su alias no cambia (`ACCOUNT_PROTECTED`, ADR-0011).
 - Cada archivo de semillas se tiene que poder repetir (`ON CONFLICT DO NOTHING`), porque se aplica en cada `up`, y no lleva `BEGIN` ni `COMMIT`, porque el ejecutor ya abre una transacción. Detalle en [`seeds/demo`](../../apps/api/seeds/demo/README.md).
 - Solo los adaptadores de persistencia usan `shared/database`. `application` llega a la base de datos por un puerto.
 

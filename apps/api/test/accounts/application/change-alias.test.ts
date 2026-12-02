@@ -190,4 +190,46 @@ describe('ChangeAlias', () => {
     );
     expect(tables.aliasKeys()).toEqual([]);
   });
+
+  // D-READMEALIAS: anyone holds the password of the README account, and a change would retire its
+  // alias for good, so nobody may change it.
+  describe('the README account', () => {
+    const readme = { [ANA]: settingsOf('demo', { aliasChangedAt: CHANGED_AT, protected: true }) };
+
+    it('refuses a change with its own code once the row is locked, and keeps no key', async () => {
+      const { tables, changeAlias } = start(FIRST_INSTANT, { accounts: readme });
+
+      await expect(changeAlias.execute(ANA_SESSION, 'ana.cocina')).rejects.toThrow(
+        new CodedError(CODES.ACCOUNT_PROTECTED),
+      );
+      expect(tables.steps).toEqual(['begin', 'lock', 'rollback']);
+      expect(tables.account(ANA)).toEqual(readme[ANA]);
+      expect(tables.aliasKeys()).not.toContain(keyOf('ana.cocina'));
+    });
+
+    it('refuses even the alias it already has: the account says no before anything else', async () => {
+      const { changeAlias } = start(FIRST_INSTANT, { accounts: readme });
+
+      await expect(changeAlias.execute(ANA_SESSION, 'DEMO')).rejects.toThrow(
+        new CodedError(CODES.ACCOUNT_PROTECTED),
+      );
+    });
+
+    it('refuses within the 30 days with the same code, which the web can explain', async () => {
+      const { changeAlias } = start(LAST_INSTANT_BEFORE, { accounts: readme });
+
+      await expect(changeAlias.execute(ANA_SESSION, 'ana.cocina')).rejects.toThrow(
+        new CodedError(CODES.ACCOUNT_PROTECTED),
+      );
+    });
+
+    it('still answers a broken rule of the alias first, without touching the row', async () => {
+      const { tables, changeAlias } = start(FIRST_INSTANT, { accounts: readme });
+
+      await expect(changeAlias.execute(ANA_SESSION, 'an')).rejects.toThrow(
+        new CodedError(CODES.ALIAS_TOO_SHORT),
+      );
+      expect(tables.steps).toEqual([]);
+    });
+  });
 });

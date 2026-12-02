@@ -13,7 +13,7 @@ Una cuenta compartida para probar la demo sin invitación, en cuanto la web teng
 - **Correo:** `demo@example.com`
 - **Contraseña:** `tomate azul lunes cuchara`
 
-Es una cuenta sin privilegios, con el alias `demo`, y nadie la puede borrar. El correo es de `example.com`, un dominio reservado que no recibe mensajes, así que la cuenta nace ya verificada. Lo que cambie quien la use lo deshace el script de las cuentas de demo, que el PO vuelve a ejecutar cuando hace falta: la contraseña, el correo, la zona horaria o la respuesta del onboarding ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)). En el entorno local, Compose la crea en cada arranque.
+Es una cuenta sin privilegios, con el alias `demo`, que nadie puede cambiar, y nadie la puede borrar. El correo es de `example.com`, un dominio reservado que no recibe mensajes, así que la cuenta nace ya verificada. Lo que cambie quien la use lo deshace el script de las cuentas de demo, que el PO vuelve a ejecutar cuando hace falta: la contraseña, el correo, la zona horaria o la respuesta del onboarding ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)). En el entorno local, Compose la crea en cada arranque.
 
 ## Stack previsto
 

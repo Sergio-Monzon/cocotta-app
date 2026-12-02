@@ -46,6 +46,9 @@ export const API_ERROR_CODES = [
   // 409: the alias changed less than 30 local days ago (D-ALIASFREQ). The web shows from which day
   // it can change again, which `GET /me` gives: this body carries no date (ADR-0011).
   'ALIAS_CHANGE_TOO_SOON',
+  // 403: the README account, which anyone may use, keeps its alias (D-READMEALIAS). `DELETE /me`
+  // answers it too, in T13 (D-DELETE).
+  'ACCOUNT_PROTECTED',
 ] as const;
 
 /**

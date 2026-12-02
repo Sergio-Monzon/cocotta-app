@@ -20,12 +20,17 @@ const BEARER = 'bearer';
 export const API_ERROR = { $ref: '#/components/schemas/ApiError' };
 
 /** An error answer of the guard, with the body of the contract. */
-function guardAnswer(description: string): Operation['responses'][string] {
+interface GuardAnswer {
+  description: string;
+  content: { 'application/json': { schema: typeof API_ERROR } };
+}
+
+function guardAnswer(description: string): GuardAnswer {
   return { description, content: { 'application/json': { schema: API_ERROR } } };
 }
 
 /** What the guard can answer before the handler of a route with `access` runs. */
-function guardAnswers(access: Exclude<Access, 'public'>): Operation['responses'] {
+function guardAnswers(access: Exclude<Access, 'public'>): Record<string, GuardAnswer> {
   const noSession =
     'No session that the API accepts: no bearer token, one that Identity Platform does not ' +
     'accept, or no account here with its uid.';
@@ -41,6 +46,25 @@ function guardAnswers(access: Exclude<Access, 'public'>): Operation['responses']
       : { 403: guardAnswer('The account has not verified its email yet (D-PASSWORD).') }),
     503: guardAnswer('Identity Platform did not answer, so the token could not be verified.'),
   };
+}
+
+/**
+ * Adds the answers of the guard to those of an operation. A status that the route already documents,
+ * as the 403 of `PATCH /me/alias` (D-READMEALIAS), keeps the route's reason and gains the guard's:
+ * either can be the one that answers.
+ */
+function addGuardAnswers(
+  responses: Operation['responses'],
+  guard: Record<string, GuardAnswer>,
+): void {
+  for (const [status, answer] of Object.entries(guard)) {
+    const own = responses[status];
+    const reason = answer.description.charAt(0).toLowerCase() + answer.description.slice(1);
+    responses[status] =
+      own !== undefined && 'description' in own
+        ? { ...answer, description: `${own.description} Or ${reason}` }
+        : answer;
+  }
 }
 
 /**
@@ -72,7 +96,7 @@ export function withAuthorization(
         operation.security = [];
       } else {
         operation.security = [{ [BEARER]: [] }];
-        Object.assign(operation.responses, guardAnswers(access));
+        addGuardAnswers(operation.responses, guardAnswers(access));
       }
     }
   }
