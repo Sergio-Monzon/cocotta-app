@@ -66,15 +66,18 @@
 /*
  * D-CONTROLSTATES and D-STATETOKENS: the border of a control on hover and when pressed. The field
  * does not sink when pressed, because it takes the focus. Inactive, or with an error, it keeps its
- * own border.
+ * own border. D-EYEHOVER: the field and the button inside a password field are one control, so the
+ * hover follows the pointer over the box that holds both, which works in every browser of Vite's
+ * target, unlike `:has()`. The pressed rule goes through the same box, so the two weigh the same and
+ * the pressed one, written after, wins under the pointer.
  */
 @media (hover: hover) {
-  .input:hover:not([aria-disabled='true']):not([aria-invalid='true']) {
+  .control:hover > .input:not([aria-disabled='true']):not([aria-invalid='true']) {
     border-color: var(--cc-color-control-border-hover);
   }
 }
 
-.input:active:not([aria-disabled='true']):not([aria-invalid='true']) {
+.control > .input:active:not([aria-disabled='true']):not([aria-invalid='true']) {
   border-color: var(--cc-color-control-border-pressed);
 }
 
@@ -106,18 +109,19 @@
 }
 
 /*
- * D-PASSWORDEYE (G2 § 0.2, «Campo de texto»): in a password field, the end padding becomes
- * `size.touch.min`, the width of the button, so that what is written never runs under it.
+ * D-PASSWORDEYE and D-EYEGROW (G2 § 0.2, «Campo de texto»): in a password field, the end padding is
+ * the width of the button, `size.touch.min` or its icon if that is larger, as with the text at
+ * 200 %, so that what is written never runs under it.
  */
 .input.revealable {
-  padding-inline-end: var(--cc-size-touch-min);
+  padding-inline-end: max(var(--cc-size-touch-min), var(--cc-icon-size-md));
 }
 
 /*
- * The button that shows a password, as a header icon button (D-HEADERICON): 44 × 44, inside the
- * border, at the end of the line and in the middle of its height, in `text.primary` with its icon
- * at `icon.size.md`, which `Icon` draws at 1 em. It has no surface of its own, so it shows the
- * field's.
+ * The button that shows a password, as a header icon button (D-HEADERICON and D-EYEGROW): 44 × 44
+ * at least, growing with its icon, inside the border, at the end of the line and in the middle of
+ * its height, in `text.primary` with its icon at `icon.size.md`, which `Icon` draws at 1 em. It has
+ * no surface of its own, so it shows the field's.
  */
 .reveal {
   grid-area: 1 / 1;
@@ -127,8 +131,8 @@
   justify-content: center;
   align-self: center;
   justify-self: end;
-  width: var(--cc-size-touch-min);
-  height: var(--cc-size-touch-min);
+  min-width: var(--cc-size-touch-min);
+  min-height: var(--cc-size-touch-min);
   margin: 0;
   margin-inline-end: var(--cc-border-width-control);
   padding: 0;

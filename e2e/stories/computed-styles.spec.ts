@@ -512,6 +512,23 @@ for (const theme of THEMES) {
       ).toEqual([...still, await sunk(page)]);
     });
 
+    // D-EYEHOVER (PO, 3/12/2026): the field and its button are one control, so the field keeps
+    // the hover border of a control while the pointer is on the button.
+    test('keeps the hover border on a password field while the pointer is on its button', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--password-hidden', theme);
+      const { field, button } = passwordParts(page);
+
+      expect(await style(field, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      await button.hover();
+      expect(await style(field, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+    });
+
     test('draws the focus ring of the theme on the button of a password field', async ({
       page,
     }) => {
@@ -2015,6 +2032,41 @@ test.describe('the button inside a password field', () => {
       expect(textEnd).toBeLessThanOrEqual((await boxOf(button.locator('svg'))).x);
       if (pressed === 'false') await button.click();
     }
+  });
+
+  // D-EYEGROW (PO, 3/12/2026) and ACC-1: with the text at 200 %, the icon of `icon.size.md` is
+  // 48 px, so the button grows with it, as a header icon button, and the end padding of the field
+  // with the button, so that the icon stays in the button and what is written stays clear of both.
+  test('grows with its icon with the text at 200 %, and the field leaves it the room', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    await doubleTheText(page);
+    const { field, button } = passwordParts(page);
+    const touch = await pxOf(page, '--cc-size-touch-min');
+    const icon = await pxOf(page, '--cc-icon-size-md');
+    const box = await boxOf(field);
+    const own = await boxOf(button);
+    const drawn = await boxOf(button.locator('svg'));
+    const border = await pxStyle(field, 'border-right-width');
+    const rounded = (await pxOf(page, '--cc-border-width-control')) - border;
+
+    expect(icon).toBeGreaterThan(touch);
+    expect(drawn).toMatchObject({ width: icon, height: icon });
+    expect(own.width).toBeGreaterThanOrEqual(Math.max(touch, icon));
+    expect(own.height).toBeGreaterThanOrEqual(Math.max(touch, icon));
+    // The icon inside the button.
+    expect(drawn.x).toBeGreaterThanOrEqual(own.x);
+    expect(drawn.x + drawn.width).toBeLessThanOrEqual(own.x + own.width);
+    expect(drawn.y).toBeGreaterThanOrEqual(own.y);
+    expect(drawn.y + drawn.height).toBeLessThanOrEqual(own.y + own.height);
+    // The button inside the border, and the end padding at least as wide as the button.
+    expect(own.y).toBeGreaterThanOrEqual(box.y + border);
+    expect(own.y + own.height).toBeLessThanOrEqual(box.y + box.height - border);
+    expect(await pxStyle(field, 'padding-right')).toBeGreaterThanOrEqual(own.width);
+    expect(
+      box.x + box.width - border - (await pxStyle(field, 'padding-right')),
+    ).toBeLessThanOrEqual(own.x + rounded);
   });
 
   test('shows what is written and hides it again, and keeps the focus on itself', async ({

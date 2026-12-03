@@ -260,20 +260,36 @@ describe('TextField', () => {
   describe('on hover and when pressed', () => {
     const EXCEPT = ':not([aria-disabled="true"]):not([aria-invalid="true"])';
 
-    it('takes the hover border of a control, only with a pointer that can hover', () => {
+    // D-EYEHOVER (PO, 3/12/2026): the field and the button inside a password field are one
+    // control, so the hover border follows the pointer over either, through the box that holds
+    // both. No `:has()`, which Firefox only has from 121, after Vite's target of Firefox 114.
+    it('takes the hover border of a control, only with a pointer that can hover, also over its button', () => {
       const hovering = rules().filter((rule) => rule.selector.includes(':hover'));
 
       expect(hovering.map(({ selector, media }) => [selector, media])).toEqual([
-        [`.input:hover${EXCEPT}`, '(hover: hover)'],
+        [`.control:hover > .input${EXCEPT}`, '(hover: hover)'],
       ]);
       expect(hovering[0]?.style.getPropertyValue('border-color')).toBe(
         'var(--cc-color-control-border-hover)',
       );
     });
 
+    it('holds the input and the button of a password field in the same box', () => {
+      const { input, button } = renderPassword(
+        <TextField labelId="cuenta.campo.contrasena" kind="current-password" />,
+      );
+
+      expect(button.parentElement).toBe(input.parentElement);
+      expect(input.parentElement?.className).toBe(styles.control);
+    });
+
+    // Both rules go through the box, so they weigh the same, and the pressed one, written after,
+    // wins while the pointer is still over the field.
     it('takes the pressed border when pressed, also under the pointer, and does not sink', () => {
       const all = rules();
-      const pressed = all.findIndex((rule) => rule.selector === `.input:active${EXCEPT}`);
+      const pressed = all.findIndex(
+        (rule) => rule.selector === `.control > .input:active${EXCEPT}`,
+      );
 
       expect(all[pressed]?.style.getPropertyValue('border-color')).toBe(
         'var(--cc-color-control-border-pressed)',
@@ -347,6 +363,34 @@ describe('TextField', () => {
 
       expect(() => renderField(<TextField {...unknown} />)).toThrow(CodedError);
       expect(() => renderField(<TextField {...unknown} />)).toThrow(CODES.TEXT_FIELD_KIND_UNKNOWN);
+    });
+
+    // From the review of T10.3: each screen sends its form with `noValidate` (D-FORMPAGE), so the
+    // browser never shows its own message for an address with no domain, which `type="email"`
+    // alone would. The form is sent, the field says nothing on its own, and the screen gives the
+    // error of G2 § 15 with `errorId`.
+    it('leaves a malformed address to the screen, whose form is sent with noValidate', () => {
+      const onSubmit = vi.fn((event: SyntheticEvent) => {
+        event.preventDefault();
+      });
+      const { container } = render(
+        <AppIntlProvider>
+          <form noValidate onSubmit={onSubmit}>
+            <TextField labelId="cuenta.campo.correo" kind="email" defaultValue="demo@" />
+          </form>
+        </AppIntlProvider>,
+      );
+      const form = container.querySelector('form');
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Correo electrónico' });
+
+      form?.requestSubmit();
+
+      expect(onSubmit).toHaveBeenCalledOnce();
+      // The browser's own check would stop it: only `noValidate` lets it through.
+      expect(input.validity.typeMismatch).toBe(true);
+      expect(form?.checkValidity()).toBe(false);
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+      expect(screen.getByRole('alert').textContent).toBe('');
     });
 
     it.each(['text', 'email', 'code', 'alias'] as const)(
@@ -470,13 +514,40 @@ describe('TextField', () => {
       expect(drawing()).toEqual(['lucide-eye-off']);
     });
 
-    // G2 § 0.2: the end padding of the field becomes `size.touch.min`, the width of the button, so
-    // that what is written never runs under it. jsdom has no layout: Chromium measures it.
+    // From the review of T10.3: in an inactive field nobody can write, but the button only shows
+    // what is written, which changes nothing, so it keeps working and does not say it is inactive.
+    it('still shows what is written in an inactive field, where nobody can write', () => {
+      const { input, button } = renderPassword(
+        <TextField
+          labelId="cuenta.campo.contrasena"
+          kind="current-password"
+          defaultValue={WRITTEN}
+          inactive
+        />,
+      );
+
+      fireEvent.click(button);
+
+      expect([input.type, input.value, input.readOnly]).toEqual(['text', WRITTEN, true]);
+      expect(input.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      expect(button.hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    // D-EYEGROW (PO, 3/12/2026): the end padding of the field is the width of the button, 44 at
+    // least or its icon, so that what is written never runs under it, also with the text at 200 %.
+    // jsdom has no layout, but it works out `max()`: Chromium measures the rest.
     it('leaves the end of the field to its button, and only in a password field', () => {
-      stylePage(moduleCss('molecules/text-field/text-field.module.css'), styles, {
-        'size.touch.min': '44px',
-        'space.stack-md': '12px',
-      });
+      /** The page's styles, with the icon at a size, as the text of the page makes it. */
+      const styleWithIcon = (icon: string) => {
+        clearPageStyles();
+        stylePage(moduleCss('molecules/text-field/text-field.module.css'), styles, {
+          'size.touch.min': '44px',
+          'icon.size.md': icon,
+          'space.stack-md': '12px',
+        });
+      };
+      styleWithIcon('1.5rem');
       const { input } = renderPassword(
         <TextField labelId="cuenta.campo.contrasena" kind="new-password" />,
       );
@@ -488,19 +559,28 @@ describe('TextField', () => {
       const endPadding = (element: Element | null) =>
         getComputedStyle(element as HTMLElement).getPropertyValue('padding-inline-end');
 
+      // The icon of 24 px fits in the 44 of the button, and so does the padding.
       expect(endPadding(input)).toBe('44px');
       // A field with no button keeps the padding of `space.stack-md` on all four sides.
       expect(endPadding(email)).toBe('12px');
+
+      // With the text at 200 %, the icon is 48 px, and the button and the padding grow with it.
+      styleWithIcon('3rem');
+      expect(endPadding(input)).toBe('48px');
     });
 
-    // D-HEADERICON and D-HEADERICONSTATE: as a header icon button, 44 × 44 at the end of the line
-    // and in the middle of its height, in `text.primary` with its icon at `icon.size.md`, with no
-    // color on hover and sinking 1 px when pressed, with the focus ring of G1 § 3.5.
+    // D-HEADERICON, D-HEADERICONSTATE and D-EYEGROW: as a header icon button, 44 × 44 at least,
+    // growing with its icon, at the end of the line and in the middle of its height, in
+    // `text.primary` with its icon at `icon.size.md`, with no color on hover and sinking 1 px when
+    // pressed, with the focus ring of G1 § 3.5.
     it('is drawn as a header icon button, at the end of the field and in the middle of its height', () => {
       const button = declared('.reveal');
 
-      expect(button?.getPropertyValue('width')).toBe('var(--cc-size-touch-min)');
-      expect(button?.getPropertyValue('height')).toBe('var(--cc-size-touch-min)');
+      expect(button?.getPropertyValue('min-width')).toBe('var(--cc-size-touch-min)');
+      expect(button?.getPropertyValue('min-height')).toBe('var(--cc-size-touch-min)');
+      // Never pinned, so that it grows with its icon, as the header icon buttons do.
+      expect(button?.getPropertyValue('width')).toBe('');
+      expect(button?.getPropertyValue('height')).toBe('');
       expect(button?.getPropertyValue('justify-self')).toBe('end');
       expect(button?.getPropertyValue('align-self')).toBe('center');
       expect(button?.getPropertyValue('margin-inline-end')).toBe('var(--cc-border-width-control)');
