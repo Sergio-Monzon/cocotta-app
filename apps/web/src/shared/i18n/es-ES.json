@@ -1,5 +1,6 @@
 {
   "app.name": "Cocotta",
+  "app.titulo_pestana": "{pantalla} · Cocotta",
   "accesibilidad.abrir": "Accesibilidad",
   "accesibilidad.contraste": "Contraste",
   "accesibilidad.contraste.ayuda": "Con «Más contraste», los textos y los bordes destacan más sobre el fondo.",

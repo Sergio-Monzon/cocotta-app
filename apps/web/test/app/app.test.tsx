@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +11,29 @@ import { CodedError } from '../../src/shared/errors/coded-error';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
 import { fakeIdentity, settle } from '../shared/session/fake-identity';
+import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
+
+/**
+ * The rules of the page, without their comments, whose token names, such as `space.gutter`, would
+ * read as classes to `stylePage`.
+ */
+const APP_CSS = readFileSync(
+  join(import.meta.dirname, '../../src/app/app.module.css'),
+  'utf8',
+).replaceAll(/\/\*[\s\S]*?\*\//g, '');
+
+/** Opens the app at `path` once its SDK has said that no one is signed in. */
+async function renderSignedOutAt(path: string) {
+  const identity = fakeIdentity();
+  renderAt(
+    path,
+    createSession(() => Promise.resolve(identity.auth)),
+  );
+  await act(settle);
+  act(() => {
+    identity.emit(null);
+  });
+}
 
 /**
  * The text of the alert, once the failure is on screen. The live region is on the page from the
@@ -162,6 +188,109 @@ describe('App', () => {
       renderAt('/no/such/page');
 
       expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  // G2 § 15, c1, at its address of ADR-0012 (D-ROUTES), loaded apart from the entry JavaScript.
+  describe('at the sign-in screen', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c1 once the page knows that no one is signed in', async () => {
+      await renderSignedOutAt('/sign-in');
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+
+    // The SDK has not answered yet: the person may be signed in, so c1 must not flash.
+    it('shows nothing of c1 while the page does not know the session', async () => {
+      renderAt('/sign-in');
+      await act(settle);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+
+    it('opens from «Iniciar sesión» in the header, with the focus on its title', async () => {
+      await renderSignedOutAt('/');
+
+      fireEvent.click(
+        within(screen.getByRole('banner')).getByRole('link', { name: 'Iniciar sesión' }),
+      );
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(window.location.pathname).toBe('/sign-in');
+      expect(document.activeElement).toBe(title);
+    });
+  });
+
+  // WCAG 2.4.2 and D-T10TEXTS: the tab names the screen, «{pantalla} · Cocotta», but the home page.
+  describe('in the tab of the browser', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('keeps «Cocotta» on the home page', () => {
+      renderAt('/');
+
+      expect(document.title).toBe('Cocotta');
+    });
+
+    it('names the sign-in screen', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      expect(document.title).toBe('Iniciar sesión · Cocotta');
+    });
+  });
+
+  // G2 § 15, «Medidas de la página» (D-FORMLAYOUT): a form page has `space.gutter` on each side, as
+  // its template gives it. The page around it adds none, so a phone shows one gutter and not two;
+  // the header and the home page take theirs from the page.
+  describe('with its gutters', () => {
+    const TOKENS = {
+      'space.gutter': '16px',
+      'space.section': '28px',
+      'space.stack-sm': '8px',
+      'space.stack-lg': '16px',
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+      stylePage(APP_CSS, styles, TOKENS);
+    });
+
+    afterEach(clearPageStyles);
+
+    it('adds no gutter around the column of a form page', async () => {
+      await renderSignedOutAt('/sign-in');
+      const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      // The title, inside its intro, inside the column of `FormPage`.
+      const column = title.parentElement?.parentElement;
+
+      const sides: string[] = [];
+      for (let around = column?.parentElement; around; around = around.parentElement) {
+        const style = getComputedStyle(around);
+        sides.push(style.paddingLeft, style.paddingRight);
+      }
+
+      expect(sides.length).toBeGreaterThan(0);
+      expect(new Set(sides)).toEqual(new Set(['0px']));
+    });
+
+    it('gives the header and the home page one gutter on each side', () => {
+      renderAt('/');
+
+      const header = getComputedStyle(screen.getByRole('banner'));
+      const home = getComputedStyle(
+        screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement,
+      );
+      expect([header.paddingLeft, header.paddingRight]).toEqual(['16px', '16px']);
+      expect([home.paddingLeft, home.paddingRight]).toEqual(['16px', '16px']);
     });
   });
 

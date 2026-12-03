@@ -1,22 +1,27 @@
-/* The page: the header of every screen, and its main content below, in one centered column. */
+/*
+ * The page: the header of every screen, and its main content below, in one centered column. The
+ * page adds no gutter of its own at the sides: a form page has its own (`FormPage`, D-FORMLAYOUT),
+ * so a phone shows one and not two, and the header and the other screens take theirs below.
+ */
 .page {
   display: grid;
   gap: var(--cc-space-stack-lg);
   max-width: 40rem;
   margin-inline: auto;
-  padding: var(--cc-space-section) var(--cc-space-gutter);
+  padding-block: var(--cc-space-section);
 }
 
 /*
  * The header of the page: «Cocotta», the way home, and the header icon button «Accesibilidad» at the
  * top right (D-ACCENTRY), with the place of the session at its left (c16), `space.stack-sm` apart,
- * as the title and «Cerrar» in the header of a sheet.
+ * as the title and «Cerrar» in the header of a sheet. `space.gutter` at each side, as before.
  */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--cc-space-stack-sm);
+  padding-inline: var(--cc-space-gutter);
 }
 
 /*
@@ -30,10 +35,14 @@
   gap: var(--cc-space-stack-sm);
 }
 
-/* The main content of a screen: its title first, and then what it shows. */
-.main {
+/*
+ * A screen that is not a form page, as the home page: its title first, and then what it shows, with
+ * `space.gutter` at each side, as the page gave it before form pages had their own.
+ */
+.screen {
   display: grid;
   gap: var(--cc-space-stack-lg);
+  padding-inline: var(--cc-space-gutter);
 }
 
 /*

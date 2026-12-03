@@ -1,9 +1,11 @@
+import { lazy, Suspense } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandler } from 'wouter';
 
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
+import { SIGN_IN_PATH } from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
@@ -11,6 +13,17 @@ import type { Session } from '../shared/session/session';
 import { SessionProvider } from '../shared/session/session-provider';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
+import { GuestRoute } from './route-guard';
+
+/**
+ * The screens other than the home page load apart from the entry JavaScript, when the person opens
+ * them (ADR-0012). Each is a named export, so it is turned into the default export that `lazy` reads.
+ */
+const SignInContainer = lazy(() =>
+  import('../features/sign-in/sign-in-container').then((module) => ({
+    default: module.SignInContainer,
+  })),
+);
 
 interface AppProps {
   apiClient: ApiClient;
@@ -48,20 +61,38 @@ export function App({ apiClient, session, reportError }: AppProps) {
                   <AccessibilitySettingsContainer />
                 </div>
               </header>
-              <main className={styles.main}>
-                <Switch>
-                  <Route path="/">
-                    <ScreenTitle>
-                      <FormattedMessage id="app.name" />
-                    </ScreenTitle>
-                    <ApiStatusContainer client={apiClient} reportError={reportError} />
-                  </Route>
-                  {/* G2 has no screen and no text for a page that does not exist, so an address
-                      that the app does not know goes home, in its place in the history (ADR-0012). */}
-                  <Route>
-                    <Redirect to="/" replace />
-                  </Route>
-                </Switch>
+              <main>
+                {/* Nothing shows while a screen that loads apart arrives: its title takes the focus
+                    when it does (ADR-0012). */}
+                <Suspense fallback={null}>
+                  <Switch>
+                    <Route path="/">
+                      <div className={styles.screen}>
+                        <ScreenTitle home>
+                          <FormattedMessage id="app.name" />
+                        </ScreenTitle>
+                        <ApiStatusContainer client={apiClient} reportError={reportError} />
+                      </div>
+                    </Route>
+                    <Route path={SIGN_IN_PATH}>
+                      <GuestRoute>
+                        {(hold) => (
+                          <SignInContainer
+                            client={apiClient}
+                            reportError={reportError}
+                            holdRoute={hold}
+                          />
+                        )}
+                      </GuestRoute>
+                    </Route>
+                    {/* G2 has no screen and no text for a page that does not exist, so an address
+                        that the app does not know goes home, in its place in the history
+                        (ADR-0012). Until their tasks, so do c7, c8 and the sign-up. */}
+                    <Route>
+                      <Redirect to="/" replace />
+                    </Route>
+                  </Switch>
+                </Suspense>
               </main>
             </div>
           </ScreenFocus>

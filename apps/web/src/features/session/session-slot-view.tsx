@@ -15,7 +15,7 @@ export function SessionSlotView({ status }: SessionSlotViewProps) {
   return (
     <div className={styles.slot}>
       {status === 'signed-out' && <Link href="/sign-in" labelId="sesion.iniciar.enlace" />}
-      {/* TODO(T10.6): with a session, the header icon link «Perfil» to `/settings`, with the icon
+      {/* TODO(T10.6b): with a session, the header icon link «Perfil» to `/settings`, with the icon
           `user` and the name `nav.perfil` (G2 § 15, c16; D-SETTINGSMIN). Until then the place stays
           empty, at its size. */}
     </div>

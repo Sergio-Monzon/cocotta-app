@@ -55,7 +55,7 @@ describe('SessionSlotView', () => {
     expect(slot(container).contains(link)).toBe(true);
   });
 
-  // «Perfil» comes with Ajustes, in T10.6 (D-SETTINGSMIN). Until then the place stays reserved.
+  // «Perfil» comes with Ajustes, in T10.6b (D-SETTINGSMIN). Until then the place stays reserved.
   it('keeps the place, without «Iniciar sesión», with a session', () => {
     const { container } = renderView('signed-in');
 
