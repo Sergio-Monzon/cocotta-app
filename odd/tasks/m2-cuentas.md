@@ -128,7 +128,9 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - [ ] tramo 11, la sesión, con `security-review`:
     - [x] T10.4 — el SDK de Firebase cargado solo cuando hace falta, desde un solo módulo, con su regla de ESLint, la configuración pública y el emulador en Compose (ADR-0011). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arranca, y con el aviso alto de `@grpc/grpc-js` por decidir antes del PR («Avisos abiertos»);
     - [x] T10.5 — el cliente con el token, la lectura de `code` del cuerpo `ApiError`, la señal de un 401 para c15 y el hueco de la cabecera de c16; además, cuenta las preguntas previas de CORS por pantalla, y T14 decide `Access-Control-Max-Age` con el tiempo de ida y vuelta real (ADR-0002). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arranca; las preguntas previas por pantalla las cuenta la e2e de T10.6, que tiene las pantallas con sesión;
-    - [ ] T10.6 — c1, c2, c3, c7 y c15, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña (`app.titulo_pestana`) y cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), con el enlace de icono «Perfil» y la e2e de la cuenta del README;
+    - [ ] T10.6 — las pantallas de la sesión, en dos unidades, como las parte el orquestador el 3/12/2026:
+      - [ ] T10.6a — c1, con c2 y c3, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña (`app.titulo_pestana`) y las pantallas cargadas aparte, con la e2e de la cuenta del README, que cuenta además las preguntas previas de CORS;
+      - [ ] T10.6b — c7, c15, cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), y el enlace de icono «Perfil», con sus e2e;
     - [ ] T10.7 — la CSP y las cabeceras de seguridad, con su ADR;
   - [ ] tramo 12, los enlaces del correo:
     - [ ] T10.8 — c8 y c9 para restablecer la contraseña, con `@cocotta/domain` en la web;
@@ -1233,6 +1235,9 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **El _service worker_** precarga los trozos de Firebase al instalar la PWA (`globPatterns` de `vite.config.ts`), como el de Sentry. Lo decide T10.6; ese archivo quedaba fuera de lo autorizado.
     - **`readIdentityConfig` en la entrada:** 0,70 kB con gzip de mensajes que solo sirven al compilar. Si se quieren ahorrar, `buildDefines` podría escribir la configuración ya comprobada y `main.tsx` leerla sin volver a comprobarla; se usó `readIdentityConfig` porque lo pedía el reparto.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+- 2026-12-03 · **La revisión nativa de T10.5,** de `f625240` a `a806593`, con el consentimiento del PO: riesgo medio y la lente de fiabilidad, aprobada sin correcciones (`review-db6f99ff61b578bf`).
+  - **Un aviso que no bloquea (R3):** la señal de c15 y su vuelta atrás dependen de que el SDK entregue el mismo objeto `User` en toda una sesión, y otro al entrar otra persona. Las pruebas solo lo comprueban con el SDK falso. La e2e de T10.6a y T10.6b, con el SDK de verdad contra el emulador, tiene que comprobarlo.
+  - **Dos intentos fallaron antes por la autenticación del revisor:** el CLI `claude` de la máquina tenía la sesión de OAuth caducada. El PO la renovó con `claude.cmd` y `/login`, porque la política de ejecución de PowerShell bloquea `claude.ps1`, y la lente se relanzó en la misma transacción, sin un consentimiento nuevo.
 
 ## Avisos abiertos
 
@@ -1251,4 +1256,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El tramo 11, la sesión, en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`: T10.4 (`5e59d88`) y T10.5 (`f739944`) están hechas, y sigue T10.6, las pantallas de la sesión: c1, c2, c3, c7 y c15, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña, cerrar sesión desde el Ajustes mínimo con el enlace de icono «Perfil», y la e2e de la cuenta del README, que cuenta además las preguntas previas de CORS por pantalla. La revisión nativa de T10.5 queda para el orquestador. El aviso alto de `@grpc/grpc-js` queda resuelto con D-GRPCOVERRIDE, y la forma de la CSP (T10.7) con D-CSP. Docker sigue sin arrancar, así que la e2e local espera a que vuelva. Lo que T9 y T10.1 a T10.5 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
+El tramo 11, la sesión, en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`: T10.4 (`5e59d88`) y T10.5 (`f739944`) están hechas, con sus revisiones nativas aprobadas, y sigue T10.6a: c1 con c2 y c3, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña y la e2e de la cuenta del README, que cuenta además las preguntas previas de CORS. Después, T10.6b: c7, c15, cerrar sesión y el Ajustes mínimo con el enlace de icono «Perfil». El aviso alto de `@grpc/grpc-js` queda resuelto con D-GRPCOVERRIDE, y la forma de la CSP (T10.7) con D-CSP. Docker sigue sin arrancar, así que la e2e local espera a que vuelva. Lo que T9 y T10.1 a T10.5 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
