@@ -1310,6 +1310,20 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **Sin red y sin el _service worker_,** un trozo de pantalla que no llega lanza el fallo de la importación, sin una pantalla de error propia.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador; `vite.config.ts`, para la precarga; y `e2e/tests/demo-accounts.spec.ts`, que podría leer la cuenta del README con `e2e/support/readme-account.ts` en vez de repetir sus expresiones.
 
+- 2026-12-04 · **La revisión nativa de T10.6a, en tres partes,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad, y aprobadas sin correcciones. Los dos commits de T10.6a se partieron antes en siete (el mismo código, comprobado con `git diff 28b8026 9fa1939` vacío), porque la revisión rechazó el commit entero, de unas 2.700 líneas, con `lens_context_budget_exceeded`:
+
+  | Parte | Commits | Revisión |
+  | --- | --- | --- |
+  | 1 | `e1ccb67` y `171f790`, la identidad, la sesión y las rutas protegidas | `review-baca6bc6ed80916e` |
+  | 2 | `f6a1447`, la pantalla c1 | `review-b7fddb19c8ea47e6` |
+  | 3 | `9804bdc` a `e47e13b`, la ruta, el margen, el título, la e2e y los documentos | `review-b331a4d6027988df` |
+  - **Avisos que pasan a T10.6b:**
+    - `auth/missing-email` no está entre los fallos de credenciales, así que un correo vacío da el error genérico y se informa, en vez del neutro (R3);
+    - `RequireSession` no mira `expired`; c15 tiene que tapar el contenido con esa señal (R3);
+    - el título de la pestaña puede leer un `h1` todavía sin texto y escribir «undefined · Cocotta» un instante (R3, sugerencia);
+    - c1 llama a `navigate` y cambia su estado tras la espera del inicio de sesión aunque la pantalla ya se haya cerrado (R3).
+  - **Avisos que quedan abiertos:** la importación de una pantalla cargada aparte, si falla, no tiene pantalla de error ni texto en G2; la e2e de la cuenta huérfana y de la cuenta del README espera a Docker o a la CI; enviar los campos vacíos no tiene prueba propia; y la vuelta con fragmento solo se prueba en unitarias (R3).
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
