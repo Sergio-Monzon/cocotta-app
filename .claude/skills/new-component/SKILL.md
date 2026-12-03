@@ -1,6 +1,6 @@
 ---
 name: new-component
-description: 'Trigger: new UI component, atom, molecule, shared/ui, D-COMP, G2 sheet. Build a web component from G1 and G2, test-first, with stories and axe in four themes.'
+description: 'Trigger: new UI component, atom, molecule, page template, shared/ui, D-COMP, G2 sheet. Build a web component from G1 and G2, test-first, with stories and axe in four themes.'
 license: MIT
 metadata:
   author: 'cocotta'
@@ -9,7 +9,7 @@ metadata:
 
 ## Activation Contract
 
-Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-COMP or a G2 sheet. Not for a page, a `features/` container or a token change.
+Load when asked for a new atom, molecule or page template in `apps/web/src/shared/ui`, from D-COMP or a G2 sheet. Not for a screen with its data, a `features/` container or a token change.
 
 ## Hard Rules
 
@@ -36,7 +36,7 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 ## Execution Steps
 
 1. Read the feature document in `odd/tasks/` and the [sources](references/sources.md): the G2 sheet, the board's CSS class, G1 and the catalog. List each value with its token; mark the undefined ones.
-2. Create `shared/ui/{atoms,molecules}/<name>/` and its test folder under `apps/web/test/shared/ui/`.
+2. Create `shared/ui/{atoms,molecules,templates}/<name>/` and its test folder under `apps/web/test/shared/ui/`.
 3. Copy into `es-ES.json` the G2 keys that the component and its stories use, `es-ES` text byte for byte, sorted. `message-ids.d.ts` types them.
 4. Write the tests from the [skeletons](assets/skeletons.md) against an empty component, and run `pnpm exec vitest run --project web <test>`: RED.
 5. Write the component and its `.module.css` with tokens only: GREEN.
