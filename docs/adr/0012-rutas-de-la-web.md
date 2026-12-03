@@ -1,6 +1,6 @@
 # ADR-0012 · Las rutas de la web: wouter
 
-**Estado:** aceptada el 2026-11-25 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
+**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
 
 ## Contexto
 
@@ -62,9 +62,39 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 ## Consecuencias
 
 - **Sin cargadores, ni restauración del desplazamiento, ni bloqueo de la navegación.** Al cambiar de pantalla, nuestro código lleva la página arriba y el foco al `h1` (G2 § 15). No hay aviso de cambios sin guardar al salir de un formulario.
-- **Los enlaces de `shared/ui`** (`Link` y, cuando llegue, `TabBar`) pintan un `<a href>`. T10 decide cómo navegan sin recargar la página.
+- **Los enlaces de `shared/ui`** (`Link` y, cuando llegue, `TabBar`) pintan un `<a href>`. T10 decide cómo navegan sin recargar la página: lo decide T10.1, en «Cómo navega la web». `TabBar` todavía pinta `<a href>` sueltos, y navegará con wouter cuando la use la primera pantalla.
 - **Los parámetros llegan como texto.** Una ruta con un identificador lo valida antes de usarlo, como cualquier dato de fuera.
 - **Si algún día hacen falta los tipos de TanStack o los cargadores de React Router,** cambiar de router es un ADR nuevo.
+
+## Ampliación del 3/12/2026: las direcciones de M2 (D-ROUTES)
+
+**Decide:** el PO, el 3/12/2026, en la decisión D-ROUTES de `odd/tasks/m2-cuentas.md`. Las direcciones van en inglés, como el código; la interfaz sigue en español.
+
+| Dirección | Pantalla | Llega con |
+| --- | --- | --- |
+| `/` | La portada, con su `h1` «Cocotta» (D-HEADERLINK) | T10.1 |
+| `/sign-in` | c1, iniciar sesión (G2 § 15) | T10.6 |
+| `/verify-email` | c7, verificar el correo | T10.6 |
+| `/reset-password` | c8, restablecer la contraseña | T10.8 |
+| `/auth/action` | c9, la página del enlace del correo. Es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14 | T10.8 y T10.9 |
+
+- **c15, la sesión caducada, no tiene dirección:** tapa el contenido de la pantalla en la que está, sin cambiar de dirección.
+- **Las direcciones del alta y el onboarding (T11) y de Perfil › Ajustes (T12)** se fijan en su tarea y se añaden a esta tabla.
+- **Ninguna dirección lleva datos de una persona.** Sentry recibe los cambios de página sin la consulta ni el fragmento (ADR-0006), así que el código que trae el enlace de un correo a `/auth/action` no sale de la web.
+
+## Ampliación del 3/12/2026: cómo navega la web (T10.1)
+
+**Decide:** Claude, en T10.1, con lo que este ADR dejaba a T10; D-HEADERLINK es del PO, del 3/12/2026.
+
+- **Los enlaces navegan sin recargar la página.** `Link` de `shared/ui` navega con el `Link` de wouter cuando su destino es una ruta de la app: una sola `/` al principio, sin una segunda `/` ni una `\` detrás, porque el navegador lee `//sitio` y `/\sitio` como otro sitio. Sigue siendo un `<a href>` de verdad: abrir en otra pestaña, copiar el enlace y la navegación sin JavaScript funcionan igual. Un clic con Ctrl, Cmd, Mayús o Alt, o con un botón que no es el principal, lo resuelve el navegador, igual que un ancla de la página, otro sitio o un enlace con `external`. Un archivo que sirve el servidor, como `/licenses/…`, no es una pantalla de la app, así que su enlace lleva `external`. Las props de `Link` no cambian.
+- **Un enlace a la página abierta sustituye su entrada del historial** en vez de añadir otra, como hace el navegador, para que «Atrás» no se quede en la misma página. Lo hace el `Router` de la app para todos los enlaces, con la opción `aroundNav` de wouter.
+- **«Cocotta», en la cabecera, es el `Link` de wouter** (D-HEADERLINK), con el aspecto del título que tenía la página, a su tamaño fijo, 44 px de alto y el anillo de foco de G1 § 3.5. No es el `Link` de `shared/ui`, que lleva el aspecto de los enlaces de G2.
+- **El foco y el desplazamiento.** El título de cada pantalla es `ScreenTitle` (`app/screen-focus.tsx`), su único `h1`, con el tamaño fluido del rol `h1` y `tabIndex={-1}`: el código le puede dar el foco, y el tabulador lo salta. `ScreenFocus` cuenta los cambios de dirección. Cuando un título aparece tras un cambio, lleva la página arriba y el foco a sí mismo, antes de que se pinte la pantalla. La primera carga no mueve ni el foco ni el desplazamiento, aunque una redirección la lleve a otra dirección, tampoco con el doble efecto de `StrictMode`. Como cada título se encarga de sí mismo cuando aparece, sirve igual para una pantalla que se carga aparte. Con el teclado, el título enseña el anillo de foco de G1 § 3.5. Un `ScreenTitle` fuera de `ScreenFocus` lanza `SCREEN_FOCUS_MISSING`.
+- **Una dirección desconocida lleva a la portada,** en el lugar de esa dirección en el historial (`Redirect` con `replace`), sin ningún texto. No hay texto del catálogo para una página que no existe, y G2 no tiene lámina para ella. Una pantalla propia necesitaría las dos cosas.
+- **Las regiones de la página:** la cabecera (`banner`) queda fuera del contenido principal (`main`), y «Accesibilidad» sigue arriba a la derecha (D-ACCENTRY).
+- **Las pantallas cargadas aparte:** la portada va en el JavaScript de entrada, porque es el primer pintado. Las siguientes se cargarán con `React.lazy` a medida que lleguen, desde T10.6; T10.1 no prepara nada para ellas.
+- **El _service worker_** ya responde a cualquier dirección menos `/licenses/` con la estructura de la aplicación (`navigateFallback` y `navigateFallbackDenylist` de `vite.config.ts`), así que un enlace profundo abre la app también sin red. `e2e/tests/service-worker.spec.ts` lo comprueba, y `vite.config.ts` no cambia.
+- **El peso:** T10.1 lleva el JavaScript de entrada de 119,94 kB a 122,51 kB con gzip, 2,57 kB más con wouter incluido, frente a los 3,0 kB que midió bundlejs solo para wouter.
 
 ## Fuentes
 
@@ -73,3 +103,4 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 - React Router: [el anuncio de la versión 8](https://remix.run/blog/react-router-v8) (17/6/2026: React 19.2.7 o posterior, solo ESM, una versión mayor al año, arreglos de seguridad para la 7) y [su registro de cambios](https://reactrouter.com/changelog).
 - TanStack Router: [su resumen](https://tanstack.com/router/latest/docs/framework/react/overview) (tipos inferidos, rutas por código o por archivos).
 - wouter: [su README](https://github.com/molefrog/wouter) (componentes, _hooks_, `nest`, licencia Unlicense).
+- Para T10.1, el código de wouter 3.13.0, leído en `node_modules` el 3/12/2026: `src/index.js` (`Link` deja al navegador los clics con una tecla de modificación o con otro botón, y `Redirect` navega con sus opciones, también `replace`), `src/use-browser-location.js` (la navegación con `pushState` y `replaceState`) y `src/memory-location.js` (la dirección en memoria de las pruebas).

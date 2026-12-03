@@ -35,6 +35,8 @@ const codes = {
   RADIO_GROUP_OPTION_UNNAMED: 'RADIO_GROUP_OPTION_UNNAMED',
   /** `index.html` has no element with the id "root". */
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
+  /** A `ScreenTitle` outside `ScreenFocus`, which could never know that the screen changed. */
+  SCREEN_FOCUS_MISSING: 'SCREEN_FOCUS_MISSING',
   /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */
   SPICE_LEVEL_UNKNOWN: 'SPICE_LEVEL_UNKNOWN',
   /** `Status` received a tone that is not one of the four states of G1 § 3.4. */

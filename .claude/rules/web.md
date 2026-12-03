@@ -68,6 +68,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - **Un valor de G1 que manda en el guion,** como los 6 s del aviso o la velocidad de la hoja, se lee de la página con `shared/ui/tokens/read-token.ts`, nunca se escribe en el código.
 - **Enlace:** `Link` solo lleva a otro sitio (`<a href>`). Lo que hace algo, como «Deshacer», es un botón, aunque G2 lo dibuje como un enlace. Un control que no es `<button>` necesita `box-sizing: border-box` para que sus 44 px incluyan el relleno.
 - **Enlace que sale de la app:** con `external`, que lo abre en otra pestaña con `rel="noopener noreferrer"`, pone detrás el icono de enlace externo y dice en su nombre que sale, con `comun.enlace_externo.a11y`. Nunca un `target="_blank"` sin eso.
+- **Rutas y pantallas:** un enlace a una ruta de la app navega con wouter, sin recargar la página: `Link` de `shared/ui` o, con otro aspecto, el `Link` de wouter, nunca un `<a href>` suelto. El título de cada pantalla es su único `h1`, `ScreenTitle`, que recibe el foco tras cambiar de pantalla ([ADR-0012](../../docs/adr/0012-rutas-de-la-web.md)).
 
 ## Red y caché
 

@@ -25,7 +25,8 @@
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-intl": "12.2.2"
+    "react-intl": "12.2.2",
+    "wouter": "3.13.0"
   },
   "devDependencies": {
     "@storybook/react-vite": "10.6.9",
