@@ -1,6 +1,6 @@
 ---
 name: new-component
-description: 'Trigger: new UI component, atom, molecule, shared/ui, D-COMP, G2 sheet. Build a web component from G1 and G2, test-first, with stories and axe in four themes.'
+description: 'Trigger: new UI component, atom, molecule, page template, shared/ui, D-COMP, G2 sheet. Build a web component from G1 and G2, test-first, with stories and axe in four themes.'
 license: MIT
 metadata:
   author: 'cocotta'
@@ -9,7 +9,7 @@ metadata:
 
 ## Activation Contract
 
-Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-COMP or a G2 sheet. Not for a page, a `features/` container or a token change.
+Load when asked for a new atom, molecule or page template in `apps/web/src/shared/ui`, from D-COMP or a G2 sheet. Not for a screen with its data, a `features/` container or a token change.
 
 ## Hard Rules
 
@@ -26,6 +26,7 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 | Question | Answer |
 | --- | --- |
 | Atom or molecule? | Atom: one element, maybe with an `Icon`. Molecule: atoms joined into one meaning, like `Status`. Larger: ask |
+| The layout of a page, with no data and no state? | A template, in `shared/ui/templates/<name>/`, with the same rules and steps, like `FormPage` (D-FORMPAGE) |
 | Needs data? | Not here: a `features/` container passes it down |
 | Navigates or acts? | `<a href>` navigates; anything else is a `<button>`, even if G2 draws it as a link |
 | Interactive? | 44 px (`--cc-size-touch-min`) with `box-sizing: border-box`, which only `<button>` has by default, and the focus ring of `button.module.css` |
@@ -35,7 +36,7 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 ## Execution Steps
 
 1. Read the feature document in `odd/tasks/` and the [sources](references/sources.md): the G2 sheet, the board's CSS class, G1 and the catalog. List each value with its token; mark the undefined ones.
-2. Create `shared/ui/{atoms,molecules}/<name>/` and its test folder under `apps/web/test/shared/ui/`.
+2. Create `shared/ui/{atoms,molecules,templates}/<name>/` and its test folder under `apps/web/test/shared/ui/`.
 3. Copy into `es-ES.json` the G2 keys that the component and its stories use, `es-ES` text byte for byte, sorted. `message-ids.d.ts` types them.
 4. Write the tests from the [skeletons](assets/skeletons.md) against an empty component, and run `pnpm exec vitest run --project web <test>`: RED.
 5. Write the component and its `.module.css` with tokens only: GREEN.

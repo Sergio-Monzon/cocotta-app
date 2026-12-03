@@ -1,4 +1,5 @@
 import { useIntl } from 'react-intl';
+import { Link as RouteLink } from 'wouter';
 
 import type { MessageId } from '../../../i18n/message-ids';
 import { Icon } from '../icon/icon';
@@ -19,16 +20,33 @@ interface LinkProps {
 }
 
 /**
+ * A path of the app: one `/` and then anything but a second `/` or a `\`, since browsers read both
+ * `//host` and `/\host` as another site.
+ */
+function isAppPath(href: string): boolean {
+  return /^\/(?![/\\])/.test(href);
+}
+
+/**
  * A link of G2 that stands on its own, such as «Saltar» or «Ver mis insignias»: it goes somewhere,
  * in the color of links and underlined, so that it never depends on color, with the touch area of
  * every control (G2 § 0.2 and § 0.5). What acts instead of going, such as «Deshacer», is a button,
  * even where G2 draws it as a link.
+ *
+ * A path of the app changes the screen through the router, with no new page load (ADR-0012). It is
+ * still a real `<a href>`: a click with a modifier key or another button, an anchor and another site
+ * are the browser's. A file that the server serves, such as `/licenses/…`, is no screen of the app,
+ * so its link goes with `external`.
  */
 export function Link({ href, labelId, values, external = false }: LinkProps) {
   const intl = useIntl();
   const text = intl.formatMessage({ id: labelId }, values);
   if (!external) {
-    return (
+    return isAppPath(href) ? (
+      <RouteLink href={href} className={styles.link}>
+        {text}
+      </RouteLink>
+    ) : (
       <a href={href} className={styles.link}>
         {text}
       </a>

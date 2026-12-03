@@ -1,0 +1,55 @@
+/*
+ * The form page of G2 § 15, «Página de formulario» and «Medidas de la página», with the PO's
+ * decisions of 25/11/2026 and 3/12/2026 (D-FORMLAYOUT and D-FORMPAGE). All of its values are G1
+ * tokens.
+ */
+
+/*
+ * One column, as wide as the page less `space.gutter` on each side, never wider than
+ * `form.max-width` (30 rem, as `overlay.max-width`), and in the middle, as the dialog. Its title,
+ * with the lead under it, then its groups, `space.stack-xl` apart.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  width: calc(100% - 2 * var(--cc-space-gutter));
+  max-width: var(--cc-form-max-width);
+  margin-inline: auto;
+}
+
+/*
+ * The title and its lead. G2 § 15 does not say how far apart: 17a's 14, which is `space.stack-md`
+ * by D-SPACING14, until the PO says otherwise.
+ */
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+}
+
+/* The lead, in `body` and `text.secondary`, as 17a (the board's `.f-body.sec`). */
+.lead {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+/*
+ * A group: a field and the next one, or a button and the next one, `space.stack-lg` apart. Each
+ * takes the width of the column, as the board's `.full`.
+ */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-lg);
+}
+
+/* A link keeps its own width, at the start, as the board's `.btn-t` (`align-self: flex-start`). */
+.group > a {
+  align-self: flex-start;
+}

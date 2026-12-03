@@ -23,6 +23,8 @@ const codes = {
   CHECKBOX_CHECKED_WITHOUT_ON_CHANGE: 'CHECKBOX_CHECKED_WITHOUT_ON_CHANGE',
   /** `Dialog` received a confirmation that is neither the primary button nor the serious one. */
   DIALOG_CONFIRM_VARIANT_UNKNOWN: 'DIALOG_CONFIRM_VARIANT_UNKNOWN',
+  /** The catalog leaves empty the title of a `FormPage`, so its screen would have a nameless `h1`. */
+  FORM_PAGE_TITLE_EMPTY: 'FORM_PAGE_TITLE_EMPTY',
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
   /** `OnboardingOptions` received no options, so its required question had no answer. */
@@ -35,6 +37,8 @@ const codes = {
   RADIO_GROUP_OPTION_UNNAMED: 'RADIO_GROUP_OPTION_UNNAMED',
   /** `index.html` has no element with the id "root". */
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
+  /** A `ScreenTitle` outside `ScreenFocus`, which could never know that the screen changed. */
+  SCREEN_FOCUS_MISSING: 'SCREEN_FOCUS_MISSING',
   /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */
   SPICE_LEVEL_UNKNOWN: 'SPICE_LEVEL_UNKNOWN',
   /** `Status` received a tone that is not one of the four states of G1 § 3.4. */
@@ -45,6 +49,8 @@ const codes = {
   TAB_BAR_HREF_MISSING: 'TAB_BAR_HREF_MISSING',
   /** `TabBar` was told that the open tab is none of its four. */
   TAB_BAR_TAB_UNKNOWN: 'TAB_BAR_TAB_UNKNOWN',
+  /** `TextField` received a kind that is none of its own, such as plain text, email or password. */
+  TEXT_FIELD_KIND_UNKNOWN: 'TEXT_FIELD_KIND_UNKNOWN',
   /** `TextField` received the text that it holds and a text to start with, which cannot both rule. */
   TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
   /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */

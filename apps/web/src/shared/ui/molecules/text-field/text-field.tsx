@@ -1,11 +1,57 @@
-import { useId } from 'react';
+import { useId, useState, type InputHTMLAttributes } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
 import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
+import { Icon } from '../../atoms/icon/icon';
 import { Status } from '../status/status';
 import styles from './text-field.module.css';
+
+/** What a kind sets on the input, for the browser, the keyboard and a password manager. */
+type KindAttributes = Pick<
+  InputHTMLAttributes<HTMLInputElement>,
+  'autoComplete' | 'inputMode' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck'
+> & { type: 'text' | 'email' | 'password' };
+
+/**
+ * No capitals, no corrections and no marks of spelling, so that what is written is taken as it is:
+ * a code, an address, an alias or a password. A password needs it too, because it is plain text
+ * while it shows, and a keyboard would capitalize or correct it, or send it to be spell-checked.
+ */
+const AS_WRITTEN = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
+
+/**
+ * The kinds of field (G2 § 15, «Puntos abiertos»; WCAG 1.3.5), each with a combination of
+ * attributes that fits, so that no screen can put together one that does not. The purposes are
+ * tokens of the autofill standard of HTML, which the types of `autoComplete` check:
+ *
+ * - `text`: plain text, as the details of 14b; the browser does as it always did.
+ * - `email`: the address of the account, which is its username, so `username`, as the sign-in and
+ *   sign-up forms of Chromium's guide have it: the password manager pairs it with the password,
+ *   which HTML defines «for the account identified by the username field». Both `username` and
+ *   `email` belong to HTML's group of the username, which includes `type="email"`.
+ * - `current-password`: the password of the account, to sign in (c1) or to delete it (c14).
+ * - `new-password`: a password that is being chosen (c4 and c9), so the manager can suggest one.
+ * - `code`: the code of an invitation (c4), used once, so `off`, which HTML keeps for «a value that
+ *   will never be reused».
+ * - `alias`: the public name of the account (c4 and c11), so `nickname`: «screen name, handle».
+ */
+const KINDS = {
+  text: { type: 'text' },
+  email: { type: 'email', autoComplete: 'username', inputMode: 'email', ...AS_WRITTEN },
+  'current-password': { type: 'password', autoComplete: 'current-password', ...AS_WRITTEN },
+  'new-password': { type: 'password', autoComplete: 'new-password', ...AS_WRITTEN },
+  code: { type: 'text', autoComplete: 'off', ...AS_WRITTEN },
+  alias: { type: 'text', autoComplete: 'nickname', ...AS_WRITTEN },
+} as const satisfies Record<string, KindAttributes>;
+
+/** What a field asks for: plain text, the address, a password, the code or the alias. */
+export type TextFieldKind = keyof typeof KINDS;
+
+function isKind(kind: string): kind is TextFieldKind {
+  return Object.hasOwn(KINDS, kind);
+}
 
 /**
  * The text that it holds comes in one of two ways. A page that keeps the text gives `value` and
@@ -36,6 +82,13 @@ interface CommonProps {
   labelId: MessageId;
   /** Hides the label from sight, never from assistive technology, where the screen already says it. */
   labelHidden?: boolean;
+  /**
+   * What it asks for, which sets its type and the purpose that the browser and a password manager
+   * read: plain text, which it is unless told otherwise, the address of the account, the current
+   * or a new password, the code of an invitation or the alias. A password has a button inside it
+   * that shows what is written (D-PASSWORDEYE).
+   */
+  kind?: TextFieldKind;
   /** The id of a hint of what to write, shown while it is empty. */
   placeholderId?: MessageId;
   /** The id of the help text under it, which describes it. */
@@ -87,11 +140,19 @@ function checkValueProps({
  * its first screen, the report sheet (14b). The error is mounted from the start, as a `Status` with
  * no message, so that a screen reader announces it when it arrives (G2 § 0.5). Given its text in
  * both ways at once, which can only arrive untyped, it throws `TEXT_FIELD_VALUE_AND_DEFAULT_VALUE`
- * or `TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE`.
+ * or `TEXT_FIELD_VALUE_WITHOUT_ON_CHANGE`, and given a kind that is none of its own,
+ * `TEXT_FIELD_KIND_UNKNOWN`.
+ *
+ * A password field has, inside it, at the end of its line, the button of D-PASSWORDEYE (G2 § 0.2,
+ * «Campo de texto»): a header icon button with an eye, always named «Mostrar la contraseña», which
+ * says with `aria-pressed` whether what is written shows. It never starts pressed. Pressing it only
+ * turns the password into plain text and back: what is written does not change, the page is told of
+ * no change, and the focus stays on the button. It is never a button that sends the form.
  */
 export function TextField({
   labelId,
   labelHidden = false,
+  kind = 'text',
   placeholderId,
   helpId,
   helpValues,
@@ -105,7 +166,11 @@ export function TextField({
 }: TextFieldProps) {
   const intl = useIntl();
   const id = useId();
+  const [shown, setShown] = useState(false);
   checkValueProps({ value, defaultValue, onChange });
+  if (!isKind(kind)) throw new CodedError(CODES.TEXT_FIELD_KIND_UNKNOWN);
+  const { type, ...purpose } = KINDS[kind];
+  const password = type === 'password';
   const inputId = `${id}-input`;
   const helpTextId = `${id}-help`;
   const errorTextId = `${id}-error`;
@@ -120,23 +185,42 @@ export function TextField({
       <label htmlFor={inputId} className={labelHidden ? styles.hiddenLabel : styles.label}>
         {intl.formatMessage({ id: labelId })}
       </label>
-      <input
-        id={inputId}
-        type="text"
-        className={styles.input}
-        name={name}
-        maxLength={maxLength}
-        value={value}
-        defaultValue={defaultValue}
-        placeholder={
-          placeholderId === undefined ? undefined : intl.formatMessage({ id: placeholderId })
-        }
-        readOnly={inactive}
-        aria-disabled={inactive || undefined}
-        aria-invalid={errorId === undefined ? undefined : true}
-        aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
-        onChange={(event) => onChange?.(event.target.value)}
-      />
+      <div className={styles.control}>
+        <input
+          id={inputId}
+          // The same input all along, so that showing a password never clears what is written.
+          type={password && shown ? 'text' : type}
+          {...purpose}
+          className={[styles.input, password ? styles.revealable : undefined]
+            .filter(Boolean)
+            .join(' ')}
+          name={name}
+          maxLength={maxLength}
+          value={value}
+          defaultValue={defaultValue}
+          placeholder={
+            placeholderId === undefined ? undefined : intl.formatMessage({ id: placeholderId })
+          }
+          readOnly={inactive}
+          aria-disabled={inactive || undefined}
+          aria-invalid={errorId === undefined ? undefined : true}
+          aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
+          onChange={(event) => onChange?.(event.target.value)}
+        />
+        {password && (
+          <button
+            type="button"
+            className={styles.reveal}
+            aria-pressed={shown}
+            aria-controls={inputId}
+            onClick={() => {
+              setShown((now) => !now);
+            }}
+          >
+            <Icon name={shown ? 'eye-off' : 'eye'} labelId="cuenta.campo.contrasena.mostrar" />
+          </button>
+        )}
+      </div>
       {helpId !== undefined && (
         <p id={helpTextId} className={styles.help}>
           {intl.formatMessage({ id: helpId }, helpValues)}

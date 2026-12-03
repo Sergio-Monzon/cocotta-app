@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
 import { Link } from '../../../../../src/shared/ui/atoms/link/link';
@@ -11,6 +13,40 @@ function renderLink(link: ReactElement) {
   render(<AppIntlProvider>{link}</AppIntlProvider>);
   return screen.getByRole('link');
 }
+
+/**
+ * Renders the link inside a router whose location lives in memory, at `/`, and returns the link
+ * and the addresses that the router went through, the first one included.
+ */
+function renderRoutedLink(link: ReactElement) {
+  const location = memoryLocation({ path: '/', record: true });
+  render(
+    <AppIntlProvider>
+      <Router hook={location.hook}>{link}</Router>
+    </AppIntlProvider>,
+  );
+  return { link: screen.getByRole('link'), visited: location.history };
+}
+
+/**
+ * Whether the page kept the browser's own way with the last click, which loads another page. A
+ * listener on `window` runs after React's, so it sees whether the link took the click. Then it stops
+ * the click, because jsdom cannot load another page and only says so.
+ */
+let browserDefault: boolean | undefined;
+function recordBrowserDefault(event: MouseEvent) {
+  browserDefault = !event.defaultPrevented;
+  event.preventDefault();
+}
+
+beforeEach(() => {
+  browserDefault = undefined;
+  window.addEventListener('click', recordBrowserDefault);
+});
+
+afterEach(() => {
+  window.removeEventListener('click', recordBrowserDefault);
+});
 
 afterEach(clearPageStyles);
 
@@ -98,6 +134,63 @@ describe('Link', () => {
     expect(document.activeElement).toBe(link);
   });
 
+  // ADR-0012 and T10.1: a path of the app changes the screen through the router, with no new page
+  // load, and stays a real link, which a person can open in a new tab or copy.
+  describe('to a path of the app', () => {
+    it('changes the screen without loading the page again', () => {
+      const { link, visited } = renderRoutedLink(
+        <Link href="/explorar" labelId="onboarding.saltar" />,
+      );
+
+      fireEvent.click(link);
+
+      expect(browserDefault).toBe(false);
+      expect(visited).toEqual(['/', '/explorar']);
+    });
+
+    it('keeps its address, so that it can be opened elsewhere or copied', () => {
+      const { link } = renderRoutedLink(<Link href="/explorar" labelId="onboarding.saltar" />);
+
+      expect(link.getAttribute('href')).toBe('/explorar');
+    });
+
+    // What a person asks of the browser with a modifier key or another button: a new tab or window,
+    // a download. The router stays out of it.
+    it.each([
+      ['Ctrl', { ctrlKey: true }],
+      ['Cmd', { metaKey: true }],
+      ['Shift', { shiftKey: true }],
+      ['Alt', { altKey: true }],
+      ['the middle button', { button: 1 }],
+    ])('leaves a click with %s to the browser', (_how, click) => {
+      const { link, visited } = renderRoutedLink(
+        <Link href="/explorar" labelId="onboarding.saltar" />,
+      );
+
+      fireEvent.click(link, click);
+
+      expect(browserDefault).toBe(true);
+      expect(visited).toEqual(['/']);
+    });
+  });
+
+  // Anything that is not a path of the app keeps what the browser does with it: an anchor of the
+  // page, another site, and the addresses that a browser reads as another site, `//host` and `/\host`.
+  it.each([
+    ['an anchor of the page', '#comentar'],
+    ['another site', 'https://example.com/recetas'],
+    ['another site without its scheme', '//example.com/recetas'],
+    ['another site behind a backslash', '/\\example.com/recetas'],
+  ])('leaves %s to the browser', (_what, href) => {
+    const { link, visited } = renderRoutedLink(<Link href={href} labelId="onboarding.saltar" />);
+
+    fireEvent.click(link);
+
+    expect(link.getAttribute('href')).toBe(href);
+    expect(browserDefault).toBe(true);
+    expect(visited).toEqual(['/']);
+  });
+
   // Only a link that says that it leaves the app opens somewhere else.
   it('opens in the same place, never in a new window without saying so', () => {
     const link = renderLink(<Link href="/explorar" labelId="onboarding.saltar" />);
@@ -147,6 +240,17 @@ describe('Link', () => {
       expect(link.getAttribute('href')).toBe(APPLE_HELP);
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+
+    it('leaves the click to the browser, even with a path of the app', () => {
+      const { link, visited } = renderRoutedLink(
+        <Link href="/licenses/figtree-OFL.txt" labelId="pago.cancelar.ayuda_apple" external />,
+      );
+
+      fireEvent.click(link);
+
+      expect(browserDefault).toBe(true);
+      expect(visited).toEqual(['/']);
     });
 
     it('shows the external-link icon after its text, hidden because the name already says it', () => {

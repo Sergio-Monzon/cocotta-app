@@ -76,10 +76,10 @@ describe('buildTokens', () => {
     // G1 counted 367 shared variables, with the fluid sizes still in `$extensions`, 369 since the
     // two component tokens of 15/11/2026, 378 since the nine of 17/11/2026, 379 since the check of
     // the switch of 18/11/2026, 384 since the overlays, the sheet and the hairline, of the same day
-    // (G1 § 5), and 385 since the velocity that dismisses a sheet, of 19/11/2026 (G1 § 6). M1 adds
-    // those 5 fluid sizes. Each theme has G1's 57, the two control borders of 17/11/2026 and the
-    // border of the overlays of 18/11/2026.
-    expect(block(blocks, COMMON).size).toBe(385 + 5);
+    // (G1 § 5), 385 since the velocity that dismisses a sheet, of 19/11/2026 (G1 § 6), and 386 since
+    // the width of a form page, of 3/12/2026 (G2-T14). M1 adds those 5 fluid sizes. Each theme has
+    // G1's 57, the two control borders of 17/11/2026 and the border of the overlays of 18/11/2026.
+    expect(block(blocks, COMMON).size).toBe(386 + 5);
     expect(block(blocks, LIGHT).size).toBe(60);
   });
 
@@ -151,6 +151,15 @@ describe('buildTokens', () => {
     ];
 
     expect(names.map((name) => common.get(name))).toEqual(['1.5px', '30rem', '40px', '5px', '1px']);
+  });
+
+  // The PO's decision of 25/11/2026 (M2, D-FORMLAYOUT), G2-T14 of G2's annex A: the column of a form
+  // page is at most as wide as an overlay, 30 rem, in its own token, so that either can change alone.
+  it('emits the maximum width of a form page, the same 30 rem as an overlay (G2-T14)', () => {
+    const common = block(blocks, COMMON);
+
+    expect(common.get('--cc-form-max-width')).toBe('30rem');
+    expect(common.get('--cc-form-max-width')).toBe(common.get('--cc-overlay-max-width'));
   });
 
   it('gives the border of the overlays its color in each theme, out of sight in the light ones', () => {

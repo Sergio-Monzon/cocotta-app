@@ -10,6 +10,8 @@ import {
   CircleCheck,
   Compass,
   ExternalLink,
+  Eye,
+  EyeOff,
   Info,
   OctagonX,
   Search,
@@ -38,6 +40,10 @@ export const LUCIDE_ICONS = {
   x: X,
   // The header button that opens the accessibility settings sheet of G2 § 14 (D-ACCENTRY).
   accessibility: Accessibility,
+  // The button inside a password field, and the same eye crossed out while it shows what is
+  // written (D-PASSWORDEYE).
+  eye: Eye,
+  'eye-off': EyeOff,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

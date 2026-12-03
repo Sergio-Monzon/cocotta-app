@@ -47,6 +47,15 @@
       }
     }
   },
+  "form": {
+    "max-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 30,
+        "unit": "rem"
+      }
+    }
+  },
   "sheet": {
     "handle-width": {
       "$type": "dimension",

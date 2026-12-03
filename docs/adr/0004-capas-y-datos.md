@@ -152,6 +152,8 @@ apps/web/src/
   shared/styles/              Fuentes y estilos de base
   shared/ui/atoms/<nombre>/      Átomos, como el icono y el botón (ADR-0009)
   shared/ui/molecules/<nombre>/  Moléculas, como el estado, que junta un icono y un texto
+  shared/ui/templates/<nombre>/  Plantillas, la maqueta de una página sin datos, como FormPage (D-FORMPAGE)
+  shared/ui/screen/              El título de cada pantalla, que recibe el foco al navegar (ADR-0012)
 ```
 
 `shared/ui/` se crea en M1 (T4) con los tres primeros componentes. Cada uno tiene su carpeta, con el componente, sus estilos y sus historias de Storybook, y sus pruebas van en la misma ruta dentro de `apps/web/test`. `shared/ui/organisms/` llegará con el primer organismo. ESLint aplica a toda la carpeta la regla de que un átomo no pide datos ([ADR-0008](0008-puertas-de-la-web.md)).
