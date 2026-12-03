@@ -247,6 +247,8 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
 | D-PASSWORDEYE | **Mostrar la contraseña con un botón dentro del campo,** con los iconos `eye` y `eye-off`, en lugar de la casilla de G2 § 15. Cierra ese punto abierto, y pide una anatomía nueva en G2 § 0.2 y una variante del campo de texto con `new-component` (T10.3). El orquestador propone que el botón conserve el nombre ya aprobado, «Mostrar la contraseña» (`cuenta.campo.contrasena.mostrar`), y diga su estado con `aria-pressed`, así que no hacen falta textos nuevos | No |
 | D-FORMPAGE | **La maqueta de D-FORMLAYOUT es una plantilla,** `FormPage`, en `shared/ui/templates/form-page`: el nivel de plantilla del diseño atómico, con las mismas reglas que `new-component` (primero las pruebas, historias y axe en los cuatro temas, y solo tokens de G1). La usan c1, c7, c8, c9 y el Ajustes mínimo, y la skill gana una línea que admite plantillas. Las otras opciones eran unas clases CSS compartidas o que cada pantalla aplicara los tokens por su cuenta | Sí |
 | D-FORMSPACING | **Las dos medidas de `FormPage` que G2 no daba,** tal como las tomó T10.2 del tablero: entre el título `h1` y la entradilla, `space.stack-md` (12), los 14 de 17a según D-SPACING14; y dentro de un grupo, los campos y los botones ocupan el ancho de la columna, y los enlaces conservan el suyo, al principio de la línea. Entran en G2 § 15, «Medidas de la página» (bóveda, `48a0262`) | Sí |
+| D-EYEGROW | **El botón con el ojo mide 44 × 44 como mínimo y crece con su icono,** como los botones de icono de la cabecera, y el relleno del final del campo es el ancho del botón, 44 (`size.touch.min`) como mínimo, para que lo escrito nunca quede debajo, también con el texto al 200 % (ACC-1). Responde a la primera pregunta de T10.3: con el botón fijo en 44, el icono de 48 px sobresalía. Entra en G2 § 0.2, «Campo de texto» (bóveda, `4000e45`) | Sí |
+| D-EYEHOVER | **Con el puntero sobre el botón con el ojo, el campo sigue en su estado al pasar el puntero:** el campo y su botón son un solo control, con el borde `control.border-hover`. Responde a la segunda pregunta de T10.3. Entra en G2 § 0.2, «Campo de texto» (bóveda, `4000e45`) | Sí |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -1059,14 +1061,49 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - _gitleaks_, en el pre-commit: sin fugas.
   - **El tamaño:** el commit añade 703 líneas y quita 23. De las añadidas, 444 son pruebas (280 unitarias y 164 en Chromium) y 79, historias. Pasa de las 400 de referencia porque es una sola unidad: los tipos y el botón comparten el `input` y sus pruebas, y `new-component` pide sus historias y sus medidas en Chromium.
   - **Preguntas para el PO,** de una en una:
-    - **El botón con el texto al 200 %:** `icon.size.md` es 1,5 rem, así que el icono mide 48 px y el botón, como dice G2, 44 × 44, con el relleno del final igual. El icono sobresale 2 px a cada lado, y puede tapar el final de lo escrito. Los botones de icono de la cabecera miden «44 × 44 como mínimo» y crecen con el icono. Mientras tanto, el botón se queda en `size.touch.min`, como dice G2. ¿Crecen el botón y el relleno con el icono?
-    - **El borde del campo al pasar el puntero por el ojo:** el botón está encima del `input` y no dentro, así que, con el puntero sobre él, el borde del campo vuelve a `border.strong`. G2 no lo dice. Mientras tanto, se queda así.
+    - **El botón con el texto al 200 %:** `icon.size.md` es 1,5 rem, así que el icono mide 48 px y el botón, como dice G2, 44 × 44, con el relleno del final igual. El icono sobresale 2 px a cada lado, y puede tapar el final de lo escrito. Los botones de icono de la cabecera miden «44 × 44 como mínimo» y crecen con el icono. Mientras tanto, el botón se queda en `size.touch.min`, como dice G2. ¿Crecen el botón y el relleno con el icono? **Respondida** por el PO el 3/12/2026: sí (D-EYEGROW), hecho en la entrada siguiente.
+    - **El borde del campo al pasar el puntero por el ojo:** el botón está encima del `input` y no dentro, así que, con el puntero sobre él, el borde del campo vuelve a `border.strong`. G2 no lo dice. Mientras tanto, se queda así. **Respondida** por el PO el 3/12/2026: el campo sigue con el borde de pasar el puntero (D-EYEHOVER), hecho en la entrada siguiente.
   - **Para las tareas siguientes:**
     - **T10.6:** c1 usa `kind="email"` con `cuenta.campo.correo` y `kind="current-password"` con `cuenta.campo.contrasena`; c14, `current-password`. Cada pantalla les da su `name`.
     - **T11:** c4 usa `kind="code"` con `alta.campo.codigo` y su ayuda, `kind="email"` con `alta.campo.correo.ayuda`, `kind="new-password"` con `cuenta.campo.contrasena.ayuda` y `kind="alias"` con `cuenta.campo.alias`, su ayuda y `maxLength={24}`; c11, `alias`. Sus claves entran con sus pantallas. El alias en minúsculas (T0-30) lo decide la pantalla o una prop nueva del campo, con su prueba.
     - **T10.8:** c9 usa `kind="new-password"` con `cuenta.campo.contrasena_nueva`.
     - **`IconButton`** podría ganar `pressed` y `controls` para que el campo lo use y no copie sus reglas. Quedaba fuera de lo autorizado.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+- 2026-12-03 · **D-EYEGROW y D-EYEHOVER en el campo de contraseña,** tras la revisión nativa de `005682b` a `d3abc80`, aprobada y cerrada según el orquestador. Ruta: delegada, con el mismo redactor. Un commit de código, `395c97a`, encima de `d3abc80`.
+  - **D-EYEGROW:** el botón pasa de `width` y `height` fijos a `min-width` y `min-height` en `size.touch.min`, como `IconButton`, así que crece con su icono, que `Icon` dibuja a 1 em de `icon.size.md`. El relleno del final del campo es `max(size.touch.min, icon.size.md)`, el ancho que toma el botón, porque no tiene relleno ni borde. Con el texto al 200 %, el icono y el botón miden 48 px, y lo escrito no llega debajo.
+  - **D-EYEHOVER:** la regla de pasar el puntero va en la caja que tiene el `input` y el botón (`.control:hover > .input`), así que el borde `control.border-hover` sigue con el puntero sobre el ojo. No se usa `:has()`: el repositorio no tiene `browserslist`, `vite.config.ts` no fija `build.target`, y Vite 8.4 compila para su objetivo por defecto, `chrome111`, `edge111`, `firefox114` y `safari16.4`, y Firefox no tiene `:has()` hasta la 121. La regla de pulsar pasa también por la caja (`.control > .input:active`), para que pese lo mismo que la de pasar el puntero y, escrita después, gane al pulsar el campo.
+  - **Dos avisos de la revisión:**
+    - **Campo inactivo:** el botón sigue funcionando, porque solo enseña lo escrito, que no cambia; no lleva `aria-disabled`, y el campo sigue `readOnly`.
+    - **Correo mal escrito:** cada pantalla envía su formulario con `noValidate` (D-FORMPAGE), así que el navegador nunca enseña su propio mensaje para un correo como `demo@`. El formulario se envía, el campo no dice nada por su cuenta y la pantalla da el error de G2 § 15 con `errorId`. Sin `noValidate`, `type="email"` lo pararía: `checkValidity()` da `false`.
+  - **Rojo y verde** (`text-field.test.tsx`): 4 pruebas cambiadas y 3 nuevas, de 45.
+    - **Rojo observado:** contra el CSS de `d3abc80`, fallan las 4 cambiadas: la regla de pasar el puntero en la caja, la de pulsar en la caja, el relleno del final con `max()` y el botón con `min-width` y `min-height` y sin `width` ni `height` fijos.
+    - **Rojo no observado:** las 3 nuevas pasan contra `d3abc80`, porque describen lo que ya había: el `input` y el botón en la misma caja, el campo inactivo y el correo con `noValidate`. Protegen ese comportamiento.
+    - **Verde:** 45 de 45, tras corregir un error de la prueba del relleno: esperaba el texto `max(44px, 1.5rem)`, y jsdom sí resuelve `max()`, así que da `44px` con el icono a 1,5 rem. Ahora mide también `48px` con el icono a 3 rem; esa versión final no se vio en rojo contra `d3abc80`, y la prueba la mutación del relleno fijo.
+    - **Chromium** (`e2e/stories/computed-styles.spec.ts`), escritas después del CSS, así que las prueban las mutaciones:
+      - en los cuatro temas, el borde `control.border-hover` del campo con el puntero sobre el ojo;
+      - fuera del bucle de los temas, con el texto al 200 %, el botón de 48 px con el icono dentro, dentro del borde, y el relleno del final al menos tan ancho como el botón.
+  - **Mutaciones,** cada una deshecha después:
+
+    | Mutación | Falla |
+    | --- | --- |
+    | El botón fijo en 44 (`width` y `height`) | 1 unitaria, y la de Chromium al 200 % |
+    | El relleno del final fijo en `size.touch.min` | 1 unitaria, y la de Chromium al 200 % |
+    | Pasar el puntero solo sobre el `input` (`.input:hover`) | 1 unitaria, y 4 en Chromium, una por tema |
+    | Pulsar fuera de la caja (`.input:active`), que pesa menos que pasar el puntero | 1 unitaria, y 4 en Chromium: el borde de pulsar del campo, una por tema |
+
+  - **Comprobaciones,** con el código de `395c97a`:
+    - `pnpm format:check`: todos los archivos con el formato de Prettier;
+    - `pnpm lint`, `pnpm lint:css` y `pnpm typecheck`: sin errores;
+    - `pnpm lint:control`: las 14 reglas saltan como deben;
+    - `pnpm check:no-coverage-ignore`: ninguno en 229 archivos;
+    - `pnpm test`: 100 archivos y 1.798 pruebas en verde;
+    - `pnpm test:web`: 37 archivos y 548 pruebas en verde. Cobertura medida como en T10.1: 100 % de sentencias, 98,86 % de ramas (349 de 353), 100 % de funciones y 100 % de líneas; `text-field.tsx`, al 100 %;
+    - `VITE_API_BASE_URL=http://127.0.0.1:3000 pnpm build:web`: la entrada no cambia, 398,77 kB (122,92 kB con gzip), porque `TextField` todavía no entra en ella; el CSS tampoco, 39,32 kB (6,65 kB);
+    - `pnpm build:storybook`: compilado; `pnpm test:stories`: 595 en verde, 5 más (4 del borde con el puntero en el ojo y 1 del texto al 200 %);
+    - `pnpm test:e2e`: no se ejecutó, porque Docker sigue sin arrancar y no cambia ninguna pantalla;
+    - _gitleaks_, en el pre-commit: sin fugas.
+  - **El tamaño:** 162 líneas añadidas y 26 quitadas, de ellas 146 añadidas en pruebas.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento, que actualiza el orquestador.
 
 ## Avisos abiertos
 
@@ -1083,4 +1120,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El PR del tramo 10 (T10.1-T10.3), tras la revisión nativa de T10.3 (`005682b`) y la ejecución pendiente de la e2e: `pnpm test:e2e` sobre `d62b33f`, cuando Docker arranque. Siguen abiertas las dos preguntas para el PO de la entrada de progreso de T10.2 y las dos de T10.3. Lo que T9, T10.1, T10.2 y T10.3 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
+El PR del tramo 10 (T10.1-T10.3), tras la evaluación nativa de `395c97a` (D-EYEGROW y D-EYEHOVER) y la ejecución pendiente de la e2e: `pnpm test:e2e` sobre `d62b33f`, cuando Docker arranque. Las preguntas para el PO de T10.2 y de T10.3 están respondidas (D-FORMSPACING, D-EYEGROW y D-EYEHOVER). Lo que T9, T10.1, T10.2 y T10.3 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
