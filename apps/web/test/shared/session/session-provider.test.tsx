@@ -5,8 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
-import { createSession, type FollowedIdentity } from '../../../src/shared/session/session';
-import { SessionProvider, useSession } from '../../../src/shared/session/session-provider';
+import { createSession, type SessionIdentity } from '../../../src/shared/session/session';
+import {
+  SessionProvider,
+  useSession,
+  useSessionActions,
+} from '../../../src/shared/session/session-provider';
 import { fakeIdentity, fakeUser, settle } from './fake-identity';
 
 /** Shows the state of the session as text, as a screen would read it. */
@@ -23,7 +27,7 @@ function shown(): string | null {
   return screen.getByRole('paragraph').textContent;
 }
 
-function renderWith(load: () => Promise<FollowedIdentity>, reportError?: ReportHandledError) {
+function renderWith(load: () => Promise<SessionIdentity>, reportError?: ReportHandledError) {
   const session = createSession(load, reportError);
   return render(
     <SessionProvider session={session}>
@@ -41,7 +45,7 @@ async function afterTheFirstPaint(): Promise<void> {
 // it. It loads after the first render, and the header keeps the place of the session meanwhile.
 describe('SessionProvider', () => {
   it('does not load the SDK while the page renders for the first time', () => {
-    const load = vi.fn(() => new Promise<FollowedIdentity>(() => undefined));
+    const load = vi.fn(() => new Promise<SessionIdentity>(() => undefined));
     const callsWhileRendering: number[] = [];
     function Witness({ children }: { children: ReactNode }) {
       callsWhileRendering.push(load.mock.calls.length);
@@ -61,7 +65,7 @@ describe('SessionProvider', () => {
   });
 
   it('loads the SDK once the page is on screen', () => {
-    const load = vi.fn(() => new Promise<FollowedIdentity>(() => undefined));
+    const load = vi.fn(() => new Promise<SessionIdentity>(() => undefined));
 
     renderWith(load);
 
@@ -152,5 +156,49 @@ describe('useSession', () => {
   it('fails with its code outside a SessionProvider', () => {
     expect(() => render(<Probe />)).toThrow(CodedError);
     expect(() => render(<Probe />)).toThrow(CODES.SESSION_PROVIDER_MISSING);
+  });
+});
+
+// The screens that sign in and out (G2 § 15, c1) do it through the session of the page, never
+// through the SDK, so that the page and the API client know at once.
+describe('useSessionActions', () => {
+  function SignOutButton() {
+    const { signOut } = useSessionActions();
+    return (
+      <button type="button" onClick={() => void signOut()}>
+        out
+      </button>
+    );
+  }
+
+  it('signs in and out with the session of the page', async () => {
+    const identity = fakeIdentity();
+    const session = createSession(() => Promise.resolve(identity.auth));
+    let actions: ReturnType<typeof useSessionActions> | undefined;
+    function Holder() {
+      actions = useSessionActions();
+      return null;
+    }
+    render(
+      <SessionProvider session={session}>
+        <Holder />
+        <Probe />
+      </SessionProvider>,
+    );
+    await afterTheFirstPaint();
+
+    await act(async () => {
+      await actions?.signIn('demo@example.com', 'tomate azul lunes cuchara');
+    });
+    expect(shown()).toBe('signed-in true');
+
+    await act(async () => {
+      await actions?.signOut();
+    });
+    expect(shown()).toBe('signed-out');
+  });
+
+  it('fails with its code outside a SessionProvider', () => {
+    expect(() => render(<SignOutButton />)).toThrow(CODES.SESSION_PROVIDER_MISSING);
   });
 });

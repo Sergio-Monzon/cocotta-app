@@ -1,5 +1,5 @@
 import type { FirebaseApp } from 'firebase/app';
-import type { Auth, Persistence } from 'firebase/auth';
+import type { Auth, Persistence, User, UserCredential } from 'firebase/auth';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -24,41 +24,58 @@ const EMULATOR: IdentityConfig = {
   emulatorHost: '127.0.0.1:9099',
 };
 
+const EMAIL = 'demo@example.com';
+const PASSWORD = 'tomate azul lunes cuchara';
+
 /** A stand-in for the SDK, so that no test downloads it or talks to Google. */
 function fakeSdk() {
   // Only their identity matters: the loader passes them on and never looks inside.
   const app = { name: 'the app' } as unknown as FirebaseApp;
-  const auth = { name: 'the auth' } as unknown as Auth;
   const persistence = { type: 'LOCAL' } as unknown as Persistence;
+  const user = { uid: 'the user', emailVerified: true } as unknown as User;
+  const unsubscribe = vi.fn();
+  const auth = {
+    name: 'the auth',
+    onIdTokenChanged: vi.fn(() => unsubscribe),
+    signOut: vi.fn(() => Promise.resolve()),
+  };
   const sdk = {
     initializeApp: vi.fn<IdentitySdk['initializeApp']>(() => app),
-    initializeAuth: vi.fn<IdentitySdk['initializeAuth']>(() => auth),
+    initializeAuth: vi.fn<IdentitySdk['initializeAuth']>(() => auth as unknown as Auth),
     indexedDBLocalPersistence: persistence,
     connectAuthEmulator: vi.fn<IdentitySdk['connectAuthEmulator']>(),
+    signInWithEmailAndPassword: vi.fn<IdentitySdk['signInWithEmailAndPassword']>(() =>
+      Promise.resolve({ user } as UserCredential),
+    ),
   };
   const importSdk = vi.fn(() => Promise.resolve<IdentitySdk>(sdk));
-  return { sdk, app, auth, persistence, importSdk };
+  return { sdk, app, auth, user, unsubscribe, persistence, importSdk };
 }
 
-/** What a rejected load gives, or fails the test if it resolves. */
-async function failureOf(load: () => Promise<Auth>): Promise<unknown> {
+/** What a rejected promise gives, or fails the test if it resolves. */
+async function failureOf(act: () => Promise<unknown>): Promise<unknown> {
   try {
-    await load();
+    await act();
   } catch (error) {
     return error;
   }
-  throw new Error('The load was expected to fail.');
+  throw new Error('The promise was expected to fail.');
 }
 
 /**
  * A failure as Firebase builds one: its text and its `customData` may carry the email of the
  * person (`FirebaseError`), which must never reach Sentry.
  */
-function firebaseFailure(): Error {
-  return Object.assign(new Error('Firebase: Error (auth/invalid-api-key) for demo@example.com.'), {
-    code: 'auth/invalid-api-key',
-    customData: { email: 'demo@example.com' },
+function firebaseFailure(code = 'auth/invalid-api-key'): Error {
+  return Object.assign(new Error(`Firebase: Error (${code}) for ${EMAIL}.`), {
+    code,
+    customData: { email: EMAIL, _tokenResponse: { email: EMAIL } },
   });
+}
+
+/** Everything that an error carries, as text, own properties and cause included. */
+function everythingIn(error: unknown): string {
+  return JSON.stringify(error, Object.getOwnPropertyNames(error));
 }
 
 describe('createIdentityLoader', () => {
@@ -70,11 +87,16 @@ describe('createIdentityLoader', () => {
     expect(importSdk).not.toHaveBeenCalled();
   });
 
-  it('loads the SDK through the importer it receives, and gives back its Auth', async () => {
-    const { auth, importSdk } = fakeSdk();
+  it('loads the SDK through the importer it receives, and gives back the identity of its Auth', async () => {
+    const { auth, unsubscribe, importSdk } = fakeSdk();
+    const next = vi.fn();
 
-    await expect(createIdentityLoader(CONFIG, importSdk)()).resolves.toBe(auth);
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const stop = identity.onIdTokenChanged(next);
+
     expect(importSdk).toHaveBeenCalledOnce();
+    expect(auth.onIdTokenChanged).toHaveBeenCalledExactlyOnceWith(next);
+    expect(stop).toBe(unsubscribe);
   });
 
   it('starts the app with the public settings of the build, and nothing else', async () => {
@@ -117,25 +139,26 @@ describe('createIdentityLoader', () => {
   });
 
   it('loads and starts the SDK once, also for the calls that arrive while it loads', async () => {
-    const { sdk, auth, importSdk } = fakeSdk();
+    const { sdk, importSdk } = fakeSdk();
     const load = createIdentityLoader(CONFIG, importSdk);
 
     const [first, second] = await Promise.all([load(), load()]);
     const later = await load();
 
-    expect([first, second, later]).toEqual([auth, auth, auth]);
+    expect(second).toBe(first);
+    expect(later).toBe(first);
     expect(importSdk).toHaveBeenCalledOnce();
     expect(sdk.initializeApp).toHaveBeenCalledOnce();
     expect(sdk.initializeAuth).toHaveBeenCalledOnce();
   });
 
   it('tries again on the next call after a failure, as after a lost connection', async () => {
-    const { auth, importSdk } = fakeSdk();
+    const { importSdk } = fakeSdk();
     importSdk.mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
     const load = createIdentityLoader(CONFIG, importSdk);
 
     await expect(load()).rejects.toBeInstanceOf(CodedError);
-    await expect(load()).resolves.toBe(auth);
+    await expect(load()).resolves.toBeDefined();
     expect(importSdk).toHaveBeenCalledTimes(2);
   });
 
@@ -148,9 +171,7 @@ describe('createIdentityLoader', () => {
     expect(failure).toBeInstanceOf(CodedError);
     expect(failure).toMatchObject({ code: CODES.IDENTITY_SDK_UNAVAILABLE });
     expect(failure).not.toHaveProperty('cause');
-    expect(JSON.stringify(failure, Object.getOwnPropertyNames(failure))).not.toContain(
-      'demo@example.com',
-    );
+    expect(everythingIn(failure)).not.toContain(EMAIL);
   });
 
   it('turns a failure of the SDK to start into IDENTITY_SDK_START_FAILED, without its cause', async () => {
@@ -164,9 +185,7 @@ describe('createIdentityLoader', () => {
     expect(failure).toBeInstanceOf(CodedError);
     expect(failure).toMatchObject({ code: CODES.IDENTITY_SDK_START_FAILED });
     expect(failure).not.toHaveProperty('cause');
-    expect(JSON.stringify(failure, Object.getOwnPropertyNames(failure))).not.toContain(
-      'demo@example.com',
-    );
+    expect(everythingIn(failure)).not.toContain(EMAIL);
   });
 
   it('turns a failure to reach the emulator into IDENTITY_SDK_START_FAILED too', async () => {
@@ -178,6 +197,66 @@ describe('createIdentityLoader', () => {
     await expect(failureOf(createIdentityLoader(EMULATOR, importSdk))).resolves.toMatchObject({
       code: CODES.IDENTITY_SDK_START_FAILED,
     });
+  });
+});
+
+// G2 § 15, c1: the screen signs in with the email and the password, through the function of the SDK
+// that the build keeps by its name, and signs out on this device (D-AUTHEXTRA).
+describe('the identity that the loader gives', () => {
+  it('signs in with the email and the password, on its Auth, and gives the person', async () => {
+    const { sdk, auth, user, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(identity.signIn(EMAIL, PASSWORD)).resolves.toBe(user);
+
+    expect(sdk.signInWithEmailAndPassword).toHaveBeenCalledExactlyOnceWith(auth, EMAIL, PASSWORD);
+  });
+
+  // AUTH-2: the screen shows one neutral error, whatever the SDK said, and only its code may leave.
+  it('turns a refused sign-in into its code, with neither the email nor the password', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.signInWithEmailAndPassword.mockRejectedValueOnce(firebaseFailure('auth/user-disabled'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.signIn(EMAIL, PASSWORD));
+
+    expect(failure).toBeInstanceOf(CodedError);
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_CREDENTIALS_REJECTED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+    expect(everythingIn(failure)).not.toContain(PASSWORD);
+  });
+
+  it('gives the throttle of Identity Platform its own code (D-BRUTE)', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.signInWithEmailAndPassword.mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(failureOf(() => identity.signIn(EMAIL, PASSWORD))).resolves.toMatchObject({
+      code: CODES.IDENTITY_SIGN_IN_THROTTLED,
+    });
+  });
+
+  it('signs out on its Auth', async () => {
+    const { auth, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await identity.signOut();
+
+    expect(auth.signOut).toHaveBeenCalledOnce();
+  });
+
+  it('turns a failure to sign out into IDENTITY_SIGN_OUT_FAILED, without its cause', async () => {
+    const { auth, importSdk } = fakeSdk();
+    auth.signOut.mockRejectedValueOnce(firebaseFailure('auth/internal-error'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.signOut());
+
+    expect(failure).toBeInstanceOf(CodedError);
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_SIGN_OUT_FAILED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
   });
 });
 
@@ -196,10 +275,12 @@ describe('importIdentitySdk', () => {
       'indexedDBLocalPersistence',
       'initializeApp',
       'initializeAuth',
+      'signInWithEmailAndPassword',
     ]);
     expect(sdk.initializeApp).toBe(app.initializeApp);
     expect(sdk.initializeAuth).toBe(auth.initializeAuth);
     expect(sdk.indexedDBLocalPersistence).toBe(auth.indexedDBLocalPersistence);
     expect(sdk.connectAuthEmulator).toBe(auth.connectAuthEmulator);
+    expect(sdk.signInWithEmailAndPassword).toBe(auth.signInWithEmailAndPassword);
   });
 });

@@ -6,20 +6,31 @@
 //
 // Who uses it: `main.tsx` creates one loader with
 // `createIdentityLoader(readIdentityConfig(import.meta.env))` and hands it to the session of the
-// page (`shared/session/session.ts`, T10.5), which loads it after the first paint. The session
-// follows the person with the `onIdTokenChanged` method of the `Auth` given here, and the API client
-// asks the `User` of the SDK for the token of each request with its `getIdToken` method. Both are
-// methods of objects that the SDK returns, which the build always keeps, so nothing new joins the
-// `import()` for them. The screens of G2 § 15 that sign in and out (T10.6) need functions of the
-// SDK: each one joins `IdentitySdk` and the `import()` below, by name, so that the build leaves the
-// rest of the SDK out. Each failure of the SDK becomes a `CodedError` without its cause, as here: a
-// `FirebaseError` may carry the email in `customData`.
+// page (`shared/session/session.ts`, T10.5), which loads it after the first paint. The loader gives
+// an `Identity` over the `Auth` of the SDK: the session follows the person with its
+// `onIdTokenChanged`, and signs in and out with it (T10.6), and the API client asks the `User` of
+// the SDK for the token of each request with its `getIdToken` method.
+//
+// Methods of the objects that the SDK returns, as `onIdTokenChanged` and `signOut` of `Auth`, are
+// always in the build, so nothing joins the `import()` for them: the functions `onIdTokenChanged`
+// and `signOut` of `firebase/auth` only call those methods (`@firebase/auth` 1.13.11). A function
+// that is not a method, as `signInWithEmailAndPassword`, joins `IdentitySdk` and the `import()`
+// below by its name, so that the build leaves the rest of the SDK out. Each failure of the SDK
+// becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
-import type { Auth, Dependencies, Persistence } from 'firebase/auth';
+import type {
+  Auth,
+  Dependencies,
+  Persistence,
+  Unsubscribe,
+  User,
+  UserCredential,
+} from 'firebase/auth';
 
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
 import type { IdentityConfig } from './identity-config';
+import { signInFailure } from './identity-failures';
 
 /** The parts of the SDK that the loader calls, and the only ones that the build keeps. */
 export interface IdentitySdk {
@@ -31,10 +42,31 @@ export interface IdentitySdk {
     url: string,
     options: { disableWarnings: boolean },
   ) => void;
+  readonly signInWithEmailAndPassword: (
+    auth: Auth,
+    email: string,
+    password: string,
+  ) => Promise<UserCredential>;
 }
 
-/** Gives the `Auth` of the SDK, loading and starting the SDK on the first call. */
-export type LoadIdentity = () => Promise<Auth>;
+/** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
+export interface Identity {
+  /**
+   * Tells `next` of each sign-in, sign-out and new ID token, starting with the session that the SDK
+   * finds in IndexedDB. It returns how to stop.
+   */
+  readonly onIdTokenChanged: (next: (user: User | null) => void) => Unsubscribe;
+  /**
+   * Signs in with an email and a password, and gives the person. Rejects with the `CodedError` of
+   * `signInFailure`, never with the error of the SDK, which may carry the email.
+   */
+  readonly signIn: (email: string, password: string) => Promise<User>;
+  /** Signs out on this device. Rejects with `IDENTITY_SIGN_OUT_FAILED`. */
+  readonly signOut: () => Promise<void>;
+}
+
+/** Gives the `Identity` of the SDK, loading and starting the SDK on the first call. */
+export type LoadIdentity = () => Promise<Identity>;
 
 /**
  * The only `import()` of Firebase in the web. Each one names what it takes, so the bundler can leave
@@ -42,10 +74,42 @@ export type LoadIdentity = () => Promise<Auth>;
  * second one finds its chunk loaded.
  */
 export async function importIdentitySdk(): Promise<IdentitySdk> {
-  const { connectAuthEmulator, indexedDBLocalPersistence, initializeAuth } =
-    await import('firebase/auth');
+  const {
+    connectAuthEmulator,
+    indexedDBLocalPersistence,
+    initializeAuth,
+    signInWithEmailAndPassword,
+  } = await import('firebase/auth');
   const { initializeApp } = await import('firebase/app');
-  return { connectAuthEmulator, indexedDBLocalPersistence, initializeApp, initializeAuth };
+  return {
+    connectAuthEmulator,
+    indexedDBLocalPersistence,
+    initializeApp,
+    initializeAuth,
+    signInWithEmailAndPassword,
+  };
+}
+
+/** The identity over a started `Auth`. Neither the email nor the password is kept or written. */
+function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
+  return {
+    onIdTokenChanged: (next) => auth.onIdTokenChanged(next),
+    async signIn(email, password) {
+      try {
+        const { user } = await sdk.signInWithEmailAndPassword(auth, email, password);
+        return user;
+      } catch (failure) {
+        throw signInFailure(failure);
+      }
+    },
+    async signOut() {
+      try {
+        await auth.signOut();
+      } catch {
+        throw new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED);
+      }
+    },
+  };
 }
 
 /**
@@ -65,18 +129,18 @@ function startAuth(sdk: IdentitySdk, config: IdentityConfig): Auth {
 
 /**
  * Loads the SDK the first time something asks for the session, and never before. Every call while
- * it loads, and after, gets the same `Auth`. If it fails, the call rejects with a code and nothing
- * else, and the next call tries again. `IDENTITY_SDK_UNAVAILABLE` means that the SDK never arrived,
- * as without network, which is not a bug. `IDENTITY_SDK_START_FAILED` means that it arrived and
- * refused the settings of the build, which is one.
+ * it loads, and after, gets the same `Identity`, over the same `Auth`. If it fails, the call rejects
+ * with a code and nothing else, and the next call tries again. `IDENTITY_SDK_UNAVAILABLE` means that
+ * the SDK never arrived, as without network, which is not a bug. `IDENTITY_SDK_START_FAILED` means
+ * that it arrived and refused the settings of the build, which is one.
  */
 export function createIdentityLoader(
   config: IdentityConfig,
   importSdk: () => Promise<IdentitySdk> = importIdentitySdk,
 ): LoadIdentity {
-  let loading: Promise<Auth> | undefined;
+  let loading: Promise<Identity> | undefined;
 
-  async function load(): Promise<Auth> {
+  async function load(): Promise<Identity> {
     let sdk: IdentitySdk;
     try {
       sdk = await importSdk();
@@ -84,7 +148,7 @@ export function createIdentityLoader(
       throw new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE);
     }
     try {
-      return startAuth(sdk, config);
+      return identityOf(sdk, startAuth(sdk, config));
     } catch {
       throw new CodedError(CODES.IDENTITY_SDK_START_FAILED);
     }

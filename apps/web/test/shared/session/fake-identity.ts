@@ -2,7 +2,7 @@
 // decides who is signed in, and when, without loading the SDK or talking to Google.
 import { vi } from 'vitest';
 
-import type { FollowedIdentity, IdentityUser } from '../../../src/shared/session/session';
+import type { IdentityUser, SessionIdentity } from '../../../src/shared/session/session';
 
 /** An ID token that must never appear anywhere but in the `Authorization` header of a request. */
 export const SENTINEL_TOKEN = 'sentinel-id-token-0f9e8d7c';
@@ -25,20 +25,24 @@ export function fakeUser({
 }
 
 /**
- * The `Auth` of the SDK, as the session follows it: `emit` says who is signed in, as the SDK does
- * once it knows and after each change, and `unsubscribe` tells whether the session stopped.
+ * The identity that the loader gives, over the `Auth` of the SDK: `emit` says who is signed in, as
+ * the SDK does once it knows and after each change, and `unsubscribe` tells whether the session
+ * stopped. `signIn` gives a verified person, and `signOut` signs out, until a test says otherwise;
+ * neither tells the listener, as the SDK may do it after they resolve.
  */
 export function fakeIdentity() {
   let listener: ((user: IdentityUser | null) => void) | undefined;
   const unsubscribe = vi.fn(() => {
     listener = undefined;
   });
-  const auth: FollowedIdentity = {
+  const auth = {
     onIdTokenChanged: vi.fn((next: (user: IdentityUser | null) => void) => {
       listener = next;
       return unsubscribe;
     }),
-  };
+    signIn: vi.fn<SessionIdentity['signIn']>(() => Promise.resolve(fakeUser())),
+    signOut: vi.fn<SessionIdentity['signOut']>(() => Promise.resolve()),
+  } satisfies SessionIdentity;
   return {
     auth,
     unsubscribe,

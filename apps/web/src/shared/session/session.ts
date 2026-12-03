@@ -2,9 +2,10 @@
 // API has refused that session, which is the signal of c15. The screens read it through
 // `useSession`, and the API client asks it for the person whose ID token signs each request.
 //
-// The SDK keeps the session in IndexedDB, and this file only follows it, with the `onIdTokenChanged`
-// method of the `Auth` that `shared/identity` loads. The ID token itself is never kept here: the API
-// client asks the `User` of the SDK for it before each request, and puts it only in a header.
+// The SDK keeps the session in IndexedDB, and this file follows it, with the `onIdTokenChanged` of
+// the identity that `shared/identity` loads, and signs in and out through that identity (c1). The
+// ID token itself is never kept here: the API client asks the `User` of the SDK for it before each
+// request, and puts it only in a header. Nor is the password: it goes straight to the SDK.
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
 import type { ReportHandledError } from '../observability/report-errors';
@@ -42,6 +43,15 @@ export interface FollowedIdentity {
   readonly onIdTokenChanged: (next: (user: IdentityUser | null) => void) => () => void;
 }
 
+/**
+ * What the session needs of the identity that `shared/identity` loads: to follow the person, and to
+ * sign them in and out. Each failure is already a `CodedError`, without the error of the SDK.
+ */
+export interface SessionIdentity extends FollowedIdentity {
+  readonly signIn: (email: string, password: string) => Promise<IdentityUser>;
+  readonly signOut: () => Promise<void>;
+}
+
 /** What the API client needs of the session (`shared/api/session-middleware.ts`). */
 export interface ApiSession {
   /** The person whose ID token signs the next request, or `undefined` while no one is signed in. */
@@ -50,7 +60,19 @@ export interface ApiSession {
   readonly expire: (user: SignedInUser) => void;
 }
 
-export interface Session extends ApiSession {
+/** What a screen does with the session: sign in (c1) and sign out on this device (D-AUTHEXTRA). */
+export interface SessionActions {
+  /**
+   * Signs in with an email and a password. Once it resolves, the page and the API client have the
+   * person, even before the SDK tells its listener. Rejects with the `CodedError` of the identity,
+   * and reports nothing: the screen decides what is a bug.
+   */
+  readonly signIn: (email: string, password: string) => Promise<{ emailVerified: boolean }>;
+  /** Signs out on this device. Once it resolves, the page is signed out. */
+  readonly signOut: () => Promise<void>;
+}
+
+export interface Session extends ApiSession, SessionActions {
   /** The state now: the same object until it changes, as `useSyncExternalStore` needs. */
   readonly state: () => SessionState;
   /** Calls `listener` after each change of the state, until the returned function is called. */
@@ -73,7 +95,7 @@ function sameState(a: SessionState, b: SessionState): boolean {
  * reports nothing. If it arrives and fails to start, which is a bug, `reportError` gets its code.
  */
 export function createSession(
-  loadIdentity: () => Promise<FollowedIdentity>,
+  loadIdentity: () => Promise<SessionIdentity>,
   reportError?: ReportHandledError,
 ): Session {
   let state = UNKNOWN;
@@ -134,6 +156,19 @@ export function createSession(
     expire(person) {
       if (person !== user || state.status !== 'signed-in') return;
       show({ ...state, expired: true });
+    },
+    // The SDK tells its listener too, maybe later. The session sees the same `User` then, so the
+    // state does not change twice: the SDK keeps one object for the whole session.
+    async signIn(email, password) {
+      const identity = await loadIdentity();
+      const person = await identity.signIn(email, password);
+      see(person);
+      return { emailVerified: person.emailVerified };
+    },
+    async signOut() {
+      const identity = await loadIdentity();
+      await identity.signOut();
+      see(null);
     },
   };
 }

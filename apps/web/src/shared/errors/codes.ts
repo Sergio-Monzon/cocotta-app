@@ -27,10 +27,24 @@ const codes = {
   FORM_PAGE_TITLE_EMPTY: 'FORM_PAGE_TITLE_EMPTY',
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
+  /**
+   * Identity Platform refused the email and the password, for whatever reason: a wrong password, an
+   * email without an account, a disabled account or an empty field. One code, so that nothing can
+   * tell them apart (AUTH-2).
+   */
+  IDENTITY_CREDENTIALS_REJECTED: 'IDENTITY_CREDENTIALS_REJECTED',
+  /** A request of the SDK to Identity Platform never got an answer, as without network. */
+  IDENTITY_NETWORK_FAILED: 'IDENTITY_NETWORK_FAILED',
   /** The Firebase SDK arrived, but refused to start with the settings of the build (ADR-0011). */
   IDENTITY_SDK_START_FAILED: 'IDENTITY_SDK_START_FAILED',
   /** The Firebase SDK never arrived, as without network, so the page cannot know the session. */
   IDENTITY_SDK_UNAVAILABLE: 'IDENTITY_SDK_UNAVAILABLE',
+  /** The SDK failed to sign in for a reason that is not the credentials, the throttle or the network. */
+  IDENTITY_SIGN_IN_FAILED: 'IDENTITY_SIGN_IN_FAILED',
+  /** Identity Platform stopped the attempts to sign in for a while: its own throttle (D-BRUTE). */
+  IDENTITY_SIGN_IN_THROTTLED: 'IDENTITY_SIGN_IN_THROTTLED',
+  /** The SDK could not sign out on this device. */
+  IDENTITY_SIGN_OUT_FAILED: 'IDENTITY_SIGN_OUT_FAILED',
   /** The SDK could not give the ID token of the person signed in, so the request did not leave. */
   IDENTITY_TOKEN_UNAVAILABLE: 'IDENTITY_TOKEN_UNAVAILABLE',
   /** `OnboardingOptions` received no options, so its required question had no answer. */

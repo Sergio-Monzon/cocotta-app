@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
-import type { Session, SessionState } from './session';
+import type { Session, SessionActions, SessionState } from './session';
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -30,4 +30,10 @@ function missingProvider(): never {
 export function useSession(): SessionState {
   const session = useContext(SessionContext) ?? missingProvider();
   return useSyncExternalStore(session.subscribe, session.state);
+}
+
+/** Signing in and out with the session of the page, never with the SDK (ADR-0011). */
+export function useSessionActions(): SessionActions {
+  const session = useContext(SessionContext) ?? missingProvider();
+  return session;
 }

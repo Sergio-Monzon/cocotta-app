@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+
+import { CODES } from '../../../src/shared/errors/codes';
+import { signInFailure } from '../../../src/shared/identity/identity-failures';
+
+/** The code of the error that the page gets for `failure`, which never keeps it as its cause. */
+function signInFailureCode(failure: unknown): string {
+  const error = signInFailure(failure);
+  expect(error).not.toHaveProperty('cause');
+  return error.code;
+}
+
+/** A failure as `@firebase/auth` 1.13.11 builds one: a `FirebaseError` with its `auth/…` code. */
+function firebaseFailure(code: string): Error {
+  return Object.assign(new Error(`Firebase: Error (${code}).`), {
+    code,
+    customData: { appName: '[DEFAULT]', email: 'demo@example.com' },
+  });
+}
+
+// G2 § 15, c2, and AUTH-2: a failed sign-in never says whether the email or the password was wrong,
+// nor whether the account exists. Each code is the one that the SDK gives for what the REST API of
+// Identity Platform answers (`SERVER_ERROR_MAP` of `@firebase/auth` 1.13.11, read on 3/12/2026).
+describe('signInFailure', () => {
+  it.each([
+    // INVALID_LOGIN_CREDENTIALS, with the protection against email enumeration on, as by default.
+    'auth/invalid-credential',
+    // Without that protection: INVALID_PASSWORD, EMAIL_NOT_FOUND and USER_DISABLED.
+    'auth/wrong-password',
+    'auth/user-not-found',
+    'auth/user-disabled',
+    // INVALID_EMAIL and MISSING_PASSWORD: an empty or malformed field, also neutral on c1.
+    'auth/invalid-email',
+    'auth/missing-password',
+  ])('gives the same code to %s, whatever field it is about', (code) => {
+    expect(signInFailureCode(firebaseFailure(code))).toBe(CODES.IDENTITY_CREDENTIALS_REJECTED);
+  });
+
+  // TOO_MANY_ATTEMPTS_TRY_LATER: Identity Platform's own throttle (D-BRUTE).
+  it('tells the throttle of Identity Platform apart', () => {
+    expect(signInFailureCode(firebaseFailure('auth/too-many-requests'))).toBe(
+      CODES.IDENTITY_SIGN_IN_THROTTLED,
+    );
+  });
+
+  // A fetch that never got an answer, or the 30 s of the SDK without one.
+  it('tells a request that never reached Google apart', () => {
+    expect(signInFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  // A project without the password provider, a wrong key or an error of the SDK: none of them is
+  // about what the person wrote, so none of them may say that the password was wrong.
+  it.each([
+    firebaseFailure('auth/operation-not-allowed'),
+    firebaseFailure('auth/invalid-api-key'),
+    firebaseFailure('auth/internal-error'),
+    firebaseFailure('auth/admin-restricted-operation'),
+    new Error('Something else'),
+    Object.assign(new Error('A code that is not text'), { code: 42 }),
+    'auth/invalid-credential',
+    undefined,
+    null,
+  ])('gives anything else the code of a failed sign-in (%#)', (failure) => {
+    expect(signInFailureCode(failure)).toBe(CODES.IDENTITY_SIGN_IN_FAILED);
+  });
+});

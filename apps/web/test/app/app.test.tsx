@@ -6,7 +6,7 @@ import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
-import { createSession, type FollowedIdentity } from '../../src/shared/session/session';
+import { createSession, type SessionIdentity } from '../../src/shared/session/session';
 import { fakeIdentity, settle } from '../shared/session/fake-identity';
 
 /**
@@ -20,7 +20,7 @@ async function failureShown(): Promise<string | null> {
 
 /** A session whose SDK never arrives, so the page never knows it. */
 function unknownSession() {
-  return createSession(() => new Promise<FollowedIdentity>(() => undefined));
+  return createSession(() => new Promise<SessionIdentity>(() => undefined));
 }
 
 /** Opens the app at `path` of jsdom's address, with an API that never answers. */
