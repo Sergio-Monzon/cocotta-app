@@ -1,0 +1,54 @@
+import { useState, type ReactNode } from 'react';
+import { Redirect, useLocation, useSearch } from 'wouter';
+
+import { signInHref, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
+import { useSession } from '../shared/session/session-provider';
+
+// The guard of the routes (ADR-0011 and ADR-0012). It decides from the session of the page alone,
+// never from the API: the API guards its own endpoints, and this only chooses what the page shows.
+// Each redirection takes the place of the address in the history, so that «Atrás» never comes back
+// to a page that would send the person away again.
+
+/**
+ * A screen that needs a session. Until the page knows the session, it shows nothing and goes
+ * nowhere: the person may be signed in, so the sign-in screen must not flash. Without a session, it
+ * sends the person to c1, with the way back; an account without its email verified only sees c7
+ * (D-PASSWORD); and an account with it sees the screen.
+ */
+export function RequireSession({ children }: { children: ReactNode }) {
+  const session = useSession();
+  const [path] = useLocation();
+  const search = useSearch();
+
+  if (session.status === 'unknown') return null;
+  if (session.status === 'signed-out') {
+    return <Redirect to={signInHref(search === '' ? path : `${path}?${search}`)} replace />;
+  }
+  if (!session.emailVerified && path !== VERIFY_EMAIL_PATH) {
+    return <Redirect to={VERIFY_EMAIL_PATH} replace />;
+  }
+  return children;
+}
+
+/** Keeps the screen of a `GuestRoute` while `held` is true, also once someone is signed in. */
+export type HoldRoute = (held: boolean) => void;
+
+interface GuestRouteProps {
+  /** The screen, which receives how to hold the route while it signs in. */
+  children: (hold: HoldRoute) => ReactNode;
+}
+
+/**
+ * A screen for whoever has no session, as c1. Until the page knows the session, it shows nothing;
+ * whoever arrives signed in goes home. The screen holds the route while it signs in: the session
+ * opens before the screen has asked the API for the account (`GET /me`), and the screen itself
+ * decides where the person goes, or signs them out again.
+ */
+export function GuestRoute({ children }: GuestRouteProps) {
+  const session = useSession();
+  const [held, hold] = useState(false);
+
+  if (session.status === 'unknown') return null;
+  if (session.status === 'signed-in' && !held) return <Redirect to="/" replace />;
+  return children(hold);
+}
