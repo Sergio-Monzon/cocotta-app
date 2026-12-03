@@ -27,11 +27,20 @@
 }
 
 /*
+ * The input and, in a password field, the button over the end of its line: one cell of a grid
+ * holds both, so the button sits on the field without taking a place of its own.
+ */
+.control {
+  display: grid;
+}
+
+/*
  * D-FIELDHEIGHT: the height comes from the content, the line of `body` (24 px), the padding of
  * `space.stack-md` and the border, 51 px, and never under the touch size. D-SPACING14: the board's
  * side padding of 14 px is `space.stack-md` too.
  */
 .input {
+  grid-area: 1 / 1;
   box-sizing: border-box;
   width: 100%;
   min-height: var(--cc-size-touch-min);
@@ -94,6 +103,59 @@
   background: var(--cc-color-surface-alt);
   color: var(--cc-color-text-secondary);
   cursor: not-allowed;
+}
+
+/*
+ * D-PASSWORDEYE (G2 § 0.2, «Campo de texto»): in a password field, the end padding becomes
+ * `size.touch.min`, the width of the button, so that what is written never runs under it.
+ */
+.input.revealable {
+  padding-inline-end: var(--cc-size-touch-min);
+}
+
+/*
+ * The button that shows a password, as a header icon button (D-HEADERICON): 44 × 44, inside the
+ * border, at the end of the line and in the middle of its height, in `text.primary` with its icon
+ * at `icon.size.md`, which `Icon` draws at 1 em. It has no surface of its own, so it shows the
+ * field's.
+ */
+.reveal {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  justify-self: end;
+  width: var(--cc-size-touch-min);
+  height: var(--cc-size-touch-min);
+  margin: 0;
+  margin-inline-end: var(--cc-border-width-control);
+  padding: 0;
+  border: none;
+  border-radius: var(--cc-radius-chip);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+  font-size: var(--cc-icon-size-md);
+  cursor: pointer;
+}
+
+/* G1 § 3.5, 3 px wide in the two 7:1 themes. */
+.reveal:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .reveal:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * D-HEADERICONSTATE: as the neutral button, no color on hover or when pressed; pressed, it sinks
+ * 1 px. The field around it does not.
+ */
+.reveal:active {
+  transform: translateY(var(--cc-button-pressed-offset));
 }
 
 /* `caption` in `text.secondary`, with `space.stack-2xs` above it, as the board's help text in 14b. */

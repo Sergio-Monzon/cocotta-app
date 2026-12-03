@@ -1,6 +1,7 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
-// that leaves the app, the borders and the height of the text field, the sizes, states and motion
+// that leaves the app, the borders and the height of the text field and the button inside a
+// password field, the sizes, states and motion
 // of the checkbox, the switch, the onboarding options, the radio group, the header icon button, the
 // allergen tag and the tab bar, and the dialog, the sheet and the toast: their sizes, focus, closing,
 // drag, time and motion. Each value
@@ -277,6 +278,22 @@ function formPageParts(page: Page) {
   };
 }
 
+/** The name of the button inside a password field, the same pressed or not (D-PASSWORDEYE). */
+const SHOW_PASSWORD = 'Mostrar la contraseña';
+
+/** The password field of a story, found by its label «Contraseña», and the button inside it. */
+function passwordParts(page: Page) {
+  return {
+    field: page.getByLabel('Contraseña', { exact: true }),
+    button: page.getByRole('button', { name: SHOW_PASSWORD }),
+  };
+}
+
+/** A length in px, as a computed style gives it, as a number. */
+async function pxStyle(element: Locator, property: string): Promise<number> {
+  return Number.parseFloat(await style(element, property));
+}
+
 /** How far each box is below the one before it, from its bottom edge to the next top edge. */
 async function gapsBetween(elements: Locator[]): Promise<number[]> {
   const boxes = await Promise.all(elements.map((element) => boxOf(element)));
@@ -463,6 +480,54 @@ for (const theme of THEMES) {
       );
       expect(await style(field, 'min-height')).toBe(
         await token(page, 'min-height', '--cc-size-touch-min'),
+      );
+    });
+
+    // D-PASSWORDEYE and D-HEADERICONSTATE: the button inside a password field is a header icon
+    // button, in `text.primary` on the field's surface, which keeps its color on hover and when
+    // pressed, and sinks when pressed.
+    test('keeps the color of the button of a password field on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--password-hidden', theme);
+      const button = page.getByRole('button', { name: SHOW_PASSWORD });
+      const still = await Promise.all([style(button, 'color'), style(button, 'background-color')]);
+
+      expect(still).toEqual([
+        await token(page, 'color', '--cc-color-text-primary'),
+        'rgba(0, 0, 0, 0)',
+      ]);
+      await button.hover();
+      expect([await style(button, 'color'), await style(button, 'background-color')]).toEqual(
+        still,
+      );
+      expect(
+        await whilePressed(page, button, () =>
+          Promise.all([
+            style(button, 'color'),
+            style(button, 'background-color'),
+            style(button, 'transform'),
+          ]),
+        ),
+      ).toEqual([...still, await sunk(page)]);
+    });
+
+    test('draws the focus ring of the theme on the button of a password field', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--password-shown', theme);
+      const button = page.getByRole('button', { name: SHOW_PASSWORD });
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(button).toBeFocused();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      expect(await style(button, 'outline-style')).toBe('solid');
+      expect(await style(button, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(button, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
       );
     });
 
@@ -1879,6 +1944,104 @@ test.describe('the text field with a limit of 500 characters', () => {
     await field.press('ControlOrMeta+V');
 
     await expect(field).toHaveValue(`a${pasted.slice(0, LIMIT - 1)}`);
+  });
+});
+
+// D-PASSWORDEYE (PO, 3/12/2026) and G2 § 0.2, «Campo de texto»: the button with the eye inside a
+// password field, 44 × 44 like a header icon button, at the end of the line and in the middle of
+// its height, with the end padding of the field at `size.touch.min`, its width. Theme does not
+// matter: the themes only change its colors, measured above.
+test.describe('the button inside a password field', () => {
+  const WRITTEN = 'caldo de pollo casero';
+
+  test('is 44 × 44 inside the border, at the end of the line and in the middle of its height', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    const { field, button } = passwordParts(page);
+    const touch = await pxOf(page, '--cc-size-touch-min');
+    const icon = await pxOf(page, '--cc-icon-size-md');
+    const box = await boxOf(field);
+    const own = await boxOf(button);
+    const border = await pxStyle(field, 'border-top-width');
+
+    expect(own).toMatchObject({ width: touch, height: touch });
+    expect(own.y).toBeGreaterThanOrEqual(box.y + border);
+    expect(own.y + own.height).toBeLessThanOrEqual(box.y + box.height - border);
+    expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width - border);
+    // At the end, the border of a control from the edge, as the token says.
+    expect(box.x + box.width - own.x - own.width).toBeCloseTo(
+      await pxOf(page, '--cc-border-width-control'),
+    );
+    expect(own.y - box.y).toBeCloseTo((box.height - own.height) / 2);
+    expect(await boxOf(button.locator('svg.lucide-eye'))).toMatchObject({
+      width: icon,
+      height: icon,
+    });
+    expect(await style(field, 'padding-right')).toBe(
+      await token(page, 'padding-right', '--cc-size-touch-min'),
+    );
+    expect(await style(field, 'padding-left')).toBe(
+      await token(page, 'padding-left', '--cc-space-stack-md'),
+    );
+  });
+
+  // The text of an input is drawn in its content box, which ends where the end padding starts.
+  // Chromium draws the border of 1.5 px as 1 px and keeps the button 1.5 px from the edge, the
+  // token, so the button may reach that half pixel into the content box, never its icon.
+  test('keeps what is typed clear of it, hidden or shown', async ({ page }) => {
+    // On a phone of 320 px, where what is written is longer than the field.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    const { field, button } = passwordParts(page);
+    const rounded =
+      (await pxOf(page, '--cc-border-width-control')) -
+      (await pxStyle(field, 'border-right-width'));
+    await field.fill(`${WRITTEN} ${WRITTEN} ${WRITTEN}`);
+
+    for (const pressed of ['false', 'true']) {
+      await expect(button).toHaveAttribute('aria-pressed', pressed);
+      const box = await boxOf(field);
+      const own = await boxOf(button);
+      const textEnd =
+        box.x +
+        box.width -
+        (await pxStyle(field, 'border-right-width')) -
+        (await pxStyle(field, 'padding-right'));
+
+      // It is longer than the field, so it reaches the end of the content box.
+      expect(await field.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+      expect(textEnd).toBeLessThanOrEqual(own.x + rounded);
+      expect(textEnd).toBeLessThanOrEqual((await boxOf(button.locator('svg'))).x);
+      if (pressed === 'false') await button.click();
+    }
+  });
+
+  test('shows what is written and hides it again, and keeps the focus on itself', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    const { field, button } = passwordParts(page);
+
+    // It comes after the field, the next stop of the Tab key.
+    await field.focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expect(field).toHaveAttribute('type', 'password');
+
+    await button.click();
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(field).toHaveAttribute('type', 'text');
+    await expect(field).toHaveValue(WRITTEN);
+    await expect(button.locator('svg.lucide-eye-off')).toHaveCount(1);
+
+    await page.keyboard.press('Space');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(field).toHaveAttribute('type', 'password');
+    await expect(field).toHaveValue(WRITTEN);
+    await expect(button.locator('svg.lucide-eye')).toHaveCount(1);
   });
 });
 

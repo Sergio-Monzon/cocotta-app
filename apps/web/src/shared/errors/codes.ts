@@ -49,6 +49,8 @@ const codes = {
   TAB_BAR_HREF_MISSING: 'TAB_BAR_HREF_MISSING',
   /** `TabBar` was told that the open tab is none of its four. */
   TAB_BAR_TAB_UNKNOWN: 'TAB_BAR_TAB_UNKNOWN',
+  /** `TextField` received a kind that is none of its own, such as plain text, email or password. */
+  TEXT_FIELD_KIND_UNKNOWN: 'TEXT_FIELD_KIND_UNKNOWN',
   /** `TextField` received the text that it holds and a text to start with, which cannot both rule. */
   TEXT_FIELD_VALUE_AND_DEFAULT_VALUE: 'TEXT_FIELD_VALUE_AND_DEFAULT_VALUE',
   /** `TextField` received the text that it holds with no `onChange`, so nobody could change it. */
