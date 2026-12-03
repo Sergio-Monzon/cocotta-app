@@ -124,11 +124,11 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - [ ] tramo 10, las rutas y los formularios, sin sesión:
     - [x] T10.1 — las rutas con wouter (D-ROUTER, ADR-0012, D-ROUTES): «Cocotta» como enlace a la portada (D-HEADERLINK), las páginas cargadas aparte, el foco y el desplazamiento al `h1`, los enlaces de `shared/ui` que navegan sin recargar la página y una dirección desconocida que lleva a la portada. Hecha el 3/12/2026 (progreso de ese día); las páginas cargadas aparte llegan con la primera de ellas, en T10.6;
     - [ ] T10.2 — el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT) y la maqueta de las páginas de formulario;
-    - [ ] T10.3 — el campo de texto con su tipo, correo o contraseña, y su `autocomplete` (punto abierto de G2 § 15), con `new-component`;
+    - [ ] T10.3 — el campo de texto con su tipo, correo o contraseña, y su `autocomplete` (punto abierto de G2 § 15), y el botón para mostrar la contraseña (D-PASSWORDEYE), con su anatomía en G2 § 0.2, con `new-component`;
   - [ ] tramo 11, la sesión, con `security-review`:
     - [ ] T10.4 — el SDK de Firebase cargado solo cuando hace falta, desde un solo módulo, con su regla de ESLint, la configuración pública y el emulador en Compose (ADR-0011);
     - [ ] T10.5 — el cliente con el token, la lectura de `code` del cuerpo `ApiError`, la señal de un 401 para c15 y el hueco de la cabecera de c16; además, cuenta las preguntas previas de CORS por pantalla, y T14 decide `Access-Control-Max-Age` con el tiempo de ida y vuelta real (ADR-0002);
-    - [ ] T10.6 — c1, c2, c3, c7 y c15, las rutas protegidas, la elección tras `GET /me` y cerrar sesión, con la e2e de la cuenta del README;
+    - [ ] T10.6 — c1, c2, c3, c7 y c15, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña (`app.titulo_pestana`) y cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), con el enlace de icono «Perfil» y la e2e de la cuenta del README;
     - [ ] T10.7 — la CSP y las cabeceras de seguridad, con su ADR;
   - [ ] tramo 12, los enlaces del correo:
     - [ ] T10.8 — c8 y c9 para restablecer la contraseña, con `@cocotta/domain` en la web;
@@ -242,6 +242,9 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
 | D-ROUTES | **Las direcciones, en inglés:** `/sign-in` (c1), `/reset-password` (c8), `/verify-email` (c7) y `/auth/action` (c9), que es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14. c15 tapa el contenido sin cambiar de dirección. Coinciden con el idioma del código, y la interfaz sigue en español. Se anotan en ADR-0012. Las de T11 y T12 se fijan en su tarea | No |
 | D-HEADERLINK | **«Cocotta», en la cabecera, es un enlace a la portada,** con el mismo aspecto, y deja de ser un título. Cada pantalla tiene un solo `h1`, el suyo, y el de la portada es «Cocotta» (`app.name`), sin textos nuevos | Sí |
 | D-WEBDEPS | **Las descargas de wouter 3.13.0 y firebase 13.4.0,** con versión exacta: wouter entra con las rutas, y firebase con el SDK de la sesión | Sí |
+| D-SETTINGSMIN | **Un Ajustes mínimo en T10:** c10 en `/settings`, con su título «Ajustes», «Volver» y solo la sección «Cuenta», con «Cerrar sesión» y su ayuda. «Perfil», en la cabecera, pasa a ser un enlace de icono que la abre (punto abierto de G2 § 15), con `new-component`. T12 añade las otras cuatro secciones, y T13, «Borrar la cuenta». Sin textos nuevos. La otra opción era cerrar sesión solo desde c7 hasta T12 | Sí |
+| D-T10TEXTS | **Cuatro textos nuevos, propuestos por el orquestador y aprobados tal cual** (bóveda, `4aa0cc9`): `app.titulo_pestana`, «{pantalla} · Cocotta», el título de la pestaña de cada pantalla, salvo la portada, que sigue con «Cocotta» (WCAG 2.4.2); y tres de c9: `verificar.enlace.titulo`, «Verificar el correo»; `cuenta.enlace.titulo`, «El enlace del correo», cuando el enlace ya no sirve; y `cuenta.enlace.comprobando`, «Info: comprobando el enlace…». La prueba del catálogo de la bóveda cuenta 104 claves de § 15, sin fallos | Sí |
+| D-PASSWORDEYE | **Mostrar la contraseña con un botón dentro del campo,** con los iconos `eye` y `eye-off`, en lugar de la casilla de G2 § 15. Cierra ese punto abierto, y pide una anatomía nueva en G2 § 0.2 y una variante del campo de texto con `new-component` (T10.3). El orquestador propone que el botón conserve el nombre ya aprobado, «Mostrar la contraseña» (`cuenta.campo.contrasena.mostrar`), y diga su estado con `aria-pressed`, así que no hacen falta textos nuevos | No |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
