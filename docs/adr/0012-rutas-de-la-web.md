@@ -1,6 +1,6 @@
 # ADR-0012 · Las rutas de la web: wouter
 
-**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
+**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 (T10.1 y T10.6a) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026; M2 (T10.6a), D-T10TEXTS, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
 
 ## Contexto
 
@@ -73,8 +73,8 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 | Dirección | Pantalla | Llega con |
 | --- | --- | --- |
 | `/` | La portada, con su `h1` «Cocotta» (D-HEADERLINK) | T10.1 |
-| `/sign-in` | c1, iniciar sesión (G2 § 15) | T10.6 |
-| `/verify-email` | c7, verificar el correo | T10.6 |
+| `/sign-in` | c1, iniciar sesión (G2 § 15) | T10.6a |
+| `/verify-email` | c7, verificar el correo | T10.6b |
 | `/reset-password` | c8, restablecer la contraseña | T10.8 |
 | `/auth/action` | c9, la página del enlace del correo. Es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14 | T10.8 y T10.9 |
 
@@ -95,6 +95,19 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 - **Las pantallas cargadas aparte:** la portada va en el JavaScript de entrada, porque es el primer pintado. Las siguientes se cargarán con `React.lazy` a medida que lleguen, desde T10.6; T10.1 no prepara nada para ellas.
 - **El _service worker_** ya responde a cualquier dirección menos `/licenses/` con la estructura de la aplicación (`navigateFallback` y `navigateFallbackDenylist` de `vite.config.ts`), así que un enlace profundo abre la app también sin red. `e2e/tests/service-worker.spec.ts` lo comprueba, y `vite.config.ts` no cambia.
 - **El peso:** T10.1 lleva el JavaScript de entrada de 119,94 kB a 122,51 kB con gzip, 2,57 kB más con wouter incluido, frente a los 3,0 kB que midió bundlejs solo para wouter.
+
+## Ampliación del 3/12/2026: c1, las pantallas cargadas aparte y las rutas con sesión (T10.6a)
+
+**Decide:** Claude, en T10.6a, con lo que este ADR y ADR-0011 dejaban a T10.6. El orquestador fija el reparto: la guarda, la vuelta tras iniciar sesión y el margen.
+
+- **Las pantallas cargadas aparte.** Toda pantalla que no es la portada se carga con `React.lazy`, dentro de un único `Suspense` de `app.tsx` con `fallback={null}`: mientras llega su trozo, `main` queda vacío, y su título se lleva el foco al aparecer, como cualquier otro (ScreenTitle). Cada pantalla es una exportación con nombre, así que `app.tsx` la convierte en la exportación por defecto que lee `lazy`. c1 es la primera: su trozo pesa 6,54 kB (2,63 kB con gzip), con 6,65 kB de CSS (1,40 kB con gzip), el del campo de texto, la plantilla y el botón, que la portada no usaba. Si el trozo no llega, React lanza el fallo de la importación; con el _service worker_ instalado no pasa, porque precarga todos los `.js`.
+- **La guarda de las rutas** (`app/route-guard.tsx`) decide con la sesión de la página, nunca con la API, que guarda sus propios _endpoints_. Cada redirección ocupa el lugar de la dirección en el historial (`replace`), para que «Atrás» no vuelva a una página que mandaría a otro sitio.
+  - **`RequireSession`**, para una pantalla con sesión: mientras la sesión es `unknown` no pinta nada ni se mueve, porque la persona puede tener sesión y c1 no debe aparecer un instante; sin sesión, lleva a c1 con la vuelta; con el correo sin verificar, lleva a c7 (`/verify-email`), salvo en c7 (D-PASSWORD); con el correo verificado, pinta la pantalla. Hoy ninguna ruta la usa: T10.6b protege `/settings` y `/verify-email`, y sus pruebas la comprueban en rutas hechas para ellas.
+  - **`GuestRoute`**, para c1: mientras la sesión es `unknown` no pinta nada; quien llega con sesión va a la portada; sin sesión, pinta la pantalla. La pantalla **retiene la ruta** mientras inicia sesión: la sesión se abre antes de que c1 pregunte a la API por la cuenta (`GET /me`), y es c1 quien decide adónde va la persona o la vuelve a sacar. `GuestRoute` le da a su pantalla cómo hacerlo, como argumento de una función hija, así que `features/` no importa nada de `app/`.
+- **La vuelta tras iniciar sesión** va en el parámetro `next` de la dirección de c1, codificado: `/sign-in?next=%2Fsettings`. `RequireSession` lo escribe con la ruta y su consulta, y c1 va ahí al entrar, salvo con el correo sin verificar, que va a c7. Es lo que necesita «Iniciar sesión otra vez» de c15 (T10.6b). Cualquiera puede escribir ese parámetro en un enlace, así que c1 solo acepta **una ruta de esta app** (`features/sign-in/return-path.ts`): una `/` al principio, sin una segunda `/` ni una `\` detrás, como el `Link` de `shared/ui`, y sin caracteres de control (`\p{Cc}`), porque el analizador de URL quita los tabuladores y los saltos de línea antes de leerla, y `/`, un tabulador y `/evil.example` serían `//evil.example`. Lo demás, como `https://…`, `//…`, `/\…` o una ruta relativa, lleva a la portada. Así c1 nunca es una redirección abierta.
+- **Los enlaces de c1:** «¿Olvidaste tu contraseña?» va a `/reset-password` (c8, T10.8) y «¿Tienes una invitación? Crea tu cuenta», a `/sign-up`. **`/sign-up` es una propuesta de T10.6a:** D-ROUTES deja la dirección del alta a T11, que la confirma o la cambia en esta tabla y en el enlace. Hasta su tarea, el router lleva las dos a la portada, como cualquier dirección desconocida, y también `/verify-email` hasta T10.6b.
+- **El título de la pestaña** (WCAG 2.4.2, D-T10TEXTS): `ScreenTitle` pone en `document.title` «{pantalla} · Cocotta» (`app.titulo_pestana`) con el texto de su propio `h1`, leído de la página, porque el título puede ser un componente del catálogo. Lo hace tras cada pintado, así que sigue al texto si cambia. La portada lleva `home` y se queda con «Cocotta» (`app.name`). Como todas las pantallas usan `ScreenTitle`, todas lo tienen.
+- **Un solo margen a los lados** (G2 § 15, «Medidas de la página»): la página ya no pone `space.gutter` a los lados. Lo pone la cabecera, y cada pantalla: una de formulario, con `FormPage`, y las demás, como la portada, con la clase `.screen` de `app.module.css`. En un teléfono, la columna de un formulario queda a un `gutter` del borde, y no a dos, y en una pantalla ancha sigue centrada en `form.max-width`. La portada y la cabecera quedan como estaban. El ancho máximo de la página, 40 rem, sigue escrito a mano: G1 no tiene un token para él.
 
 ## Fuentes
 
