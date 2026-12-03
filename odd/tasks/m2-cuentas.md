@@ -996,6 +996,15 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **ADR-0004** dibuja el árbol de `apps/web/src` con `shared/ui/atoms/` y `shared/ui/molecules/`, sin `templates/` ni `screen/` (ni `modal/` ni `tokens/`, que ya faltaban). Quedaba fuera de lo autorizado.
     - **La skill `new-component`** solo cambia en «Decision Gates», como se pidió. Su «Activation Contract» y su descripción siguen hablando de átomos y moléculas, y dicen «Not for a page».
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`) y el token en la bóveda, que hace el orquestador.
+- 2026-12-03 · **Lo que el orquestador cierra de T10.2:**
+  - **ADR-0004 y la skill `new-component`** (`f805343`): el árbol de `apps/web/src` gana `shared/ui/templates/` y `shared/ui/screen/`, y la skill dice en su descripción, en su «Activation Contract» y en su paso de carpetas que también hace plantillas.
+  - **El token en la bóveda** (`b5acad5`): `form.max-width` entra en G1, en `tokens/component/product.json` y en el README de `tokens/`, con 505 tokens por tema, y G2 lo marca como adoptado en el anexo A y en sus puntos abiertos.
+  - **La revisión nativa de T10.2,** de `77419fc` a `f805343`, con el consentimiento del PO: riesgo medio y la lente de fiabilidad, aprobada sin correcciones. Tres avisos que no bloquean:
+    - la regla que deja a un enlace con su ancho dentro de un grupo solo se prueba leyendo el CSS, sin ningún enlace de verdad en una historia ni en Chromium (R3);
+    - la entradilla no se protege si su texto sale vacío, como sí el título (R3);
+    - `pnpm test:e2e` no se ejecutó, porque Docker no arrancó. `pnpm test:stories` sí pasó, con las medidas de `FormPage` en Chromium; lo que falta es el foco de `ScreenTitle` en su carpeta nueva, en el navegador (R3).
+  - **D-PASSWORDEYE en G2** (bóveda, `1b18639`): la anatomía del botón con el ojo en el campo de texto de § 0.2, y § 15 y el uso de `cuenta.campo.contrasena.mostrar` lo siguen. El punto abierto queda cerrado, y la prueba del catálogo sigue sin fallos.
+  - **Docker:** el motor de Docker Desktop sigue sin arrancar, con la distribución `docker-desktop` de WSL parada. Se avisa al PO.
 
 ## Avisos abiertos
 
@@ -1012,4 +1021,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T10.3, el campo de texto con su tipo y su `autocomplete` y el botón para mostrar la contraseña (D-PASSWORDEYE), con `new-component`, en la misma rama `feat/m2-web-routes`. Cierra el tramo 10. Antes, `pnpm test:e2e` sobre `d62b33f`, que quedó pendiente porque Docker no arrancó, la revisión nativa de T10.2 y las dos preguntas para el PO de su entrada de progreso. Lo que T9, T10.1 y T10.2 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
+T10.3, el campo de texto con su tipo y su `autocomplete` y el botón para mostrar la contraseña (D-PASSWORDEYE), con `new-component`, en la misma rama `feat/m2-web-routes`. Cierra el tramo 10. Siguen pendientes `pnpm test:e2e` sobre `d62b33f`, cuando Docker arranque, y las dos preguntas para el PO de la entrada de progreso de T10.2. Lo que T9, T10.1 y T10.2 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
