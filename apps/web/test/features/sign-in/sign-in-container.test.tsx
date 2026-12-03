@@ -1,0 +1,252 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Route, Router, Switch } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+
+import { GuestRoute } from '../../../src/app/route-guard';
+import { SignInContainer } from '../../../src/features/sign-in/sign-in-container';
+import { createApiClient } from '../../../src/shared/api/client';
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
+import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
+import { createSession, type IdentityUser } from '../../../src/shared/session/session';
+import { SessionProvider } from '../../../src/shared/session/session-provider';
+import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
+import { fakeIdentity, settle } from '../../shared/session/fake-identity';
+
+const EMAIL = 'demo@example.com';
+const PASSWORD = 'tomate azul lunes cuchara';
+const NEUTRAL =
+  'Error: el correo o la contraseña no son correctos. Si no recuerdas la contraseña, puedes restablecerla.';
+
+/** The account, as `GET /me` gives it (ADR-0011). */
+function account(emailVerified = true) {
+  return {
+    alias: 'demo',
+    emailVerified,
+    timeZone: 'Europe/Madrid',
+    pendingTimeZone: null,
+    onboardingAnswer: null,
+    aliasChange: { allowed: true, firstAllowedOn: '2026-12-03' },
+  };
+}
+
+/**
+ * The sign-in screen at `path`, signed out, as the app has it: on its route, held by the guard of
+ * that route, with the session of the page and the API client that signs its requests.
+ */
+async function openSignIn(path = '/sign-in', answer = () => Response.json(account())) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(answer())),
+  );
+  const identity = fakeIdentity();
+  const session = createSession(() => Promise.resolve(identity.auth));
+  const client = createApiClient('http://api.test', session);
+  const reportError = vi.fn<ReportHandledError>();
+  const location = memoryLocation({ path, record: true });
+  render(
+    <AppIntlProvider>
+      <SessionProvider session={session}>
+        <Router hook={location.hook}>
+          <ScreenFocus>
+            <Switch>
+              <Route path="/sign-in">
+                <GuestRoute>
+                  {(hold) => (
+                    <SignInContainer client={client} reportError={reportError} holdRoute={hold} />
+                  )}
+                </GuestRoute>
+              </Route>
+              <Route path="/settings">
+                <p>Settings</p>
+              </Route>
+              <Route path="/verify-email">
+                <p>Verify</p>
+              </Route>
+              <Route path="/">
+                <p>Home</p>
+              </Route>
+            </Switch>
+          </ScreenFocus>
+        </Router>
+      </SessionProvider>
+    </AppIntlProvider>,
+  );
+  await act(settle);
+  act(() => {
+    identity.emit(null);
+  });
+  return { identity, session, location, reportError };
+}
+
+function emailField() {
+  return screen.getByRole('textbox', { name: 'Correo electrónico' });
+}
+
+function passwordField() {
+  return screen.getByLabelText('Contraseña', { selector: 'input' });
+}
+
+function signInButton() {
+  return screen.getByRole('button', { name: 'Iniciar sesión' });
+}
+
+/** Writes the credentials, and presses «Iniciar sesión» with the focus on it, as a person does. */
+function signIn(email = EMAIL, password = PASSWORD) {
+  fireEvent.change(emailField(), { target: { value: email } });
+  fireEvent.change(passwordField(), { target: { value: password } });
+  signInButton().focus();
+  fireEvent.click(signInButton());
+}
+
+describe('SignInContainer', () => {
+  beforeEach(() => {
+    vi.stubGlobal('scrollTo', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // G2 § 15, «El recorrido»: c1 → the home page; or c7 while the email is not verified.
+  describe('when it signs in', () => {
+    it('signs in with what was written, and goes home in place of the screen', async () => {
+      const { identity, location } = await openSignIn();
+
+      signIn();
+
+      await screen.findByText('Home');
+      expect(identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(EMAIL, PASSWORD);
+      expect(location.history).toEqual(['/']);
+    });
+
+    it('goes back to the page that sent the person to sign in', async () => {
+      const { location } = await openSignIn('/sign-in?next=%2Fsettings');
+
+      signIn();
+
+      await screen.findByText('Settings');
+      expect(location.history).toEqual(['/settings']);
+    });
+
+    it('goes home, and never to another site, from a way back that is not a path of the app', async () => {
+      const { location } = await openSignIn('/sign-in?next=%2F%2Fevil.example');
+
+      signIn();
+
+      await screen.findByText('Home');
+      expect(location.history).toEqual(['/']);
+    });
+
+    // D-PASSWORD: until T10.6b brings c7, its address takes the person home.
+    it('sends an account without its email verified to c7', async () => {
+      const { location } = await openSignIn('/sign-in?next=%2Fsettings', () =>
+        Response.json(account(false)),
+      );
+
+      signIn();
+
+      await screen.findByText('Verify');
+      expect(location.history).toEqual(['/verify-email']);
+    });
+  });
+
+  // c3: while it sends, «Iniciar sesión» is inactive, and pressing it again sends nothing.
+  describe('while it sends', () => {
+    it('says that it is signing in, and sends nothing on a second press', async () => {
+      const { identity } = await openSignIn();
+      identity.auth.signIn.mockReturnValueOnce(new Promise<IdentityUser>(() => undefined));
+
+      signIn();
+      await screen.findByText('iniciando sesión…', { exact: false });
+      fireEvent.click(signInButton());
+      fireEvent.submit(emailField().closest('form') as HTMLFormElement);
+      // A second sign-in would reach the SDK only after the loader answers it.
+      await act(settle);
+
+      expect(identity.auth.signIn).toHaveBeenCalledOnce();
+      expect(signInButton().getAttribute('aria-disabled')).toBe('true');
+    });
+  });
+
+  // c2 and c3: the error goes above the button, what was written stays, and the focus too (G2 § 15,
+  // «Accesibilidad»: the errors of the form do not move it).
+  describe('when it cannot sign in', () => {
+    it.each([
+      [CODES.IDENTITY_CREDENTIALS_REJECTED, NEUTRAL],
+      [
+        CODES.IDENTITY_SIGN_IN_THROTTLED,
+        'Error: hemos parado los intentos durante un rato. Vuelve a probar más tarde o restablece la contraseña.',
+      ],
+      [
+        CODES.IDENTITY_SDK_UNAVAILABLE,
+        'Error: sin conexión. Lo que has escrito sigue aquí: vuelve a intentarlo cuando tengas conexión.',
+      ],
+    ])(
+      'shows the error of %s, with what was written and the focus where they were',
+      async (code, text) => {
+        const { identity, location } = await openSignIn();
+        identity.auth.signIn.mockRejectedValueOnce(new CodedError(code));
+
+        signIn();
+
+        await screen.findByText(text.replace('Error: ', ''), { exact: false });
+        expect(screen.getAllByRole('alert').map((region) => region.textContent)).toContain(text);
+        expect((emailField() as HTMLInputElement).value).toBe(EMAIL);
+        expect((passwordField() as HTMLInputElement).value).toBe(PASSWORD);
+        expect(document.activeElement).toBe(signInButton());
+        expect(signInButton().getAttribute('aria-disabled')).toBeNull();
+        expect(location.history).toEqual(['/sign-in']);
+      },
+    );
+
+    it('lets the person try again after an error', async () => {
+      const { identity, location } = await openSignIn();
+      identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+      signIn(EMAIL, 'wrong');
+      await screen.findByText(NEUTRAL.replace('Error: ', ''), { exact: false });
+
+      signIn();
+
+      await screen.findByText('Home');
+      expect(identity.auth.signIn).toHaveBeenCalledTimes(2);
+      expect(location.history).toEqual(['/']);
+    });
+
+    // ADR-0011: an Identity Platform user with no account here, as an orphan of a sign-up, gets the
+    // error of wrong credentials and stays signed out, so nothing says whether an account exists.
+    it('signs out a user that the API does not know, and shows the neutral error', async () => {
+      const { identity, session, location, reportError } = await openSignIn('/sign-in', () =>
+        Response.json({ statusCode: 401, code: 'ACCOUNT_NOT_FOUND' }, { status: 401 }),
+      );
+
+      signIn();
+
+      await screen.findByText(NEUTRAL.replace('Error: ', ''), { exact: false });
+      expect(identity.auth.signOut).toHaveBeenCalledOnce();
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(location.history).toEqual(['/sign-in']);
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('reports an unexpected failure of the SDK with its code alone', async () => {
+      const { identity, reportError } = await openSignIn();
+      identity.auth.signIn.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_IN_FAILED));
+
+      signIn();
+
+      await waitFor(() => {
+        expect(reportError).toHaveBeenCalledOnce();
+      });
+      const reported = reportError.mock.calls
+        .map(([error]) => JSON.stringify(error, Object.getOwnPropertyNames(error)))
+        .join('\n');
+      expect(reported).not.toContain(EMAIL);
+      expect(reported).not.toContain(PASSWORD);
+    });
+  });
+});

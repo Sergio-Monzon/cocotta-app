@@ -43,6 +43,8 @@
   "comun.cancelar": "Cancelar",
   "comun.cerrar": "Cerrar",
   "comun.enlace_externo.a11y": "{texto} (se abre fuera de la app)",
+  "comun.error_servidor": "algo ha fallado por nuestra parte. Vuelve a intentarlo en un rato.",
+  "comun.sin_conexion": "sin conexión. Lo que has escrito sigue aquí: vuelve a intentarlo cuando tengas conexión.",
   "cuenta.campo.contrasena": "Contraseña",
   "cuenta.campo.contrasena.ayuda": "Al menos 15 caracteres. Puedes usar una frase con espacios, como tres o cuatro palabras que recuerdes.",
   "cuenta.campo.contrasena.mostrar": "Mostrar la contraseña",
@@ -94,5 +96,12 @@
   "publicar.hecho": "tu receta ya está publicada.",
   "racha.riesgo.ajuste": "Racha en riesgo",
   "racha.riesgo.ajuste.ayuda": "Como mucho un aviso por semana, si aún no has cocinado.",
-  "sesion.iniciar.enlace": "Iniciar sesión"
+  "sesion.iniciar.alta": "¿Tienes una invitación? Crea tu cuenta",
+  "sesion.iniciar.bloqueo": "hemos parado los intentos durante un rato. Vuelve a probar más tarde o restablece la contraseña.",
+  "sesion.iniciar.boton": "Iniciar sesión",
+  "sesion.iniciar.enlace": "Iniciar sesión",
+  "sesion.iniciar.enviando": "iniciando sesión…",
+  "sesion.iniciar.error": "el correo o la contraseña no son correctos. Si no recuerdas la contraseña, puedes restablecerla.",
+  "sesion.iniciar.olvido": "¿Olvidaste tu contraseña?",
+  "sesion.iniciar.titulo": "Iniciar sesión"
 }

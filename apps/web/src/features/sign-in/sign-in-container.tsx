@@ -1,0 +1,70 @@
+import { useRef, useState } from 'react';
+import { useLocation, useSearch } from 'wouter';
+
+import type { ApiClient } from '../../shared/api/client';
+import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { useSessionActions } from '../../shared/session/session-provider';
+import { returnPathFrom, VERIFY_EMAIL_PATH } from './return-path';
+import { signInToAccount, type Credentials, type SignInErrorId } from './sign-in';
+import { SignInView } from './sign-in-view';
+
+interface SignInContainerProps {
+  /** The API client of the page, which signs its requests with the token of the session. */
+  client: ApiClient;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  reportError?: ReportHandledError | undefined;
+  /**
+   * Holds the route while it signs in, so that the session it opens does not send the screen away
+   * before it has asked the API for the account (`GuestRoute` of `app/route-guard.tsx`).
+   */
+  holdRoute: (held: boolean) => void;
+}
+
+interface Screen {
+  sending: boolean;
+  errorId?: SignInErrorId;
+}
+
+/**
+ * Signs in, and leaves everything on screen to the view (ADR-0004). Once in, the person goes where
+ * the way back says, or home, and an account without its email verified goes to c7 (G2 § 15, «El
+ * recorrido»). Each step takes the place of c1 in the history.
+ */
+export function SignInContainer({ client, reportError, holdRoute }: SignInContainerProps) {
+  const session = useSessionActions();
+  const [, navigate] = useLocation();
+  const search = useSearch();
+  const [screen, setScreen] = useState<Screen>({ sending: false });
+  // A second press, or Enter in a field, while it signs in sends nothing (c3). A ref, and not the
+  // state, so that two presses before the page renders again still send once.
+  const signingIn = useRef(false);
+
+  async function signIn(credentials: Credentials) {
+    if (signingIn.current) return;
+    signingIn.current = true;
+    holdRoute(true);
+    setScreen({ sending: true });
+
+    const outcome = await signInToAccount({ session, client, reportError }, credentials);
+    if (outcome.signedIn) {
+      // The screen is leaving: it stays held, and sends nothing more.
+      navigate(outcome.emailVerified ? (returnPathFrom(search) ?? '/') : VERIFY_EMAIL_PATH, {
+        replace: true,
+      });
+      return;
+    }
+    signingIn.current = false;
+    setScreen({ sending: false, errorId: outcome.errorId });
+    holdRoute(false);
+  }
+
+  return (
+    <SignInView
+      sending={screen.sending}
+      errorId={screen.errorId}
+      onSubmit={(credentials) => {
+        void signIn(credentials);
+      }}
+    />
+  );
+}
