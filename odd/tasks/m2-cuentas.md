@@ -120,13 +120,20 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la cuenta del README, sin privilegios, que no se puede borrar y cuyo alias no cambia (D-READMEALIAS);
   - el script con el que el PO crea invitaciones;
   - la entrada de _gitleaks_ para la contraseña del README: no hace falta, porque _gitleaks_ no la marca (D-READMECREDS).
-- [ ] T10 — La sesión en la web. Ruta: delegada. **SEG**
-  - las rutas (D-ROUTER), con wouter (ADR-0012);
-  - el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT), con la primera página de formulario, en T10 o T11;
-  - el SDK de Firebase cargado solo cuando hace falta;
-  - iniciar y cerrar sesión, restablecer la contraseña y la pantalla de verificar el correo;
-  - las rutas protegidas y el cliente con el token;
-  - vigilar Lighthouse y decidir la CSP.
+- [ ] T10 — La sesión en la web. Ruta: delegada, porque escribe más de 2 archivos no triviales y lee más de 4. **SEG** En tres tramos, como lo parte el orquestador el 3/12/2026, con las respuestas del PO de ese día:
+  - [ ] tramo 10, las rutas y los formularios, sin sesión:
+    - [ ] T10.1 — las rutas con wouter (D-ROUTER, ADR-0012, D-ROUTES): «Cocotta» como enlace a la portada (D-HEADERLINK), las páginas cargadas aparte, el foco y el desplazamiento al `h1`, los enlaces de `shared/ui` que navegan sin recargar la página y una dirección desconocida que lleva a la portada;
+    - [ ] T10.2 — el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT) y la maqueta de las páginas de formulario;
+    - [ ] T10.3 — el campo de texto con su tipo, correo o contraseña, y su `autocomplete` (punto abierto de G2 § 15), con `new-component`;
+  - [ ] tramo 11, la sesión, con `security-review`:
+    - [ ] T10.4 — el SDK de Firebase cargado solo cuando hace falta, desde un solo módulo, con su regla de ESLint, la configuración pública y el emulador en Compose (ADR-0011);
+    - [ ] T10.5 — el cliente con el token, la lectura de `code` del cuerpo `ApiError`, la señal de un 401 para c15 y el hueco de la cabecera de c16; además, cuenta las preguntas previas de CORS por pantalla, y T14 decide `Access-Control-Max-Age` con el tiempo de ida y vuelta real (ADR-0002);
+    - [ ] T10.6 — c1, c2, c3, c7 y c15, las rutas protegidas, la elección tras `GET /me` y cerrar sesión, con la e2e de la cuenta del README;
+    - [ ] T10.7 — la CSP y las cabeceras de seguridad, con su ADR;
+  - [ ] tramo 12, los enlaces del correo:
+    - [ ] T10.8 — c8 y c9 para restablecer la contraseña, con `@cocotta/domain` en la web;
+    - [ ] T10.9 — c9 para verificar el correo, y su estado de error;
+  - vigilar Lighthouse: el tamaño del _bundle_ de entrada en cada commit, porque Lighthouse solo se mide después de desplegar `main` (ADR-0007), que espera a T14.
 - [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
 - [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Pendiente de decidir: si Ajustes esconde «Cambiar el alias» en la cuenta del README, que hoy responde 403 `ACCOUNT_PROTECTED` (D-READMEALIAS, progreso del 3/12/2026). Ruta: delegada.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
@@ -228,6 +235,14 @@ Respuestas del PO del 2/12/2026 a las preguntas de T9 sobre las cuentas de parti
 | D-DEMOACCOUNTS | **La del README y dos privadas del PO,** `pruebas_uno` y `pruebas_dos`, con correos ficticios de `example.com`, ya verificadas y en Europe/Madrid. Fuera del emulador, el script sortea su contraseña, conforme a D-PASSWORD15 y D-PASSWORDWORDS, y la enseña una sola vez, sin guardarla ni registrarla. En el emulador, las de usar y tirar de `seeds/demo`, que el script nunca usa fuera de él. Un usuario que ya existe no recibe una contraseña nueva en silencio, y una cuenta borrada se anota y se salta, porque su alias está retirado | Sí |
 | D-READMECREDS | **Claude propone y el PO aprueba:** el correo `demo@example.com`, el alias `demo` y una contraseña de cuatro palabras con espacios, que el PO autoriza explícitamente a escribir en `seeds/demo` y en el README. Sin entrada de _gitleaks_, porque no la marca, con esa comprobación como prueba; si una versión futura la marca, la excepción va en `.gitleaksignore` (ADR-0005) | Sí |
 
+Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del orquestador. «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-ROUTES | **Las direcciones, en inglés:** `/sign-in` (c1), `/reset-password` (c8), `/verify-email` (c7) y `/auth/action` (c9), que es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14. c15 tapa el contenido sin cambiar de dirección. Coinciden con el idioma del código, y la interfaz sigue en español. Se anotan en ADR-0012. Las de T11 y T12 se fijan en su tarea | No |
+| D-HEADERLINK | **«Cocotta», en la cabecera, es un enlace a la portada,** con el mismo aspecto, y deja de ser un título. Cada pantalla tiene un solo `h1`, el suyo, y el de la portada es «Cocotta» (`app.name`), sin textos nuevos | Sí |
+| D-WEBDEPS | **Las descargas de wouter 3.13.0 y firebase 13.4.0,** con versión exacta: wouter entra con las rutas, y firebase con el SDK de la sesión | Sí |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -270,7 +285,7 @@ Respuestas del PO del 2/12/2026 a las preguntas de T9 sobre las cuentas de parti
   - Tramo 6, rama `feat/m2-signup` (T7, el alta), desde `develop` en `f3f42e5`: `f6e8350` (el caso de uso, sus puertos y el contrato, con la dependencia del dominio), `7c509dc` (el endpoint, sus adaptadores, el OpenAPI y las pruebas de integración), `57d848f` (D-SIGNUPBUSY, la corrección de la revisión; 188 líneas), `ad869d3` (la corrección de su prueba; 5 líneas), `2686504` (anota el tramo), `45868fa` (D-SIGNUPORPHAN, con ADR-0011; 301 líneas, de las que 223 son pruebas y el _proxy_), `91eefa0` (lo anota), `4b47418e` (la ampliación de D-SIGNUPORPHAN al `uid` ya creado, con ADR-0011; 212 líneas, de las que 126 son pruebas), `df7ae4a` (la anota), `d08ed47` (D-ORPHANVISIBLE, la corrección de la revisión; 10 líneas) y el commit que anota las revisiones. Los cinco commits que seguían a `7c509dc` se reaplicaron sobre las dos primeras correcciones: `530e4b0`, `9e1f3e3`, `2060cc0`, `77f561f` y `2996955` son ahora `2686504`, `45868fa`, `91eefa0`, `4b47418e` y `df7ae4a`, y las entradas de «Progreso» del 1/12/2026 citan los primeros. El PR se abre el 2/12/2026. Hasta `530e4b0`, son 2.468 líneas escritas sin contar las 220 generadas del OpenAPI, del cliente y del lockfile (1.208 y 1.260), por encima de las 400 del presupuesto: casi siete de cada diez son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración, con la concurrencia y D-SIGNUPPASS), y el código es el alta entera, que no se puede partir sin dejar un endpoint a medias (progreso del 1/12/2026). Fusionado en `develop` con el PR #50 (`0b6e05e`) el 2/12/2026.
   - Tramo 7, rama `feat/m2-me` (T7, `/me`), desde `develop` en `0b6e05e`: `3649707` (D-VERIFYDEADLINE; 206 líneas), `b86f738` (D-FRESHSESSION; 335), `20e6066` (`GET /me` y `PATCH /me`; 1.467, sin las 413 generadas del OpenAPI y del cliente), `d6473dc` (`PATCH /me/alias`; 860, sin las 268 generadas), `7e0b01f` (dos pruebas de integración del adaptador; 33), `2a1663a` (anota el tramo) y `a399a47` (anota las revisiones). El PR se abre el 2/12/2026. Son 2.901 líneas escritas, por encima de las 400 del presupuesto: 1.874, casi dos tercios, son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración, con otra cuenta y con la concurrencia); el resto son tres endpoints que comparten su puerto y su vista, que no se pueden separar sin dejar uno a medias (progreso del 2/12/2026). Fusionado en `develop` con el PR #51 (`1f24612`) el 2/12/2026.
   - Tramo 8, rama `feat/m2-new-endpoint` (T8), desde `develop` en `1f24612`: `7a5a37e` (la skill, con los punteros de `CLAUDE.md` y de las reglas de la API; 184 líneas), `e40b6e3` (anota T8), `2f96fa8` (el 404 y el 409 de la tabla de estados, tras `code-review`) y el commit que anota las revisiones. El PR se abre el 2/12/2026. Solo documentación para la IA, sin código de la aplicación, por debajo de las 400 líneas del presupuesto. Fusionado en `develop` con el PR #52 (`426621a`) el 2/12/2026.
-  - Tramo 9, rama `feat/m2-demo-accounts` (T9), desde `develop` en `426621a`: `3036d84` (el script de las invitaciones; 431 líneas), `730b9cc` (las cuentas de demo y la del README, con Compose y la e2e; 2.047), `315c878` (las respuestas del PO en este documento; 20), `c261629` (el alias congelado de la cuenta del README, D-READMEALIAS; 245, sin las 9 generadas del OpenAPI y del cliente), `bd8dabb` (los comandos de la raíz, las exclusiones de cobertura y el paso nuevo de `check:setup-failure`; 71), `5ff6f5f` (tres pruebas más; 34), `893627a` (anota T9) y el commit que anota las revisiones. El PR se abre el 3/12/2026. Son 2.844 líneas escritas sin contar las del commit que anota T9, por encima de las 400 del presupuesto: 1.621, más de la mitad, son pruebas, que la tarea pide unitarias, de integración y e2e; el resto son dos scripts con sus casos de uso, puertos y adaptadores, que no se pueden partir sin dejar uno a medias, y la regla de D-READMEALIAS (progreso del 3/12/2026).
+  - Tramo 9, rama `feat/m2-demo-accounts` (T9), desde `develop` en `426621a`: `3036d84` (el script de las invitaciones; 431 líneas), `730b9cc` (las cuentas de demo y la del README, con Compose y la e2e; 2.047), `315c878` (las respuestas del PO en este documento; 20), `c261629` (el alias congelado de la cuenta del README, D-READMEALIAS; 245, sin las 9 generadas del OpenAPI y del cliente), `bd8dabb` (los comandos de la raíz, las exclusiones de cobertura y el paso nuevo de `check:setup-failure`; 71), `5ff6f5f` (tres pruebas más; 34), `893627a` (anota T9) y `bc44794` (anota las revisiones). El PR se abre el 3/12/2026. Fusionado en `develop` con el PR #53 (`8925b2c`) el 3/12/2026. Son 2.844 líneas escritas sin contar las del commit que anota T9, por encima de las 400 del presupuesto: 1.621, más de la mitad, son pruebas, que la tarea pide unitarias, de integración y e2e; el resto son dos scripts con sus casos de uso, puertos y adaptadores, que no se pueden partir sin dejar uno a medias, y la regla de D-READMEALIAS (progreso del 3/12/2026).
 
 ## Progreso
 
@@ -871,6 +886,14 @@ Respuestas del PO del 2/12/2026 a las preguntas de T9 sobre las cuentas de parti
 
 - 2026-12-03 · **`security-review`,** de `426621a` a `893627a`: ningún hallazgo de gravedad alta o media con una confianza de al menos 8 sobre 10. Comprobó el azar y el _hash_ de las invitaciones, que las contraseñas de usar y tirar solo llegan al emulador, las contraseñas sorteadas, `--reset-password`, que restaurar no pisa a nadie, `ACCOUNT_PROTECTED`, el SQL y Compose. Deja una nota para T14 (sección «Avisos abiertos»).
 
+- 2026-12-03 · **El mapeo de T10,** de solo lectura, por un agente delegado:
+  - **La web hoy:** una sola página, sin rutas, y el cliente de openapi-fetch sin el token. Ni `wouter`, ni `firebase`, ni `@cocotta/domain` están entre sus dependencias.
+  - **Los textos:** todos los de T10 en G2 § 15 están aprobados. Faltan claves para el `h1` de c9 al verificar el correo y en su estado de error, para la espera mientras c9 comprueba el código y para el título de cada pantalla en la pestaña (WCAG 2.4.2).
+  - **La CSP:** no hay ninguna, ni cabeceras de seguridad, y ningún ADR las trata.
+  - **Lighthouse:** solo se mide después de desplegar `main` (ADR-0005 y ADR-0007), y `main` espera a T14. T10 vigila el _bundle_ de entrada, de 113,85 kB con gzip en `v0.2.0`.
+  - **`Access-Control-Max-Age`** (ADR-0002): su coste depende del tiempo de ida y vuelta hasta Cloud Run, que en local no se ve. T10 cuenta las preguntas previas por pantalla, y T14 decide el valor con el tiempo real.
+  - **Preguntas para el PO,** de una en una, al llegar a su tarea: dónde se cierra sesión antes de T12, los textos que faltan, la forma de la CSP y el punto abierto de la casilla «Mostrar la contraseña».
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -886,4 +909,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El PR del tramo 9 (`feat/m2-demo-accounts`) contra `develop`, abierto el 3/12/2026. Luego, T10: la sesión en la web, con las rutas, el SDK de Firebase cargado solo cuando hace falta, iniciar y cerrar sesión, restablecer la contraseña, la pantalla de verificar el correo y la CSP, y con lo que T9 deja para T10 en «Para las tareas siguientes» (progreso del 3/12/2026).
+T10.1, las rutas con wouter, en la rama `feat/m2-web-routes`, desde `develop` en `8925b2c`. Después, T10.2 y T10.3, que cierran el tramo 10. Lo que T9 deja para T10 está en «Para las tareas siguientes» (progreso del 3/12/2026).
