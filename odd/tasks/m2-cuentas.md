@@ -123,7 +123,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
 - [ ] T10 — La sesión en la web. Ruta: delegada, porque escribe más de 2 archivos no triviales y lee más de 4. **SEG** En tres tramos, como lo parte el orquestador el 3/12/2026, con las respuestas del PO de ese día:
   - [ ] tramo 10, las rutas y los formularios, sin sesión:
     - [x] T10.1 — las rutas con wouter (D-ROUTER, ADR-0012, D-ROUTES): «Cocotta» como enlace a la portada (D-HEADERLINK), las páginas cargadas aparte, el foco y el desplazamiento al `h1`, los enlaces de `shared/ui` que navegan sin recargar la página y una dirección desconocida que lleva a la portada. Hecha el 3/12/2026 (progreso de ese día); las páginas cargadas aparte llegan con la primera de ellas, en T10.6;
-    - [ ] T10.2 — el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT) y la maqueta de las páginas de formulario;
+    - [ ] T10.2 — el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT) y la maqueta de las páginas de formulario, como la plantilla `FormPage` de `shared/ui/templates` (D-FORMPAGE);
     - [ ] T10.3 — el campo de texto con su tipo, correo o contraseña, y su `autocomplete` (punto abierto de G2 § 15), y el botón para mostrar la contraseña (D-PASSWORDEYE), con su anatomía en G2 § 0.2, con `new-component`;
   - [ ] tramo 11, la sesión, con `security-review`:
     - [ ] T10.4 — el SDK de Firebase cargado solo cuando hace falta, desde un solo módulo, con su regla de ESLint, la configuración pública y el emulador en Compose (ADR-0011);
@@ -245,6 +245,7 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
 | D-SETTINGSMIN | **Un Ajustes mínimo en T10:** c10 en `/settings`, con su título «Ajustes», «Volver» y solo la sección «Cuenta», con «Cerrar sesión» y su ayuda. «Perfil», en la cabecera, pasa a ser un enlace de icono que la abre (punto abierto de G2 § 15), con `new-component`. T12 añade las otras cuatro secciones, y T13, «Borrar la cuenta». Sin textos nuevos. La otra opción era cerrar sesión solo desde c7 hasta T12 | Sí |
 | D-T10TEXTS | **Cuatro textos nuevos, propuestos por el orquestador y aprobados tal cual** (bóveda, `4aa0cc9`): `app.titulo_pestana`, «{pantalla} · Cocotta», el título de la pestaña de cada pantalla, salvo la portada, que sigue con «Cocotta» (WCAG 2.4.2); y tres de c9: `verificar.enlace.titulo`, «Verificar el correo»; `cuenta.enlace.titulo`, «El enlace del correo», cuando el enlace ya no sirve; y `cuenta.enlace.comprobando`, «Info: comprobando el enlace…». La prueba del catálogo de la bóveda cuenta 104 claves de § 15, sin fallos | Sí |
 | D-PASSWORDEYE | **Mostrar la contraseña con un botón dentro del campo,** con los iconos `eye` y `eye-off`, en lugar de la casilla de G2 § 15. Cierra ese punto abierto, y pide una anatomía nueva en G2 § 0.2 y una variante del campo de texto con `new-component` (T10.3). El orquestador propone que el botón conserve el nombre ya aprobado, «Mostrar la contraseña» (`cuenta.campo.contrasena.mostrar`), y diga su estado con `aria-pressed`, así que no hacen falta textos nuevos | No |
+| D-FORMPAGE | **La maqueta de D-FORMLAYOUT es una plantilla,** `FormPage`, en `shared/ui/templates/form-page`: el nivel de plantilla del diseño atómico, con las mismas reglas que `new-component` (primero las pruebas, historias y axe en los cuatro temas, y solo tokens de G1). La usan c1, c7, c8, c9 y el Ajustes mínimo, y la skill gana una línea que admite plantillas. Las otras opciones eran unas clases CSS compartidas o que cada pantalla aplicara los tokens por su cuenta | Sí |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -944,6 +945,9 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **`e2e/tests/accessibility-settings.spec.ts:64`** mide «Accesibilidad» frente al `h1`, que ahora es el de la portada, dentro de `main` y debajo de la cabecera. Sigue pasando, porque el título solo ocupa su texto, pero D-ACCENTRY se comprobaría mejor frente a «Cocotta», el enlace de la cabecera. Ese archivo quedaba fuera de lo autorizado en T10.1.
     - **El enlace de la cabecera** conserva el tamaño fijo del rol `h1`, el aspecto que tenía; el `h1` de cada pantalla usa el fluido, como piden las reglas de la web. En un teléfono se ven algo distintos.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+- 2026-12-03 · **La revisión nativa de T10.1,** de `5a6abd7` a `912b200`, con el consentimiento del PO: riesgo medio y la lente de fiabilidad, aprobada sin correcciones (`review-057142e2b36a85eb`). Dos avisos que no bloquean, para la próxima vez que se toquen las rutas:
+  - ninguna prueba de `App` demuestra que navegar a otra pantalla añade una entrada al historial; solo se prueba que la misma pantalla la sustituye (R3, `app.tsx`);
+  - `Link` no tiene prueba con un `href` vacío ni con una ruta relativa sin «/», que hoy pasan al navegador (R3, `link.tsx`).
 
 ## Avisos abiertos
 
