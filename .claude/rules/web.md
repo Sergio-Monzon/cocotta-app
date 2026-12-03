@@ -82,6 +82,9 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 ## Sesión (ADR-0011)
 
 - **Firebase solo por `shared/identity`:** solo `identity-loader.ts` lo carga, y solo con `import()`. ESLint rechaza `firebase`, `firebase/*` y `@firebase/*` en cualquier otro archivo, y una importación estática también en el cargador; los tipos sí se pueden importar. Cada fallo del SDK se convierte en un `CodedError` sin causa, porque un `FirebaseError` puede llevar el correo de la persona.
+- **La sesión, por `shared/session`:** `main.tsx` crea una sola, con el cargador, y las pantallas la leen con `useSession()`, nunca del SDK. El SDK se carga en el efecto de `SessionProvider`, nunca al pintar.
+- **El token, solo en `Authorization`:** lo pone el _middleware_ del cliente de la API, con `getIdToken()` antes de cada petición y sin forzarlo. Nunca se guarda, ni se escribe en la consola, ni entra en un error o en `reportError`. Un 401 a una petición con sesión marca la sesión `expired`, que es c15.
+- **El texto de un error de la API** sale de su código, leído con `apiErrorCode` de `shared/api`, nunca del cuerpo.
 
 ## Errores y Sentry (ADR-0006)
 

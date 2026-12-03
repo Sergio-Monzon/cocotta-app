@@ -93,5 +93,6 @@
   "picante.nivel": "Picante: {n, select, 1 {bajo} 2 {medio} 3 {alto} other {}}",
   "publicar.hecho": "tu receta ya está publicada.",
   "racha.riesgo.ajuste": "Racha en riesgo",
-  "racha.riesgo.ajuste.ayuda": "Como mucho un aviso por semana, si aún no has cocinado."
+  "racha.riesgo.ajuste.ayuda": "Como mucho un aviso por semana, si aún no has cocinado.",
+  "sesion.iniciar.enlace": "Iniciar sesión"
 }

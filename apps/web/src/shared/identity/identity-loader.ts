@@ -4,12 +4,16 @@
 // a static import of it here too, which would pull it into the chunk of whoever imports this file.
 // Types leave nothing in the JavaScript, so they may come from the SDK.
 //
-// What comes next: `main.tsx` creates one loader with
-// `createIdentityLoader(readIdentityConfig(import.meta.env))` and hands it down, like the API
-// client. The client asks it for the token of each request (T10.5), and the screens of G2 § 15 to
-// sign in and out (T10.6). Each SDK function they need joins `IdentitySdk` and the `import()` below,
-// by name, so that the build leaves the rest of the SDK out. Each failure of the SDK becomes a
-// `CodedError` without its cause, as here: a `FirebaseError` may carry the email in `customData`.
+// Who uses it: `main.tsx` creates one loader with
+// `createIdentityLoader(readIdentityConfig(import.meta.env))` and hands it to the session of the
+// page (`shared/session/session.ts`, T10.5), which loads it after the first paint. The session
+// follows the person with the `onIdTokenChanged` method of the `Auth` given here, and the API client
+// asks the `User` of the SDK for the token of each request with its `getIdToken` method. Both are
+// methods of objects that the SDK returns, which the build always keeps, so nothing new joins the
+// `import()` for them. The screens of G2 § 15 that sign in and out (T10.6) need functions of the
+// SDK: each one joins `IdentitySdk` and the `import()` below, by name, so that the build leaves the
+// rest of the SDK out. Each failure of the SDK becomes a `CodedError` without its cause, as here: a
+// `FirebaseError` may carry the email in `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
 import type { Auth, Dependencies, Persistence } from 'firebase/auth';
 

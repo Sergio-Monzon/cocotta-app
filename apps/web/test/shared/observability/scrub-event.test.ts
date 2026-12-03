@@ -263,6 +263,35 @@ describe('scrubBreadcrumb', () => {
     });
   });
 
+  // ADR-0011: the ID token of the session travels in `Authorization`. The SDK of Sentry 11 puts the
+  // method, the address and the status of a request in its breadcrumb, and the request itself, with
+  // its headers, only in the hint, which never leaves. Even a breadcrumb that carried them keeps none.
+  it('keeps no header of a request, so the token of the session never leaves', () => {
+    const token = 'Bearer sentinel-id-token-0f9e8d7c';
+
+    const kept = sent(
+      scrubBreadcrumb({
+        type: 'http',
+        category: 'fetch',
+        data: {
+          url: 'https://api.cocotta.test/me',
+          method: 'GET',
+          status_code: 401,
+          Authorization: token,
+          headers: { Authorization: token },
+          request_headers: { authorization: token },
+        },
+      }),
+    );
+
+    expect(kept).toEqual({
+      type: 'http',
+      category: 'fetch',
+      data: { url: 'https://api.cocotta.test/me', method: 'GET', status_code: 401 },
+    });
+    expect(JSON.stringify(kept)).not.toContain('sentinel');
+  });
+
   it('leaves out what is not text where text is expected', () => {
     expect(sent(scrubBreadcrumb({ category: 'navigation', data: { from: 1, to: null } }))).toEqual({
       category: 'navigation',

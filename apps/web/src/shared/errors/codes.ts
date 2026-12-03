@@ -31,6 +31,8 @@ const codes = {
   IDENTITY_SDK_START_FAILED: 'IDENTITY_SDK_START_FAILED',
   /** The Firebase SDK never arrived, as without network, so the page cannot know the session. */
   IDENTITY_SDK_UNAVAILABLE: 'IDENTITY_SDK_UNAVAILABLE',
+  /** The SDK could not give the ID token of the person signed in, so the request did not leave. */
+  IDENTITY_TOKEN_UNAVAILABLE: 'IDENTITY_TOKEN_UNAVAILABLE',
   /** `OnboardingOptions` received no options, so its required question had no answer. */
   ONBOARDING_OPTIONS_EMPTY: 'ONBOARDING_OPTIONS_EMPTY',
   /** An option of `OnboardingOptions` has no text in the catalog, so its radio would have no name. */
@@ -43,6 +45,8 @@ const codes = {
   ROOT_ELEMENT_MISSING: 'ROOT_ELEMENT_MISSING',
   /** A `ScreenTitle` outside `ScreenFocus`, which could never know that the screen changed. */
   SCREEN_FOCUS_MISSING: 'SCREEN_FOCUS_MISSING',
+  /** `useSession` outside `SessionProvider`, where nothing would ever start the session. */
+  SESSION_PROVIDER_MISSING: 'SESSION_PROVIDER_MISSING',
   /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */
   SPICE_LEVEL_UNKNOWN: 'SPICE_LEVEL_UNKNOWN',
   /** `Status` received a tone that is not one of the four states of G1 § 3.4. */

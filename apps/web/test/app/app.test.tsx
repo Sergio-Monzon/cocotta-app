@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../src/app/app';
@@ -6,6 +6,8 @@ import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
+import { createSession, type FollowedIdentity } from '../../src/shared/session/session';
+import { fakeIdentity, settle } from '../shared/session/fake-identity';
 
 /**
  * The text of the alert, once the failure is on screen. The live region is on the page from the
@@ -16,14 +18,19 @@ async function failureShown(): Promise<string | null> {
   return screen.getByRole('alert').textContent;
 }
 
+/** A session whose SDK never arrives, so the page never knows it. */
+function unknownSession() {
+  return createSession(() => new Promise<FollowedIdentity>(() => undefined));
+}
+
 /** Opens the app at `path` of jsdom's address, with an API that never answers. */
-function renderAt(path: string) {
+function renderAt(path: string, session = unknownSession()) {
   window.history.replaceState(null, '', path);
   vi.stubGlobal(
     'fetch',
     vi.fn(() => new Promise(() => undefined)),
   );
-  render(<App apiClient={createApiClient('http://api.test')} />);
+  render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
 }
 
 /** «Cocotta» at the top left of every screen, the way home (D-HEADERLINK). */
@@ -46,16 +53,50 @@ describe('App', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  // D-ACCENTRY: the button that opens the accessibility settings is at the top right of the page,
-  // after «Cocotta», in the header of the page.
-  it('puts the button «Accesibilidad» in the header of the page, after «Cocotta»', () => {
+  // D-ACCENTRY and G2 § 15, c16: «Cocotta» at the top left, and at the top right the place of the
+  // session and then the button that opens the accessibility settings, in the header of the page.
+  it('puts the place of the session and then «Accesibilidad» at the top right, after «Cocotta»', () => {
     renderAt('/');
 
     const home = homeLink();
     const button = screen.getByRole('button', { name: 'Accesibilidad' });
-    expect(home.parentElement).toBe(button.parentElement);
-    expect(home.nextElementSibling).toBe(button);
+    const actions = home.nextElementSibling;
     expect(home.parentElement?.className).toBe(styles.header);
+    expect(home.previousElementSibling).toBeNull();
+    expect(actions?.className).toBe(styles.actions);
+    expect(actions?.nextElementSibling).toBeNull();
+    expect(button.parentElement).toBe(actions);
+    expect(actions?.firstElementChild?.nextElementSibling).toBe(button);
+  });
+
+  // ADR-0011: the page does not wait for the SDK. Until it knows the session, the header keeps the
+  // place of «Iniciar sesión» or «Perfil» empty, and afterwards fills it.
+  describe('in the header, with the session', () => {
+    it('keeps the place of the session empty while the page does not know it', () => {
+      renderAt('/');
+
+      const actions = homeLink().nextElementSibling;
+      expect(actions?.firstElementChild?.childElementCount).toBe(0);
+      expect(within(screen.getByRole('banner')).getAllByRole('link')).toEqual([homeLink()]);
+    });
+
+    it('offers «Iniciar sesión» once the page knows that no one is signed in', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        '/',
+        createSession(() => Promise.resolve(identity.auth)),
+      );
+      await act(settle);
+
+      act(() => {
+        identity.emit(null);
+      });
+
+      const signIn = within(screen.getByRole('banner')).getByRole('link', {
+        name: 'Iniciar sesión',
+      });
+      expect(signIn.getAttribute('href')).toBe('/sign-in');
+    });
   });
 
   // D-HEADERLINK: «Cocotta» in the header is a link to the home page and no longer a title. Each
@@ -130,7 +171,7 @@ describe('App', () => {
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
 
-    render(<App apiClient={createApiClient('http://api.test')} />);
+    render(<App apiClient={createApiClient('http://api.test')} session={unknownSession()} />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
     expect(await failureShown()).toContain('no hemos podido conectar');
@@ -144,7 +185,13 @@ describe('App', () => {
     );
     const reportError = vi.fn<ReportHandledError>();
 
-    render(<App apiClient={createApiClient('http://api.test')} reportError={reportError} />);
+    render(
+      <App
+        apiClient={createApiClient('http://api.test')}
+        session={unknownSession()}
+        reportError={reportError}
+      />,
+    );
     await failureShown();
 
     expect(reportError).toHaveBeenCalledWith(expect.any(CodedError));

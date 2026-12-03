@@ -1,0 +1,58 @@
+// Stand-ins for the Firebase SDK in the tests of the session and of the API client. The test
+// decides who is signed in, and when, without loading the SDK or talking to Google.
+import { vi } from 'vitest';
+
+import type { FollowedIdentity, IdentityUser } from '../../../src/shared/session/session';
+
+/** An ID token that must never appear anywhere but in the `Authorization` header of a request. */
+export const SENTINEL_TOKEN = 'sentinel-id-token-0f9e8d7c';
+
+/** A person signed in, as the `User` of the SDK has it: whether the email is verified, and tokens. */
+export function fakeUser({
+  emailVerified = true,
+  tokens = [SENTINEL_TOKEN],
+}: { emailVerified?: boolean; tokens?: string[] } = {}) {
+  let next = 0;
+  return {
+    emailVerified,
+    // Each call gives the next token of the list, and the last one again once the list runs out.
+    getIdToken: vi.fn(() => {
+      const token = tokens[Math.min(next, tokens.length - 1)] ?? SENTINEL_TOKEN;
+      next += 1;
+      return Promise.resolve(token);
+    }),
+  } satisfies IdentityUser;
+}
+
+/**
+ * The `Auth` of the SDK, as the session follows it: `emit` says who is signed in, as the SDK does
+ * once it knows and after each change, and `unsubscribe` tells whether the session stopped.
+ */
+export function fakeIdentity() {
+  let listener: ((user: IdentityUser | null) => void) | undefined;
+  const unsubscribe = vi.fn(() => {
+    listener = undefined;
+  });
+  const auth: FollowedIdentity = {
+    onIdTokenChanged: vi.fn((next: (user: IdentityUser | null) => void) => {
+      listener = next;
+      return unsubscribe;
+    }),
+  };
+  return {
+    auth,
+    unsubscribe,
+    /** Whether a session follows this identity now. */
+    followed: () => listener !== undefined,
+    emit(user: IdentityUser | null): void {
+      listener?.(user);
+    },
+  };
+}
+
+/** Lets every promise that is already settled run its callbacks, as the loader's, by waiting a task. */
+export function settle(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}

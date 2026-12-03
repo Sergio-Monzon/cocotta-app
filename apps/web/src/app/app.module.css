@@ -9,12 +9,24 @@
 
 /*
  * The header of the page: «Cocotta», the way home, and the header icon button «Accesibilidad» at the
- * top right (D-ACCENTRY), `space.stack-sm` apart, as the title and «Cerrar» in the header of a sheet.
+ * top right (D-ACCENTRY), with the place of the session at its left (c16), `space.stack-sm` apart,
+ * as the title and «Cerrar» in the header of a sheet.
  */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--cc-space-stack-sm);
+}
+
+/*
+ * The top right of the header: the place of «Iniciar sesión» or «Perfil», and then «Accesibilidad»
+ * (G2 § 15, c16), as far apart as «Cocotta» and «Accesibilidad» were. The header holds this group at
+ * its right edge, so «Accesibilidad» never moves when the place of the session fills.
+ */
+.actions {
+  display: flex;
+  align-items: center;
   gap: var(--cc-space-stack-sm);
 }
 

@@ -3,8 +3,8 @@
 // that leaves the app, the borders and the height of the text field and the button inside a
 // password field, the sizes, states and motion
 // of the checkbox, the switch, the onboarding options, the radio group, the header icon button, the
-// allergen tag and the tab bar, and the dialog, the sheet and the toast: their sizes, focus, closing,
-// drag, time and motion. Each value
+// allergen tag and the tab bar, the place of the session in the header, and the dialog, the sheet
+// and the toast: their sizes, focus, closing, drag, time and motion. Each value
 // is compared with the token that it comes from, read in the same theme, so a token can change
 // without touching this test, but a rule that stops reading its token fails. From the review of M1
 // tramo 6, where these were only measured by hand.
@@ -1177,6 +1177,37 @@ for (const theme of THEMES) {
         expect(await boxOf(button.locator('svg'))).toMatchObject({ width: icon, height: icon });
       });
     }
+
+    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» or
+    // «Perfil» in the header is already there, empty, at the touch size, so that the header does not
+    // move when the session is known. «Iniciar sesión» fills it at least that tall.
+    for (const story of ['unknown', 'signed-in']) {
+      test(`keeps the place of the session at the touch size while it is empty, ${story}`, async ({
+        page,
+      }) => {
+        await openStory(page, `features-sessionslot--${story}`, theme);
+        const touch = await pxOf(page, '--cc-size-touch-min');
+
+        const place = page.locator('#storybook-root > *').first();
+
+        expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
+        await expect(place.locator('*')).toHaveCount(0);
+      });
+    }
+
+    test('fills the place of the session with «Iniciar sesión», at least at the touch size', async ({
+      page,
+    }) => {
+      await openStory(page, 'features-sessionslot--signed-out', theme);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+
+      const place = await boxOf(page.locator('#storybook-root > *').first());
+      const link = await boxOf(page.getByRole('link', { name: 'Iniciar sesión' }));
+
+      expect(link.width).toBeGreaterThanOrEqual(touch);
+      expect(link.height).toBeGreaterThanOrEqual(touch);
+      expect(place).toMatchObject({ width: link.width, height: link.height });
+    });
 
     // D-HEADERICONSTATE: as the neutral button, it keeps its color on hover and when pressed, and
     // sinks when pressed.
