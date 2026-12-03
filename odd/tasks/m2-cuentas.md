@@ -1164,6 +1164,9 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **El _service worker_** precarga todos los `.js` de la compilación (`globPatterns` de `vite.config.ts`), así que los trozos de Firebase se descargarán al instalar la PWA, aunque la página no los pida, como ya pasa con el de Sentry. T10.5 o T10.6 deciden si se excluyen, como las fuentes `latin-ext`; ese archivo solo cambió aquí en un comentario.
     - **`tools/check-deploy-config.mjs`** no conoce las variables de Firebase. Las añade T14, con la CI («Avisos abiertos»).
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+- 2026-12-03 · **La revisión nativa de T10.4,** de `219610a` a `170b97b`, con el _override_ de D-GRPCOVERRIDE (`bcf7d89`): con el consentimiento del PO, riesgo medio y la lente de fiabilidad, aprobada sin correcciones (`review-eb8ea9a15f59d278`). Dos avisos que no bloquean:
+  - la compilación de `main` necesita ya las variables de Firebase, que la CI todavía no pasa; está en «Avisos abiertos», para T14 (R3);
+  - ninguna prueba lanza dos llamadas a la vez mientras la carga del SDK falla, y otra después (R3, sugerencia).
 
 ## Avisos abiertos
 
