@@ -41,7 +41,49 @@ const STATES = [
       await expect(page.getByRole('alert')).toBeVisible();
     },
   },
+  // c1, «Iniciar sesión» (G2 § 15), at rest and in its states c2 and c3. Its behavior is tested in
+  // `sign-in.spec.ts`; here, only what each state looks like.
+  {
+    name: 'signing in, at rest (c1)',
+    async reach(page: Page) {
+      await page.goto('/sign-in');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Iniciar sesión',
+      );
+    },
+  },
+  {
+    name: 'signing in, with the neutral error (c2)',
+    async reach(page: Page) {
+      await page.goto('/sign-in');
+      await sendSignIn(page);
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'no son correctos' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'signing in, while it sends (c3)',
+    async reach(page: Page) {
+      await page.route(/accounts:signInWithPassword/, () => {
+        // Never answers, so the screen stays in this state while axe looks at it.
+      });
+      await page.goto('/sign-in');
+      await sendSignIn(page);
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'iniciando sesión' }),
+      ).toBeVisible();
+    },
+  },
 ] as const;
+
+/** Sends c1 with an email that has no account in the emulator, so it fails with the neutral error. */
+async function sendSignIn(page: Page): Promise<void> {
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill('nadie@example.com');
+  await main.getByLabel('Contraseña', { exact: true }).fill('una contraseña de prueba');
+  await main.getByRole('button', { name: 'Iniciar sesión' }).click();
+}
 
 // No service worker: these tests are about what is on screen, and a worker could take over the
 // request that `page.route` holds back. The worker has its own tests.

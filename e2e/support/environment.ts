@@ -10,6 +10,9 @@ export const HEALTH_URL = `${API_URL}/health`;
 // The Firebase Auth emulator, which takes any API key: the web SDK always sends one.
 export const EMULATOR_SIGN_IN_URL =
   'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key';
+// Creates a user in the emulator only, with no account in the API: an orphan of Identity Platform.
+export const EMULATOR_SIGN_UP_URL =
+  'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key';
 
 const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..');
 
