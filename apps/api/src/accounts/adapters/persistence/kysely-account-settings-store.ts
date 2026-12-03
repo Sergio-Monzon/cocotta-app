@@ -1,4 +1,4 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { Kysely, Selectable, Transaction } from 'kysely';
 
 import type { AccountsTable, Database } from '../../../shared/database/database.js';
 import type {
@@ -9,7 +9,10 @@ import type {
 } from '../../application/ports/account-settings-store.js';
 import { reserveAliasKey } from './alias-keys.js';
 
-/** The columns of `accounts` that `/me` reads: never the id, the key or the ACC-1 choices. */
+/**
+ * The columns of `accounts` that `/me` reads: never the id, the key or the ACC-1 choices. The flag of
+ * the README account is read too, for the change of alias, and never leaves the use cases.
+ */
 const COLUMNS = [
   'alias',
   'alias_changed_at',
@@ -17,9 +20,10 @@ const COLUMNS = [
   'pending_time_zone',
   'pending_time_zone_starts_on',
   'onboarding_answer',
+  'deletion_protected',
 ] as const;
 
-type SettingsRow = Pick<AccountsTable, (typeof COLUMNS)[number]>;
+type SettingsRow = Pick<Selectable<AccountsTable>, (typeof COLUMNS)[number]>;
 
 /**
  * The row as the use cases see it. The table keeps the pending zone and its day both set or both
@@ -37,6 +41,7 @@ function settingsOf(row: SettingsRow | undefined): AccountSettings | undefined {
         pendingZone === null || startsOn === null ? null : { timeZone: pendingZone, startsOn },
     },
     onboardingAnswer: row.onboarding_answer,
+    protected: row.deletion_protected,
   };
 }
 

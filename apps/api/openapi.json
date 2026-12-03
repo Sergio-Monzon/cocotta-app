@@ -528,7 +528,7 @@
             }
           },
           "403": {
-            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "description": "The README account, which anyone may use, keeps its alias for good (ACCOUNT_PROTECTED, D-READMEALIAS). Asking for the alias that it already has is refused too. Or the account has not verified its email yet (D-PASSWORD).",
             "content": {
               "application/json": {
                 "schema": {
@@ -617,7 +617,8 @@
               "IDENTITY_EMAIL_EXISTS",
               "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT",
               "SIGNUP_BUSY",
-              "ALIAS_CHANGE_TOO_SOON"
+              "ALIAS_CHANGE_TOO_SOON",
+              "ACCOUNT_PROTECTED"
             ]
           }
         },

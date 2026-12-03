@@ -1,6 +1,6 @@
-// Proves that a failed `migrate` or `seed` keeps the API from starting (ADR-0005).
+// Proves that a failed `migrate`, `seed` or `demo-accounts` keeps the API from starting (ADR-0005).
 //
-// `compose.yaml` makes the API wait until both one-shot steps end with 0. If that wiring were lost,
+// `compose.yaml` makes the API wait until every one-shot step ends with 0. If that wiring were lost,
 // a broken migration would leave an API running against a database without its schema, and every
 // other test could still pass. For each step, this replaces its command with one that fails, brings
 // the API up, and expects Compose to fail and the API never to have started.
@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const ROOT = join(import.meta.dirname, '..');
-const STEPS = ['migrate', 'seed'];
+/** The one-shot steps that the API waits for in `compose.yaml`, in the order they run. */
+export const SETUP_STEPS = ['migrate', 'seed', 'demo-accounts'];
 /** Docker's state for a container that was created and never started. */
 const NEVER_STARTED = 'created';
 const INJECTED_EXIT_CODE = 1;
@@ -90,7 +91,7 @@ async function main() {
   const folder = await mkdtemp(join(tmpdir(), 'cocotta-setup-failure-'));
   const failures = [];
   try {
-    for (const step of STEPS) {
+    for (const step of SETUP_STEPS) {
       const problems = await control(step, folder);
       failures.push(...problems);
       console.log(`${step} fails: ${problems.length === 0 ? 'the API stays down' : 'NOT SAFE'}`);

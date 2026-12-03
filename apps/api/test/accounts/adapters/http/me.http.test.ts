@@ -268,6 +268,32 @@ describe('/me, the account of the session', () => {
       );
     });
 
+    // D-READMEALIAS: the README account keeps its alias, whoever holds its password.
+    it('answers 403 with its own code to the README account, and changes nothing', async () => {
+      const readme = { ...accounts, [ANA]: settingsOf('demo', { protected: true }) };
+      const { tables } = await start(readme);
+
+      expectRefusal(
+        await changeAlias('ana-verified', { alias: 'ana.horno' }),
+        403,
+        CODES.ACCOUNT_PROTECTED,
+      );
+      expect(tables.account(ANA)).toEqual(readme[ANA]);
+      expect(tables.aliasKeys()).not.toContain('ana.horno');
+    });
+
+    it('still lets the README account change its zone and its answer of 17a', async () => {
+      const { tables } = await start({
+        ...accounts,
+        [ANA]: settingsOf('demo', { protected: true }),
+      });
+
+      const response = await send('PATCH', 'ana-verified', { onboardingAnswer: 'diario' });
+
+      expect(response.statusCode).toBe(200);
+      expect(tables.account(ANA)?.onboardingAnswer).toBe('diario');
+    });
+
     it('answers 400 with the code of the rule that the alias breaks', async () => {
       await start(accounts);
 

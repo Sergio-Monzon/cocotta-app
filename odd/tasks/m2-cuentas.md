@@ -115,11 +115,11 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - el plazo de 10 s para verificar el token (D-VERIFYDEADLINE);
   - todos con contratos, OpenAPI, cliente y pruebas de integración con otra cuenta y de concurrencia.
 - [x] T8 — La skill `new-endpoint`, a partir de T7. Ruta: delegada, porque lee más de 4 archivos. Hecha el 2/12/2026 (progreso de ese día), salvo la revisión nativa, que queda para el orquestador.
-- [ ] T9 — Las cuentas de partida. Ruta: delegada. **SEG**
+- [x] T9 — Las cuentas de partida. Ruta: delegada. **SEG** Hecha el 3/12/2026, con las respuestas del PO del 2/12/2026 y del 3/12/2026 (progreso de esos días).
   - el script de las cuentas de demo, con el Admin SDK y sus filas, en Europe/Madrid;
-  - la cuenta del README, sin privilegios y que no se puede borrar;
+  - la cuenta del README, sin privilegios, que no se puede borrar y cuyo alias no cambia (D-READMEALIAS);
   - el script con el que el PO crea invitaciones;
-  - la entrada de _gitleaks_ para la contraseña del README.
+  - la entrada de _gitleaks_ para la contraseña del README: no hace falta, porque _gitleaks_ no la marca (D-READMECREDS).
 - [ ] T10 — La sesión en la web. Ruta: delegada. **SEG**
   - las rutas (D-ROUTER), con wouter (ADR-0012);
   - el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT), con la primera página de formulario, en T10 o T11;
@@ -128,17 +128,18 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - las rutas protegidas y el cliente con el token;
   - vigilar Lighthouse y decidir la CSP.
 - [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
-- [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Ruta: delegada.
+- [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Pendiente de decidir: si Ajustes esconde «Cambiar el alias» en la cuenta del README, que hoy responde 403 `ACCOUNT_PROTECTED` (D-READMEALIAS, progreso del 3/12/2026). Ruta: delegada.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
   - `DELETE /me` en dos pasos, con un inicio de sesión reciente y el decorador de D-FRESHSESSION;
   - borra en Identity Platform y en la base de datos, y retira el alias;
-  - la cuenta del README se niega;
+  - la cuenta del README se niega, con 403 `ACCOUNT_PROTECTED`, el código de T9;
   - el puerto para borrar las fotos, que M3 conecta;
   - el diálogo en la web y la e2e.
 - [ ] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
   - la guía de lo que crea el PO;
   - la enmienda de ADR-0007;
-  - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está.
+  - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está;
+  - las cuentas de demo en la demo pública, que el PO crea con `pnpm db:demo-accounts` desde su máquina (progreso del 3/12/2026, «Para las tareas siguientes»).
 - [ ] T15 — El cierre:
   - `security-review` de M2;
   - las medidas y los días con las horas del PO;
@@ -218,6 +219,15 @@ Respuestas del PO del 1/12/2026 a los avisos de las revisiones del tramo 5 sobre
 | D-SIGNUPBUSY | **Como mucho 2 altas a la vez por instancia** («Limitar altas a la vez»). Una tercera responde enseguida 503 `SIGNUP_BUSY`, antes de abrir la transacción, así que siempre quedan 3 de las 5 conexiones del _pool_ para el resto de la API, vaya Identity Platform como vaya. No cambia el orden de ADR-0011. Responde al hallazgo crítico de la revisión del endpoint (R4-txn-holds-open-during-idp-call) | Sí |
 | D-ORPHANVISIBLE | **Corregir el ADR** sobre lo que ve quien opera: Sentry avisa con al menos un evento `SIGNUP_USER_ORPHANED` por racha, porque su integración Dedupe descarta los repetidos; el registro de la API cuenta cada alta, y los huérfanos se encuentran comparando los usuarios de Identity Platform con la tabla de cuentas, un procedimiento de T14. Responde al hallazgo de la revisión del último tramo (R3-sentry-dedupe-orphan) | Sí |
 
+Respuestas del PO del 2/12/2026 a las preguntas de T9 sobre las cuentas de partida, a partir del análisis del redactor antes de escribir código. «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-READMEALIAS | **Congelar solo el alias de la cuenta del README,** en T9. `PATCH /me/alias` responde 403 con un código nuevo, `ACCOUNT_PROTECTED`, que T13 reutiliza en `DELETE /me`. `PATCH /me` sigue permitido. `GET /me` no gana ningún campo: si la web esconde «Cambiar el alias» lo decide T12. El texto del error entra en G2 con la aprobación del PO. La otra opción era una cuenta normal, salvo el borrado, con la que cualquiera retiraría su alias para siempre | Sí |
+| D-READMERESTORE | **Restaurarla a mano:** cada ejecución del script de las cuentas de demo restaura la del README. En Identity Platform, el correo, la contraseña, el correo verificado y la cuenta activada, y termina sus sesiones; en su fila, Europe/Madrid y sin respuesta del onboarding. ADR-0011 anota el riesgo como aceptado: cualquiera puede cambiar su contraseña o su correo con la clave pública de la web, e Identity Platform no lo deja impedir. La restauración automática sigue en M6 (ADR-0007) | Sí |
+| D-DEMOACCOUNTS | **La del README y dos privadas del PO,** `pruebas_uno` y `pruebas_dos`, con correos ficticios de `example.com`, ya verificadas y en Europe/Madrid. Fuera del emulador, el script sortea su contraseña, conforme a D-PASSWORD15 y D-PASSWORDWORDS, y la enseña una sola vez, sin guardarla ni registrarla. En el emulador, las de usar y tirar de `seeds/demo`, que el script nunca usa fuera de él. Un usuario que ya existe no recibe una contraseña nueva en silencio, y una cuenta borrada se anota y se salta, porque su alias está retirado | Sí |
+| D-READMECREDS | **Claude propone y el PO aprueba:** el correo `demo@example.com`, el alias `demo` y una contraseña de cuatro palabras con espacios, que el PO autoriza explícitamente a escribir en `seeds/demo` y en el README. Sin entrada de _gitleaks_, porque no la marca, con esa comprobación como prueba; si una versión futura la marca, la excepción va en `.gitleaksignore` (ADR-0005) | Sí |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -259,7 +269,8 @@ Respuestas del PO del 1/12/2026 a los avisos de las revisiones del tramo 5 sobre
   - Tramo 5, rama `feat/m2-guard` (T6), desde `develop` en `e79fe27`: `9fa42b1` (el _guard_, la cuenta actual, el cuerpo de los errores, la matriz y el OpenAPI), `2904a79` (CORS), `9f4f774` (el apagado: los avisos de T5 y la conexión abierta), `6e334c8` (la prueba del filtro con una respuesta empezada), `42f6f2f` (más tiempo para que arranque el emulador) y el commit que anota T6 (`e121a00`); tras `judgment-day`, `387a121` (las correcciones de JD-1 y JD-2, con ADR-0011) y el commit que las anota (`11bac64`); y el commit que anota las revisiones. Fusionado en `develop` con el PR #49 (`50dd4e1`) el 1/12/2026; la punta de `develop`, `f3f42e5`, lleva además los PR #46, #47 y #48 de Dependabot, el último el de la imagen de Docker de la API. Son 2.383 líneas escritas sin contar las 49 generadas del OpenAPI y del cliente (1.974, 119, 239, 47 y 4), por encima de las 400 del presupuesto: dos tercios del primer commit son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración), y el resto es el _guard_ con lo que necesita para no dejar nada abierto (progreso del 30/11/2026). `387a121` suma 504, de las que 439 son pruebas y su ayuda (progreso del 30/11/2026).
   - Tramo 6, rama `feat/m2-signup` (T7, el alta), desde `develop` en `f3f42e5`: `f6e8350` (el caso de uso, sus puertos y el contrato, con la dependencia del dominio), `7c509dc` (el endpoint, sus adaptadores, el OpenAPI y las pruebas de integración), `57d848f` (D-SIGNUPBUSY, la corrección de la revisión; 188 líneas), `ad869d3` (la corrección de su prueba; 5 líneas), `2686504` (anota el tramo), `45868fa` (D-SIGNUPORPHAN, con ADR-0011; 301 líneas, de las que 223 son pruebas y el _proxy_), `91eefa0` (lo anota), `4b47418e` (la ampliación de D-SIGNUPORPHAN al `uid` ya creado, con ADR-0011; 212 líneas, de las que 126 son pruebas), `df7ae4a` (la anota), `d08ed47` (D-ORPHANVISIBLE, la corrección de la revisión; 10 líneas) y el commit que anota las revisiones. Los cinco commits que seguían a `7c509dc` se reaplicaron sobre las dos primeras correcciones: `530e4b0`, `9e1f3e3`, `2060cc0`, `77f561f` y `2996955` son ahora `2686504`, `45868fa`, `91eefa0`, `4b47418e` y `df7ae4a`, y las entradas de «Progreso» del 1/12/2026 citan los primeros. El PR se abre el 2/12/2026. Hasta `530e4b0`, son 2.468 líneas escritas sin contar las 220 generadas del OpenAPI, del cliente y del lockfile (1.208 y 1.260), por encima de las 400 del presupuesto: casi siete de cada diez son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración, con la concurrencia y D-SIGNUPPASS), y el código es el alta entera, que no se puede partir sin dejar un endpoint a medias (progreso del 1/12/2026). Fusionado en `develop` con el PR #50 (`0b6e05e`) el 2/12/2026.
   - Tramo 7, rama `feat/m2-me` (T7, `/me`), desde `develop` en `0b6e05e`: `3649707` (D-VERIFYDEADLINE; 206 líneas), `b86f738` (D-FRESHSESSION; 335), `20e6066` (`GET /me` y `PATCH /me`; 1.467, sin las 413 generadas del OpenAPI y del cliente), `d6473dc` (`PATCH /me/alias`; 860, sin las 268 generadas), `7e0b01f` (dos pruebas de integración del adaptador; 33), `2a1663a` (anota el tramo) y `a399a47` (anota las revisiones). El PR se abre el 2/12/2026. Son 2.901 líneas escritas, por encima de las 400 del presupuesto: 1.874, casi dos tercios, son pruebas, que la tarea pide en tres capas (unitarias, HTTP sin Docker y de integración, con otra cuenta y con la concurrencia); el resto son tres endpoints que comparten su puerto y su vista, que no se pueden separar sin dejar uno a medias (progreso del 2/12/2026). Fusionado en `develop` con el PR #51 (`1f24612`) el 2/12/2026.
-  - Tramo 8, rama `feat/m2-new-endpoint` (T8), desde `develop` en `1f24612`: `7a5a37e` (la skill, con los punteros de `CLAUDE.md` y de las reglas de la API; 184 líneas), `e40b6e3` (anota T8), `2f96fa8` (el 404 y el 409 de la tabla de estados, tras `code-review`) y el commit que anota las revisiones. El PR se abre el 2/12/2026. Solo documentación para la IA, sin código de la aplicación, por debajo de las 400 líneas del presupuesto.
+  - Tramo 8, rama `feat/m2-new-endpoint` (T8), desde `develop` en `1f24612`: `7a5a37e` (la skill, con los punteros de `CLAUDE.md` y de las reglas de la API; 184 líneas), `e40b6e3` (anota T8), `2f96fa8` (el 404 y el 409 de la tabla de estados, tras `code-review`) y el commit que anota las revisiones. El PR se abre el 2/12/2026. Solo documentación para la IA, sin código de la aplicación, por debajo de las 400 líneas del presupuesto. Fusionado en `develop` con el PR #52 (`426621a`) el 2/12/2026.
+  - Tramo 9, rama `feat/m2-demo-accounts` (T9), desde `develop` en `426621a`: `3036d84` (el script de las invitaciones; 431 líneas), `730b9cc` (las cuentas de demo y la del README, con Compose y la e2e; 2.047), `315c878` (las respuestas del PO en este documento; 20), `c261629` (el alias congelado de la cuenta del README, D-READMEALIAS; 245, sin las 9 generadas del OpenAPI y del cliente), `bd8dabb` (los comandos de la raíz, las exclusiones de cobertura y el paso nuevo de `check:setup-failure`; 71), `5ff6f5f` (tres pruebas más; 34), `893627a` (anota T9) y el commit que anota las revisiones. El PR se abre el 3/12/2026. Son 2.844 líneas escritas sin contar las del commit que anota T9, por encima de las 400 del presupuesto: 1.621, más de la mitad, son pruebas, que la tarea pide unitarias, de integración y e2e; el resto son dos scripts con sus casos de uso, puertos y adaptadores, que no se pueden partir sin dejar uno a medias, y la regla de D-READMEALIAS (progreso del 3/12/2026).
 
 ## Progreso
 
@@ -785,6 +796,80 @@ Respuestas del PO del 1/12/2026 a los avisos de las revisiones del tramo 5 sobre
   - **Dos avisos que no bloquean, aplazados por decisión del PO** a la próxima vez que se toque la skill, en T13 o en el primer endpoint de M3:
     - `references/models.md` no nombra `test/support/identity-platform.ts` en su catálogo de ayudas, aunque `references/pitfalls.md` lo recomienda para construir tokens (R3-pitfalls-crossref);
     - el script que comprobó los 182 enlaces, rutas, nombres y comandos de la skill quedó fuera del repositorio, así que esa comprobación solo consta en este documento (R3-unverified-checks). No se añade como herramienta: sería una herramienta nueva, con sus pruebas, para una comprobación de una vez.
+- 2026-12-02 · **El tramo 8, fusionado** en `develop` con el PR #52 (`426621a`).
+- 2026-12-02 · **T9, el análisis antes de escribir código.** Ruta: delegada, con un redactor, porque es sensible para la seguridad, escribe más de 2 archivos no triviales (dos scripts con sus casos de uso, puertos y adaptadores, y sus pruebas) y lee más de 4 (los ADR 0003, 0004, 0005, 0007, 0011 y 0013, las reglas, este documento y unos 30 archivos de la API). Rama `feat/m2-demo-accounts`, desde `develop` en `426621a`. El redactor se detuvo antes de escribir, porque una cuenta cuya contraseña publica el README abría cuatro decisiones que ningún documento tomaba:
+  - **lo que un visitante puede cambiar** con nuestra API: `PATCH /me/alias` retira el alias para siempre (ADR-0013 § 6);
+  - **cómo se protege en Identity Platform:** cualquiera puede cambiar su contraseña (`updatePassword`) o su correo (`verifyBeforeUpdateEmail`) con la clave pública de la web, e Identity Platform solo deja desactivar el alta y el borrado desde el cliente; sus funciones de bloqueo no cubren esos cambios (documentación de Firebase, leída con Context7 el 2/12/2026);
+  - **las otras cuentas de demo:** cuántas, con qué alias y con qué contraseña en la demo pública;
+  - **las credenciales del README,** frente a «Claude nunca escribe credenciales».
+
+  Además, _gitleaks_ 8.30.1 no marca una frase de palabras en minúscula con espacios, ni en `.ts`, ni en `.json`, ni en `.md`, y sí una contraseña aleatoria (`generic-api-key`), comprobado en una carpeta temporal fuera del repositorio. El PO las responde el mismo día con las opciones recomendadas (tabla «Decisiones»: D-READMEALIAS, D-READMERESTORE, D-DEMOACCOUNTS y D-READMECREDS).
+
+- 2026-12-03 · **T9 hecha: las cuentas de partida.** Ruta: delegada, con el mismo redactor (trigger: más de 2 archivos no triviales y más de 4 leídos, en la entrada anterior). Dos días de calendario, el 2/12/2026 y el 3/12/2026 (D-MEASURE). El redactor se detuvo una segunda vez antes de D-READMEALIAS, porque necesitaba archivos fuera de lo autorizado; el PO los autoriza el 3/12/2026, en cuatro grupos: el contrato `ApiError`, el OpenAPI y el cliente de la web; los dos comandos de la raíz; la exclusión de cobertura de los dos puntos de entrada, con ADR-0005; y el paso nuevo de `check:setup-failure`.
+  - **El script de las invitaciones** (`3036d84`): `pnpm db:invitation`, con `DATABASE_URL` y nada más. El caso de uso `CreateInvitation` pide 24 bytes al puerto `RandomBytes`, construye el código con `invitationCodeFromRandom`, la caducidad con `invitationExpiresAt` y guarda el SHA-256 de la forma canónica con el mismo `InvitationCodeHash` del alta. Solo devuelve el código cuando la fila está guardada, y el comando lo enseña una vez, en seis grupos de cuatro, sin escribir nunca la URL (ADR-0011).
+  - **Las cuentas de demo** (`730b9cc`): `pnpm db:demo-accounts` lee `apps/api/seeds/demo/accounts.json`, con la cuenta del README (`demo`, `demo@example.com`) y las privadas `pruebas_uno` y `pruebas_dos`, cada una con su `uid` fijo, y lo comprueba con las reglas del dominio del alta. El caso de uso `SetUpDemoAccounts` usa tres puertos:
+    - `DemoAccountStore`, con la misma sentencia de `alias_keys` que el alta;
+    - `DemoIdentityUsers`, cuyo adaptador crea el usuario con el correo ya verificado y traduce los errores del SDK como el del alta, sin causa;
+    - `PasswordSource`: 15 bytes en base64url, 20 caracteres y 120 bits.
+
+    La cuenta del README se restaura en cada ejecución (D-READMERESTORE): en Identity Platform, el correo, la contraseña, el correo verificado, la cuenta activada y las sesiones terminadas; en su fila, Europe/Madrid, sin zona pendiente, sin respuesta de 17a, sin ACC-1 y protegida. Las privadas usan en el emulador las contraseñas de usar y tirar del archivo, y fuera de él una sorteada, que se enseña una vez; una que ya existe conserva la suya, salvo con `--reset-password <alias>`; y una borrada se anota y se salta, porque su alias está retirado (D-DEMOACCOUNTS). Compose la ejecuta en un paso nuevo, `demo-accounts`, con la imagen `seed`, después de las semillas y con el emulador sano, y la API lo espera. El proyecto del emulador sigue escrito una sola vez en `compose.yaml`, con un ancla de YAML, porque la ayuda de las pruebas de integración lo lee de ahí.
+
+  - **El alias congelado de la cuenta del README** (`c261629`, D-READMEALIAS): `PATCH /me/alias` responde 403 `ACCOUNT_PROTECTED` después de las reglas 1 a 4 del dominio y del bloqueo de la fila, antes del mismo alias, los 30 días y la clave. El código entra en `CODES`, en `API_ERROR_CODES` y en la tabla de estados. `PATCH /me` sigue permitido y `GET /me` no gana ningún campo. La columna sigue llamándose `deletion_protected`, elección técnica que el PO da por buena, y el puerto de `/me` la lee como `protected` (ADR-0011). `withAuthorization` junta ahora el 403 que documenta una ruta con el del _guard_, en lugar de sustituirlo, que era el aviso R3 de la revisión del tramo 5.
+  - **El texto de G2,** aprobado por el PO el 3/12/2026 y añadido a la bóveda por el orquestador en `6073b5e` (G2 § 15, el catálogo, su copia y la prueba del catálogo, con 100 claves en § 15 y 0 fallos): `alias.cambiar.protegido`, «Error: el alias de la cuenta de prueba no se puede cambiar.»
+  - **Lo demás** (`bd8dabb` y `5ff6f5f`): los comandos de la raíz, con sus notas en `CLAUDE.md` y el README; los dos puntos de entrada de una línea fuera de la cobertura, con el motivo de los demás, en la configuración y en ADR-0005; `check:setup-failure` rompe también el paso `demo-accounts`, y una prueba falla si la API de `compose.yaml` espera un paso que la comprobación no rompe; y tres pruebas para los caminos que la primera cobertura dejó sin recorrer.
+  - **Sin entrada de _gitleaks_** (D-READMECREDS): el _hook_ revisó `accounts.json` y el README con la contraseña publicada, sin fugas. Sí marcó, como `generic-api-key`, las contraseñas sorteadas falsas de la primera versión de una prueba unitaria; ahora son constantes con nombre, y el commit se rehízo.
+  - **Rojo y verde:**
+    - **Las invitaciones:** los dos archivos nuevos de pruebas unitarias no encontraban sus módulos, y la de `nodeRandomBytes` fallaba con un `TypeError`; verde, 10 pruebas. Las 4 de integración pasaron la primera vez, ya con el código escrito.
+    - **Las cuentas de demo:** los cuatro archivos nuevos de pruebas unitarias no encontraban sus módulos; verde, 325 pruebas de `accounts` y `shared/errors`. Las 8 de integración pasaron la primera vez; su rojo, con las mutaciones. En Compose, el primer `up` creó las tres cuentas, y el segundo restauró la del README y dejó las privadas como estaban.
+    - **D-READMEALIAS:** fallaron 8 pruebas: la de `CODES`, la de la tabla de estados, tres unitarias de `ChangeAlias`, la HTTP del 403 y las dos del OpenAPI. Verde: 515 pruebas de `accounts` y `shared`, y las 25 de integración de `/me`.
+    - **El paso de `check:setup-failure`:** con la herramienta anterior, la prueba nueva fallaba, porque `SETUP_STEPS` no existía; verde, 11.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan:
+
+    | Mutación                                          | Falla                         |
+    | ------------------------------------------------- | ----------------------------- |
+    | El _hash_ del código con guiones                  | 1 unitaria y 2 de integración |
+    | Una contraseña privada cambiada en silencio       | 3 unitarias                   |
+    | Las sesiones de la cuenta del README sin terminar | 2 unitarias                   |
+    | La contraseña del emulador fuera del emulador     | 5 unitarias                   |
+    | El alias retirado sin saltar                      | 1 unitaria                    |
+    | La fila del README sin borrar la respuesta de 17a | 1 de integración              |
+    | Otra contraseña en el README                      | La e2e                        |
+    | `ChangeAlias` sin mirar la cuenta del README      | 3 unitarias y 1 HTTP          |
+    | Esa comprobación después del mismo alias          | 1 unitaria                    |
+    | El 403 del _guard_ sustituye al de la ruta        | 2 del OpenAPI                 |
+    | El adaptador no lee `deletion_protected`          | 1 de integración              |
+
+  - **Comprobaciones,** con el código de `5ff6f5f`, repetidas en el commit de este documento:
+    - sin errores: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm lint:control` (14 reglas), `pnpm check:no-coverage-ignore` (ninguno en 223 archivos), `pnpm openapi:check` y `pnpm client:check`;
+    - `pnpm test:coverage`: 114 archivos y 1.946 pruebas en verde, con 99,81 % de sentencias, 97,83 % de ramas, 100 % de funciones y 100 % de líneas. Docker 29.8.0;
+    - `pnpm test:integration`: 16 archivos y 216 pruebas;
+    - `pnpm test:e2e`: 46 en verde, con la cuenta del README, que inicia sesión con lo que publica el README, responde en `GET /me` y recibe 403 al cambiar su alias. Después, `docker compose down` sin `-v`;
+    - _gitleaks_ sobre `develop..HEAD`: sin fugas en 6 commits;
+    - `pnpm audit --prod`: solo el aviso moderado de `glob`, GHSA-qxr8-q827-836c, que ya estaba en `develop` («Avisos abiertos»).
+    - **Sin ejecutar:** `pnpm check:setup-failure`, que borra los volúmenes del proyecto al terminar y habría borrado los datos locales del PO. Lo ejecuta la CI en `End-to-end`. Tampoco la revisión nativa, que queda para el orquestador.
+  - **Para las tareas siguientes:**
+    - **T10:** la web inicia sesión con la cuenta del README en local, porque Compose la crea en cada `up`; la e2e de T10 puede leer su correo y su contraseña del README, como `e2e/tests/demo-accounts.spec.ts`.
+    - **T12:** decidir si Ajustes esconde «Cambiar el alias» en la cuenta del README. Hoy la API responde 403 `ACCOUNT_PROTECTED`, que la web pinta con `alias.cambiar.protegido`, y `aliasChange` de `GET /me` no sabe del alias congelado. Esconderlo pediría un campo en `GET /me` (D-READMEALIAS). ACC-1 en la cuenta del README: con D-ACCSYNC, las preferencias de un visitante pasarían al siguiente; el script las borra en cada ejecución, pero T12 decide si esa cuenta las guarda.
+    - **T13:** `DELETE /me` responde 403 `ACCOUNT_PROTECTED` a la cuenta del README, que se reconoce por `deletion_protected` (ADR-0011).
+    - **T14, lo que hace el PO:**
+      - **Las cuentas de demo, desde su máquina:** `pnpm db:demo-accounts`, con `DATABASE_URL` (la conexión directa de Neon), `FIREBASE_PROJECT_ID` y unas credenciales de Google con permiso para gestionar los usuarios de Identity Platform (`gcloud auth application-default login`), sin la variable del emulador.
+      - **Nunca como job de Cloud Run:** el script enseña las contraseñas que sortea, y Cloud Logging las guardaría.
+      - **Las contraseñas de `pruebas_uno` y `pruebas_dos`** salen en la terminal una sola vez, para su gestor de contraseñas. Si pierde una, `pnpm db:demo-accounts --reset-password <alias>`.
+      - **Si la cuenta del README deja de funcionar,** porque un visitante cambió su contraseña o su correo en Identity Platform, el mismo comando la restaura.
+      - **Las invitaciones:** `pnpm db:invitation`, con `DATABASE_URL` y nada más.
+      - **La política de contraseñas de Identity Platform** (15 caracteres) no afecta a las cuentas de demo: la frase del README tiene 25.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+- 2026-12-03 · **El texto de `ACCOUNT_PROTECTED`, aprobado por el PO** el 3/12/2026 (bóveda, `6073b5e`): `alias.cambiar.protegido`, «Error: el alias de la cuenta de prueba no se puede cambiar.», en G2 § 15 y en su catálogo. La prueba del catálogo cuenta ahora 100 claves de § 15, sin fallos.
+- 2026-12-03 · **La revisión nativa del tramo 9, en tres partes,** cada una con el consentimiento del PO, con riesgo medio y la lente de fiabilidad, y aprobadas sin correcciones:
+
+  | Parte | Commits | Revisión |
+  | --- | --- | --- |
+  | 1 | `3036d84`, el script de las invitaciones | `review-7123bc740a807c00` |
+  | 2 | `730b9cc`, las cuentas de demo y la del README | `review-2fe0a44c4d9cc146` |
+  | 3 | `315c878` a `893627a`, D-READMEALIAS, los comandos, la cobertura y la documentación | `review-1543108ab5b65b7a` |
+  - **Avisos que no bloquean,** para cuando se vuelvan a tocar los scripts: la base de datos que no se crea dentro del `try` del comando de las invitaciones y un `finally` que podría tapar su resultado (R3); que una invitación repetida choque en la tabla no está probado (R3); la salida de las contraseñas sorteadas en el comando de las cuentas de demo no tiene prueba propia, y el resultado de la cuenta del README se nombra igual al crearla que al restaurarla (R3); el puerto de los ajustes y una prueba del comando con nombres poco claros (R3).
+
+- 2026-12-03 · **`security-review`,** de `426621a` a `893627a`: ningún hallazgo de gravedad alta o media con una confianza de al menos 8 sobre 10. Comprobó el azar y el _hash_ de las invitaciones, que las contraseñas de usar y tirar solo llegan al emulador, las contraseñas sorteadas, `--reset-password`, que restaurar no pisa a nadie, `ACCOUNT_PROTECTED`, el SQL y Compose. Deja una nota para T14 (sección «Avisos abiertos»).
 
 ## Avisos abiertos
 
@@ -794,8 +879,11 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 - **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
 - **`FIREBASE_PROJECT_ID` en el servicio de Cloud Run** (T14), junto a `DATABASE_URL`: desde T5, la API tampoco arranca sin ella. Nunca `FIREBASE_AUTH_EMULATOR_HOST`, con la que la API se niega a arrancar en Cloud Run. La cuenta de servicio del servicio necesita además permiso para gestionar los usuarios de Identity Platform, sin comprobar con qué rol.
 - **`glob` con el aviso GHSA-qxr8-q827-836c** (T7): `pnpm audit --prod` da un aviso moderado en `glob` 14.0.3, la versión que fuerza el _override_ de `node-pg-migrate`. Ya estaba en `develop`. Lo corrige la 14.0.6, y subir el _override_ necesita el permiso del PO para la descarga. No hace fallar la CI, porque el umbral de Snyk es alto.
+- **Una prueba e2e que falla a veces en la CI:** `e2e/tests/accessibility-settings.spec.ts:169`, «changes the theme at most once per interval while an arrow key is held down». Midió 798,2 ms frente a un mínimo de 799, porque `MutationObserver` avisa tarde del primer cambio en un _runner_ cargado. El PO repitió el trabajo y pasó. El arreglo, para más adelante: un margen de unos 50 ms, con un comentario que lo explique. Un freno roto se vería con unos 50 ms o menos, así que el margen no lo esconde.
+- **La cuenta del README se puede romper desde Identity Platform** (D-READMERESTORE, riesgo aceptado): cualquiera con su contraseña puede cambiarla, o cambiar su correo. Hasta la restauración nocturna de M6, el PO la restaura a mano con `pnpm db:demo-accounts` (ADR-0011 y ADR-0007). Restaurarla no quita una verificación en dos pasos ni un proveedor vinculado que añada un visitante.
+- **Las cuentas de demo, antes que las invitaciones** (T14, de `security-review` del tramo 9): si alguien se da de alta con una invitación antes de la primera ejecución de `pnpm db:demo-accounts` en la demo pública, podría quedarse con el alias `demo` o con `demo@example.com`, y la cuenta del README no se podría crear. En T14, el PO ejecuta `pnpm db:demo-accounts` antes de repartir el primer código.
 - **El procedimiento para los usuarios huérfanos** (T14): comparar los usuarios de Identity Platform con la tabla de cuentas y borrar los que no tienen cuenta. Sentry solo avisa con al menos un evento por racha, por su integración Dedupe, y ninguno lleva el `uid` (ADR-0011, D-SIGNUPORPHAN).
 
 ## Siguiente paso
 
-El PR del tramo 8 (`feat/m2-new-endpoint`) contra `develop`, abierto el 2/12/2026. Luego, T9: las cuentas de partida, con el script de las cuentas de demo, la cuenta del README, el script de las invitaciones y la entrada de _gitleaks_, y con lo que el tramo 6 deja para T9 en «Para las tareas siguientes» (progreso del 1/12/2026).
+El PR del tramo 9 (`feat/m2-demo-accounts`) contra `develop`, abierto el 3/12/2026. Luego, T10: la sesión en la web, con las rutas, el SDK de Firebase cargado solo cuando hace falta, iniciar y cerrar sesión, restablecer la contraseña, la pantalla de verificar el correo y la CSP, y con lo que T9 deja para T10 en «Para las tareas siguientes» (progreso del 3/12/2026).

@@ -12,6 +12,11 @@ const codes = {
   /** Identity Platform accepted the token, but no account here has its uid (ADR-0011). */
   ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',
   /**
+   * The README account, whose password anyone may hold, refuses what it marks as protected: its
+   * alias never changes (D-READMEALIAS), and in T13 it is never deleted (D-DELETE).
+   */
+  ACCOUNT_PROTECTED: 'ACCOUNT_PROTECTED',
+  /**
    * The account changed its alias, or signed up, less than 30 local days ago (D-ALIASFREQ,
    * D-ALIASFIRST). `GET /me` says from which day it can.
    */
@@ -38,6 +43,11 @@ const codes = {
   DATABASE_URL_INVALID: 'DATABASE_URL_INVALID',
   /** `DATABASE_URL` is not set, or is empty, so the API has no database to work with. */
   DATABASE_URL_MISSING: 'DATABASE_URL_MISSING',
+  /**
+   * The script of the demo accounts drew ten passwords for a private account, and each one held a
+   * word of its context (D-PASSWORDWORDS). With 120 random bits, it does not happen (T9).
+   */
+  DEMO_PASSWORD_NOT_DRAWN: 'DEMO_PASSWORD_NOT_DRAWN',
   /** The email does not have the shape of an address that Identity Platform takes (ADR-0011). */
   EMAIL_INVALID: 'EMAIL_INVALID',
   /** The account has not verified its email yet, and the route asks for it (D-PASSWORD). */

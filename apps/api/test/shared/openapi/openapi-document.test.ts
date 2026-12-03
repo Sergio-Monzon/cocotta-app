@@ -8,9 +8,11 @@ import {
   updateMeRequestSchema,
 } from '@cocotta/contracts';
 import { Controller, Delete, Get, Module, Patch } from '@nestjs/common';
+import { ApiForbiddenResponse } from '@nestjs/swagger';
 import { getApps } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
 
+import { API_ERROR } from '../../../src/shared/openapi/authorization.js';
 import {
   createOpenApiDocument,
   documentedApi,
@@ -37,6 +39,18 @@ class ThingsController {
 
 @Module({ controllers: [ThingsController] })
 class ThingsModule {}
+
+@Controller('locks')
+class LocksController {
+  @ApiForbiddenResponse({ description: 'This lock never opens.', schema: API_ERROR })
+  @Delete(':id')
+  remove(): void {
+    // Only its route and its own 403 matter here.
+  }
+}
+
+@Module({ controllers: [LocksController] })
+class LocksModule {}
 
 const ERROR = { $ref: '#/components/schemas/ApiError' };
 
@@ -180,6 +194,10 @@ describe('createOpenApiDocument', () => {
     expect(changeAlias?.responses['401']).toMatchObject({
       description: expect.stringContaining('revoked') as string,
     });
+    // D-READMEALIAS: the 403 of the route and that of the guard, in one description.
+    expect(changeAlias?.responses['403']).toMatchObject({
+      description: expect.stringMatching(/ACCOUNT_PROTECTED.*not verified its email/) as string,
+    });
     expect(changeAlias?.security).toEqual([{ bearer: [] }]);
   });
 
@@ -226,6 +244,20 @@ describe('createOpenApiDocument', () => {
     });
     expect(remove?.responses['401']).not.toMatchObject({
       description: expect.stringContaining('revoked') as string,
+    });
+  });
+
+  // A route can answer 403 for a reason of its own, as `PATCH /me/alias` does (D-READMEALIAS): the
+  // guard adds its own reason to that answer, and never takes the route's away.
+  it('keeps the 403 that a route documents, and adds the one of the guard', async () => {
+    const document = await createOpenApiDocument(LocksModule, [
+      { method: 'DELETE', path: '/locks/{id}', access: 'verified' },
+    ]);
+
+    expect(document.paths['/locks/{id}']?.delete?.responses['403']).toEqual({
+      description:
+        'This lock never opens. Or the account has not verified its email yet (D-PASSWORD).',
+      content: { 'application/json': { schema: ERROR } },
     });
   });
 

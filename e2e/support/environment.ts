@@ -7,6 +7,9 @@ import { promisify } from 'node:util';
 export const WEB_URL = 'http://127.0.0.1:8080';
 export const API_URL = 'http://127.0.0.1:3000';
 export const HEALTH_URL = `${API_URL}/health`;
+// The Firebase Auth emulator, which takes any API key: the web SDK always sends one.
+export const EMULATOR_SIGN_IN_URL =
+  'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key';
 
 const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..');
 

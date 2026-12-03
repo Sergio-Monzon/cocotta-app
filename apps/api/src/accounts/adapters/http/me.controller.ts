@@ -14,7 +14,12 @@ import {
   StandardSchemaSerializerInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
 
 import { AllowUnverifiedEmail, RequireFreshSession } from '../../../shared/auth/access.js';
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
@@ -95,6 +100,13 @@ export class MeController {
       'The alias is not available: in use, retired, or confusable with either (ALIAS_UNAVAILABLE); ' +
       'or the alias changed less than 30 local days ago (ALIAS_CHANGE_TOO_SOON), and `GET /me` ' +
       'says from which day it can.',
+    schema: API_ERROR,
+  })
+  // The guard adds its own 403, the unverified email, to this description (`withAuthorization`).
+  @ApiForbiddenResponse({
+    description:
+      'The README account, which anyone may use, keeps its alias for good (ACCOUNT_PROTECTED, ' +
+      'D-READMEALIAS). Asking for the alias that it already has is refused too.',
     schema: API_ERROR,
   })
   changeAlias(

@@ -20,6 +20,11 @@ export interface AccountSettings {
   /** As stored: a pending change may already be in force (`settleTimeZone`). */
   timeZone: AccountTimeZone;
   onboardingAnswer: OnboardingAnswer | null;
+  /**
+   * The README account, which anyone may use: its alias never changes (D-READMEALIAS), and nothing
+   * deletes it (D-DELETE). The column is `deletion_protected`. Never shown in `GET /me`.
+   */
+  protected: boolean;
 }
 
 /** A new alias, in its stored form and with its key, kept from `at` (ADR-0013 § 7). */

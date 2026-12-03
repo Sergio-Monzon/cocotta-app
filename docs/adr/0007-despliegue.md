@@ -31,7 +31,7 @@ Vocabulario:
 | Web | Compilada en la CI contra la URL del servicio y subida a Pages con Wrangler |
 | Comprobación | La revisión nueva recibe todo el tráfico, `/health` responde, Pages sirve la compilación nueva con las cabeceras de `_headers`, y Lighthouse mide la página |
 
-Queda fuera: R2 (M3), semillas (la demo arranca vacía), _source maps_ de la web, la restauración nocturna (M6), Identity Platform (M2) y un dominio propio (P-05). Las direcciones son las de `*.run.app` y `*.pages.dev`.
+Queda fuera: R2 (M3), semillas (la demo arranca vacía), _source maps_ de la web, la restauración nocturna (M6; hasta entonces, el PO restaura a mano la cuenta del README con el script de las cuentas de demo, D-READMERESTORE, [ADR-0011](0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)), Identity Platform (M2) y un dominio propio (P-05). Las direcciones son las de `*.run.app` y `*.pages.dev`.
 
 ## El flujo
 
