@@ -27,6 +27,10 @@ const codes = {
   FORM_PAGE_TITLE_EMPTY: 'FORM_PAGE_TITLE_EMPTY',
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
+  /** The Firebase SDK arrived, but refused to start with the settings of the build (ADR-0011). */
+  IDENTITY_SDK_START_FAILED: 'IDENTITY_SDK_START_FAILED',
+  /** The Firebase SDK never arrived, as without network, so the page cannot know the session. */
+  IDENTITY_SDK_UNAVAILABLE: 'IDENTITY_SDK_UNAVAILABLE',
   /** `OnboardingOptions` received no options, so its required question had no answer. */
   ONBOARDING_OPTIONS_EMPTY: 'ONBOARDING_OPTIONS_EMPTY',
   /** An option of `OnboardingOptions` has no text in the catalog, so its radio would have no name. */

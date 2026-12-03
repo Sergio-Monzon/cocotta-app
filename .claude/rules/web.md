@@ -79,6 +79,10 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 - La política de caché está en dos sitios: `public/_headers` para Cloudflare Pages y `docker/web/nginx.conf` para el entorno local. Cambiar uno exige cambiar el otro y `test/hosting/pages-headers.test.ts`.
 
+## Sesión (ADR-0011)
+
+- **Firebase solo por `shared/identity`:** solo `identity-loader.ts` lo carga, y solo con `import()`. ESLint rechaza `firebase`, `firebase/*` y `@firebase/*` en cualquier otro archivo, y una importación estática también en el cargador; los tipos sí se pueden importar. Cada fallo del SDK se convierte en un `CodedError` sin causa, porque un `FirebaseError` puede llevar el correo de la persona.
+
 ## Errores y Sentry (ADR-0006)
 
 - Sentry solo entra en la web por `shared/observability/sentry.ts`, y `main.tsx` lo carga con `import()` cuando la compilación tiene DSN. No importes `@sentry/*` ni ese archivo en ningún otro sitio: ESLint lo rechaza, porque metería Sentry en el JavaScript de todos. Los tipos sí se pueden importar.

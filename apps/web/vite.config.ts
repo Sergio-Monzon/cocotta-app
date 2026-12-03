@@ -79,7 +79,7 @@ function copyLicenses(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
-  // Throws when the web cannot be built as it is, before anything else runs (ADR-0006).
+  // Throws when the web cannot be built as it is, before anything else runs (ADR-0006, ADR-0011).
   const define = buildDefines(command, loadEnv(mode, process.cwd(), 'VITE_'));
 
   const surface = readSurfaceColors();

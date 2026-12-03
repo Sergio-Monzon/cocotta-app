@@ -74,11 +74,11 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm test:e2e` | Arranca o actualiza el entorno local y prueba la web en Chromium, con Playwright y axe. Necesita Docker, falla sin él y deja el entorno en marcha |
 | `pnpm test:e2e:install` | Descarga el Chromium de Playwright que usa `pnpm test:e2e`. Basta una vez por máquina |
 | `pnpm test:stories` | Compila Storybook y pasa axe por cada historia en los cuatro temas, en ese Chromium y sin Docker |
-| `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` |
+| `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` y el emulador de Auth de `127.0.0.1:9099` |
 | `pnpm storybook` | Abre el catálogo de componentes en `http://localhost:6006`, con los cuatro temas en la barra de herramientas |
 | `pnpm build:storybook` | Compila Storybook en `apps/web/storybook-static` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
-| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, o con un DSN de Sentry sin el resto de su configuración |
+| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`, la clave web y el proyecto de Identity Platform, con `VITE_FIREBASE_AUTH_EMULATOR_HOST` en un proyecto que no empieza por `demo-`, o con un DSN de Sentry sin el resto de su configuración. Todas son públicas ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#la-configuración-pública-t104)) |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
