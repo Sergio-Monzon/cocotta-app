@@ -26,6 +26,7 @@ Load when asked for a new atom or molecule in `apps/web/src/shared/ui`, from D-C
 | Question | Answer |
 | --- | --- |
 | Atom or molecule? | Atom: one element, maybe with an `Icon`. Molecule: atoms joined into one meaning, like `Status`. Larger: ask |
+| The layout of a page, with no data and no state? | A template, in `shared/ui/templates/<name>/`, with the same rules and steps, like `FormPage` (D-FORMPAGE) |
 | Needs data? | Not here: a `features/` container passes it down |
 | Navigates or acts? | `<a href>` navigates; anything else is a `<button>`, even if G2 draws it as a link |
 | Interactive? | 44 px (`--cc-size-touch-min`) with `box-sizing: border-box`, which only `<button>` has by default, and the focus ring of `button.module.css` |

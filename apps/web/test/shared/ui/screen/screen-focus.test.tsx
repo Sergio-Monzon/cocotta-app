@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { Redirect, Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
-import { ScreenFocus, ScreenTitle } from '../../src/app/screen-focus';
-import { CodedError } from '../../src/shared/errors/coded-error';
-import { CODES } from '../../src/shared/errors/codes';
+import { CodedError } from '../../../../src/shared/errors/coded-error';
+import { CODES } from '../../../../src/shared/errors/codes';
+import { ScreenFocus, ScreenTitle } from '../../../../src/shared/ui/screen/screen-focus';
 
 // Two screens made only for these tests, each with its title and something before it that can take
 // the focus, and the way to the first one from any other address, as the app does (ADR-0012).

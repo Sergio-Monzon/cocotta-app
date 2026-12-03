@@ -10,8 +10,8 @@ import {
 } from 'react';
 import { useLocation } from 'wouter';
 
-import { CodedError } from '../shared/errors/coded-error';
-import { CODES } from '../shared/errors/codes';
+import { CodedError } from '../../errors/coded-error';
+import { CODES } from '../../errors/codes';
 import styles from './screen-focus.module.css';
 
 /** What the title of a screen needs to know to tell the first load from a change of screen. */
@@ -26,7 +26,9 @@ const ScreenChangesContext = createContext<ScreenChanges | null>(null);
 
 /**
  * Counts the changes of screen, so that each `ScreenTitle` knows whether it arrived with the first
- * load or after a navigation (ADR-0012). It goes inside the router and around every screen.
+ * load or after a navigation (ADR-0012). It goes inside the router and around every screen. It lives
+ * in `shared/ui`, not in `app/`, so that the template of a form page and the screens of `features/`
+ * can use the title without importing from the app.
  */
 export function ScreenFocus({ children }: { children: ReactNode }) {
   const [path] = useLocation();

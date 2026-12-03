@@ -261,6 +261,32 @@ async function boxOf(element: Locator) {
   return box;
 }
 
+/**
+ * The parts of the form page of a story: its title, the `h1` of the screen; the lead under it; the
+ * column that holds them; and the groups of the page, which follow the title and its lead.
+ */
+function formPageParts(page: Page) {
+  const title = page.getByRole('heading', { level: 1 });
+  const intro = title.locator('xpath=..');
+  const column = intro.locator('xpath=..');
+  return {
+    title,
+    lead: intro.locator(':scope > p'),
+    column,
+    groups: column.locator(':scope > div:not(:first-child)'),
+  };
+}
+
+/** How far each box is below the one before it, from its bottom edge to the next top edge. */
+async function gapsBetween(elements: Locator[]): Promise<number[]> {
+  const boxes = await Promise.all(elements.map((element) => boxOf(element)));
+  return boxes.slice(1).map((box, index) => {
+    const above = boxes[index];
+    if (above === undefined) throw new Error('No box above');
+    return box.y - above.y - above.height;
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme.global} theme`, () => {
     // D-HOVER and D-LINKSTATE (G2 § 0.2).
@@ -1618,8 +1644,89 @@ for (const theme of THEMES) {
 
       expect(bar.y - toast.y - toast.height).toBeCloseTo(await pxOf(page, '--cc-space-stack-lg'));
     });
+
+    // G2 § 15, «Página de formulario» and «Medidas de la página» (D-FORMLAYOUT and D-FORMPAGE): on a
+    // wide page, the column is `form.max-width` wide and in the middle; the lead, in `body` and
+    // `text.secondary`, `space.stack-md` under the title; the groups, `space.stack-xl` apart; and
+    // inside a group, `space.stack-lg` between what it holds, each as wide as the column.
+    test('draws a form page in its column, with its lead and its groups at their spacing', async ({
+      page,
+    }) => {
+      await openStory(page, 'templates-formpage--with-lead', theme);
+      const { title, lead, column, groups } = formPageParts(page);
+      const viewport = page.viewportSize();
+      const box = await boxOf(column);
+      const actions = await groups.nth(1).locator(':scope > *').all();
+
+      expect(box.width).toBeCloseTo(await pxOf(page, '--cc-form-max-width'));
+      expect(box.x).toBeCloseTo(((viewport?.width ?? 0) - box.width) / 2);
+      expect(await style(lead, 'color')).toBe(
+        await token(page, 'color', '--cc-color-text-secondary'),
+      );
+      expect(await style(lead, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-body-font-size'),
+      );
+      expect(await style(lead, 'line-height')).toBe(
+        await token(page, 'line-height', '--cc-typography-body-line-height', {
+          'font-size': 'var(--cc-typography-body-font-size)',
+        }),
+      );
+      expect(await groups.count()).toBe(2);
+      const xl = await pxOf(page, '--cc-space-stack-xl');
+      expect(await gapsBetween([title, lead, groups.nth(0), groups.nth(1)])).toEqual([
+        expect.closeTo(await pxOf(page, '--cc-space-stack-md')),
+        expect.closeTo(xl),
+        expect.closeTo(xl),
+      ]);
+      // The pledge, «Enviar reporte» and «Cancelar».
+      expect(actions).toHaveLength(3);
+      const lg = await pxOf(page, '--cc-space-stack-lg');
+      expect(await gapsBetween(actions)).toEqual([expect.closeTo(lg), expect.closeTo(lg)]);
+      for (const item of actions) expect((await boxOf(item)).width).toBeCloseTo(box.width);
+    });
   });
 }
+
+// D-FORMLAYOUT on a narrow page, such as a phone of 320 px: the column leaves `space.gutter` on each
+// side. With no lead, the first group comes `space.stack-xl` under the title. Theme does not matter.
+test('keeps a form page space.gutter from each edge of a narrow page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openStory(page, 'templates-formpage--without-lead', THEMES[0]);
+  const { title, lead, column, groups } = formPageParts(page);
+  const gutter = await pxOf(page, '--cc-space-gutter');
+  const box = await boxOf(column);
+
+  expect(box.width).toBeCloseTo(320 - 2 * gutter);
+  expect(box.x).toBeCloseTo(gutter);
+  await expect(lead).toHaveCount(0);
+  expect(await gapsBetween([title, groups.nth(0)])).toEqual([
+    expect.closeTo(await pxOf(page, '--cc-space-stack-xl')),
+  ]);
+});
+
+// D-FORMLAYOUT: a group is each section of the settings (c10), so several of them stay
+// `space.stack-xl` apart; one group alone holds its field and its button `space.stack-lg` apart.
+// Theme does not matter.
+test('sets the groups of a form page stack-xl apart, and what one group holds stack-lg', async ({
+  page,
+}) => {
+  await openStory(page, 'templates-formpage--several-groups', THEMES[0]);
+  const xl = await pxOf(page, '--cc-space-stack-xl');
+  const sections = await formPageParts(page).groups.all();
+
+  expect(sections).toHaveLength(3);
+  expect(await gapsBetween(sections)).toEqual([expect.closeTo(xl), expect.closeTo(xl)]);
+
+  await openStory(page, 'templates-formpage--one-group', THEMES[0]);
+  const { groups } = formPageParts(page);
+  const items = await groups.locator(':scope > *').all();
+
+  expect(await groups.count()).toBe(1);
+  expect(items).toHaveLength(2);
+  expect(await gapsBetween(items)).toEqual([
+    expect.closeTo(await pxOf(page, '--cc-space-stack-lg')),
+  ]);
+});
 
 // D-TABCOMPACT and G2 § 12: in the compact mode, marked with `data-text-scale="compact"` on the
 // root, the labels leave the sight and stay the names of the tabs; the icons of 24 and the

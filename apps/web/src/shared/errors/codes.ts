@@ -23,6 +23,8 @@ const codes = {
   CHECKBOX_CHECKED_WITHOUT_ON_CHANGE: 'CHECKBOX_CHECKED_WITHOUT_ON_CHANGE',
   /** `Dialog` received a confirmation that is neither the primary button nor the serious one. */
   DIALOG_CONFIRM_VARIANT_UNKNOWN: 'DIALOG_CONFIRM_VARIANT_UNKNOWN',
+  /** The catalog leaves empty the title of a `FormPage`, so its screen would have a nameless `h1`. */
+  FORM_PAGE_TITLE_EMPTY: 'FORM_PAGE_TITLE_EMPTY',
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
   /** `OnboardingOptions` received no options, so its required question had no answer. */

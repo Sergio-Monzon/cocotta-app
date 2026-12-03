@@ -6,8 +6,8 @@ import { ApiStatusContainer } from '../features/api-status/api-status-container'
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
+import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
-import { ScreenFocus, ScreenTitle } from './screen-focus';
 
 interface AppProps {
   apiClient: ApiClient;

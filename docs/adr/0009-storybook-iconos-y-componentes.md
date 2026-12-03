@@ -1,6 +1,6 @@
 # ADR-0009 · Storybook, iconos y los primeros componentes de `shared/ui`
 
-**Estado:** aceptada el 2026-11-24, al cerrar M1 (D-ADRACCEPT) · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** M1 (T4 a T7), D-COMP, D-ICON, D-ICONSIZE, las ocho decisiones del PO del 15/11/2026 sobre G1 y G2 las catorce del 17/11/2026 sobre los controles de formulario, D-SWITCHCHECK y las diecisiete del 18/11/2026 sobre las hojas, el aviso breve, la barra de pestañas y la etiqueta de alérgeno, las siete respuestas del 19/11/2026 sobre la hoja, el diálogo y el aviso breve, y D-ACCSHEET y D-ACCENTRY, del 23/11/2026, sobre la hoja de ajustes de accesibilidad · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (componentes en Storybook), [ADR-0004](0004-capas-y-datos.md) (`shared/ui`), [ADR-0005](0005-puertas-de-calidad.md) (cobertura) y [ADR-0008](0008-puertas-de-la-web.md) (axe y el código de `CodedError`)
+**Estado:** aceptada el 2026-11-24, al cerrar M1 (D-ADRACCEPT), ampliada el 2026-12-03 · **Fecha:** 2026-11-14 · **Decide:** Product Owner · **Registro:** M2 (T10.2), D-FORMPAGE, del 3/12/2026; M1 (T4 a T7), D-COMP, D-ICON, D-ICONSIZE, las ocho decisiones del PO del 15/11/2026 sobre G1 y G2 las catorce del 17/11/2026 sobre los controles de formulario, D-SWITCHCHECK y las diecisiete del 18/11/2026 sobre las hojas, el aviso breve, la barra de pestañas y la etiqueta de alérgeno, las siete respuestas del 19/11/2026 sobre la hoja, el diálogo y el aviso breve, y D-ACCSHEET y D-ACCENTRY, del 23/11/2026, sobre la hoja de ajustes de accesibilidad · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (componentes en Storybook), [ADR-0004](0004-capas-y-datos.md) (`shared/ui`), [ADR-0005](0005-puertas-de-calidad.md) (cobertura) y [ADR-0008](0008-puertas-de-la-web.md) (axe y el código de `CodedError`)
 
 ## Contexto
 
@@ -313,6 +313,17 @@ T4 y T5 dejaron nueve preguntas sobre valores que G1 y G2 no daban, y el PO las 
 | D-DIALOGSTACK | **Los botones de 15d:** G2 los dibuja apilados, y 14c y 16f, uno al lado del otro | Uno al lado del otro, salvo con `stacked`, para 15d, y siempre en el modo compacto (`e` ≥ 1,5), donde se apilan a todo el ancho y del mismo ancho, en el orden y con el hueco de 15d: arriba la opción que no cambia nada, a `space.stack-sm`. Entra en G2 (19/11/2026) |
 | D-HEADERICONSTATE | **Los botones de icono de la cabecera al pasar el puntero y al pulsar:** D-HEADERICON no lo decía | Como el botón neutro: sin cambio de color al pasar el puntero, y al pulsar se hunden 1 px, como D-HOVER y D-TABSTATE. Entra en G2, junto a D-HEADERICON (19/11/2026) |
 | D-TOASTBORDER | **¿Lleva el aviso breve `color.overlay.border`?** | No. Su relleno, `action.serious-bg` (`text.primary`), está a 12,64:1 como mínimo de las superficies en los cuatro temas (13,07 en claro, 12,64 en oscuro, 15,94 en claro con 7:1 y 16,31 en oscuro con 7:1). El borde es solo de la hoja y del diálogo. Entra en G2 (19/11/2026) |
+
+## Ampliación del 3/12/2026: el nivel de plantilla (D-FORMPAGE)
+
+**Decide:** el PO, el 3/12/2026, en la decisión D-FORMPAGE de `odd/tasks/m2-cuentas.md`. Lo construye T10.2 de M2.
+
+- **`shared/ui` gana el nivel de plantilla del diseño atómico,** en `shared/ui/templates/<nombre>/`: la maqueta de una página, sin datos ni estado, que rellenan las pantallas de `features/`. Sigue las reglas de los átomos y las moléculas: la skill `new-component`, primero las pruebas, solo tokens de G1 y textos del catálogo, una historia por estado y axe en los cuatro temas.
+- **La primera es `FormPage`,** la página de formulario de G2 § 15 (D-FORMLAYOUT): el título de la pantalla, una entradilla opcional en `body` y `text.secondary`, y los grupos de la página (`FormPageGroup`). Es una columna centrada de `form.max-width` (30 rem) como mucho, con `space.gutter` a los lados, `space.stack-xl` entre grupos y `space.stack-lg` dentro de cada uno. La usarán c1, c7, c8, c9 y el Ajustes mínimo.
+- **No pone el `<form>`:** la pantalla la envuelve en el suyo y decide qué hace al enviarlo, como contenedor de su funcionalidad ([ADR-0004](0004-capas-y-datos.md)). Ajustes y los pasos de borrar la cuenta no envían ningún formulario. Tampoco pone ninguna región, porque `app.tsx` ya da el `main` de la página.
+- **Un título que el catálogo deja vacío lanza `FORM_PAGE_TITLE_EMPTY`:** la pantalla tendría un `h1` sin nombre al que llevar el foco.
+- **`ScreenTitle` y `ScreenFocus` pasan de `app/` a `shared/ui/screen/`,** porque una plantilla de `shared/ui` y las pantallas de `features/` no importan de `app/` ([ADR-0012](0012-rutas-de-la-web.md)).
+- **Sus historias se ven a pantalla completa** (`layout: 'fullscreen'`), como una página. `e2e/stories/computed-styles.spec.ts` mide en Chromium el ancho de la columna, que esté centrada, el margen en una pantalla de 320 px y las separaciones.
 
 ## Fuentes
 
