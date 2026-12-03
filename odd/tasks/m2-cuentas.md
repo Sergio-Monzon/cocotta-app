@@ -122,7 +122,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la entrada de _gitleaks_ para la contraseña del README: no hace falta, porque _gitleaks_ no la marca (D-READMECREDS).
 - [ ] T10 — La sesión en la web. Ruta: delegada, porque escribe más de 2 archivos no triviales y lee más de 4. **SEG** En tres tramos, como lo parte el orquestador el 3/12/2026, con las respuestas del PO de ese día:
   - [ ] tramo 10, las rutas y los formularios, sin sesión:
-    - [ ] T10.1 — las rutas con wouter (D-ROUTER, ADR-0012, D-ROUTES): «Cocotta» como enlace a la portada (D-HEADERLINK), las páginas cargadas aparte, el foco y el desplazamiento al `h1`, los enlaces de `shared/ui` que navegan sin recargar la página y una dirección desconocida que lleva a la portada;
+    - [x] T10.1 — las rutas con wouter (D-ROUTER, ADR-0012, D-ROUTES): «Cocotta» como enlace a la portada (D-HEADERLINK), las páginas cargadas aparte, el foco y el desplazamiento al `h1`, los enlaces de `shared/ui` que navegan sin recargar la página y una dirección desconocida que lleva a la portada. Hecha el 3/12/2026 (progreso de ese día); las páginas cargadas aparte llegan con la primera de ellas, en T10.6;
     - [ ] T10.2 — el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT) y la maqueta de las páginas de formulario;
     - [ ] T10.3 — el campo de texto con su tipo, correo o contraseña, y su `autocomplete` (punto abierto de G2 § 15), con `new-component`;
   - [ ] tramo 11, la sesión, con `security-review`:
@@ -894,6 +894,54 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - **`Access-Control-Max-Age`** (ADR-0002): su coste depende del tiempo de ida y vuelta hasta Cloud Run, que en local no se ve. T10 cuenta las preguntas previas por pantalla, y T14 decide el valor con el tiempo real.
   - **Preguntas para el PO,** de una en una, al llegar a su tarea: dónde se cierra sesión antes de T12, los textos que faltan, la forma de la CSP y el punto abierto de la casilla «Mostrar la contraseña».
 
+- 2026-12-03 · **T10.1 hecha: las rutas con wouter.** Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (la app, el título de las pantallas, el enlace y sus pruebas) y lee más de 4 (ADR-0012, las reglas de la web, este documento, la app, el enlace, `vite.config.ts`, las e2e y el código de wouter). Un día de calendario, el 3/12/2026 (D-MEASURE). Rama `feat/m2-web-routes`, desde `develop` en `8925b2c`. Un commit de código, `764cdcf`. La revisión nativa queda para el orquestador.
+  - **La dependencia** (D-WEBDEPS): `wouter` 3.13.0 en `apps/web`, con versión exacta, con `regexparam` 3.0.0, que entra con ella, y `use-sync-external-store` 1.7.0, que ya estaba en el _lockfile_. Al instalar, pnpm también movió el `source-map-js` de `magicast` de 1.2.2 a 1.2.4, las dos ya en el _lockfile_; se deshizo a mano para no subir nada más, y `pnpm install --frozen-lockfile` lo acepta.
+  - **Las rutas** (ADR-0012, ampliado con D-ROUTES y con «Cómo navega la web»): `/` es la portada, con su `h1` «Cocotta» y el estado de la API. Cualquier otra dirección lleva a la portada, en su lugar en el historial (`Redirect` con `replace`), sin texto, porque G2 no tiene ni lámina ni texto para una página que no existe. Las direcciones de c1, c7, c8 y c9 quedan escritas en ADR-0012, sin construir: llegan con T10.6, T10.8 y T10.9.
+  - **La cabecera** (D-HEADERLINK): «Cocotta» deja de ser un `h1` y pasa a ser el `Link` de wouter a `/`, con el aspecto del título que tenía, a su tamaño fijo, 44 px de alto y el anillo de foco de G1 § 3.5. La cabecera sale de `main`, así que la página tiene las regiones `banner` y `main`, y «Accesibilidad» sigue arriba a la derecha (D-ACCENTRY). La portada enseña «Cocotta» dos veces, en la cabecera y en su `h1`, como pide D-HEADERLINK.
+  - **El foco y el desplazamiento** (`app/screen-focus.tsx`): el título de cada pantalla es `ScreenTitle`, su único `h1`, con el tamaño fluido del rol `h1` y `tabIndex={-1}`. `ScreenFocus` cuenta los cambios de dirección; un título que aparece tras un cambio lleva la página arriba y el foco a sí mismo antes del pintado, y la primera carga no mueve nada, aunque una redirección la lleve a la portada, tampoco con el doble efecto de `StrictMode`. Un título fuera de `ScreenFocus` lanza `SCREEN_FOCUS_MISSING`, un código nuevo de `CODES`.
+  - **Los enlaces:** `Link` de `shared/ui` navega con el `Link` de wouter cuando su destino es una ruta de la app (una `/` sin otra `/` ni `\` detrás) y sigue siendo un `<a href>`. Un clic con una tecla de modificación o con otro botón, un ancla, otro sitio, `//sitio`, `/\sitio` y un enlace con `external` son del navegador. Sus props no cambian, y sus historias tampoco: ningún estado nuevo. Además, el `Router` de la app hace que un enlace a la página abierta sustituya su entrada del historial, como el navegador, con la opción `aroundNav` de wouter.
+  - **Las páginas cargadas aparte:** la portada va en el JavaScript de entrada, porque es el primer pintado. Las siguientes se cargarán con `React.lazy` desde T10.6; T10.1 no prepara nada para ellas. El foco funcionará igual con ellas, porque cada título se encarga de sí mismo cuando aparece.
+  - **La PWA:** `navigateFallback`, con `navigateFallbackDenylist: [/^\/licenses\//]`, ya sirve la estructura de la app en un enlace profundo. Una prueba nueva de `e2e/tests/service-worker.spec.ts` lo comprueba sin red, y `vite.config.ts` no cambia.
+  - **Las reglas de la web** ganan una línea, «Rutas y pantallas»: un enlace a una ruta de la app navega con wouter, nunca con un `<a href>` suelto, y el título de cada pantalla es `ScreenTitle`.
+  - **`e2e/tests/accessibility.spec.ts` no cambia:** recorre los estados de la única página, y el enlace de la cabecera está en todos ellos, así que axe ya lo mira en los cuatro temas.
+  - **Rojo y verde:**
+    - `test/shared/ui/atoms/link/link.test.tsx`: 12 pruebas nuevas. En rojo, falla la que navega con el router («changes the screen without loading the page again»); las otras 11 describen lo que el navegador ya hacía con un `<a href>` y protegen que siga así. Verde, todas.
+    - `test/app/app.test.tsx`: 10 pruebas. En rojo, 5 fallan: las dos del enlace «Cocotta», la cabecera fuera de `main`, el clic en la página abierta y la dirección desconocida. Verde, todas.
+    - `test/app/screen-focus.test.tsx`: 8 pruebas, primero sin el módulo y después contra un sustituto vacío (un `h1` sin más y un proveedor que no hace nada): 5 fallan. Las 3 que pasan protegen la primera carga, y las mutaciones de abajo prueban que fallan cuando deben. Verde, todas.
+    - `test/shared/errors/codes.test.ts`: falla la lista, sin `SCREEN_FOCUS_MISSING`; verde.
+    - En verde, los 6 archivos de `test/app`, del enlace y de `CODES`: 64 pruebas.
+    - `e2e/tests/routes.spec.ts`, escrita después del código: el rojo se vio al reconstruir la imagen de la web con `app.tsx`, `app.module.css` y `link.tsx` de `5a6abd7`, con las 3 pruebas en rojo. Con el código nuevo, la primera ejecución completa falló en una de ellas por un error de la prueba: daba por hecho un historial de 1 entrada, y Playwright guarda también la de `about:blank`. Ahora cuenta las entradas desde la portada, y pasa.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan:
+
+    | Mutación | Falla |
+    | --- | --- |
+    | El título toma el foco en toda aparición, también en la primera carga | 6 unitarias |
+    | La primera pantalla, anotada sin la cuenta de cambios | 1 unitaria, con `StrictMode` |
+    | La dirección desconocida, sin `replace` | 1 unitaria |
+    | Sin sustituir la entrada al enlazar la página abierta | 1 unitaria |
+    | `/\sitio`, leída como una ruta de la app | 1 unitaria |
+    | Todos los destinos por el router | 4 unitarias |
+
+  - **Comprobaciones,** con el código de `764cdcf`:
+    - `pnpm format:check`: todos los archivos con el formato de Prettier;
+    - `pnpm lint`, `pnpm lint:css` y `pnpm typecheck`: sin errores;
+    - `pnpm lint:control`: las 14 reglas saltan como deben;
+    - `pnpm check:no-coverage-ignore`: ninguno en 225 archivos;
+    - `pnpm test`: 99 archivos y 1.757 pruebas en verde;
+    - `pnpm test:web`: 36 archivos y 508 pruebas en verde. No imprime la cobertura, así que se midió con Vitest desde `apps/web`, sobre `src` sin los `.d.ts`, las historias ni `main.tsx`: 100 % de sentencias, 98,8 % de ramas, 100 % de funciones y 100 % de líneas. `app/` y el enlace, al 100 %; las 4 ramas sin cubrir están en `shared/observability` y ya estaban;
+    - `VITE_API_BASE_URL=http://127.0.0.1:3000 pnpm build:web`: el JavaScript de entrada pasa de 391,45 kB (119,94 kB con gzip) a 397,67 kB (122,51 kB con gzip), 2,57 kB más con gzip, y el CSS de 38,24 kB (6,56 kB) a 39,29 kB (6,64 kB). Frente a los 113,85 kB de `v0.2.0`, la entrada ya estaba 6,09 kB por encima antes de T10.1, y ahora lo está 8,66 kB;
+    - `pnpm build:storybook`: compilado; `pnpm test:stories`: 533 en verde;
+    - `pnpm test:e2e`: en la primera ejecución, 49 en verde y 1 en rojo, el error de la prueba ya contado; en la segunda, 50 en verde, también `accessibility-settings.spec.ts:169`, la que falla a veces. Después, `docker compose down` sin `-v`;
+    - `pnpm audit --prod`: solo el aviso moderado de `glob`, GHSA-qxr8-q827-836c, que ya estaba en `develop` («Avisos abiertos»); ninguno de wouter;
+    - _gitleaks_ sobre `develop..HEAD`: sin fugas en 2 commits.
+  - **El tamaño:** el commit añade 668 líneas y quita 33, con 20 del _lockfile_; de las de autor, unas 410 son pruebas. Pasa de las 400 de referencia porque es una sola unidad: el router sin el foco o sin los enlaces dejaría la navegación a medias.
+  - **Para las tareas siguientes:**
+    - **T10.6:** la primera pantalla cargada aparte, con `React.lazy` y su `Suspense`, en su dirección de ADR-0012 y con `ScreenTitle` como título. Las pantallas de `features/` lo importan de `app/screen-focus.tsx`; si se prefiere que `features/` no importe de `app/`, se mueve a `shared/` en esa tarea.
+    - **`TabBar`:** pinta todavía `<a href>` sueltos. Cuando la use la primera pantalla, navega con wouter, como pide la regla nueva.
+    - **`e2e/tests/accessibility-settings.spec.ts:64`** mide «Accesibilidad» frente al `h1`, que ahora es el de la portada, dentro de `main` y debajo de la cabecera. Sigue pasando, porque el título solo ocupa su texto, pero D-ACCENTRY se comprobaría mejor frente a «Cocotta», el enlace de la cabecera. Ese archivo quedaba fuera de lo autorizado en T10.1.
+    - **El enlace de la cabecera** conserva el tamaño fijo del rol `h1`, el aspecto que tenía; el `h1` de cada pantalla usa el fluido, como piden las reglas de la web. En un teléfono se ven algo distintos.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -909,4 +957,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T10.1, las rutas con wouter, en la rama `feat/m2-web-routes`, desde `develop` en `8925b2c`. Después, T10.2 y T10.3, que cierran el tramo 10. Lo que T9 deja para T10 está en «Para las tareas siguientes» (progreso del 3/12/2026).
+T10.2, el token `form.max-width` de G1 y la maqueta de las páginas de formulario, en la misma rama `feat/m2-web-routes`. Después, T10.3, que cierra el tramo 10. Lo que T9 y T10.1 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
