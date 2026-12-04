@@ -79,6 +79,7 @@ Elegido, activo, pulsado, no vinculado y nivel de insignia llevan también forma
 - Las fuentes `latin-ext` se sirven, pero no entran en el precache (`globIgnores` de `vite.config.ts`): sin red solo se ven los textos del catálogo, en español, y el subconjunto `latin` los cubre. Si algún día se muestra sin red un contenido con otros caracteres, hay que revisarlo.
 - Lo que empieza por `VITE_` acaba en el JavaScript público. Nunca lleva un secreto.
 - La política de caché está en dos sitios: `public/_headers` para Cloudflare Pages y `docker/web/nginx.conf` para el entorno local. Cambiar uno exige cambiar el otro y `test/hosting/pages-headers.test.ts`.
+- **La CSP** está en [ADR-0014](../../docs/adr/0014-politica-de-seguridad-de-contenido.md): la compilación la escribe en una `<meta>` de `index.html`, y sus tres cabeceras fijas siguen la regla de la caché. Un origen nuevo entra en `src/app/content-security-policy.ts`, con su prueba, y nunca con `unsafe-*`; Zod va con `jitless` (`src/app/zod-config.ts`), que `main.tsx` importa antes que nada.
 
 ## Sesión (ADR-0011)
 
