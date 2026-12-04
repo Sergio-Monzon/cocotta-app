@@ -228,6 +228,50 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c7, at its address of ADR-0012 (D-ROUTES): the only screen of an account whose email
+  // is not verified (D-PASSWORD), loaded apart, with «Cerrar sesión» as its other way out.
+  describe('at the screen that asks to verify the email', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    /** Opens the app at `path` once the SDK has said who is signed in. */
+    async function renderSignedInAt(path: string, emailVerified: boolean) {
+      const identity = fakeIdentity();
+      renderAt(
+        path,
+        createSession(() => Promise.resolve(identity.auth)),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser({ emailVerified }));
+      });
+      return identity;
+    }
+
+    it('shows c7 to an account without its email verified, named in the tab', async () => {
+      await renderSignedInAt('/verify-email', false);
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(document.title).toBe('Revisa tu correo · Cocotta');
+    });
+
+    // D-AUTHEXTRA: c1 says that the person signed out on this device, and the address says nothing.
+    it('signs out on this device, and c1 says so', async () => {
+      const identity = await renderSignedInAt('/verify-email', false);
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      await screen.findByText('has cerrado la sesión en este dispositivo.', { exact: false });
+      expect(identity.auth.signOut).toHaveBeenCalledOnce();
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+    });
+  });
+
   // G2 § 15, c15: the API answered 401 to the person still signed in. c15 takes the place of the
   // content of the screen, at the same address, loaded apart, and the header stays.
   describe('when the API refuses the session', () => {

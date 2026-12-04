@@ -101,6 +101,7 @@
   "sesion.caducada.texto": "Para seguir, inicia sesión otra vez. Si estabas escribiendo algo, puede que no se haya guardado.",
   "sesion.caducada.titulo": "Tu sesión ha caducado",
   "sesion.cerrada": "has cerrado la sesión en este dispositivo.",
+  "sesion.cerrar": "Cerrar sesión",
   "sesion.iniciar.alta": "¿Tienes una invitación? Crea tu cuenta",
   "sesion.iniciar.bloqueo": "hemos parado los intentos durante un rato. Vuelve a probar más tarde o restablece la contraseña.",
   "sesion.iniciar.boton": "Iniciar sesión",
@@ -108,5 +109,13 @@
   "sesion.iniciar.enviando": "iniciando sesión…",
   "sesion.iniciar.error": "el correo o la contraseña no son correctos. Si no recuerdas la contraseña, puedes restablecerla.",
   "sesion.iniciar.olvido": "¿Olvidaste tu contraseña?",
-  "sesion.iniciar.titulo": "Iniciar sesión"
+  "sesion.iniciar.titulo": "Iniciar sesión",
+  "verificar.ayuda": "¿No te ha llegado? Mira en el correo no deseado o pide otro.",
+  "verificar.demasiados": "ya te hemos enviado varios correos. Espera un rato antes de pedir otro.",
+  "verificar.pendiente": "todavía no vemos tu correo verificado. Abre el enlace del último correo que te enviamos y vuelve a probar.",
+  "verificar.reenviado": "te hemos enviado otro correo a {correo}.",
+  "verificar.reenviar": "Reenviar el correo",
+  "verificar.texto": "Te hemos enviado un enlace a {correo}. Ábrelo para confirmar que el correo es tuyo y vuelve aquí.",
+  "verificar.titulo": "Revisa tu correo",
+  "verificar.ya": "Ya lo verifiqué"
 }

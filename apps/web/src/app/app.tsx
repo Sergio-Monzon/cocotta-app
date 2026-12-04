@@ -5,7 +5,7 @@ import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandl
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
-import { SIGN_IN_PATH } from '../features/sign-in/return-path';
+import { SIGN_IN_PATH, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
@@ -13,7 +13,7 @@ import type { Session } from '../shared/session/session';
 import { SessionProvider } from '../shared/session/session-provider';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
-import { ExpiredSessionGate, GuestRoute } from './route-guard';
+import { ExpiredSessionGate, GuestRoute, RequireSession } from './route-guard';
 
 /**
  * The screens other than the home page load apart from the entry JavaScript, when the person opens
@@ -22,6 +22,11 @@ import { ExpiredSessionGate, GuestRoute } from './route-guard';
 const SignInContainer = lazy(() =>
   import('../features/sign-in/sign-in-container').then((module) => ({
     default: module.SignInContainer,
+  })),
+);
+const VerifyEmailContainer = lazy(() =>
+  import('../features/verify-email/verify-email-container').then((module) => ({
+    default: module.VerifyEmailContainer,
   })),
 );
 const SessionExpiredContainer = lazy(() =>
@@ -94,9 +99,16 @@ export function App({ apiClient, session, reportError }: AppProps) {
                           )}
                         </GuestRoute>
                       </Route>
+                      {/* c7, the only screen of an account whose email is not verified (D-PASSWORD):
+                          `RequireSession` lets it in, whatever its email says. */}
+                      <Route path={VERIFY_EMAIL_PATH}>
+                        <RequireSession>
+                          <VerifyEmailContainer client={apiClient} reportError={reportError} />
+                        </RequireSession>
+                      </Route>
                       {/* G2 has no screen and no text for a page that does not exist, so an address
                           that the app does not know goes home, in its place in the history
-                          (ADR-0012). Until their tasks, so do c7, c8 and the sign-up. */}
+                          (ADR-0012). Until their tasks, so do c8 and the sign-up. */}
                       <Route>
                         <Redirect to="/" replace />
                       </Route>
