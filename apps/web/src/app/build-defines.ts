@@ -1,5 +1,6 @@
 import { readIdentityConfig, type IdentityEnv } from '../shared/identity/identity-config.ts';
 import { readSentryConfig, type SentryEnv } from '../shared/observability/sentry-config.ts';
+import { contentSecurityPolicy } from './content-security-policy.ts';
 
 // Only `vite.config.ts` imports this file, so it runs when the web is built and never reaches the
 // bundle. It lives in `src` to be linted and measured like the rest of the app. Its imports name the
@@ -36,6 +37,19 @@ function withLocalIdentity(env: IdentityEnv): IdentityEnv {
 }
 
 /**
+ * The address of the API. A build without it would quietly ship a site that calls the machine of
+ * each visitor, so only `pnpm dev:web` falls back to the API of Compose.
+ */
+function apiBaseUrlFor(command: 'build' | 'serve', env: BuildEnv): string {
+  const apiBaseUrl = env.VITE_API_BASE_URL;
+  if (apiBaseUrl !== undefined) return apiBaseUrl;
+  if (command === 'build') {
+    throw new Error('VITE_API_BASE_URL is required to build the web, as in http://127.0.0.1:3000.');
+  }
+  return LOCAL_API_URL;
+}
+
+/**
  * What `vite.config.ts` writes into the code in place of `import.meta.env`. Throws when the web
  * cannot be built as it is: without the address of the API, without the web key or the project of
  * Firebase, with the emulator for a project that is not `demo-`, with a DSN of Sentry without the
@@ -43,16 +57,12 @@ function withLocalIdentity(env: IdentityEnv): IdentityEnv {
  * Vite's: `build` to compile, and `serve` for `pnpm dev:web`.
  */
 export function buildDefines(command: 'build' | 'serve', env: BuildEnv): Record<string, string> {
-  const apiBaseUrl = env.VITE_API_BASE_URL;
-  // A build without it would quietly ship a site that calls the machine of each visitor.
-  if (command === 'build' && apiBaseUrl === undefined) {
-    throw new Error('VITE_API_BASE_URL is required to build the web, as in http://127.0.0.1:3000.');
-  }
+  const apiBaseUrl = apiBaseUrlFor(command, env);
   const identity = readIdentityConfig(command === 'serve' ? withLocalIdentity(env) : env);
   const sentry = readSentryConfig(env);
 
   return {
-    'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl ?? LOCAL_API_URL),
+    'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl),
     'import.meta.env.VITE_FIREBASE_API_KEY': JSON.stringify(identity.apiKey),
     'import.meta.env.VITE_FIREBASE_PROJECT_ID': JSON.stringify(identity.projectId),
     // Empty outside local and the CI, so the loader never connects to an emulator.
@@ -61,4 +71,19 @@ export function buildDefines(command: 'build' | 'serve', env: BuildEnv): Record<
     // build knows that its condition is false, and leaves out the `import()` and Sentry's chunk.
     'import.meta.env.VITE_SENTRY_DSN': JSON.stringify(sentry?.dsn ?? ''),
   };
+}
+
+/**
+ * The content security policy of the built page (ADR-0014), from the same settings that
+ * `buildDefines` checks, and with the same refusals: the origin of the API, Identity Platform, the
+ * origin of Sentry only with a DSN, and the emulator only when the build names it. Only for the
+ * build: `pnpm dev:web` gets no policy.
+ */
+export function buildContentSecurityPolicy(env: BuildEnv): string {
+  const apiBaseUrl = apiBaseUrlFor('build', env);
+  return contentSecurityPolicy({
+    apiBaseUrl,
+    emulatorHost: readIdentityConfig(env).emulatorHost,
+    sentryDsn: readSentryConfig(env)?.dsn,
+  });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDefines } from '../../src/app/build-defines';
+import { buildContentSecurityPolicy, buildDefines } from '../../src/app/build-defines';
 
 const API = { VITE_API_BASE_URL: 'https://api.cocotta.test' };
 
@@ -214,5 +214,66 @@ describe('buildDefines, with Firebase', () => {
     expect(() => buildDefines('serve', { VITE_FIREBASE_PROJECT_ID: 'cocotta-test' })).toThrow(
       /VITE_FIREBASE_AUTH_EMULATOR_HOST is set, and VITE_FIREBASE_PROJECT_ID does not/,
     );
+  });
+});
+
+// The content security policy of the built page (ADR-0014), from the settings that the build checks.
+describe('buildContentSecurityPolicy', () => {
+  /** The sources that the policy lets the page connect to. */
+  function connectSources(policy: string): string[] {
+    const directive = policy.split('; ').find((each) => each.startsWith('connect-src '));
+    return directive?.split(' ').slice(1) ?? [];
+  }
+
+  it('lets a build for people connect to its API and Identity Platform, and nothing else', () => {
+    expect(connectSources(buildContentSecurityPolicy(BUILD))).toEqual([
+      "'self'",
+      'https://api.cocotta.test',
+      'https://identitytoolkit.googleapis.com',
+      'https://securetoken.googleapis.com',
+    ]);
+  });
+
+  it('adds the emulator only when the build names it, as Compose does', () => {
+    const policy = buildContentSecurityPolicy({
+      VITE_API_BASE_URL: 'http://127.0.0.1:3000',
+      VITE_FIREBASE_API_KEY: 'emulator-accepts-any-key',
+      VITE_FIREBASE_PROJECT_ID: 'demo-cocotta',
+      VITE_FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+    });
+
+    expect(connectSources(policy).at(-1)).toBe('http://127.0.0.1:9099');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['made of spaces', '   '],
+  ])('names no emulator when its variable is %s', (_name, host) => {
+    expect(
+      buildContentSecurityPolicy({ ...BUILD, VITE_FIREBASE_AUTH_EMULATOR_HOST: host }),
+    ).not.toMatch(/http:\/\//);
+  });
+
+  it('adds the origin of Sentry only with a DSN', () => {
+    expect(connectSources(buildContentSecurityPolicy({ ...BUILD, ...SENTRY })).at(-1)).toBe(
+      'https://o1.ingest.de.sentry.io',
+    );
+    expect(buildContentSecurityPolicy({ ...BUILD, VITE_SENTRY_DSN: '' })).not.toContain('sentry');
+  });
+
+  it.each([
+    ['without the address of the API', FIREBASE, /VITE_API_BASE_URL is required/],
+    [
+      'with the emulator for a project that is not demo-',
+      { ...BUILD, VITE_FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099' },
+      /VITE_FIREBASE_AUTH_EMULATOR_HOST is set/,
+    ],
+    [
+      'with a DSN but without the rest of Sentry',
+      { ...BUILD, VITE_SENTRY_DSN: SENTRY.VITE_SENTRY_DSN },
+      /VITE_SENTRY_ENVIRONMENT is required/,
+    ],
+  ])('refuses, as buildDefines does, a build %s', (_name, env, message) => {
+    expect(() => buildContentSecurityPolicy(env)).toThrow(message);
   });
 });
