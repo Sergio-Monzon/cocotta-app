@@ -1,12 +1,18 @@
 # The headers that Cloudflare Pages sends with the web. Pages reads this file and does not publish it.
-# Keep the same cache policy as docker/web/nginx.conf, which serves the same files locally.
+# Keep the same headers as docker/web/nginx.conf, which serves the same files locally.
 
 # Every file outside /assets keeps its name between versions: index.html and sw.js above all. The
 # browser must ask each time, or a new version of the app would never arrive. This also covers the
 # routes of the app, which Pages answers with index.html, and manifest.webmanifest, which Pages
 # already serves with its type, so unlike nginx it needs no rule of its own.
+# The three security headers go with every file, /assets too, because no later rule sets them
+# (ADR-0014). The content security policy itself is a <meta> of index.html, written at build:
+# a header can only add what a <meta> cannot carry, frame-ancestors.
 /*
   Cache-Control: no-cache
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
 
 # The name of each of these files includes a hash of its content, so it can be kept for good. Pages
 # applies every rule that matches, in this order, and joins the values of a header that two rules
