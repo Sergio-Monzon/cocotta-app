@@ -11,12 +11,14 @@
 // `onIdTokenChanged`, and signs in and out with it (T10.6), and the API client asks the `User` of
 // the SDK for the token of each request with its `getIdToken` method.
 //
-// Methods of the objects that the SDK returns, as `onIdTokenChanged` and `signOut` of `Auth`, are
-// always in the build, so nothing joins the `import()` for them: the functions `onIdTokenChanged`
-// and `signOut` of `firebase/auth` only call those methods (`@firebase/auth` 1.13.11). A function
-// that is not a method, as `signInWithEmailAndPassword`, joins `IdentitySdk` and the `import()`
-// below by its name, so that the build leaves the rest of the SDK out. Each failure of the SDK
-// becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in `customData`.
+// Methods of the objects that the SDK returns, as `onIdTokenChanged` and `signOut` of `Auth`, or
+// `reload` and `getIdToken` of `User`, are always in the build, so nothing joins the `import()` for
+// them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth` only call those methods,
+// and the method `reload` only calls the function (`@firebase/auth` 1.13.11). A function that is not
+// a method, as `signInWithEmailAndPassword` or `sendEmailVerification`, joins `IdentitySdk` and the
+// `import()` below by its name, so that the build leaves the rest of the SDK out. Each failure of
+// the SDK becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in
+// `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
 import type {
   Auth,
@@ -30,7 +32,7 @@ import type {
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
 import type { IdentityConfig } from './identity-config';
-import { signInFailure } from './identity-failures';
+import { signInFailure, verificationFailure } from './identity-failures';
 
 /** The parts of the SDK that the loader calls, and the only ones that the build keeps. */
 export interface IdentitySdk {
@@ -47,6 +49,7 @@ export interface IdentitySdk {
     email: string,
     password: string,
   ) => Promise<UserCredential>;
+  readonly sendEmailVerification: (user: User) => Promise<void>;
 }
 
 /** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
@@ -63,6 +66,17 @@ export interface Identity {
   readonly signIn: (email: string, password: string) => Promise<User>;
   /** Signs out on this device. Rejects with `IDENTITY_SIGN_OUT_FAILED`. */
   readonly signOut: () => Promise<void>;
+  /**
+   * Sends the person signed in another email to verify their address (c7). Rejects with the
+   * `CodedError` of `verificationFailure`, or with `IDENTITY_SESSION_ENDED` if no one is signed in.
+   */
+  readonly sendEmailVerification: () => Promise<void>;
+  /**
+   * Reads the person signed in again from Identity Platform, and then takes a new ID token, so that
+   * the page and the API see whether the email is verified now (c7). Gives the same `User`, read
+   * again in place. Rejects as `sendEmailVerification` does.
+   */
+  readonly refreshUser: () => Promise<User>;
 }
 
 /** Gives the `Identity` of the SDK, loading and starting the SDK on the first call. */
@@ -78,6 +92,7 @@ export async function importIdentitySdk(): Promise<IdentitySdk> {
     connectAuthEmulator,
     indexedDBLocalPersistence,
     initializeAuth,
+    sendEmailVerification,
     signInWithEmailAndPassword,
   } = await import('firebase/auth');
   const { initializeApp } = await import('firebase/app');
@@ -86,12 +101,19 @@ export async function importIdentitySdk(): Promise<IdentitySdk> {
     indexedDBLocalPersistence,
     initializeApp,
     initializeAuth,
+    sendEmailVerification,
     signInWithEmailAndPassword,
   };
 }
 
 /** The identity over a started `Auth`. Neither the email nor the password is kept or written. */
 function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
+  /** The person signed in now, or the end of the session if there is none. */
+  function signedIn(): User {
+    if (auth.currentUser === null) throw new CodedError(CODES.IDENTITY_SESSION_ENDED);
+    return auth.currentUser;
+  }
+
   return {
     onIdTokenChanged: (next) => auth.onIdTokenChanged(next),
     async signIn(email, password) {
@@ -108,6 +130,29 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
       } catch {
         throw new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED);
       }
+    },
+    async sendEmailVerification() {
+      const user = signedIn();
+      try {
+        await sdk.sendEmailVerification(user);
+      } catch (failure) {
+        throw verificationFailure(failure);
+      }
+    },
+    // `reload` and `getIdToken(true)` are methods of the `User`, always in the build: the function
+    // `reload(user)` of `firebase/auth` is what the method calls. Both tell the listener of
+    // `onIdTokenChanged` with the same `User` (`_notifyListenersIfCurrent`), so the session sees
+    // `emailVerified` as it is now. The new token goes second, so that it says at least what the
+    // reading said.
+    async refreshUser() {
+      const user = signedIn();
+      try {
+        await user.reload();
+        await user.getIdToken(true);
+      } catch (failure) {
+        throw verificationFailure(failure);
+      }
+      return user;
     },
   };
 }

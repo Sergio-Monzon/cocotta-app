@@ -39,6 +39,11 @@ const codes = {
   IDENTITY_SDK_START_FAILED: 'IDENTITY_SDK_START_FAILED',
   /** The Firebase SDK never arrived, as without network, so the page cannot know the session. */
   IDENTITY_SDK_UNAVAILABLE: 'IDENTITY_SDK_UNAVAILABLE',
+  /**
+   * The session ended elsewhere while a screen used it: no one is signed in any more, or Identity
+   * Platform says that the account was disabled or deleted, and the SDK signs out on its own.
+   */
+  IDENTITY_SESSION_ENDED: 'IDENTITY_SESSION_ENDED',
   /** The SDK failed to sign in for a reason that is not the credentials, the throttle or the network. */
   IDENTITY_SIGN_IN_FAILED: 'IDENTITY_SIGN_IN_FAILED',
   /** Identity Platform stopped the attempts to sign in for a while: its own throttle (D-BRUTE). */
@@ -47,6 +52,13 @@ const codes = {
   IDENTITY_SIGN_OUT_FAILED: 'IDENTITY_SIGN_OUT_FAILED',
   /** The SDK could not give the ID token of the person signed in, so the request did not leave. */
   IDENTITY_TOKEN_UNAVAILABLE: 'IDENTITY_TOKEN_UNAVAILABLE',
+  /**
+   * The SDK failed to send the verification email, or to read the person again, for a reason that is
+   * not the throttle, the network or the end of the session (c7).
+   */
+  IDENTITY_VERIFICATION_FAILED: 'IDENTITY_VERIFICATION_FAILED',
+  /** Identity Platform stopped sending verification emails to the person for a while (c7). */
+  IDENTITY_VERIFICATION_THROTTLED: 'IDENTITY_VERIFICATION_THROTTLED',
   /** `OnboardingOptions` received no options, so its required question had no answer. */
   ONBOARDING_OPTIONS_EMPTY: 'ONBOARDING_OPTIONS_EMPTY',
   /** An option of `OnboardingOptions` has no text in the catalog, so its radio would have no name. */

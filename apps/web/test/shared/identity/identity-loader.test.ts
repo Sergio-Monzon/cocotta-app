@@ -32,10 +32,21 @@ function fakeSdk() {
   // Only their identity matters: the loader passes them on and never looks inside.
   const app = { name: 'the app' } as unknown as FirebaseApp;
   const persistence = { type: 'LOCAL' } as unknown as Persistence;
-  const user = { uid: 'the user', emailVerified: true } as unknown as User;
+  const reload = vi.fn(() => Promise.resolve());
+  const getIdToken = vi.fn<(forceRefresh?: boolean) => Promise<string>>(() =>
+    Promise.resolve('a new ID token'),
+  );
+  const user = {
+    uid: 'the user',
+    email: EMAIL,
+    emailVerified: true,
+    reload,
+    getIdToken,
+  } as unknown as User;
   const unsubscribe = vi.fn();
   const auth = {
     name: 'the auth',
+    currentUser: user as User | null,
     onIdTokenChanged: vi.fn(() => unsubscribe),
     signOut: vi.fn(() => Promise.resolve()),
   };
@@ -47,9 +58,10 @@ function fakeSdk() {
     signInWithEmailAndPassword: vi.fn<IdentitySdk['signInWithEmailAndPassword']>(() =>
       Promise.resolve({ user } as UserCredential),
     ),
+    sendEmailVerification: vi.fn<IdentitySdk['sendEmailVerification']>(() => Promise.resolve()),
   };
   const importSdk = vi.fn(() => Promise.resolve<IdentitySdk>(sdk));
-  return { sdk, app, auth, user, unsubscribe, persistence, importSdk };
+  return { sdk, app, auth, user, reload, getIdToken, unsubscribe, persistence, importSdk };
 }
 
 /** What a rejected promise gives, or fails the test if it resolves. */
@@ -260,6 +272,84 @@ describe('the identity that the loader gives', () => {
   });
 });
 
+// G2 § 15, c7: «Reenviar el correo» sends the verification email again, through the function of the
+// SDK that the build keeps by its name, and «Ya lo verifiqué» reads the person again and takes a new
+// ID token, so that the page and the API see whether the email is verified now (ADR-0011).
+describe('the verification of the email, through the identity', () => {
+  it('sends the verification email to the person signed in', async () => {
+    const { sdk, user, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await identity.sendEmailVerification();
+
+    expect(sdk.sendEmailVerification).toHaveBeenCalledExactlyOnceWith(user);
+  });
+
+  it('turns the throttle of the emails into its code, with no email in it', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.sendEmailVerification.mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.sendEmailVerification());
+
+    expect(failure).toBeInstanceOf(CodedError);
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_VERIFICATION_THROTTLED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+  });
+
+  // The SDK reads the account again (`reload`), and only then asks for a new ID token
+  // (`getIdToken(true)`), so that the token says at least what the reading said. Both are methods of
+  // the `User`, always in the build, as `signOut` of the `Auth`.
+  it('reads the person again and then takes a new ID token, and gives the person', async () => {
+    const { user, reload, getIdToken, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(identity.refreshUser()).resolves.toBe(user);
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(getIdToken).toHaveBeenCalledExactlyOnceWith(true);
+    expect(getIdToken).toHaveBeenCalledAfter(reload);
+  });
+
+  it('turns a failure to read the person again into its code, with no email in it', async () => {
+    const { reload, importSdk } = fakeSdk();
+    reload.mockRejectedValueOnce(firebaseFailure('auth/network-request-failed'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.refreshUser());
+
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_NETWORK_FAILED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+  });
+
+  it('turns a failure to take the new ID token into its code too', async () => {
+    const { getIdToken, importSdk } = fakeSdk();
+    getIdToken.mockRejectedValueOnce(firebaseFailure('auth/user-token-expired'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(failureOf(() => identity.refreshUser())).resolves.toMatchObject({
+      code: CODES.IDENTITY_SESSION_ENDED,
+    });
+  });
+
+  // The session ended on this device, or in another tab, while c7 was open.
+  it('fails with IDENTITY_SESSION_ENDED when no one is signed in', async () => {
+    const { sdk, auth, importSdk } = fakeSdk();
+    auth.currentUser = null;
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(failureOf(() => identity.sendEmailVerification())).resolves.toMatchObject({
+      code: CODES.IDENTITY_SESSION_ENDED,
+    });
+    await expect(failureOf(() => identity.refreshUser())).resolves.toMatchObject({
+      code: CODES.IDENTITY_SESSION_ENDED,
+    });
+    expect(sdk.sendEmailVerification).not.toHaveBeenCalled();
+  });
+});
+
 // The only `import()` of Firebase in the web (ADR-0011). It runs here for real, from the installed
 // package, without calling anything that would talk to Google. Vitest loads the Node build of the
 // SDK, whose IndexedDB persistence is a stand-in, so the test compares what the importer hands over
@@ -275,6 +365,7 @@ describe('importIdentitySdk', () => {
       'indexedDBLocalPersistence',
       'initializeApp',
       'initializeAuth',
+      'sendEmailVerification',
       'signInWithEmailAndPassword',
     ]);
     expect(sdk.initializeApp).toBe(app.initializeApp);
@@ -282,5 +373,6 @@ describe('importIdentitySdk', () => {
     expect(sdk.indexedDBLocalPersistence).toBe(auth.indexedDBLocalPersistence);
     expect(sdk.connectAuthEmulator).toBe(auth.connectAuthEmulator);
     expect(sdk.signInWithEmailAndPassword).toBe(auth.signInWithEmailAndPassword);
+    expect(sdk.sendEmailVerification).toBe(auth.sendEmailVerification);
   });
 });

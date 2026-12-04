@@ -4,7 +4,7 @@ import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { createSession } from '../../../src/shared/session/session';
-import { fakeIdentity, fakeUser, settle } from './fake-identity';
+import { FAKE_EMAIL, fakeIdentity, fakeUser, settle } from './fake-identity';
 
 /** A session that follows `identity` once its SDK has loaded. */
 async function following(identity = fakeIdentity()) {
@@ -249,6 +249,77 @@ describe('createSession', () => {
         code: CODES.IDENTITY_SIGN_OUT_FAILED,
       });
       expect(session.signedInUser()).toBe(person);
+    });
+  });
+
+  // G2 § 15, c7: «Reenviar el correo» and «Ya lo verifiqué», through the session and never with the
+  // SDK. The new ID token is taken here, and not by the API client, whose type cannot force one.
+  describe('verifying the email (c7)', () => {
+    it('sends the verification email through the identity', async () => {
+      const { session, identity } = await following();
+      identity.emit(fakeUser({ emailVerified: false }));
+
+      await session.sendEmailVerification();
+
+      expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+    });
+
+    it('reads the person again, and follows whether the email is verified now', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      // The link of the email was opened: the SDK reads the same `User` again, in place.
+      person.emailVerified = true;
+
+      const read = await session.refreshEmailVerification();
+
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+      expect(read).toEqual({ emailVerified: true });
+      expect(session.state()).toEqual({ status: 'signed-in', emailVerified: true, expired: false });
+    });
+
+    // A refused session stays refused: reading the same person again is no new sign-in (T10.5).
+    it('keeps a refused session refused when it reads the person again', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      session.expire(person);
+
+      await session.refreshEmailVerification();
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', expired: true });
+    });
+
+    it('rejects with the code of the identity, and reports nothing', async () => {
+      const { session, identity, reportError } = await following();
+      identity.emit(fakeUser({ emailVerified: false }));
+      identity.auth.sendEmailVerification.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_VERIFICATION_THROTTLED),
+      );
+      identity.auth.refreshUser.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_NETWORK_FAILED),
+      );
+
+      await expect(session.sendEmailVerification()).rejects.toMatchObject({
+        code: CODES.IDENTITY_VERIFICATION_THROTTLED,
+      });
+      await expect(session.refreshEmailVerification()).rejects.toMatchObject({
+        code: CODES.IDENTITY_NETWORK_FAILED,
+      });
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    // The email is shown on c7, and only there: nothing else of the session holds it.
+    it('gives the email of the person signed in, and none once they sign out', async () => {
+      const { session, identity } = await following();
+      expect(session.email()).toBeUndefined();
+
+      identity.emit(fakeUser());
+      expect(session.email()).toBe(FAKE_EMAIL);
+      expect(JSON.stringify(session.state())).not.toContain(FAKE_EMAIL);
+
+      identity.emit(null);
+      expect(session.email()).toBeUndefined();
     });
   });
 

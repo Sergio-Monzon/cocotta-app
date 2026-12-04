@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CODES } from '../../../src/shared/errors/codes';
-import { signInFailure } from '../../../src/shared/identity/identity-failures';
+import { signInFailure, verificationFailure } from '../../../src/shared/identity/identity-failures';
 
 /** The code of the error that the page gets for `failure`, which never keeps it as its cause. */
 function signInFailureCode(failure: unknown): string {
@@ -67,5 +67,50 @@ describe('signInFailure', () => {
     null,
   ])('gives anything else the code of a failed sign-in (%#)', (failure) => {
     expect(signInFailureCode(failure)).toBe(CODES.IDENTITY_SIGN_IN_FAILED);
+  });
+});
+
+// G2 § 15, c7: «Reenviar el correo» and «Ya lo verifiqué» send the verification email and read the
+// person again. Each failure gets its code alone, as at sign-in: the error of the SDK may carry the
+// email (`customData.email`).
+describe('verificationFailure', () => {
+  /** The code of the error that c7 gets for `failure`, which never keeps it as its cause. */
+  function verificationFailureCode(failure: unknown): string {
+    const error = verificationFailure(failure);
+    expect(error).not.toHaveProperty('cause');
+    return error.code;
+  }
+
+  // TOO_MANY_ATTEMPTS_TRY_LATER: Identity Platform stops sending emails to an address for a while,
+  // which c7 says with `verificar.demasiados`.
+  it('tells the throttle of the emails apart', () => {
+    expect(verificationFailureCode(firebaseFailure('auth/too-many-requests'))).toBe(
+      CODES.IDENTITY_VERIFICATION_THROTTLED,
+    );
+  });
+
+  it('tells a request that never reached Google apart', () => {
+    expect(verificationFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  // USER_DISABLED, and TOKEN_EXPIRED and USER_NOT_FOUND, which the SDK names `auth/user-token-expired`:
+  // the session ended elsewhere, and the SDK signs out on its own (`_logoutIfInvalidated`). No bug.
+  it.each(['auth/user-disabled', 'auth/user-token-expired'])(
+    'tells a session that ended elsewhere apart, from %s',
+    (code) => {
+      expect(verificationFailureCode(firebaseFailure(code))).toBe(CODES.IDENTITY_SESSION_ENDED);
+    },
+  );
+
+  it.each([
+    firebaseFailure('auth/internal-error'),
+    firebaseFailure('auth/invalid-api-key'),
+    firebaseFailure('auth/invalid-credential'),
+    new Error('Something else'),
+    undefined,
+  ])('gives anything else the code of a failed verification (%#)', (failure) => {
+    expect(verificationFailureCode(failure)).toBe(CODES.IDENTITY_VERIFICATION_FAILED);
   });
 });

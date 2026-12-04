@@ -30,8 +30,12 @@ export interface SignedInUser {
   readonly getIdToken: () => Promise<string>;
 }
 
-/** What the session reads of the `User` of the SDK. */
+/**
+ * What the session reads of the `User` of the SDK. The email is only shown on c7, never kept in the
+ * state of the page, written or reported.
+ */
 export interface IdentityUser extends SignedInUser {
+  readonly email: string | null;
   readonly emailVerified: boolean;
 }
 
@@ -50,6 +54,9 @@ export interface FollowedIdentity {
 export interface SessionIdentity extends FollowedIdentity {
   readonly signIn: (email: string, password: string) => Promise<IdentityUser>;
   readonly signOut: () => Promise<void>;
+  readonly sendEmailVerification: () => Promise<void>;
+  /** Reads the person again, with a new ID token, and gives the same `User`, read in place. */
+  readonly refreshUser: () => Promise<IdentityUser>;
 }
 
 /** What the API client needs of the session (`shared/api/session-middleware.ts`). */
@@ -60,7 +67,10 @@ export interface ApiSession {
   readonly expire: (user: SignedInUser) => void;
 }
 
-/** What a screen does with the session: sign in (c1) and sign out on this device (D-AUTHEXTRA). */
+/**
+ * What a screen does with the session: sign in (c1), sign out on this device (D-AUTHEXTRA), and
+ * verify the email (c7).
+ */
 export interface SessionActions {
   /**
    * Signs in with an email and a password. Once it resolves, the page and the API client have the
@@ -70,6 +80,19 @@ export interface SessionActions {
   readonly signIn: (email: string, password: string) => Promise<{ emailVerified: boolean }>;
   /** Signs out on this device. Once it resolves, the page is signed out. */
   readonly signOut: () => Promise<void>;
+  /**
+   * Asks Identity Platform to send the person signed in another email to verify their address.
+   * Rejects with the `CodedError` of the identity, and reports nothing.
+   */
+  readonly sendEmailVerification: () => Promise<void>;
+  /**
+   * Reads the person signed in again, with a new ID token (`getIdToken(true)`, which the API client
+   * cannot ask for), so that the page and the API see whether the email is verified now. Once it
+   * resolves, the state of the page has it. Rejects with the `CodedError` of the identity.
+   */
+  readonly refreshEmailVerification: () => Promise<{ emailVerified: boolean }>;
+  /** The email of the person signed in, which c7 shows on screen and nothing writes anywhere else. */
+  readonly email: () => string | undefined;
 }
 
 export interface Session extends ApiSession, SessionActions {
@@ -170,5 +193,18 @@ export function createSession(
       await identity.signOut();
       see(null);
     },
+    async sendEmailVerification() {
+      const identity = await loadIdentity();
+      await identity.sendEmailVerification();
+    },
+    // The SDK reads the same `User` again in place, and tells its listener: the session sees the same
+    // person, so a session that the API refused stays refused.
+    async refreshEmailVerification() {
+      const identity = await loadIdentity();
+      const person = await identity.refreshUser();
+      see(person);
+      return { emailVerified: person.emailVerified };
+    },
+    email: () => user?.email ?? undefined,
   };
 }
