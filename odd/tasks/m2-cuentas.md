@@ -125,14 +125,14 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - [x] T10.1 — las rutas con wouter (D-ROUTER, ADR-0012, D-ROUTES): «Cocotta» como enlace a la portada (D-HEADERLINK), las páginas cargadas aparte, el foco y el desplazamiento al `h1`, los enlaces de `shared/ui` que navegan sin recargar la página y una dirección desconocida que lleva a la portada. Hecha el 3/12/2026 (progreso de ese día); las páginas cargadas aparte llegan con la primera de ellas, en T10.6;
     - [x] T10.2 — el token `form.max-width` de G1 (G2-T14, D-FORMLAYOUT) y la maqueta de las páginas de formulario, como la plantilla `FormPage` de `shared/ui/templates` (D-FORMPAGE). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arrancó;
     - [x] T10.3 — el campo de texto con su tipo, correo o contraseña, y su `autocomplete` (punto abierto de G2 § 15), y el botón para mostrar la contraseña (D-PASSWORDEYE), con su anatomía en G2 § 0.2, con `new-component`. Hecha el 3/12/2026 (progreso de ese día);
-  - [ ] tramo 11, la sesión, con `security-review`:
+  - [x] tramo 11, la sesión, con `security-review`. Sus tareas, de T10.4 a T10.7, hechas el 4/12/2026; quedan el `security-review` y el PR («Siguiente paso»):
     - [x] T10.4 — el SDK de Firebase cargado solo cuando hace falta, desde un solo módulo, con su regla de ESLint, la configuración pública y el emulador en Compose (ADR-0011). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arranca, y con el aviso alto de `@grpc/grpc-js` por decidir antes del PR («Avisos abiertos»);
     - [x] T10.5 — el cliente con el token, la lectura de `code` del cuerpo `ApiError`, la señal de un 401 para c15 y el hueco de la cabecera de c16; además, cuenta las preguntas previas de CORS por pantalla, y T14 decide `Access-Control-Max-Age` con el tiempo de ida y vuelta real (ADR-0002). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arranca; las preguntas previas por pantalla las cuenta la e2e de T10.6, que tiene las pantallas con sesión;
     - [x] T10.6 — las pantallas de la sesión, en dos unidades, como las parte el orquestador el 3/12/2026, y una tercera con las correcciones de sus revisiones. Hecha el 4/12/2026, salvo `pnpm test:e2e`:
       - [x] T10.6a — c1, con c2 y c3, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña (`app.titulo_pestana`) y las pantallas cargadas aparte, con la e2e de la cuenta del README, que cuenta además las preguntas previas de CORS. Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
       - [x] T10.6b — c7, c15, cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), y el enlace de icono «Perfil», con sus e2e. Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
       - [x] T10.6c — las correcciones de las revisiones de T10.6a y T10.6b: la puerta del correo sin verificar en todas las rutas, también la portada (D-PASSWORD), los dos estados de c7 (D-C7TEXTS), una llamada cada vez en c7 con «Cerrar sesión» como última palabra, el reintento de cerrar sesión y los arreglos de las e2e. Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
-    - [ ] T10.7 — la CSP y las cabeceras de seguridad, con su ADR;
+    - [x] T10.7 — la CSP y las cabeceras de seguridad, con su ADR (D-CSP, ADR-0014). Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
   - [ ] tramo 12, los enlaces del correo:
     - [ ] T10.8 — c8 y c9 para restablecer la contraseña, con `@cocotta/domain` en la web;
     - [ ] T10.9 — c9 para verificar el correo, y su estado de error;
@@ -1490,6 +1490,68 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - **Con el OK del PO, se salta la revisión nativa de este cambio solamente,** con la invocación «Saltar esta vez» de Gentle AI, que respondió `declined_this_candidate` sobre el mismo objetivo. Las revisiones futuras siguen activas. El código de T10.6c, de `04357ef` a `4f0d833`, lo cubre el `security-review` del tramo 11 antes del PR.
   - **Además,** `4f0d833` añade a las reglas de la web la línea de `UnverifiedEmailGate`, con la excepción que necesitarán c9 y el alta.
 
+- 2026-12-04 · **T10.7 hecha: la CSP y las cabeceras de seguridad (D-CSP, ADR-0014).** **SEG.** Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (el generador de la política, `buildDefines`, `vite.config.ts`, las dos configuraciones de las cabeceras, la configuración de Zod y sus pruebas) y lee más de 4 (este documento, las reglas de la web, ADR-0002, ADR-0006, ADR-0007, ADR-0011, la compilación, `theme.js`, las cabeceras, las e2e y el código de `@firebase/auth` 1.13.11, `@sentry/core` 11.20.0, `zod` 4.6.7, `vite-plugin-pwa` y axe-core). Un día de calendario, el 4/12/2026 (D-MEASURE). Rama `feat/m2-web-session`. Cinco commits desde `fbab59d`, cada uno con sus pruebas y por debajo de las 1.000 líneas que pidió el orquestador. La revisión nativa queda para el orquestador.
+
+  | Commit | Qué | Añadidas y quitadas |
+  | --- | --- | --- |
+  | `909dac6` | La `<meta>` con la política, generada al compilar | 545 y 9 |
+  | `55e8cd0` | Las tres cabeceras en `_headers` y en nginx | 125 y 24 |
+  | `32356d3` | Zod sin probar `eval` (`jitless`) | 78 y 1 |
+  | `c0cef57` | La e2e de la política y de las cabeceras | 167 y 0 |
+  | `6d411e2` | ADR-0014, su fila del índice, los enlaces de ADR-0011 y la regla | 148 y 3 |
+
+  En total, 1.063 líneas añadidas y 37 quitadas, más este documento. De las añadidas, 709 son pruebas y la e2e, y 148, documentación.
+
+  - **La política** (`src/app/content-security-policy.ts`): `contentSecurityPolicy` es una función pura que da las doce directivas siempre en el mismo orden: `'self'` en `default-src`, `script-src`, `style-src`, `img-src`, `font-src`, `manifest-src`, `worker-src` y `form-action`; `'none'` en `object-src`, `base-uri` y `frame-src`; y `connect-src` con `'self'`, el origen de la API sin ruta, `identitytoolkit` y `securetoken`, el origen del DSN de Sentry solo con DSN y `http://<emulador>` solo si la compilación lo nombra. Nada `unsafe-*`, ni `data:`, ni `blob:`. Una dirección que una política no puede nombrar, sin `http` ni `https` o con una IPv6, para la compilación con un error que nombra la variable sin repetir su valor. `buildContentSecurityPolicy` (`build-defines.ts`) la saca de los mismos valores que comprueba `buildDefines`.
+  - **La `<meta>`:** el plugin `cocotta:content-security-policy`, con `apply: 'build'` y `order: 'post'`, la escribe justo después de `<meta charset>`, antes de cualquier script o estilo; sin `charset`, la compilación se para. `pnpm dev:web` no la lleva, porque Vite sirve código en línea para recargar los cambios: comprobado con `createServer` sobre la configuración real. `injectRegister: 'script'` fija que la PWA registre su _worker_ desde `registerSW.js`.
+  - **Comprobado en la compilación:** `index.html` no tiene ningún script sin `src`, ningún `<style>` ni ningún atributo `style`; el CSS no tiene `data:`, porque las fuentes pasan de 4 kB; y el código de la web no usa `style={}`, `data:` ni `blob:`. `theme.js` cambia la letra con `style.setProperty`, que la política deja.
+  - **Los hosts de Identity Platform,** comprobados en `@firebase/auth` 1.13.11: todo va al `apiHost`, `identitytoolkit.googleapis.com` (`signInWithPassword`, `sendOobCode`, `lookup` al volver a leer a la persona o al abrir la página con sesión, `v2/passwordPolicy` y `v2/recaptchaConfig`), y cada token nuevo, al `tokenApiHost`, `securetoken.googleapis.com` (`/v1/token`). Con el emulador, los dos van a `http://<emulador>/<host>/…`. Ningún otro host con correo y contraseña; `@firebase/app` no hace peticiones. Si el PO activara reCAPTCHA Enterprise para correo y contraseña, el SDK cargaría `https://www.google.com/recaptcha/enterprise.js`, que la política bloquea (ADR-0014, «Límites»).
+  - **Las cabeceras:** `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin`, en `/*` de `_headers` y en cada `location` de nginx, porque una con `add_header` propio no hereda los del bloque `server`. La caché no cambia. `pages-headers.test.ts` lee ahora los dos archivos, con la herencia de nginx y cómo elige su `location`, y comprueba las mismas cabeceras y la misma caché en cada ruta.
+  - **Encontrado al abrir la compilación en Chromium:** sin Docker, con la compilación servida por `e2e/support/static-server.ts` y un guion de Playwright fuera del repositorio, la portada y c1 daban una violación de `script-src` (`eval`) en el JavaScript de entrada. Era Zod 4.6.7, el de `@cocotta/contracts`, que prueba `new Function('')` al definir un esquema de objeto (`allowsEval`); lo captura y sigue sin compilar, pero el navegador lo cuenta. El redactor se detuvo, y el PO autorizó el 4/12/2026 cuatro archivos más: `src/app/zod-config.ts` llama a `config({ jitless: true })`, `main.tsx` lo importa antes que nada, y `zod` 4.6.7 pasa a ser una dependencia directa de la web, la misma versión que traían los contratos. El _lockfile_ solo gana las tres líneas de esa dependencia; `pnpm install --frozen-lockfile` lo acepta y no se descargó nada.
+  - **La comprobación en Chromium, repetida tras `32356d3`** con la compilación del emulador: la portada con su _worker_, las fuentes, el trozo de Firebase, la petición a la API y c1 con su CSS, sin ninguna violación; un script en línea de control sigue bloqueado, así que el oyente funciona.
+  - **La e2e** (`e2e/tests/content-security-policy.spec.ts`, escrita, comprobada con los tipos y ESLint, y sin ejecutar, porque Docker no arranca): la `<meta>` antes de cualquier script, con los orígenes de Compose y nada `unsafe-*`; la página que sirve nginx sin scripts ni estilos en línea; las tres cabeceras en `/`, `/sign-in`, `theme.js`, `sw.js`, el manifiesto y el script de entrada; y ningún `securitypolicyviolation`, recogido con un oyente en `document` desde antes del primer script, ni mensaje de la CSP en la consola, en la portada con su _worker_, en c1, al iniciar sesión con la cuenta del README, en Ajustes y al volver a abrir la página con sesión. axe-core 4.14.1 solo usa `new Function` al aplicar otro idioma, así que las e2e de axe no deberían dar violaciones; se verá al ejecutarlas.
+  - **Rojo y verde:**
+    - **La política:** contra sustitutos vacíos, fallan 46 de las 53 pruebas nuevas; las 7 que pasan dicen lo que la política no puede tener, y las mutaciones prueban que fallan cuando deben. Verde, 88 de 88 en los dos archivos.
+    - **Las cabeceras:** fallan las 42 de seguridad, 7 rutas por 3 cabeceras en los dos sitios; las 14 de la caché ya pasaban en los dos, lo que prueba que la lectura de nginx es correcta. Verde, 56 de 56.
+    - **Zod:** contra un `zod-config.ts` vacío, fallan las 3: Zod llama tres veces a `Function` mientras los contratos definen y leen sus esquemas, `jitless` no está y `main.tsx` no lo importa primero. Verde, 3 de 3.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan:
+
+    | Mutación                                            | Falla |
+    | --------------------------------------------------- | ----- |
+    | `'unsafe-inline'` en `script-src`                   | 6     |
+    | El emulador sin su host (`http://undefined`)        | 8     |
+    | La ruta de la API en su origen                      | 9     |
+    | El plugin también en `pnpm dev:web` (sin `apply`)   | 1     |
+    | La `<meta>` antes del `charset`                     | 2     |
+    | El DSN entero en lugar de su origen                 | 4     |
+    | Sin `nosniff` en la `location /assets/` de nginx    | 1     |
+    | Las cabeceras solo en el bloque `server` de nginx   | 21    |
+    | Sin `Referrer-Policy` en Pages                      | 7     |
+    | `frame-ancestors` dos veces en `/assets/*` de Pages | 1     |
+    | Sin `config({ jitless: true })`                     | 2     |
+    | `zod-config` importado después de los contratos     | 1     |
+
+  - **Comprobaciones,** con el código de `6d411e2`:
+    - `pnpm format:check`: todos los archivos con el formato de Prettier;
+    - `pnpm lint`, `pnpm lint:css` y `pnpm typecheck`, con la e2e: sin errores;
+    - `pnpm lint:control`: las 14 reglas saltan como deben;
+    - `pnpm check:no-coverage-ignore`: ninguno en 266 archivos;
+    - `pnpm test`: 122 archivos y 2.285 pruebas en verde, 105 más que en T10.6c;
+    - `pnpm test:web`: 59 archivos y 1.035 pruebas en verde. Medida como en T10.1: 100 % de sentencias (988), 99,36 % de ramas (621 de 625), 100 % de funciones y 100 % de líneas. `content-security-policy.ts` (8 ramas), `build-defines.ts` (16) y `zod-config.ts`, al 100 %; las 4 ramas sin cubrir siguen en `shared/observability`;
+    - `VITE_API_BASE_URL=http://127.0.0.1:3000 VITE_FIREBASE_API_KEY=placeholder VITE_FIREBASE_PROJECT_ID=demo-cocotta pnpm build:web`, con y sin `VITE_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`: compila, y la `<meta>` solo cambia en `http://127.0.0.1:9099` al final de `connect-src`;
+    - `pnpm build:storybook`: compilado; `pnpm test:stories`: 735 en verde, las mismas, porque Storybook tiene su propia configuración de Vite;
+    - `pnpm audit --prod`: solo el aviso moderado de `glob`, GHSA-qxr8-q827-836c («Avisos abiertos»);
+    - `docker compose config --quiet`: sin errores, sin el motor de Docker;
+    - `pnpm test:e2e`: no se ejecutó, porque Docker sigue sin arrancar. Hace falta: es la primera vez que la página de Compose lleva la política, y todas las e2e la recorren con ella;
+    - _gitleaks_, en el pre-commit de cada commit: sin fugas.
+  - **El tamaño:** `index.html` pasa de 1,06 kB (0,53 kB con gzip) a 1,56 kB (0,74 kB). El JavaScript de entrada, de 414,19 kB (128,15 kB con gzip) en `fbab59d` a 414,17 kB (127,92 kB); el CSS no cambia, 40,58 kB (6,82 kB). El _service worker_ precarga 26 entradas, 704,63 KiB.
+  - **Para las tareas siguientes:**
+    - **T10.8 y T10.9:** c8 y c9 solo llaman a `identitytoolkit` (`sendOobCode`, `resetPassword` y `update`), que la política ya deja; entran en la e2e de la política con sus estados.
+    - **T13 y M3:** las fotos y las URL firmadas necesitarán su origen en `img-src` y quizá en `connect-src`, en `contentSecurityPolicy` con su prueba y en ADR-0014.
+    - **T14:** las comprobaciones de ADR-0014 en la demo publicada (las tres cabeceras, la `<meta>` sin el emulador y la consola sin mensajes de la CSP), y, si cabe, las cabeceras en `pnpm check:deployment`. reCAPTCHA Enterprise no se puede activar en Identity Platform sin ampliar la política.
+    - **`zod`** se sube a la vez en la web y en los contratos.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1504,7 +1566,8 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 - **Las variables de Firebase en la compilación de `main`** (T14, desde T10.4): `pnpm build:web` ya no compila sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`. El trabajo que despliega la web en `.github/workflows/ci.yml` (el paso «Build the web against the API that was just deployed», hacia la línea 480) solo pasa `VITE_API_BASE_URL` y las de Sentry, así que fallaría. Necesita la clave web y el proyecto de Identity Platform del PO, nunca `VITE_FIREBASE_AUTH_EMULATOR_HOST`, y `tools/check-deploy-config.mjs` debería exigirlas. `main` ya espera a T14.
 - **El _override_ de `@grpc/grpc-js`** (D-GRPCOVERRIDE, desde T10.4): `@firebase/firestore>@grpc/grpc-js` a la 1.14.7, por GHSA-m9gg-hp2v-232j (alto) y GHSA-f596-whhp-79r4 (bajo) de la 1.9.16. Se quita cuando `@firebase/firestore` pida una versión corregida. Con él, `pnpm audit --prod` vuelve a dar solo el aviso de `glob`, y `pnpm test` pasa, 1.840 de 1.840.
 - **El procedimiento para los usuarios huérfanos** (T14): comparar los usuarios de Identity Platform con la tabla de cuentas y borrar los que no tienen cuenta. Sentry solo avisa con al menos un evento por racha, por su integración Dedupe, y ninguno lleva el `uid` (ADR-0011, D-SIGNUPORPHAN).
+- **La CSP en la demo publicada** (T14, desde T10.7): comprobar en Pages las tres cabeceras de seguridad, una sola vez cada una, y la `<meta>` de la política sin el emulador, con la consola sin mensajes de la CSP al iniciar sesión, verificar el correo y abrir Ajustes (ADR-0014). La política no admite reCAPTCHA Enterprise: activarlo en Identity Platform para correo y contraseña exige ampliarla con un ADR.
 
 ## Siguiente paso
 
-El tramo 11, la sesión, en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`: T10.4 (`5e59d88`), T10.5 (`f739944`), T10.6a (de `e1ccb67` a `9fa1939`) y T10.6b (de `3a52d76` a `0deb4ba`) están hechas, con sus revisiones nativas aprobadas, y T10.6c (`52cadd0`, `a5fa6a0` y `38a640e`), con la suya pendiente para el orquestador. Las e2e de T10.6b y T10.6c están escritas y sin ejecutar. Sigue **T10.7, la CSP y las cabeceras de seguridad**, con la forma que fija D-CSP: la `<meta>` generada al compilar, con `connect-src` hacia la API, Identity Platform (`identitytoolkit` y `securetoken`), Sentry si hay DSN y el emulador en local; las cabeceras fijas en `_headers` y en nginx; una e2e que falla si el navegador bloquea algo; y su ADR. Docker sigue sin arrancar, así que la e2e local espera a que vuelva. Lo que T9 y T10.1 a T10.6c dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026 y el 4/12/2026.
+El `security-review` del tramo 11 y su PR. El tramo, la sesión, está en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`, con sus cuatro tareas hechas: T10.4 (`5e59d88`), T10.5 (`f739944`), T10.6a (de `e1ccb67` a `9fa1939`), T10.6b (de `3a52d76` a `0deb4ba`), T10.6c (`52cadd0`, `a5fa6a0` y `38a640e`) y T10.7 (de `909dac6` a `6d411e2`). T10.6c se quedó sin revisión nativa por el fallo de Gentle AI, y la de T10.7 queda para el orquestador. Las e2e de T10.6b, T10.6c y T10.7 están escritas y sin ejecutar, porque Docker no arranca: hay que pasarlas antes de fusionar, también porque desde T10.7 todas recorren la página con la política. Lo que T9 y T10.1 a T10.7 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026 y el 4/12/2026.
