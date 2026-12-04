@@ -201,10 +201,13 @@ export function createSession(
       await identity.sendEmailVerification();
     },
     // The SDK reads the same `User` again in place, and tells its listener: the session sees the same
-    // person, so a session that the API refused stays refused.
+    // person, so a session that the API refused stays refused. It gives back the `User` it started
+    // with, even if the person signed out meanwhile, as with «Cerrar sesión» on c7: then the session
+    // is over, and seeing that `User` again would sign the page back in.
     async refreshEmailVerification() {
       const identity = await loadIdentity();
       const person = await identity.refreshUser();
+      if (person !== user) throw new CodedError(CODES.IDENTITY_SESSION_ENDED);
       see(person);
       return { emailVerified: person.emailVerified };
     },

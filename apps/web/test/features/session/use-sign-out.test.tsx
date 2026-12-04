@@ -59,6 +59,25 @@ describe('useSignOut', () => {
     expect(hook.result.current).toMatchObject({ leaving: false, failed: true });
   });
 
+  // The screen says that it failed, and the person may try again: the second try signs out.
+  it('signs out on a second try after a failure, and then goes on', async () => {
+    const { identity, location, hook } = await signOutHook();
+    identity.auth.signOut.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+    await act(async () => {
+      hook.result.current.signOut({ href: '/sign-in' });
+      await settle();
+    });
+    expect(hook.result.current).toMatchObject({ leaving: false, failed: true });
+
+    await act(async () => {
+      hook.result.current.signOut({ href: '/sign-in' });
+      await settle();
+    });
+
+    expect(identity.auth.signOut).toHaveBeenCalledTimes(2);
+    expect(location.history).toEqual(['/sign-in']);
+  });
+
   it('changes no state of a screen that left before the failure, and still reports it', async () => {
     const reportError = vi.fn<ReportHandledError>();
     const { identity, location, hook } = await signOutHook(reportError);

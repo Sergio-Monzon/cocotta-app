@@ -290,6 +290,32 @@ describe('createSession', () => {
       expect(session.state()).toMatchObject({ status: 'signed-in', expired: true });
     });
 
+    // The SDK reads the `User` it had when it started, and gives it back even if the person signed
+    // out meanwhile: seeing it again would sign the page in behind the person's back.
+    it('stays signed out when the person signs out while the SDK reads them again', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      let finish: () => void = () => undefined;
+      identity.auth.refreshUser.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => {
+            person.emailVerified = true;
+            resolve(person);
+          };
+        }),
+      );
+      const reading = session.refreshEmailVerification();
+
+      await session.signOut();
+      finish();
+
+      await expect(reading).rejects.toMatchObject({ code: CODES.IDENTITY_SESSION_ENDED });
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(session.signedInUser()).toBeUndefined();
+      expect(session.email()).toBe('');
+    });
+
     it('rejects with the code of the identity, and reports nothing', async () => {
       const { session, identity, reportError } = await following();
       identity.emit(fakeUser({ emailVerified: false }));

@@ -4,9 +4,9 @@ import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { VerifyEmailView } from './verify-email-view';
 
 // c7, «Revisa tu correo» (G2 § 15), in each of its states: at rest, the email sent again, not yet
-// verified, too many emails, the two errors, and while it checks or signs out. `pnpm test:stories`
-// passes axe over each one in the four themes. Full screen, as a page, inside `ScreenFocus`. The
-// email is made up, from `example.com`.
+// verified, too many emails, the two errors, while it checks or sends, and while it signs out.
+// `pnpm test:stories` passes axe over each one in the four themes. Full screen, as a page, inside
+// `ScreenFocus`. The email is made up, from `example.com`.
 const meta = {
   title: 'Features/VerifyEmail',
   component: VerifyEmailView,
@@ -55,8 +55,14 @@ export const Offline: Story = { args: { messageId: 'comun.sin_conexion' } };
 /** Something failed on our side, as a 503 of the API. */
 export const ServerError: Story = { args: { messageId: 'comun.error_servidor' } };
 
-/** While it checks or sends: «Ya lo verifiqué» and «Reenviar el correo» inactive and focusable. */
-export const Busy: Story = { args: { busy: true } };
+/** «Info: comprobando tu correo…», while «Ya lo verifiqué» checks: both buttons inactive. */
+export const Checking: Story = { args: { busy: true, messageId: 'verificar.comprobando' } };
+
+/** «Info: enviando el correo…», while «Reenviar el correo» sends: both buttons inactive. */
+export const Sending: Story = { args: { busy: true, messageId: 'verificar.enviando' } };
+
+/** «Cerrar sesión» pressed while it checks or sends: the three inactive and focusable, silent. */
+export const Busy: Story = { args: { busy: true, leaving: true } };
 
 /** While it signs out: «Cerrar sesión» inactive and focusable. */
 export const Leaving: Story = { args: { leaving: true } };

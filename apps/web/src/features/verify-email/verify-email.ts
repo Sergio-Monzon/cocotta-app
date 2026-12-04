@@ -11,9 +11,14 @@ import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import type { SessionActions } from '../../shared/session/session';
 
-/** The messages of c7, above «Ya lo verifiqué» (G2 § 15). */
+/**
+ * The messages of c7, above «Ya lo verifiqué» (G2 § 15): what it is doing while a button runs, and
+ * how it ended.
+ */
 export type VerifyEmailMessageId = Extract<
   MessageId,
+  | 'verificar.comprobando'
+  | 'verificar.enviando'
   | 'verificar.reenviado'
   | 'verificar.pendiente'
   | 'verificar.demasiados'
@@ -23,7 +28,15 @@ export type VerifyEmailMessageId = Extract<
 
 export type CheckOutcome =
   | { readonly verified: true }
-  | { readonly verified: false; readonly messageId: VerifyEmailMessageId };
+  | {
+      readonly verified: false;
+      readonly messageId: VerifyEmailMessageId;
+      /**
+       * Whether the SDK read the email as verified, when it answered; absent when it did not. The
+       * API did not confirm it, so c7 keeps holding its route while this is true (D-PASSWORD).
+       */
+      readonly sessionVerified?: boolean;
+    };
 
 interface ResendDependencies {
   readonly session: SessionActions;
@@ -79,8 +92,6 @@ export async function resendVerification({
   return 'verificar.reenviado';
 }
 
-const failed = (messageId: VerifyEmailMessageId): CheckOutcome => ({ verified: false, messageId });
-
 /**
  * «Ya lo verifiqué»: reads the person again with a new ID token, and then asks the API for the
  * account with that token. The email is verified only if both say so (D-PASSWORD), and otherwise
@@ -94,12 +105,21 @@ export async function checkVerification({
   client,
   reportError,
 }: CheckDependencies): Promise<CheckOutcome> {
-  let person: { emailVerified: boolean };
+  let sessionVerified: boolean;
   try {
-    person = await session.refreshEmailVerification();
+    sessionVerified = (await session.refreshEmailVerification()).emailVerified;
   } catch (failure) {
-    return failed(identityFailure(failure, 'comun.error_servidor', reportError));
+    return {
+      verified: false,
+      messageId: identityFailure(failure, 'comun.error_servidor', reportError),
+    };
   }
+  /** Not verified yet, with what the SDK read, so that c7 knows whether to keep holding its route. */
+  const failed = (messageId: VerifyEmailMessageId): CheckOutcome => ({
+    verified: false,
+    messageId,
+    sessionVerified,
+  });
 
   // The client reads a success as JSON: a `SyntaxError` means that its body was something else, a
   // bug. Anything else is a request that never got an answer, or a token that the SDK could not give.
@@ -120,7 +140,7 @@ export async function checkVerification({
     reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
     return failed('comun.error_servidor');
   }
-  return person.emailVerified && account.data.emailVerified
+  return sessionVerified && account.data.emailVerified
     ? { verified: true }
     : failed('verificar.pendiente');
 }

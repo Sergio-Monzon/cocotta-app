@@ -16,8 +16,43 @@ import { SessionProvider } from '../../../src/shared/session/session-provider';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
 import { FAKE_EMAIL, fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
+/**
+ * Every ref that `useOnScreen` gave on this page. React drops the state update of a screen that
+ * unmounted, so the only way to see whether c7 still changes its state once the person left is to
+ * keep it mounted and tell it, through these refs, that they left.
+ */
+const onScreenRefs = vi.hoisted(() => new Set<{ current: boolean }>());
+
+vi.mock('../../../src/shared/ui/screen/use-on-screen', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../src/shared/ui/screen/use-on-screen')>();
+  return {
+    useOnScreen: () => {
+      const onScreen = actual.useOnScreen();
+      onScreenRefs.add(onScreen);
+      return onScreen;
+    },
+  };
+});
+
+/** What `useOnScreen` says once the person has left, while the screen stays mounted. */
+function leaveWithoutUnmounting(): void {
+  for (const onScreen of onScreenRefs) onScreen.current = false;
+}
+
 /** The email of the person, isolated as G2 asks for `{correo}`, with FSI and PDI around it. */
 const ISOLATED_EMAIL = `⁨${FAKE_EMAIL}⁩`;
+
+/** A call to the identity that the test ends when it says, with `resolve` or `reject`. */
+function pending<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (failure: unknown) => void = () => undefined;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
 
 /** The account, as `GET /me` gives it (ADR-0011). */
 function account(emailVerified: boolean) {
@@ -91,6 +126,7 @@ function messages(): string[] {
 describe('VerifyEmailContainer', () => {
   beforeEach(() => {
     vi.stubGlobal('scrollTo', vi.fn());
+    onScreenRefs.clear();
   });
 
   afterEach(() => {
@@ -132,6 +168,35 @@ describe('VerifyEmailContainer', () => {
   });
 
   describe('with «Reenviar el correo»', () => {
+    // G2 § 15, c7, as c1 says «Info: iniciando sesión…» (c3).
+    it('says that it is sending while it sends, with both buttons inactive', async () => {
+      const { identity } = await openVerifyEmail();
+      identity.auth.sendEmailVerification.mockReturnValueOnce(new Promise(() => undefined));
+
+      fireEvent.click(button('Reenviar el correo'));
+
+      expect(messages()).toEqual(['Info: enviando el correo…']);
+      expect(button('Reenviar el correo').getAttribute('aria-disabled')).toBe('true');
+      expect(button('Ya lo verifiqué').getAttribute('aria-disabled')).toBe('true');
+    });
+
+    // A ref, and not the state: React renders the inactive buttons at the end of a press, and a
+    // second press can arrive before that.
+    it('sends one email when the buttons are pressed again before the page renders', async () => {
+      const { identity } = await openVerifyEmail();
+      identity.auth.sendEmailVerification.mockReturnValueOnce(new Promise(() => undefined));
+
+      act(() => {
+        button('Reenviar el correo').click();
+        button('Reenviar el correo').click();
+        button('Ya lo verifiqué').click();
+      });
+      await act(settle);
+
+      expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+      expect(identity.auth.refreshUser).not.toHaveBeenCalled();
+    });
+
     it('sends another email, and says so with the email of the person', async () => {
       const { identity } = await openVerifyEmail();
 
@@ -196,6 +261,22 @@ describe('VerifyEmailContainer', () => {
       expect(screen.getByText('Home')).toBeDefined();
       expect(screen.queryByText('otro correo', { exact: false })).toBeNull();
     });
+
+    it('changes no state of its own once the person left, though the screen is still mounted', async () => {
+      const { identity } = await openVerifyEmail();
+      const send = pending<undefined>();
+      identity.auth.sendEmailVerification.mockReturnValueOnce(send.promise);
+      fireEvent.click(button('Reenviar el correo'));
+
+      leaveWithoutUnmounting();
+      await act(async () => {
+        send.resolve(undefined);
+        await settle();
+      });
+
+      expect(messages()).toEqual(['Info: enviando el correo…']);
+      expect(button('Reenviar el correo').getAttribute('aria-disabled')).toBe('true');
+    });
   });
 
   describe('with «Ya lo verifiqué»', () => {
@@ -240,6 +321,97 @@ describe('VerifyEmailContainer', () => {
       fireEvent.click(button('Ya lo verifiqué'));
 
       await screen.findByText('todavía no vemos', { exact: false });
+      expect(location.history).toEqual(['/verify-email']);
+    });
+
+    // G2 § 15, c7, as c1 says «Info: iniciando sesión…» (c3).
+    it('says that it is checking while it checks', async () => {
+      const { identity } = await openVerifyEmail();
+      identity.auth.refreshUser.mockReturnValueOnce(new Promise(() => undefined));
+
+      fireEvent.click(button('Ya lo verifiqué'));
+
+      expect(messages()).toEqual(['Info: comprobando tu correo…']);
+    });
+
+    // A ref, and not the state: React renders the inactive buttons at the end of a press, and a
+    // second press can arrive before that.
+    it('checks once when the buttons are pressed again before the page renders', async () => {
+      const { identity } = await openVerifyEmail();
+      identity.auth.refreshUser.mockReturnValueOnce(new Promise(() => undefined));
+
+      act(() => {
+        button('Ya lo verifiqué').click();
+        button('Ya lo verifiqué').click();
+        button('Reenviar el correo').click();
+      });
+      await act(settle);
+
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+      expect(identity.auth.sendEmailVerification).not.toHaveBeenCalled();
+    });
+
+    it('checks again once the first check has ended', async () => {
+      const { identity } = await openVerifyEmail();
+      fireEvent.click(button('Ya lo verifiqué'));
+      await screen.findByText('todavía no vemos', { exact: false });
+
+      fireEvent.click(button('Ya lo verifiqué'));
+
+      await waitFor(() => {
+        expect(identity.auth.refreshUser).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    // The hold is for the check alone: once it ends with the email not verified, a verification
+    // that arrives another way, as from another tab, sends the person home as on arrival.
+    it('lets a later verification from elsewhere send the person home, after «pendiente»', async () => {
+      const { identity, person, location } = await openVerifyEmail();
+      fireEvent.click(button('Ya lo verifiqué'));
+      await screen.findByText('todavía no vemos', { exact: false });
+
+      person.emailVerified = true;
+      act(() => {
+        identity.emit(person);
+      });
+
+      expect(screen.getByText('Home')).toBeDefined();
+      expect(location.history).toEqual(['/']);
+    });
+
+    it('lets a later verification from elsewhere send the person home, after a failure of the SDK', async () => {
+      const { identity, person, location } = await openVerifyEmail();
+      identity.auth.refreshUser.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_NETWORK_FAILED),
+      );
+      fireEvent.click(button('Ya lo verifiqué'));
+      await screen.findByText('sin conexión', { exact: false });
+
+      person.emailVerified = true;
+      act(() => {
+        identity.emit(person);
+      });
+
+      expect(location.history).toEqual(['/']);
+    });
+
+    // D-PASSWORD: the SDK alone never sends the person on once the API said no, until a check that
+    // both confirm. Even if the next check cannot ask.
+    it('keeps holding the route after the API said no to what the SDK read, also through a failure', async () => {
+      const { identity, person, location } = await openVerifyEmail();
+      identity.auth.refreshUser.mockImplementationOnce(() => {
+        person.emailVerified = true;
+        return Promise.resolve(person);
+      });
+      fireEvent.click(button('Ya lo verifiqué'));
+      await screen.findByText('todavía no vemos', { exact: false });
+
+      identity.auth.refreshUser.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_NETWORK_FAILED),
+      );
+      fireEvent.click(button('Ya lo verifiqué'));
+      await screen.findByText('sin conexión', { exact: false });
+
       expect(location.history).toEqual(['/verify-email']);
     });
 
@@ -313,6 +485,85 @@ describe('VerifyEmailContainer', () => {
         code: CODES.IDENTITY_SIGN_OUT_FAILED,
       });
       expect(button('Cerrar sesión').getAttribute('aria-disabled')).toBeNull();
+    });
+
+    // «Cerrar sesión» is the newest press: a check or a send that was running when it was pressed
+    // ends without a word and goes nowhere, so the error of signing out stays.
+    describe('while a check or a send runs', () => {
+      const SIGN_OUT_ERROR =
+        'Error: algo ha fallado por nuestra parte. Vuelve a intentarlo en un rato.';
+
+      it('keeps the error of signing out when the check ends after it', async () => {
+        const { identity, person } = await openVerifyEmail();
+        const refresh = pending<typeof person>();
+        identity.auth.refreshUser.mockReturnValueOnce(refresh.promise);
+        identity.auth.signOut.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+        fireEvent.click(button('Ya lo verifiqué'));
+        fireEvent.click(button('Cerrar sesión'));
+        await screen.findByText('algo ha fallado', { exact: false });
+
+        refresh.resolve(person);
+
+        await waitFor(() => {
+          expect(button('Ya lo verifiqué').getAttribute('aria-disabled')).toBeNull();
+        });
+        expect(messages()).toEqual([SIGN_OUT_ERROR]);
+      });
+
+      it('stays on c7 with that error when the check ends finding the email verified', async () => {
+        const { identity, person, location } = await openVerifyEmail({
+          answer: () => Response.json(account(true)),
+        });
+        const refresh = pending<typeof person>();
+        identity.auth.refreshUser.mockReturnValueOnce(refresh.promise);
+        identity.auth.signOut.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+        fireEvent.click(button('Ya lo verifiqué'));
+        fireEvent.click(button('Cerrar sesión'));
+        await screen.findByText('algo ha fallado', { exact: false });
+
+        person.emailVerified = true;
+        refresh.resolve(person);
+
+        await waitFor(() => {
+          expect(button('Ya lo verifiqué').getAttribute('aria-disabled')).toBeNull();
+        });
+        expect(messages()).toEqual([SIGN_OUT_ERROR]);
+        expect(location.history).toEqual(['/verify-email']);
+      });
+
+      it('keeps the error of signing out when the email is sent after it', async () => {
+        const { identity } = await openVerifyEmail();
+        const send = pending<undefined>();
+        identity.auth.sendEmailVerification.mockReturnValueOnce(send.promise);
+        identity.auth.signOut.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+        fireEvent.click(button('Reenviar el correo'));
+        fireEvent.click(button('Cerrar sesión'));
+        await screen.findByText('algo ha fallado', { exact: false });
+
+        send.resolve(undefined);
+
+        await waitFor(() => {
+          expect(button('Reenviar el correo').getAttribute('aria-disabled')).toBeNull();
+        });
+        expect(messages()).toEqual([SIGN_OUT_ERROR]);
+      });
+
+      it('signs out and opens c1 when signing out works, whatever the check says later', async () => {
+        const { identity, person, location } = await openVerifyEmail();
+        const refresh = pending<typeof person>();
+        identity.auth.refreshUser.mockReturnValueOnce(refresh.promise);
+        fireEvent.click(button('Ya lo verifiqué'));
+        fireEvent.click(button('Cerrar sesión'));
+        await screen.findByText('Sign-in screen');
+
+        await act(async () => {
+          refresh.resolve(person);
+          await settle();
+        });
+
+        expect(screen.getByText('Sign-in screen')).toBeDefined();
+        expect(location.history.at(-1)).toBe('/sign-in');
+      });
     });
   });
 });

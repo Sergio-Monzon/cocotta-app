@@ -136,9 +136,12 @@ describe('checkVerification', () => {
     await expect(checkVerification(page)).resolves.toEqual({
       verified: false,
       messageId: 'verificar.pendiente',
+      sessionVerified: false,
     });
   });
 
+  // c7 holds its route while the SDK says verified and the API has not confirmed it, so the outcome
+  // says what the SDK read.
   it('is pending while the API says so, even if the SDK says that it is verified', async () => {
     const page = await unverifiedPage(answers.account(false));
     page.person.emailVerified = true;
@@ -146,6 +149,7 @@ describe('checkVerification', () => {
     await expect(checkVerification(page)).resolves.toEqual({
       verified: false,
       messageId: 'verificar.pendiente',
+      sessionVerified: true,
     });
   });
 
@@ -160,6 +164,7 @@ describe('checkVerification', () => {
     await expect(checkVerification(page)).resolves.toEqual({
       verified: false,
       messageId: 'comun.error_servidor',
+      sessionVerified: false,
     });
     expect(page.reportError).not.toHaveBeenCalled();
   });
@@ -178,7 +183,15 @@ describe('checkVerification', () => {
     await expect(checkVerification(page)).resolves.toEqual({
       verified: false,
       messageId: 'comun.sin_conexion',
+      sessionVerified: false,
     });
+  });
+
+  it('says what the SDK read when the API never answers', async () => {
+    const page = await unverifiedPage(answers.offline);
+    page.person.emailVerified = true;
+
+    await expect(checkVerification(page)).resolves.toMatchObject({ sessionVerified: true });
   });
 
   it.each([
@@ -190,6 +203,7 @@ describe('checkVerification', () => {
     await expect(checkVerification(page)).resolves.toEqual({
       verified: false,
       messageId: 'comun.error_servidor',
+      sessionVerified: false,
     });
     expect(page.reportError).toHaveBeenCalledOnce();
     expect(page.reportError.mock.calls[0]?.[0]).toMatchObject({
@@ -209,7 +223,10 @@ describe('checkVerification', () => {
       const page = await unverifiedPage();
       page.identity.auth.refreshUser.mockRejectedValueOnce(new CodedError(code));
 
-      await expect(checkVerification(page)).resolves.toEqual({ verified: false, messageId: text });
+      await expect(checkVerification(page)).resolves.toStrictEqual({
+        verified: false,
+        messageId: text,
+      });
       expect(page.fetch).not.toHaveBeenCalled();
       expect(page.reportError).not.toHaveBeenCalled();
     },

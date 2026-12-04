@@ -7,8 +7,13 @@ import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/for
 import type { VerifyEmailMessageId } from './verify-email';
 import styles from './verify-email-view.module.css';
 
-/** The state of each message of c7 (G2 § 15): the email sent, two warnings and two errors. */
+/**
+ * The state of each message of c7 (G2 § 15): what it is doing while a button runs and the email
+ * sent, two warnings and two errors.
+ */
 const TONES = {
+  'verificar.comprobando': 'info',
+  'verificar.enviando': 'info',
   'verificar.reenviado': 'info',
   'verificar.pendiente': 'warning',
   'verificar.demasiados': 'warning',
@@ -21,7 +26,10 @@ export interface VerifyEmailViewProps {
   email: string;
   /** While it checks or sends: «Ya lo verifiqué» and «Reenviar el correo» are inactive. */
   busy: boolean;
-  /** The message of c7, above «Ya lo verifiqué». */
+  /**
+   * The message of c7, above «Ya lo verifiqué»: while a button runs, what it is doing, as c1 says
+   * «Info: iniciando sesión…» (c3); and then how it ended.
+   */
   messageId?: VerifyEmailMessageId | undefined;
   /** While it signs out: «Cerrar sesión» is inactive. */
   leaving: boolean;
