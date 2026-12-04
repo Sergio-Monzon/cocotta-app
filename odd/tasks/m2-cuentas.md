@@ -1561,6 +1561,17 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - **La revisión nativa de T10.7** (`review-b93a0e6d182a1d3e`): la validación dirigida aprueba la corrección, y la revisión queda cerrada. Avisos que no bloquean: el CSP sin `report-to` es lo que decidió D-CSP (R4); las cabeceras de nginx repetidas en sus tres bloques podrían ir en un `include` (R2); la prueba de las cabeceras quita los comentarios de nginx antes de leer las comillas, y un `#` dentro de un valor la confundiría (R2); y `build-defines.test.ts` repite un ayudante de `content-security-policy.test.ts` (R2, sugerencia).
   - **El commit del documento `c2e2874`** pasa a ser `ded736d`, encima de la corrección, porque no estaba subido.
 
+- 2026-12-04 · **`security-review` del tramo 11,** de `71e27ff` a `f48c4c8`, que cubre también T10.6c: ningún hallazgo de gravedad alta o media con una confianza de al menos 8 sobre 10. Comprobó:
+  - que la vuelta `next` solo acepta una ruta de la app y que `navigate` no puede salir del origen;
+  - que el token solo va al origen de la API;
+  - que el token, la contraseña y el correo no llegan a un registro, un error, una URL, el historial ni Sentry;
+  - que la CSP no admite comillas ni `;` en sus orígenes;
+  - que las cabeceras se aplican en Pages y en cada bloque de nginx;
+  - que el inicio de sesión no distingue cuentas;
+  - que no hay sumideros de XSS;
+  - el ayudante de la e2e.
+  - **La nota:** las páginas de error 4xx que nginx genera por su cuenta no llevan las cabeceras, porque faltan con `always`; no son contenido de la app.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1579,4 +1590,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El `security-review` del tramo 11 (`feat/m2-web-session`, de `71e27ff` a la punta), que cubre también T10.6c, y su PR contra `develop` con el OK del PO.
+El PR del tramo 11 (`feat/m2-web-session`) contra `develop`, con el OK del PO. Después, el tramo 12: T10.8 y T10.9, los enlaces del correo; `/auth/action` necesita su excepción en `UnverifiedEmailGate`.
