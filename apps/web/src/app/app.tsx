@@ -13,7 +13,7 @@ import type { Session } from '../shared/session/session';
 import { SessionProvider } from '../shared/session/session-provider';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
-import { GuestRoute } from './route-guard';
+import { ExpiredSessionGate, GuestRoute } from './route-guard';
 
 /**
  * The screens other than the home page load apart from the entry JavaScript, when the person opens
@@ -22,6 +22,11 @@ import { GuestRoute } from './route-guard';
 const SignInContainer = lazy(() =>
   import('../features/sign-in/sign-in-container').then((module) => ({
     default: module.SignInContainer,
+  })),
+);
+const SessionExpiredContainer = lazy(() =>
+  import('../features/session-expired/session-expired-container').then((module) => ({
+    default: module.SessionExpiredContainer,
   })),
 );
 
@@ -63,35 +68,40 @@ export function App({ apiClient, session, reportError }: AppProps) {
               </header>
               <main>
                 {/* Nothing shows while a screen that loads apart arrives: its title takes the focus
-                    when it does (ADR-0012). */}
+                    when it does (ADR-0012). c15 takes the place of any screen once the API refuses
+                    the session, at the same address (G2 § 15). */}
                 <Suspense fallback={null}>
-                  <Switch>
-                    <Route path="/">
-                      <div className={styles.screen}>
-                        <ScreenTitle home>
-                          <FormattedMessage id="app.name" />
-                        </ScreenTitle>
-                        <ApiStatusContainer client={apiClient} reportError={reportError} />
-                      </div>
-                    </Route>
-                    <Route path={SIGN_IN_PATH}>
-                      <GuestRoute>
-                        {(hold) => (
-                          <SignInContainer
-                            client={apiClient}
-                            reportError={reportError}
-                            holdRoute={hold}
-                          />
-                        )}
-                      </GuestRoute>
-                    </Route>
-                    {/* G2 has no screen and no text for a page that does not exist, so an address
-                        that the app does not know goes home, in its place in the history
-                        (ADR-0012). Until their tasks, so do c7, c8 and the sign-up. */}
-                    <Route>
-                      <Redirect to="/" replace />
-                    </Route>
-                  </Switch>
+                  <ExpiredSessionGate
+                    expired={<SessionExpiredContainer reportError={reportError} />}
+                  >
+                    <Switch>
+                      <Route path="/">
+                        <div className={styles.screen}>
+                          <ScreenTitle home>
+                            <FormattedMessage id="app.name" />
+                          </ScreenTitle>
+                          <ApiStatusContainer client={apiClient} reportError={reportError} />
+                        </div>
+                      </Route>
+                      <Route path={SIGN_IN_PATH}>
+                        <GuestRoute>
+                          {(hold) => (
+                            <SignInContainer
+                              client={apiClient}
+                              reportError={reportError}
+                              holdRoute={hold}
+                            />
+                          )}
+                        </GuestRoute>
+                      </Route>
+                      {/* G2 has no screen and no text for a page that does not exist, so an address
+                          that the app does not know goes home, in its place in the history
+                          (ADR-0012). Until their tasks, so do c7, c8 and the sign-up. */}
+                      <Route>
+                        <Redirect to="/" replace />
+                      </Route>
+                    </Switch>
+                  </ExpiredSessionGate>
                 </Suspense>
               </main>
             </div>

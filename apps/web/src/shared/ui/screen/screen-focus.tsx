@@ -49,6 +49,19 @@ function useScreenChanges(): ScreenChanges {
   return changes;
 }
 
+/** Whether the title belongs to a screen that took the place of the content, as c15. */
+const InPlaceContext = createContext(false);
+
+/**
+ * Around a screen that takes the place of the content without a change of address, as c15, «Tu
+ * sesión ha caducado» (G2 § 15): its title takes the page to the top and the focus to itself as
+ * soon as it appears, also on the first load, because nothing that the person did brought it there
+ * and a screen reader has to start reading it.
+ */
+export function ScreenInPlace({ children }: { children: ReactNode }) {
+  return <InPlaceContext value={true}>{children}</InPlaceContext>;
+}
+
 interface ScreenTitleProps {
   /** The home page, whose tab keeps the name of the app alone, «Cocotta» (D-T10TEXTS). */
   home?: boolean;
@@ -67,6 +80,7 @@ interface ScreenTitleProps {
  */
 export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
   const { count, firstScreen } = useScreenChanges();
+  const inPlace = useContext(InPlaceContext);
   const intl = useIntl();
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -74,10 +88,10 @@ export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
   useLayoutEffect(() => {
     firstScreen.current ??= count;
     // Also true when React runs this effect a second time on the first screen, as `StrictMode` does.
-    if (count === firstScreen.current) return;
+    if (count === firstScreen.current && !inPlace) return;
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [count, firstScreen]);
+  }, [count, firstScreen, inPlace]);
 
   // After every render, so that the tab follows the text of the title, which may come from the
   // catalog through a component. The text is read from the page: the title holds any node. A title

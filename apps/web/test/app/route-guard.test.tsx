@@ -1,10 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
-import { GuestRoute, RequireSession } from '../../src/app/route-guard';
-import { createSession } from '../../src/shared/session/session';
+import { ExpiredSessionGate, GuestRoute, RequireSession } from '../../src/app/route-guard';
+import { createSession, type IdentityUser } from '../../src/shared/session/session';
 import { SessionProvider } from '../../src/shared/session/session-provider';
 import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
 
@@ -60,16 +61,26 @@ function Routes() {
   );
 }
 
+/**
+ * The same routes behind the gate of c15, whose screen is a stand-in here: what c15 shows and does
+ * is tested with its feature.
+ */
+function GatedRoutes() {
+  return (
+    <ExpiredSessionGate expired={<p>Expired screen</p>}>
+      <Routes />
+    </ExpiredSessionGate>
+  );
+}
+
 /** Opens the test routes at `path`, with a session that the test drives through its identity. */
-async function openAt(path: string) {
+async function openAt(path: string, routes: ReactNode = <Routes />) {
   const identity = fakeIdentity();
   const session = createSession(() => Promise.resolve(identity.auth));
   const location = memoryLocation({ path, record: true });
   render(
     <SessionProvider session={session}>
-      <Router hook={location.hook}>
-        <Routes />
-      </Router>
+      <Router hook={location.hook}>{routes}</Router>
     </SessionProvider>,
   );
   await act(settle);
@@ -78,6 +89,12 @@ async function openAt(path: string) {
     tell: (user: Parameters<typeof identity.emit>[0]) => {
       act(() => {
         identity.emit(user);
+      });
+    },
+    /** The API answers 401 to a request that `user` signed, as the API client tells the session. */
+    refuse: (user: IdentityUser) => {
+      act(() => {
+        session.expire(user);
       });
     },
   };
@@ -209,5 +226,73 @@ describe('GuestRoute', () => {
     });
 
     expect(location.history).toEqual(['/']);
+  });
+});
+
+// G2 § 15, c15: when the API refuses the session of the person still signed in, the page shows c15
+// in place of its content, without a change of address. Never on c1 while c1 holds its route: its
+// `GET /me` may be refused with `ACCOUNT_NOT_FOUND` a moment before it signs out (ADR-0011).
+describe('ExpiredSessionGate', () => {
+  it('shows the content while the session is not refused', async () => {
+    const { tell } = await openAt('/private', <GatedRoutes />);
+
+    tell(fakeUser());
+
+    expect(shows('Private page')).toBe(true);
+    expect(shows('Expired screen')).toBe(false);
+  });
+
+  it('shows c15 in place of the content once the API refuses the session', async () => {
+    const { location, tell, refuse } = await openAt('/private', <GatedRoutes />);
+    const person = fakeUser();
+    tell(person);
+
+    refuse(person);
+
+    expect(shows('Expired screen')).toBe(true);
+    expect(shows('Private page')).toBe(false);
+    expect(location.history).toEqual(['/private']);
+  });
+
+  it('keeps c15 on every screen while the session stays refused', async () => {
+    const { location, tell, refuse } = await openAt('/private', <GatedRoutes />);
+    const person = fakeUser();
+    tell(person);
+    refuse(person);
+
+    act(() => {
+      location.navigate('/');
+    });
+
+    expect(shows('Expired screen')).toBe(true);
+    expect(shows('Home page')).toBe(false);
+  });
+
+  it('shows the content again once the person is signed out', async () => {
+    const { tell, refuse } = await openAt('/', <GatedRoutes />);
+    const person = fakeUser();
+    tell(person);
+    refuse(person);
+
+    tell(null);
+
+    expect(shows('Home page')).toBe(true);
+    expect(shows('Expired screen')).toBe(false);
+  });
+
+  it('never covers c1 while it holds its route', async () => {
+    const { location, tell, refuse } = await openAt('/sign-in', <GatedRoutes />);
+    tell(null);
+    act(() => {
+      screen.getByRole('button', { name: 'hold' }).click();
+    });
+    const person = fakeUser();
+    tell(person);
+
+    refuse(person);
+
+    expect(shows('Sign-in screen')).toBe(true);
+    expect(shows('Expired screen')).toBe(false);
+    expect(location.history).toEqual(['/sign-in']);
   });
 });

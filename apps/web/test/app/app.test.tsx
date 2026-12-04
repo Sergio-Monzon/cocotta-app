@@ -10,7 +10,7 @@ import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
-import { fakeIdentity, settle } from '../shared/session/fake-identity';
+import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
 import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
 
 /**
@@ -225,6 +225,41 @@ describe('App', () => {
       const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
       expect(window.location.pathname).toBe('/sign-in');
       expect(document.activeElement).toBe(title);
+    });
+  });
+
+  // G2 § 15, c15: the API answered 401 to the person still signed in. c15 takes the place of the
+  // content of the screen, at the same address, loaded apart, and the header stays.
+  describe('when the API refuses the session', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c15 in place of the screen, under the same header, with the focus on its title', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/', session);
+      await act(settle);
+      const person = fakeUser();
+      act(() => {
+        identity.emit(person);
+      });
+
+      act(() => {
+        session.expire(person);
+      });
+
+      const title = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Tu sesión ha caducado',
+      });
+      expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 1 })).toEqual([
+        title,
+      ]);
+      expect(screen.getByRole('button', { name: 'Accesibilidad' })).toBeDefined();
+      expect(homeLink()).toBeDefined();
+      expect(document.activeElement).toBe(title);
+      expect(window.location.pathname).toBe('/');
     });
   });
 

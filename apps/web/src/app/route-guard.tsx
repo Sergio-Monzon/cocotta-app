@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Redirect, useLocation, useSearch } from 'wouter';
 
-import { signInHref, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
+import { SIGN_IN_PATH, signInHref, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
 import { useSession } from '../shared/session/session-provider';
 
 // The guard of the routes (ADR-0011 and ADR-0012). It decides from the session of the page alone,
@@ -51,4 +51,25 @@ export function GuestRoute({ children }: GuestRouteProps) {
   if (session.status === 'unknown') return null;
   if (session.status === 'signed-in' && !held) return <Redirect to="/" replace />;
   return children(hold);
+}
+
+interface ExpiredSessionGateProps {
+  /** c15, «Tu sesión ha caducado», which takes the place of the content (G2 § 15). */
+  expired: ReactNode;
+  /** The screens of the page. */
+  children: ReactNode;
+}
+
+/**
+ * Shows c15 in place of the screens while the API refuses the session of the person still signed
+ * in (`expired`, ADR-0011), on any address, without changing it; the header stays. Never on c1: the
+ * session is only refused there while c1 holds its route to sign in, as when `GET /me` answers 401
+ * `ACCOUNT_NOT_FOUND`, and c1 signs out again right after. c15 signs out before it sends the person
+ * to c1, so `GuestRoute` never finds a refused session to send home.
+ */
+export function ExpiredSessionGate({ expired, children }: ExpiredSessionGateProps) {
+  const session = useSession();
+  const [path] = useLocation();
+  const refused = session.status === 'signed-in' && session.expired && path !== SIGN_IN_PATH;
+  return refused ? expired : children;
 }

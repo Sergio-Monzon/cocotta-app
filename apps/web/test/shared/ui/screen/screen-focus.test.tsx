@@ -8,7 +8,11 @@ import { memoryLocation } from 'wouter/memory-location';
 import { CodedError } from '../../../../src/shared/errors/coded-error';
 import { CODES } from '../../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../../src/shared/i18n/app-intl-provider';
-import { ScreenFocus, ScreenTitle } from '../../../../src/shared/ui/screen/screen-focus';
+import {
+  ScreenFocus,
+  ScreenInPlace,
+  ScreenTitle,
+} from '../../../../src/shared/ui/screen/screen-focus';
 
 // Two screens made only for these tests, each with its title and something before it that can take
 // the focus, and the way to the first one from any other address, as the app does (ADR-0012).
@@ -37,6 +41,11 @@ function Screens() {
       </Route>
       <Route path="/blank">
         <ScreenTitle>{'  '}</ScreenTitle>
+      </Route>
+      <Route path="/in-place">
+        <ScreenInPlace>
+          <ScreenTitle>In place</ScreenTitle>
+        </ScreenInPlace>
       </Route>
       <Route>
         <Redirect to="/" replace />
@@ -149,6 +158,15 @@ describe('ScreenFocus and ScreenTitle', () => {
 
   // The title takes the focus from the code, but it is not a control: the tab key skips it. Without
   // the attribute, a heading could not take the focus at all.
+  // c15 takes the place of the content without a change of address (G2 § 15), and may be the first
+  // title of the load: nothing that the person did brought it, so its title takes the focus anyway.
+  it('give the focus to the title of a screen in place, also on the first load', () => {
+    renderScreens('/in-place');
+
+    expect(document.activeElement).toBe(title('In place'));
+    expect(scrolled).toHaveBeenCalledWith(0, 0);
+  });
+
   it('keep the title out of the order of the tab key', () => {
     renderScreens('/');
 
