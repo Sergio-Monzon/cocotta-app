@@ -1596,4 +1596,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El PR del tramo 11 (`feat/m2-web-session`) contra `develop`, con el OK del PO. Después, el tramo 12: T10.8 y T10.9, los enlaces del correo; `/auth/action` necesita su excepción en `UnverifiedEmailGate`.
+El PR del tramo 11, [#55](https://github.com/Sergio-Monzon/cocotta-app/pull/55), abierto el 4/12/2026: subir la corrección de la carrera de «Perfil» (`309ad59`) para que la CI de `End-to-end` vuelva a pasar, y fusionarlo el PO. Después, el tramo 12: T10.8 y T10.9, los enlaces del correo; `/auth/action` necesita su excepción en `UnverifiedEmailGate`.
