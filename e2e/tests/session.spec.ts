@@ -115,11 +115,20 @@ test.describe('When the API refuses the session (c15)', () => {
     // (`_POLLING_INTERVAL_MS`), and hands the new token to this page with the same `User`.
     const other = await context.newPage();
     await other.goto('/verify-email');
+    // Proof that the other tab really took a new token, which the SDK keeps in IndexedDB before
+    // `getIdToken(true)` resolves: the request of «Ya lo verifiqué» to the token endpoint.
+    const renewed = other.waitForResponse(
+      (response) =>
+        response.url().includes('/securetoken.googleapis.com/v1/token') && response.ok(),
+    );
     await other.getByRole('main').getByRole('button', { name: 'Ya lo verifiqué' }).click();
+    await renewed;
     await expect(screenTitle(other)).toHaveText('Tu sesión ha caducado');
-    // A wait, and not a condition: nothing on this page changes when it hears of the new token.
-    // Longer than two rounds of the polling of the SDK.
-    await page.waitForTimeout(2_000);
+    // A wait, and not a condition: this tab gives no signal when it hears of the new token. Its SDK
+    // finds it by reading IndexedDB every 800 ms, sends no request (`_onStorageEvent` of
+    // `@firebase/auth` 1.13.11 asks for the token without forcing it), and nothing on the page
+    // changes unless the test fails. Six rounds of that polling, so a slow runner still gets there.
+    await page.waitForTimeout(5_000);
     await expect(screenTitle(page)).toHaveText('Tu sesión ha caducado');
   });
 });

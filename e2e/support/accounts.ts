@@ -33,6 +33,15 @@ async function newInvitationCode(): Promise<string> {
   return code;
 }
 
+/**
+ * A part of an email or an alias that no other test of any run has: the time, and a few random
+ * characters in case two workers ask in the same millisecond. Letters and digits only, as an alias
+ * and the guard of `deleteAccountRow` take it.
+ */
+export function uniqueId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
 export interface TestAccount {
   readonly email: string;
   readonly password: string;
@@ -45,7 +54,7 @@ export interface TestAccount {
  * D-PASSWORDWORDS.
  */
 export async function signUpUnverified(request: APIRequestContext): Promise<TestAccount> {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const id = uniqueId();
   const account = {
     email: `e2e-${id}@example.com`,
     password: 'una frase larga para las pruebas',
@@ -61,17 +70,21 @@ export async function signUpUnverified(request: APIRequestContext): Promise<Test
 /**
  * Deletes the row of an account made by these tests, and only that: its user stays in the emulator,
  * so its tokens still verify, and the guard of the API answers 401 `ACCOUNT_NOT_FOUND` to them, as
- * to an account deleted from another device (ADR-0011). The alias is checked before it reaches SQL.
+ * to an account deleted from another device (ADR-0011). Only the alias of a test account goes, and
+ * it never becomes part of the SQL: the shell hands it to psql as the variable `alias` (`"$1"`),
+ * and psql quotes it as a literal with `:'alias'`. psql only reads its variables in what arrives
+ * through its input, not with `--command`, so the statement goes in a heredoc that the shell leaves
+ * as written. `ON_ERROR_STOP` makes a failed statement fail the command too.
  */
 export async function deleteAccountRow(alias: string): Promise<void> {
   if (!/^e2e_[a-z0-9]+$/.test(alias)) throw new Error('Only the accounts of these tests go.');
-  await inService(
-    'postgres',
-    'sh',
-    '-c',
-    'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --quiet ' +
-      `--command="DELETE FROM accounts WHERE alias = '${alias}'"`,
-  );
+  const script = [
+    'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --quiet \\',
+    `  -v ON_ERROR_STOP=1 -v alias="$1" <<'SQL'`,
+    `DELETE FROM accounts WHERE alias = :'alias';`,
+    'SQL',
+  ].join('\n');
+  await inService('postgres', 'sh', '-c', script, 'sh', alias);
 }
 
 /**

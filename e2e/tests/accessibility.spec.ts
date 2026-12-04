@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { refuseTheSession, signInWith } from '../support/accounts';
+import { refuseTheSession, signInWith, uniqueId } from '../support/accounts';
 import { API_URL, EMULATOR_SIGN_UP_URL, HEALTH_URL, WEB_URL } from '../support/environment';
 import { readmeCredentials } from '../support/readme-account';
 
@@ -129,6 +129,7 @@ const UNVERIFIED_ACCOUNT = {
   timeZone: 'Europe/Madrid',
   pendingTimeZone: null,
   onboardingAnswer: null,
+  // Any date: the contract asks for one, and c7 never shows it. Fixed, so the answer is the same.
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-04' },
 };
 
@@ -139,7 +140,7 @@ const UNVERIFIED_ACCOUNT = {
  */
 async function reachVerifyEmail(page: Page): Promise<void> {
   const credentials = {
-    email: `axe-${String(Date.now())}@example.com`,
+    email: `axe-${uniqueId()}@example.com`,
     password: 'una frase larga para revisar los temas',
   };
   const created = await page.request.post(EMULATOR_SIGN_UP_URL, {
