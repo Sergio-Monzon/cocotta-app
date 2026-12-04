@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  deleteAccountRow,
+  refuseTheSession,
+  signInWith,
+  signUpUnverified,
+} from '../support/accounts';
+import { HEALTH_URL, WEB_URL } from '../support/environment';
+import { readmeCredentials } from '../support/readme-account';
+
+// The session of the web against the Auth emulator of Compose and the API (G2 § 15): «Perfil» and
+// Ajustes (c10 and c16), signing out on this device (D-AUTHEXTRA) and the expired session (c15).
+// No service worker: these tests are about the screens and the session, and the worker has its own.
+test.use({ serviceWorkers: 'block' });
+
+/** The title of the screen that is open, its one `h1`. */
+function screenTitle(page: Page) {
+  return page.getByRole('main').getByRole('heading', { level: 1 });
+}
+
+test.describe('Ajustes and signing out', () => {
+  test('opens Ajustes from «Perfil», signs out on this device, and c1 says so', async ({
+    page,
+  }) => {
+    await page.goto('/sign-in');
+    await signInWith(page, await readmeCredentials());
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+
+    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+
+    await expect(page).toHaveURL(`${WEB_URL}/settings`);
+    await expect(screenTitle(page)).toHaveText('Ajustes');
+    await expect(screenTitle(page)).toBeFocused();
+    await expect(page).toHaveTitle('Ajustes · Cocotta');
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText('Cuenta');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Volver' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+
+    await page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }).click();
+
+    // Nothing about the person in the address: the signal travels in the state of the history.
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+    await expect(
+      page.getByRole('main').getByRole('status').filter({ hasText: 'has cerrado la sesión' }),
+    ).toHaveText('Info: has cerrado la sesión en este dispositivo.');
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' }),
+    ).toBeVisible();
+  });
+});
+
+test.describe('When the API refuses the session (c15)', () => {
+  // The account of the README is never deleted, so the 401 is the one that `refuseTheSession` gives
+  // to the status of the API asked with its token, a request that the home page makes.
+  test('shows c15 in place of the screen, and «Iniciar sesión otra vez» brings the person back', async ({
+    page,
+  }) => {
+    await page.route(HEALTH_URL, (route) =>
+      route.request().headers().authorization === undefined
+        ? route.continue()
+        : refuseTheSession(route),
+    );
+    await page.goto('/sign-in');
+    await signInWith(page, await readmeCredentials());
+
+    await expect(screenTitle(page)).toHaveText('Tu sesión ha caducado');
+    await expect(screenTitle(page)).toBeFocused();
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Accesibilidad' }),
+    ).toBeVisible();
+
+    // The header stays, and c15 stays on every screen while the session is refused.
+    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/settings`);
+    await expect(screenTitle(page)).toHaveText('Tu sesión ha caducado');
+
+    await page.getByRole('main').getByRole('button', { name: 'Iniciar sesión otra vez' }).click();
+
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in?next=%2Fsettings`);
+    await expect(screenTitle(page)).toHaveText('Iniciar sesión');
+    await page.unroute(HEALTH_URL);
+    await signInWith(page, await readmeCredentials());
+    await expect(page).toHaveURL(`${WEB_URL}/settings`);
+    await expect(screenTitle(page)).toHaveText('Ajustes');
+  });
+
+  // ADR-0011: «Borrar la cuenta» from another device deletes the row, and the guard of the API
+  // answers 401 to the other sessions of the account on their next request. Its user stays in the
+  // emulator here, so the SDK still renews its tokens, as it does for a while in Identity Platform.
+  test('shows c15 to an account deleted here, and keeps it when another tab renews the token', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const account = await signUpUnverified(request);
+    await page.goto('/sign-in');
+    await signInWith(page, account);
+    await expect(screenTitle(page)).toHaveText('Revisa tu correo');
+    await deleteAccountRow(account.alias);
+
+    // c7 asks the API for the account with a new token.
+    await page.getByRole('main').getByRole('button', { name: 'Ya lo verifiqué' }).click();
+
+    await expect(screenTitle(page)).toHaveText('Tu sesión ha caducado');
+    await expect(screenTitle(page)).toBeFocused();
+    await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
+
+    // T10.5: c15 stays while the SDK gives a new token to the same person, which depends on the SDK
+    // keeping one `User` object. Another tab of the same person takes a new token, which the SDK
+    // keeps in IndexedDB; the SDK of this tab reads it there, polling every 800 ms
+    // (`_POLLING_INTERVAL_MS`), and hands the new token to this page with the same `User`.
+    const other = await context.newPage();
+    await other.goto('/verify-email');
+    await other.getByRole('main').getByRole('button', { name: 'Ya lo verifiqué' }).click();
+    await expect(screenTitle(other)).toHaveText('Tu sesión ha caducado');
+    // A wait, and not a condition: nothing on this page changes when it hears of the new token.
+    // Longer than two rounds of the polling of the SDK.
+    await page.waitForTimeout(2_000);
+    await expect(screenTitle(page)).toHaveText('Tu sesión ha caducado');
+  });
+});

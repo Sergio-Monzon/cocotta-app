@@ -1,0 +1,126 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
+
+import { API_URL, EMULATOR_PROJECT, EMULATOR_URL, WEB_URL } from './environment';
+
+// Accounts made for one test, against the Compose environment, as a person and the PO make them:
+// an invitation from the PO's own script (T9), and the sign-up of the API (`POST /accounts`), whose
+// email Identity Platform leaves unverified (D-INVITE). Every value is made up, with `example.com`.
+
+const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..');
+
+/** Runs a command in a service of Compose, as `docker compose exec`, and gives what it printed. */
+async function inService(service: string, ...command: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)(
+    'docker',
+    ['compose', 'exec', '-T', service, ...command],
+    { cwd: REPOSITORY_ROOT, timeout: 120_000 },
+  );
+  return stdout;
+}
+
+/**
+ * A new invitation code, from `invitation:create` in the container of the API, which has the
+ * `DATABASE_URL` of Compose. The script prints the code once, alone on a line, indented by two spaces.
+ */
+async function newInvitationCode(): Promise<string> {
+  const printed = await inService('api', 'npm', 'run', '--silent', 'invitation:create');
+  const code = /^ {2}(\S+)$/m.exec(printed)?.[1];
+  if (code === undefined) throw new Error('The invitation script printed no code.');
+  return code;
+}
+
+export interface TestAccount {
+  readonly email: string;
+  readonly password: string;
+  readonly alias: string;
+}
+
+/**
+ * An account made for one test with an invitation, as a person signs up, whose email is not
+ * verified yet. Its alias and its email are new on each run; its password follows D-PASSWORD15 and
+ * D-PASSWORDWORDS.
+ */
+export async function signUpUnverified(request: APIRequestContext): Promise<TestAccount> {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const account = {
+    email: `e2e-${id}@example.com`,
+    password: 'una frase larga para las pruebas',
+    alias: `e2e_${id}`,
+  };
+  const response = await request.post(`${API_URL}/accounts`, {
+    data: { invitationCode: await newInvitationCode(), ...account, timeZone: 'Europe/Madrid' },
+  });
+  expect(response.status()).toBe(201);
+  return account;
+}
+
+/**
+ * Deletes the row of an account made by these tests, and only that: its user stays in the emulator,
+ * so its tokens still verify, and the guard of the API answers 401 `ACCOUNT_NOT_FOUND` to them, as
+ * to an account deleted from another device (ADR-0011). The alias is checked before it reaches SQL.
+ */
+export async function deleteAccountRow(alias: string): Promise<void> {
+  if (!/^e2e_[a-z0-9]+$/.test(alias)) throw new Error('Only the accounts of these tests go.');
+  await inService(
+    'postgres',
+    'sh',
+    '-c',
+    'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --quiet ' +
+      `--command="DELETE FROM accounts WHERE alias = '${alias}'"`,
+  );
+}
+
+/**
+ * Opens the link of the last verification email that the emulator kept for `email`, as a person
+ * opens it from their inbox: the emulator sends nothing, and keeps the codes it would have sent. The
+ * same request as `applyActionCode` of the web SDK (`accounts:update` with the `oobCode`).
+ */
+export async function verifyEmailInEmulator(
+  request: APIRequestContext,
+  email: string,
+): Promise<void> {
+  const listed = await request.get(
+    `${EMULATOR_URL}/emulator/v1/projects/${EMULATOR_PROJECT}/oobCodes`,
+  );
+  const { oobCodes } = (await listed.json()) as {
+    oobCodes: { email: string; oobCode: string; requestType: string }[];
+  };
+  const sent = oobCodes.findLast(
+    (code) => code.email === email && code.requestType === 'VERIFY_EMAIL',
+  );
+  if (sent === undefined) throw new Error('The emulator kept no verification email.');
+  const applied = await request.post(
+    `${EMULATOR_URL}/identitytoolkit.googleapis.com/v1/accounts:update?key=fake-api-key`,
+    { data: { oobCode: sent.oobCode } },
+  );
+  expect(applied.ok()).toBe(true);
+}
+
+/** Signs in on c1 with an email and a password, as a person does. */
+export async function signInWith(
+  page: Page,
+  { email, password }: { email: string; password: string },
+): Promise<void> {
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill(email);
+  // A hidden password has no role, and «Mostrar la contraseña» also says «contraseña».
+  await main.getByLabel('Contraseña', { exact: true }).fill(password);
+  await main.getByRole('button', { name: 'Iniciar sesión' }).click();
+}
+
+/**
+ * Answers a request to the API as the API would answer 401 `ACCOUNT_NOT_FOUND`, with the header of
+ * CORS that lets the page read it. Only to reach c15 where no request of the page would get a 401
+ * on its own: what a real 401 does is tested with an account deleted here.
+ */
+export function refuseTheSession(route: Route): Promise<void> {
+  return route.fulfill({
+    status: 401,
+    headers: { 'access-control-allow-origin': WEB_URL },
+    json: { statusCode: 401, code: 'ACCOUNT_NOT_FOUND' },
+  });
+}
