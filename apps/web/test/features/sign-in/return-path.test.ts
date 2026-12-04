@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { returnPathFrom, signInHref } from '../../../src/features/sign-in/return-path';
+import {
+  arrivedSignedOut,
+  returnPathFrom,
+  SIGNED_OUT_STATE,
+  signInHref,
+} from '../../../src/features/sign-in/return-path';
 
 /** The search of the sign-in screen, as wouter's `useSearch` gives it: without its `?`. */
 function searchOf(href: string): string {
@@ -62,4 +67,20 @@ describe('returnPathFrom', () => {
     expect(returnPathFrom('')).toBeUndefined();
     expect(returnPathFrom('other=%2Fsettings')).toBeUndefined();
   });
+});
+
+// G2 § 15, c1: «Info: has cerrado la sesión en este dispositivo.» after signing out (D-AUTHEXTRA).
+// The signal travels in the state of the history, never in the address.
+describe('arrivedSignedOut', () => {
+  it('tells c1 that the person has just signed out on this device', () => {
+    expect(arrivedSignedOut(SIGNED_OUT_STATE)).toBe(true);
+    expect(arrivedSignedOut(structuredClone(SIGNED_OUT_STATE))).toBe(true);
+  });
+
+  it.each([null, undefined, {}, { cocotta: 'other' }, 'signed-out', 1])(
+    'says nothing for any other state of the history (%#)',
+    (state) => {
+      expect(arrivedSignedOut(state)).toBe(false);
+    },
+  );
 });

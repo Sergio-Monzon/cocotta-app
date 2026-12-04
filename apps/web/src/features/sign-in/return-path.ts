@@ -15,6 +15,23 @@ export const VERIFY_EMAIL_PATH = '/verify-email';
 
 const NEXT = 'next';
 
+/**
+ * The state of the history with which c1 opens after the person signed out on this device (G2 § 15,
+ * c1; D-AUTHEXTRA), so that c1 says «Info: has cerrado la sesión en este dispositivo.». It travels in
+ * the history and not in the address, which never carries anything about a person (ADR-0012).
+ */
+export const SIGNED_OUT_STATE = Object.freeze({ cocotta: 'signed-out' });
+
+/** Whether c1 opens after the person signed out on this device, from the state of the history. */
+export function arrivedSignedOut(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'cocotta' in state &&
+    state.cocotta === SIGNED_OUT_STATE.cocotta
+  );
+}
+
 /** The address of c1 that comes back to `path`, a path of the app with its query and fragment. */
 export function signInHref(path: string): string {
   if (path === '/') return SIGN_IN_PATH;

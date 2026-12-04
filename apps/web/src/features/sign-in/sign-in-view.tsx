@@ -1,6 +1,7 @@
 import type { SubmitEvent } from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type { MessageId } from '../../shared/i18n/message-ids';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { Link } from '../../shared/ui/atoms/link/link';
 import { Status } from '../../shared/ui/molecules/status/status';
@@ -9,11 +10,16 @@ import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/for
 import type { Credentials, SignInErrorId } from './sign-in';
 import styles from './sign-in-view.module.css';
 
+/** What c1 says when the person arrives from another screen, as after signing out (G2 § 15). */
+export type SignInArrivalId = Extract<MessageId, 'sesion.cerrada'>;
+
 export interface SignInViewProps {
   /** While it signs in: «Iniciar sesión» is inactive, and «Info: iniciando sesión…» says so (c3). */
   sending: boolean;
   /** The error of the form, above «Iniciar sesión» (c2 and c3). */
   errorId?: SignInErrorId | undefined;
+  /** An «Info:» of how the person arrived, in the same place, until they send the form. */
+  arrivalId?: SignInArrivalId | undefined;
   /** What the person wrote, each time the form is sent. */
   onSubmit: (credentials: Credentials) => void;
 }
@@ -27,8 +33,8 @@ export interface SignInViewProps {
  *
  * No error goes in a field: each one is about the form, never about which field was wrong (AUTH-2).
  */
-export function SignInView({ sending, errorId, onSubmit }: SignInViewProps) {
-  const message = sending ? 'sesion.iniciar.enviando' : errorId;
+export function SignInView({ sending, errorId, arrivalId, onSubmit }: SignInViewProps) {
+  const message = sending ? 'sesion.iniciar.enviando' : (errorId ?? arrivalId);
 
   function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +54,7 @@ export function SignInView({ sending, errorId, onSubmit }: SignInViewProps) {
           <div className={styles.send}>
             {/* Always on the page, so that its live regions are there before the first message. */}
             <div className={message === undefined ? undefined : styles.message}>
-              <Status tone={sending ? 'info' : 'error'}>
+              <Status tone={sending || errorId === undefined ? 'info' : 'error'}>
                 {message === undefined ? undefined : <FormattedMessage id={message} />}
               </Status>
             </div>

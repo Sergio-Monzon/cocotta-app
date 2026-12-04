@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
+import { useHistoryState } from 'wouter/use-browser-location';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
-import { returnPathFrom, VERIFY_EMAIL_PATH } from './return-path';
+import { arrivedSignedOut, returnPathFrom, VERIFY_EMAIL_PATH } from './return-path';
 import { signInToAccount, type Credentials, type SignInErrorId } from './sign-in';
 import { SignInView } from './sign-in-view';
 
@@ -40,6 +41,14 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
   // state, so that two presses before the page renders again still send once.
   const signingIn = useRef(false);
   const onScreen = useOnScreen();
+  // «Info: has cerrado la sesión…» when c1 opens after the person signed out (D-AUTHEXTRA), from the
+  // state of the history. After the first paint, so that the live region of the form is already on
+  // the page when the message arrives, and a screen reader announces it (G2 § 0.5).
+  const signedOut = arrivedSignedOut(useHistoryState());
+  const [notice, setNotice] = useState(false);
+  useEffect(() => {
+    setNotice(signedOut);
+  }, [signedOut]);
 
   async function signIn(credentials: Credentials) {
     if (signingIn.current) return;
@@ -67,6 +76,7 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
     <SignInView
       sending={screen.sending}
       errorId={screen.errorId}
+      arrivalId={notice ? 'sesion.cerrada' : undefined}
       onSubmit={(credentials) => {
         void signIn(credentials);
       }}

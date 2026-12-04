@@ -4,6 +4,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { GuestRoute } from '../../../src/app/route-guard';
+import { SIGNED_OUT_STATE } from '../../../src/features/sign-in/return-path';
 import { SignInContainer } from '../../../src/features/sign-in/sign-in-container';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -140,7 +141,7 @@ describe('SignInContainer', () => {
       expect(location.history).toEqual(['/']);
     });
 
-    // D-PASSWORD: until T10.6b brings c7, its address takes the person home.
+    // D-PASSWORD: c7, the only screen of an account whose email is not verified.
     it('sends an account without its email verified to c7', async () => {
       const { location } = await openSignIn('/sign-in?next=%2Fsettings', () =>
         Response.json(account(false)),
@@ -150,6 +151,80 @@ describe('SignInContainer', () => {
 
       await screen.findByText('Verify');
       expect(location.history).toEqual(['/verify-email']);
+    });
+  });
+
+  // G2 § 15, c1: «Info:» when it opens after the person signed out on this device (D-AUTHEXTRA). The
+  // signal is the state of the history, as `useSignOut` leaves it, never the address.
+  describe('when it opens after the person signed out', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    /** c1 in the browser's own history, which holds the state that the test gives it. */
+    async function openInHistory(state: unknown) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(Response.json(account()))),
+      );
+      window.history.replaceState(state, '', '/sign-in');
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      render(
+        <AppIntlProvider>
+          <SessionProvider session={session}>
+            <Router>
+              <ScreenFocus>
+                <Route path="/sign-in">
+                  <GuestRoute>
+                    {(hold) => (
+                      <SignInContainer
+                        client={createApiClient('http://api.test', session)}
+                        holdRoute={hold}
+                      />
+                    )}
+                  </GuestRoute>
+                </Route>
+              </ScreenFocus>
+            </Router>
+          </SessionProvider>
+        </AppIntlProvider>,
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+      return identity;
+    }
+
+    it('says «Info: has cerrado la sesión en este dispositivo.»', async () => {
+      await openInHistory(SIGNED_OUT_STATE);
+
+      await screen.findByText('has cerrado la sesión', { exact: false });
+      expect(screen.getAllByRole('status').map((region) => region.textContent)).toContain(
+        'Info: has cerrado la sesión en este dispositivo.',
+      );
+      expect(window.location.search).toBe('');
+    });
+
+    it('says nothing when it opens in any other way', async () => {
+      await openInHistory(null);
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(screen.queryByText('has cerrado la sesión', { exact: false })).toBeNull();
+    });
+
+    it('gives its place to the error of a sign-in that fails', async () => {
+      const identity = await openInHistory(SIGNED_OUT_STATE);
+      await screen.findByText('has cerrado la sesión', { exact: false });
+      identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+
+      signIn();
+
+      await screen.findByText(NEUTRAL.replace('Error: ', ''), { exact: false });
+      expect(screen.queryByText('has cerrado la sesión', { exact: false })).toBeNull();
     });
   });
 
