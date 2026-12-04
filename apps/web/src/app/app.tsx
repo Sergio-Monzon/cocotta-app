@@ -5,12 +5,13 @@ import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandl
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
-import { SIGN_IN_PATH, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
+import { SETTINGS_PATH, SIGN_IN_PATH, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
 import type { Session } from '../shared/session/session';
 import { SessionProvider } from '../shared/session/session-provider';
+import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
 import { ExpiredSessionGate, GuestRoute, RequireSession } from './route-guard';
@@ -27,6 +28,11 @@ const SignInContainer = lazy(() =>
 const VerifyEmailContainer = lazy(() =>
   import('../features/verify-email/verify-email-container').then((module) => ({
     default: module.VerifyEmailContainer,
+  })),
+);
+const SettingsContainer = lazy(() =>
+  import('../features/settings/settings-container').then((module) => ({
+    default: module.SettingsContainer,
   })),
 );
 const SessionExpiredContainer = lazy(() =>
@@ -61,8 +67,13 @@ export function App({ apiClient, session, reportError }: AppProps) {
           <ScreenFocus>
             <div className={styles.page}>
               {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
-                  session and «Accesibilidad» (G2 § 15, c16). */}
+                  session and «Accesibilidad» (G2 § 15, c16). On Ajustes, «Volver» at the top left
+                  (G2 § 15, c10), which goes to the screen above, home while Perfil has nothing
+                  else (D-SETTINGSMIN): a fixed place, so a link and not a button. */}
               <header className={styles.header}>
+                <Route path={SETTINGS_PATH}>
+                  <IconLink href="/" name="atras" labelId="comun.volver" />
+                </Route>
                 <RouteLink href="/" className={styles.home}>
                   <FormattedMessage id="app.name" />
                 </RouteLink>
@@ -98,6 +109,13 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             />
                           )}
                         </GuestRoute>
+                      </Route>
+                      {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN), only for an
+                          account whose email is verified. */}
+                      <Route path={SETTINGS_PATH}>
+                        <RequireSession>
+                          <SettingsContainer reportError={reportError} />
+                        </RequireSession>
                       </Route>
                       {/* c7, the only screen of an account whose email is not verified (D-PASSWORD):
                           `RequireSession` lets it in, whatever its email says. */}

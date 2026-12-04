@@ -13,6 +13,12 @@ export const SIGN_IN_PATH = '/sign-in';
  */
 export const VERIFY_EMAIL_PATH = '/verify-email';
 
+/**
+ * The address of c10, Perfil › Ajustes (D-SETTINGSMIN), which «Perfil» opens from the header. T12
+ * adds the rest of its sections.
+ */
+export const SETTINGS_PATH = '/settings';
+
 const NEXT = 'next';
 
 /**

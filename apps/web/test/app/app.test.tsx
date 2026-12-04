@@ -35,6 +35,20 @@ async function renderSignedOutAt(path: string) {
   });
 }
 
+/** Opens the app at `path` once the SDK has said who is signed in. */
+async function renderSignedInAt(path: string, emailVerified: boolean) {
+  const identity = fakeIdentity();
+  renderAt(
+    path,
+    createSession(() => Promise.resolve(identity.auth)),
+  );
+  await act(settle);
+  act(() => {
+    identity.emit(fakeUser({ emailVerified }));
+  });
+  return identity;
+}
+
 /**
  * The text of the alert, once the failure is on screen. The live region is on the page from the
  * start, empty, so the test waits for the failure's text, not for the region (G2 § 0.5).
@@ -235,20 +249,6 @@ describe('App', () => {
       vi.stubGlobal('scrollTo', vi.fn());
     });
 
-    /** Opens the app at `path` once the SDK has said who is signed in. */
-    async function renderSignedInAt(path: string, emailVerified: boolean) {
-      const identity = fakeIdentity();
-      renderAt(
-        path,
-        createSession(() => Promise.resolve(identity.auth)),
-      );
-      await act(settle);
-      act(() => {
-        identity.emit(fakeUser({ emailVerified }));
-      });
-      return identity;
-    }
-
     it('shows c7 to an account without its email verified, named in the tab', async () => {
       await renderSignedInAt('/verify-email', false);
 
@@ -262,6 +262,70 @@ describe('App', () => {
     it('signs out on this device, and c1 says so', async () => {
       const identity = await renderSignedInAt('/verify-email', false);
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      await screen.findByText('has cerrado la sesión en este dispositivo.', { exact: false });
+      expect(identity.auth.signOut).toHaveBeenCalledOnce();
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+    });
+  });
+
+  // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
+  // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
+  // verified.
+  describe('at Ajustes', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('opens from «Perfil» in the header, with the focus on its title and «Volver» at the left', async () => {
+      await renderSignedInAt('/', true);
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Perfil' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      expect(window.location.pathname).toBe('/settings');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Ajustes · Cocotta');
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/');
+      expect(back.nextElementSibling).toBe(homeLink());
+    });
+
+    it('goes home with «Volver», which then leaves the header', async () => {
+      await renderSignedInAt('/settings', true);
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' }));
+
+      expect(window.location.pathname).toBe('/');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+    });
+
+    // D-PASSWORD: an account whose email is not verified only sees c7.
+    it('sends an account without its email verified to c7 instead', async () => {
+      await renderSignedInAt('/settings', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Ajustes' })).toBeNull();
+    });
+
+    it('sends whoever is signed out to c1, with the way back to Ajustes', async () => {
+      await renderSignedOutAt('/settings');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fsettings',
+      );
+    });
+
+    it('signs out on this device, and c1 says so', async () => {
+      const identity = await renderSignedInAt('/settings', true);
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
 
       fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
 

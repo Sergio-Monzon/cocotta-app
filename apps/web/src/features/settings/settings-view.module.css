@@ -1,0 +1,44 @@
+/*
+ * Perfil › Ajustes (G2 § 15, c10), on the template of a form page: each section is a group, with its
+ * `h2` title first (D-FORMPAGE). All of its values are G1 tokens.
+ */
+
+/* The title of a section, in G1's role `h2`, at its fixed size: only `h1` has a fluid one. */
+.section {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h2-font-family);
+  font-size: var(--cc-typography-h2-font-size);
+  font-weight: var(--cc-typography-h2-font-weight);
+  line-height: var(--cc-typography-h2-line-height);
+  letter-spacing: var(--cc-typography-h2-letter-spacing);
+}
+
+/*
+ * «Cerrar sesión» with the error above it, when it could not sign out, as c1 has its form. The two
+ * are one item of their group: the live regions stay on the page while empty, and as an item of
+ * their own they would add the gap of the group above the button.
+ */
+.send {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A message, while there is one, as far above the button as the items of a group are apart. */
+.message {
+  margin-block-end: var(--cc-space-stack-lg);
+}
+
+/*
+ * The help under «Cerrar sesión», in `caption` and `text.secondary` (G2 § 15, c10). G2 does not say
+ * how far below the button: the gap of the group, as between any two of its items.
+ */
+.help {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}

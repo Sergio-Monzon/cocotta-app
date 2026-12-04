@@ -1,10 +1,10 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
 // that leaves the app, the borders and the height of the text field and the button inside a
-// password field, the sizes, states and motion
-// of the checkbox, the switch, the onboarding options, the radio group, the header icon button, the
-// allergen tag and the tab bar, the place of the session in the header, and the dialog, the sheet
-// and the toast: their sizes, focus, closing, drag, time and motion. Each value
+// password field, the sizes, states and motion of the checkbox, the switch, the onboarding options,
+// the radio group, the header icon button and its link variant, the allergen tag and the tab bar,
+// the place of the session in the header, and the dialog, the sheet and the toast: their sizes,
+// focus, closing, drag, time and motion. Each value
 // is compared with the token that it comes from, read in the same theme, so a token can change
 // without touching this test, but a rule that stops reading its token fails. From the review of M1
 // tramo 6, where these were only measured by hand.
@@ -1178,22 +1178,95 @@ for (const theme of THEMES) {
       });
     }
 
-    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» or
-    // «Perfil» in the header is already there, empty, at the touch size, so that the header does not
-    // move when the session is known. «Iniciar sesión» fills it at least that tall.
-    for (const story of ['unknown', 'signed-in']) {
-      test(`keeps the place of the session at the touch size while it is empty, ${story}`, async ({
+    // G2 § 0.2 and § 15, c16 and c10: «Perfil» and «Volver», the link variant of the header icon
+    // button, with its sizes, its colors and its radius, from the same rules.
+    for (const [story, name] of [
+      ['profile', 'Perfil'],
+      ['back', 'Volver'],
+    ] as const) {
+      test(`draws the header icon link at the sizes of the header icon button, ${story}`, async ({
         page,
       }) => {
-        await openStory(page, `features-sessionslot--${story}`, theme);
+        await openStory(page, `atoms-iconlink--${story}`, theme);
+        const link = page.getByRole('link', { name });
+        const box = await boxOf(link);
         const touch = await pxOf(page, '--cc-size-touch-min');
+        const icon = await pxOf(page, '--cc-icon-size-md');
 
-        const place = page.locator('#storybook-root > *').first();
-
-        expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
-        await expect(place.locator('*')).toHaveCount(0);
+        expect(box.width).toBeGreaterThanOrEqual(touch);
+        expect(box.height).toBeGreaterThanOrEqual(touch);
+        expect(await style(link, 'color')).toBe(
+          await token(page, 'color', '--cc-color-text-primary'),
+        );
+        expect(await style(link, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+        expect(await style(link, 'border-top-left-radius')).toBe(
+          await token(page, 'border-top-left-radius', '--cc-radius-chip'),
+        );
+        expect(await boxOf(link.locator('svg'))).toMatchObject({ width: icon, height: icon });
       });
     }
+
+    // D-HEADERICONSTATE, for the link variant too: no color on hover or when pressed, and it sinks.
+    test('keeps the color of the header icon link on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-iconlink--profile', theme);
+      const link = page.getByRole('link', { name: 'Perfil' });
+      const still = await Promise.all([style(link, 'color'), style(link, 'background-color')]);
+
+      await link.hover();
+      expect([await style(link, 'color'), await style(link, 'background-color')]).toEqual(still);
+      expect(
+        await whilePressed(page, link, () =>
+          Promise.all([
+            style(link, 'color'),
+            style(link, 'background-color'),
+            style(link, 'transform'),
+          ]),
+        ),
+      ).toEqual([...still, await sunk(page)]);
+    });
+
+    test('draws the focus ring of the theme on the header icon link', async ({ page }) => {
+      await openStory(page, 'atoms-iconlink--focused', theme);
+      const link = page.getByRole('link', { name: 'Perfil' });
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(link).toBeFocused();
+      expect(await style(link, 'outline-style')).toBe('solid');
+      expect(await style(link, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(link, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
+
+    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» or
+    // «Perfil» in the header is already there, empty, at the touch size, so that the header does not
+    // move when the session is known. «Iniciar sesión» fills it at least that tall, and «Perfil»
+    // exactly, as a header icon button.
+    test('keeps the place of the session at the touch size while it is empty', async ({ page }) => {
+      await openStory(page, 'features-sessionslot--unknown', theme);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+
+      const place = page.locator('#storybook-root > *').first();
+
+      expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
+      await expect(place.locator('*')).toHaveCount(0);
+    });
+
+    test('fills the place of the session with «Perfil», at the touch size', async ({ page }) => {
+      await openStory(page, 'features-sessionslot--signed-in', theme);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+
+      const place = await boxOf(page.locator('#storybook-root > *').first());
+      const profile = await boxOf(page.getByRole('link', { name: 'Perfil' }));
+
+      expect(profile).toMatchObject({ width: touch, height: touch });
+      expect(place).toMatchObject({ width: touch, height: touch });
+    });
 
     test('fills the place of the session with «Iniciar sesión», at least at the touch size', async ({
       page,

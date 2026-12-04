@@ -1,5 +1,7 @@
 import type { SessionStatus } from '../../shared/session/session';
+import { IconLink } from '../../shared/ui/atoms/icon-link/icon-link';
 import { Link } from '../../shared/ui/atoms/link/link';
+import { SETTINGS_PATH, SIGN_IN_PATH } from '../sign-in/return-path';
 import styles from './session-slot-view.module.css';
 
 interface SessionSlotViewProps {
@@ -9,15 +11,15 @@ interface SessionSlotViewProps {
 
 /**
  * The place of the session in the header (G2 § 15, c16): empty, at its size, while the page does not
- * know the session; «Iniciar sesión» without one; and, with one, the place of «Perfil».
+ * know the session; «Iniciar sesión» without one; and, with one, «Perfil», the link variant of the
+ * header icon button, with the icon `user` and the name `nav.perfil`, which opens Ajustes (c10,
+ * D-SETTINGSMIN).
  */
 export function SessionSlotView({ status }: SessionSlotViewProps) {
   return (
     <div className={styles.slot}>
-      {status === 'signed-out' && <Link href="/sign-in" labelId="sesion.iniciar.enlace" />}
-      {/* TODO(T10.6b): with a session, the header icon link «Perfil» to `/settings`, with the icon
-          `user` and the name `nav.perfil` (G2 § 15, c16; D-SETTINGSMIN). Until then the place stays
-          empty, at its size. */}
+      {status === 'signed-out' && <Link href={SIGN_IN_PATH} labelId="sesion.iniciar.enlace" />}
+      {status === 'signed-in' && <IconLink href={SETTINGS_PATH} name="user" labelId="nav.perfil" />}
     </div>
   );
 }

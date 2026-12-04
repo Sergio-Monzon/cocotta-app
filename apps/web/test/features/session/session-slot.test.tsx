@@ -55,11 +55,15 @@ describe('SessionSlotView', () => {
     expect(slot(container).contains(link)).toBe(true);
   });
 
-  // «Perfil» comes with Ajustes, in T10.6b (D-SETTINGSMIN). Until then the place stays reserved.
-  it('keeps the place, without «Iniciar sesión», with a session', () => {
+  // D-SETTINGSMIN: «Perfil» is the link variant of the header icon button, and opens Ajustes (c10).
+  it('offers «Perfil», a link to Ajustes, with a session, and no «Iniciar sesión»', () => {
     const { container } = renderView('signed-in');
 
-    expect(slot(container).childElementCount).toBe(0);
+    const profile = screen.getByRole('link', { name: 'Perfil' });
+    expect(profile.getAttribute('href')).toBe('/settings');
+    expect(profile.querySelector('svg')?.classList.contains('lucide-user')).toBe(true);
+    expect(slot(container).contains(profile)).toBe(true);
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();
   });
 
@@ -106,5 +110,6 @@ describe('SessionSlotContainer', () => {
       identity.emit(fakeUser());
     });
     expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Perfil' })).toBeDefined();
   });
 });

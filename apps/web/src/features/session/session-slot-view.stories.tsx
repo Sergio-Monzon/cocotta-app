@@ -19,5 +19,5 @@ export const Unknown: Story = { args: { status: 'unknown' } };
 /** Without a session: «Iniciar sesión». */
 export const SignedOut: Story = { args: { status: 'signed-out' } };
 
-/** With a session: the place of «Perfil», empty until T10.6b. */
+/** With a session: «Perfil», which opens Ajustes. */
 export const SignedIn: Story = { args: { status: 'signed-in' } };
