@@ -32,6 +32,12 @@ function Screens() {
           <FormattedMessage id="app.name" />
         </ScreenTitle>
       </Route>
+      <Route path="/untitled">
+        <ScreenTitle>{''}</ScreenTitle>
+      </Route>
+      <Route path="/blank">
+        <ScreenTitle>{'  '}</ScreenTitle>
+      </Route>
       <Route>
         <Redirect to="/" replace />
       </Route>
@@ -183,6 +189,21 @@ describe('ScreenTitle, in the tab of the browser', () => {
 
     expect(document.title).toBe('Iniciar sesión · Cocotta');
   });
+
+  // A title whose text has not arrived yet, or that has none, would name the tab « · Cocotta» or
+  // «undefined · Cocotta» for a moment (review of T10.6a): the tab keeps the name that it had.
+  it.each(['/untitled', '/blank'])(
+    'leaves the tab alone while the title at %s has no text',
+    (path) => {
+      const location = renderScreens('/second');
+
+      act(() => {
+        location.navigate(path);
+      });
+
+      expect(document.title).toBe('Second screen · Cocotta');
+    },
+  );
 
   it('keeps the name of the app alone on the home page', () => {
     const location = renderScreens('/second');

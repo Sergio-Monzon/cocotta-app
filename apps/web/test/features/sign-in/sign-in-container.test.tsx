@@ -13,7 +13,7 @@ import type { ReportHandledError } from '../../../src/shared/observability/repor
 import { createSession, type IdentityUser } from '../../../src/shared/session/session';
 import { SessionProvider } from '../../../src/shared/session/session-provider';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
-import { fakeIdentity, settle } from '../../shared/session/fake-identity';
+import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
 const EMAIL = 'demo@example.com';
 const PASSWORD = 'tomate azul lunes cuchara';
@@ -150,6 +150,33 @@ describe('SignInContainer', () => {
 
       await screen.findByText('Verify');
       expect(location.history).toEqual(['/verify-email']);
+    });
+  });
+
+  // Review of T10.6a: the person may leave c1 while it signs in, as with «Cocotta» in the header. The
+  // screen that closed must not send them anywhere when the sign-in ends.
+  describe('once the screen has closed', () => {
+    it('goes nowhere when the sign-in ends after the person left', async () => {
+      const { identity, location } = await openSignIn();
+      let finish: (user: IdentityUser) => void = () => undefined;
+      identity.auth.signIn.mockReturnValueOnce(
+        new Promise<IdentityUser>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      signIn();
+      await screen.findByText('iniciando sesión…', { exact: false });
+
+      act(() => {
+        location.navigate('/settings');
+      });
+      await act(async () => {
+        finish(fakeUser());
+        await settle();
+      });
+
+      expect(screen.getByText('Settings')).toBeDefined();
+      expect(location.history).toEqual(['/sign-in', '/settings']);
     });
   });
 

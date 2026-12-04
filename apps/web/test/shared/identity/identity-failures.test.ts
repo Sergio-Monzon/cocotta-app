@@ -29,8 +29,11 @@ describe('signInFailure', () => {
     'auth/wrong-password',
     'auth/user-not-found',
     'auth/user-disabled',
-    // INVALID_EMAIL and MISSING_PASSWORD: an empty or malformed field, also neutral on c1.
+    // INVALID_EMAIL, MISSING_EMAIL and MISSING_PASSWORD: an empty or malformed field, also neutral
+    // on c1. MISSING_EMAIL has no entry in `SERVER_ERROR_MAP`, so the SDK names it after the code of
+    // the server, in lowercase and with dashes (`_performFetchWithErrorHandling`).
     'auth/invalid-email',
+    'auth/missing-email',
     'auth/missing-password',
   ])('gives the same code to %s, whatever field it is about', (code) => {
     expect(signInFailureCode(firebaseFailure(code))).toBe(CODES.IDENTITY_CREDENTIALS_REJECTED);

@@ -80,11 +80,16 @@ export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
   }, [count, firstScreen]);
 
   // After every render, so that the tab follows the text of the title, which may come from the
-  // catalog through a component. The text is read from the page: the title holds any node.
+  // catalog through a component. The text is read from the page: the title holds any node. A title
+  // with no text yet leaves the tab with the name that it had, never « · Cocotta».
   useLayoutEffect(() => {
-    document.title = home
-      ? intl.formatMessage({ id: 'app.name' })
-      : intl.formatMessage({ id: 'app.titulo_pestana' }, { pantalla: title.current?.textContent });
+    if (home) {
+      document.title = intl.formatMessage({ id: 'app.name' });
+      return;
+    }
+    const text = title.current?.textContent.trim() ?? '';
+    if (text === '') return;
+    document.title = intl.formatMessage({ id: 'app.titulo_pestana' }, { pantalla: text });
   });
 
   // `tabIndex={-1}`: the code can give it the focus, and the tab key skips it, since it is no control.

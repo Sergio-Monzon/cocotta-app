@@ -4,6 +4,7 @@ import { useLocation, useSearch } from 'wouter';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
+import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import { returnPathFrom, VERIFY_EMAIL_PATH } from './return-path';
 import { signInToAccount, type Credentials, type SignInErrorId } from './sign-in';
 import { SignInView } from './sign-in-view';
@@ -38,6 +39,7 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
   // A second press, or Enter in a field, while it signs in sends nothing (c3). A ref, and not the
   // state, so that two presses before the page renders again still send once.
   const signingIn = useRef(false);
+  const onScreen = useOnScreen();
 
   async function signIn(credentials: Credentials) {
     if (signingIn.current) return;
@@ -46,6 +48,9 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
     setScreen({ sending: true });
 
     const outcome = await signInToAccount({ session, client, reportError }, credentials);
+    // The person left c1 while it signed in, as with «Cocotta» in the header: the screen that
+    // closed sends them nowhere, and has no state left to change.
+    if (!onScreen.current) return;
     if (outcome.signedIn) {
       // The screen is leaving: it stays held, and sends nothing more.
       navigate(outcome.emailVerified ? (returnPathFrom(search) ?? '/') : VERIFY_EMAIL_PATH, {

@@ -12,7 +12,8 @@ import { CODES } from '../errors/codes';
  * email enumeration, on by default since 15/9/2023, they all arrive as `INVALID_LOGIN_CREDENTIALS`,
  * which the SDK gives as `auth/invalid-credential`. Without it, the wrong password, the email without
  * an account and the disabled account arrive apart, and an empty field too: on c1 all of them are
- * the same neutral error (G2 § 15, c2; AUTH-2).
+ * the same neutral error (G2 § 15, c2; AUTH-2). `MISSING_EMAIL` has no entry in `SERVER_ERROR_MAP`,
+ * so the SDK names it after the code of the server, as `auth/missing-email`.
  */
 const CREDENTIALS_REJECTED: ReadonlySet<string> = new Set([
   'auth/invalid-credential',
@@ -20,6 +21,7 @@ const CREDENTIALS_REJECTED: ReadonlySet<string> = new Set([
   'auth/user-not-found',
   'auth/user-disabled',
   'auth/invalid-email',
+  'auth/missing-email',
   'auth/missing-password',
 ]);
 
