@@ -138,6 +138,10 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         workbox: {
+          // The new worker takes over at once and controls the open page. The plugin only turns
+          // these on by itself with `injectRegister: 'auto'`, and the policy needs `'script'`.
+          clientsClaim: true,
+          skipWaiting: true,
           // Only the app shell, so the page opens with no network. There is no `runtimeCaching` on
           // purpose: the API is on another origin, no route matches it, and its answers go straight
           // to the network. With no network, the page shows its failure state, never an old answer.
