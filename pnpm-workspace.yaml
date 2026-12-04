@@ -50,3 +50,10 @@ overrides:
   # already in the lockfile, through @sentry/bundler-plugins. Remove it once node-pg-migrate asks
   # for glob 14.0.2 or later.
   'node-pg-migrate>glob': 14.0.3
+  # firebase 13.4.0, the web SDK (ADR-0011), depends on @firebase/firestore 4.20.0, which asks for
+  # @grpc/grpc-js ~1.9.0. 1.9.16 is affected by a high advisory, GHSA-m9gg-hp2v-232j, and a low one,
+  # GHSA-f596-whhp-79r4, both fixed in 1.14.x. Only the Node builds of Firestore load grpc-js, and
+  # the web never imports Firestore, so the browser never gets it; what 1.14 changed cannot reach
+  # the web. 1.14.7 is already in the lockfile. Decided by the PO on 2026-12-03 (D-GRPCOVERRIDE).
+  # Remove it once @firebase/firestore asks for a fixed @grpc/grpc-js.
+  '@firebase/firestore>@grpc/grpc-js': 1.14.7

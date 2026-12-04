@@ -19,6 +19,7 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0011](0011-identidad-y-sesiones.md) | Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API | aceptada | 2026-11-25 | M2, D-REGISTRO, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE, D-BRUTE, D-SIGNUPPASS, D-EMAILEXISTS, D-CODEATTEMPTS |
 | [ADR-0012](0012-rutas-de-la-web.md) | Las rutas de la web: wouter | aceptada | 2026-11-25 | M2, D-ROUTER |
 | [ADR-0013](0013-alias-uts39.md) | El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días | aceptada | 2026-11-25 | M2, D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ, D-ALIASFIRST, P-39 |
+| [ADR-0014](0014-politica-de-seguridad-de-contenido.md) | La política de seguridad de contenido (CSP): una `<meta>` generada al compilar y tres cabeceras fijas | aceptada | 2026-12-04 | M2, D-CSP |
 
 ## Referencias
 

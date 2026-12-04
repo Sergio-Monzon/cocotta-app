@@ -1,0 +1,398 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
+import { createSession } from '../../../src/shared/session/session';
+import { FAKE_EMAIL, fakeIdentity, fakeUser, settle } from './fake-identity';
+
+/** A session that follows `identity` once its SDK has loaded. */
+async function following(identity = fakeIdentity()) {
+  const reportError = vi.fn<ReportHandledError>();
+  const session = createSession(() => Promise.resolve(identity.auth), reportError);
+  const stop = session.follow();
+  await settle();
+  return { session, identity, stop, reportError };
+}
+
+// The session of the page (ADR-0011): what the SDK says about the person signed in, and the 401 of
+// the API that ends it for c15. The screens read it through `useSession`, and the API client asks
+// it for the person whose token signs each request.
+describe('createSession', () => {
+  it('does not know the session until the SDK says, and loads nothing before it is followed', () => {
+    const load = vi.fn(() => Promise.resolve(fakeIdentity().auth));
+
+    const session = createSession(load);
+
+    expect(session.state()).toEqual({ status: 'unknown' });
+    expect(session.signedInUser()).toBeUndefined();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('follows the person signed in, and no one, as the SDK says', async () => {
+    const { session, identity } = await following();
+    const person = fakeUser({ emailVerified: false });
+
+    identity.emit(person);
+    expect(session.state()).toEqual({ status: 'signed-in', emailVerified: false, expired: false });
+    expect(session.signedInUser()).toBe(person);
+
+    identity.emit(null);
+    expect(session.state()).toEqual({ status: 'signed-out' });
+    expect(session.signedInUser()).toBeUndefined();
+  });
+
+  it('tells its listeners of each change, and only of a change', async () => {
+    const { session, identity } = await following();
+    const listener = vi.fn();
+    const unsubscribe = session.subscribe(listener);
+    const person = fakeUser();
+
+    identity.emit(person);
+    const signedIn = session.state();
+    // A new token of the same person, as the SDK gives every hour, changes nothing on screen.
+    identity.emit(person);
+    expect(session.state()).toBe(signedIn);
+    expect(listener).toHaveBeenCalledOnce();
+
+    unsubscribe();
+    identity.emit(null);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  describe('when the API refuses the session (c15)', () => {
+    it('marks it expired, once, while the same person is signed in', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+      const listener = vi.fn();
+      session.subscribe(listener);
+
+      session.expire(person);
+      session.expire(person);
+
+      expect(session.state()).toEqual({ status: 'signed-in', emailVerified: true, expired: true });
+      expect(listener).toHaveBeenCalledOnce();
+    });
+
+    // The SDK goes on giving tokens to an account that the API no longer accepts, such as one
+    // deleted here: only signing in again, as c15 asks, can end it.
+    it('keeps it expired when the SDK gives the same person a new token', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+
+      session.expire(person);
+      identity.emit(person);
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', expired: true });
+    });
+
+    it('starts afresh when the person signs out, or someone else signs in', async () => {
+      const { session, identity } = await following();
+      const first = fakeUser();
+      identity.emit(first);
+      session.expire(first);
+
+      identity.emit(fakeUser());
+      expect(session.state()).toMatchObject({ status: 'signed-in', expired: false });
+
+      identity.emit(null);
+      expect(session.state()).toEqual({ status: 'signed-out' });
+    });
+
+    it('leaves alone a session that is not the one the API refused', async () => {
+      const { session, identity } = await following();
+      const before = fakeUser();
+      session.expire(before);
+      expect(session.state()).toEqual({ status: 'unknown' });
+
+      identity.emit(fakeUser());
+      session.expire(before);
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', expired: false });
+    });
+
+    it('does not mark a session while no one is signed in', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+      identity.emit(null);
+
+      session.expire(person);
+
+      expect(session.state()).toEqual({ status: 'signed-out' });
+    });
+  });
+
+  describe('when it stops following', () => {
+    it('unsubscribes from the SDK', async () => {
+      const { identity, stop } = await following();
+
+      stop();
+
+      expect(identity.unsubscribe).toHaveBeenCalledOnce();
+      expect(identity.followed()).toBe(false);
+    });
+
+    it('subscribes to nothing if the SDK arrives afterwards', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+
+      session.follow()();
+      await settle();
+
+      expect(identity.auth.onIdTokenChanged).not.toHaveBeenCalled();
+      expect(session.state()).toEqual({ status: 'unknown' });
+    });
+
+    it('ignores a failure that arrives afterwards', async () => {
+      const reportError = vi.fn<ReportHandledError>();
+      const session = createSession(
+        () => Promise.reject(new CodedError(CODES.IDENTITY_SDK_START_FAILED)),
+        reportError,
+      );
+
+      session.follow()();
+      await settle();
+
+      expect(reportError).not.toHaveBeenCalled();
+      expect(session.state()).toEqual({ status: 'unknown' });
+    });
+  });
+
+  // G2 § 15, c1: the sign-in screen signs in through the session, and the API client must find the
+  // person at once, for the `GET /me` that follows, even before the SDK tells its listener.
+  describe('signing in', () => {
+    it('signs in with the email and the password, and has the person when it resolves', async () => {
+      const { session, identity } = await following();
+      identity.emit(null);
+      const person = fakeUser({ emailVerified: false });
+      identity.auth.signIn.mockResolvedValueOnce(person);
+
+      const signedIn = await session.signIn('demo@example.com', 'tomate azul lunes cuchara');
+
+      expect(identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(
+        'demo@example.com',
+        'tomate azul lunes cuchara',
+      );
+      expect(signedIn).toEqual({ emailVerified: false });
+      expect(session.state()).toEqual({
+        status: 'signed-in',
+        emailVerified: false,
+        expired: false,
+      });
+      expect(session.signedInUser()).toBe(person);
+    });
+
+    it('changes the state once when the SDK tells its listener of the same person too', async () => {
+      const { session, identity } = await following();
+      identity.emit(null);
+      const person = fakeUser();
+      identity.auth.signIn.mockResolvedValueOnce(person);
+      const listener = vi.fn();
+      session.subscribe(listener);
+
+      await session.signIn('demo@example.com', 'tomate azul lunes cuchara');
+      identity.emit(person);
+
+      expect(listener).toHaveBeenCalledOnce();
+    });
+
+    it('rejects with the code of the identity, and stays signed out', async () => {
+      const { session, identity, reportError } = await following();
+      identity.emit(null);
+      identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+
+      await expect(session.signIn('demo@example.com', 'wrong')).rejects.toMatchObject({
+        code: CODES.IDENTITY_CREDENTIALS_REJECTED,
+      });
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(session.signedInUser()).toBeUndefined();
+      // The screen decides what is a bug: the session reports nothing of a sign-in.
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('rejects with IDENTITY_SDK_UNAVAILABLE when the SDK never arrives', async () => {
+      const session = createSession(() =>
+        Promise.reject(new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE)),
+      );
+
+      await expect(session.signIn('demo@example.com', 'x')).rejects.toMatchObject({
+        code: CODES.IDENTITY_SDK_UNAVAILABLE,
+      });
+    });
+  });
+
+  // D-AUTHEXTRA: on this device. The screen that signs out finds the page signed out at once.
+  describe('signing out', () => {
+    it('signs out on the identity, and is signed out when it resolves', async () => {
+      const { session, identity } = await following();
+      identity.emit(fakeUser());
+
+      await session.signOut();
+
+      expect(identity.auth.signOut).toHaveBeenCalledOnce();
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(session.signedInUser()).toBeUndefined();
+    });
+
+    it('rejects with the code of the identity, and keeps the person', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+      identity.auth.signOut.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+
+      await expect(session.signOut()).rejects.toMatchObject({
+        code: CODES.IDENTITY_SIGN_OUT_FAILED,
+      });
+      expect(session.signedInUser()).toBe(person);
+    });
+  });
+
+  // G2 § 15, c7: «Reenviar el correo» and «Ya lo verifiqué», through the session and never with the
+  // SDK. The new ID token is taken here, and not by the API client, whose type cannot force one.
+  describe('verifying the email (c7)', () => {
+    it('sends the verification email through the identity', async () => {
+      const { session, identity } = await following();
+      identity.emit(fakeUser({ emailVerified: false }));
+
+      await session.sendEmailVerification();
+
+      expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+    });
+
+    it('reads the person again, and follows whether the email is verified now', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      // The link of the email was opened: the SDK reads the same `User` again, in place.
+      person.emailVerified = true;
+
+      const read = await session.refreshEmailVerification();
+
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+      expect(read).toEqual({ emailVerified: true });
+      expect(session.state()).toEqual({ status: 'signed-in', emailVerified: true, expired: false });
+    });
+
+    // A refused session stays refused: reading the same person again is no new sign-in (T10.5).
+    it('keeps a refused session refused when it reads the person again', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      session.expire(person);
+
+      await session.refreshEmailVerification();
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', expired: true });
+    });
+
+    // The SDK reads the `User` it had when it started, and gives it back even if the person signed
+    // out meanwhile: seeing it again would sign the page in behind the person's back.
+    it('stays signed out when the person signs out while the SDK reads them again', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      let finish: () => void = () => undefined;
+      identity.auth.refreshUser.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => {
+            person.emailVerified = true;
+            resolve(person);
+          };
+        }),
+      );
+      const reading = session.refreshEmailVerification();
+
+      await session.signOut();
+      finish();
+
+      await expect(reading).rejects.toMatchObject({ code: CODES.IDENTITY_SESSION_ENDED });
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(session.signedInUser()).toBeUndefined();
+      expect(session.email()).toBe('');
+    });
+
+    it('rejects with the code of the identity, and reports nothing', async () => {
+      const { session, identity, reportError } = await following();
+      identity.emit(fakeUser({ emailVerified: false }));
+      identity.auth.sendEmailVerification.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_VERIFICATION_THROTTLED),
+      );
+      identity.auth.refreshUser.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_NETWORK_FAILED),
+      );
+
+      await expect(session.sendEmailVerification()).rejects.toMatchObject({
+        code: CODES.IDENTITY_VERIFICATION_THROTTLED,
+      });
+      await expect(session.refreshEmailVerification()).rejects.toMatchObject({
+        code: CODES.IDENTITY_NETWORK_FAILED,
+      });
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    // The email is shown on c7, and only there: nothing else of the session holds it.
+    it('gives the email of the person signed in, and none once they sign out', async () => {
+      const { session, identity } = await following();
+      expect(session.email()).toBe('');
+
+      identity.emit(fakeUser());
+      expect(session.email()).toBe(FAKE_EMAIL);
+      expect(JSON.stringify(session.state())).not.toContain(FAKE_EMAIL);
+
+      identity.emit(null);
+      expect(session.email()).toBe('');
+    });
+  });
+
+  describe('without the SDK', () => {
+    // No network, as on a train: the page goes on without a session, and that is no bug.
+    it('is signed out and reports nothing when the SDK never arrived', async () => {
+      const reportError = vi.fn<ReportHandledError>();
+      const session = createSession(
+        () => Promise.reject(new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE)),
+        reportError,
+      );
+
+      session.follow();
+      await settle();
+
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    // The SDK refused the settings of the build: a bug, which Sentry receives as its code alone.
+    it('is signed out and reports the failure to start, with its code and nothing else', async () => {
+      const reportError = vi.fn<ReportHandledError>();
+      const session = createSession(
+        () => Promise.reject(new CodedError(CODES.IDENTITY_SDK_START_FAILED)),
+        reportError,
+      );
+
+      session.follow();
+      await settle();
+
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(reportError).toHaveBeenCalledOnce();
+      const [reported] = reportError.mock.calls[0] ?? [];
+      expect(reported).toBeInstanceOf(CodedError);
+      expect(reported?.message).toBe(CODES.IDENTITY_SDK_START_FAILED);
+      expect(reported?.cause).toBeUndefined();
+    });
+
+    it('is signed out without a reporter too, as in a build without Sentry', async () => {
+      const session = createSession(() =>
+        Promise.reject(new CodedError(CODES.IDENTITY_SDK_START_FAILED)),
+      );
+
+      session.follow();
+      await settle();
+
+      expect(session.state()).toEqual({ status: 'signed-out' });
+    });
+  });
+});

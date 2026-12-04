@@ -1,0 +1,209 @@
+// The Firebase web SDK, loaded only when the page needs the session (ADR-0011). It weighs about a
+// third of the rest of the JavaScript, so it never goes in the entry chunk: this is the only file
+// in the web that loads it, and only with `import()`. ESLint refuses `firebase` anywhere else, and
+// a static import of it here too, which would pull it into the chunk of whoever imports this file.
+// Types leave nothing in the JavaScript, so they may come from the SDK.
+//
+// Who uses it: `main.tsx` creates one loader with
+// `createIdentityLoader(readIdentityConfig(import.meta.env))` and hands it to the session of the
+// page (`shared/session/session.ts`, T10.5), which loads it after the first paint. The loader gives
+// an `Identity` over the `Auth` of the SDK: the session follows the person with its
+// `onIdTokenChanged`, and signs in and out with it (T10.6), and the API client asks the `User` of
+// the SDK for the token of each request with its `getIdToken` method.
+//
+// Methods of the objects that the SDK returns, as `onIdTokenChanged` and `signOut` of `Auth`, or
+// `reload` and `getIdToken` of `User`, are always in the build, so nothing joins the `import()` for
+// them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth` only call those methods,
+// and the method `reload` only calls the function (`@firebase/auth` 1.13.11). A function that is not
+// a method, as `signInWithEmailAndPassword` or `sendEmailVerification`, joins `IdentitySdk` and the
+// `import()` below by its name, so that the build leaves the rest of the SDK out. Each failure of
+// the SDK becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in
+// `customData`.
+import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
+import type {
+  Auth,
+  Dependencies,
+  Persistence,
+  Unsubscribe,
+  User,
+  UserCredential,
+} from 'firebase/auth';
+
+import { CodedError } from '../errors/coded-error';
+import { CODES } from '../errors/codes';
+import type { IdentityConfig } from './identity-config';
+import { signInFailure, verificationFailure } from './identity-failures';
+
+/** The parts of the SDK that the loader calls, and the only ones that the build keeps. */
+export interface IdentitySdk {
+  readonly initializeApp: (options: FirebaseOptions) => FirebaseApp;
+  readonly initializeAuth: (app: FirebaseApp, deps: Dependencies) => Auth;
+  readonly indexedDBLocalPersistence: Persistence;
+  readonly connectAuthEmulator: (
+    auth: Auth,
+    url: string,
+    options: { disableWarnings: boolean },
+  ) => void;
+  readonly signInWithEmailAndPassword: (
+    auth: Auth,
+    email: string,
+    password: string,
+  ) => Promise<UserCredential>;
+  readonly sendEmailVerification: (user: User) => Promise<void>;
+}
+
+/** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
+export interface Identity {
+  /**
+   * Tells `next` of each sign-in, sign-out and new ID token, starting with the session that the SDK
+   * finds in IndexedDB. It returns how to stop.
+   */
+  readonly onIdTokenChanged: (next: (user: User | null) => void) => Unsubscribe;
+  /**
+   * Signs in with an email and a password, and gives the person. Rejects with the `CodedError` of
+   * `signInFailure`, never with the error of the SDK, which may carry the email.
+   */
+  readonly signIn: (email: string, password: string) => Promise<User>;
+  /** Signs out on this device. Rejects with `IDENTITY_SIGN_OUT_FAILED`. */
+  readonly signOut: () => Promise<void>;
+  /**
+   * Sends the person signed in another email to verify their address (c7). Rejects with the
+   * `CodedError` of `verificationFailure`, or with `IDENTITY_SESSION_ENDED` if no one is signed in.
+   */
+  readonly sendEmailVerification: () => Promise<void>;
+  /**
+   * Reads the person signed in again from Identity Platform, and then takes a new ID token, so that
+   * the page and the API see whether the email is verified now (c7). Gives the same `User`, read
+   * again in place. Rejects as `sendEmailVerification` does.
+   */
+  readonly refreshUser: () => Promise<User>;
+}
+
+/** Gives the `Identity` of the SDK, loading and starting the SDK on the first call. */
+export type LoadIdentity = () => Promise<Identity>;
+
+/**
+ * The only `import()` of Firebase in the web. Each one names what it takes, so the bundler can leave
+ * the rest of the SDK out. `firebase/auth` goes first because it already depends on the app, so the
+ * second one finds its chunk loaded.
+ */
+export async function importIdentitySdk(): Promise<IdentitySdk> {
+  const {
+    connectAuthEmulator,
+    indexedDBLocalPersistence,
+    initializeAuth,
+    sendEmailVerification,
+    signInWithEmailAndPassword,
+  } = await import('firebase/auth');
+  const { initializeApp } = await import('firebase/app');
+  return {
+    connectAuthEmulator,
+    indexedDBLocalPersistence,
+    initializeApp,
+    initializeAuth,
+    sendEmailVerification,
+    signInWithEmailAndPassword,
+  };
+}
+
+/** The identity over a started `Auth`. Neither the email nor the password is kept or written. */
+function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
+  /** The person signed in now, or the end of the session if there is none. */
+  function signedIn(): User {
+    if (auth.currentUser === null) throw new CodedError(CODES.IDENTITY_SESSION_ENDED);
+    return auth.currentUser;
+  }
+
+  return {
+    onIdTokenChanged: (next) => auth.onIdTokenChanged(next),
+    async signIn(email, password) {
+      try {
+        const { user } = await sdk.signInWithEmailAndPassword(auth, email, password);
+        return user;
+      } catch (failure) {
+        throw signInFailure(failure);
+      }
+    },
+    async signOut() {
+      try {
+        await auth.signOut();
+      } catch {
+        throw new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED);
+      }
+    },
+    async sendEmailVerification() {
+      const user = signedIn();
+      try {
+        await sdk.sendEmailVerification(user);
+      } catch (failure) {
+        throw verificationFailure(failure);
+      }
+    },
+    // `reload` and `getIdToken(true)` are methods of the `User`, always in the build: the function
+    // `reload(user)` of `firebase/auth` is what the method calls. Both tell the listener of
+    // `onIdTokenChanged` with the same `User` (`_notifyListenersIfCurrent`), so the session sees
+    // `emailVerified` as it is now. The new token goes second, so that it says at least what the
+    // reading said.
+    async refreshUser() {
+      const user = signedIn();
+      try {
+        await user.reload();
+        await user.getIdToken(true);
+      } catch (failure) {
+        throw verificationFailure(failure);
+      }
+      return user;
+    },
+  };
+}
+
+/**
+ * Starts Auth as ADR-0011 decides: `initializeAuth` and not `getAuth`, so the code of popups and
+ * redirects stays out, and so does the emulator host that `getAuth` would read from a cookie named
+ * `__FIREBASE_DEFAULTS__`. The session stays in IndexedDB. With an emulator, it connects right after
+ * Auth starts, before any request, without the banner that the SDK would add to the page.
+ */
+function startAuth(sdk: IdentitySdk, config: IdentityConfig): Auth {
+  const app = sdk.initializeApp({ apiKey: config.apiKey, projectId: config.projectId });
+  const auth = sdk.initializeAuth(app, { persistence: sdk.indexedDBLocalPersistence });
+  if (config.emulatorHost !== undefined) {
+    sdk.connectAuthEmulator(auth, `http://${config.emulatorHost}`, { disableWarnings: true });
+  }
+  return auth;
+}
+
+/**
+ * Loads the SDK the first time something asks for the session, and never before. Every call while
+ * it loads, and after, gets the same `Identity`, over the same `Auth`. If it fails, the call rejects
+ * with a code and nothing else, and the next call tries again. `IDENTITY_SDK_UNAVAILABLE` means that
+ * the SDK never arrived, as without network, which is not a bug. `IDENTITY_SDK_START_FAILED` means
+ * that it arrived and refused the settings of the build, which is one.
+ */
+export function createIdentityLoader(
+  config: IdentityConfig,
+  importSdk: () => Promise<IdentitySdk> = importIdentitySdk,
+): LoadIdentity {
+  let loading: Promise<Identity> | undefined;
+
+  async function load(): Promise<Identity> {
+    let sdk: IdentitySdk;
+    try {
+      sdk = await importSdk();
+    } catch {
+      throw new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE);
+    }
+    try {
+      return identityOf(sdk, startAuth(sdk, config));
+    } catch {
+      throw new CodedError(CODES.IDENTITY_SDK_START_FAILED);
+    }
+  }
+
+  return () => {
+    loading ??= load().catch((failure: unknown) => {
+      loading = undefined;
+      throw failure;
+    });
+    return loading;
+  };
+}

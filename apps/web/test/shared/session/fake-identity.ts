@@ -1,0 +1,82 @@
+// Stand-ins for the Firebase SDK in the tests of the session and of the API client. The test
+// decides who is signed in, and when, without loading the SDK or talking to Google.
+import { vi } from 'vitest';
+
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+import type { IdentityUser, SessionIdentity } from '../../../src/shared/session/session';
+
+/** An ID token that must never appear anywhere but in the `Authorization` header of a request. */
+export const SENTINEL_TOKEN = 'sentinel-id-token-0f9e8d7c';
+
+/** The email of the person of `fakeUser`, which c7 shows on screen and nothing writes elsewhere. */
+export const FAKE_EMAIL = 'demo@example.com';
+
+/**
+ * A person signed in, as the `User` of the SDK has it: the email, whether it is verified, and
+ * tokens. One object for the whole session, as the SDK keeps it: reading the person again changes
+ * its `emailVerified` in place.
+ */
+export function fakeUser({
+  emailVerified = true,
+  tokens = [SENTINEL_TOKEN],
+}: { emailVerified?: boolean; tokens?: string[] } = {}) {
+  let next = 0;
+  return {
+    email: FAKE_EMAIL,
+    emailVerified,
+    // Each call gives the next token of the list, and the last one again once the list runs out.
+    getIdToken: vi.fn(() => {
+      const token = tokens[Math.min(next, tokens.length - 1)] ?? SENTINEL_TOKEN;
+      next += 1;
+      return Promise.resolve(token);
+    }),
+  } satisfies IdentityUser;
+}
+
+/**
+ * The identity that the loader gives, over the `Auth` of the SDK: `emit` says who is signed in, as
+ * the SDK does once it knows and after each change, and `unsubscribe` tells whether the session
+ * stopped. `signIn` gives a verified person, and `signOut` signs out, until a test says otherwise;
+ * neither tells the listener, as the SDK may do it after they resolve. `sendEmailVerification`
+ * sends nothing, and `refreshUser` gives the person last emitted, as the SDK reads its `User`
+ * again in place; with no one, it fails as the identity does.
+ */
+export function fakeIdentity() {
+  let listener: ((user: IdentityUser | null) => void) | undefined;
+  let current: IdentityUser | null = null;
+  const unsubscribe = vi.fn(() => {
+    listener = undefined;
+  });
+  const auth = {
+    onIdTokenChanged: vi.fn((next: (user: IdentityUser | null) => void) => {
+      listener = next;
+      return unsubscribe;
+    }),
+    signIn: vi.fn<SessionIdentity['signIn']>(() => Promise.resolve(fakeUser())),
+    signOut: vi.fn<SessionIdentity['signOut']>(() => Promise.resolve()),
+    sendEmailVerification: vi.fn<SessionIdentity['sendEmailVerification']>(() => Promise.resolve()),
+    refreshUser: vi.fn<SessionIdentity['refreshUser']>(() =>
+      current === null
+        ? Promise.reject(new CodedError(CODES.IDENTITY_SESSION_ENDED))
+        : Promise.resolve(current),
+    ),
+  } satisfies SessionIdentity;
+  return {
+    auth,
+    unsubscribe,
+    /** Whether a session follows this identity now. */
+    followed: () => listener !== undefined,
+    emit(user: IdentityUser | null): void {
+      current = user;
+      listener?.(user);
+    },
+  };
+}
+
+/** Lets every promise that is already settled run its callbacks, as the loader's, by waiting a task. */
+export function settle(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}

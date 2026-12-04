@@ -1,12 +1,18 @@
 import { act, render, screen } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
+import { FormattedMessage } from 'react-intl';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Redirect, Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { CodedError } from '../../../../src/shared/errors/coded-error';
 import { CODES } from '../../../../src/shared/errors/codes';
-import { ScreenFocus, ScreenTitle } from '../../../../src/shared/ui/screen/screen-focus';
+import { AppIntlProvider } from '../../../../src/shared/i18n/app-intl-provider';
+import {
+  ScreenFocus,
+  ScreenInPlace,
+  ScreenTitle,
+} from '../../../../src/shared/ui/screen/screen-focus';
 
 // Two screens made only for these tests, each with its title and something before it that can take
 // the focus, and the way to the first one from any other address, as the app does (ADR-0012).
@@ -19,6 +25,27 @@ function Screens() {
       </Route>
       <Route path="/second">
         <ScreenTitle>Second screen</ScreenTitle>
+      </Route>
+      <Route path="/from-the-catalog">
+        <ScreenTitle>
+          <FormattedMessage id="sesion.iniciar.titulo" />
+        </ScreenTitle>
+      </Route>
+      <Route path="/home">
+        <ScreenTitle home>
+          <FormattedMessage id="app.name" />
+        </ScreenTitle>
+      </Route>
+      <Route path="/untitled">
+        <ScreenTitle>{''}</ScreenTitle>
+      </Route>
+      <Route path="/blank">
+        <ScreenTitle>{'  '}</ScreenTitle>
+      </Route>
+      <Route path="/in-place">
+        <ScreenInPlace>
+          <ScreenTitle>In place</ScreenTitle>
+        </ScreenInPlace>
       </Route>
       <Route>
         <Redirect to="/" replace />
@@ -35,11 +62,13 @@ function renderScreens(
   const location = memoryLocation({ path, record: true });
   render(
     wrap(
-      <Router hook={location.hook}>
-        <ScreenFocus>
-          <Screens />
-        </ScreenFocus>
-      </Router>,
+      <AppIntlProvider>
+        <Router hook={location.hook}>
+          <ScreenFocus>
+            <Screens />
+          </ScreenFocus>
+        </Router>
+      </AppIntlProvider>,
     ),
   );
   return location;
@@ -55,6 +84,7 @@ let scrolled: Mock<(x: number, y: number) => void>;
 beforeEach(() => {
   scrolled = vi.fn();
   vi.stubGlobal('scrollTo', scrolled);
+  document.title = 'Before the app';
 });
 
 afterEach(() => {
@@ -128,6 +158,15 @@ describe('ScreenFocus and ScreenTitle', () => {
 
   // The title takes the focus from the code, but it is not a control: the tab key skips it. Without
   // the attribute, a heading could not take the focus at all.
+  // c15 takes the place of the content without a change of address (G2 § 15), and may be the first
+  // title of the load: nothing that the person did brought it, so its title takes the focus anyway.
+  it('give the focus to the title of a screen in place, also on the first load', () => {
+    renderScreens('/in-place');
+
+    expect(document.activeElement).toBe(title('In place'));
+    expect(scrolled).toHaveBeenCalledWith(0, 0);
+  });
+
   it('keep the title out of the order of the tab key', () => {
     renderScreens('/');
 
@@ -141,5 +180,56 @@ describe('ScreenFocus and ScreenTitle', () => {
 
     expect(() => render(alone)).toThrow(CodedError);
     expect(() => render(alone)).toThrow(CODES.SCREEN_FOCUS_MISSING);
+  });
+});
+
+// WCAG 2.4.2 and D-T10TEXTS: the tab of the browser names the screen that is open, with the text of
+// its title, as «{pantalla} · Cocotta» (`app.titulo_pestana`). The home page keeps «Cocotta».
+describe('ScreenTitle, in the tab of the browser', () => {
+  it('names the tab after the title of the first screen', () => {
+    renderScreens('/');
+
+    expect(document.title).toBe('First screen · Cocotta');
+  });
+
+  it('names it after the title of each new screen', () => {
+    const location = renderScreens('/');
+
+    act(() => {
+      location.navigate('/second');
+    });
+
+    expect(document.title).toBe('Second screen · Cocotta');
+  });
+
+  it('takes the text of a title that comes from the catalog', () => {
+    renderScreens('/from-the-catalog');
+
+    expect(document.title).toBe('Iniciar sesión · Cocotta');
+  });
+
+  // A title whose text has not arrived yet, or that has none, would name the tab « · Cocotta» or
+  // «undefined · Cocotta» for a moment (review of T10.6a): the tab keeps the name that it had.
+  it.each(['/untitled', '/blank'])(
+    'leaves the tab alone while the title at %s has no text',
+    (path) => {
+      const location = renderScreens('/second');
+
+      act(() => {
+        location.navigate(path);
+      });
+
+      expect(document.title).toBe('Second screen · Cocotta');
+    },
+  );
+
+  it('keeps the name of the app alone on the home page', () => {
+    const location = renderScreens('/second');
+
+    act(() => {
+      location.navigate('/home');
+    });
+
+    expect(document.title).toBe('Cocotta');
   });
 });

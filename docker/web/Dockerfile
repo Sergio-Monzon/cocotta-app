@@ -19,8 +19,13 @@ COPY packages/contracts packages/contracts
 COPY packages/tokens packages/tokens
 
 # They end up inside the public JavaScript, so build arguments are enough, and none is a secret.
-# Without a Sentry DSN, the build leaves Sentry out (ADR-0006).
+# Each one reaches `pnpm ... run build` as a variable of its environment, so none needs an ENV.
+# The build refuses to run without the web key and the project of Firebase (ADR-0011), and
+# without a Sentry DSN, it leaves Sentry out (ADR-0006).
 ARG VITE_API_BASE_URL
+ARG VITE_FIREBASE_API_KEY
+ARG VITE_FIREBASE_PROJECT_ID
+ARG VITE_FIREBASE_AUTH_EMULATOR_HOST
 ARG VITE_SENTRY_DSN
 ARG VITE_SENTRY_ENVIRONMENT
 ARG VITE_SENTRY_RELEASE

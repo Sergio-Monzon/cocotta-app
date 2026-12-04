@@ -8,7 +8,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // With their extension, so that Node can load them as they are: Vite plans to make its native
 // config loader the default, and that loader does not guess extensions.
-import { buildDefines } from './src/app/build-defines.ts';
+import { buildContentSecurityPolicy, buildDefines } from './src/app/build-defines.ts';
+import { contentSecurityPolicyPlugin } from './src/app/content-security-policy.ts';
 import messages from './src/shared/i18n/es-ES.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
@@ -79,8 +80,9 @@ function copyLicenses(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
-  // Throws when the web cannot be built as it is, before anything else runs (ADR-0006).
-  const define = buildDefines(command, loadEnv(mode, process.cwd(), 'VITE_'));
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  // Throws when the web cannot be built as it is, before anything else runs (ADR-0006, ADR-0011).
+  const define = buildDefines(command, env);
 
   const surface = readSurfaceColors();
   const name = messages['app.name'];
@@ -100,9 +102,14 @@ export default defineConfig(({ command, mode }) => {
         SURFACE_DARK: surface.dark,
         COMPACT_FROM_SCALE: readCompactFromScale(),
       }),
+      // Only in the build, with the origins of this build. `pnpm dev:web` gets no policy, because
+      // Vite serves it with inline code for hot reloading (ADR-0014).
+      command === 'build' && contentSecurityPolicyPlugin(buildContentSecurityPolicy(env)),
       copyLicenses(),
       VitePWA({
         registerType: 'autoUpdate',
+        // `registerSW.js` as a file, not inline: the policy refuses every inline script (ADR-0014).
+        injectRegister: 'script',
         manifest: {
           name,
           short_name: name,
@@ -131,6 +138,10 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         workbox: {
+          // The new worker takes over at once and controls the open page. The plugin only turns
+          // these on by itself with `injectRegister: 'auto'`, and the policy needs `'script'`.
+          clientsClaim: true,
+          skipWaiting: true,
           // Only the app shell, so the page opens with no network. There is no `runtimeCaching` on
           // purpose: the API is on another origin, no route matches it, and its answers go straight
           // to the network. With no network, the page shows its failure state, never an old answer.

@@ -1,4 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../src/app/app';
@@ -6,6 +9,45 @@ import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
+import { createSession, type SessionIdentity } from '../../src/shared/session/session';
+import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
+import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
+
+/**
+ * The rules of the page, without their comments, whose token names, such as `space.gutter`, would
+ * read as classes to `stylePage`.
+ */
+const APP_CSS = readFileSync(
+  join(import.meta.dirname, '../../src/app/app.module.css'),
+  'utf8',
+).replaceAll(/\/\*[\s\S]*?\*\//g, '');
+
+/** Opens the app at `path` once its SDK has said that no one is signed in. */
+async function renderSignedOutAt(path: string) {
+  const identity = fakeIdentity();
+  renderAt(
+    path,
+    createSession(() => Promise.resolve(identity.auth)),
+  );
+  await act(settle);
+  act(() => {
+    identity.emit(null);
+  });
+}
+
+/** Opens the app at `path` once the SDK has said who is signed in. */
+async function renderSignedInAt(path: string, emailVerified: boolean) {
+  const identity = fakeIdentity();
+  renderAt(
+    path,
+    createSession(() => Promise.resolve(identity.auth)),
+  );
+  await act(settle);
+  act(() => {
+    identity.emit(fakeUser({ emailVerified }));
+  });
+  return identity;
+}
 
 /**
  * The text of the alert, once the failure is on screen. The live region is on the page from the
@@ -16,14 +58,19 @@ async function failureShown(): Promise<string | null> {
   return screen.getByRole('alert').textContent;
 }
 
+/** A session whose SDK never arrives, so the page never knows it. */
+function unknownSession() {
+  return createSession(() => new Promise<SessionIdentity>(() => undefined));
+}
+
 /** Opens the app at `path` of jsdom's address, with an API that never answers. */
-function renderAt(path: string) {
+function renderAt(path: string, session = unknownSession()) {
   window.history.replaceState(null, '', path);
   vi.stubGlobal(
     'fetch',
     vi.fn(() => new Promise(() => undefined)),
   );
-  render(<App apiClient={createApiClient('http://api.test')} />);
+  render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
 }
 
 /** «Cocotta» at the top left of every screen, the way home (D-HEADERLINK). */
@@ -46,16 +93,50 @@ describe('App', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  // D-ACCENTRY: the button that opens the accessibility settings is at the top right of the page,
-  // after «Cocotta», in the header of the page.
-  it('puts the button «Accesibilidad» in the header of the page, after «Cocotta»', () => {
+  // D-ACCENTRY and G2 § 15, c16: «Cocotta» at the top left, and at the top right the place of the
+  // session and then the button that opens the accessibility settings, in the header of the page.
+  it('puts the place of the session and then «Accesibilidad» at the top right, after «Cocotta»', () => {
     renderAt('/');
 
     const home = homeLink();
     const button = screen.getByRole('button', { name: 'Accesibilidad' });
-    expect(home.parentElement).toBe(button.parentElement);
-    expect(home.nextElementSibling).toBe(button);
+    const actions = home.nextElementSibling;
     expect(home.parentElement?.className).toBe(styles.header);
+    expect(home.previousElementSibling).toBeNull();
+    expect(actions?.className).toBe(styles.actions);
+    expect(actions?.nextElementSibling).toBeNull();
+    expect(button.parentElement).toBe(actions);
+    expect(actions?.firstElementChild?.nextElementSibling).toBe(button);
+  });
+
+  // ADR-0011: the page does not wait for the SDK. Until it knows the session, the header keeps the
+  // place of «Iniciar sesión» or «Perfil» empty, and afterwards fills it.
+  describe('in the header, with the session', () => {
+    it('keeps the place of the session empty while the page does not know it', () => {
+      renderAt('/');
+
+      const actions = homeLink().nextElementSibling;
+      expect(actions?.firstElementChild?.childElementCount).toBe(0);
+      expect(within(screen.getByRole('banner')).getAllByRole('link')).toEqual([homeLink()]);
+    });
+
+    it('offers «Iniciar sesión» once the page knows that no one is signed in', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        '/',
+        createSession(() => Promise.resolve(identity.auth)),
+      );
+      await act(settle);
+
+      act(() => {
+        identity.emit(null);
+      });
+
+      const signIn = within(screen.getByRole('banner')).getByRole('link', {
+        name: 'Iniciar sesión',
+      });
+      expect(signIn.getAttribute('href')).toBe('/sign-in');
+    });
   });
 
   // D-HEADERLINK: «Cocotta» in the header is a link to the home page and no longer a title. Each
@@ -124,13 +205,289 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c1, at its address of ADR-0012 (D-ROUTES), loaded apart from the entry JavaScript.
+  describe('at the sign-in screen', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c1 once the page knows that no one is signed in', async () => {
+      await renderSignedOutAt('/sign-in');
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+
+    // The SDK has not answered yet: the person may be signed in, so c1 must not flash.
+    it('shows nothing of c1 while the page does not know the session', async () => {
+      renderAt('/sign-in');
+      await act(settle);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+
+    it('opens from «Iniciar sesión» in the header, with the focus on its title', async () => {
+      await renderSignedOutAt('/');
+
+      fireEvent.click(
+        within(screen.getByRole('banner')).getByRole('link', { name: 'Iniciar sesión' }),
+      );
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(window.location.pathname).toBe('/sign-in');
+      expect(document.activeElement).toBe(title);
+    });
+  });
+
+  // G2 § 15, c7, at its address of ADR-0012 (D-ROUTES): the only screen of an account whose email
+  // is not verified (D-PASSWORD), loaded apart, with «Cerrar sesión» as its other way out.
+  describe('at the screen that asks to verify the email', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c7 to an account without its email verified, named in the tab', async () => {
+      await renderSignedInAt('/verify-email', false);
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(document.title).toBe('Revisa tu correo · Cocotta');
+    });
+
+    // D-AUTHEXTRA: c1 says that the person signed out on this device, and the address says nothing.
+    it('signs out on this device, and c1 says so', async () => {
+      const identity = await renderSignedInAt('/verify-email', false);
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      await screen.findByText('has cerrado la sesión en este dispositivo.', { exact: false });
+      expect(identity.auth.signOut).toHaveBeenCalledOnce();
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+    });
+  });
+
+  // D-PASSWORD and ADR-0012: an account whose email is not verified only sees c7, from any address,
+  // in place of that address. The public home page is no exception, once the page knows who it is.
+  describe('with an account whose email is not verified', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c7 in place of the home page', async () => {
+      await renderSignedInAt('/', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    });
+
+    it('shows c7 in place of an address that the app does not know', async () => {
+      await renderSignedInAt('/no/such/page', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+    });
+
+    // The home page asks the API for its status as soon as it mounts: no request means that it
+    // never did, not even for one paint.
+    it('stays on c7 when «Cocotta» is pressed, and the home page never mounts', async () => {
+      await renderSignedInAt('/verify-email', false);
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+
+      fireEvent.click(homeLink());
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
+    });
+
+    it('sends it from c1 on to c7, as c1 sends whoever arrives signed in home', async () => {
+      await renderSignedInAt('/sign-in', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/verify-email');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeNull();
+    });
+  });
+
+  // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
+  // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
+  // verified.
+  describe('at Ajustes', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('opens from «Perfil» in the header, with the focus on its title and «Volver» at the left', async () => {
+      await renderSignedInAt('/', true);
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Perfil' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      expect(window.location.pathname).toBe('/settings');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Ajustes · Cocotta');
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/');
+      expect(back.nextElementSibling).toBe(homeLink());
+    });
+
+    it('goes home with «Volver», which then leaves the header', async () => {
+      await renderSignedInAt('/settings', true);
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' }));
+
+      expect(window.location.pathname).toBe('/');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+    });
+
+    // D-PASSWORD: an account whose email is not verified only sees c7.
+    it('sends an account without its email verified to c7 instead', async () => {
+      await renderSignedInAt('/settings', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Ajustes' })).toBeNull();
+    });
+
+    it('sends whoever is signed out to c1, with the way back to Ajustes', async () => {
+      await renderSignedOutAt('/settings');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fsettings',
+      );
+    });
+
+    it('signs out on this device, and c1 says so', async () => {
+      const identity = await renderSignedInAt('/settings', true);
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      await screen.findByText('has cerrado la sesión en este dispositivo.', { exact: false });
+      expect(identity.auth.signOut).toHaveBeenCalledOnce();
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+    });
+  });
+
+  // G2 § 15, c15: the API answered 401 to the person still signed in. c15 takes the place of the
+  // content of the screen, at the same address, loaded apart, and the header stays.
+  describe('when the API refuses the session', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c15 in place of the screen, under the same header, with the focus on its title', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/', session);
+      await act(settle);
+      const person = fakeUser();
+      act(() => {
+        identity.emit(person);
+      });
+
+      act(() => {
+        session.expire(person);
+      });
+
+      const title = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Tu sesión ha caducado',
+      });
+      expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 1 })).toEqual([
+        title,
+      ]);
+      expect(screen.getByRole('button', { name: 'Accesibilidad' })).toBeDefined();
+      expect(homeLink()).toBeDefined();
+      expect(document.activeElement).toBe(title);
+      expect(window.location.pathname).toBe('/');
+    });
+  });
+
+  // WCAG 2.4.2 and D-T10TEXTS: the tab names the screen, «{pantalla} · Cocotta», but the home page.
+  describe('in the tab of the browser', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('keeps «Cocotta» on the home page', () => {
+      renderAt('/');
+
+      expect(document.title).toBe('Cocotta');
+    });
+
+    it('names the sign-in screen', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      expect(document.title).toBe('Iniciar sesión · Cocotta');
+    });
+  });
+
+  // G2 § 15, «Medidas de la página» (D-FORMLAYOUT): a form page has `space.gutter` on each side, as
+  // its template gives it. The page around it adds none, so a phone shows one gutter and not two;
+  // the header and the home page take theirs from the page.
+  describe('with its gutters', () => {
+    const TOKENS = {
+      'space.gutter': '16px',
+      'space.section': '28px',
+      'space.stack-sm': '8px',
+      'space.stack-lg': '16px',
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+      stylePage(APP_CSS, styles, TOKENS);
+    });
+
+    afterEach(clearPageStyles);
+
+    it('adds no gutter around the column of a form page', async () => {
+      await renderSignedOutAt('/sign-in');
+      const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      // The title, inside its intro, inside the column of `FormPage`.
+      const column = title.parentElement?.parentElement;
+
+      const sides: string[] = [];
+      for (let around = column?.parentElement; around; around = around.parentElement) {
+        const style = getComputedStyle(around);
+        sides.push(style.paddingLeft, style.paddingRight);
+      }
+
+      expect(sides.length).toBeGreaterThan(0);
+      expect(new Set(sides)).toEqual(new Set(['0px']));
+    });
+
+    it('gives the header and the home page one gutter on each side', () => {
+      renderAt('/');
+
+      const header = getComputedStyle(screen.getByRole('banner'));
+      const home = getComputedStyle(
+        screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement,
+      );
+      expect([header.paddingLeft, header.paddingRight]).toEqual(['16px', '16px']);
+      expect([home.paddingLeft, home.paddingRight]).toEqual(['16px', '16px']);
+    });
+  });
+
   it('keeps the page on screen when the API is unreachable', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
 
-    render(<App apiClient={createApiClient('http://api.test')} />);
+    render(<App apiClient={createApiClient('http://api.test')} session={unknownSession()} />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
     expect(await failureShown()).toContain('no hemos podido conectar');
@@ -144,7 +501,13 @@ describe('App', () => {
     );
     const reportError = vi.fn<ReportHandledError>();
 
-    render(<App apiClient={createApiClient('http://api.test')} reportError={reportError} />);
+    render(
+      <App
+        apiClient={createApiClient('http://api.test')}
+        session={unknownSession()}
+        reportError={reportError}
+      />,
+    );
     await failureShown();
 
     expect(reportError).toHaveBeenCalledWith(expect.any(CodedError));

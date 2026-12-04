@@ -5,7 +5,8 @@ import tseslint from 'typescript-eslint';
 
 // Layers and purity come from ADR-0004, and the web gates from ADR-0008. `tools/lint-control.mjs`
 // proves that these rules fire. Limit of `@typescript-eslint/no-restricted-imports`: it only sees
-// static imports, not `import()` (ADR-0004).
+// static imports, not `import()` (ADR-0004). Where `import()` matters, as for Firebase, a selector
+// of `no-restricted-syntax` sees it.
 //
 // A later block that sets the same rule replaces its options, it does not add to them. So the
 // blocks for narrower zones repeat the patterns and selectors of the wider ones, from these names.
@@ -23,6 +24,29 @@ const SENTRY_ONLY_BY_IMPORT = [
     message: 'Load it with import(), and only with a DSN, as main.tsx does (ADR-0006).',
   },
 ];
+
+/** The one file of the web that loads Firebase, and only with `import()` (ADR-0011). */
+const IDENTITY_LOADER = 'apps/web/src/shared/identity/identity-loader.ts';
+
+const FIREBASE_MESSAGE =
+  'Only shared/identity/identity-loader.ts loads Firebase, with import() (ADR-0011).';
+
+/**
+ * Firebase never reaches the entry chunk (ADR-0011): no file of the web imports it statically, not
+ * even its loader, whose importers would then carry it. Types leave nothing in the bundle.
+ */
+const FIREBASE_ONLY_BY_IMPORT = {
+  group: ['firebase', 'firebase/*', '@firebase/*'],
+  allowTypeImports: true,
+  message: FIREBASE_MESSAGE,
+};
+
+/** And only its loader loads it with `import()`, also from a template with no placeholders. */
+const FIREBASE_IMPORT_ONLY_IN_LOADER = {
+  selector:
+    'ImportExpression:matches([source.value=/^@?firebase(\\/|$)/], [source.quasis.0.value.raw=/^@?firebase(\\/|$)/])',
+  message: FIREBASE_MESSAGE,
+};
 
 /**
  * The code of a `CodedError` reaches Sentry, so no value may be inside it (ADR-0006). It comes from
@@ -183,11 +207,23 @@ export default defineConfig(
   // Sentry only reaches the browser in the chunk of `shared/observability/sentry.ts`, which `main.tsx`
   // loads with `import()` when the build has a DSN (ADR-0006). A static import anywhere else would
   // put it in everyone's bundle. The rule does not see `import()`, and here that is the point.
+  // Firebase, the same, from its loader (ADR-0011).
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: ['apps/web/src/shared/observability/sentry.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: SENTRY_ONLY_BY_IMPORT }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [...SENTRY_ONLY_BY_IMPORT, FIREBASE_ONLY_BY_IMPORT] },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/src/shared/observability/sentry.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [FIREBASE_ONLY_BY_IMPORT] },
+      ],
     },
   },
 
@@ -198,6 +234,16 @@ export default defineConfig(
     files: ['apps/api/src/**/*.ts', 'apps/web/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', CODE_FROM_CODES],
+    },
+  },
+
+  // In the web, only the loader of Firebase may load it with `import()` (ADR-0011). The loader keeps
+  // the rule of `CodedError` from the block above.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: [IDENTITY_LOADER],
+    rules: {
+      'no-restricted-syntax': ['error', CODE_FROM_CODES, FIREBASE_IMPORT_ONLY_IN_LOADER],
     },
   },
 
@@ -224,6 +270,7 @@ export default defineConfig(
         {
           patterns: [
             ...SENTRY_ONLY_BY_IMPORT,
+            FIREBASE_ONLY_BY_IMPORT,
             {
               // `shared/api` and `features` by any relative path, also for their types.
               group: [
@@ -246,6 +293,7 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         CODE_FROM_CODES,
+        FIREBASE_IMPORT_ONLY_IN_LOADER,
         {
           // A client passed by props is still a client: the methods of `openapi-fetch`.
           selector:

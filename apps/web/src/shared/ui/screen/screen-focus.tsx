@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useIntl } from 'react-intl';
 import { useLocation } from 'wouter';
 
 import { CodedError } from '../../errors/coded-error';
@@ -48,25 +49,62 @@ function useScreenChanges(): ScreenChanges {
   return changes;
 }
 
+/** Whether the title belongs to a screen that took the place of the content, as c15. */
+const InPlaceContext = createContext(false);
+
+/**
+ * Around a screen that takes the place of the content without a change of address, as c15, «Tu
+ * sesión ha caducado» (G2 § 15): its title takes the page to the top and the focus to itself as
+ * soon as it appears, also on the first load, because nothing that the person did brought it there
+ * and a screen reader has to start reading it.
+ */
+export function ScreenInPlace({ children }: { children: ReactNode }) {
+  return <InPlaceContext value={true}>{children}</InPlaceContext>;
+}
+
+interface ScreenTitleProps {
+  /** The home page, whose tab keeps the name of the app alone, «Cocotta» (D-T10TEXTS). */
+  home?: boolean;
+  children: ReactNode;
+}
+
 /**
  * The title of a screen, its one `h1` (D-HEADERLINK). When it arrives after a change of screen, it
  * takes the page to the top and the focus to itself, so that a screen reader starts reading there
  * (G2 § 15, ADR-0012). The first title that the app shows only notes the count at which it came: an
  * address that ends somewhere else, such as one that the app does not know, is still the first load,
  * and the first load leaves the focus and the scroll alone.
+ *
+ * It also names the tab of the browser after the screen, with its own text, as
+ * «{pantalla} · Cocotta» (`app.titulo_pestana`, WCAG 2.4.2), so that every screen gets it.
  */
-export function ScreenTitle({ children }: { children: ReactNode }) {
+export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
   const { count, firstScreen } = useScreenChanges();
+  const inPlace = useContext(InPlaceContext);
+  const intl = useIntl();
   const title = useRef<HTMLHeadingElement>(null);
 
   // Before the page is painted, so that the new screen never shows at the old scroll position.
   useLayoutEffect(() => {
     firstScreen.current ??= count;
     // Also true when React runs this effect a second time on the first screen, as `StrictMode` does.
-    if (count === firstScreen.current) return;
+    if (count === firstScreen.current && !inPlace) return;
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [count, firstScreen]);
+  }, [count, firstScreen, inPlace]);
+
+  // After every render, so that the tab follows the text of the title, which may come from the
+  // catalog through a component. The text is read from the page: the title holds any node. A title
+  // with no text yet leaves the tab with the name that it had, never « · Cocotta».
+  useLayoutEffect(() => {
+    if (home) {
+      document.title = intl.formatMessage({ id: 'app.name' });
+      return;
+    }
+    const text = title.current?.textContent.trim();
+    if (!text) return;
+    document.title = intl.formatMessage({ id: 'app.titulo_pestana' }, { pantalla: text });
+  });
 
   // `tabIndex={-1}`: the code can give it the focus, and the tab key skips it, since it is no control.
   return (

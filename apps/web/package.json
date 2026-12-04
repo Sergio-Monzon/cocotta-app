@@ -21,12 +21,14 @@
     "@fontsource-variable/figtree": "5.3.0",
     "@fontsource-variable/fraunces": "5.3.0",
     "@sentry/react": "11.20.0",
+    "firebase": "13.4.0",
     "lucide-react": "1.82.0",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-intl": "12.2.2",
-    "wouter": "3.13.0"
+    "wouter": "3.13.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@storybook/react-vite": "10.6.9",

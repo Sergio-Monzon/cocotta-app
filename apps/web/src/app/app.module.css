@@ -1,27 +1,50 @@
-/* The page: the header of every screen, and its main content below, in one centered column. */
+/*
+ * The page: the header of every screen, and its main content below, in one centered column. The
+ * page adds no gutter of its own at the sides: a form page has its own (`FormPage`, D-FORMLAYOUT),
+ * so a phone shows one and not two, and the header and the other screens take theirs below.
+ */
 .page {
   display: grid;
   gap: var(--cc-space-stack-lg);
   max-width: 40rem;
   margin-inline: auto;
-  padding: var(--cc-space-section) var(--cc-space-gutter);
+  padding-block: var(--cc-space-section);
 }
 
 /*
  * The header of the page: «Cocotta», the way home, and the header icon button «Accesibilidad» at the
- * top right (D-ACCENTRY), `space.stack-sm` apart, as the title and «Cerrar» in the header of a sheet.
+ * top right (D-ACCENTRY), with the place of the session at its left (c16), `space.stack-sm` apart,
+ * as the title and «Cerrar» in the header of a sheet. On Ajustes, «Volver» goes before «Cocotta», as
+ * far apart. `space.gutter` at each side, as before.
  */
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--cc-space-stack-sm);
+  padding-inline: var(--cc-space-gutter);
 }
 
-/* The main content of a screen: its title first, and then what it shows. */
-.main {
+/*
+ * The top right of the header: the place of «Iniciar sesión» or «Perfil», and then «Accesibilidad»
+ * (G2 § 15, c16), as far apart as «Cocotta» and «Accesibilidad» were. Its start margin holds this
+ * group at the right edge of the header, so «Accesibilidad» never moves when the place of the
+ * session fills, nor when «Volver» comes before «Cocotta».
+ */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  margin-inline-start: auto;
+}
+
+/*
+ * A screen that is not a form page, as the home page: its title first, and then what it shows, with
+ * `space.gutter` at each side, as the page gave it before form pages had their own.
+ */
+.screen {
   display: grid;
   gap: var(--cc-space-stack-lg);
+  padding-inline: var(--cc-space-gutter);
 }
 
 /*

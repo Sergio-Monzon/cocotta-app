@@ -1,6 +1,6 @@
 # ADR-0012 · Las rutas de la web: wouter
 
-**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
+**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 (T10.1 y T10.6a) y el 2026-12-04 (T10.6b) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026; M2 (T10.6a), D-T10TEXTS, del 3/12/2026; M2 (T10.6b), D-SETTINGSMIN, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
 
 ## Contexto
 
@@ -73,13 +73,14 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 | Dirección | Pantalla | Llega con |
 | --- | --- | --- |
 | `/` | La portada, con su `h1` «Cocotta» (D-HEADERLINK) | T10.1 |
-| `/sign-in` | c1, iniciar sesión (G2 § 15) | T10.6 |
-| `/verify-email` | c7, verificar el correo | T10.6 |
+| `/sign-in` | c1, iniciar sesión (G2 § 15) | T10.6a |
+| `/verify-email` | c7, verificar el correo | T10.6b |
+| `/settings` | c10, Perfil › Ajustes, con solo la sección «Cuenta» (D-SETTINGSMIN). T12 añade las demás | T10.6b |
 | `/reset-password` | c8, restablecer la contraseña | T10.8 |
 | `/auth/action` | c9, la página del enlace del correo. Es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14 | T10.8 y T10.9 |
 
 - **c15, la sesión caducada, no tiene dirección:** tapa el contenido de la pantalla en la que está, sin cambiar de dirección.
-- **Las direcciones del alta y el onboarding (T11) y de Perfil › Ajustes (T12)** se fijan en su tarea y se añaden a esta tabla.
+- **Las direcciones del alta y el onboarding (T11)** se fijan en su tarea y se añaden a esta tabla. La de Perfil › Ajustes la fija D-SETTINGSMIN, con T10.6b.
 - **Ninguna dirección lleva datos de una persona.** Sentry recibe los cambios de página sin la consulta ni el fragmento (ADR-0006), así que el código que trae el enlace de un correo a `/auth/action` no sale de la web.
 
 ## Ampliación del 3/12/2026: cómo navega la web (T10.1)
@@ -96,6 +97,41 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 - **El _service worker_** ya responde a cualquier dirección menos `/licenses/` con la estructura de la aplicación (`navigateFallback` y `navigateFallbackDenylist` de `vite.config.ts`), así que un enlace profundo abre la app también sin red. `e2e/tests/service-worker.spec.ts` lo comprueba, y `vite.config.ts` no cambia.
 - **El peso:** T10.1 lleva el JavaScript de entrada de 119,94 kB a 122,51 kB con gzip, 2,57 kB más con wouter incluido, frente a los 3,0 kB que midió bundlejs solo para wouter.
 
+## Ampliación del 3/12/2026: c1, las pantallas cargadas aparte y las rutas con sesión (T10.6a)
+
+**Decide:** Claude, en T10.6a, con lo que este ADR y ADR-0011 dejaban a T10.6. El orquestador fija el reparto: la guarda, la vuelta tras iniciar sesión y el margen.
+
+- **Las pantallas cargadas aparte.** Toda pantalla que no es la portada se carga con `React.lazy`, dentro de un único `Suspense` de `app.tsx` con `fallback={null}`: mientras llega su trozo, `main` queda vacío, y su título se lleva el foco al aparecer, como cualquier otro (ScreenTitle). Cada pantalla es una exportación con nombre, así que `app.tsx` la convierte en la exportación por defecto que lee `lazy`. c1 es la primera: su trozo pesa 6,54 kB (2,63 kB con gzip), con 6,65 kB de CSS (1,40 kB con gzip), el del campo de texto, la plantilla y el botón, que la portada no usaba. Si el trozo no llega, React lanza el fallo de la importación; con el _service worker_ instalado no pasa, porque precarga todos los `.js`.
+- **La guarda de las rutas** (`app/route-guard.tsx`) decide con la sesión de la página, nunca con la API, que guarda sus propios _endpoints_. Cada redirección ocupa el lugar de la dirección en el historial (`replace`), para que «Atrás» no vuelva a una página que mandaría a otro sitio.
+  - **`RequireSession`**, para una pantalla con sesión: mientras la sesión es `unknown` no pinta nada ni se mueve, porque la persona puede tener sesión y c1 no debe aparecer un instante; sin sesión, lleva a c1 con la vuelta; con el correo sin verificar, lleva a c7 (`/verify-email`), salvo en c7 (D-PASSWORD); con el correo verificado, pinta la pantalla. Desde T10.6b protege `/verify-email` y `/settings` (ampliación del 4/12/2026).
+  - **`GuestRoute`**, para c1: mientras la sesión es `unknown` no pinta nada; quien llega con sesión va a la portada; sin sesión, pinta la pantalla. La pantalla **retiene la ruta** mientras inicia sesión: la sesión se abre antes de que c1 pregunte a la API por la cuenta (`GET /me`), y es c1 quien decide adónde va la persona o la vuelve a sacar. `GuestRoute` le da a su pantalla cómo hacerlo, como argumento de una función hija, así que `features/` no importa nada de `app/`.
+- **La vuelta tras iniciar sesión** va en el parámetro `next` de la dirección de c1, codificado: `/sign-in?next=%2Fsettings`. `RequireSession` lo escribe con la ruta y su consulta, y c1 va ahí al entrar, salvo con el correo sin verificar, que va a c7. Es lo que necesita «Iniciar sesión otra vez» de c15 (T10.6b). Cualquiera puede escribir ese parámetro en un enlace, así que c1 solo acepta **una ruta de esta app** (`features/sign-in/return-path.ts`): una `/` al principio, sin una segunda `/` ni una `\` detrás, como el `Link` de `shared/ui`, y sin caracteres de control (`\p{Cc}`), porque el analizador de URL quita los tabuladores y los saltos de línea antes de leerla, y `/`, un tabulador y `/evil.example` serían `//evil.example`. Lo demás, como `https://…`, `//…`, `/\…` o una ruta relativa, lleva a la portada. Así c1 nunca es una redirección abierta.
+- **Los enlaces de c1:** «¿Olvidaste tu contraseña?» va a `/reset-password` (c8, T10.8) y «¿Tienes una invitación? Crea tu cuenta», a `/sign-up`. **`/sign-up` es una propuesta de T10.6a:** D-ROUTES deja la dirección del alta a T11, que la confirma o la cambia en esta tabla y en el enlace. Hasta su tarea, el router lleva las dos a la portada, como cualquier dirección desconocida.
+- **El título de la pestaña** (WCAG 2.4.2, D-T10TEXTS): `ScreenTitle` pone en `document.title` «{pantalla} · Cocotta» (`app.titulo_pestana`) con el texto de su propio `h1`, leído de la página, porque el título puede ser un componente del catálogo. Lo hace tras cada pintado, así que sigue al texto si cambia. La portada lleva `home` y se queda con «Cocotta» (`app.name`). Como todas las pantallas usan `ScreenTitle`, todas lo tienen.
+- **Un solo margen a los lados** (G2 § 15, «Medidas de la página»): la página ya no pone `space.gutter` a los lados. Lo pone la cabecera, y cada pantalla: una de formulario, con `FormPage`, y las demás, como la portada, con la clase `.screen` de `app.module.css`. En un teléfono, la columna de un formulario queda a un `gutter` del borde, y no a dos, y en una pantalla ancha sigue centrada en `form.max-width`. La portada y la cabecera quedan como estaban. El ancho máximo de la página, 40 rem, sigue escrito a mano: G1 no tiene un token para él.
+
+## Ampliación del 4/12/2026: c7, Ajustes, c15 y cerrar sesión (T10.6b)
+
+**Decide:** Claude, en T10.6b, con el reparto del orquestador; D-SETTINGSMIN y D-AUTHEXTRA son del PO.
+
+- **c7, `/verify-email`,** va dentro de `RequireSession`, que deja pasar a la cuenta diga lo que diga su correo. Una cuenta ya verificada no tiene nada que hacer allí y va a la portada, en el lugar de c7. Al pulsar «Ya lo verifiqué», c7 **retiene la ruta** hasta que responde la API: el SDK puede decir que el correo está verificado antes que ella, y solo las dos juntas mandan a la persona a la portada (D-PASSWORD). El onboarding llega con T11.
+- **Ajustes (c10), `/settings`,** va dentro de `RequireSession`: solo con el correo verificado; sin él, a c7; sin sesión, a c1 con la vuelta.
+- **«Perfil» y «Volver» son enlaces, no botones.** Los dos llevan a otra pantalla, así que son `IconLink`, la variante de enlace del botón de icono de la cabecera (punto abierto de G2 § 15), con sus mismas reglas. «Perfil» abre Ajustes desde el hueco de la sesión (c16). «Volver» aparece a la izquierda de «Cocotta» solo en Ajustes y lleva a la portada, la pantalla de encima mientras Perfil no tiene más (M4). **Elección técnica de Claude:** volver atrás en el historial no sirve, porque tras las redirecciones, que ocupan el lugar de su dirección, la entrada anterior puede ser otro sitio, y la web no tiene forma fiable de saberlo. La cabecera ya no reparte el espacio entre sus hijos: el grupo de la derecha se sujeta con su margen, así que nada se mueve cuando aparece «Volver».
+- **c15 no tiene dirección** (D-ROUTES). `ExpiredSessionGate` (`app/route-guard.tsx`) rodea las pantallas en `app.tsx` y, mientras la API rechaza la sesión de quien sigue dentro (`expired`), pinta c15 en su lugar, en cualquier dirección; la cabecera se queda. **Nunca en c1:** allí la sesión solo se rechaza mientras c1 retiene la ruta para iniciar sesión, como con el 401 `ACCOUNT_NOT_FOUND` de `GET /me`, y c1 la cierra enseguida.
+- **El foco de c15:** su título no llega con un cambio de dirección, así que `ScreenFocus` no lo vería. `ScreenInPlace` (`shared/ui/screen/`) marca una pantalla que ocupa el lugar del contenido: su título se lleva el foco y la página sube en cuanto aparece, también en la primera carga, porque nada de lo que hizo la persona la trajo.
+- **«Iniciar sesión otra vez»** cierra sesión primero y después abre c1 con la vuelta a la ruta y la consulta que había debajo de c15, en el lugar de esa entrada del historial. Cerrar antes evita que `GuestRoute` mande a la portada a quien sigue con sesión.
+- **Cerrar sesión** (D-AUTHEXTRA), desde c7 y desde Ajustes, con `useSignOut` (`features/session/`): cierra sesión y después abre `/sign-in` en el lugar de la entrada, con `SIGNED_OUT_STATE` en el **estado del historial**, nunca en la dirección. c1 lo lee con `useHistoryState` de wouter y, tras su primer pintado, dice «Info: has cerrado la sesión en este dispositivo.» (`sesion.cerrada`) en el sitio de los mensajes de su formulario, para que el lector de pantalla lo anuncie. Si la guarda de la pantalla manda antes a `/sign-in?next=…`, la navegación de `useSignOut` la sustituye. Recargar c1 lo vuelve a decir, porque el estado sigue en la entrada.
+- **Una pantalla que espera** (iniciar sesión, comprobar el correo o reenviarlo) no navega ni cambia su estado si la persona ya se fue: `useOnScreen` (`shared/ui/screen/`) lo dice tras la espera. Cerrar sesión sí sigue hasta c1, aunque su pantalla ya no esté, porque la guarda la quita en cuanto la página queda sin sesión.
+- **Las pantallas cargadas aparte:** c7, Ajustes y c15, cada una en su trozo, con `React.lazy`, como c1.
+
+## Ampliación del 4/12/2026: la puerta del correo sin verificar (T10.6c)
+
+**Decide:** Claude, en T10.6c, con el reparto del orquestador; D-PASSWORD es del PO.
+
+Una cuenta con el correo sin verificar solo ve c7 (D-PASSWORD), y desde T10.6c eso se decide una sola vez para todas las rutas, no en cada pantalla: `UnverifiedEmailGate` (`app/route-guard.tsx`) rodea las pantallas en `app.tsx`, dentro de `ExpiredSessionGate`, así que c15 sigue ganando. Desde cualquier dirección que no sea `/verify-email`, también la portada y una dirección desconocida, manda la cuenta a c7, en el lugar de esa entrada del historial, y lo decide al pintar, así que la pantalla que sustituye nunca llega a montarse. `RequireSession` ya no mira el correo: solo pide una sesión. c1 conserva su regla: retiene la ruta mientras inicia sesión y lleva ella misma a la persona a c7, y quien llega a `/sign-in` con sesión va a la portada, como antes, y de allí a c7, sin que ninguna de las dos se pinte. Mientras la sesión es `unknown`, la portada se pinta como hasta ahora, porque es pública y no espera al SDK (ADR-0011): una cuenta sin verificar que abre `/` la ve hasta que el SDK responde, y entonces pasa a c7.
+
+**c7 hace una cosa cada vez.** Mientras «Ya lo verifiqué» comprueba, dice «Info: comprobando tu correo…», y mientras «Reenviar el correo» envía, «Info: enviando el correo…», como c1 con `sesion.iniciar.enviando` (D-C7TEXTS). Una segunda pulsación de cualquiera de los dos mientras corre la primera no hace nada, aunque llegue antes de que React pinte los botones inactivos. «Cerrar sesión» es lo último que pidió la persona: una comprobación o un envío que seguía en marcha termina sin mensaje y sin llevar a nadie a ninguna parte, así que el error de cerrar sesión se queda; y si cerrar sesión funcionó, la sesión ya no vuelve a abrirse con la persona que leyó la comprobación (`IDENTITY_SESSION_ENDED`). Tras una comprobación sin éxito, c7 solo sigue reteniendo la ruta si el SDK dice que el correo está verificado y la API no lo confirmó; si no, una verificación que llega por otro camino, como otra pestaña, lleva a la portada.
+
 ## Fuentes
 
 - El registro de npm (`npm view`), el 25/11/2026: las versiones, las fechas, las licencias, las dependencias y lo que pide cada una de React, de `react-router`, `@tanstack/react-router` y `wouter`.
@@ -103,4 +139,5 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 - React Router: [el anuncio de la versión 8](https://remix.run/blog/react-router-v8) (17/6/2026: React 19.2.7 o posterior, solo ESM, una versión mayor al año, arreglos de seguridad para la 7) y [su registro de cambios](https://reactrouter.com/changelog).
 - TanStack Router: [su resumen](https://tanstack.com/router/latest/docs/framework/react/overview) (tipos inferidos, rutas por código o por archivos).
 - wouter: [su README](https://github.com/molefrog/wouter) (componentes, _hooks_, `nest`, licencia Unlicense).
+- Para T10.6b, el código de wouter 3.13.0, leído el 4/12/2026: `src/use-browser-location.js` (`navigate` guarda `state` con `pushState` o `replaceState`, y `useHistoryState` lee `history.state` y lo sigue) y `src/memory-location.js` (la dirección en memoria guarda `state`, que las pruebas leen).
 - Para T10.1, el código de wouter 3.13.0, leído en `node_modules` el 3/12/2026: `src/index.js` (`Link` deja al navegador los clics con una tecla de modificación o con otro botón, y `Redirect` navega con sus opciones, también `replace`), `src/use-browser-location.js` (la navegación con `pushState` y `replaceState`) y `src/memory-location.js` (la dirección en memoria de las pruebas).

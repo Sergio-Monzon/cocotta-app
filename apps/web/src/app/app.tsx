@@ -1,16 +1,50 @@
+import { lazy, Suspense } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandler } from 'wouter';
 
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
+import { SessionSlotContainer } from '../features/session/session-slot-container';
+import { SETTINGS_PATH, SIGN_IN_PATH, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
+import type { Session } from '../shared/session/session';
+import { SessionProvider } from '../shared/session/session-provider';
+import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
+import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } from './route-guard';
+
+/**
+ * The screens other than the home page load apart from the entry JavaScript, when the person opens
+ * them (ADR-0012). Each is a named export, so it is turned into the default export that `lazy` reads.
+ */
+const SignInContainer = lazy(() =>
+  import('../features/sign-in/sign-in-container').then((module) => ({
+    default: module.SignInContainer,
+  })),
+);
+const VerifyEmailContainer = lazy(() =>
+  import('../features/verify-email/verify-email-container').then((module) => ({
+    default: module.VerifyEmailContainer,
+  })),
+);
+const SettingsContainer = lazy(() =>
+  import('../features/settings/settings-container').then((module) => ({
+    default: module.SettingsContainer,
+  })),
+);
+const SessionExpiredContainer = lazy(() =>
+  import('../features/session-expired/session-expired-container').then((module) => ({
+    default: module.SessionExpiredContainer,
+  })),
+);
 
 interface AppProps {
   apiClient: ApiClient;
+  /** The session of the page, the same one that signs the requests of `apiClient` (ADR-0011). */
+  session: Session;
   /** Reports the errors that the page handles but that are bugs. Absent without Sentry. */
   reportError?: ReportHandledError | undefined;
 }
@@ -25,37 +59,90 @@ const replaceSamePage: AroundNavHandler = (navigate, to, options) => {
 };
 
 /** The page and its screens, one for each route of ADR-0012. */
-export function App({ apiClient, reportError }: AppProps) {
+export function App({ apiClient, session, reportError }: AppProps) {
   return (
     <AppIntlProvider>
-      <Router aroundNav={replaceSamePage}>
-        <ScreenFocus>
-          <div className={styles.page}>
-            {/* «Cocotta», the way home (D-HEADERLINK), and «Accesibilidad» at the top right. */}
-            <header className={styles.header}>
-              <RouteLink href="/" className={styles.home}>
-                <FormattedMessage id="app.name" />
-              </RouteLink>
-              <AccessibilitySettingsContainer />
-            </header>
-            <main className={styles.main}>
-              <Switch>
-                <Route path="/">
-                  <ScreenTitle>
-                    <FormattedMessage id="app.name" />
-                  </ScreenTitle>
-                  <ApiStatusContainer client={apiClient} reportError={reportError} />
+      <SessionProvider session={session}>
+        <Router aroundNav={replaceSamePage}>
+          <ScreenFocus>
+            <div className={styles.page}>
+              {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
+                  session and «Accesibilidad» (G2 § 15, c16). On Ajustes, «Volver» at the top left
+                  (G2 § 15, c10), which goes to the screen above, home while Perfil has nothing
+                  else (D-SETTINGSMIN): a fixed place, so a link and not a button. */}
+              <header className={styles.header}>
+                <Route path={SETTINGS_PATH}>
+                  <IconLink href="/" name="atras" labelId="comun.volver" />
                 </Route>
-                {/* G2 has no screen and no text for a page that does not exist, so an address that
-                    the app does not know goes home, in its place in the history (ADR-0012). */}
-                <Route>
-                  <Redirect to="/" replace />
-                </Route>
-              </Switch>
-            </main>
-          </div>
-        </ScreenFocus>
-      </Router>
+                <RouteLink href="/" className={styles.home}>
+                  <FormattedMessage id="app.name" />
+                </RouteLink>
+                <div className={styles.actions}>
+                  <SessionSlotContainer />
+                  <AccessibilitySettingsContainer />
+                </div>
+              </header>
+              <main>
+                {/* Nothing shows while a screen that loads apart arrives: its title takes the focus
+                    when it does (ADR-0012). c15 takes the place of any screen once the API refuses
+                    the session, at the same address (G2 § 15). Inside it, an account whose email
+                    is not verified only reaches c7, from any address (D-PASSWORD). */}
+                <Suspense fallback={null}>
+                  <ExpiredSessionGate
+                    expired={<SessionExpiredContainer reportError={reportError} />}
+                  >
+                    <UnverifiedEmailGate>
+                      <Switch>
+                        <Route path="/">
+                          <div className={styles.screen}>
+                            <ScreenTitle home>
+                              <FormattedMessage id="app.name" />
+                            </ScreenTitle>
+                            <ApiStatusContainer client={apiClient} reportError={reportError} />
+                          </div>
+                        </Route>
+                        <Route path={SIGN_IN_PATH}>
+                          <GuestRoute>
+                            {(hold) => (
+                              <SignInContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                holdRoute={hold}
+                              />
+                            )}
+                          </GuestRoute>
+                        </Route>
+                        {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
+                            account whose email is verified gets past `UnverifiedEmailGate`. */}
+                        <Route path={SETTINGS_PATH}>
+                          <RequireSession>
+                            <SettingsContainer reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* c7, the only screen of an account whose email is not verified
+                            (D-PASSWORD), the one address where `UnverifiedEmailGate` lets it
+                            stay. */}
+                        <Route path={VERIFY_EMAIL_PATH}>
+                          <RequireSession>
+                            <VerifyEmailContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* G2 has no screen and no text for a page that does not exist, so an
+                            address that the app does not know goes home, in its place in the
+                            history (ADR-0012), and from there an account whose email is not
+                            verified goes to c7. Until their tasks, so do c8 and the sign-up. */}
+                        <Route>
+                          <Redirect to="/" replace />
+                        </Route>
+                      </Switch>
+                    </UnverifiedEmailGate>
+                  </ExpiredSessionGate>
+                </Suspense>
+              </main>
+            </div>
+          </ScreenFocus>
+        </Router>
+      </SessionProvider>
     </AppIntlProvider>
   );
 }

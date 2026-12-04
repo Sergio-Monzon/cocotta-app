@@ -163,6 +163,11 @@ services:
         # Where the browser finds the API: this machine, not the name of a service in this network.
         # It ends up inside the public JavaScript, so it is never a secret.
         VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-3000}
+        # The Auth emulator above, where the browser finds it on this machine, with the same demo
+        # project as the API. The emulator takes any web key. All three are public (ADR-0011).
+        VITE_FIREBASE_API_KEY: emulator-accepts-any-key
+        VITE_FIREBASE_PROJECT_ID: demo-cocotta
+        VITE_FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:${FIREBASE_AUTH_PORT:-9099}
         # Empty by default, so the web is built without Sentry (ADR-0006).
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
         VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-}
