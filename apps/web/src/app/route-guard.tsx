@@ -12,8 +12,9 @@ import { useSession } from '../shared/session/session-provider';
 /**
  * A screen that needs a session. Until the page knows the session, it shows nothing and goes
  * nowhere: the person may be signed in, so the sign-in screen must not flash. Without a session, it
- * sends the person to c1, with the way back; an account without its email verified only sees c7
- * (D-PASSWORD); and an account with it sees the screen.
+ * sends the person to c1, with the way back; with one, it shows the screen. Where an account without
+ * its email verified goes (D-PASSWORD) is not decided here, but once for every route, by
+ * `UnverifiedEmailGate`.
  */
 export function RequireSession({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -23,9 +24,6 @@ export function RequireSession({ children }: { children: ReactNode }) {
   if (session.status === 'unknown') return null;
   if (session.status === 'signed-out') {
     return <Redirect to={signInHref(search === '' ? path : `${path}?${search}`)} replace />;
-  }
-  if (!session.emailVerified && path !== VERIFY_EMAIL_PATH) {
-    return <Redirect to={VERIFY_EMAIL_PATH} replace />;
   }
   return children;
 }
@@ -51,6 +49,27 @@ export function GuestRoute({ children }: GuestRouteProps) {
   if (session.status === 'unknown') return null;
   if (session.status === 'signed-in' && !held) return <Redirect to="/" replace />;
   return children(hold);
+}
+
+/**
+ * An account whose email is not verified only sees c7 (D-PASSWORD). Around every route, so that no
+ * screen has to remember it: from any other address, the public home page and an address that the
+ * app does not know included, it sends the account to c7, in place of that address. It decides
+ * while it renders, so the screen it replaces never mounts, not even for one paint.
+ *
+ * c1 keeps its own rule: it holds its route while it signs in, and sends the person on itself;
+ * whoever arrives there already signed in goes home, and from there to c7. While the page does not
+ * know the session, the screens show as they would: the home page is public and does not wait for
+ * the SDK (ADR-0011), and a screen with a session shows nothing yet (`RequireSession`).
+ */
+export function UnverifiedEmailGate({ children }: { children: ReactNode }) {
+  const session = useSession();
+  const [path] = useLocation();
+  const unverified = session.status === 'signed-in' && !session.emailVerified;
+  if (unverified && path !== VERIFY_EMAIL_PATH && path !== SIGN_IN_PATH) {
+    return <Redirect to={VERIFY_EMAIL_PATH} replace />;
+  }
+  return children;
 }
 
 interface ExpiredSessionGateProps {

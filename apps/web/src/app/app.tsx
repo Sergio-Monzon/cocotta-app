@@ -14,7 +14,7 @@ import { SessionProvider } from '../shared/session/session-provider';
 import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
-import { ExpiredSessionGate, GuestRoute, RequireSession } from './route-guard';
+import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } from './route-guard';
 
 /**
  * The screens other than the home page load apart from the entry JavaScript, when the person opens
@@ -85,52 +85,57 @@ export function App({ apiClient, session, reportError }: AppProps) {
               <main>
                 {/* Nothing shows while a screen that loads apart arrives: its title takes the focus
                     when it does (ADR-0012). c15 takes the place of any screen once the API refuses
-                    the session, at the same address (G2 § 15). */}
+                    the session, at the same address (G2 § 15). Inside it, an account whose email
+                    is not verified only reaches c7, from any address (D-PASSWORD). */}
                 <Suspense fallback={null}>
                   <ExpiredSessionGate
                     expired={<SessionExpiredContainer reportError={reportError} />}
                   >
-                    <Switch>
-                      <Route path="/">
-                        <div className={styles.screen}>
-                          <ScreenTitle home>
-                            <FormattedMessage id="app.name" />
-                          </ScreenTitle>
-                          <ApiStatusContainer client={apiClient} reportError={reportError} />
-                        </div>
-                      </Route>
-                      <Route path={SIGN_IN_PATH}>
-                        <GuestRoute>
-                          {(hold) => (
-                            <SignInContainer
-                              client={apiClient}
-                              reportError={reportError}
-                              holdRoute={hold}
-                            />
-                          )}
-                        </GuestRoute>
-                      </Route>
-                      {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN), only for an
-                          account whose email is verified. */}
-                      <Route path={SETTINGS_PATH}>
-                        <RequireSession>
-                          <SettingsContainer reportError={reportError} />
-                        </RequireSession>
-                      </Route>
-                      {/* c7, the only screen of an account whose email is not verified (D-PASSWORD):
-                          `RequireSession` lets it in, whatever its email says. */}
-                      <Route path={VERIFY_EMAIL_PATH}>
-                        <RequireSession>
-                          <VerifyEmailContainer client={apiClient} reportError={reportError} />
-                        </RequireSession>
-                      </Route>
-                      {/* G2 has no screen and no text for a page that does not exist, so an address
-                          that the app does not know goes home, in its place in the history
-                          (ADR-0012). Until their tasks, so do c8 and the sign-up. */}
-                      <Route>
-                        <Redirect to="/" replace />
-                      </Route>
-                    </Switch>
+                    <UnverifiedEmailGate>
+                      <Switch>
+                        <Route path="/">
+                          <div className={styles.screen}>
+                            <ScreenTitle home>
+                              <FormattedMessage id="app.name" />
+                            </ScreenTitle>
+                            <ApiStatusContainer client={apiClient} reportError={reportError} />
+                          </div>
+                        </Route>
+                        <Route path={SIGN_IN_PATH}>
+                          <GuestRoute>
+                            {(hold) => (
+                              <SignInContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                holdRoute={hold}
+                              />
+                            )}
+                          </GuestRoute>
+                        </Route>
+                        {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
+                            account whose email is verified gets past `UnverifiedEmailGate`. */}
+                        <Route path={SETTINGS_PATH}>
+                          <RequireSession>
+                            <SettingsContainer reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* c7, the only screen of an account whose email is not verified
+                            (D-PASSWORD), the one address where `UnverifiedEmailGate` lets it
+                            stay. */}
+                        <Route path={VERIFY_EMAIL_PATH}>
+                          <RequireSession>
+                            <VerifyEmailContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* G2 has no screen and no text for a page that does not exist, so an
+                            address that the app does not know goes home, in its place in the
+                            history (ADR-0012), and from there an account whose email is not
+                            verified goes to c7. Until their tasks, so do c8 and the sign-up. */}
+                        <Route>
+                          <Redirect to="/" replace />
+                        </Route>
+                      </Switch>
+                    </UnverifiedEmailGate>
                   </ExpiredSessionGate>
                 </Suspense>
               </main>

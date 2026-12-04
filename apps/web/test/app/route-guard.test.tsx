@@ -1,10 +1,15 @@
 import { act, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
-import { Route, Router, Switch } from 'wouter';
+import { useEffect, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Redirect, Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
-import { ExpiredSessionGate, GuestRoute, RequireSession } from '../../src/app/route-guard';
+import {
+  ExpiredSessionGate,
+  GuestRoute,
+  RequireSession,
+  UnverifiedEmailGate,
+} from '../../src/app/route-guard';
 import { createSession, type IdentityUser } from '../../src/shared/session/session';
 import { SessionProvider } from '../../src/shared/session/session-provider';
 import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
@@ -34,9 +39,21 @@ function SignInProbe({ hold }: { hold: (held: boolean) => void }) {
   );
 }
 
+/** Called each time the home page of these tests mounts, even if it is replaced right after. */
+const homeMounted = vi.fn();
+
+/** The public home page, which tells `homeMounted` that it reached the page. */
+function HomePage() {
+  useEffect(() => {
+    homeMounted();
+  }, []);
+  return <p>Home page</p>;
+}
+
 /**
  * Routes made only for these tests: a page that needs a session, the screen of c7 (which an
- * account without its email verified may see), the sign-in screen and the home page.
+ * account without its email verified may see), the sign-in screen, the home page, and an address
+ * that the app does not know, which goes home, as in the app.
  */
 function Routes() {
   return (
@@ -55,20 +72,26 @@ function Routes() {
         <GuestRoute>{(hold) => <SignInProbe hold={hold} />}</GuestRoute>
       </Route>
       <Route path="/">
-        <p>Home page</p>
+        <HomePage />
+      </Route>
+      <Route>
+        <Redirect to="/" replace />
       </Route>
     </Switch>
   );
 }
 
 /**
- * The same routes behind the gate of c15, whose screen is a stand-in here: what c15 shows and does
- * is tested with its feature.
+ * The same routes behind the two gates, as `app.tsx` has them: the gate of c15, whose screen is a
+ * stand-in here (what c15 shows and does is tested with its feature), and inside it the gate of an
+ * email not verified.
  */
 function GatedRoutes() {
   return (
     <ExpiredSessionGate expired={<p>Expired screen</p>}>
-      <Routes />
+      <UnverifiedEmailGate>
+        <Routes />
+      </UnverifiedEmailGate>
     </ExpiredSessionGate>
   );
 }
@@ -104,8 +127,9 @@ function shows(text: string): boolean {
   return screen.queryByText(text) !== null;
 }
 
-// ADR-0011 and ADR-0012: a page that needs a session shows nothing until the page knows it, sends
-// whoever has none to sign in, and an account without its email verified only to c7 (D-PASSWORD).
+// ADR-0011 and ADR-0012: a page that needs a session shows nothing until the page knows it, and
+// sends whoever has none to sign in. Where an account without its email verified goes (D-PASSWORD)
+// is the gate's, below, which the app puts around every route.
 describe('RequireSession', () => {
   it('shows nothing, and goes nowhere, while the page does not know the session', async () => {
     const { location } = await openAt('/private');
@@ -133,23 +157,14 @@ describe('RequireSession', () => {
     expect(location.history).toEqual(['/sign-in?next=%2Fprivate%3Fsection%3Dcuenta']);
   });
 
-  it('sends an account without its email verified to c7, in place of the page', async () => {
+  // D-PASSWORD lives in one place, `UnverifiedEmailGate`, and not in each screen.
+  it('leaves an account without its email verified to the gate of D-PASSWORD', async () => {
     const { location, tell } = await openAt('/private');
 
     tell(fakeUser({ emailVerified: false }));
 
-    expect(location.history).toEqual(['/verify-email']);
-    expect(shows('Verify page')).toBe(true);
-    expect(shows('Private page')).toBe(false);
-  });
-
-  it('shows c7 to an account without its email verified', async () => {
-    const { location, tell } = await openAt('/verify-email');
-
-    tell(fakeUser({ emailVerified: false }));
-
-    expect(shows('Verify page')).toBe(true);
-    expect(location.history).toEqual(['/verify-email']);
+    expect(shows('Private page')).toBe(true);
+    expect(location.history).toEqual(['/private']);
   });
 
   it('shows the page to an account with its email verified', async () => {
@@ -168,6 +183,147 @@ describe('RequireSession', () => {
     tell(null);
 
     expect(location.history).toEqual(['/sign-in?next=%2Fprivate']);
+  });
+});
+
+// D-PASSWORD: an account without its email verified only sees c7. The gate sends it there from any
+// address, the public home page and an address that the app does not know included, in place of
+// that address, and the page it leaves never mounts. c1 keeps its own rule, and c15 still wins.
+describe('UnverifiedEmailGate', () => {
+  beforeEach(() => {
+    homeMounted.mockClear();
+  });
+
+  it('sends an account without its email verified from the home page to c7', async () => {
+    const { location, tell } = await openAt('/', <GatedRoutes />);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(location.history).toEqual(['/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+    expect(shows('Home page')).toBe(false);
+  });
+
+  it('sends it to c7 from a page that needs a session, in place of the page', async () => {
+    const { location, tell } = await openAt('/private', <GatedRoutes />);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(location.history).toEqual(['/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+    expect(shows('Private page')).toBe(false);
+  });
+
+  it('keeps an account without its email verified on c7', async () => {
+    const { location, tell } = await openAt('/verify-email', <GatedRoutes />);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(shows('Verify page')).toBe(true);
+    expect(location.history).toEqual(['/verify-email']);
+  });
+
+  // As when «Cocotta» is pressed on c7: the home page must not show, not even for one paint.
+  it('never mounts the home page once it knows that the email is not verified', async () => {
+    const { location, tell } = await openAt('/verify-email', <GatedRoutes />);
+    tell(fakeUser({ emailVerified: false }));
+
+    act(() => {
+      location.navigate('/');
+    });
+
+    expect(location.history).toEqual(['/verify-email', '/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+    expect(homeMounted).not.toHaveBeenCalled();
+  });
+
+  it('sends it to c7 from an address that the app does not know, never through the home page', async () => {
+    const { location, tell } = await openAt('/verify-email', <GatedRoutes />);
+    tell(fakeUser({ emailVerified: false }));
+
+    act(() => {
+      location.navigate('/no/such/page');
+    });
+
+    expect(location.history).toEqual(['/verify-email', '/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+    expect(homeMounted).not.toHaveBeenCalled();
+  });
+
+  it('sends the account to c7 once the person signs in on the home page', async () => {
+    const { location, tell } = await openAt('/', <GatedRoutes />);
+    tell(null);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(location.history).toEqual(['/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+  });
+
+  it('shows the public home page to whoever is signed out', async () => {
+    const { location, tell } = await openAt('/', <GatedRoutes />);
+
+    tell(null);
+
+    expect(shows('Home page')).toBe(true);
+    expect(location.history).toEqual(['/']);
+  });
+
+  it('shows the home page to an account with its email verified', async () => {
+    const { location, tell } = await openAt('/', <GatedRoutes />);
+
+    tell(fakeUser());
+
+    expect(shows('Home page')).toBe(true);
+    expect(location.history).toEqual(['/']);
+  });
+
+  // ADR-0011: the page does not wait for the SDK, and the home page is public.
+  it('shows the home page while the page does not know the session', async () => {
+    const { location } = await openAt('/', <GatedRoutes />);
+
+    expect(shows('Home page')).toBe(true);
+    expect(location.history).toEqual(['/']);
+  });
+
+  // c1 holds its route while it signs in, and sends the person on itself: to c7, without the email
+  // verified. Whoever arrives at c1 already signed in goes home, as before, and from there to c7.
+  it('leaves c1 on screen while it holds its route', async () => {
+    const { location, tell } = await openAt('/sign-in', <GatedRoutes />);
+    tell(null);
+    act(() => {
+      screen.getByRole('button', { name: 'hold' }).click();
+    });
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(shows('Sign-in screen')).toBe(true);
+    expect(location.history).toEqual(['/sign-in']);
+  });
+
+  it('sends an account that arrives at c1 already signed in on to c7, never through the home page', async () => {
+    const { location, tell } = await openAt('/sign-in', <GatedRoutes />);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(location.history).toEqual(['/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+    expect(shows('Sign-in screen')).toBe(false);
+    expect(homeMounted).not.toHaveBeenCalled();
+  });
+
+  it('leaves every address to c15 once the API refuses the session', async () => {
+    const { location, tell, refuse } = await openAt('/verify-email', <GatedRoutes />);
+    const person = fakeUser({ emailVerified: false });
+    tell(person);
+    refuse(person);
+
+    act(() => {
+      location.navigate('/');
+    });
+
+    expect(shows('Expired screen')).toBe(true);
+    expect(location.history).toEqual(['/verify-email', '/']);
   });
 });
 

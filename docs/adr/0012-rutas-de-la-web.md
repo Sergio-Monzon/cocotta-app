@@ -124,6 +124,12 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 - **Una pantalla que espera** (iniciar sesión, comprobar el correo o reenviarlo) no navega ni cambia su estado si la persona ya se fue: `useOnScreen` (`shared/ui/screen/`) lo dice tras la espera. Cerrar sesión sí sigue hasta c1, aunque su pantalla ya no esté, porque la guarda la quita en cuanto la página queda sin sesión.
 - **Las pantallas cargadas aparte:** c7, Ajustes y c15, cada una en su trozo, con `React.lazy`, como c1.
 
+## Ampliación del 4/12/2026: la puerta del correo sin verificar (T10.6c)
+
+**Decide:** Claude, en T10.6c, con el reparto del orquestador; D-PASSWORD es del PO.
+
+Una cuenta con el correo sin verificar solo ve c7 (D-PASSWORD), y desde T10.6c eso se decide una sola vez para todas las rutas, no en cada pantalla: `UnverifiedEmailGate` (`app/route-guard.tsx`) rodea las pantallas en `app.tsx`, dentro de `ExpiredSessionGate`, así que c15 sigue ganando. Desde cualquier dirección que no sea `/verify-email`, también la portada y una dirección desconocida, manda la cuenta a c7, en el lugar de esa entrada del historial, y lo decide al pintar, así que la pantalla que sustituye nunca llega a montarse. `RequireSession` ya no mira el correo: solo pide una sesión. c1 conserva su regla: retiene la ruta mientras inicia sesión y lleva ella misma a la persona a c7, y quien llega a `/sign-in` con sesión va a la portada, como antes, y de allí a c7, sin que ninguna de las dos se pinte. Mientras la sesión es `unknown`, la portada se pinta como hasta ahora, porque es pública y no espera al SDK (ADR-0011): una cuenta sin verificar que abre `/` la ve hasta que el SDK responde, y entonces pasa a c7.
+
 ## Fuentes
 
 - El registro de npm (`npm view`), el 25/11/2026: las versiones, las fechas, las licencias, las dependencias y lo que pide cada una de React, de `react-router`, `@tanstack/react-router` y `wouter`.

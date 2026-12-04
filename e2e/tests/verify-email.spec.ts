@@ -35,6 +35,14 @@ test.describe('Verifying the email', () => {
     await expect(page).toHaveTitle('Revisa tu correo · Cocotta');
     await expect(page.getByRole('main').getByText(account.email)).toBeVisible();
 
+    // D-PASSWORD: nothing but c7, not even the public home page, from the header or the address.
+    await page.getByRole('banner').getByRole('link', { name: 'Cocotta' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
+    await expect(title).toHaveText('Revisa tu correo');
+    await page.goto('/');
+    await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
+    await expect(title).toHaveText('Revisa tu correo');
+
     await button(page, 'Reenviar el correo').click();
     await expect(message(page, 'otro correo')).toContainText(
       'Info: te hemos enviado otro correo a',

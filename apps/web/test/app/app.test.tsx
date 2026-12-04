@@ -272,6 +272,50 @@ describe('App', () => {
     });
   });
 
+  // D-PASSWORD and ADR-0012: an account whose email is not verified only sees c7, from any address,
+  // in place of that address. The public home page is no exception, once the page knows who it is.
+  describe('with an account whose email is not verified', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c7 in place of the home page', async () => {
+      await renderSignedInAt('/', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    });
+
+    it('shows c7 in place of an address that the app does not know', async () => {
+      await renderSignedInAt('/no/such/page', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+    });
+
+    // The home page asks the API for its status as soon as it mounts: no request means that it
+    // never did, not even for one paint.
+    it('stays on c7 when «Cocotta» is pressed, and the home page never mounts', async () => {
+      await renderSignedInAt('/verify-email', false);
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+
+      fireEvent.click(homeLink());
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
+    });
+
+    it('sends it from c1 on to c7, as c1 sends whoever arrives signed in home', async () => {
+      await renderSignedInAt('/sign-in', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/verify-email');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeNull();
+    });
+  });
+
   // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
   // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
   // verified.
