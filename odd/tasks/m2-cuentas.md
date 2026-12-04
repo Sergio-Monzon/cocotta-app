@@ -1408,6 +1408,22 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **La e2e** usa `docker compose exec` en los servicios `api` y `postgres`; la CI ya ejecuta Compose. La comprobación del mismo `User` espera 2 s, porque nada en la página cambia al recibir el token.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador; `vite.config.ts`, para la precarga de los trozos; y `e2e/tests/sign-in.spec.ts` y `demo-accounts.spec.ts`, que podrían usar `signInWith` de `e2e/support/accounts.ts`.
 
+- 2026-12-04 · **La revisión nativa de T10.6b, en tres partes,** cada una con el consentimiento del PO, todas aprobadas sin correcciones:
+
+  | Parte | Commits | Riesgo y lentes | Revisión |
+  | --- | --- | --- | --- |
+  | 1 | `3a52d76` a `b37ffd9`, las correcciones de c1, c15 y el reenvío del correo | Medio, fiabilidad | `review-d3a0a5552cf78db3` |
+  | 2 | `f3a0cb1` y `6a300fc`, el aviso de c1 y c7 | Medio, fiabilidad | `review-da1f05297e20c22e` |
+  | 3 | `480b84a` a `61914dc`, «Perfil», Ajustes, las e2e y los documentos | Alto, por los procesos que lanza la e2e; las cuatro lentes | `review-82f7d729aa963604` |
+  - **Avisos que pasan a T10.6c, la unidad de correcciones:**
+    - c7 quitó su guarda síncrona contra una segunda pulsación de «Ya lo verifiqué» o «Reenviar el correo», y ninguna prueba lo cubre (R3 y R4);
+    - «Cerrar sesión» en c7 no espera a una comprobación o un reenvío en curso, y su resultado puede tapar el error de cerrar sesión (R3);
+    - el reenvío no prueba su guarda si la pantalla se cierra, y `held` no vuelve a `false` (R3);
+    - reintentar cerrar sesión tras un fallo no tiene prueba (R3);
+    - e2e: el correo de `reachVerifyEmail` solo usa `Date.now()` (R2), la fecha fija del _fixture_ de `GET /me` no se explica (R2), la espera fija de 2 s puede fallar en una CI lenta (R3), y el `DELETE` de `deleteAccountRow` interpola el alias, aunque lo filtra antes (R1, sugerencia).
+  - **También en T10.6c, de D-PASSWORD:** una cuenta sin verificar solo ve c7. Hoy puede ver la portada, que es pública.
+  - **Sigue abierto:** ninguna pantalla cargada aparte, ahora también Ajustes, tiene pantalla de error si su trozo no llega (R4).
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
