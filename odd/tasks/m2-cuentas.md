@@ -1485,6 +1485,11 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **T11:** el alta inicia sesión con el correo sin verificar y después pide el primer correo. En cuanto la sesión se abre, la puerta mandaría la pantalla del alta a c7, y `useOnScreen` cortaría lo que queda; su dirección necesita la misma excepción que c1, que retiene la ruta mientras termina.
   - **Sin hacer, fuera de lo autorizado:** `.claude/rules/web.md` todavía dice que una pantalla con sesión va dentro de `RequireSession` y no nombra `UnverifiedEmailGate`; el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
+- 2026-12-04 · **La revisión nativa de T10.6c no se pudo hacer,** por un fallo de Gentle AI. Su evaluación dio riesgo alto con el motivo `dangerous_sink`, seguramente por el `sh -c` con `psql` del ayudante de la e2e, y su propio inicio no acepta ese motivo: «unsupported negotiated START risk reason "dangerous_sink"» (`candidate_context_unavailable`). Reintentarlo fallaría igual.
+  - **El fallo ya está informado y corregido:** es el issue cerrado [#5195](https://github.com/Gentleman-Programming/gentle-ai/issues/5195) de `Gentleman-Programming/gentle-ai`. La corrección (`c13d4b7`) sale publicada desde la v4.1.0, y la última estable es la v5.1.0. La versión instalada aquí, `4.0.0-20260928233426-d96a5d4f021b`, es anterior a esa corrección, así que, con el permiso del PO para informar, no se abre ni se comenta nada: lo que toca es instalar una versión con la corrección.
+  - **Con el OK del PO, se salta la revisión nativa de este cambio solamente,** con la invocación «Saltar esta vez» de Gentle AI, que respondió `declined_this_candidate` sobre el mismo objetivo. Las revisiones futuras siguen activas. El código de T10.6c, de `04357ef` a `4f0d833`, lo cubre el `security-review` del tramo 11 antes del PR.
+  - **Además,** `4f0d833` añade a las reglas de la web la línea de `UnverifiedEmailGate`, con la excepción que necesitarán c9 y el alta.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
