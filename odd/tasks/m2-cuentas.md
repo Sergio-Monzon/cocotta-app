@@ -1552,6 +1552,10 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **`zod`** se sube a la vez en la web y en los contratos.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
+- 2026-12-04 · **La revisión nativa de T10.7,** de `fbab59d` a `ff7affc`, con el consentimiento del PO: riesgo alto, por el código de seguridad de `content-security-policy.ts`, y las cuatro lentes (`review-b93a0e6d182a1d3e`). **Pide una corrección:** R4-unexecuted-csp-e2e, crítico. La CSP se aplica en toda la web desde el primer despliegue, y la e2e que la comprueba sobre la web compilada y servida nunca se ha ejecutado, porque Docker no arranca.
+  - **El PO decide esperar a Docker:** la revisión queda abierta, en `correction_required`, hasta que Docker Desktop vuelva. Entonces se pasa la e2e completa y se hace la corrección con lo que salga. Las otras opciones eran una prueba sin Docker sobre la web compilada, servida con el servidor estático de Storybook, o abandonar la revisión.
+  - **El tramo 11 queda parado** hasta entonces: ni su `security-review` ni su PR.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1570,4 +1574,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El `security-review` del tramo 11 y su PR. El tramo, la sesión, está en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`, con sus cuatro tareas hechas: T10.4 (`5e59d88`), T10.5 (`f739944`), T10.6a (de `e1ccb67` a `9fa1939`), T10.6b (de `3a52d76` a `0deb4ba`), T10.6c (`52cadd0`, `a5fa6a0` y `38a640e`) y T10.7 (de `909dac6` a `6d411e2`). T10.6c se quedó sin revisión nativa por el fallo de Gentle AI, y la de T10.7 queda para el orquestador. Las e2e de T10.6b, T10.6c y T10.7 están escritas y sin ejecutar, porque Docker no arranca: hay que pasarlas antes de fusionar, también porque desde T10.7 todas recorren la página con la política. Lo que T9 y T10.1 a T10.7 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026 y el 4/12/2026.
+Arreglar Docker Desktop (el PO). Después, `pnpm test:e2e` con todo el tramo 11, la corrección de la revisión de T10.7 (`review-b93a0e6d182a1d3e`, `correction_required`) con lo que salga, el `security-review` del tramo 11, que cubre también T10.6c, y su PR.
