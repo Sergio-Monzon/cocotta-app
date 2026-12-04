@@ -312,14 +312,14 @@ describe('createSession', () => {
     // The email is shown on c7, and only there: nothing else of the session holds it.
     it('gives the email of the person signed in, and none once they sign out', async () => {
       const { session, identity } = await following();
-      expect(session.email()).toBeUndefined();
+      expect(session.email()).toBe('');
 
       identity.emit(fakeUser());
       expect(session.email()).toBe(FAKE_EMAIL);
       expect(JSON.stringify(session.state())).not.toContain(FAKE_EMAIL);
 
       identity.emit(null);
-      expect(session.email()).toBeUndefined();
+      expect(session.email()).toBe('');
     });
   });
 

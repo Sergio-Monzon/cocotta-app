@@ -101,8 +101,8 @@ export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
       document.title = intl.formatMessage({ id: 'app.name' });
       return;
     }
-    const text = title.current?.textContent.trim() ?? '';
-    if (text === '') return;
+    const text = title.current?.textContent.trim();
+    if (!text) return;
     document.title = intl.formatMessage({ id: 'app.titulo_pestana' }, { pantalla: text });
   });
 

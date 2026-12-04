@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Redirect, useLocation } from 'wouter';
 
 import type { ApiClient } from '../../shared/api/client';
@@ -37,18 +37,16 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
   const [, navigate] = useLocation();
   const [screen, setScreen] = useState<Screen>({ busy: false });
   const [held, setHeld] = useState(false);
-  // A second press, of either button, while one of them runs, does nothing (c3, as c1).
-  const busy = useRef(false);
+  // While one of the two buttons runs, both are inactive: a second press of either goes to
+  // `onInactiveClick`, and does nothing. React renders the inactive buttons at the end of the press,
+  // before the next one arrives.
   const onScreen = useOnScreen();
   const signOut = useSignOut(reportError);
 
   async function check() {
-    if (busy.current) return;
-    busy.current = true;
     setHeld(true);
     setScreen({ busy: true });
     const outcome = await checkVerification({ session: actions, client, reportError });
-    busy.current = false;
     if (!onScreen.current) return;
     if (outcome.verified) {
       navigate('/', { replace: true });
@@ -58,11 +56,8 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
   }
 
   async function resend() {
-    if (busy.current) return;
-    busy.current = true;
     setScreen({ busy: true });
     const messageId = await resendVerification({ session: actions, reportError });
-    busy.current = false;
     if (onScreen.current) setScreen({ busy: false, messageId });
   }
 
@@ -71,7 +66,7 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
   }
   return (
     <VerifyEmailView
-      email={actions.email() ?? ''}
+      email={actions.email()}
       busy={screen.busy}
       // The newest wins: signing out clears the message, so that its error shows.
       messageId={screen.messageId ?? (signOut.failed ? 'comun.error_servidor' : undefined)}

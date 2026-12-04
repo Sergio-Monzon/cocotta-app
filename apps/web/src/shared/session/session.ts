@@ -91,8 +91,11 @@ export interface SessionActions {
    * resolves, the state of the page has it. Rejects with the `CodedError` of the identity.
    */
   readonly refreshEmailVerification: () => Promise<{ emailVerified: boolean }>;
-  /** The email of the person signed in, which c7 shows on screen and nothing writes anywhere else. */
-  readonly email: () => string | undefined;
+  /**
+   * The email of the person signed in, which c7 shows on screen and nothing writes anywhere else; an
+   * empty text while no one is.
+   */
+  readonly email: () => string;
 }
 
 export interface Session extends ApiSession, SessionActions {
@@ -205,6 +208,6 @@ export function createSession(
       see(person);
       return { emailVerified: person.emailVerified };
     },
-    email: () => user?.email ?? undefined,
+    email: () => user?.email ?? '',
   };
 }

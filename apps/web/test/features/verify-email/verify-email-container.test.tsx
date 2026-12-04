@@ -174,6 +174,30 @@ describe('VerifyEmailContainer', () => {
     });
   });
 
+  describe('with «Reenviar el correo», once the person left', () => {
+    it('changes nothing when the email is sent after the person left', async () => {
+      const { identity, location } = await openVerifyEmail();
+      let finish: () => void = () => undefined;
+      identity.auth.sendEmailVerification.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      fireEvent.click(button('Reenviar el correo'));
+
+      act(() => {
+        location.navigate('/');
+      });
+      await act(async () => {
+        finish();
+        await settle();
+      });
+
+      expect(screen.getByText('Home')).toBeDefined();
+      expect(screen.queryByText('otro correo', { exact: false })).toBeNull();
+    });
+  });
+
   describe('with «Ya lo verifiqué»', () => {
     it('reads the person again and goes home, in place of c7, once the email is verified', async () => {
       const { identity, person, fetch, location } = await openVerifyEmail({

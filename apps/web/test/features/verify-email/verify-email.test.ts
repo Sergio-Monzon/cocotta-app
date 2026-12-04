@@ -85,11 +85,12 @@ describe('resendVerification', () => {
     expect(page.reportError).not.toHaveBeenCalled();
   });
 
-  it('reports any other failure with its code alone, and never the email', async () => {
+  it.each([
+    new CodedError(CODES.IDENTITY_VERIFICATION_FAILED),
+    new Error(`Firebase: ${FAKE_EMAIL}`),
+  ])('reports any other failure with its code alone, and never the email (%#)', async (failure) => {
     const page = await unverifiedPage();
-    page.identity.auth.sendEmailVerification.mockRejectedValueOnce(
-      new CodedError(CODES.IDENTITY_VERIFICATION_FAILED),
-    );
+    page.identity.auth.sendEmailVerification.mockRejectedValueOnce(failure);
 
     await expect(resendVerification(page)).resolves.toBe('comun.error_servidor');
     expect(page.reportError).toHaveBeenCalledOnce();

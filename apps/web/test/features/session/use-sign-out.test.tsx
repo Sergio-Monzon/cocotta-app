@@ -1,0 +1,86 @@
+import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+
+import { useSignOut } from '../../../src/features/session/use-sign-out';
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
+import { createSession } from '../../../src/shared/session/session';
+import { SessionProvider } from '../../../src/shared/session/session-provider';
+import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
+
+/** The hook on a page at `/settings`, signed in, with the location in memory. */
+async function signOutHook(reportError?: ReportHandledError) {
+  const identity = fakeIdentity();
+  const session = createSession(() => Promise.resolve(identity.auth));
+  const location = memoryLocation({ path: '/settings', record: true });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <SessionProvider session={session}>
+      <Router hook={location.hook}>{children}</Router>
+    </SessionProvider>
+  );
+  const hook = renderHook(() => useSignOut(reportError), { wrapper });
+  await act(settle);
+  act(() => {
+    identity.emit(fakeUser());
+  });
+  return { identity, location, hook };
+}
+
+// What c7, Ajustes and c15 share: sign out on this device, then c1 (D-AUTHEXTRA). Their screens test
+// what the person sees; these, what no button can show.
+describe('useSignOut', () => {
+  it('signs out once when it is asked twice before the page renders again', async () => {
+    const { identity, location, hook } = await signOutHook();
+
+    await act(async () => {
+      hook.result.current.signOut({ href: '/sign-in' });
+      hook.result.current.signOut({ href: '/sign-in' });
+      await settle();
+    });
+
+    expect(identity.auth.signOut).toHaveBeenCalledOnce();
+    expect(location.history).toEqual(['/sign-in']);
+  });
+
+  // A build without Sentry has no reporter: the failure still shows.
+  it('says that it failed without a reporter, as in a build without Sentry', async () => {
+    const { identity, hook } = await signOutHook();
+    identity.auth.signOut.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+
+    await act(async () => {
+      hook.result.current.signOut({ href: '/sign-in' });
+      await settle();
+    });
+
+    expect(hook.result.current).toMatchObject({ leaving: false, failed: true });
+  });
+
+  it('changes no state of a screen that left before the failure, and still reports it', async () => {
+    const reportError = vi.fn<ReportHandledError>();
+    const { identity, location, hook } = await signOutHook(reportError);
+    let fail: () => void = () => undefined;
+    identity.auth.signOut.mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        fail = () => {
+          reject(new CodedError(CODES.IDENTITY_SIGN_OUT_FAILED));
+        };
+      }),
+    );
+    act(() => {
+      hook.result.current.signOut({ href: '/sign-in' });
+    });
+
+    hook.unmount();
+    await act(async () => {
+      fail();
+      await settle();
+    });
+
+    expect(reportError).toHaveBeenCalledOnce();
+    expect(location.history).toEqual(['/settings']);
+  });
+});
