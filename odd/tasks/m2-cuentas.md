@@ -128,9 +128,9 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - [ ] tramo 11, la sesión, con `security-review`:
     - [x] T10.4 — el SDK de Firebase cargado solo cuando hace falta, desde un solo módulo, con su regla de ESLint, la configuración pública y el emulador en Compose (ADR-0011). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arranca, y con el aviso alto de `@grpc/grpc-js` por decidir antes del PR («Avisos abiertos»);
     - [x] T10.5 — el cliente con el token, la lectura de `code` del cuerpo `ApiError`, la señal de un 401 para c15 y el hueco de la cabecera de c16; además, cuenta las preguntas previas de CORS por pantalla, y T14 decide `Access-Control-Max-Age` con el tiempo de ida y vuelta real (ADR-0002). Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, pendiente porque Docker no arranca; las preguntas previas por pantalla las cuenta la e2e de T10.6, que tiene las pantallas con sesión;
-    - [ ] T10.6 — las pantallas de la sesión, en dos unidades, como las parte el orquestador el 3/12/2026:
+    - [x] T10.6 — las pantallas de la sesión, en dos unidades, como las parte el orquestador el 3/12/2026. Hecha el 4/12/2026, salvo `pnpm test:e2e`:
       - [x] T10.6a — c1, con c2 y c3, las rutas protegidas, la elección tras `GET /me`, el título de la pestaña (`app.titulo_pestana`) y las pantallas cargadas aparte, con la e2e de la cuenta del README, que cuenta además las preguntas previas de CORS. Hecha el 3/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
-      - [ ] T10.6b — c7, c15, cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), y el enlace de icono «Perfil», con sus e2e;
+      - [x] T10.6b — c7, c15, cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), y el enlace de icono «Perfil», con sus e2e. Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
     - [ ] T10.7 — la CSP y las cabeceras de seguridad, con su ADR;
   - [ ] tramo 12, los enlaces del correo:
     - [ ] T10.8 — c8 y c9 para restablecer la contraseña, con `@cocotta/domain` en la web;
@@ -1324,6 +1324,90 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - c1 llama a `navigate` y cambia su estado tras la espera del inicio de sesión aunque la pantalla ya se haya cerrado (R3).
   - **Avisos que quedan abiertos:** la importación de una pantalla cargada aparte, si falla, no tiene pantalla de error ni texto en G2; la e2e de la cuenta huérfana y de la cuenta del README espera a Docker o a la CI; enviar los campos vacíos no tiene prueba propia; y la vuelta con fragmento solo se prueba en unitarias (R3).
 
+- 2026-12-04 · **T10.6b hecha: c7, c15, cerrar sesión, el Ajustes mínimo y el enlace de icono «Perfil».** **SEG.** Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (la identidad, la sesión, tres pantallas, la guarda, la app, un átomo nuevo y sus pruebas) y lee más de 4 (G2 § 0.2 y § 15 y su catálogo, ADR-0011, ADR-0012, las reglas de la web, este documento, la app, la sesión, el cliente, el cargador, la plantilla, los átomos de la cabecera, las e2e y el código de `@firebase/auth` 1.13.11 y wouter 3.13.0). Un día de calendario, el 4/12/2026 (D-MEASURE). Rama `feat/m2-web-session`. Nueve commits desde `210f643`, cada uno con sus pruebas y por debajo de las 1.200 líneas que pidió el orquestador, porque la revisión nativa rechaza un candidato de unas 2.700 (`lens_context_budget_exceeded`). La revisión nativa queda para el orquestador.
+
+  | Commit    | Qué                                                       | Añadidas y quitadas |
+  | --------- | --------------------------------------------------------- | ------------------- |
+  | `3a52d76` | Los tres avisos de la revisión de T10.6a, y `useOnScreen` | 125 y 7             |
+  | `88d51d9` | c15, su puerta y `useSignOut`                             | 575 y 40            |
+  | `b37ffd9` | La sesión reenvía el correo y vuelve a leer a la persona  | 368 y 16            |
+  | `f3a0cb1` | c1 dice «has cerrado la sesión»                           | 137 y 7             |
+  | `6a300fc` | c7                                                        | 985 y 4             |
+  | `480b84a` | `IconLink`, «Perfil», «Volver» y Ajustes                  | 630 y 43            |
+  | `e852d87` | Las e2e de c7, Ajustes y c15, y sus estados en axe        | 407 y 1             |
+  | `177f54f` | ADR-0011, ADR-0012 y las reglas de la web                 | 58 y 12             |
+  | `0deb4ba` | Las ramas sin cubrir de c7 y de cerrar sesión             | 130 y 21            |
+
+  En total, 3.415 líneas añadidas y 151 quitadas, más este documento. Cada commit compila y pasa sus pruebas por separado; `f3a0cb1` se comprobó solo, con el resto del árbol apartado, porque se separó de c7 para que este no pasara de 1.200.
+
+  - **Los avisos de T10.6a** (`3a52d76`): `auth/missing-email` da el error neutro; el título de la pestaña no cambia mientras el `h1` no tiene texto; y c1 no navega ni cambia su estado si la persona se fue mientras iniciaba sesión, con `useOnScreen` (`shared/ui/screen/`).
+  - **c15** (ADR-0012): `ExpiredSessionGate` la pinta en lugar de las pantallas, en cualquier dirección y con la cabecera, mientras la sesión está `expired`, salvo en `/sign-in`, donde solo ocurre mientras c1 retiene la ruta. `ScreenInPlace` da el foco a su título aunque la dirección no cambie, también en la primera carga. «Iniciar sesión otra vez» cierra sesión y abre `/sign-in?next=<ruta y consulta>` en el lugar de la entrada; si cerrar falla, `comun.error_servidor` y se informa `IDENTITY_SIGN_OUT_FAILED`. Usa `FormPage`, sin formulario. Textos: `sesion.caducada.titulo`, `.texto` y `.boton`.
+  - **Cerrar sesión** (D-AUTHEXTRA), desde c7 y Ajustes, con `useSignOut` (`features/session/`): cierra sesión y abre `/sign-in` con `SIGNED_OUT_STATE` en el estado del historial, nunca en la dirección. c1 lo lee con `useHistoryState` y, tras su primer pintado, dice «Info: has cerrado la sesión en este dispositivo.» (`sesion.cerrada`) donde van los mensajes de su formulario; un error al iniciar sesión ocupa después ese sitio. Un fallo al cerrar: `comun.error_servidor` y el informe con su código.
+  - **c7, `/verify-email`** (`features/verify-email/`), dentro de `RequireSession`: el título, `verificar.texto` con el correo aislado entre FSI y PDI, «Ya lo verifiqué» (principal, con los mensajes encima), `verificar.ayuda` encima de «Reenviar el correo» (secundario, descrito por ella) y «Cerrar sesión» (neutro). No envía ningún correo al abrirse: el primero lo pide el alta (T11). Una cuenta verificada que llega va a la portada.
+    - **«Reenviar el correo»:** `verificar.reenviado` (Info); con el freno de Identity Platform, `verificar.demasiados` (Aviso); sin red, `comun.sin_conexion`; cualquier otro fallo, `comun.error_servidor`, informado como `IDENTITY_VERIFICATION_FAILED`.
+    - **«Ya lo verifiqué»:** la sesión vuelve a leer a la persona (`reload()`) y pide un token nuevo (`getIdToken(true)`), y después la web pide `GET /me` con él. Solo si los dos dicen verificado va a la portada; si no, `verificar.pendiente` (Aviso). Mientras comprueba, los dos botones quedan inactivos, y c7 retiene la ruta, porque el SDK puede decir verificado antes que la API. Un 401 lleva a c15.
+    - **El SDK, comprobado en `@firebase/auth` 1.13.11:** `sendEmailVerification` entra por su nombre en `IdentitySdk` y en el `import()`; `reload` y `getIdToken` son métodos del `User` y no entran, como `signOut` (ADR-0011). **Lo que quedaba abierto en T10.5:** `reload()` y `getIdToken(true)` avisan a `onIdTokenChanged` con el mismo `User` ya leído (`_notifyListenersIfCurrent`), así que la sesión ve `emailVerified` al día; además lo lee al terminar, como `signIn`. Tres códigos nuevos: `IDENTITY_SESSION_ENDED`, `IDENTITY_VERIFICATION_FAILED` e `IDENTITY_VERIFICATION_THROTTLED`.
+    - **El correo** sale de `email()` de la sesión, no de su estado, y solo se pinta en c7.
+  - **Ajustes, `/settings`** (D-SETTINGSMIN, `features/settings/`), dentro de `RequireSession`, solo con el correo verificado: «Ajustes» con `FormPage` y la sección «Cuenta» como `FormPageGroup` con su `h2` (`ajustes.cuenta`), «Cerrar sesión» neutro y `sesion.cerrar.ayuda` debajo, que lo describe.
+  - **«Perfil»** (`new-component`): `IconLink`, un átomo nuevo en `shared/ui/atoms/icon-link/`, la variante de enlace del botón de icono de la cabecera. Es el `Link` de wouter, un `<a href>`, con la clase de `icon-button.module.css`, no una copia: 44 × 44, el icono a `icon.size.md`, sin color al pasar el puntero ni al pulsar, hundido 1 px al pulsar y el anillo de G1 (D-HEADERICON y D-HEADERICONSTATE). Llena el hueco de la sesión con `user` y `nav.perfil`, en lugar del `TODO(T10.6b)`. Sin valores nuevos ni preguntas de tokens. El control negativo del contraste de la skill no aplica: no tiene texto, y axe no mide el color de un icono.
+  - **«Volver»** (G2 § 15, c10), elección técnica de Claude escrita en ADR-0012: el mismo `IconLink`, con el icono propio `atras` y `comun.volver`, a la izquierda de «Cocotta» solo en Ajustes, y lleva a la portada, la pantalla de encima mientras Perfil no tiene más. Volver atrás en el historial no sirve: tras las redirecciones, que ocupan el lugar de su entrada, la anterior puede ser otro sitio. La cabecera sujeta su grupo de la derecha con su margen, y no cambia nada más.
+  - **Catálogo:** diecisiete claves de G2, byte a byte: `ajustes.cuenta` y `.titulo`; `comun.volver`; `sesion.caducada.boton`, `.texto` y `.titulo`; `sesion.cerrada`, `sesion.cerrar` y `.ayuda`; y `verificar.ayuda`, `.demasiados`, `.pendiente`, `.reenviado`, `.reenviar`, `.texto`, `.titulo` y `.ya`.
+  - **Historias:** `Features/SessionExpired` (3), `Features/VerifyEmail` (8), `Features/Settings` (3) y `Atoms/IconLink` (3); `Features/SessionSlot/SignedIn` enseña «Perfil». Los estilos calculados miden en Chromium el enlace de icono como el botón de icono, en los cuatro temas.
+  - **e2e, escritas y sin ejecutar, porque Docker no arranca** (`e2e/tests/session.spec.ts`, `verify-email.spec.ts` y `accessibility.spec.ts`, con `e2e/support/accounts.ts`):
+    - **Ajustes:** la cuenta del README entra, abre «Perfil», llega a Ajustes con el foco en su título y «Volver», cierra sesión y c1 dice «Info: has cerrado la sesión en este dispositivo.» en `/sign-in`, sin nada más en la dirección.
+    - **c7:** una cuenta nueva, con un código de `invitation:create` dentro del contenedor de la API y `POST /accounts`, entra y llega a c7; «Reenviar el correo» da el Info, «Ya lo verifiqué» el Aviso, y tras aplicar en el emulador el código de ese correo (`oobCodes` y `accounts:update`), va a la portada. Otra cuenta cierra sesión desde c7.
+    - **c15 con la cuenta del README:** `GET /health` con su token responde 401 (`page.route`), porque esa cuenta no se borra; c15 aparece en la portada con el foco, sigue en Ajustes, y «Iniciar sesión otra vez» lleva a `/sign-in?next=%2Fsettings` y de vuelta a Ajustes.
+    - **c15 de verdad:** una cuenta nueva cuya fila se borra con `psql` en el contenedor de Postgres; «Ya lo verifiqué» recibe el 401 de la API. **El mismo `User`** (aviso de T10.5): otra pestaña de la misma persona pide un token nuevo, el SDK de la primera lo lee de IndexedDB y avisa con el mismo objeto, y c15 tiene que seguir 2 s después, más de dos sondeos de 800 ms. Revocar los tokens de actualización no servía: el _guard_ solo mira `checkRevoked` en las rutas de D-FRESHSESSION, y `GET /me` no es una.
+    - **axe en los cuatro temas:** c7 en reposo y con `verificar.pendiente` (un usuario solo del emulador, con `GET /me` respondido por la prueba), Ajustes y c15.
+  - **Rojo y verde:**
+    - **Rojo observado,** contra sustitutos vacíos o antes del código: los avisos de T10.6a, 4 de 4; la puerta de c15, 2 de 17 contra una que siempre pinta el contenido; c15, 6 de 6; la app con c15, 1; la identidad y la sesión de c7, 22 de 117 en 4 archivos; el recorrido de c7, 20 de 20; la señal de c1, 9 (7 de la lectura del estado y 2 de la pantalla); el contenedor de c7, 12 de 13 (la que no envía nada al abrirse ya pasaba con el sustituto); la app con c7, 2; `IconLink`, 3 de 3; el hueco, 2; Ajustes, 4 de 4; la app con Ajustes, 5 de 5.
+    - **Rojo no observado:** la prueba de `ScreenInPlace` se escribió justo después de su código; se vio fallar quitando la condición. Las de `0deb4ba` cubren ramas de código ya escrito; la del freno de `useSignOut` falla al quitarlo.
+    - **Verde:** todas, salvo dos correcciones de las propias pruebas: la de la señal de c1 buscaba una sola región `status`, y había tres; y una prueba de la app que esperaba c7 desde la portada se quitó, porque la portada es pública.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan, sobre las 894 de la web:
+
+    | Mutación                                                       | Falla |
+    | -------------------------------------------------------------- | ----- |
+    | c15 pintada en c1 mientras retiene la ruta                     | 1     |
+    | Cerrar sesión, también «Iniciar sesión otra vez», sin cerrarla | 11    |
+    | La vuelta de c15 no se pasa                                    | 1     |
+    | La vuelta de c15 es la dirección entera, no una ruta           | 2     |
+    | «Ya lo verifiqué» sin token nuevo (`getIdToken()` sin `true`)  | 1     |
+    | «Ya lo verifiqué» sin volver a leer a la persona               | 7     |
+    | «Perfil» como `<button>`                                       | 7     |
+    | Cerrar sesión desde Ajustes sin el «Info» de c1                | 2     |
+    | c1 sin leer el estado del historial                            | 4     |
+    | `/settings` con el correo sin verificar                        | 1     |
+    | c7 sin retener la ruta mientras comprueba                      | 1     |
+    | c7 envía un correo al abrirse                                  | 3     |
+    | El título de c15 sin el foco (`ScreenInPlace` sin efecto)      | 3     |
+    | `useSignOut` sin su freno ante dos llamadas                    | 1     |
+
+  - **Comprobaciones,** con el código de `0deb4ba`:
+    - `pnpm format:check`: todos los archivos con el formato de Prettier;
+    - `pnpm lint`, `pnpm lint:css` y `pnpm typecheck`, con la e2e: sin errores;
+    - `pnpm lint:control`: las 14 reglas saltan como deben;
+    - `pnpm check:no-coverage-ignore`: ninguno en 264 archivos;
+    - `pnpm test`: 120 archivos y 2.149 pruebas en verde, 101 más que en T10.6a;
+    - `pnpm test:web`: 57 archivos y 899 pruebas en verde. Medida como en T10.1: 100 % de sentencias (932), 99,32 % de ramas (592 de 596), 100 % de funciones y 100 % de líneas. Los archivos nuevos y cambiados, al 100 %; las 4 ramas sin cubrir siguen en `shared/observability`;
+    - `VITE_API_BASE_URL=http://127.0.0.1:3000 VITE_FIREBASE_API_KEY=placeholder VITE_FIREBASE_PROJECT_ID=demo-cocotta pnpm build:web`: compila;
+    - el JavaScript de entrada no tiene `identitytoolkit`, `securetoken`, `signInWithPassword` ni `sendOobCode`, que solo están en el trozo de `firebase/auth`; los trozos de c7, Ajustes, c15 y `useSignOut`, tampoco;
+    - `pnpm build:storybook`: compilado; `pnpm test:stories`: 727 en verde, 84 más que en T10.6a (las 17 historias nuevas en los cuatro temas, y 16 de estilos calculados);
+    - `pnpm audit --prod`: solo el aviso moderado de `glob`, GHSA-qxr8-q827-836c («Avisos abiertos»);
+    - `pnpm test:e2e`: no se ejecutó, porque Docker sigue sin arrancar. Hace falta: es la primera vez que se verifica un correo, se borra una fila y se usan dos pestañas contra el emulador y la API;
+    - _gitleaks_, en el pre-commit de cada commit: sin fugas.
+  - **El JavaScript de entrada** pasa de 409,44 kB (126,86 kB con gzip) a 413,91 kB (128,10 kB con gzip), 1,24 kB más con gzip: unos 0,5 kB de las 17 claves del catálogo, que van en la entrada, y el resto, la puerta de c15, `IconLink`, `ScreenInPlace`, `useOnScreen`, las funciones nuevas de la sesión y de la identidad, los tres códigos y la señal de c1. El CSS no cambia: 40,58 kB (6,82 kB con gzip). Frente a los 113,85 kB de `v0.2.0`, la entrada está 14,25 kB por encima.
+  - **Los trozos nuevos:** c7, 3,18 kB (1,39 kB con gzip) y 0,44 kB de CSS (0,21 kB); Ajustes, 1,08 kB (0,57 kB) y 0,74 kB de CSS (0,25 kB); c15, 0,92 kB (0,51 kB) y 0,11 kB de CSS; `useSignOut`, compartido, 0,51 kB (0,35 kB); y la plantilla, que sale del trozo de c1 porque la usan cuatro pantallas, 1,53 kB (0,79 kB) y 3,33 kB de CSS (0,85 kB). El de c1 baja a 5,47 kB (2,28 kB). El de `firebase/auth` pasa de 68,75 kB (20,06 kB) a 69,73 kB (20,39 kB), por `sendEmailVerification`. El _service worker_ precarga 26 entradas, 703,40 KiB.
+  - **Para las tareas siguientes:**
+    - **T10.7, la CSP (D-CSP):** `connect-src` necesita `identitytoolkit.googleapis.com` (también `sendOobCode`) y `securetoken.googleapis.com` (el token nuevo de «Ya lo verifiqué»), y el emulador en local. La e2e de la CSP puede recorrer c7, Ajustes y c15 con los ayudantes de `e2e/support/accounts.ts`.
+    - **T10.8 y T10.9:** el estado del historial de c1 (`SIGNED_OUT_STATE` y `SignInArrivalId`) sirve para otros «Info:» de llegada, como `contrasena.nueva.hecho`. c9, tras `applyActionCode`, puede usar `refreshEmailVerification` de la sesión para el token nuevo, y retener la ruta como c7.
+    - **T11:** el alta pide el primer correo de verificación con `sendEmailVerification` de la sesión, justo después de iniciar sesión; c7 nunca lo hace. Tras verificar, c7 lleva a la portada: T11 lo cambia por el onboarding.
+    - **T12:** las otras cuatro secciones van antes de «Cuenta», cada una en su `FormPageGroup` con su `h2`. «Volver» lleva a la portada; si Perfil crece (M4), decidir si lleva allí.
+    - **T13:** «Borrar la cuenta» va al final de «Cuenta»; `cuenta.borrada` es otro «Info:» de llegada a c1, con su estado del historial. Las demás sesiones ya ven c15 (la e2e de la fila borrada).
+    - **Las preguntas al PO:** G2 no da la distancia entre un botón y su ayuda (c7, encima de «Reenviar el correo»; c10, debajo de «Cerrar sesión»): va la del grupo, `space.stack-lg`. G2 no tiene texto para «Ya lo verifiqué» mientras comprueba, así que solo queda inactivo. Y la portada es pública: una cuenta sin verificar la ve, aunque D-PASSWORD dice que solo ve c7; las rutas con sesión sí la llevan a c7.
+    - **El mensaje encima del botón** (`.send` y `.message`) se repite en c1, c7, c15 y Ajustes: candidato a una molécula de `shared/ui`, con `new-component`, cuando llegue otra pantalla.
+    - **La e2e** usa `docker compose exec` en los servicios `api` y `postgres`; la CI ya ejecuta Compose. La comprobación del mismo `User` espera 2 s, porque nada en la página cambia al recibir el token.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador; `vite.config.ts`, para la precarga de los trozos; y `e2e/tests/sign-in.spec.ts` y `demo-accounts.spec.ts`, que podrían usar `signInWith` de `e2e/support/accounts.ts`.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1341,4 +1425,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El tramo 11, la sesión, en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`: T10.4 (`5e59d88`) y T10.5 (`f739944`) están hechas, con sus revisiones nativas aprobadas, y T10.6a (de `e1ccb67` a `9fa1939`), con la suya pendiente para el orquestador y su e2e escrita y sin ejecutar. Sigue T10.6b: c7, c15, cerrar sesión y el Ajustes mínimo con el enlace de icono «Perfil», con lo que T10.6a le deja en «Para las tareas siguientes». El aviso alto de `@grpc/grpc-js` queda resuelto con D-GRPCOVERRIDE, y la forma de la CSP (T10.7) con D-CSP. Docker sigue sin arrancar, así que la e2e local espera a que vuelva. Lo que T9 y T10.1 a T10.5 dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026.
+El tramo 11, la sesión, en la rama `feat/m2-web-session`, desde `develop` en `71e27ff`: T10.4 (`5e59d88`), T10.5 (`f739944`) y T10.6a (de `e1ccb67` a `9fa1939`) están hechas, con sus revisiones nativas aprobadas, y T10.6b (de `3a52d76` a `0deb4ba`, nueve commits), con la suya pendiente para el orquestador, por partes como T10.6a, y su e2e escrita y sin ejecutar. Sigue **T10.7, la CSP y las cabeceras de seguridad**, con la forma que fija D-CSP: la `<meta>` generada al compilar, con `connect-src` hacia la API, Identity Platform (`identitytoolkit` y `securetoken`), Sentry si hay DSN y el emulador en local; las cabeceras fijas en `_headers` y en nginx; una e2e que falla si el navegador bloquea algo; y su ADR. Docker sigue sin arrancar, así que la e2e local espera a que vuelva. Lo que T9 y T10.1 a T10.6b dejan para las tareas siguientes está en «Para las tareas siguientes» de sus entradas de progreso, del 3/12/2026 y el 4/12/2026.
