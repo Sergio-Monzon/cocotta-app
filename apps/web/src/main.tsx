@@ -1,3 +1,6 @@
+// First of all: Zod must know not to try `eval` before any schema exists (ADR-0014).
+import './app/zod-config';
+
 import '@cocotta/tokens/tokens.css';
 import './shared/styles/fonts.css';
 import './shared/styles/base.css';
