@@ -1578,6 +1578,8 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - **Las pruebas, primero en rojo:** una unitaria en `use-on-screen.test.tsx`, que oculta la pantalla tras una perezosa que nunca llega (en rojo: el ref seguía en `true`), y una e2e en `session.spec.ts` que retrasa 3 s la pantalla de Ajustes y 1,5 s `GET /me` (en rojo contra Compose: terminaba en «Cocotta»). Las dos en verde con la corrección, tras reconstruir la web, y en rojo otra vez al volver a `useEffect` (mutación).
   - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin fallos; `pnpm test`, 2.286 de 2.286; `pnpm test:web`, 1.036 de 1.036, con `use-on-screen.ts` al 100 %; `pnpm test:e2e`, 92 de 92, con Ajustes en los cuatro temas. Después, `docker compose down` sin `-v`. La revisión nativa queda para el orquestador.
 
+- 2026-12-04 · **La revisión nativa del arreglo de la carrera de «Perfil»,** de `8610f54` a `58ebca7`, con el consentimiento del PO: riesgo medio y la lente de fiabilidad, aprobada sin correcciones. Dos avisos que no bloquean: la e2e nueva depende de dos retrasos fijos, 3 y 1,5 s, y de que el trozo de Ajustes se siga llamando `settings-container-*.js`; si el nombre cambia, la prueba deja de reproducir la carrera sin fallar (R3).
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
