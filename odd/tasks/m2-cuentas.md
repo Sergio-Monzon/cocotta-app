@@ -1556,6 +1556,11 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - **El PO decide esperar a Docker:** la revisión queda abierta, en `correction_required`, hasta que Docker Desktop vuelva. Entonces se pasa la e2e completa y se hace la corrección con lo que salga. Las otras opciones eran una prueba sin Docker sobre la web compilada, servida con el servidor estático de Storybook, o abandonar la revisión.
   - **El tramo 11 queda parado** hasta entonces: ni su `security-review` ni su PR.
 
+- 2026-12-04 · **Docker vuelve, y la e2e completa del tramo 11 se ejecuta por primera vez:** 88 en verde y 3 en rojo, las tres del _service worker_, que se activaba pero no tomaba la página abierta. Era un fallo de T10.7: con `injectRegister: 'script'`, que pide la CSP, `vite-plugin-pwa` 2.0.0 deja de activar `clientsClaim` y `skipWaiting`, que solo pone por su cuenta con `'auto'`.
+  - **La corrección de la revisión de T10.7** (`f027ded`, 5 líneas añadidas y 1 quitada, sobre `ff7affc`): `vite.config.ts` declara los dos, y ADR-0014 explica por qué. Con ella, `pnpm test:e2e`: **91 de 91 en verde**, con la e2e de la CSP, las de c1, c7, c15, Ajustes, cerrar sesión y la del _service worker_. El `sw.js` compilado vuelve a llamar a `clientsClaim()`. Después, `docker compose down` sin `-v`.
+  - **La revisión nativa de T10.7** (`review-b93a0e6d182a1d3e`): la validación dirigida aprueba la corrección, y la revisión queda cerrada. Avisos que no bloquean: el CSP sin `report-to` es lo que decidió D-CSP (R4); las cabeceras de nginx repetidas en sus tres bloques podrían ir en un `include` (R2); la prueba de las cabeceras quita los comentarios de nginx antes de leer las comillas, y un `#` dentro de un valor la confundiría (R2); y `build-defines.test.ts` repite un ayudante de `content-security-policy.test.ts` (R2, sugerencia).
+  - **El commit del documento `c2e2874`** pasa a ser `ded736d`, encima de la corrección, porque no estaba subido.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1574,4 +1579,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-Arreglar Docker Desktop (el PO). Después, `pnpm test:e2e` con todo el tramo 11, la corrección de la revisión de T10.7 (`review-b93a0e6d182a1d3e`, `correction_required`) con lo que salga, el `security-review` del tramo 11, que cubre también T10.6c, y su PR.
+El `security-review` del tramo 11 (`feat/m2-web-session`, de `71e27ff` a la punta), que cubre también T10.6c, y su PR contra `develop` con el OK del PO.
