@@ -1572,6 +1572,12 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - el ayudante de la e2e.
   - **La nota:** las páginas de error 4xx que nginx genera por su cuenta no llevan las cabeceras, porque faltan con `always`; no son contenido de la app.
 
+- 2026-12-04 · **La e2e de la CI falla en Ajustes, y se corrige en `309ad59`.** Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (`useOnScreen`, su prueba y la e2e). En el PR #55, el paso «in Ajustes (c10)» de `accessibility.spec.ts`, en el tema claro, terminaba en la portada («Cocotta») y no en Ajustes.
+  - **La causa, una carrera:** la cabecera enseña «Perfil» en cuanto se abre la sesión, mientras c1 aún espera `GET /me`. Al pulsarlo, Ajustes se carga aparte, dentro del único `Suspense` de `app.tsx`, y React enseña el _fallback_ y deja c1 montada pero oculta: desconecta sus efectos de _layout_, no los normales. `useOnScreen` solo pasaba a `false` al limpiar un `useEffect`, así que c1 seguía «en pantalla» y, si `/me` llegaba antes que Ajustes, mandaba a la persona a la portada. c7 y `useSignOut` usan el mismo `useOnScreen`.
+  - **La corrección:** `useOnScreen` usa `useLayoutEffect`, así que una pantalla que oculta `Suspense` cuenta como fuera, y vuelve a contar si se enseña otra vez. El paso de `accessibility.spec.ts` no cambia: pulsar «Perfil» pronto es válido.
+  - **Las pruebas, primero en rojo:** una unitaria en `use-on-screen.test.tsx`, que oculta la pantalla tras una perezosa que nunca llega (en rojo: el ref seguía en `true`), y una e2e en `session.spec.ts` que retrasa 3 s la pantalla de Ajustes y 1,5 s `GET /me` (en rojo contra Compose: terminaba en «Cocotta»). Las dos en verde con la corrección, tras reconstruir la web, y en rojo otra vez al volver a `useEffect` (mutación).
+  - **Comprobaciones:** `pnpm format:check`, `pnpm lint` y `pnpm typecheck` sin fallos; `pnpm test`, 2.286 de 2.286; `pnpm test:web`, 1.036 de 1.036, con `use-on-screen.ts` al 100 %; `pnpm test:e2e`, 92 de 92, con Ajustes en los cuatro temas. Después, `docker compose down` sin `-v`. La revisión nativa queda para el orquestador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
