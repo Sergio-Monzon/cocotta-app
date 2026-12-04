@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -6,7 +8,7 @@ import {
   signInWith,
   signUpUnverified,
 } from '../support/accounts';
-import { HEALTH_URL, WEB_URL } from '../support/environment';
+import { API_URL, HEALTH_URL, WEB_URL } from '../support/environment';
 import { readmeCredentials } from '../support/readme-account';
 
 // The session of the web against the Auth emulator of Compose and the API (G2 § 15): «Perfil» and
@@ -49,6 +51,34 @@ test.describe('Ajustes and signing out', () => {
     await expect(
       page.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' }),
     ).toBeVisible();
+  });
+
+  // The header shows «Perfil» as soon as the session opens, while c1 still waits for `GET /me`.
+  // Pressed then, Ajustes loads apart, and until it arrives React shows nothing and keeps c1 mounted
+  // but hidden. When its wait ends, c1 must not send the person home. The delays make that order
+  // certain: the account arrives before the screen. With the service worker blocked for this file,
+  // the request for the screen reaches the network, and these routes see it.
+  test('opens Ajustes from «Perfil» even when it is pressed before signing in has finished', async ({
+    page,
+  }) => {
+    await page.route(`${WEB_URL}/assets/settings-container-*.js`, async (route) => {
+      await delay(3_000);
+      await route.continue();
+    });
+    await page.route(`${API_URL}/me`, async (route) => {
+      if (route.request().method() === 'GET') await delay(1_500);
+      await route.continue();
+    });
+    await page.goto('/sign-in');
+    await signInWith(page, await readmeCredentials());
+
+    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+
+    // The title first: the address is already that of Ajustes once «Perfil» is pressed, and it only
+    // changes later, if c1 sends the person away.
+    await expect(screenTitle(page)).toHaveText('Ajustes');
+    await expect(page).toHaveURL(`${WEB_URL}/settings`);
+    await expect(page).toHaveTitle('Ajustes · Cocotta');
   });
 });
 
