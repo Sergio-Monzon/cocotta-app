@@ -71,6 +71,9 @@ function Routes() {
       <Route path="/sign-in">
         <GuestRoute>{(hold) => <SignInProbe hold={hold} />}</GuestRoute>
       </Route>
+      <Route path="/auth/action">
+        <p>Email link page</p>
+      </Route>
       <Route path="/">
         <HomePage />
       </Route>
@@ -312,6 +315,18 @@ describe('UnverifiedEmailGate', () => {
     expect(homeMounted).not.toHaveBeenCalled();
   });
 
+  // G2 § 15, c9: the link of an email opens in the browser where the account may be signed in and
+  // still unverified. c9 needs no session, and must reach the person before c7 does.
+  it('leaves c9 to an account without its email verified', async () => {
+    const { location, tell } = await openAt('/auth/action', <GatedRoutes />);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(shows('Email link page')).toBe(true);
+    expect(shows('Verify page')).toBe(false);
+    expect(location.history).toEqual(['/auth/action']);
+  });
+
   it('leaves every address to c15 once the API refuses the session', async () => {
     const { location, tell, refuse } = await openAt('/verify-email', <GatedRoutes />);
     const person = fakeUser({ emailVerified: false });
@@ -450,5 +465,18 @@ describe('ExpiredSessionGate', () => {
     expect(shows('Sign-in screen')).toBe(true);
     expect(shows('Expired screen')).toBe(false);
     expect(location.history).toEqual(['/sign-in']);
+  });
+
+  // c9 uses no session: the link of an email works whatever the API thinks of the one open here.
+  it('never covers c9', async () => {
+    const { location, tell, refuse } = await openAt('/auth/action', <GatedRoutes />);
+    const person = fakeUser({ emailVerified: false });
+    tell(person);
+
+    refuse(person);
+
+    expect(shows('Email link page')).toBe(true);
+    expect(shows('Expired screen')).toBe(false);
+    expect(location.history).toEqual(['/auth/action']);
   });
 });

@@ -1,7 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Redirect, useLocation, useSearch } from 'wouter';
 
-import { SIGN_IN_PATH, signInHref, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
+import {
+  AUTH_ACTION_PATH,
+  SIGN_IN_PATH,
+  signInHref,
+  VERIFY_EMAIL_PATH,
+} from '../features/sign-in/return-path';
 import { useSession } from '../shared/session/session-provider';
 
 // The guard of the routes (ADR-0011 and ADR-0012). It decides from the session of the page alone,
@@ -51,6 +56,13 @@ export function GuestRoute({ children }: GuestRouteProps) {
   return children(hold);
 }
 
+/** Where an account without its email verified may be: c7, c1 and c9 (ADR-0012). */
+const UNVERIFIED_MAY_SEE: ReadonlySet<string> = new Set([
+  VERIFY_EMAIL_PATH,
+  SIGN_IN_PATH,
+  AUTH_ACTION_PATH,
+]);
+
 /**
  * An account whose email is not verified only sees c7 (D-PASSWORD). Around every route, so that no
  * screen has to remember it: from any other address, the public home page and an address that the
@@ -58,15 +70,17 @@ export function GuestRoute({ children }: GuestRouteProps) {
  * while it renders, so the screen it replaces never mounts, not even for one paint.
  *
  * c1 keeps its own rule: it holds its route while it signs in, and sends the person on itself;
- * whoever arrives there already signed in goes home, and from there to c7. While the page does not
- * know the session, the screens show as they would: the home page is public and does not wait for
- * the SDK (ADR-0011), and a screen with a session shows nothing yet (`RequireSession`).
+ * whoever arrives there already signed in goes home, and from there to c7. c9, the page of the link
+ * of an email, is the other exception: the link opens in the browser where the account may be
+ * signed in and still unverified, and c9 needs no session. While the page does not know the
+ * session, the screens show as they would: the home page is public and does not wait for the SDK
+ * (ADR-0011), and a screen with a session shows nothing yet (`RequireSession`).
  */
 export function UnverifiedEmailGate({ children }: { children: ReactNode }) {
   const session = useSession();
   const [path] = useLocation();
   const unverified = session.status === 'signed-in' && !session.emailVerified;
-  if (unverified && path !== VERIFY_EMAIL_PATH && path !== SIGN_IN_PATH) {
+  if (unverified && !UNVERIFIED_MAY_SEE.has(path)) {
     return <Redirect to={VERIFY_EMAIL_PATH} replace />;
   }
   return children;
@@ -84,11 +98,16 @@ interface ExpiredSessionGateProps {
  * in (`expired`, ADR-0011), on any address, without changing it; the header stays. Never on c1: the
  * session is only refused there while c1 holds its route to sign in, as when `GET /me` answers 401
  * `ACCOUNT_NOT_FOUND`, and c1 signs out again right after. c15 signs out before it sends the person
- * to c1, so `GuestRoute` never finds a refused session to send home.
+ * to c1, so `GuestRoute` never finds a refused session to send home. Never on c9 either: the link of
+ * an email works with Identity Platform alone, whatever the API thinks of the session open here.
  */
 export function ExpiredSessionGate({ expired, children }: ExpiredSessionGateProps) {
   const session = useSession();
   const [path] = useLocation();
-  const refused = session.status === 'signed-in' && session.expired && path !== SIGN_IN_PATH;
+  const refused =
+    session.status === 'signed-in' &&
+    session.expired &&
+    path !== SIGN_IN_PATH &&
+    path !== AUTH_ACTION_PATH;
   return refused ? expired : children;
 }

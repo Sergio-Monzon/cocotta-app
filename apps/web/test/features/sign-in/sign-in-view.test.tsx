@@ -26,14 +26,20 @@ const SERVER = 'Error: algo ha fallado por nuestra parte. Vuelve a intentarlo en
 
 function renderView(props: Partial<SignInViewProps> = {}) {
   const onSubmit = vi.fn<SignInViewProps['onSubmit']>();
+  const onForgotPassword = vi.fn<SignInViewProps['onForgotPassword']>();
   render(
     <AppIntlProvider>
       <ScreenFocus>
-        <SignInView sending={false} onSubmit={onSubmit} {...props} />
+        <SignInView
+          sending={false}
+          onSubmit={onSubmit}
+          onForgotPassword={onForgotPassword}
+          {...props}
+        />
       </ScreenFocus>
     </AppIntlProvider>,
   );
-  return { onSubmit };
+  return { onSubmit, onForgotPassword };
 }
 
 function emailField() {
@@ -142,6 +148,60 @@ describe('SignInView', () => {
         email: 'demo@example.com',
         password: 'tomate azul lunes cuchara',
       });
+    });
+  });
+
+  // G2 § 15, «Accesibilidad» (WCAG 3.3.7): «¿Olvidaste tu contraseña?» takes to c8 the email
+  // written here, so that c8 does not ask for it again. The screen carries it; the view hands it on.
+  describe('with «¿Olvidaste tu contraseña?»', () => {
+    function forgotLink() {
+      return screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' });
+    }
+
+    it('hands the screen the email written, and leaves the way there to it', () => {
+      const { onForgotPassword, onSubmit } = renderView();
+      fireEvent.change(emailField(), { target: { value: 'demo@example.com' } });
+      fireEvent.change(passwordField(), { target: { value: 'tomate azul lunes cuchara' } });
+
+      const followed = fireEvent.click(forgotLink());
+
+      expect(onForgotPassword).toHaveBeenCalledExactlyOnceWith('demo@example.com');
+      expect(followed).toBe(false);
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('hands it on empty when nothing was written', () => {
+      const { onForgotPassword } = renderView();
+
+      fireEvent.click(forgotLink());
+
+      expect(onForgotPassword).toHaveBeenCalledExactlyOnceWith('');
+    });
+
+    // A click with a modifier key or another button is the browser's, as for any link: a new tab
+    // cannot receive the state of this one, so c8 opens there empty.
+    it.each([
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { altKey: true },
+      { button: 1 },
+    ])('leaves a click with %o to the browser', (click) => {
+      const { onForgotPassword } = renderView();
+      fireEvent.change(emailField(), { target: { value: 'demo@example.com' } });
+
+      fireEvent.click(forgotLink(), click);
+
+      expect(onForgotPassword).not.toHaveBeenCalled();
+    });
+
+    it('leaves every other click on the form alone', () => {
+      const { onForgotPassword } = renderView();
+
+      fireEvent.click(emailField());
+      fireEvent.click(screen.getByRole('button', { name: 'Mostrar la contraseña' }));
+
+      expect(onForgotPassword).not.toHaveBeenCalled();
     });
   });
 

@@ -1,11 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { signInWith, signUpUnverified, verifyEmailInEmulator } from '../support/accounts';
-import { WEB_URL } from '../support/environment';
+import {
+  signInWith,
+  signUpUnverified,
+  verificationCodeInEmulator,
+  verifyEmailInEmulator,
+  type TestAccount,
+} from '../support/accounts';
+import { HEALTH_URL, WEB_URL } from '../support/environment';
 
-// c7, «Revisa tu correo» (G2 § 15), with an account made by the sign-up of the API and its email
-// not verified yet (D-INVITE and D-PASSWORD), against the Auth emulator of Compose. No service
-// worker: these tests are about the screen and the session, and the worker has its own.
+// c7, «Revisa tu correo», and c9 with the link of the verification email (G2 § 15), with an account
+// made by the sign-up of the API and its email not verified yet (D-INVITE and D-PASSWORD), against
+// the Auth emulator of Compose. Never the account of the README: other tests sign in with it. No
+// service worker: these tests are about the screens and the session, and the worker has its own.
 test.use({ serviceWorkers: 'block' });
 
 /** The message of c7 that holds `text`, among its live regions. */
@@ -74,5 +81,118 @@ test.describe('Verifying the email', () => {
     await expect(message(page, 'has cerrado la sesión')).toHaveText(
       'Info: has cerrado la sesión en este dispositivo.',
     );
+  });
+});
+
+/**
+ * Signs in on c1 with an account whose email is not verified, which lands on c7, and asks for the
+ * verification email with «Reenviar el correo»: until the sign-up of the web (T11), nothing else
+ * sends one.
+ */
+async function askForTheLink(page: Page, account: TestAccount): Promise<void> {
+  await page.goto('/sign-in');
+  await signInWith(page, account);
+  await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
+  await button(page, 'Reenviar el correo').click();
+  await expect(message(page, 'otro correo')).toBeVisible();
+}
+
+/**
+ * What the ID token of a request says, from its `Authorization` header: the claims that the API
+ * reads. The tokens of the emulator are JWTs like those of Identity Platform. Only read here, from
+ * an account made for the test, and never written anywhere.
+ */
+function claimsOf(authorization: string | undefined): Record<string, unknown> {
+  const payload = authorization?.replace(/^Bearer /, '').split('.')[1] ?? '';
+  return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>;
+}
+
+// G2 § 15, «El recorrido»: the link of the verification email opens c9, «Hecho: tu correo está
+// verificado.», and «Continuar» leads on. Its code never stays in the address (ADR-0011).
+test.describe('Verifying the email from its link (c9)', () => {
+  test('verifies it with the session of the account open, which then leaves c7 behind', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpUnverified(request);
+    await askForTheLink(page, account);
+    // The link of the email, which Identity Platform builds with more parameters than c9 reads.
+    const code = await verificationCodeInEmulator(request, account.email);
+    const link = `/auth/action?mode=verifyEmail&oobCode=${encodeURIComponent(code)}&apiKey=fake-api-key&lang=es&continueUrl=${encodeURIComponent('https://evil.example/')}`;
+    const title = page.getByRole('main').getByRole('heading', { level: 1 });
+
+    await page.goto(link);
+
+    // `UnverifiedEmailGate` lets the account stay on c9, which never follows `continueUrl`.
+    await expect(message(page, 'tu correo está verificado')).toHaveText(
+      'Hecho: tu correo está verificado.',
+    );
+    await expect(page).toHaveURL(`${WEB_URL}/auth/action`);
+    expect(page.url()).not.toContain(code);
+    await expect(title).toHaveText('Verificar el correo');
+    await expect(title).toBeFocused();
+    await expect(page).toHaveTitle('Verificar el correo · Cocotta');
+
+    // «Continuar» goes home, and no longer to c7. The status of the API on the home page goes with
+    // the token that the session holds now, which says that the email is verified.
+    const signed = page.waitForRequest(
+      (sent) =>
+        sent.url() === HEALTH_URL &&
+        sent.method() === 'GET' &&
+        sent.headers().authorization !== undefined,
+    );
+    await button(page, 'Continuar').click();
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(title).toHaveText('Cocotta');
+    expect(claimsOf((await signed).headers().authorization).email_verified).toBe(true);
+    await page.goto('/');
+    await expect(title).toHaveText('Cocotta');
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+
+    // The same link again, used now: the error state, with «Pedir otro enlace» to c7.
+    await page.goto(link);
+    await expect(page).toHaveURL(`${WEB_URL}/auth/action`);
+    await expect(title).toHaveText('El enlace del correo');
+    await expect(message(page, 'ya no sirve')).toHaveText(
+      'Error: este enlace ya no sirve: puede que se haya usado o que haya caducado.',
+    );
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Pedir otro enlace' }),
+    ).toHaveAttribute('href', '/verify-email');
+  });
+
+  test('verifies it with no session in the browser, and «Continuar» leads to c1', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpUnverified(request);
+    await askForTheLink(page, account);
+    await button(page, 'Cerrar sesión').click();
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+    const code = await verificationCodeInEmulator(request, account.email);
+
+    await page.goto(`/auth/action?mode=verifyEmail&oobCode=${encodeURIComponent(code)}`);
+
+    await expect(message(page, 'tu correo está verificado')).toHaveText(
+      'Hecho: tu correo está verificado.',
+    );
+    await expect(page).toHaveURL(`${WEB_URL}/auth/action`);
+    await button(page, 'Continuar').click();
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+
+    // The same link again, still signed out: the error state, and «Pedir otro enlace» asks for a
+    // session on the way to c7, so RequireSession leads to c1 with the way back (ADR-0011).
+    await page.goto(`/auth/action?mode=verifyEmail&oobCode=${encodeURIComponent(code)}`);
+    await expect(message(page, 'ya no sirve')).toHaveText(
+      'Error: este enlace ya no sirve: puede que se haya usado o que haya caducado.',
+    );
+    await page.getByRole('main').getByRole('link', { name: 'Pedir otro enlace' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in?next=%2Fverify-email`);
+
+    // The email is verified: signing in now goes home, not to c7.
+    await page.goto('/sign-in');
+    await signInWith(page, account);
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Cocotta');
   });
 });

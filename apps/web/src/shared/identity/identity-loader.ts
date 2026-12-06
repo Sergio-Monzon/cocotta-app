@@ -15,10 +15,10 @@
 // `reload` and `getIdToken` of `User`, are always in the build, so nothing joins the `import()` for
 // them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth` only call those methods,
 // and the method `reload` only calls the function (`@firebase/auth` 1.13.11). A function that is not
-// a method, as `signInWithEmailAndPassword` or `sendEmailVerification`, joins `IdentitySdk` and the
-// `import()` below by its name, so that the build leaves the rest of the SDK out. Each failure of
-// the SDK becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in
-// `customData`.
+// a method, as `signInWithEmailAndPassword`, `sendEmailVerification`, the three of the password
+// reset or `applyActionCode`, joins `IdentitySdk` and the `import()` below by its name, so that the
+// build leaves the rest of the SDK out. Each failure of the SDK becomes a `CodedError` without its
+// cause: a `FirebaseError` may carry the email in `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
 import type {
   Auth,
@@ -32,7 +32,14 @@ import type {
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
 import type { IdentityConfig } from './identity-config';
-import { signInFailure, verificationFailure } from './identity-failures';
+import {
+  passwordResetFailure,
+  resetEmailAsSent,
+  resetEmailFailure,
+  signInFailure,
+  verificationCodeFailure,
+  verificationFailure,
+} from './identity-failures';
 
 /** The parts of the SDK that the loader calls, and the only ones that the build keeps. */
 export interface IdentitySdk {
@@ -50,6 +57,14 @@ export interface IdentitySdk {
     password: string,
   ) => Promise<UserCredential>;
   readonly sendEmailVerification: (user: User) => Promise<void>;
+  readonly sendPasswordResetEmail: (auth: Auth, email: string) => Promise<void>;
+  readonly verifyPasswordResetCode: (auth: Auth, code: string) => Promise<string>;
+  readonly confirmPasswordReset: (
+    auth: Auth,
+    oobCode: string,
+    newPassword: string,
+  ) => Promise<void>;
+  readonly applyActionCode: (auth: Auth, oobCode: string) => Promise<void>;
 }
 
 /** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
@@ -77,6 +92,28 @@ export interface Identity {
    * again in place. Rejects as `sendEmailVerification` does.
    */
   readonly refreshUser: () => Promise<User>;
+  /**
+   * Asks Identity Platform to email a link to reset the password of `email` (c8). It resolves the
+   * same whether the address has an account or not (AUTH-2), and rejects with the `CodedError` of
+   * `resetEmailFailure`. Nobody needs to be signed in.
+   */
+  readonly sendPasswordResetEmail: (email: string) => Promise<void>;
+  /**
+   * Checks the code of a link to reset the password, without using it, and gives the email of its
+   * account (c9). Rejects with the `CodedError` of `passwordResetFailure`.
+   */
+  readonly checkPasswordResetCode: (code: string) => Promise<string>;
+  /**
+   * Sets the new password with the code of the link, which it uses up (c9). Rejects as
+   * `checkPasswordResetCode` does.
+   */
+  readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
+  /**
+   * Applies the code of a link to verify the email, which it uses up (c9). Nobody needs to be signed
+   * in, and the person signed in, if any, keeps the token that they had: only `refreshUser` takes a
+   * new one. Rejects with the `CodedError` of `verificationCodeFailure`.
+   */
+  readonly applyVerificationCode: (code: string) => Promise<void>;
 }
 
 /** Gives the `Identity` of the SDK, loading and starting the SDK on the first call. */
@@ -89,20 +126,28 @@ export type LoadIdentity = () => Promise<Identity>;
  */
 export async function importIdentitySdk(): Promise<IdentitySdk> {
   const {
+    applyActionCode,
+    confirmPasswordReset,
     connectAuthEmulator,
     indexedDBLocalPersistence,
     initializeAuth,
     sendEmailVerification,
+    sendPasswordResetEmail,
     signInWithEmailAndPassword,
+    verifyPasswordResetCode,
   } = await import('firebase/auth');
   const { initializeApp } = await import('firebase/app');
   return {
+    applyActionCode,
+    confirmPasswordReset,
     connectAuthEmulator,
     indexedDBLocalPersistence,
     initializeApp,
     initializeAuth,
     sendEmailVerification,
+    sendPasswordResetEmail,
     signInWithEmailAndPassword,
+    verifyPasswordResetCode,
   };
 }
 
@@ -153,6 +198,40 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
         throw verificationFailure(failure);
       }
       return user;
+    },
+    // The three functions of the password reset work on the `Auth`, with no one signed in. No
+    // `ActionCodeSettings`: the address of the link is the one of the template of Identity Platform,
+    // `/auth/action` (D-ROUTES), and c9 ignores any `continueUrl` (ADR-0011).
+    async sendPasswordResetEmail(email) {
+      try {
+        await sdk.sendPasswordResetEmail(auth, email);
+      } catch (failure) {
+        if (resetEmailAsSent(failure)) return;
+        throw resetEmailFailure(failure);
+      }
+    },
+    async checkPasswordResetCode(code) {
+      try {
+        return await sdk.verifyPasswordResetCode(auth, code);
+      } catch (failure) {
+        throw passwordResetFailure(failure);
+      }
+    },
+    async confirmPasswordReset(code, password) {
+      try {
+        await sdk.confirmPasswordReset(auth, code, password);
+      } catch (failure) {
+        throw passwordResetFailure(failure);
+      }
+    },
+    // `applyActionCode` sends the code alone to `accounts:update`, with no token of anyone, and
+    // tells no listener: the `User` signed in here, if any, keeps its old reading and its old token.
+    async applyVerificationCode(code) {
+      try {
+        await sdk.applyActionCode(auth, code);
+      } catch (failure) {
+        throw verificationCodeFailure(failure);
+      }
     },
   };
 }

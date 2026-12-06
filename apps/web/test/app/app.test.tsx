@@ -8,6 +8,7 @@ import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
+import { CODES } from '../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
 import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
@@ -239,6 +240,279 @@ describe('App', () => {
       const title = await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
       expect(window.location.pathname).toBe('/sign-in');
       expect(document.activeElement).toBe(title);
+    });
+  });
+
+  // G2 § 15, c8, at its address of ADR-0012 (D-ROUTES), loaded apart: for whoever has no session,
+  // as c1, from which it opens (G2 § 15, «El recorrido»).
+  describe('at the screen to reset the password', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c8 once the page knows that no one is signed in, named in the tab', async () => {
+      await renderSignedOutAt('/reset-password');
+
+      const title = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Restablecer la contraseña',
+      });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/reset-password');
+      expect(document.title).toBe('Restablecer la contraseña · Cocotta');
+    });
+
+    it('shows nothing of c8 while the page does not know the session', async () => {
+      renderAt('/reset-password');
+      await act(settle);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(window.location.pathname).toBe('/reset-password');
+    });
+
+    it('sends whoever arrives signed in home, as c1 does', async () => {
+      await renderSignedInAt('/reset-password', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(window.location.pathname).toBe('/');
+    });
+
+    it('opens from «¿Olvidaste tu contraseña?» on c1, with the focus on its title', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      const title = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Restablecer la contraseña',
+      });
+      expect(window.location.pathname).toBe('/reset-password');
+      expect(document.activeElement).toBe(title);
+    });
+
+    // WCAG 3.3.7: what was written on c1 is not asked for again, and never travels in the address.
+    it('starts with the email written on c1, which the address and the history do not keep', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Correo electrónico' }), {
+        target: { value: 'demo@example.com' },
+      });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+      expect(screen.getByRole('textbox', { name: 'Correo electrónico' })).toHaveProperty(
+        'value',
+        'demo@example.com',
+      );
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/reset-password');
+      expect(window.history.state).toBeNull();
+    });
+
+    it('goes back to c1 with «Volver a iniciar sesión»', async () => {
+      await renderSignedOutAt('/reset-password');
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+
+      fireEvent.click(screen.getByRole('link', { name: 'Volver a iniciar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+  });
+
+  // G2 § 15, c9, at `/auth/action` (D-ROUTES), where the link of each email of Identity Platform
+  // leads (ADR-0011): reachable with a session or without one, verified or not, and loaded apart.
+  // Its one-time code never stays in the address or in the history.
+  describe('at the page of the link of an email', () => {
+    const CODE = 'oob-code-sentinel-5a4b3c';
+    // A mode that Cocotta does not use, which shows the error state whatever T10.9 adds.
+    const LINK = `/auth/action?mode=recoverEmail&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`;
+
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('drops the code from the address, in place of the entry of the link in the history', async () => {
+      const entries = window.history.length + 1;
+      await renderSignedOutAt(LINK);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+      expect(window.location.href).not.toContain(CODE);
+      expect(window.history.length).toBeLessThanOrEqual(entries);
+    });
+
+    it('shows the error state of a link that it cannot use, with its title in focus and in the tab', async () => {
+      await renderSignedOutAt(LINK);
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('El enlace del correo · Cocotta');
+      await screen.findByText('este enlace ya no sirve', { exact: false });
+      expect(screen.getByRole('link', { name: 'Pedir otro enlace' }).getAttribute('href')).toBe(
+        '/reset-password',
+      );
+    });
+
+    // G2 § 15, «El recorrido»: c8 → the email of Identity Platform → c9 → c1.
+    it('resets the password from a link, with its code out of the address, and leads to c1', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        `/auth/action?mode=resetPassword&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`,
+        createSession(() => Promise.resolve(identity.auth)),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+
+      await screen.findByRole('heading', { level: 1, name: 'Elige una contraseña nueva' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+      expect(identity.auth.checkPasswordResetCode).toHaveBeenCalledExactlyOnceWith(CODE);
+      fireEvent.change(screen.getByLabelText('Contraseña nueva', { selector: 'input' }), {
+        target: { value: 'tomate azul lunes cuchara' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar la contraseña' }));
+      await screen.findByText('ya tienes una contraseña nueva', { exact: false });
+      fireEvent.click(
+        within(screen.getByRole('main')).getByRole('link', { name: 'Iniciar sesión' }),
+      );
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(identity.auth.confirmPasswordReset).toHaveBeenCalledExactlyOnceWith(
+        CODE,
+        'tomate azul lunes cuchara',
+      );
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+
+    it('shows c9 while the page does not know the session', async () => {
+      renderAt(LINK);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(window.location.pathname).toBe('/auth/action');
+    });
+
+    // D-PASSWORD sends an unverified account to c7 from anywhere else (ADR-0012).
+    it('shows c9 to an account whose email is not verified, and never sends it to c7', async () => {
+      await renderSignedInAt(LINK, false);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(window.location.pathname).toBe('/auth/action');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Revisa tu correo' })).toBeNull();
+    });
+
+    it('shows c9 to an account whose email is verified, too', async () => {
+      await renderSignedInAt(LINK, true);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(window.location.pathname).toBe('/auth/action');
+    });
+
+    // G2 § 15, «El recorrido»: the link of the verification email opens c9, which says «Hecho: tu
+    // correo está verificado.», and «Continuar» leads on. The exception of both gates, walked with
+    // the session of the account that the link verifies (ADR-0012).
+    describe('to verify the email', () => {
+      const VERIFY_LINK = `/auth/action?mode=verifyEmail&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`;
+      /** Part of «Hecho: tu correo está verificado.», whose prefix `Status` writes apart. */
+      const VERIFIED = 'tu correo está verificado';
+
+      /** c9 at the link, once the SDK says who is signed in, whom reading again finds verified. */
+      async function openSignedIn() {
+        const identity = fakeIdentity();
+        const session = createSession(() => Promise.resolve(identity.auth));
+        renderAt(VERIFY_LINK, session);
+        await act(settle);
+        const person = fakeUser({ emailVerified: false });
+        identity.auth.refreshUser.mockImplementation(() => {
+          person.emailVerified = true;
+          return Promise.resolve(person);
+        });
+        act(() => {
+          identity.emit(person);
+        });
+        return { identity, session, person };
+      }
+
+      it('applies the code, with the code out of the address and `continueUrl` never followed', async () => {
+        const entries = window.history.length + 1;
+        const { identity } = await openSignedIn();
+
+        await screen.findByText(VERIFIED, { exact: false });
+        expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+        expect(window.location.href).not.toContain(CODE);
+        expect(window.location.origin).toBe('http://localhost:3000');
+        expect(window.history.length).toBeLessThanOrEqual(entries);
+        expect(identity.auth.applyVerificationCode).toHaveBeenCalledExactlyOnceWith(CODE);
+        expect(document.title).toBe('Verificar el correo · Cocotta');
+      });
+
+      it('keeps an account whose email was not verified on c9 while it turns verified, and then leads home', async () => {
+        const { identity, session } = await openSignedIn();
+
+        await screen.findByText(VERIFIED, { exact: false });
+        expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+        expect(session.state()).toEqual({
+          status: 'signed-in',
+          emailVerified: true,
+          expired: false,
+        });
+        expect(window.location.pathname).toBe('/auth/action');
+        expect(screen.queryByRole('heading', { level: 1, name: 'Revisa tu correo' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+        await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+        expect(window.location.pathname).toBe('/');
+      });
+
+      // c15 never covers c9: the link works with Identity Platform alone.
+      it('verifies the email under a session that the API refused, without c15', async () => {
+        const { session, person } = await openSignedIn();
+        act(() => {
+          session.expire(person);
+        });
+
+        await screen.findByText(VERIFIED, { exact: false });
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Verificar el correo');
+        expect(
+          screen.queryByRole('heading', { level: 1, name: 'Tu sesión ha caducado' }),
+        ).toBeNull();
+      });
+
+      it('verifies the email with no one signed in, and leads to c1 with «Continuar»', async () => {
+        await renderSignedOutAt(VERIFY_LINK);
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+
+        await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+        expect(window.location.pathname).toBe('/sign-in');
+      });
+
+      // `cuenta.enlace.otro` leads to c7, which needs a session: without one, c1, with the way back.
+      it('leads from the error state of a used link to c7, through c1 without a session', async () => {
+        const identity = fakeIdentity();
+        identity.auth.applyVerificationCode.mockRejectedValueOnce(
+          new CodedError(CODES.IDENTITY_ACTION_CODE_REJECTED),
+        );
+        renderAt(
+          VERIFY_LINK,
+          createSession(() => Promise.resolve(identity.auth)),
+        );
+        await act(settle);
+        act(() => {
+          identity.emit(null);
+        });
+
+        await screen.findByText('este enlace ya no sirve', { exact: false });
+        fireEvent.click(screen.getByRole('link', { name: 'Pedir otro enlace' }));
+
+        await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          `/sign-in?${new URLSearchParams({ next: '/verify-email' }).toString()}`,
+        );
+      });
     });
   });
 

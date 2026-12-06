@@ -4,8 +4,15 @@ import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandl
 
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
+import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
-import { SETTINGS_PATH, SIGN_IN_PATH, VERIFY_EMAIL_PATH } from '../features/sign-in/return-path';
+import {
+  AUTH_ACTION_PATH,
+  RESET_PASSWORD_PATH,
+  SETTINGS_PATH,
+  SIGN_IN_PATH,
+  VERIFY_EMAIL_PATH,
+} from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
@@ -33,6 +40,16 @@ const VerifyEmailContainer = lazy(() =>
 const SettingsContainer = lazy(() =>
   import('../features/settings/settings-container').then((module) => ({
     default: module.SettingsContainer,
+  })),
+);
+const EmailActionContainer = lazy(() =>
+  import('../features/email-action/email-action-container').then((module) => ({
+    default: module.EmailActionContainer,
+  })),
+);
+const ResetPasswordContainer = lazy(() =>
+  import('../features/reset-password/reset-password-container').then((module) => ({
+    default: module.ResetPasswordContainer,
   })),
 );
 const SessionExpiredContainer = lazy(() =>
@@ -112,6 +129,24 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             )}
                           </GuestRoute>
                         </Route>
+                        {/* c8, which «¿Olvidaste tu contraseña?» opens from c1 (G2 § 15, «El
+                            recorrido»): for whoever has no session, as c1. */}
+                        <Route path={RESET_PASSWORD_PATH}>
+                          <GuestRoute>
+                            {() => <ResetPasswordContainer reportError={reportError} />}
+                          </GuestRoute>
+                        </Route>
+                        {/* c9, where the link of each email leads (ADR-0011): with a session or
+                            without one, verified or not, so with no guard, and an exception of
+                            both gates. Its address loses the code of the link before the screen,
+                            which loads apart, is asked for. */}
+                        <Route path={AUTH_ACTION_PATH}>
+                          <EmailLinkRoute>
+                            {(link) => (
+                              <EmailActionContainer link={link} reportError={reportError} />
+                            )}
+                          </EmailLinkRoute>
+                        </Route>
                         {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
                             account whose email is verified gets past `UnverifiedEmailGate`. */}
                         <Route path={SETTINGS_PATH}>
@@ -130,7 +165,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         {/* G2 has no screen and no text for a page that does not exist, so an
                             address that the app does not know goes home, in its place in the
                             history (ADR-0012), and from there an account whose email is not
-                            verified goes to c7. Until their tasks, so do c8 and the sign-up. */}
+                            verified goes to c7. Until its task, so does the sign-up. */}
                         <Route>
                           <Redirect to="/" replace />
                         </Route>

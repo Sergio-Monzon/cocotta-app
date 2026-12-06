@@ -19,6 +19,18 @@ export const VERIFY_EMAIL_PATH = '/verify-email';
  */
 export const SETTINGS_PATH = '/settings';
 
+/**
+ * The address of c8, «Restablecer la contraseña» (D-ROUTES), which «¿Olvidaste tu contraseña?» opens
+ * from c1, for whoever has no session.
+ */
+export const RESET_PASSWORD_PATH = '/reset-password';
+
+/**
+ * The address of c9, «El enlace del correo» (D-ROUTES), where the link of each email of Identity
+ * Platform leads, with or without a session, verified or not (ADR-0011).
+ */
+export const AUTH_ACTION_PATH = '/auth/action';
+
 const NEXT = 'next';
 
 /**
@@ -36,6 +48,26 @@ export function arrivedSignedOut(state: unknown): boolean {
     'cocotta' in state &&
     state.cocotta === SIGNED_OUT_STATE.cocotta
   );
+}
+
+const TYPED_EMAIL = 'typed-email';
+
+/**
+ * The state of the history with which c8 opens from «¿Olvidaste tu contraseña?» of c1: the email
+ * written there, so that c8 does not ask for it again (G2 § 15, WCAG 3.3.7). In the history and
+ * never in the address (ADR-0012). Nothing, when nothing was written.
+ */
+export function typedEmailState(email: string): { cocotta: string; email: string } | null {
+  return email === '' ? null : { cocotta: TYPED_EMAIL, email };
+}
+
+/** The email written on c1, from the state of the history of c8, or nothing. */
+export function typedEmailFrom(state: unknown): string | undefined {
+  if (typeof state !== 'object' || state === null) return undefined;
+  if (!('cocotta' in state) || state.cocotta !== TYPED_EMAIL || !('email' in state)) {
+    return undefined;
+  }
+  return typeof state.email === 'string' && state.email !== '' ? state.email : undefined;
 }
 
 /** The address of c1 that comes back to `path`, a path of the app with its query and fragment. */

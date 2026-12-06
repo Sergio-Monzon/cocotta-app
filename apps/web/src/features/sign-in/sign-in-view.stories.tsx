@@ -20,9 +20,11 @@ const meta = {
   args: {
     sending: false,
     onSubmit: () => undefined,
+    onForgotPassword: () => undefined,
   },
   argTypes: {
     onSubmit: { control: false },
+    onForgotPassword: { control: false },
   },
 } satisfies Meta<typeof SignInView>;
 

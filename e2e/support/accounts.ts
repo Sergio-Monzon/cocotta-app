@@ -88,14 +88,14 @@ export async function deleteAccountRow(alias: string): Promise<void> {
 }
 
 /**
- * Opens the link of the last verification email that the emulator kept for `email`, as a person
- * opens it from their inbox: the emulator sends nothing, and keeps the codes it would have sent. The
- * same request as `applyActionCode` of the web SDK (`accounts:update` with the `oobCode`).
+ * The code of the last verification email that the emulator kept for `email`, without using it, as
+ * a person finds it in the link of their inbox: the emulator sends nothing, and keeps the codes it
+ * would have sent.
  */
-export async function verifyEmailInEmulator(
+export async function verificationCodeInEmulator(
   request: APIRequestContext,
   email: string,
-): Promise<void> {
+): Promise<string> {
   const listed = await request.get(
     `${EMULATOR_URL}/emulator/v1/projects/${EMULATOR_PROJECT}/oobCodes`,
   );
@@ -106,11 +106,45 @@ export async function verifyEmailInEmulator(
     (code) => code.email === email && code.requestType === 'VERIFY_EMAIL',
   );
   if (sent === undefined) throw new Error('The emulator kept no verification email.');
+  return sent.oobCode;
+}
+
+/**
+ * Opens the link of the last verification email that the emulator kept for `email`, as a person
+ * opens it from their inbox, outside the page. The same request as `applyActionCode` of the web SDK
+ * (`accounts:update` with the `oobCode`).
+ */
+export async function verifyEmailInEmulator(
+  request: APIRequestContext,
+  email: string,
+): Promise<void> {
   const applied = await request.post(
     `${EMULATOR_URL}/identitytoolkit.googleapis.com/v1/accounts:update?key=fake-api-key`,
-    { data: { oobCode: sent.oobCode } },
+    { data: { oobCode: await verificationCodeInEmulator(request, email) } },
   );
   expect(applied.ok()).toBe(true);
+}
+
+/**
+ * The code of the last email to reset the password that the emulator kept for `email`, as a person
+ * finds it in the link of their inbox: the emulator sends nothing, and keeps the codes it would have
+ * sent. It never keeps one for an address without an account.
+ */
+export async function passwordResetCodeInEmulator(
+  request: APIRequestContext,
+  email: string,
+): Promise<string> {
+  const listed = await request.get(
+    `${EMULATOR_URL}/emulator/v1/projects/${EMULATOR_PROJECT}/oobCodes`,
+  );
+  const { oobCodes } = (await listed.json()) as {
+    oobCodes: { email: string; oobCode: string; requestType: string }[];
+  };
+  const sent = oobCodes.findLast(
+    (code) => code.email === email && code.requestType === 'PASSWORD_RESET',
+  );
+  if (sent === undefined) throw new Error('The emulator kept no email to reset the password.');
+  return sent.oobCode;
 }
 
 /** Signs in on c1 with an email and a password, as a person does. */

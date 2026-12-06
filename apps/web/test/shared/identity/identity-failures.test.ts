@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { CODES } from '../../../src/shared/errors/codes';
-import { signInFailure, verificationFailure } from '../../../src/shared/identity/identity-failures';
+import {
+  passwordResetFailure,
+  resetEmailAsSent,
+  resetEmailFailure,
+  signInFailure,
+  verificationCodeFailure,
+  verificationFailure,
+} from '../../../src/shared/identity/identity-failures';
 
 /** The code of the error that the page gets for `failure`, which never keeps it as its cause. */
 function signInFailureCode(failure: unknown): string {
@@ -112,5 +119,174 @@ describe('verificationFailure', () => {
     undefined,
   ])('gives anything else the code of a failed verification (%#)', (failure) => {
     expect(verificationFailureCode(failure)).toBe(CODES.IDENTITY_VERIFICATION_FAILED);
+  });
+});
+
+// G2 § 15, c8, and AUTH-2: «Enviar el enlace» gives the same neutral confirmation to any address
+// that is well formed, with an account or without one. With the protection against email
+// enumeration on, as by default, Identity Platform answers as if it sent the link; without it,
+// EMAIL_NOT_FOUND arrives as `auth/user-not-found` (`SERVER_ERROR_MAP`, read on 6/12/2026).
+describe('resetEmailAsSent', () => {
+  it.each(['auth/user-not-found', 'auth/user-disabled'])(
+    'reads %s as a link sent, so that no answer says whether the address has an account',
+    (code) => {
+      expect(resetEmailAsSent(firebaseFailure(code))).toBe(true);
+    },
+  );
+
+  it.each([
+    firebaseFailure('auth/too-many-requests'),
+    firebaseFailure('auth/network-request-failed'),
+    firebaseFailure('auth/invalid-email'),
+    new Error('Something else'),
+    'auth/user-not-found',
+    undefined,
+  ])('reads anything else as a failure (%#)', (failure) => {
+    expect(resetEmailAsSent(failure)).toBe(false);
+  });
+});
+
+describe('resetEmailFailure', () => {
+  /** The code of the error that c8 gets for `failure`, which never keeps it as its cause. */
+  function resetEmailFailureCode(failure: unknown): string {
+    const error = resetEmailFailure(failure);
+    expect(error).not.toHaveProperty('cause');
+    return error.code;
+  }
+
+  // INVALID_EMAIL, and MISSING_EMAIL, which the SDK names after the code of the server: the web
+  // checks the shape first, so only an address that Identity Platform reads otherwise gets here.
+  it.each(['auth/invalid-email', 'auth/missing-email'])(
+    'tells a refused address apart, from %s',
+    (code) => {
+      expect(resetEmailFailureCode(firebaseFailure(code))).toBe(CODES.IDENTITY_EMAIL_REJECTED);
+    },
+  );
+
+  // RESET_PASSWORD_EXCEED_LIMIT and TOO_MANY_ATTEMPTS_TRY_LATER, both `auth/too-many-requests`.
+  it('tells the throttle of the links apart', () => {
+    expect(resetEmailFailureCode(firebaseFailure('auth/too-many-requests'))).toBe(
+      CODES.IDENTITY_RESET_THROTTLED,
+    );
+  });
+
+  it('tells a request that never reached Google apart', () => {
+    expect(resetEmailFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  it.each([
+    firebaseFailure('auth/internal-error'),
+    firebaseFailure('auth/invalid-api-key'),
+    firebaseFailure('auth/operation-not-allowed'),
+    new Error('Something else'),
+    undefined,
+  ])('gives anything else the code of a failed request for the link (%#)', (failure) => {
+    expect(resetEmailFailureCode(failure)).toBe(CODES.IDENTITY_RESET_EMAIL_FAILED);
+  });
+});
+
+// G2 § 15, c9: the code of the link is checked, and then used to set the new password. A link that
+// no longer serves shows the error state of c9, whatever the reason; a password that the policy of
+// Identity Platform refuses goes in its field.
+describe('passwordResetFailure', () => {
+  /** The code of the error that c9 gets for `failure`, which never keeps it as its cause. */
+  function passwordResetFailureCode(failure: unknown): string {
+    const error = passwordResetFailure(failure);
+    expect(error).not.toHaveProperty('cause');
+    return error.code;
+  }
+
+  // EXPIRED_OOB_CODE and INVALID_OOB_CODE, a code used or never issued; and an account that was
+  // disabled or deleted since the link was sent, which the server says as USER_DISABLED, or as
+  // EMAIL_NOT_FOUND or USER_NOT_FOUND.
+  it.each([
+    'auth/expired-action-code',
+    'auth/invalid-action-code',
+    'auth/user-disabled',
+    'auth/user-not-found',
+    'auth/user-token-expired',
+  ])('gives a link that no longer serves one code, from %s', (code) => {
+    expect(passwordResetFailureCode(firebaseFailure(code))).toBe(
+      CODES.IDENTITY_ACTION_CODE_REJECTED,
+    );
+  });
+
+  // WEAK_PASSWORD, which the SDK names after the code of the server, and the password policy of
+  // Identity Platform in the mode that enforces it (D-PASSWORD15).
+  it.each(['auth/weak-password', 'auth/password-does-not-meet-requirements'])(
+    'tells a password that the policy refuses apart, from %s',
+    (code) => {
+      expect(passwordResetFailureCode(firebaseFailure(code))).toBe(
+        CODES.IDENTITY_PASSWORD_REJECTED,
+      );
+    },
+  );
+
+  it('tells the throttle apart', () => {
+    expect(passwordResetFailureCode(firebaseFailure('auth/too-many-requests'))).toBe(
+      CODES.IDENTITY_RESET_THROTTLED,
+    );
+  });
+
+  it('tells a request that never reached Google apart', () => {
+    expect(passwordResetFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  it.each([
+    firebaseFailure('auth/internal-error'),
+    firebaseFailure('auth/invalid-api-key'),
+    firebaseFailure('auth/invalid-credential'),
+    new Error('Something else'),
+    undefined,
+  ])('gives anything else the code of a failed reset (%#)', (failure) => {
+    expect(passwordResetFailureCode(failure)).toBe(CODES.IDENTITY_PASSWORD_RESET_FAILED);
+  });
+});
+
+// G2 § 15, c9: the code of a link to verify the email is applied once, with `applyActionCode`
+// (`accounts:update`, read in `@firebase/auth` 1.13.11 on 6/12/2026). A link that no longer serves
+// shows the error state of c9, whatever the reason, as for the password; anything but the network
+// is a bug, reported with its code.
+describe('verificationCodeFailure', () => {
+  /** The code of the error that c9 gets for `failure`, which never keeps it as its cause. */
+  function verificationCodeFailureCode(failure: unknown): string {
+    const error = verificationCodeFailure(failure);
+    expect(error).not.toHaveProperty('cause');
+    return error.code;
+  }
+
+  // EXPIRED_OOB_CODE and INVALID_OOB_CODE, a code used, expired or never issued; and an account that
+  // was disabled or deleted since the link was sent: USER_DISABLED, EMAIL_NOT_FOUND or USER_NOT_FOUND.
+  it.each([
+    'auth/expired-action-code',
+    'auth/invalid-action-code',
+    'auth/user-disabled',
+    'auth/user-not-found',
+    'auth/user-token-expired',
+  ])('gives a link that no longer serves one code, from %s', (code) => {
+    expect(verificationCodeFailureCode(firebaseFailure(code))).toBe(
+      CODES.IDENTITY_ACTION_CODE_REJECTED,
+    );
+  });
+
+  it('tells a request that never reached Google apart', () => {
+    expect(verificationCodeFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  // Identity Platform documents no throttle for applying a code, so one would be a surprise too.
+  it.each([
+    firebaseFailure('auth/too-many-requests'),
+    firebaseFailure('auth/internal-error'),
+    firebaseFailure('auth/invalid-api-key'),
+    new Error('Something else'),
+    undefined,
+  ])('gives anything else the code of a failed verification link (%#)', (failure) => {
+    expect(verificationCodeFailureCode(failure)).toBe(CODES.IDENTITY_VERIFICATION_CODE_FAILED);
   });
 });

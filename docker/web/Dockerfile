@@ -11,11 +11,14 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/domain/package.json packages/domain/
 COPY packages/tokens/package.json packages/tokens/
 RUN pnpm install --frozen-lockfile --filter @cocotta/web...
 
 COPY apps/web apps/web
 COPY packages/contracts packages/contracts
+# The web checks a new password and the shape of an email with the rules of the domain (ADR-0011).
+COPY packages/domain packages/domain
 COPY packages/tokens packages/tokens
 
 # They end up inside the public JavaScript, so build arguments are enough, and none is a secret.

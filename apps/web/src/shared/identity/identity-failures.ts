@@ -3,8 +3,9 @@
 // `customData`, so the failure itself never goes further than this function, not even as a cause.
 //
 // The codes are those of `@firebase/auth` 1.13.11 (`SERVER_ERROR_MAP` and `AuthErrorCode`, read on
-// 3/12/2026 and again on 4/12/2026), which turns each error of the REST API of Identity Platform into
-// one of them.
+// 3/12/2026, 4/12/2026 and 6/12/2026), which turns each error of the REST API of Identity Platform
+// into one of them. A code of the server that the map lacks becomes `auth/` and the code in
+// lowercase with dashes (`_performFetchWithErrorHandling`), as `auth/weak-password`.
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
 
@@ -70,4 +71,92 @@ export function verificationFailure(failure: unknown): CodedError {
     return new CodedError(CODES.IDENTITY_SESSION_ENDED);
   }
   return new CodedError(CODES.IDENTITY_VERIFICATION_FAILED);
+}
+
+/**
+ * What Identity Platform answers to a request for the link of an address without an account, or of
+ * a disabled one, when the protection against email enumeration is off: EMAIL_NOT_FOUND, which the
+ * SDK gives as `auth/user-not-found`, and USER_DISABLED. With it on, as by default since 15/9/2023,
+ * it answers as if it sent the link, and sends nothing (ADR-0011, D-BRUTE).
+ */
+const RESET_EMAIL_AS_SENT: ReadonlySet<string> = new Set([
+  'auth/user-not-found',
+  'auth/user-disabled',
+]);
+
+/**
+ * Whether a failure to ask for the link to reset the password is, for the page, a link sent: c8 says
+ * the same to any address that is well formed, with an account or without one (G2 § 15, AUTH-2).
+ */
+export function resetEmailAsSent(failure: unknown): boolean {
+  const code = authCode(failure);
+  return code !== undefined && RESET_EMAIL_AS_SENT.has(code);
+}
+
+/** Our error for a failure to ask for the link to reset the password (c8), from its code alone. */
+export function resetEmailFailure(failure: unknown): CodedError {
+  const code = authCode(failure);
+  // INVALID_EMAIL, and MISSING_EMAIL, which the SDK names after the code of the server.
+  if (code === 'auth/invalid-email' || code === 'auth/missing-email') {
+    return new CodedError(CODES.IDENTITY_EMAIL_REJECTED);
+  }
+  // RESET_PASSWORD_EXCEED_LIMIT and TOO_MANY_ATTEMPTS_TRY_LATER.
+  if (code === 'auth/too-many-requests') return new CodedError(CODES.IDENTITY_RESET_THROTTLED);
+  if (code === 'auth/network-request-failed') return new CodedError(CODES.IDENTITY_NETWORK_FAILED);
+  return new CodedError(CODES.IDENTITY_RESET_EMAIL_FAILED);
+}
+
+/**
+ * A link that no longer serves: EXPIRED_OOB_CODE and INVALID_OOB_CODE, a code that expired, was used
+ * or never was one; and an account disabled or deleted since the link was sent, which the server
+ * says as USER_DISABLED, EMAIL_NOT_FOUND or USER_NOT_FOUND (`auth/user-token-expired`).
+ */
+const ACTION_CODE_REJECTED: ReadonlySet<string> = new Set([
+  'auth/expired-action-code',
+  'auth/invalid-action-code',
+  'auth/user-disabled',
+  'auth/user-not-found',
+  'auth/user-token-expired',
+]);
+
+/**
+ * A new password that Identity Platform refuses: WEAK_PASSWORD, which the SDK names after the code
+ * of the server, and its password policy in the mode that enforces it (D-PASSWORD15).
+ */
+const PASSWORD_REJECTED: ReadonlySet<string> = new Set([
+  'auth/weak-password',
+  'auth/password-does-not-meet-requirements',
+]);
+
+/**
+ * Our error for a failure to check the code of a link to reset the password, or to set the new
+ * password with it (c9), from its code alone. The error of the SDK may carry the email of the
+ * account, and its request the code and the password: none of them goes further.
+ */
+export function passwordResetFailure(failure: unknown): CodedError {
+  const code = authCode(failure);
+  if (code !== undefined && ACTION_CODE_REJECTED.has(code)) {
+    return new CodedError(CODES.IDENTITY_ACTION_CODE_REJECTED);
+  }
+  if (code !== undefined && PASSWORD_REJECTED.has(code)) {
+    return new CodedError(CODES.IDENTITY_PASSWORD_REJECTED);
+  }
+  if (code === 'auth/too-many-requests') return new CodedError(CODES.IDENTITY_RESET_THROTTLED);
+  if (code === 'auth/network-request-failed') return new CodedError(CODES.IDENTITY_NETWORK_FAILED);
+  return new CodedError(CODES.IDENTITY_PASSWORD_RESET_FAILED);
+}
+
+/**
+ * Our error for a failure to apply the code of a link to verify the email (c9), from its code alone:
+ * `applyActionCode` sends it to `accounts:update`, whose errors are those of the password reset. The
+ * error of the SDK may carry the email of the account, and its request the code: neither goes
+ * further. Identity Platform documents no throttle here, so one is a failure like any other.
+ */
+export function verificationCodeFailure(failure: unknown): CodedError {
+  const code = authCode(failure);
+  if (code !== undefined && ACTION_CODE_REJECTED.has(code)) {
+    return new CodedError(CODES.IDENTITY_ACTION_CODE_REJECTED);
+  }
+  if (code === 'auth/network-request-failed') return new CodedError(CODES.IDENTITY_NETWORK_FAILED);
+  return new CodedError(CODES.IDENTITY_VERIFICATION_CODE_FAILED);
 }
