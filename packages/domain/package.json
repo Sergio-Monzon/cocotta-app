@@ -5,6 +5,7 @@
   "description": "Pure business rules for Cocotta, with no runtime dependencies.",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "@cocotta/source": "./src/index.ts",

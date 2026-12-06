@@ -7,6 +7,7 @@ import { Link } from '../../shared/ui/atoms/link/link';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { TextField } from '../../shared/ui/molecules/text-field/text-field';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
+import { RESET_PASSWORD_PATH } from './return-path';
 import type { Credentials, SignInErrorId } from './sign-in';
 import styles from './sign-in-view.module.css';
 
@@ -60,9 +61,9 @@ export function SignInView({ sending, errorId, arrivalId, onSubmit }: SignInView
             </div>
             <Button type="submit" size="detail" labelId="sesion.iniciar.boton" inactive={sending} />
           </div>
-          {/* c8 arrives with T10.8, and the sign-up with T11, which fixes its address: until then the
-              router takes both home (ADR-0012). */}
-          <Link href="/reset-password" labelId="sesion.iniciar.olvido" />
+          {/* The sign-up arrives with T11, which fixes its address: until then the router takes it
+              home (ADR-0012). */}
+          <Link href={RESET_PASSWORD_PATH} labelId="sesion.iniciar.olvido" />
           <Link href="/sign-up" labelId="sesion.iniciar.alta" />
         </FormPageGroup>
       </FormPage>

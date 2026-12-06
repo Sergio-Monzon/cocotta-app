@@ -36,6 +36,8 @@ Las flechas siempre apuntan hacia el negocio. Nada de `application` conoce a sus
 
 **La API depende de `packages/domain` desde M2 (T7).** Hasta el alta, ningún caso de uso usaba una regla del dominio, y `apps/api/package.json` no lo declaraba: T3 lo dejó fuera para no añadir una dependencia sin uso. El alta comprueba las reglas del dominio antes de crear nada (ADR-0011), así que la API declara `@cocotta/domain` como paquete del espacio de trabajo, y su imagen lo copia y lo compila antes de `pnpm deploy`, como a `@cocotta/contracts`. Lo autoriza el PO el 1/12/2026. Solo los casos de uso y sus adaptadores lo importan; el contrato, no.
 
+El dominio declara `sideEffects: false` porque sus módulos son puros; si alguno necesitara hacer algo al cargarse, esa promesa dejaría de valer.
+
 ## Motivos
 
 - **Módulos por capacidad de negocio.** Todo lo de recetas está junto, y el árbol de carpetas explica la aplicación.

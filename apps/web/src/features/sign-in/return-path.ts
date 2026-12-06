@@ -19,6 +19,12 @@ export const VERIFY_EMAIL_PATH = '/verify-email';
  */
 export const SETTINGS_PATH = '/settings';
 
+/**
+ * The address of c8, «Restablecer la contraseña» (D-ROUTES), which «¿Olvidaste tu contraseña?» opens
+ * from c1, for whoever has no session.
+ */
+export const RESET_PASSWORD_PATH = '/reset-password';
+
 const NEXT = 'next';
 
 /**

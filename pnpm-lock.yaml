@@ -122,6 +122,9 @@ importers:
       '@cocotta/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@cocotta/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@cocotta/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens

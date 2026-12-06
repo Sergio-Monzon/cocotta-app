@@ -242,6 +242,65 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c8, at its address of ADR-0012 (D-ROUTES), loaded apart: for whoever has no session,
+  // as c1, from which it opens (G2 § 15, «El recorrido»).
+  describe('at the screen to reset the password', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c8 once the page knows that no one is signed in, named in the tab', async () => {
+      await renderSignedOutAt('/reset-password');
+
+      const title = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Restablecer la contraseña',
+      });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/reset-password');
+      expect(document.title).toBe('Restablecer la contraseña · Cocotta');
+    });
+
+    it('shows nothing of c8 while the page does not know the session', async () => {
+      renderAt('/reset-password');
+      await act(settle);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(window.location.pathname).toBe('/reset-password');
+    });
+
+    it('sends whoever arrives signed in home, as c1 does', async () => {
+      await renderSignedInAt('/reset-password', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(window.location.pathname).toBe('/');
+    });
+
+    it('opens from «¿Olvidaste tu contraseña?» on c1, with the focus on its title', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      const title = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Restablecer la contraseña',
+      });
+      expect(window.location.pathname).toBe('/reset-password');
+      expect(document.activeElement).toBe(title);
+    });
+
+    it('goes back to c1 with «Volver a iniciar sesión»', async () => {
+      await renderSignedOutAt('/reset-password');
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+
+      fireEvent.click(screen.getByRole('link', { name: 'Volver a iniciar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+  });
+
   // G2 § 15, c7, at its address of ADR-0012 (D-ROUTES): the only screen of an account whose email
   // is not verified (D-PASSWORD), loaded apart, with «Cerrar sesión» as its other way out.
   describe('at the screen that asks to verify the email', () => {
