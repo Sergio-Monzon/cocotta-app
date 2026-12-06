@@ -57,3 +57,10 @@ overrides:
   # the web. 1.14.7 is already in the lockfile. Decided by the PO on 2026-12-03 (D-GRPCOVERRIDE).
   # Remove it once @firebase/firestore asks for a fixed @grpc/grpc-js.
   '@firebase/firestore>@grpc/grpc-js': 1.14.7
+  # @firebase/database, through firebase (the web SDK) and firebase-admin (the API), takes
+  # faye-websocket, which asks for websocket-driver >=0.5.1, and the lockfile holds 0.8.2. 0.8.2 is
+  # affected by two high advisories, GHSA-mxfr-rg9v-vp3c and GHSA-pgmr-8h6h-x8vv, fixed in 0.8.3,
+  # which only caps buffered input and handles a late close; its dependencies are the same. Neither
+  # app ever loads the Realtime Database. Decided by the PO on 2026-12-06 (D-WSDRIVEROVERRIDE).
+  # Remove it once faye-websocket or @firebase/database resolves to 0.8.3 or later by itself.
+  'faye-websocket>websocket-driver': 0.8.3
