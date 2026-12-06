@@ -1,4 +1,5 @@
-import { useId, useState, type InputHTMLAttributes } from 'react';
+import { ALIAS_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '@cocotta/domain';
+import { useId, useRef, useState, type InputHTMLAttributes } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
@@ -34,7 +35,8 @@ const AS_WRITTEN = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: fal
  * - `current-password`: the password of the account, to sign in (c1) or to delete it (c14).
  * - `new-password`: a password that is being chosen (c4 and c9), so the manager can suggest one.
  * - `code`: the code of an invitation (c4), used once, so `off`, which HTML keeps for «a value that
- *   will never be reused».
+ *   will never be reused»; `one-time-code` is «for verifying the identity», from a message, and this
+ *   one verifies nothing. It carries letters, so its keyboard is the plain one: no `inputmode`.
  * - `alias`: the public name of the account (c4 and c11), so `nickname`: «screen name, handle».
  */
 const KINDS = {
@@ -52,6 +54,21 @@ export type TextFieldKind = keyof typeof KINDS;
 function isKind(kind: string): kind is TextFieldKind {
   return Object.hasOwn(KINDS, kind);
 }
+
+/**
+ * The most characters that a kind takes on its own, which are the ones of a rule of the account: the
+ * 24 of the alias (D-ALIASLOWER) and the 4096 of a new password (D-PASSWORDCAP), the most that the
+ * policy of the domain takes. The browser stops there, so the limit cannot be passed and needs no
+ * message (D-FIELDLIMIT), and a screen can give a smaller one.
+ */
+const LIMITS: Record<TextFieldKind, number | undefined> = {
+  text: undefined,
+  email: undefined,
+  'current-password': undefined,
+  'new-password': PASSWORD_MAX_LENGTH,
+  code: undefined,
+  alias: ALIAS_MAX_LENGTH,
+};
 
 /**
  * The text that it holds comes in one of two ways. A page that keeps the text gives `value` and
@@ -89,6 +106,13 @@ interface CommonProps {
    * that shows what is written (D-PASSWORDEYE).
    */
   kind?: TextFieldKind;
+  /**
+   * Shows, and tells the page, the text in lowercase, which is how the alias of an account is kept
+   * and shown: c4 and c11 give it to their alias field, and no other field of the app asks for it.
+   * It works where the person is writing: the caret stays in its place, and an input method composes
+   * what it is writing before the lowercase comes (D-ALIASLOWER, T0-30).
+   */
+  lowercase?: boolean;
   /** The id of a hint of what to write, shown while it is empty. */
   placeholderId?: MessageId;
   /** The id of the help text under it, which describes it. */
@@ -134,6 +158,20 @@ function checkValueProps({
 }
 
 /**
+ * Writes the lowercase of what was written in the field itself, so that it shows the lowercase even
+ * where no page keeps the text, and puts the caret back where the person was writing: at the
+ * lowercase length of what came before it, because some characters take another length in lowercase.
+ */
+function writeInLowercase(input: HTMLInputElement, written: string, text: string): void {
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  input.value = text;
+  if (start === null || end === null) return;
+  const place = (index: number) => written.slice(0, index).toLowerCase().length;
+  input.setSelectionRange(place(start), place(end));
+}
+
+/**
  * A text field of G2 of one line, with its label from the catalog, its help text and its error
  * (G2 § 1 and annex B, the board's `.field`; the PO's decisions of 17/11/2026). Its height comes from
  * its content: the line of `body`, its padding and its border. The field of several lines waits for
@@ -148,6 +186,10 @@ function checkValueProps({
  * says with `aria-pressed` whether what is written shows. It never starts pressed. Pressing it only
  * turns the password into plain text and back: what is written does not change, the page is told of
  * no change, and the focus stays on the button. It is never a button that sends the form.
+ *
+ * The alias field takes 24 characters and a new password 4096, the most that their rules take
+ * (D-FIELDLIMIT, D-PASSWORDCAP), and the alias shows and tells the page its text in lowercase
+ * (D-ALIASLOWER).
  */
 export function TextField({
   labelId,
@@ -160,6 +202,7 @@ export function TextField({
   inactive = false,
   name,
   maxLength,
+  lowercase = false,
   value,
   defaultValue,
   onChange,
@@ -167,6 +210,9 @@ export function TextField({
   const intl = useIntl();
   const id = useId();
   const [shown, setShown] = useState(false);
+  // An input method composes what it writes before committing it, and writing the field in the
+  // middle would end the composition: nothing is rewritten until it ends (see below).
+  const composing = useRef(false);
   checkValueProps({ value, defaultValue, onChange });
   if (!isKind(kind)) throw new CodedError(CODES.TEXT_FIELD_KIND_UNKNOWN);
   const { type, ...purpose } = KINDS[kind];
@@ -179,6 +225,8 @@ export function TextField({
     helpId === undefined ? undefined : helpTextId,
     errorId === undefined ? undefined : errorTextId,
   ].filter(Boolean);
+  const limit = maxLength ?? LIMITS[kind];
+  const asShown = (text: string) => (lowercase ? text.toLowerCase() : text);
 
   return (
     <div className={styles.field}>
@@ -195,9 +243,9 @@ export function TextField({
             .filter(Boolean)
             .join(' ')}
           name={name}
-          maxLength={maxLength}
-          value={value}
-          defaultValue={defaultValue}
+          maxLength={limit}
+          value={value === undefined ? undefined : asShown(value)}
+          defaultValue={defaultValue === undefined ? undefined : asShown(defaultValue)}
           placeholder={
             placeholderId === undefined ? undefined : intl.formatMessage({ id: placeholderId })
           }
@@ -205,7 +253,21 @@ export function TextField({
           aria-disabled={inactive || undefined}
           aria-invalid={errorId === undefined ? undefined : true}
           aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
-          onChange={(event) => onChange?.(event.target.value)}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+          onChange={(event) => {
+            const input = event.target;
+            const written = input.value;
+            const text = asShown(written);
+            if (text !== written && !composing.current) writeInLowercase(input, written, text);
+            // While it composes, the page is told what is written: a page that keeps the text would
+            // put it back in the field with every key, and the composition would end.
+            onChange?.(composing.current ? written : text);
+          }}
         />
         {password && (
           <button

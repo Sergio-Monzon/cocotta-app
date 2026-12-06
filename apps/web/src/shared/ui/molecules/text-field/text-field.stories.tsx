@@ -106,7 +106,11 @@ export const PasswordShown: Story = {
   },
 };
 
-/** A new password, as in c4 and c9, with its help text: 15 characters at least (D-PASSWORD15). */
+/**
+ * A new password, as in c4 and c9, with its help text: 15 characters at least (D-PASSWORD15) and
+ * 4096 at most, the most that the policy takes, which the browser keeps with no message
+ * (D-PASSWORDCAP).
+ */
 export const NewPassword: Story = {
   args: {
     ...ACCOUNT,
@@ -133,6 +137,35 @@ export const PasswordError: Story = {
  * eye still shows what is written, which changes nothing.
  */
 export const PasswordInactive: Story = { args: { ...PASSWORD, inactive: true } };
+
+/**
+ * «Código de invitación», of c4, with a code already written: it is used once, so the browser is
+ * asked to remember nothing, and it carries letters, so it takes the plain keyboard (T11.1).
+ */
+export const Code: Story = {
+  args: {
+    ...ACCOUNT,
+    kind: 'code',
+    labelId: 'alta.campo.codigo',
+    helpId: 'alta.campo.codigo.ayuda',
+    defaultValue: 'K7Q2-8XMA-9J3F-4B7N-2P7C-6WYZ',
+  },
+};
+
+/**
+ * «Alias», of c4 and c11, which is kept and shown in lowercase: it comes in capitals and shows in
+ * lowercase, and takes 24 characters at most, which needs no message (D-ALIASLOWER, D-FIELDLIMIT).
+ */
+export const Alias: Story = {
+  args: {
+    ...ACCOUNT,
+    kind: 'alias',
+    labelId: 'cuenta.campo.alias',
+    helpId: 'cuenta.campo.alias.ayuda',
+    lowercase: true,
+    defaultValue: 'Cocina.Ñandú',
+  },
+};
 
 /** On the three surfaces where G1 measures the border of a field: page, alternate and sheet. */
 export const OnSurfaces: Story = {

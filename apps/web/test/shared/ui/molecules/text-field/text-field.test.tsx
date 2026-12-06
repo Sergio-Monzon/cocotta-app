@@ -20,6 +20,17 @@ const DETAILS = {
 const HELP = 'Hasta 500 caracteres.';
 const ERROR = 'Error: elige una opción para continuar.';
 
+/** «Alias», of c4 and c11, with its help text, which says its three rules (G2 § 15). */
+const ALIAS = {
+  labelId: 'cuenta.campo.alias',
+  helpId: 'cuenta.campo.alias.ayuda',
+} as const;
+
+const ALIAS_HELP =
+  'Es tu nombre público en Cocotta: de 3 a 24 caracteres, con letras de la a a la z, ñ, números, «_» y «.». Podrás cambiarlo una vez cada 30 días.';
+/** «Contraseña nueva», of c4 and c9. */
+const NEW_PASSWORD = 'cuenta.campo.contrasena_nueva';
+
 /** The label of the password of c1, «Contraseña», and the name of the button inside the field. */
 const PASSWORD = 'Contraseña';
 const SHOW = 'Mostrar la contraseña';
@@ -28,7 +39,13 @@ const WRITTEN = 'caldo de pollo casero';
 
 function renderField(field: ReactElement) {
   const view = render(<AppIntlProvider>{field}</AppIntlProvider>);
-  return { ...view, input: screen.getByRole('textbox') };
+  return { ...view, input: screen.getByRole<HTMLInputElement>('textbox') };
+}
+
+/** The field of a new password, which has no role of its own, found by its label. */
+function renderNewPassword(field: ReactElement) {
+  const view = render(<AppIntlProvider>{field}</AppIntlProvider>);
+  return { ...view, input: screen.getByLabelText<HTMLInputElement>('Contraseña nueva') };
 }
 
 /** A password field, which has no role of its own, found by its label, and the button inside it. */
@@ -142,7 +159,7 @@ describe('TextField', () => {
 
     fireEvent.change(input, { target: { value: 'En el paso 4' } });
 
-    expect((input as HTMLInputElement).value).toBe('En el paso 4');
+    expect(input.value).toBe('En el paso 4');
   });
 
   // From the review of M1 tramo 7. The types already refuse both mistakes, but props can arrive
@@ -177,7 +194,7 @@ describe('TextField', () => {
   it('takes no more characters than its limit, the one its help text gives', () => {
     const { input } = renderField(<TextField {...DETAILS} maxLength={500} />);
 
-    expect((input as HTMLInputElement).maxLength).toBe(500);
+    expect(input.maxLength).toBe(500);
     expect(screen.getByRole('textbox', { description: HELP })).toBe(input);
   });
 
@@ -197,7 +214,7 @@ describe('TextField', () => {
       expect(document.activeElement).toBe(input);
       expect(input.hasAttribute('disabled')).toBe(false);
       expect(input.getAttribute('aria-disabled')).toBe('true');
-      expect((input as HTMLInputElement).readOnly).toBe(true);
+      expect(input.readOnly).toBe(true);
     });
 
     // D-INACTIVE (PO, 17/11/2026): like every focusable inactive control, the button among them.
@@ -330,12 +347,12 @@ describe('TextField', () => {
       // Their labels come to the catalog with their screens, in T11.
       [
         'code',
-        'moderacion.reporte.detalles',
+        'alta.campo.codigo',
         { type: 'text', autocomplete: 'off', inputmode: null, ...AS_WRITTEN },
       ],
       [
         'alias',
-        'moderacion.reporte.detalles',
+        'cuenta.campo.alias',
         { type: 'text', autocomplete: 'nickname', inputmode: null, ...AS_WRITTEN },
       ],
     ] as const)(
@@ -355,6 +372,22 @@ describe('TextField', () => {
       const { input } = renderField(<TextField {...DETAILS} />);
 
       expect(kindAttributesOf(input)).toEqual({ type: 'text', ...PLAIN });
+    });
+
+    // T11.1 and HTML's standard: `one-time-code` is the purpose of a code that verifies the identity
+    // and arrives in a message, and this one verifies nothing, so it is `off`, as HTML keeps it for
+    // a value that is never reused. It carries letters, so it takes the plain keyboard: no
+    // `inputmode` of its own, and certainly not the one of numbers.
+    it('takes an invitation code with the plain keyboard, and asks no manager for a purpose', () => {
+      const { input } = renderField(<TextField labelId="alta.campo.codigo" kind="code" />);
+
+      expect(screen.getByRole('textbox', { name: 'Código de invitación' })).toBe(input);
+      expect(kindAttributesOf(input)).toEqual({
+        type: 'text',
+        autocomplete: 'off',
+        inputmode: null,
+        ...AS_WRITTEN,
+      });
     });
 
     // A kind can arrive untyped, from a control of Storybook or from data.
@@ -596,6 +629,157 @@ describe('TextField', () => {
       expect(
         declared('[data-contrast="more"] .reveal:focus-visible')?.getPropertyValue('outline-width'),
       ).toBe('var(--cc-focus-width-contrast-more)');
+    });
+  });
+
+  // D-FIELDLIMIT (PO, 17/11/2026) and D-ALIASLOWER (PO, 6/12/2026), with T0-30: the alias takes 24
+  // characters at most, the ones of its rule, and is kept and shown in lowercase, so the field shows
+  // and tells the page the lowercase of what is written.
+  describe('for an alias, which is kept in lowercase', () => {
+    // HTML's `autocomplete="nickname"` is the alias of the account, and no manager is told anything
+    // else about it (T10.3).
+    it('takes 24 characters at most, and its help text is what says how many', () => {
+      const { input } = renderField(<TextField {...ALIAS} kind="alias" lowercase />);
+
+      expect(input.maxLength).toBe(24);
+      expect(screen.getByRole('textbox', { name: 'Alias', description: ALIAS_HELP })).toBe(input);
+    });
+
+    it('shows in lowercase the text that it is given, from the first one and as it changes', () => {
+      const { input, rerender } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase value="Cocina.Ñ" onChange={vi.fn()} />,
+      );
+
+      expect(input.value).toBe('cocina.ñ');
+
+      rerender(
+        <AppIntlProvider>
+          <TextField {...ALIAS} kind="alias" lowercase value="Cocina" onChange={vi.fn()} />
+        </AppIntlProvider>,
+      );
+
+      expect(input.value).toBe('cocina');
+    });
+
+    it('shows what it starts with in lowercase, and tells the page the lowercase', () => {
+      const onChange = vi.fn();
+      const { input } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase defaultValue="Cocina.Ñ" onChange={onChange} />,
+      );
+
+      expect(input.value).toBe('cocina.ñ');
+
+      fireEvent.change(input, { target: { value: 'COCINA.ÑANDÚ' } });
+
+      expect(input.value).toBe('cocina.ñandú');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('cocina.ñandú');
+    });
+
+    // The caret is what makes the field usable: it stays where the person is writing, also when a
+    // character in front of it takes another length once in lowercase. «İ» (U+0130) is an «i» and a
+    // combining dot in lowercase, so it takes two places and a caret counted on what was written
+    // would land in the middle of the letter.
+    it('leaves the caret where the person is writing, counted on the lowercase text', () => {
+      const { input } = renderField(<TextField {...ALIAS} kind="alias" lowercase />);
+
+      fireEvent.change(input, { target: { value: 'Ñandú', selectionStart: 2, selectionEnd: 2 } });
+
+      expect(input.value).toBe('ñandú');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+
+      fireEvent.change(input, { target: { value: 'İki', selectionStart: 2, selectionEnd: 2 } });
+
+      expect(input.value).toBe('i̇ki');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    });
+
+    // What is pasted arrives as a whole text, in capitals as often as not.
+    it('takes what is pasted whole, and in lowercase', () => {
+      const onChange = vi.fn();
+      const { input } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase onChange={onChange} />,
+      );
+
+      fireEvent.change(input, { target: { value: 'Ñ'.repeat(24) } });
+
+      expect(input.value).toBe('ñ'.repeat(24));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('ñ'.repeat(24));
+    });
+
+    // The limit counts what the field shows, so the lowercase of 23, 24 and 25 characters keeps
+    // their length; the browser stops at 24, so the field cuts nothing itself (D-FIELDLIMIT).
+    it('keeps the length of 23, 24 and 25 characters', () => {
+      const { input } = renderField(<TextField {...ALIAS} kind="alias" lowercase />);
+
+      for (const length of [23, 24, 25]) {
+        fireEvent.change(input, { target: { value: 'Ñ'.repeat(length) } });
+
+        expect(input.value).toBe('ñ'.repeat(length));
+      }
+
+      expect(input.maxLength).toBe(24);
+    });
+
+    // A phone keyboard composes each word before committing it: rewriting the field in the middle
+    // would end the composition, so the lowercase comes when it ends.
+    it('leaves the text alone while an input method composes it, and lowercases the commit', () => {
+      const onChange = vi.fn();
+      const { input } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase onChange={onChange} />,
+      );
+
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: 'Ñ' } });
+
+      expect(input.value).toBe('Ñ');
+      expect(onChange).toHaveBeenLastCalledWith('Ñ');
+
+      fireEvent.compositionEnd(input);
+      fireEvent.change(input, { target: { value: 'Ñandú' } });
+
+      expect(input.value).toBe('ñandú');
+      expect(onChange).toHaveBeenLastCalledWith('ñandú');
+    });
+
+    // PRESERVE: the field lowercases nothing unless it is asked to, which is every other one.
+    it('leaves the text as it is written when it is not given lowercase', () => {
+      const onChange = vi.fn();
+      const { input } = renderField(<TextField {...DETAILS} onChange={onChange} />);
+
+      fireEvent.change(input, { target: { value: 'La Salsa de la Abuela' } });
+
+      expect(input.value).toBe('La Salsa de la Abuela');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('La Salsa de la Abuela');
+    });
+  });
+
+  // D-PASSWORDCAP (PO, 6/12/2026): a new password takes 4096 characters at most, the most that the
+  // policy of the domain takes, and says nothing about it, as the alias does with its 24 and the
+  // details of 14b with their 500 (D-FIELDLIMIT).
+  describe('for a new password, up to the most that the policy takes', () => {
+    it('takes 4096 characters at most on its own, with no help text and no error about it', () => {
+      const { input } = renderNewPassword(<TextField labelId={NEW_PASSWORD} kind="new-password" />);
+
+      expect(input.maxLength).toBe(4096);
+      expect(input.hasAttribute('aria-describedby')).toBe(false);
+      expect(screen.getByRole('alert').textContent).toBe('');
+    });
+
+    it('takes 4095 and 4096 characters whole, and leaves the 4097th to the browser', () => {
+      const onChange = vi.fn();
+      const { input } = renderNewPassword(
+        <TextField labelId={NEW_PASSWORD} kind="new-password" onChange={onChange} />,
+      );
+
+      for (const length of [4095, 4096]) {
+        const password = 'a'.repeat(length);
+
+        fireEvent.change(input, { target: { value: password } });
+
+        expect(onChange).toHaveBeenLastCalledWith(password);
+      }
+
+      expect(input.maxLength).toBe(4096);
     });
   });
 });
