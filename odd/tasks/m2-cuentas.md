@@ -133,9 +133,9 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
       - [x] T10.6b — c7, c15, cerrar sesión, también desde el Ajustes mínimo (D-SETTINGSMIN), y el enlace de icono «Perfil», con sus e2e. Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
       - [x] T10.6c — las correcciones de las revisiones de T10.6a y T10.6b: la puerta del correo sin verificar en todas las rutas, también la portada (D-PASSWORD), los dos estados de c7 (D-C7TEXTS), una llamada cada vez en c7 con «Cerrar sesión» como última palabra, el reintento de cerrar sesión y los arreglos de las e2e. Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
     - [x] T10.7 — la CSP y las cabeceras de seguridad, con su ADR (D-CSP, ADR-0014). Hecha el 4/12/2026 (progreso de ese día), salvo `pnpm test:e2e`, escrita y pendiente porque Docker no arranca;
-  - [ ] tramo 12, los enlaces del correo:
+  - [x] tramo 12, los enlaces del correo. Sus tareas, T10.8 y T10.9, hechas el 6/12/2026, con `pnpm test:e2e` en verde; faltan la revisión nativa de T10.9, `security-review` y el PR («Siguiente paso»):
     - [x] T10.8 — c8 y c9 para restablecer la contraseña, con `@cocotta/domain` en la web. Hecha el 6/12/2026 (progreso de ese día), con su revisión nativa y `pnpm test:e2e` en verde el mismo día;
-    - [ ] T10.9 — c9 para verificar el correo, y su estado de error;
+    - [x] T10.9 — c9 para verificar el correo, y su estado de error. Hecha el 6/12/2026 (progreso de ese día), salvo la revisión nativa, que queda para el orquestador;
   - vigilar Lighthouse: el tamaño del _bundle_ de entrada en cada commit, porque Lighthouse solo se mide después de desplegar `main` (ADR-0007), que espera a T14.
 - [ ] T11 — El alta y el onboarding en la web: el formulario de la invitación con el alias y sus errores, la zona horaria detectada, y 17a, 17b y s2, que se vuelven a preguntar si quedan sin responder. Ruta: delegada.
 - [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Pendiente de decidir: si Ajustes esconde «Cambiar el alias» en la cuenta del README, que hoy responde 403 `ACCOUNT_PROTECTED` (D-READMEALIAS, progreso del 3/12/2026). Ruta: delegada.
@@ -1683,6 +1683,77 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
   - **`pnpm audit --prod`,** con D-WSDRIVEROVERRIDE: tres avisos, los dos moderados de `glob` y el bajo de `minimatch`; los dos altos de `websocket-driver` ya no salen.
   - **`e580595`,** 19 líneas, queda `under_budget` en la evaluación nativa: se revisa con los commits de T10.9.
 
+- 2026-12-06 · **T10.9 hecha: c9 verifica el correo.** **SEG**, porque c9 maneja el código de un solo uso del enlace y pide el token nuevo de la sesión. Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (la identidad, la sesión, la vista, el recorrido y el contenedor de c9, sus pruebas y las e2e) y lee más de 4 (G2 § 15 y su catálogo, ADR-0011, ADR-0012, las reglas de la web, este documento, c7, c9, la sesión, el cargador, las puertas, la app, las e2e y el código de `@firebase/auth` 1.13.11). Un día de calendario, el 6/12/2026 (D-MEASURE). Rama `feat/m2-web-email-links`, desde `4448ade`. Seis commits, cada uno con sus pruebas y por debajo de las 1.000 líneas que pidió el orquestador, más el de este documento. La revisión nativa queda para el orquestador.
+
+  | Commit | Qué | Añadidas y quitadas |
+  | --- | --- | --- |
+  | `7333b88` | `applyActionCode` en la identidad y la sesión, con un código nuevo | 206 y 7 |
+  | `eea2aca` | Los estados de c9 para verificar: el título, «Hecho:» y «Continuar», con tres textos de G2 | 154 y 21 |
+  | `2f0c9b3` | c9 verifica el correo: el modo del enlace, el recorrido, el contenedor y la app | 848 y 36 |
+  | `e9a24d7` | R3-reporterror-unproved: el fallo desconocido del restablecimiento, informado por su código | 40 y 0 |
+  | `0d884f0` | Las e2e, y c9 al verificar en axe | 169 y 11 |
+  | `2b4a027` | ADR-0011 | 27 y 2 |
+
+  En total, 1.444 líneas añadidas y 77 quitadas, más este documento. `eea2aca` y `2f0c9b3` eran un solo commit de 1.059 líneas, partido en dos para quedar por debajo de 1.000: la vista con sus textos, que compila y pasa sus pruebas sola, y lo que la usa.
+
+  - **La identidad y la sesión** (ADR-0011, «Cómo verifica el correo la web»): `applyActionCode(auth, oobCode)` entra por su nombre en `IdentitySdk` y en el `import()`, comprobada en el código de `@firebase/auth` 1.13.11: envía el código solo a `accounts:update`, con los errores de `SERVER_ERROR_MAP`, no espera a que el SDK arranque y no toca el `User` de la página. La identidad y la sesión la dan como `applyVerificationCode`, sin cambiar el estado. Su traducción, `verificationCodeFailure`: un código usado, caducado o de una cuenta deshabilitada o borrada es `IDENTITY_ACTION_CODE_REJECTED`; sin red, `IDENTITY_NETWORK_FAILED`; cualquier otro, también el freno, que Identity Platform no documenta aquí, el código nuevo `IDENTITY_VERIFICATION_CODE_FAILED`. Todos sin causa.
+  - **c9 al verificar:** `readEmailLink` acepta `mode=verifyEmail` con su `oobCode`; la dirección lo pierde antes del primer pintado, como el del restablecimiento, y `continueUrl` no se lee. c9 aplica el código una sola vez, también con `StrictMode`, con «Info: comprobando el enlace…» (`cuenta.enlace.comprobando`, el texto de G2 para verificar y para restablecer) bajo «Verificar el correo». Después, «Hecho: tu correo está verificado.» y «Continuar», en la misma vista, cuyas regiones vivas anuncian la respuesta.
+  - **El token nuevo y la sesión:** con sesión en ese navegador, c9 pide `refreshEmailVerification` antes de decir «Hecho:», para que la API lea `email_verified: true`, también si la sesión ya decía verificado, porque el SDK puede haber leído a la persona con el token antiguo; sin sesión, nada. **c9 espera a que la página sepa si hay sesión,** porque el SDK la lee de IndexedDB y vuelve a leer a la persona en Identity Platform a la vez que se aplica el código. Retiene su ruta como c7: las puertas ya dejan `/auth/action`. Si el token nuevo falla, el correo ya está verificado y c9 lo dice; como en c7, `IDENTITY_SESSION_ENDED`, la red y el freno no se informan, y lo demás se informa como `IDENTITY_VERIFICATION_FAILED`. Quien perdió la sesión va a c1 con «Continuar»; quien la conserva con el token antiguo, a c7 por la puerta, donde «Ya lo verifiqué» pide otro.
+  - **Adónde lleva «Continuar»,** decidido con el uso de `verificar.continuar`: con sesión, a la portada, que es donde va c7 hasta que T11 traiga 17a; sin sesión, a c1. Decide al pulsarse, en el lugar de c9 en el historial. Es un botón, el principal de G2, porque el destino se decide al pulsarlo.
+  - **El estado de error:** «El enlace del correo» con «Pedir otro enlace» hacia c7 (`/verify-email`), como dice el uso de `cuenta.enlace.otro`; sin sesión, `RequireSession` lleva a c1 con la vuelta a c7. Sin red, `comun.sin_conexion` bajo «Verificar el correo»; cualquier otro fallo, `comun.error_servidor`, informado por su código.
+  - **Un enlace ya usado,** comprobado con el emulador con cuentas de usar y tirar: el mismo enlace otra vez da `INVALID_OOB_CODE`, el estado de error. Un enlace de verificación anterior y sin usar en una cuenta ya verificada, también por restablecer la contraseña, se acepta (`emailVerified: true`), así que c9 dice «Hecho:», que es cierto; restablecer no lo anula. Probado: el estado de error de un código rechazado en las pruebas del contenedor y de la app, y el segundo uso en la e2e. Sin comprobar contra Identity Platform.
+  - **Las puertas,** sin cambios: la excepción de `/auth/action` se recorre ahora de verdad. En `app.test.tsx`, una cuenta sin verificar se queda en c9 mientras pasa a verificada, y «Continuar» la lleva a la portada, no a c7; una sesión que la API rechazó ve c9 y no c15. En la e2e, con la sesión de una cuenta de verdad.
+  - **R3-reporterror-unproved,** cerrado: dos pruebas de `NewPasswordContainer` llevan `checkResetLink` y `saveNewPassword` a un fallo desconocido y comprueban que `reportError` recibe `IDENTITY_PASSWORD_RESET_FAILED` solo, sin causa, ni código del enlace ni contraseña. El contenedor nuevo de c9 las tiene desde su primer commit, al aplicar el código y al pedir el token nuevo.
+  - **Catálogo:** tres claves de G2, byte a byte, comprobadas con sus bytes contra el catálogo de la bóveda: `verificar.enlace.titulo`, `verificar.hecho` y `verificar.continuar`.
+  - **Historias:** `Features/EmailLink` gana `VerifyChecking` y `Verified`.
+  - **e2e,** en `e2e/tests/verify-email.spec.ts`, junto a c7, porque las dos verifican el correo, con `verificationCodeInEmulator` en `e2e/support/accounts.ts`, que da el código sin usarlo, y que `verifyEmailInEmulator` usa ahora. Cuentas de usar y tirar de `signUpUnverified`, nunca la del README:
+    - con la sesión de la cuenta sin verificar: «Reenviar el correo» en c7, el código del emulador en un enlace con `apiKey`, `lang` y un `continueUrl` a otro sitio, la dirección sin consulta, «Hecho:» con el título en foco y en la pestaña, y «Continuar» a la portada, no a c7; el token de la petición siguiente a la API dice `email_verified: true`. El mismo enlace otra vez, el estado de error con «Pedir otro enlace» hacia `/verify-email`;
+    - sin sesión: el código de un correo pedido antes de cerrar sesión, «Hecho:», «Continuar» a c1, y al iniciar sesión, la portada;
+    - axe en los cuatro temas: c9 comprobando un enlace para verificar y con el correo verificado. Su estado de error es el del restablecimiento, que ya estaba.
+  - **Rojo y verde:**
+    - **La identidad y la sesión:** fallan 20 de las pruebas nuevas, sin la función. Verde, 157 de 157 en sus 6 archivos.
+    - **La vista:** fallan 4; la que pasa, del paso al estado de error, ya tenía el título de siempre. Verde.
+    - **c9 al verificar:** `verify-link.test.ts` no carga, y fallan 20 (3 del enlace y su ruta, 12 del contenedor y 5 de la app). Las que pasan: la ruta que quita la consulta, que ya quitaba cualquiera, y las dos de quien se va, que pasaban sin el modo. Verde, 155 de 155 en 9 archivos.
+    - **R3-reporterror-unproved:** sin rojo, porque el código ya informaba: la mutación de la tabla lo prueba.
+    - **La e2e,** escrita después de la web: con la imagen recompilada sin el token nuevo, el recorrido con sesión falla, porque la cuenta va a c7 y no a la portada.
+  - **Mutaciones,** cada una deshecha después, con las pruebas que fallan:
+
+    | Mutación | Falla |
+    | --- | --- |
+    | El código se queda en la dirección con `verifyEmail` | 3 |
+    | Sin el token nuevo tras aplicar el código con sesión | 6, y la e2e |
+    | Un código caducado da el error genérico en vez del estado de error (el recorrido) | 3 |
+    | La identidad da a `auth/expired-action-code` el código genérico | 1 |
+    | El estado de error lleva a otro sitio que c7 | 2 |
+    | `reportError` no se llama ante un fallo desconocido al aplicar el código | 4 |
+    | `reportError` no se llama ante un fallo desconocido del token nuevo | 3 |
+    | `reportError` no se llama ante un fallo desconocido del restablecimiento | 4 |
+    | El código, aplicado dos veces con `StrictMode` | 5 |
+    | «Hecho:» antes de que llegue el token nuevo | 1 |
+    | «Continuar» siempre a la portada | 3 |
+    | El token pedido antes de saber si hay sesión | 6 |
+    | El título de un enlace para verificar, mientras comprueba | 4 |
+
+  - **Comprobaciones,** con el código de `2b4a027`:
+    - `pnpm format:check`: falla solo por `.atl/.skill-registry.cache.json`, que escribe una herramienta de fuera del repositorio y que Git no ve (`.git/info/exclude`); los archivos del repositorio, comprobados con `git ls-files` y Prettier, tienen su formato;
+    - `pnpm lint`, `pnpm lint:css` y `pnpm typecheck`, con la e2e: sin errores;
+    - `pnpm lint:control`: las 14 reglas saltan como deben;
+    - `pnpm check:no-coverage-ignore`: ninguno en 283 archivos;
+    - `pnpm test`: 133 archivos y 2.538 pruebas en verde;
+    - `pnpm test:web`: 70 archivos y 1.288 pruebas en verde, 67 más que en T10.8. Medida como en T10.1: 100 % de sentencias (1.285), 99,51 % de ramas (824 de 828), 100 % de funciones y 100 % de líneas. Los archivos nuevos y cambiados, al 100 %; las 4 ramas sin cubrir siguen en `shared/observability`. En una ejecución entera, una prueba que no es de esta tarea, la del correo sin forma en `reset-password-container.test.tsx`, falló una vez por la carga y pasó sola y al repetir;
+    - `VITE_API_BASE_URL=http://127.0.0.1:3000 VITE_FIREBASE_API_KEY=placeholder VITE_FIREBASE_PROJECT_ID=demo-cocotta pnpm build:web`: compila; la entrada no tiene `accounts:update` ni `identitytoolkit`;
+    - `pnpm build:storybook`: compilado; las historias, por axe: 815 en verde, 8 más (las 2 nuevas en los cuatro temas);
+    - `pnpm test:e2e`: 133 pruebas en verde, a la primera, contra el Compose recompilado con `--build`: 10 más que en T10.8, las 2 de c9 al verificar y sus 2 estados en axe en los cuatro temas;
+    - `pnpm audit --prod`: tres avisos, los dos moderados de `glob` y el bajo de `minimatch`;
+    - _gitleaks_, en el pre-commit de cada commit: sin fugas.
+  - **El JavaScript de entrada** pasa de 418,84 kB (128,96 kB con gzip) a 419,51 kB (129,05 kB con gzip), 0,09 kB más con gzip: la función de la sesión, el código nuevo y los tres textos. El CSS no cambia: 40,58 kB (6,82 kB). El trozo de c9 pasa de 5,01 kB (1,88 kB) a 7,30 kB (2,35 kB), y el de `firebase/auth`, de 71,45 kB (20,83 kB) a 71,60 kB (20,85 kB). El _service worker_ precarga 32 entradas, 722,42 KiB.
+  - **Para las tareas siguientes:**
+    - **T11:** «Continuar» de c9 lleva a 17a si falta la respuesta del onboarding, que da `GET /me`; hoy va a la portada, como c7. El alta pide el primer correo de verificación (`sendEmailVerification`), y su e2e puede sustituir el «Reenviar el correo» con el que la de T10.9 pide el enlace.
+    - **T14:** comprobar con Identity Platform lo que el emulador hace con un enlace de verificación anterior en una cuenta ya verificada (aquí, «Hecho:»), y recorrer c9 con las plantillas de verdad.
+    - **La e2e de la CSP** sigue sin recorrer c9; las de T10.9 corren con la política puesta.
+    - **`pnpm format:check` y `.atl/`:** si la herramienta que escribe `.atl/` sigue en la máquina, `.prettierignore` podría dejar fuera esa carpeta; quedaba fuera de lo autorizado.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador; la e2e de la CSP; `.prettierignore`.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1702,4 +1773,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T10.9, c9 para verificar el correo y su estado de error, en la misma rama `feat/m2-web-email-links`, con un redactor Opus, porque c9 maneja el código del enlace. El modo `verifyEmail` entra donde lo marcan los comentarios de `email-link.ts` y `email-action-container.tsx`, y `/auth/action` ya tiene su excepción en las dos puertas (progreso del 6/12/2026, «Para las tareas siguientes»). Se lleva también el aviso R3-reporterror-unproved de la revisión de T10.8. Su e2e recorre `/auth/action` con la sesión de una cuenta sin verificar, que la de T10.8 ya no recorre. Al cerrar el tramo: `pnpm test:e2e` completo y `security-review`.
+Cerrar el tramo 12 en la rama `feat/m2-web-email-links`: la revisión nativa de los commits de T10.9, con `e580595`, que quedó `under_budget`; después, `security-review` del tramo, de T10.8 y T10.9, y, con el OK del PO, el PR a `develop`.
