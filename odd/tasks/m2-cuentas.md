@@ -1754,6 +1754,18 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
     - **`pnpm format:check` y `.atl/`:** si la herramienta que escribe `.atl/` sigue en la máquina, `.prettierignore` podría dejar fuera esa carpeta; quedaba fuera de lo autorizado.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador; la e2e de la CSP; `.prettierignore`.
 
+- 2026-12-06 · **El cierre del tramo 12: la revisión nativa de T10.9, `security-review` y `code-review`.** Ruta: en línea, porque cada paso toca un archivo o solo lee. La revisión nativa, en dos tramos:
+
+  | Tramo | Commits | Linaje | Resultado |
+  | --- | --- | --- | --- |
+  | 1 | de `81f1df5` a `2f0c9b3` | `review-6bfb33de37dd6a6e` | Aprobado, sin hallazgos |
+  | 2 | de `2f0c9b3` a `bf30bd9` | `review-c2db8b851ec425fc` | Aprobado, con un aviso y dos sugerencias |
+  - **R3-verifylink-no-session-error-unproved (aviso):** ninguna e2e recorría lo que ADR-0011 dice de un enlace de verificación que ya no sirve sin sesión. Arreglado en `c5a55a2`: el recorrido sin sesión vuelve a abrir el enlace usado, ve el estado de error y sigue «Pedir otro enlace» hasta c1 con la vuelta a c7 (`/sign-in?next=%2Fverify-email`). `verify-email.spec.ts` pasa, 4 de 4, contra Compose; tipos, formato y _lint_, limpios. Queda `under_budget` en la evaluación nativa, como `e580595`.
+  - **R3-healthurl-import-scope (sugerencia):** sin cambios: `HEALTH_URL` existe en `e2e/support/environment.ts` desde `0f9b079`.
+  - **R3-axe-pending-route (sugerencia):** sin cambios: la petición que queda pendiente es a propósito, para que axe vea c9 comprobando el enlace, y Playwright quita sus rutas al acabar cada prueba.
+  - **`security-review` del tramo,** de `develop` a `bf30bd9`: sin hallazgos. Repasó el código del enlace en la dirección, el historial, el `Referer` y Sentry; la contraseña; `continueUrl`; el correo de c1 a c8; las excepciones de las puertas; el token tras `applyActionCode`; AUTH-2 en c8; XSS, y el Dockerfile y el _override_ de `websocket-driver`. Dos comportamientos propios de Identity Platform, ya aceptados en ADR-0011: el código llega a los registros de acceso del servidor web, y un enlace de verificación se aplica al llegar, sin un paso de confirmación.
+  - **`code-review` en nivel medio** de `628ac8f` a `0ebd882`, el tramo 3 de T10.8 que quedó sin revisión nativa: un detalle menor. Las dos puertas comparan la dirección exacta, y la `Route` de wouter también acepta `/auth/action/` y otras mayúsculas: con una plantilla de Identity Platform que lleve la barra final, una cuenta sin verificar iría a c7 sin aplicar el enlace. Sin cambios: la plantilla lleva la dirección exacta, que se comprueba en T14.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1773,4 +1785,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-Cerrar el tramo 12 en la rama `feat/m2-web-email-links`: la revisión nativa de los commits de T10.9, con `e580595`, que quedó `under_budget`; después, `security-review` del tramo, de T10.8 y T10.9, y, con el OK del PO, el PR a `develop`.
+Con el OK del PO, el PR del tramo 12 de `feat/m2-web-email-links` a `develop`. Al fusionarlo, se anota en el primer commit de la rama siguiente, la de T11.
