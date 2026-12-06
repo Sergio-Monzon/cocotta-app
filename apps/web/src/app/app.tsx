@@ -142,7 +142,9 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             which loads apart, is asked for. */}
                         <Route path={AUTH_ACTION_PATH}>
                           <EmailLinkRoute>
-                            {(link) => <EmailActionContainer link={link} />}
+                            {(link) => (
+                              <EmailActionContainer link={link} reportError={reportError} />
+                            )}
                           </EmailLinkRoute>
                         </Route>
                         {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an

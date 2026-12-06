@@ -354,11 +354,36 @@ describe('App', () => {
       );
     });
 
-    it('drops the code of a link to reset the password too, before anything shows', async () => {
-      await renderSignedOutAt(`/auth/action?mode=resetPassword&oobCode=${CODE}`);
+    // G2 § 15, «El recorrido»: c8 → the email of Identity Platform → c9 → c1.
+    it('resets the password from a link, with its code out of the address, and leads to c1', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        `/auth/action?mode=resetPassword&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`,
+        createSession(() => Promise.resolve(identity.auth)),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
 
-      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      await screen.findByRole('heading', { level: 1, name: 'Elige una contraseña nueva' });
       expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+      expect(identity.auth.checkPasswordResetCode).toHaveBeenCalledExactlyOnceWith(CODE);
+      fireEvent.change(screen.getByLabelText('Contraseña nueva', { selector: 'input' }), {
+        target: { value: 'tomate azul lunes cuchara' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar la contraseña' }));
+      await screen.findByText('ya tienes una contraseña nueva', { exact: false });
+      fireEvent.click(
+        within(screen.getByRole('main')).getByRole('link', { name: 'Iniciar sesión' }),
+      );
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(identity.auth.confirmPasswordReset).toHaveBeenCalledExactlyOnceWith(
+        CODE,
+        'tomate azul lunes cuchara',
+      );
+      expect(window.location.pathname).toBe('/sign-in');
     });
 
     it('shows c9 while the page does not know the session', async () => {

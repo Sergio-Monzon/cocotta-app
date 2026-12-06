@@ -1,19 +1,23 @@
+import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { ScreenInPlace } from '../../shared/ui/screen/screen-focus';
 import { RESET_PASSWORD_PATH } from '../sign-in/return-path';
 import type { EmailLink } from './email-link';
 import { LinkStateView } from './link-state-view';
+import { NewPasswordContainer } from './new-password-container';
 
 interface EmailActionContainerProps {
   /** The link that the page read on arrival, whose address no longer holds it (`EmailLinkRoute`). */
   link: EmailLink;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  reportError?: ReportHandledError | undefined;
 }
 
 /** The screen of c9 for each link (G2 § 15). */
-function screenFor(link: EmailLink) {
+function screenFor(link: EmailLink, reportError: ReportHandledError | undefined) {
   switch (link.mode) {
-    // The next commit of T10.8 answers `resetPassword` with the form of the new password, and T10.9
-    // adds `verifyEmail` here. Until then, every link shows the error state.
     case 'resetPassword':
+      return <NewPasswordContainer code={link.code} reportError={reportError} />;
+    // T10.9: `verifyEmail` joins here, with its own screen, and its error state leads to c7.
     case 'unusable':
       return <LinkStateView state="unusable" againHref={RESET_PASSWORD_PATH} />;
   }
@@ -24,6 +28,6 @@ function screenFor(link: EmailLink) {
  * last one without a change of address, so its title takes the focus as it appears, also on the
  * first load (`ScreenInPlace`): the person arrives from an email.
  */
-export function EmailActionContainer({ link }: EmailActionContainerProps) {
-  return <ScreenInPlace>{screenFor(link)}</ScreenInPlace>;
+export function EmailActionContainer({ link, reportError }: EmailActionContainerProps) {
+  return <ScreenInPlace>{screenFor(link, reportError)}</ScreenInPlace>;
 }
