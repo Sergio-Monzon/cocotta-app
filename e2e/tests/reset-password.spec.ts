@@ -102,6 +102,25 @@ test.describe('Resetting the password', () => {
     );
   });
 
+  // WCAG 3.3.7 also for the keyboard: Enter on the focused link makes the click that the screen
+  // takes, which a unit test cannot show, because jsdom turns no key into a click.
+  test('carries the email written on c1 to c8 when the link is followed with Enter', async ({
+    page,
+  }) => {
+    const main = page.getByRole('main');
+    await page.goto('/sign-in');
+    await main.getByRole('textbox', { name: 'Correo electrónico' }).fill('demo@example.com');
+
+    await main.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(`${WEB_URL}/reset-password`);
+    await expect(title(page)).toHaveText('Restablecer la contraseña');
+    await expect(main.getByRole('textbox', { name: 'Correo electrónico' })).toHaveValue(
+      'demo@example.com',
+    );
+  });
+
   test('puts an address with no shape of an email in its field, and asks for nothing', async ({
     page,
   }) => {
