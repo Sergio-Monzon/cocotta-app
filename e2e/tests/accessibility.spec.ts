@@ -77,6 +77,79 @@ const STATES = [
       ).toBeVisible();
     },
   },
+  // c8 and c9 for the password (G2 § 15). Their behavior is tested in `reset-password.spec.ts`;
+  // here, only what each state looks like.
+  {
+    name: 'asking for the link to reset the password, at rest (c8)',
+    async reach(page: Page) {
+      await page.goto('/reset-password');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Restablecer la contraseña',
+      );
+    },
+  },
+  {
+    name: 'asking for the link to reset the password, sent (c8)',
+    async reach(page: Page) {
+      await sendResetLink(page, 'nadie@example.com');
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'si hay una cuenta' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'asking for the link to reset the password, with the error of the email (c8)',
+    async reach(page: Page) {
+      await sendResetLink(page, 'nadie@');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'escribe el correo' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'checking the link of an email (c9)',
+    async reach(page: Page) {
+      await page.route(/accounts:resetPassword/, () => {
+        // Never answers, so the screen stays in this state while axe looks at it.
+      });
+      await page.goto('/auth/action?mode=resetPassword&oobCode=axe-code');
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'comprobando el enlace' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with a link of an email that no longer serves (c9)',
+    async reach(page: Page) {
+      // The emulator never issued this code.
+      await page.goto('/auth/action?mode=resetPassword&oobCode=axe-code');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'ya no sirve' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'choosing a new password, with the error of the field (c9)',
+    async reach(page: Page) {
+      await reachNewPassword(page);
+      const main = page.getByRole('main');
+      await main.getByLabel('Contraseña nueva', { exact: true }).fill('corta');
+      await main.getByRole('button', { name: 'Guardar la contraseña' }).click();
+      await expect(main.getByRole('alert').filter({ hasText: 'al menos 15' })).toBeVisible();
+    },
+  },
+  {
+    name: 'with the new password saved (c9)',
+    async reach(page: Page) {
+      await reachNewPassword(page);
+      const main = page.getByRole('main');
+      await main.getByLabel('Contraseña nueva', { exact: true }).fill('una frase larga y nueva');
+      await main.getByRole('button', { name: 'Guardar la contraseña' }).click();
+      await expect(
+        main.getByRole('status').filter({ hasText: 'ya tienes una contraseña nueva' }),
+      ).toBeVisible();
+    },
+  },
   // c7, c10 and c15 (G2 § 15). Their behavior is tested in `verify-email.spec.ts` and
   // `session.spec.ts`; here, only what each state looks like.
   {
@@ -157,6 +230,33 @@ async function reachVerifyEmail(page: Page): Promise<void> {
   await signInWith(page, credentials);
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
     'Revisa tu correo',
+  );
+}
+
+/** Sends c8 with `email`, which has no account in the emulator: the same «Info:» as with one. */
+async function sendResetLink(page: Page, email: string): Promise<void> {
+  await page.goto('/reset-password');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill(email);
+  await main.getByRole('button', { name: 'Enviar el enlace' }).click();
+}
+
+/**
+ * Reaches the form of c9 with a link whose code Identity Platform accepts here, only to show the
+ * state: `accounts:resetPassword` answers, both to check the code and to set the password, as it
+ * does for a code of an account. The real link is tested in `reset-password.spec.ts`, and this
+ * needs no account for each theme.
+ */
+async function reachNewPassword(page: Page): Promise<void> {
+  await page.route(/accounts:resetPassword/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { email: 'axe@example.com', requestType: 'PASSWORD_RESET' },
+    }),
+  );
+  await page.goto('/auth/action?mode=resetPassword&oobCode=axe-code');
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+    'Elige una contraseña nueva',
   );
 }
 

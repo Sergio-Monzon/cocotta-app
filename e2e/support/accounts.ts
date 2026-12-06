@@ -113,6 +113,28 @@ export async function verifyEmailInEmulator(
   expect(applied.ok()).toBe(true);
 }
 
+/**
+ * The code of the last email to reset the password that the emulator kept for `email`, as a person
+ * finds it in the link of their inbox: the emulator sends nothing, and keeps the codes it would have
+ * sent. It never keeps one for an address without an account.
+ */
+export async function passwordResetCodeInEmulator(
+  request: APIRequestContext,
+  email: string,
+): Promise<string> {
+  const listed = await request.get(
+    `${EMULATOR_URL}/emulator/v1/projects/${EMULATOR_PROJECT}/oobCodes`,
+  );
+  const { oobCodes } = (await listed.json()) as {
+    oobCodes: { email: string; oobCode: string; requestType: string }[];
+  };
+  const sent = oobCodes.findLast(
+    (code) => code.email === email && code.requestType === 'PASSWORD_RESET',
+  );
+  if (sent === undefined) throw new Error('The emulator kept no email to reset the password.');
+  return sent.oobCode;
+}
+
 /** Signs in on c1 with an email and a password, as a person does. */
 export async function signInWith(
   page: Page,
