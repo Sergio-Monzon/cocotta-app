@@ -57,6 +57,9 @@ export interface SessionIdentity extends FollowedIdentity {
   readonly sendEmailVerification: () => Promise<void>;
   /** Reads the person again, with a new ID token, and gives the same `User`, read in place. */
   readonly refreshUser: () => Promise<IdentityUser>;
+  readonly sendPasswordResetEmail: (email: string) => Promise<void>;
+  readonly checkPasswordResetCode: (code: string) => Promise<string>;
+  readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
 }
 
 /** What the API client needs of the session (`shared/api/session-middleware.ts`). */
@@ -68,8 +71,8 @@ export interface ApiSession {
 }
 
 /**
- * What a screen does with the session: sign in (c1), sign out on this device (D-AUTHEXTRA), and
- * verify the email (c7).
+ * What a screen does with the session: sign in (c1), sign out on this device (D-AUTHEXTRA), verify
+ * the email (c7), and reset the password (c8 and c9).
  */
 export interface SessionActions {
   /**
@@ -96,6 +99,23 @@ export interface SessionActions {
    * empty text while no one is.
    */
   readonly email: () => string;
+  /**
+   * Asks Identity Platform to email a link to reset the password of `email` (c8). Resolves the same
+   * whether the address has an account or not (AUTH-2). Needs no one signed in, and changes no
+   * state. Rejects with the `CodedError` of the identity, and reports nothing.
+   */
+  readonly sendPasswordResetEmail: (email: string) => Promise<void>;
+  /**
+   * Checks the code of a link to reset the password, without using it, and gives the email of its
+   * account (c9), which the page uses only to check the new password (D-PASSWORDWORDS). Rejects as
+   * `sendPasswordResetEmail` does.
+   */
+  readonly checkPasswordResetCode: (code: string) => Promise<string>;
+  /**
+   * Sets the new password with the code of the link, which it uses up (c9). The password goes
+   * straight to the SDK, never kept or written. Rejects as `sendPasswordResetEmail` does.
+   */
+  readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
 }
 
 export interface Session extends ApiSession, SessionActions {
@@ -212,5 +232,18 @@ export function createSession(
       return { emailVerified: person.emailVerified };
     },
     email: () => user?.email ?? '',
+    // The password reset needs no one signed in, and leaves the state of the page as it is.
+    async sendPasswordResetEmail(email) {
+      const identity = await loadIdentity();
+      await identity.sendPasswordResetEmail(email);
+    },
+    async checkPasswordResetCode(code) {
+      const identity = await loadIdentity();
+      return identity.checkPasswordResetCode(code);
+    },
+    async confirmPasswordReset(code, password) {
+      const identity = await loadIdentity();
+      await identity.confirmPasswordReset(code, password);
+    },
   };
 }

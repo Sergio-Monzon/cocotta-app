@@ -40,7 +40,9 @@ export function fakeUser({
  * stopped. `signIn` gives a verified person, and `signOut` signs out, until a test says otherwise;
  * neither tells the listener, as the SDK may do it after they resolve. `sendEmailVerification`
  * sends nothing, and `refreshUser` gives the person last emitted, as the SDK reads its `User`
- * again in place; with no one, it fails as the identity does.
+ * again in place; with no one, it fails as the identity does. Of the password reset,
+ * `sendPasswordResetEmail` and `confirmPasswordReset` resolve, and `checkPasswordResetCode` gives
+ * `FAKE_EMAIL`, until a test says otherwise.
  */
 export function fakeIdentity() {
   let listener: ((user: IdentityUser | null) => void) | undefined;
@@ -61,6 +63,13 @@ export function fakeIdentity() {
         ? Promise.reject(new CodedError(CODES.IDENTITY_SESSION_ENDED))
         : Promise.resolve(current),
     ),
+    sendPasswordResetEmail: vi.fn<SessionIdentity['sendPasswordResetEmail']>(() =>
+      Promise.resolve(),
+    ),
+    checkPasswordResetCode: vi.fn<SessionIdentity['checkPasswordResetCode']>(() =>
+      Promise.resolve(FAKE_EMAIL),
+    ),
+    confirmPasswordReset: vi.fn<SessionIdentity['confirmPasswordReset']>(() => Promise.resolve()),
   } satisfies SessionIdentity;
   return {
     auth,

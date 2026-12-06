@@ -26,6 +26,8 @@ const EMULATOR: IdentityConfig = {
 
 const EMAIL = 'demo@example.com';
 const PASSWORD = 'tomate azul lunes cuchara';
+/** The one-time code of a link of an email, which must never reach an error. */
+const OOB_CODE = 'oob-code-sentinel-5a4b3c';
 
 /** A stand-in for the SDK, so that no test downloads it or talks to Google. */
 function fakeSdk() {
@@ -59,6 +61,11 @@ function fakeSdk() {
       Promise.resolve({ user } as UserCredential),
     ),
     sendEmailVerification: vi.fn<IdentitySdk['sendEmailVerification']>(() => Promise.resolve()),
+    sendPasswordResetEmail: vi.fn<IdentitySdk['sendPasswordResetEmail']>(() => Promise.resolve()),
+    verifyPasswordResetCode: vi.fn<IdentitySdk['verifyPasswordResetCode']>(() =>
+      Promise.resolve(EMAIL),
+    ),
+    confirmPasswordReset: vi.fn<IdentitySdk['confirmPasswordReset']>(() => Promise.resolve()),
   };
   const importSdk = vi.fn(() => Promise.resolve<IdentitySdk>(sdk));
   return { sdk, app, auth, user, reload, getIdToken, unsubscribe, persistence, importSdk };
@@ -350,6 +357,97 @@ describe('the verification of the email, through the identity', () => {
   });
 });
 
+// G2 § 15, c8 and c9 (D-AUTHEXTRA): the link to reset the password and the new password, through
+// the functions of the SDK that the build keeps by their names. None of them needs a session.
+describe('the password reset, through the identity', () => {
+  it('asks Identity Platform to email the link to the address written, on its Auth', async () => {
+    const { sdk, auth, importSdk } = fakeSdk();
+    auth.currentUser = null;
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await identity.sendPasswordResetEmail(EMAIL);
+
+    expect(sdk.sendPasswordResetEmail).toHaveBeenCalledExactlyOnceWith(auth, EMAIL);
+  });
+
+  // AUTH-2: without the protection against email enumeration, an address without an account
+  // arrives as a failure. The page must say the same as for one with an account.
+  it.each(['auth/user-not-found', 'auth/user-disabled'])(
+    'resolves as if it sent the link when the SDK says %s',
+    async (code) => {
+      const { sdk, importSdk } = fakeSdk();
+      sdk.sendPasswordResetEmail.mockRejectedValueOnce(firebaseFailure(code));
+      const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+      await expect(identity.sendPasswordResetEmail(EMAIL)).resolves.toBeUndefined();
+    },
+  );
+
+  it('turns a failure to send the link into its code, with no email in it', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.sendPasswordResetEmail.mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.sendPasswordResetEmail(EMAIL));
+
+    expect(failure).toBeInstanceOf(CodedError);
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_RESET_THROTTLED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+  });
+
+  it('checks the code of a link, without using it, and gives the email of its account', async () => {
+    const { sdk, auth, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(identity.checkPasswordResetCode(OOB_CODE)).resolves.toBe(EMAIL);
+
+    expect(sdk.verifyPasswordResetCode).toHaveBeenCalledExactlyOnceWith(auth, OOB_CODE);
+    expect(sdk.confirmPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('turns a code that no longer serves into its code, with neither the email nor the code', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.verifyPasswordResetCode.mockRejectedValueOnce(
+      Object.assign(firebaseFailure('auth/expired-action-code'), { oobCode: OOB_CODE }),
+    );
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.checkPasswordResetCode(OOB_CODE));
+
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_ACTION_CODE_REJECTED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+    expect(everythingIn(failure)).not.toContain(OOB_CODE);
+  });
+
+  it('sets the new password with the code of the link, on its Auth', async () => {
+    const { sdk, auth, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await identity.confirmPasswordReset(OOB_CODE, PASSWORD);
+
+    expect(sdk.confirmPasswordReset).toHaveBeenCalledExactlyOnceWith(auth, OOB_CODE, PASSWORD);
+  });
+
+  it('turns a refused password into its code, with neither the code nor the password', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.confirmPasswordReset.mockRejectedValueOnce(
+      Object.assign(firebaseFailure('auth/weak-password'), {
+        customData: { oobCode: OOB_CODE, newPassword: PASSWORD },
+      }),
+    );
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.confirmPasswordReset(OOB_CODE, PASSWORD));
+
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_PASSWORD_REJECTED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(OOB_CODE);
+    expect(everythingIn(failure)).not.toContain(PASSWORD);
+  });
+});
+
 // The only `import()` of Firebase in the web (ADR-0011). It runs here for real, from the installed
 // package, without calling anything that would talk to Google. Vitest loads the Node build of the
 // SDK, whose IndexedDB persistence is a stand-in, so the test compares what the importer hands over
@@ -361,12 +459,15 @@ describe('importIdentitySdk', () => {
     const sdk = await importIdentitySdk();
 
     expect(Object.keys(sdk).sort()).toEqual([
+      'confirmPasswordReset',
       'connectAuthEmulator',
       'indexedDBLocalPersistence',
       'initializeApp',
       'initializeAuth',
       'sendEmailVerification',
+      'sendPasswordResetEmail',
       'signInWithEmailAndPassword',
+      'verifyPasswordResetCode',
     ]);
     expect(sdk.initializeApp).toBe(app.initializeApp);
     expect(sdk.initializeAuth).toBe(auth.initializeAuth);
@@ -374,5 +475,8 @@ describe('importIdentitySdk', () => {
     expect(sdk.connectAuthEmulator).toBe(auth.connectAuthEmulator);
     expect(sdk.signInWithEmailAndPassword).toBe(auth.signInWithEmailAndPassword);
     expect(sdk.sendEmailVerification).toBe(auth.sendEmailVerification);
+    expect(sdk.sendPasswordResetEmail).toBe(auth.sendPasswordResetEmail);
+    expect(sdk.verifyPasswordResetCode).toBe(auth.verifyPasswordResetCode);
+    expect(sdk.confirmPasswordReset).toBe(auth.confirmPasswordReset);
   });
 });

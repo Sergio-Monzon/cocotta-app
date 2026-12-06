@@ -28,13 +28,34 @@ const codes = {
   /** `Icon` received a name that is neither one of its Lucide icons nor one of G1's own. */
   ICON_NAME_UNKNOWN: 'ICON_NAME_UNKNOWN',
   /**
+   * The link of an email no longer serves: its code expired, was used or never was one, or its
+   * account was disabled or deleted since (c9). One code, whatever the reason.
+   */
+  IDENTITY_ACTION_CODE_REJECTED: 'IDENTITY_ACTION_CODE_REJECTED',
+  /**
    * Identity Platform refused the email and the password, for whatever reason: a wrong password, an
    * email without an account, a disabled account or an empty field. One code, so that nothing can
    * tell them apart (AUTH-2).
    */
   IDENTITY_CREDENTIALS_REJECTED: 'IDENTITY_CREDENTIALS_REJECTED',
+  /** Identity Platform refused the shape of the address to send a link to (c8). */
+  IDENTITY_EMAIL_REJECTED: 'IDENTITY_EMAIL_REJECTED',
   /** A request of the SDK to Identity Platform never got an answer, as without network. */
   IDENTITY_NETWORK_FAILED: 'IDENTITY_NETWORK_FAILED',
+  /** The password policy of Identity Platform refused the new password (c9, D-PASSWORD15). */
+  IDENTITY_PASSWORD_REJECTED: 'IDENTITY_PASSWORD_REJECTED',
+  /**
+   * The SDK failed to check the code of a link or to set the new password (c9), for a reason that
+   * is not the link, the password, the throttle or the network.
+   */
+  IDENTITY_PASSWORD_RESET_FAILED: 'IDENTITY_PASSWORD_RESET_FAILED',
+  /**
+   * The SDK failed to ask for the link to reset the password (c8), for a reason that is not the
+   * address, the throttle or the network.
+   */
+  IDENTITY_RESET_EMAIL_FAILED: 'IDENTITY_RESET_EMAIL_FAILED',
+  /** Identity Platform stopped the requests of the password reset for a while (c8 and c9). */
+  IDENTITY_RESET_THROTTLED: 'IDENTITY_RESET_THROTTLED',
   /** The Firebase SDK arrived, but refused to start with the settings of the build (ADR-0011). */
   IDENTITY_SDK_START_FAILED: 'IDENTITY_SDK_START_FAILED',
   /** The Firebase SDK never arrived, as without network, so the page cannot know the session. */
