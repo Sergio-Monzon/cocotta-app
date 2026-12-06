@@ -78,18 +78,18 @@ test.describe('Resetting the password', () => {
     );
     await expect(page).toHaveURL(`${WEB_URL}/auth/action`);
 
-    // c9 → c1. The old password no longer opens the account; the new one does, and the account,
-    // still unverified, goes to c7 (D-PASSWORD).
+    // c9 → c1. The old password no longer opens the account; the new one does. The link proved that
+    // the person reads that inbox, so Identity Platform marks the email as verified when the reset
+    // is confirmed: the account, made unverified, now goes to the home page, not to c7.
     await main.getByRole('link', { name: 'Iniciar sesión' }).click();
     await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
     await signInWith(page, account);
     await expect(message(page, 'no son correctos')).toBeVisible();
     await signInWith(page, { email: account.email, password: newPassword });
-    await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
-    await expect(title(page)).toHaveText('Revisa tu correo');
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(title(page)).toHaveText('Cocotta');
 
-    // The same link again, used now: the error state, which leads to c8, also with a session open
-    // and the email unverified, where any other address would go to c7.
+    // The same link again, used now and with a session open: the error state, which leads to c8.
     await page.goto(link);
     await expect(page).toHaveURL(`${WEB_URL}/auth/action`);
     await expect(title(page)).toHaveText('El enlace del correo');
