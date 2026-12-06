@@ -290,6 +290,25 @@ describe('App', () => {
       expect(document.activeElement).toBe(title);
     });
 
+    // WCAG 3.3.7: what was written on c1 is not asked for again, and never travels in the address.
+    it('starts with the email written on c1, which the address and the history do not keep', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Correo electrónico' }), {
+        target: { value: 'demo@example.com' },
+      });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+      expect(screen.getByRole('textbox', { name: 'Correo electrónico' })).toHaveProperty(
+        'value',
+        'demo@example.com',
+      );
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/reset-password');
+      expect(window.history.state).toBeNull();
+    });
+
     it('goes back to c1 with «Volver a iniciar sesión»', async () => {
       await renderSignedOutAt('/reset-password');
       await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });

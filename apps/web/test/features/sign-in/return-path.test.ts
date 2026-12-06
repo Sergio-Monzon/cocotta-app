@@ -5,6 +5,8 @@ import {
   returnPathFrom,
   SIGNED_OUT_STATE,
   signInHref,
+  typedEmailFrom,
+  typedEmailState,
 } from '../../../src/features/sign-in/return-path';
 
 /** The search of the sign-in screen, as wouter's `useSearch` gives it: without its `?`. */
@@ -83,4 +85,38 @@ describe('arrivedSignedOut', () => {
       expect(arrivedSignedOut(state)).toBe(false);
     },
   );
+});
+
+// G2 § 15, «Accesibilidad» (WCAG 3.3.7): «¿Olvidaste tu contraseña?» takes to c8 the email written
+// on c1, in the state of the history and never in the address, which never carries anything about
+// a person (ADR-0012).
+describe('the email written on c1, for c8', () => {
+  it('travels in the state of the history, also once the browser has copied it', () => {
+    const state = typedEmailState('demo@example.com');
+
+    expect(typedEmailFrom(state)).toBe('demo@example.com');
+    expect(typedEmailFrom(structuredClone(state))).toBe('demo@example.com');
+  });
+
+  it('keeps what was written, as it was written', () => {
+    expect(typedEmailFrom(typedEmailState('  Demo@Example.com'))).toBe('  Demo@Example.com');
+  });
+
+  it('carries nothing when nothing was written', () => {
+    expect(typedEmailState('')).toBeNull();
+  });
+
+  it.each([
+    null,
+    undefined,
+    SIGNED_OUT_STATE,
+    {},
+    { cocotta: 'typed-email' },
+    { cocotta: 'typed-email', email: 42 },
+    { cocotta: 'typed-email', email: '' },
+    { cocotta: 'other', email: 'demo@example.com' },
+    'demo@example.com',
+  ])('gives nothing for any other state of the history (%#)', (state) => {
+    expect(typedEmailFrom(state)).toBeUndefined();
+  });
 });

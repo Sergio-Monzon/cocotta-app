@@ -5,6 +5,7 @@ import { memoryLocation } from 'wouter/memory-location';
 
 import { GuestRoute } from '../../../src/app/route-guard';
 import { ResetPasswordContainer } from '../../../src/features/reset-password/reset-password-container';
+import { typedEmailState } from '../../../src/features/sign-in/return-path';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
@@ -159,6 +160,68 @@ describe('ResetPasswordContainer', () => {
     await act(settle);
 
     expect(identity.auth.sendPasswordResetEmail).toHaveBeenCalledTimes(2);
+  });
+
+  // G2 § 15, «Accesibilidad» (WCAG 3.3.7): c8 does not ask again for the email written on c1, which
+  // travels in the state of the history of c8. Once read, the history keeps it no more.
+  describe('when it opens from c1', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    /** c8 in the browser's own history, which holds the state that the test gives it. */
+    async function openInHistory(state: unknown) {
+      window.history.replaceState(state, '', '/reset-password');
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      render(
+        <AppIntlProvider>
+          <SessionProvider session={session}>
+            <Router>
+              <ScreenFocus>
+                <Route path="/reset-password">
+                  <GuestRoute>{() => <ResetPasswordContainer />}</GuestRoute>
+                </Route>
+              </ScreenFocus>
+            </Router>
+          </SessionProvider>
+        </AppIntlProvider>,
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+      return identity;
+    }
+
+    it('starts with the email written on c1, and clears it from the history', async () => {
+      await openInHistory(typedEmailState(EMAIL));
+
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+      expect(emailField()).toHaveProperty('value', EMAIL);
+      expect(window.history.state).toBeNull();
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/reset-password');
+    });
+
+    it('keeps the email in the field after the history has let it go, and sends it', async () => {
+      const identity = await openInHistory(typedEmailState(EMAIL));
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+
+      sendButton().focus();
+      fireEvent.click(sendButton());
+
+      await screen.findByText(SENT, { exact: false });
+      expect(identity.auth.sendPasswordResetEmail).toHaveBeenCalledExactlyOnceWith(EMAIL);
+      expect(emailField()).toHaveProperty('value', EMAIL);
+    });
+
+    it('starts empty from any other state of the history, and leaves it alone', async () => {
+      await openInHistory({ cocotta: 'other' });
+
+      await screen.findByRole('heading', { level: 1, name: 'Restablecer la contraseña' });
+      expect(emailField()).toHaveProperty('value', '');
+      expect(window.history.state).toEqual({ cocotta: 'other' });
+    });
   });
 
   // The person left c8 while it asked, as with «Volver a iniciar sesión».

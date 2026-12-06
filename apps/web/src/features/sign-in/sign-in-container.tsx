@@ -6,7 +6,13 @@ import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
-import { arrivedSignedOut, returnPathFrom, VERIFY_EMAIL_PATH } from './return-path';
+import {
+  arrivedSignedOut,
+  RESET_PASSWORD_PATH,
+  returnPathFrom,
+  typedEmailState,
+  VERIFY_EMAIL_PATH,
+} from './return-path';
 import { signInToAccount, type Credentials, type SignInErrorId } from './sign-in';
 import { SignInView } from './sign-in-view';
 
@@ -79,6 +85,10 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
       arrivalId={notice ? 'sesion.cerrada' : undefined}
       onSubmit={(credentials) => {
         void signIn(credentials);
+      }}
+      // WCAG 3.3.7: c8 starts with the email written here, from the state of its history.
+      onForgotPassword={(email) => {
+        navigate(RESET_PASSWORD_PATH, { state: typedEmailState(email) });
       }}
     />
   );

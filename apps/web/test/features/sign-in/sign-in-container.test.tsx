@@ -4,7 +4,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { GuestRoute } from '../../../src/app/route-guard';
-import { SIGNED_OUT_STATE } from '../../../src/features/sign-in/return-path';
+import { SIGNED_OUT_STATE, typedEmailState } from '../../../src/features/sign-in/return-path';
 import { SignInContainer } from '../../../src/features/sign-in/sign-in-container';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -80,6 +80,48 @@ async function openSignIn(path = '/sign-in', answer = () => Response.json(accoun
     identity.emit(null);
   });
   return { identity, session, location, reportError };
+}
+
+/**
+ * c1 in the browser's own history, which holds the state that the test gives it, with a stand-in
+ * for c8 at its address.
+ */
+async function openInHistory(state: unknown) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(Response.json(account()))),
+  );
+  window.history.replaceState(state, '', '/sign-in');
+  const identity = fakeIdentity();
+  const session = createSession(() => Promise.resolve(identity.auth));
+  render(
+    <AppIntlProvider>
+      <SessionProvider session={session}>
+        <Router>
+          <ScreenFocus>
+            <Route path="/sign-in">
+              <GuestRoute>
+                {(hold) => (
+                  <SignInContainer
+                    client={createApiClient('http://api.test', session)}
+                    holdRoute={hold}
+                  />
+                )}
+              </GuestRoute>
+            </Route>
+            <Route path="/reset-password">
+              <p>Reset password screen</p>
+            </Route>
+          </ScreenFocus>
+        </Router>
+      </SessionProvider>
+    </AppIntlProvider>,
+  );
+  await act(settle);
+  act(() => {
+    identity.emit(null);
+  });
+  return identity;
 }
 
 function emailField() {
@@ -161,42 +203,6 @@ describe('SignInContainer', () => {
       window.history.replaceState(null, '', '/');
     });
 
-    /** c1 in the browser's own history, which holds the state that the test gives it. */
-    async function openInHistory(state: unknown) {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(() => Promise.resolve(Response.json(account()))),
-      );
-      window.history.replaceState(state, '', '/sign-in');
-      const identity = fakeIdentity();
-      const session = createSession(() => Promise.resolve(identity.auth));
-      render(
-        <AppIntlProvider>
-          <SessionProvider session={session}>
-            <Router>
-              <ScreenFocus>
-                <Route path="/sign-in">
-                  <GuestRoute>
-                    {(hold) => (
-                      <SignInContainer
-                        client={createApiClient('http://api.test', session)}
-                        holdRoute={hold}
-                      />
-                    )}
-                  </GuestRoute>
-                </Route>
-              </ScreenFocus>
-            </Router>
-          </SessionProvider>
-        </AppIntlProvider>,
-      );
-      await act(settle);
-      act(() => {
-        identity.emit(null);
-      });
-      return identity;
-    }
-
     it('says «Info: has cerrado la sesión en este dispositivo.»', async () => {
       await openInHistory(SIGNED_OUT_STATE);
 
@@ -225,6 +231,39 @@ describe('SignInContainer', () => {
 
       await screen.findByText(NEUTRAL.replace('Error: ', ''), { exact: false });
       expect(screen.queryByText('has cerrado la sesión', { exact: false })).toBeNull();
+    });
+  });
+
+  // G2 § 15, «Accesibilidad» (WCAG 3.3.7): c8 does not ask again for the email written on c1. It
+  // travels in the state of the history of c8, never in its address (ADR-0012).
+  describe('with «¿Olvidaste tu contraseña?»', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('opens c8 with the email written, in the state of the history and not in the address', async () => {
+      await openInHistory(null);
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      fireEvent.change(emailField(), { target: { value: EMAIL } });
+      fireEvent.change(passwordField(), { target: { value: PASSWORD } });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      await screen.findByText('Reset password screen');
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/reset-password');
+      expect(window.location.href).not.toContain('demo');
+      expect(window.history.state).toEqual(typedEmailState(EMAIL));
+      expect(JSON.stringify(window.history.state)).not.toContain(PASSWORD);
+    });
+
+    it('opens c8 with nothing in the history when nothing was written', async () => {
+      await openInHistory(null);
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      await screen.findByText('Reset password screen');
+      expect(window.history.state).toBeNull();
     });
   });
 

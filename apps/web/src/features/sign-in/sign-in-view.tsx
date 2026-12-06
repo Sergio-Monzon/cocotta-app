@@ -1,4 +1,4 @@
-import type { SubmitEvent } from 'react';
+import type { MouseEvent, SubmitEvent } from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
@@ -23,6 +23,11 @@ export interface SignInViewProps {
   arrivalId?: SignInArrivalId | undefined;
   /** What the person wrote, each time the form is sent. */
   onSubmit: (credentials: Credentials) => void;
+  /**
+   * «¿Olvidaste tu contraseña?» was pressed, as the router would take it: the email written, for
+   * the screen to take to c8 (WCAG 3.3.7). The view does not follow the link itself.
+   */
+  onForgotPassword: (email: string) => void;
 }
 
 /**
@@ -34,7 +39,13 @@ export interface SignInViewProps {
  *
  * No error goes in a field: each one is about the form, never about which field was wrong (AUTH-2).
  */
-export function SignInView({ sending, errorId, arrivalId, onSubmit }: SignInViewProps) {
+export function SignInView({
+  sending,
+  errorId,
+  arrivalId,
+  onSubmit,
+  onForgotPassword,
+}: SignInViewProps) {
   const message = sending ? 'sesion.iniciar.enviando' : (errorId ?? arrivalId);
 
   function send(event: SubmitEvent<HTMLFormElement>) {
@@ -44,8 +55,27 @@ export function SignInView({ sending, errorId, arrivalId, onSubmit }: SignInView
     onSubmit({ email: form.get('email') as string, password: form.get('password') as string });
   }
 
+  // Before the router sees the click on «¿Olvidaste tu contraseña?», which would open c8 without
+  // the email: the screen opens it with the email instead. `Link` of `shared/ui` takes no state, and
+  // the field holds what was written, so it is read here, at the click, as the form is when sent. A
+  // click with a modifier key or another button stays the browser's, as the router leaves it.
+  function forgot(event: MouseEvent<HTMLFormElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+      return;
+    }
+    const toResetPassword = event.nativeEvent
+      .composedPath()
+      .some(
+        (node) =>
+          node instanceof HTMLAnchorElement && node.getAttribute('href') === RESET_PASSWORD_PATH,
+      );
+    if (!toResetPassword) return;
+    event.preventDefault();
+    onForgotPassword(new FormData(event.currentTarget).get('email') as string);
+  }
+
   return (
-    <form noValidate onSubmit={send}>
+    <form noValidate onSubmit={send} onClickCapture={forgot}>
       <FormPage titleId="sesion.iniciar.titulo">
         <FormPageGroup>
           <TextField kind="email" name="email" labelId="cuenta.campo.correo" />
