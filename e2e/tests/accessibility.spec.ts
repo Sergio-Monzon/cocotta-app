@@ -150,6 +150,42 @@ const STATES = [
       ).toBeVisible();
     },
   },
+  // c9 with a link to verify the email (G2 § 15). Its behavior is tested in `verify-email.spec.ts`;
+  // here, only what each state looks like. Its error state is the one of the password, above.
+  {
+    name: 'checking the link to verify the email (c9)',
+    async reach(page: Page) {
+      await page.route(/accounts:update/, () => {
+        // Never answers, so the screen stays in this state while axe looks at it.
+      });
+      await page.goto('/auth/action?mode=verifyEmail&oobCode=axe-code');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Verificar el correo',
+      );
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'comprobando el enlace' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with the email verified from its link (c9)',
+    async reach(page: Page) {
+      // Identity Platform accepts the code here, as it does the code of an account, only to show
+      // the state: the real link is tested in `verify-email.spec.ts`.
+      await page.route(/accounts:update/, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': WEB_URL },
+          json: { email: 'axe@example.com', emailVerified: true },
+        }),
+      );
+      await page.goto('/auth/action?mode=verifyEmail&oobCode=axe-code');
+      const main = page.getByRole('main');
+      await expect(
+        main.getByRole('status').filter({ hasText: 'tu correo está verificado' }),
+      ).toBeVisible();
+      await expect(main.getByRole('button', { name: 'Continuar' })).toBeVisible();
+    },
+  },
   // c7, c10 and c15 (G2 § 15). Their behavior is tested in `verify-email.spec.ts` and
   // `session.spec.ts`; here, only what each state looks like.
   {
