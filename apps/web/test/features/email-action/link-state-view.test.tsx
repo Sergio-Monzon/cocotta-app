@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -99,4 +99,96 @@ describe('LinkStateView', () => {
     expect([...screen.getAllByRole('status'), ...screen.getAllByRole('alert')]).toEqual(regions);
     expect(message('alert')).toBe(UNUSABLE);
   });
+});
+
+/** The one title of the screen. */
+function title(): string | null {
+  const [heading, ...others] = screen.getAllByRole('heading', { level: 1 });
+  expect(others).toEqual([]);
+  return heading?.textContent ?? null;
+}
+
+// G2 § 15, c9, for a link to verify the email: «Verificar el correo» while it applies the code, when
+// it could not, and once the email is verified, with «Continuar»; «El enlace del correo» when the
+// link no longer serves, as for any link.
+describe('LinkStateView, for a link to verify the email', () => {
+  beforeEach(() => {
+    vi.stubGlobal('scrollTo', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says, politely, under «Verificar el correo», that it is checking the link', () => {
+    renderView({ state: 'checking', verifying: true });
+
+    expect(title()).toBe('Verificar el correo');
+    expect(message('status')).toBe('Info: comprobando el enlace…');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says, under «Verificar el correo», that the link could not be checked', () => {
+    renderView({ state: 'unreachable', errorId: 'comun.sin_conexion', verifying: true });
+
+    expect(title()).toBe('Verificar el correo');
+    expect(message('alert')).toBe(
+      'Error: sin conexión. Lo que has escrito sigue aquí: vuelve a intentarlo cuando tengas conexión.',
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('says that the email is verified, with «Continuar» under it', () => {
+    const onContinue = vi.fn();
+    renderView({ state: 'verified', onContinue });
+
+    expect(title()).toBe('Verificar el correo');
+    expect(message('status')).toBe('Hecho: tu correo está verificado.');
+    const button = screen.getByRole('button', { name: 'Continuar' });
+    expect(screen.getByRole('status').compareDocumentPosition(button)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(onContinue).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  // G2 § 0.5: the answer, in the same live regions as the check, so that it is announced.
+  it.each([
+    [
+      'verified',
+      { state: 'verified', onContinue: () => undefined },
+      'status',
+      'Hecho: tu correo está verificado.',
+      'Verificar el correo',
+    ],
+    [
+      'unusable',
+      { state: 'unusable', againHref: '/verify-email' },
+      'alert',
+      UNUSABLE,
+      'El enlace del correo',
+    ],
+  ] as const)(
+    'keeps the same live regions from checking to %s',
+    (_answer, props, role, text, heading) => {
+      const { rerender } = renderView({ state: 'checking', verifying: true });
+      const regions = [...screen.getAllByRole('status'), ...screen.getAllByRole('alert')];
+
+      rerender(
+        <AppIntlProvider>
+          <ScreenFocus>
+            <LinkStateView {...props} />
+          </ScreenFocus>
+        </AppIntlProvider>,
+      );
+
+      expect([...screen.getAllByRole('status'), ...screen.getAllByRole('alert')]).toEqual(regions);
+      expect(message(role)).toBe(text);
+      expect(title()).toBe(heading);
+    },
+  );
 });
