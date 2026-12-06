@@ -428,6 +428,62 @@ describe('createSession', () => {
     });
   });
 
+  // G2 § 15, c9: the link of the verification email, through the session, never with the SDK. It
+  // needs no one signed in; who is signed in gets the new token from `refreshEmailVerification`.
+  describe('applying the code of a link to verify the email (c9)', () => {
+    const CODE = 'oob-code-sentinel-5a4b3c';
+
+    it('asks the identity to apply the code, with no one signed in', async () => {
+      const { session, identity } = await following();
+      identity.emit(null);
+
+      await session.applyVerificationCode(CODE);
+
+      expect(identity.auth.applyVerificationCode).toHaveBeenCalledExactlyOnceWith(CODE);
+      expect(session.state()).toEqual({ status: 'signed-out' });
+    });
+
+    // The token of the person signed in still says that the email is not verified: only the screen
+    // decides when to ask for a new one, once it knows who is signed in.
+    it('leaves the session of the person signed in as it was', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+
+      await session.applyVerificationCode(CODE);
+
+      expect(session.state()).toEqual({
+        status: 'signed-in',
+        emailVerified: false,
+        expired: false,
+      });
+      expect(identity.auth.refreshUser).not.toHaveBeenCalled();
+      expect(person.getIdToken).not.toHaveBeenCalled();
+    });
+
+    it('rejects with the code of the identity, and reports nothing', async () => {
+      const { session, identity, reportError } = await following();
+      identity.auth.applyVerificationCode.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_ACTION_CODE_REJECTED),
+      );
+
+      await expect(session.applyVerificationCode(CODE)).rejects.toMatchObject({
+        code: CODES.IDENTITY_ACTION_CODE_REJECTED,
+      });
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('rejects with IDENTITY_SDK_UNAVAILABLE when the SDK never arrives', async () => {
+      const session = createSession(() =>
+        Promise.reject(new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE)),
+      );
+
+      await expect(session.applyVerificationCode(CODE)).rejects.toMatchObject({
+        code: CODES.IDENTITY_SDK_UNAVAILABLE,
+      });
+    });
+  });
+
   describe('without the SDK', () => {
     // No network, as on a train: the page goes on without a session, and that is no bug.
     it('is signed out and reports nothing when the SDK never arrived', async () => {

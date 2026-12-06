@@ -6,6 +6,7 @@ import {
   resetEmailAsSent,
   resetEmailFailure,
   signInFailure,
+  verificationCodeFailure,
   verificationFailure,
 } from '../../../src/shared/identity/identity-failures';
 
@@ -243,5 +244,49 @@ describe('passwordResetFailure', () => {
     undefined,
   ])('gives anything else the code of a failed reset (%#)', (failure) => {
     expect(passwordResetFailureCode(failure)).toBe(CODES.IDENTITY_PASSWORD_RESET_FAILED);
+  });
+});
+
+// G2 § 15, c9: the code of a link to verify the email is applied once, with `applyActionCode`
+// (`accounts:update`, read in `@firebase/auth` 1.13.11 on 6/12/2026). A link that no longer serves
+// shows the error state of c9, whatever the reason, as for the password; anything but the network
+// is a bug, reported with its code.
+describe('verificationCodeFailure', () => {
+  /** The code of the error that c9 gets for `failure`, which never keeps it as its cause. */
+  function verificationCodeFailureCode(failure: unknown): string {
+    const error = verificationCodeFailure(failure);
+    expect(error).not.toHaveProperty('cause');
+    return error.code;
+  }
+
+  // EXPIRED_OOB_CODE and INVALID_OOB_CODE, a code used, expired or never issued; and an account that
+  // was disabled or deleted since the link was sent: USER_DISABLED, EMAIL_NOT_FOUND or USER_NOT_FOUND.
+  it.each([
+    'auth/expired-action-code',
+    'auth/invalid-action-code',
+    'auth/user-disabled',
+    'auth/user-not-found',
+    'auth/user-token-expired',
+  ])('gives a link that no longer serves one code, from %s', (code) => {
+    expect(verificationCodeFailureCode(firebaseFailure(code))).toBe(
+      CODES.IDENTITY_ACTION_CODE_REJECTED,
+    );
+  });
+
+  it('tells a request that never reached Google apart', () => {
+    expect(verificationCodeFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  // Identity Platform documents no throttle for applying a code, so one would be a surprise too.
+  it.each([
+    firebaseFailure('auth/too-many-requests'),
+    firebaseFailure('auth/internal-error'),
+    firebaseFailure('auth/invalid-api-key'),
+    new Error('Something else'),
+    undefined,
+  ])('gives anything else the code of a failed verification link (%#)', (failure) => {
+    expect(verificationCodeFailureCode(failure)).toBe(CODES.IDENTITY_VERIFICATION_CODE_FAILED);
   });
 });

@@ -66,6 +66,7 @@ function fakeSdk() {
       Promise.resolve(EMAIL),
     ),
     confirmPasswordReset: vi.fn<IdentitySdk['confirmPasswordReset']>(() => Promise.resolve()),
+    applyActionCode: vi.fn<IdentitySdk['applyActionCode']>(() => Promise.resolve()),
   };
   const importSdk = vi.fn(() => Promise.resolve<IdentitySdk>(sdk));
   return { sdk, app, auth, user, reload, getIdToken, unsubscribe, persistence, importSdk };
@@ -448,6 +449,48 @@ describe('the password reset, through the identity', () => {
   });
 });
 
+// G2 § 15, c9: the link of the verification email, through the function of the SDK that the build
+// keeps by its name. It needs no session: the link may open where no one is signed in.
+describe('the link to verify the email, through the identity', () => {
+  it('applies the code of the link on its Auth, with no one signed in', async () => {
+    const { sdk, auth, importSdk } = fakeSdk();
+    auth.currentUser = null;
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await identity.applyVerificationCode(OOB_CODE);
+
+    expect(sdk.applyActionCode).toHaveBeenCalledExactlyOnceWith(auth, OOB_CODE);
+  });
+
+  it('turns a code that no longer serves into its code, with neither the email nor the code', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.applyActionCode.mockRejectedValueOnce(
+      Object.assign(firebaseFailure('auth/invalid-action-code'), {
+        customData: { oobCode: OOB_CODE, email: EMAIL },
+      }),
+    );
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.applyVerificationCode(OOB_CODE));
+
+    expect(failure).toBeInstanceOf(CodedError);
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_ACTION_CODE_REJECTED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+    expect(everythingIn(failure)).not.toContain(OOB_CODE);
+  });
+
+  it('turns any other failure into the code of a failed verification link', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.applyActionCode.mockRejectedValueOnce(firebaseFailure('auth/internal-error'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(failureOf(() => identity.applyVerificationCode(OOB_CODE))).resolves.toMatchObject({
+      code: CODES.IDENTITY_VERIFICATION_CODE_FAILED,
+    });
+  });
+});
+
 // The only `import()` of Firebase in the web (ADR-0011). It runs here for real, from the installed
 // package, without calling anything that would talk to Google. Vitest loads the Node build of the
 // SDK, whose IndexedDB persistence is a stand-in, so the test compares what the importer hands over
@@ -459,6 +502,7 @@ describe('importIdentitySdk', () => {
     const sdk = await importIdentitySdk();
 
     expect(Object.keys(sdk).sort()).toEqual([
+      'applyActionCode',
       'confirmPasswordReset',
       'connectAuthEmulator',
       'indexedDBLocalPersistence',
@@ -478,5 +522,6 @@ describe('importIdentitySdk', () => {
     expect(sdk.sendPasswordResetEmail).toBe(auth.sendPasswordResetEmail);
     expect(sdk.verifyPasswordResetCode).toBe(auth.verifyPasswordResetCode);
     expect(sdk.confirmPasswordReset).toBe(auth.confirmPasswordReset);
+    expect(sdk.applyActionCode).toBe(auth.applyActionCode);
   });
 });

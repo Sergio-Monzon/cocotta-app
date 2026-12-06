@@ -145,3 +145,18 @@ export function passwordResetFailure(failure: unknown): CodedError {
   if (code === 'auth/network-request-failed') return new CodedError(CODES.IDENTITY_NETWORK_FAILED);
   return new CodedError(CODES.IDENTITY_PASSWORD_RESET_FAILED);
 }
+
+/**
+ * Our error for a failure to apply the code of a link to verify the email (c9), from its code alone:
+ * `applyActionCode` sends it to `accounts:update`, whose errors are those of the password reset. The
+ * error of the SDK may carry the email of the account, and its request the code: neither goes
+ * further. Identity Platform documents no throttle here, so one is a failure like any other.
+ */
+export function verificationCodeFailure(failure: unknown): CodedError {
+  const code = authCode(failure);
+  if (code !== undefined && ACTION_CODE_REJECTED.has(code)) {
+    return new CodedError(CODES.IDENTITY_ACTION_CODE_REJECTED);
+  }
+  if (code === 'auth/network-request-failed') return new CodedError(CODES.IDENTITY_NETWORK_FAILED);
+  return new CodedError(CODES.IDENTITY_VERIFICATION_CODE_FAILED);
+}

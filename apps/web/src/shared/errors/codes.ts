@@ -74,6 +74,11 @@ const codes = {
   /** The SDK could not give the ID token of the person signed in, so the request did not leave. */
   IDENTITY_TOKEN_UNAVAILABLE: 'IDENTITY_TOKEN_UNAVAILABLE',
   /**
+   * The SDK failed to apply the code of a link to verify the email (c9), for a reason that is not the
+   * link or the network.
+   */
+  IDENTITY_VERIFICATION_CODE_FAILED: 'IDENTITY_VERIFICATION_CODE_FAILED',
+  /**
    * The SDK failed to send the verification email, or to read the person again, for a reason that is
    * not the throttle, the network or the end of the session (c7).
    */

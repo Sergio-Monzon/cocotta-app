@@ -60,6 +60,7 @@ export interface SessionIdentity extends FollowedIdentity {
   readonly sendPasswordResetEmail: (email: string) => Promise<void>;
   readonly checkPasswordResetCode: (code: string) => Promise<string>;
   readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
+  readonly applyVerificationCode: (code: string) => Promise<void>;
 }
 
 /** What the API client needs of the session (`shared/api/session-middleware.ts`). */
@@ -72,7 +73,7 @@ export interface ApiSession {
 
 /**
  * What a screen does with the session: sign in (c1), sign out on this device (D-AUTHEXTRA), verify
- * the email (c7), and reset the password (c8 and c9).
+ * the email (c7 and c9), and reset the password (c8 and c9).
  */
 export interface SessionActions {
   /**
@@ -116,6 +117,13 @@ export interface SessionActions {
    * straight to the SDK, never kept or written. Rejects as `sendPasswordResetEmail` does.
    */
   readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
+  /**
+   * Applies the code of a link to verify the email, which it uses up (c9). Needs no one signed in,
+   * and changes no state: the token of the person signed in still says what it said, until the screen
+   * asks for a new one with `refreshEmailVerification`. Rejects with the `CodedError` of the
+   * identity, and reports nothing.
+   */
+  readonly applyVerificationCode: (code: string) => Promise<void>;
 }
 
 export interface Session extends ApiSession, SessionActions {
@@ -244,6 +252,10 @@ export function createSession(
     async confirmPasswordReset(code, password) {
       const identity = await loadIdentity();
       await identity.confirmPasswordReset(code, password);
+    },
+    async applyVerificationCode(code) {
+      const identity = await loadIdentity();
+      await identity.applyVerificationCode(code);
     },
   };
 }

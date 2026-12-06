@@ -15,11 +15,10 @@
 // `reload` and `getIdToken` of `User`, are always in the build, so nothing joins the `import()` for
 // them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth` only call those methods,
 // and the method `reload` only calls the function (`@firebase/auth` 1.13.11). A function that is not
-// a method, as `signInWithEmailAndPassword`, `sendEmailVerification` or the three of the password
-// reset, joins `IdentitySdk` and the `import()` below by its name, so that the build leaves the
-// rest of the SDK out. Each failure of
-// the SDK becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in
-// `customData`.
+// a method, as `signInWithEmailAndPassword`, `sendEmailVerification`, the three of the password
+// reset or `applyActionCode`, joins `IdentitySdk` and the `import()` below by its name, so that the
+// build leaves the rest of the SDK out. Each failure of the SDK becomes a `CodedError` without its
+// cause: a `FirebaseError` may carry the email in `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
 import type {
   Auth,
@@ -38,6 +37,7 @@ import {
   resetEmailAsSent,
   resetEmailFailure,
   signInFailure,
+  verificationCodeFailure,
   verificationFailure,
 } from './identity-failures';
 
@@ -64,6 +64,7 @@ export interface IdentitySdk {
     oobCode: string,
     newPassword: string,
   ) => Promise<void>;
+  readonly applyActionCode: (auth: Auth, oobCode: string) => Promise<void>;
 }
 
 /** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
@@ -107,6 +108,12 @@ export interface Identity {
    * `checkPasswordResetCode` does.
    */
   readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
+  /**
+   * Applies the code of a link to verify the email, which it uses up (c9). Nobody needs to be signed
+   * in, and the person signed in, if any, keeps the token that they had: only `refreshUser` takes a
+   * new one. Rejects with the `CodedError` of `verificationCodeFailure`.
+   */
+  readonly applyVerificationCode: (code: string) => Promise<void>;
 }
 
 /** Gives the `Identity` of the SDK, loading and starting the SDK on the first call. */
@@ -119,6 +126,7 @@ export type LoadIdentity = () => Promise<Identity>;
  */
 export async function importIdentitySdk(): Promise<IdentitySdk> {
   const {
+    applyActionCode,
     confirmPasswordReset,
     connectAuthEmulator,
     indexedDBLocalPersistence,
@@ -130,6 +138,7 @@ export async function importIdentitySdk(): Promise<IdentitySdk> {
   } = await import('firebase/auth');
   const { initializeApp } = await import('firebase/app');
   return {
+    applyActionCode,
     confirmPasswordReset,
     connectAuthEmulator,
     indexedDBLocalPersistence,
@@ -213,6 +222,15 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
         await sdk.confirmPasswordReset(auth, code, password);
       } catch (failure) {
         throw passwordResetFailure(failure);
+      }
+    },
+    // `applyActionCode` sends the code alone to `accounts:update`, with no token of anyone, and
+    // tells no listener: the `User` signed in here, if any, keeps its old reading and its old token.
+    async applyVerificationCode(code) {
+      try {
+        await sdk.applyActionCode(auth, code);
+      } catch (failure) {
+        throw verificationCodeFailure(failure);
       }
     },
   };
