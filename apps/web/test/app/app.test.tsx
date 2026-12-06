@@ -320,6 +320,71 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c9, at `/auth/action` (D-ROUTES), where the link of each email of Identity Platform
+  // leads (ADR-0011): reachable with a session or without one, verified or not, and loaded apart.
+  // Its one-time code never stays in the address or in the history.
+  describe('at the page of the link of an email', () => {
+    const CODE = 'oob-code-sentinel-5a4b3c';
+    // A mode that Cocotta does not use, which shows the error state whatever T10.9 adds.
+    const LINK = `/auth/action?mode=recoverEmail&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`;
+
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('drops the code from the address, in place of the entry of the link in the history', async () => {
+      const entries = window.history.length + 1;
+      await renderSignedOutAt(LINK);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+      expect(window.location.href).not.toContain(CODE);
+      expect(window.history.length).toBeLessThanOrEqual(entries);
+    });
+
+    it('shows the error state of a link that it cannot use, with its title in focus and in the tab', async () => {
+      await renderSignedOutAt(LINK);
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('El enlace del correo · Cocotta');
+      await screen.findByText('este enlace ya no sirve', { exact: false });
+      expect(screen.getByRole('link', { name: 'Pedir otro enlace' }).getAttribute('href')).toBe(
+        '/reset-password',
+      );
+    });
+
+    it('drops the code of a link to reset the password too, before anything shows', async () => {
+      await renderSignedOutAt(`/auth/action?mode=resetPassword&oobCode=${CODE}`);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+    });
+
+    it('shows c9 while the page does not know the session', async () => {
+      renderAt(LINK);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(window.location.pathname).toBe('/auth/action');
+    });
+
+    // D-PASSWORD sends an unverified account to c7 from anywhere else (ADR-0012).
+    it('shows c9 to an account whose email is not verified, and never sends it to c7', async () => {
+      await renderSignedInAt(LINK, false);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(window.location.pathname).toBe('/auth/action');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Revisa tu correo' })).toBeNull();
+    });
+
+    it('shows c9 to an account whose email is verified, too', async () => {
+      await renderSignedInAt(LINK, true);
+
+      await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
+      expect(window.location.pathname).toBe('/auth/action');
+    });
+  });
+
   // G2 § 15, c7, at its address of ADR-0012 (D-ROUTES): the only screen of an account whose email
   // is not verified (D-PASSWORD), loaded apart, with «Cerrar sesión» as its other way out.
   describe('at the screen that asks to verify the email', () => {

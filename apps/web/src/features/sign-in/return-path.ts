@@ -25,6 +25,12 @@ export const SETTINGS_PATH = '/settings';
  */
 export const RESET_PASSWORD_PATH = '/reset-password';
 
+/**
+ * The address of c9, «El enlace del correo» (D-ROUTES), where the link of each email of Identity
+ * Platform leads, with or without a session, verified or not (ADR-0011).
+ */
+export const AUTH_ACTION_PATH = '/auth/action';
+
 const NEXT = 'next';
 
 /**

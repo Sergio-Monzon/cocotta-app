@@ -4,8 +4,10 @@ import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandl
 
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
+import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
+  AUTH_ACTION_PATH,
   RESET_PASSWORD_PATH,
   SETTINGS_PATH,
   SIGN_IN_PATH,
@@ -38,6 +40,11 @@ const VerifyEmailContainer = lazy(() =>
 const SettingsContainer = lazy(() =>
   import('../features/settings/settings-container').then((module) => ({
     default: module.SettingsContainer,
+  })),
+);
+const EmailActionContainer = lazy(() =>
+  import('../features/email-action/email-action-container').then((module) => ({
+    default: module.EmailActionContainer,
   })),
 );
 const ResetPasswordContainer = lazy(() =>
@@ -128,6 +135,15 @@ export function App({ apiClient, session, reportError }: AppProps) {
                           <GuestRoute>
                             {() => <ResetPasswordContainer reportError={reportError} />}
                           </GuestRoute>
+                        </Route>
+                        {/* c9, where the link of each email leads (ADR-0011): with a session or
+                            without one, verified or not, so with no guard, and an exception of
+                            both gates. Its address loses the code of the link before the screen,
+                            which loads apart, is asked for. */}
+                        <Route path={AUTH_ACTION_PATH}>
+                          <EmailLinkRoute>
+                            {(link) => <EmailActionContainer link={link} />}
+                          </EmailLinkRoute>
                         </Route>
                         {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
                             account whose email is verified gets past `UnverifiedEmailGate`. */}
