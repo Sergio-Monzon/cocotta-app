@@ -180,7 +180,17 @@ test.describe('Verifying the email from its link (c9)', () => {
     await button(page, 'Continuar').click();
     await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
 
+    // The same link again, still signed out: the error state, and «Pedir otro enlace» asks for a
+    // session on the way to c7, so RequireSession leads to c1 with the way back (ADR-0011).
+    await page.goto(`/auth/action?mode=verifyEmail&oobCode=${encodeURIComponent(code)}`);
+    await expect(message(page, 'ya no sirve')).toHaveText(
+      'Error: este enlace ya no sirve: puede que se haya usado o que haya caducado.',
+    );
+    await page.getByRole('main').getByRole('link', { name: 'Pedir otro enlace' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in?next=%2Fverify-email`);
+
     // The email is verified: signing in now goes home, not to c7.
+    await page.goto('/sign-in');
     await signInWith(page, account);
     await expect(page).toHaveURL(`${WEB_URL}/`);
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Cocotta');
