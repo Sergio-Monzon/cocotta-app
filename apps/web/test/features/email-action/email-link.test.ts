@@ -21,24 +21,33 @@ describe('readEmailLink', () => {
     });
   });
 
-  // An open redirect, if c9 followed it: the link of an email can be written by anyone.
-  it('ignores `continueUrl` and every other parameter', () => {
-    const link = readEmailLink(
-      search({
-        mode: 'resetPassword',
-        oobCode: CODE,
-        continueUrl: 'https://evil.example/',
-        apiKey: 'another-key',
-        lang: 'en',
-      }),
-    );
-
-    expect(link).toEqual({ mode: 'resetPassword', code: CODE });
+  it('reads a link to verify the email, with its code', () => {
+    expect(readEmailLink(search({ mode: 'verifyEmail', oobCode: CODE }))).toEqual({
+      mode: 'verifyEmail',
+      code: CODE,
+    });
   });
 
-  // T10.9 reads `verifyEmail`. Until then, and for any mode that Cocotta does not use, the link
-  // shows the error state, as one that no longer serves.
-  it.each(['verifyEmail', 'recoverEmail', 'signIn', 'verifyAndChangeEmail', 'RESETPASSWORD', ''])(
+  // An open redirect, if c9 followed it: the link of an email can be written by anyone.
+  it.each(['resetPassword', 'verifyEmail'] as const)(
+    'ignores `continueUrl` and every other parameter of a link to %s',
+    (mode) => {
+      const link = readEmailLink(
+        search({
+          mode,
+          oobCode: CODE,
+          continueUrl: 'https://evil.example/',
+          apiKey: 'another-key',
+          lang: 'en',
+        }),
+      );
+
+      expect(link).toEqual({ mode, code: CODE });
+    },
+  );
+
+  // Any mode that Cocotta does not use shows the error state, as a link that no longer serves.
+  it.each(['recoverEmail', 'signIn', 'verifyAndChangeEmail', 'RESETPASSWORD', 'VERIFYEMAIL', ''])(
     'gives the error state to the mode %j',
     (mode) => {
       expect(readEmailLink(search({ mode, oobCode: CODE }))).toEqual({ mode: 'unusable' });
@@ -48,6 +57,8 @@ describe('readEmailLink', () => {
   it.each([
     ['no code', search({ mode: 'resetPassword' })],
     ['an empty code', search({ mode: 'resetPassword', oobCode: '' })],
+    ['a mode to verify the email and no code', search({ mode: 'verifyEmail' })],
+    ['a mode to verify the email and an empty code', search({ mode: 'verifyEmail', oobCode: '' })],
     ['no mode', search({ oobCode: CODE })],
     ['nothing at all, as after the address lost its query', ''],
   ])('gives the error state to a link with %s', (_case, query) => {

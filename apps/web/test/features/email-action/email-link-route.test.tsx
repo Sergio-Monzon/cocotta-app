@@ -6,7 +6,11 @@ import type { EmailLink } from '../../../src/features/email-action/email-link';
 import { EmailLinkRoute } from '../../../src/features/email-action/email-link-route';
 
 const CODE = 'oob-code-sentinel-5a4b3c';
-const LINK = `/auth/action?mode=resetPassword&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`;
+/** The link of an email for `mode`, with more parameters than c9 reads. */
+function linkFor(mode: 'resetPassword' | 'verifyEmail'): string {
+  return `/auth/action?mode=${mode}&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`;
+}
+const LINK = linkFor('resetPassword');
 
 /** What the screen of c9 receives, and the address of the page at the moment it first renders. */
 const shown = vi.fn<(link: EmailLink, address: string) => void>();
@@ -42,23 +46,29 @@ describe('EmailLinkRoute', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('drops the query of the link from the address, in place of its entry in the history', () => {
-    const { entries } = openAt(LINK);
+  it.each(['resetPassword', 'verifyEmail'] as const)(
+    'drops the query of a link to %s from the address, in place of its entry in the history',
+    (mode) => {
+      const { entries } = openAt(linkFor(mode));
 
-    expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
-    expect(window.location.href).not.toContain(CODE);
-    expect(window.history.length).toBe(entries);
-  });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+      expect(window.location.href).not.toContain(CODE);
+      expect(window.history.length).toBe(entries);
+    },
+  );
 
-  it('gives the screen the link, which it read before, only once the address has lost it', () => {
-    openAt(`${LINK}#fragment`);
+  it.each(['resetPassword', 'verifyEmail'] as const)(
+    'gives the screen the link to %s, which it read before, only once the address has lost it',
+    (mode) => {
+      openAt(`${linkFor(mode)}#fragment`);
 
-    expect(shown).toHaveBeenCalled();
-    for (const [link, address] of shown.mock.calls) {
-      expect(link).toEqual({ mode: 'resetPassword', code: CODE });
-      expect(address).toBe('/auth/action');
-    }
-  });
+      expect(shown).toHaveBeenCalled();
+      for (const [link, address] of shown.mock.calls) {
+        expect(link).toEqual({ mode, code: CODE });
+        expect(address).toBe('/auth/action');
+      }
+    },
+  );
 
   it('keeps the link it read when the page renders again', () => {
     const { rerender } = openAt(LINK);

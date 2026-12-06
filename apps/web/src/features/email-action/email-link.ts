@@ -7,7 +7,7 @@
 /** What c9 does with a link: the modes that Cocotta uses, and the error state for the rest. */
 export type EmailLink =
   | { readonly mode: 'resetPassword'; readonly code: string }
-  // T10.9: `{ mode: 'verifyEmail'; code }`, for the link that verifies the email.
+  | { readonly mode: 'verifyEmail'; readonly code: string }
   | { readonly mode: 'unusable' };
 
 const UNUSABLE: EmailLink = Object.freeze({ mode: 'unusable' });
@@ -21,7 +21,6 @@ export function readEmailLink(search: string): EmailLink {
   const code = query.get('oobCode');
   if (code === null || code === '') return UNUSABLE;
   const mode = query.get('mode');
-  if (mode === 'resetPassword') return { mode, code };
-  // T10.9: `verifyEmail`, which c9 answers with its other screen, joins here.
+  if (mode === 'resetPassword' || mode === 'verifyEmail') return { mode, code };
   return UNUSABLE;
 }

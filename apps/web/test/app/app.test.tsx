@@ -8,6 +8,7 @@ import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
+import { CODES } from '../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
 import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
@@ -407,6 +408,111 @@ describe('App', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'El enlace del correo' });
       expect(window.location.pathname).toBe('/auth/action');
+    });
+
+    // G2 § 15, «El recorrido»: the link of the verification email opens c9, which says «Hecho: tu
+    // correo está verificado.», and «Continuar» leads on. The exception of both gates, walked with
+    // the session of the account that the link verifies (ADR-0012).
+    describe('to verify the email', () => {
+      const VERIFY_LINK = `/auth/action?mode=verifyEmail&oobCode=${CODE}&continueUrl=https%3A%2F%2Fevil.example%2F`;
+      /** Part of «Hecho: tu correo está verificado.», whose prefix `Status` writes apart. */
+      const VERIFIED = 'tu correo está verificado';
+
+      /** c9 at the link, once the SDK says who is signed in, whom reading again finds verified. */
+      async function openSignedIn() {
+        const identity = fakeIdentity();
+        const session = createSession(() => Promise.resolve(identity.auth));
+        renderAt(VERIFY_LINK, session);
+        await act(settle);
+        const person = fakeUser({ emailVerified: false });
+        identity.auth.refreshUser.mockImplementation(() => {
+          person.emailVerified = true;
+          return Promise.resolve(person);
+        });
+        act(() => {
+          identity.emit(person);
+        });
+        return { identity, session, person };
+      }
+
+      it('applies the code, with the code out of the address and `continueUrl` never followed', async () => {
+        const entries = window.history.length + 1;
+        const { identity } = await openSignedIn();
+
+        await screen.findByText(VERIFIED, { exact: false });
+        expect(`${window.location.pathname}${window.location.search}`).toBe('/auth/action');
+        expect(window.location.href).not.toContain(CODE);
+        expect(window.location.origin).toBe('http://localhost:3000');
+        expect(window.history.length).toBeLessThanOrEqual(entries);
+        expect(identity.auth.applyVerificationCode).toHaveBeenCalledExactlyOnceWith(CODE);
+        expect(document.title).toBe('Verificar el correo · Cocotta');
+      });
+
+      it('keeps an account whose email was not verified on c9 while it turns verified, and then leads home', async () => {
+        const { identity, session } = await openSignedIn();
+
+        await screen.findByText(VERIFIED, { exact: false });
+        expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+        expect(session.state()).toEqual({
+          status: 'signed-in',
+          emailVerified: true,
+          expired: false,
+        });
+        expect(window.location.pathname).toBe('/auth/action');
+        expect(screen.queryByRole('heading', { level: 1, name: 'Revisa tu correo' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+        await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+        expect(window.location.pathname).toBe('/');
+      });
+
+      // c15 never covers c9: the link works with Identity Platform alone.
+      it('verifies the email under a session that the API refused, without c15', async () => {
+        const { session, person } = await openSignedIn();
+        act(() => {
+          session.expire(person);
+        });
+
+        await screen.findByText(VERIFIED, { exact: false });
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Verificar el correo');
+        expect(
+          screen.queryByRole('heading', { level: 1, name: 'Tu sesión ha caducado' }),
+        ).toBeNull();
+      });
+
+      it('verifies the email with no one signed in, and leads to c1 with «Continuar»', async () => {
+        await renderSignedOutAt(VERIFY_LINK);
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+
+        await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+        expect(window.location.pathname).toBe('/sign-in');
+      });
+
+      // `cuenta.enlace.otro` leads to c7, which needs a session: without one, c1, with the way back.
+      it('leads from the error state of a used link to c7, through c1 without a session', async () => {
+        const identity = fakeIdentity();
+        identity.auth.applyVerificationCode.mockRejectedValueOnce(
+          new CodedError(CODES.IDENTITY_ACTION_CODE_REJECTED),
+        );
+        renderAt(
+          VERIFY_LINK,
+          createSession(() => Promise.resolve(identity.auth)),
+        );
+        await act(settle);
+        act(() => {
+          identity.emit(null);
+        });
+
+        await screen.findByText('este enlace ya no sirve', { exact: false });
+        fireEvent.click(screen.getByRole('link', { name: 'Pedir otro enlace' }));
+
+        await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          `/sign-in?${new URLSearchParams({ next: '/verify-email' }).toString()}`,
+        );
+      });
     });
   });
 

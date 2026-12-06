@@ -4,6 +4,7 @@ import { RESET_PASSWORD_PATH } from '../sign-in/return-path';
 import type { EmailLink } from './email-link';
 import { LinkStateView } from './link-state-view';
 import { NewPasswordContainer } from './new-password-container';
+import { VerifyLinkContainer } from './verify-link-container';
 
 interface EmailActionContainerProps {
   /** The link that the page read on arrival, whose address no longer holds it (`EmailLinkRoute`). */
@@ -12,12 +13,16 @@ interface EmailActionContainerProps {
   reportError?: ReportHandledError | undefined;
 }
 
-/** The screen of c9 for each link (G2 § 15). */
+/**
+ * The screen of c9 for each link (G2 § 15). A link with no code, or with a mode that Cocotta does
+ * not use, gives the error state, whose «Pedir otro enlace» goes to c8.
+ */
 function screenFor(link: EmailLink, reportError: ReportHandledError | undefined) {
   switch (link.mode) {
     case 'resetPassword':
       return <NewPasswordContainer code={link.code} reportError={reportError} />;
-    // T10.9: `verifyEmail` joins here, with its own screen, and its error state leads to c7.
+    case 'verifyEmail':
+      return <VerifyLinkContainer code={link.code} reportError={reportError} />;
     case 'unusable':
       return <LinkStateView state="unusable" againHref={RESET_PASSWORD_PATH} />;
   }
