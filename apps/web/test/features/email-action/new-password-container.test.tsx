@@ -83,6 +83,18 @@ function later<T>() {
   return { promise, ...settleWith };
 }
 
+/** The one error reported, which must be its code and nothing else: no cause, code or password. */
+function reportedCode(reportError: ReturnType<typeof vi.fn<ReportHandledError>>): string {
+  expect(reportError).toHaveBeenCalledOnce();
+  const [error] = reportError.mock.calls[0] ?? [];
+  expect(error).toBeInstanceOf(CodedError);
+  expect(error?.cause).toBeUndefined();
+  const everything = JSON.stringify(error, Object.getOwnPropertyNames(error));
+  expect(everything).not.toContain(CODE);
+  expect(everything).not.toContain(PASSWORD);
+  return error?.message ?? '';
+}
+
 // G2 § 15, c9 and «El recorrido»: the link checks its code, asks for the new password, and leads to
 // c1 once it is saved. The code lives in memory only; the password goes from the form to the SDK.
 describe('c9 with a link to reset the password', () => {
@@ -209,6 +221,34 @@ describe('c9 with a link to reset the password', () => {
     await screen.findByText('sin conexión', { exact: false });
     expect(passwordField()).toHaveProperty('value', PASSWORD);
     expect(document.activeElement).toBe(saveButton());
+  });
+
+  // Any failure that is not the link, the password, the network or the throttle is a bug, which
+  // Sentry receives as its code alone (R3-reporterror-unproved, from the review of T10.8).
+  it('reports an unknown failure to check the link by its code alone', async () => {
+    const { reportError } = await openLink((id) => {
+      id.auth.checkPasswordResetCode.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_PASSWORD_RESET_FAILED),
+      );
+    });
+
+    await screen.findByText('algo ha fallado por nuestra parte', { exact: false });
+    expect(screen.getByRole('heading', { level: 1, name: 'El enlace del correo' })).toBeDefined();
+    expect(reportedCode(reportError)).toBe(CODES.IDENTITY_PASSWORD_RESET_FAILED);
+  });
+
+  it('reports an unknown failure to save the new password by its code alone', async () => {
+    const { identity, reportError } = await openLink();
+    await screen.findByRole('heading', { level: 1, name: 'Elige una contraseña nueva' });
+    identity.auth.confirmPasswordReset.mockRejectedValueOnce(
+      new Error(`Something else with ${CODE} and ${PASSWORD}`),
+    );
+
+    save();
+
+    await screen.findByText('algo ha fallado por nuestra parte', { exact: false });
+    expect(passwordField()).toHaveProperty('value', PASSWORD);
+    expect(reportedCode(reportError)).toBe(CODES.IDENTITY_PASSWORD_RESET_FAILED);
   });
 
   it('saves once while it saves, and again once it has answered', async () => {
