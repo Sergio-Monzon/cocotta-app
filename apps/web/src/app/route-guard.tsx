@@ -73,8 +73,9 @@ const UNVERIFIED_MAY_SEE: ReadonlySet<string> = new Set([
  *
  * c1 keeps its own rule: it holds its route while it signs in, and sends the person on itself;
  * whoever arrives there already signed in goes home, and from there to c7. c4 has the same hold, and
- * needs this exception: it creates the account and signs it in before asking the API for it, so the
- * session it opens has its address unverified until the screen finishes (T11.3). c9, the page of
+ * needs this exception: it creates the account and signs it in before it asks for the first
+ * verification email, so the session it opens has its address unverified until the screen finishes
+ * (T11.3). c9, the page of
  * the link of an email, is the other exception: the link opens in the browser where the account may
  * be signed in and still unverified, and c9 needs no session. While the page does not know the
  * session, the screens show as they would: the home page is public and does not wait for the SDK

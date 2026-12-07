@@ -4,8 +4,11 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { GuestRoute } from '../../../src/app/route-guard';
+import { typedEmailState } from '../../../src/features/sign-in/return-path';
 import { SignUpContainer } from '../../../src/features/sign-up/sign-up-container';
 import { createApiClient } from '../../../src/shared/api/client';
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { createSession } from '../../../src/shared/session/session';
@@ -62,6 +65,9 @@ async function openSignUp(answer: () => Response | Promise<Response> = created) 
               </Route>
               <Route path="/verify-email">
                 <p>Verify</p>
+              </Route>
+              <Route path="/sign-in">
+                <p>Sign in</p>
               </Route>
               <Route path="/">
                 <p>Home</p>
@@ -232,6 +238,24 @@ describe('SignUpContainer', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Crea tu cuenta' })).toBeDefined();
       sent();
       await screen.findByText('Verify');
+    });
+  });
+
+  // D-SIGNUPAFTER201 (PO, 7/12/2026): the account exists and its code is spent, so c4 never sends
+  // it again. The person signs in on c1, which starts with the email written here and leads on to c7.
+  describe('when the account exists and signing in fails', () => {
+    it('opens c1 in place of c4, with the email in the state of the history and not in the address', async () => {
+      const { fetch, identity, location } = await openSignUp();
+      identity.auth.signIn.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_NETWORK_FAILED));
+
+      fillAndSend();
+
+      await screen.findByText('Sign in');
+      expect(location.history).toEqual(['/sign-in']);
+      expect(location.state).toEqual(typedEmailState(EMAIL));
+      expect(JSON.stringify(location.state)).not.toContain(PASSWORD);
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(identity.auth.sendEmailVerification).not.toHaveBeenCalled();
     });
   });
 

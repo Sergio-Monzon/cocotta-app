@@ -51,7 +51,10 @@ export type SignUpFieldErrorId = Extract<
 export type SignUpFieldErrors = Partial<Record<SignUpField, SignUpFieldErrorId>>;
 
 export type SignUpOutcome =
+  /** The account exists and is signed in: c7 is next. */
   | { readonly kind: 'created' }
+  /** The account exists, but signing in failed: the person signs in on c1 (D-SIGNUPAFTER201). */
+  | { readonly kind: 'created-signed-out' }
   | { readonly kind: 'field-errors'; readonly errors: SignUpFieldErrors }
   | { readonly kind: 'error'; readonly errorId: SignUpErrorId };
 
@@ -64,6 +67,7 @@ interface SignUpDependencies {
 }
 
 const CREATED: SignUpOutcome = { kind: 'created' };
+const CREATED_SIGNED_OUT: SignUpOutcome = { kind: 'created-signed-out' };
 const failed = (errorId: SignUpErrorId): SignUpOutcome => ({ kind: 'error', errorId });
 
 /** The error of the field for each way in which the rule of the alias refuses it (ADR-0013). */
@@ -153,29 +157,28 @@ function refusal(body: unknown, reportError?: ReportHandledError): SignUpOutcome
 }
 
 /**
- * The text of a failure to sign in once the account exists. No text of c4 names the credentials or
- * the throttle, which a new account should not meet anyway.
+ * Reports a failure to sign in once the account exists, when it is a bug: neither the network, an
+ * SDK that never arrived, the throttle (D-BRUTE) nor an SDK that the session already reported when it
+ * started is one. A new account should not meet its credentials refused.
  */
-function signInFailure(failure: unknown, reportError?: ReportHandledError): SignUpErrorId {
+function reportSignInFailure(failure: unknown, reportError?: ReportHandledError): void {
   if (failure instanceof CodedError) {
     switch (failure.code) {
       case CODES.IDENTITY_NETWORK_FAILED:
       case CODES.IDENTITY_SDK_UNAVAILABLE:
-        return 'comun.sin_conexion';
-      // The session reported it once, when it started; the throttle is no bug (D-BRUTE).
       case CODES.IDENTITY_SDK_START_FAILED:
       case CODES.IDENTITY_SIGN_IN_THROTTLED:
-        return 'comun.error_servidor';
+        return;
     }
   }
   reportError?.(new CodedError(CODES.IDENTITY_SIGN_IN_FAILED));
-  return 'comun.error_servidor';
 }
 
 /**
- * Asks Identity Platform for the first verification email. c7 says that it was sent, and offers
- * «Reenviar el correo» whatever happened here, so a failure only reports what is a bug, as c7 does:
- * neither the throttle, the network nor a session that ended meanwhile is one.
+ * Asks Identity Platform for the first verification email. c7 offers «Reenviar el correo» whatever
+ * happened here, so the person goes on to c7 even if it failed (D-SIGNUPAFTER201), and a failure
+ * only reports what is a bug, as c7 does: neither the throttle, the network nor a session that ended
+ * meanwhile is one.
  */
 async function sendFirstEmail(
   session: SignUpDependencies['session'],
@@ -202,8 +205,9 @@ async function sendFirstEmail(
  * Creates the account with what the person wrote and the zone of the device, signs it in and asks
  * for its first verification email. Resolves with what c4 shows, and never rejects.
  *
- * The person is `created` once the API answered 201 and the session is open, even if the first
- * email failed. If signing in fails after the 201, c4 says so with the error of the form.
+ * After the 201 the account exists and its code is spent, so nothing sends it again
+ * (D-SIGNUPAFTER201): the person is `created` once the session is open, even if the first email
+ * failed, and `created-signed-out` if signing in failed, to sign in on c1.
  */
 export async function createAccount(
   { session, client, reportError }: SignUpDependencies,
@@ -239,7 +243,8 @@ export async function createAccount(
   try {
     await session.signIn(form.email, form.password);
   } catch (failure) {
-    return failed(signInFailure(failure, reportError));
+    reportSignInFailure(failure, reportError);
+    return CREATED_SIGNED_OUT;
   }
   await sendFirstEmail(session, reportError);
   return CREATED;

@@ -267,6 +267,40 @@ describe('SignInContainer', () => {
     });
   });
 
+  // D-SIGNUPAFTER201 (PO, 7/12/2026): c4 created the account and could not sign it in, so it opens c1
+  // with the email written there, in the state of the history (ADR-0012), never in the address.
+  describe('when it opens with the email written on c4', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('starts the email field with it, and lets it go from the history', async () => {
+      await openInHistory(typedEmailState(EMAIL));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect((emailField() as HTMLInputElement).value).toBe(EMAIL);
+      await waitFor(() => {
+        expect(window.history.state).toBeNull();
+      });
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+      expect(screen.queryByText('has cerrado la sesión', { exact: false })).toBeNull();
+    });
+
+    // PRESERVE: «¿Olvidaste tu contraseña?» still carries to c8 the email that the field holds.
+    it('still carries that email on to c8', async () => {
+      await openInHistory(typedEmailState(EMAIL));
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      await waitFor(() => {
+        expect(window.history.state).toBeNull();
+      });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+
+      await screen.findByText('Reset password screen');
+      expect(window.history.state).toEqual(typedEmailState(EMAIL));
+    });
+  });
+
   // Review of T10.6a: the person may leave c1 while it signs in, as with «Cocotta» in the header. The
   // screen that closed must not send them anywhere when the sign-in ends.
   describe('once the screen has closed', () => {

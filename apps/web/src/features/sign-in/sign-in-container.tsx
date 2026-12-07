@@ -10,6 +10,8 @@ import {
   arrivedSignedOut,
   RESET_PASSWORD_PATH,
   returnPathFrom,
+  SIGN_IN_PATH,
+  typedEmailFrom,
   typedEmailState,
   VERIFY_EMAIL_PATH,
 } from './return-path';
@@ -50,11 +52,21 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
   // «Info: has cerrado la sesión…» when c1 opens after the person signed out (D-AUTHEXTRA), from the
   // state of the history. After the first paint, so that the live region of the form is already on
   // the page when the message arrives, and a screen reader announces it (G2 § 0.5).
-  const signedOut = arrivedSignedOut(useHistoryState());
+  const arrived = useHistoryState<unknown>();
+  const signedOut = arrivedSignedOut(arrived);
   const [notice, setNotice] = useState(false);
   useEffect(() => {
     setNotice(signedOut);
   }, [signedOut]);
+  // D-SIGNUPAFTER201 (WCAG 3.3.7): the email written on c4, which created the account and could not
+  // sign it in, from the state of the history, as the text that the field starts with. Read once,
+  // and then the entry of c1 lets it go, as c8 does, so that going back and forth brings it back no
+  // more. Its address never had it, and keeps its way back.
+  const [typed] = useState(() => typedEmailFrom(arrived));
+  useEffect(() => {
+    if (typed === undefined) return;
+    navigate(search === '' ? SIGN_IN_PATH : `${SIGN_IN_PATH}?${search}`, { replace: true });
+  }, [typed, navigate, search]);
 
   async function signIn(credentials: Credentials) {
     if (signingIn.current) return;
@@ -83,6 +95,7 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
       sending={screen.sending}
       errorId={screen.errorId}
       arrivalId={notice ? 'sesion.cerrada' : undefined}
+      email={typed}
       onSubmit={(credentials) => {
         void signIn(credentials);
       }}

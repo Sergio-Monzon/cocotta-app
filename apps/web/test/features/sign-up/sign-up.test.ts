@@ -281,26 +281,28 @@ describe('createAccount', () => {
     });
   });
 
-  // After the 201, the account exists. What the screen does when signing in or the first email then
-  // fails is an open question to the PO (M2, T11.3): these tests pin what the page does today.
+  // D-SIGNUPAFTER201 (PO, 7/12/2026): after the 201 the account exists and its code is spent, so
+  // c4 never sends it again. If signing in fails, the person signs in on c1, with the email already
+  // written; if the first email fails, c7 offers «Reenviar el correo».
   describe('when the account exists and a later step fails', () => {
     it.each([
-      ['the network', CODES.IDENTITY_NETWORK_FAILED, 'comun.sin_conexion'],
-      ['an SDK that never arrived', CODES.IDENTITY_SDK_UNAVAILABLE, 'comun.sin_conexion'],
-      ['the throttle', CODES.IDENTITY_SIGN_IN_THROTTLED, 'comun.error_servidor'],
-      ['an SDK that refused to start', CODES.IDENTITY_SDK_START_FAILED, 'comun.error_servidor'],
-    ] as const)('signing in, for %s, gives its error unreported', async (_name, code, errorId) => {
+      ['the network', CODES.IDENTITY_NETWORK_FAILED],
+      ['an SDK that never arrived', CODES.IDENTITY_SDK_UNAVAILABLE],
+      ['the throttle', CODES.IDENTITY_SIGN_IN_THROTTLED],
+      ['an SDK that refused to start', CODES.IDENTITY_SDK_START_FAILED],
+    ] as const)('signing in, for %s, leaves the account to c1, unreported', async (_name, code) => {
       const page = await signedOutPage();
       page.identity.auth.signIn.mockRejectedValueOnce(new CodedError(code));
 
       const outcome = await createAccount(page, FORM, ZONE);
 
-      expect(outcome).toEqual({ kind: 'error', errorId });
+      expect(outcome).toEqual({ kind: 'created-signed-out' });
       expect(page.identity.auth.sendEmailVerification).not.toHaveBeenCalled();
       expect(page.reportError).not.toHaveBeenCalled();
+      expect(asked(page.fetch)).toEqual(['POST /accounts']);
     });
 
-    it('signing in, for any other reason, gives the server error and reports it', async () => {
+    it('signing in, for any other reason, leaves the account to c1 and reports it', async () => {
       const page = await signedOutPage();
       page.identity.auth.signIn.mockRejectedValueOnce(
         new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
@@ -308,7 +310,7 @@ describe('createAccount', () => {
 
       const outcome = await createAccount(page, FORM, ZONE);
 
-      expect(outcome).toEqual({ kind: 'error', errorId: 'comun.error_servidor' });
+      expect(outcome).toEqual({ kind: 'created-signed-out' });
       expect(page.reportError).toHaveBeenCalledExactlyOnceWith(
         new CodedError(CODES.IDENTITY_SIGN_IN_FAILED),
       );

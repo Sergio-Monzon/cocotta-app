@@ -80,6 +80,32 @@ test.describe('Signing up with an invitation (c4)', () => {
     await expect(page).toHaveURL(`${WEB_URL}/`);
   });
 
+  // D-SIGNUPAFTER201 (PO, 7/12/2026): once the account exists, its code is spent, so c4 never sends
+  // it again. If signing in fails then, c1 opens with the email written, and leads on to c7.
+  test('opens c1 with the email when signing in fails after creating the account', async ({
+    page,
+  }) => {
+    const id = uniqueId();
+    const email = `e2e-${id}@example.com`;
+    await page.route(/accounts:signInWithPassword/, (route) => route.abort('connectionrefused'));
+    await page.goto('/sign-up');
+    await fill(page, { code: await newInvitationCode(), email, alias: `e2e_${id}` });
+
+    await createButton(page).click();
+
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Iniciar sesión');
+    await expect(field(page, 'Correo electrónico')).toHaveValue(email);
+    expect(page.url()).not.toContain('e2e-');
+    await expect.poll(() => page.evaluate(() => window.history.state as unknown)).toBeNull();
+
+    await page.unroute(/accounts:signInWithPassword/);
+    await passwordField(page).fill(PASSWORD);
+    await main.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
+  });
+
   // D-CODEATTEMPTS: an email that already has an account does not spend the code, but counts; the
   // third one spends it, and c6 says both at once, each in its field.
   test('says both errors at once on the third try with an email that has an account', async ({

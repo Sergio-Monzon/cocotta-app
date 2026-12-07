@@ -5,7 +5,7 @@ import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
-import { VERIFY_EMAIL_PATH } from '../sign-in/return-path';
+import { SIGN_IN_PATH, typedEmailState, VERIFY_EMAIL_PATH } from '../sign-in/return-path';
 import { deviceZone } from './device-zone';
 import {
   createAccount,
@@ -37,7 +37,9 @@ interface Screen {
  * The sign-up, c4 (G2 § 15), which leaves everything on screen to the view (ADR-0004). It reads the
  * zone of the device once, while it mounts, so that the note does not change under the person's
  * hands (D-TZ), and sends it with the form. Once the account exists and is signed in, it goes to c7,
- * in the place of c4 in the history (G2 § 15, «El recorrido»).
+ * in the place of c4 in the history (G2 § 15, «El recorrido»). If the account exists but signing in
+ * failed, it goes to c1 instead, with the email written in the state of the history, never in the
+ * address, so that the person signs in there and goes on to c7 (D-SIGNUPAFTER201).
  */
 export function SignUpContainer({ client, reportError, holdRoute }: SignUpContainerProps) {
   const session = useSessionActions();
@@ -59,9 +61,14 @@ export function SignUpContainer({ client, reportError, holdRoute }: SignUpContai
     // The person left c4 while it created the account: the screen that closed sends them nowhere,
     // and has no state left to change.
     if (!onScreen.current) return;
+    // The screen is leaving: it stays held, and sends nothing more. c4 leaves the history too, since
+    // its code is spent and the form could only answer that it was used.
     if (outcome.kind === 'created') {
-      // The screen is leaving: it stays held, and sends nothing more.
       navigate(VERIFY_EMAIL_PATH, { replace: true });
+      return;
+    }
+    if (outcome.kind === 'created-signed-out') {
+      navigate(SIGN_IN_PATH, { replace: true, state: typedEmailState(form.email) });
       return;
     }
     creating.current = false;

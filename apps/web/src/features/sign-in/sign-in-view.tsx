@@ -21,6 +21,11 @@ export interface SignInViewProps {
   errorId?: SignInErrorId | undefined;
   /** An «Info:» of how the person arrived, in the same place, until they send the form. */
   arrivalId?: SignInArrivalId | undefined;
+  /**
+   * The email that the field starts with, as the one written on c4 when it created the account and
+   * could not sign it in (D-SIGNUPAFTER201). The field keeps what the person writes after it.
+   */
+  email?: string | undefined;
   /** What the person wrote, each time the form is sent. */
   onSubmit: (credentials: Credentials) => void;
   /**
@@ -43,6 +48,7 @@ export function SignInView({
   sending,
   errorId,
   arrivalId,
+  email,
   onSubmit,
   onForgotPassword,
 }: SignInViewProps) {
@@ -78,7 +84,12 @@ export function SignInView({
     <form noValidate onSubmit={send} onClickCapture={forgot}>
       <FormPage titleId="sesion.iniciar.titulo">
         <FormPageGroup>
-          <TextField kind="email" name="email" labelId="cuenta.campo.correo" />
+          <TextField
+            kind="email"
+            name="email"
+            labelId="cuenta.campo.correo"
+            defaultValue={email ?? ''}
+          />
           <TextField kind="current-password" name="password" labelId="cuenta.campo.contrasena" />
         </FormPageGroup>
         <FormPageGroup>
