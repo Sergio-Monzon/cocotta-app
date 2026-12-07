@@ -321,6 +321,63 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c4, at `/sign-up` (D-SIGNUPROUTE), loaded apart and for whoever has no session, as c1,
+  // from which it opens (G2 § 15, «El recorrido de M2»). The gate keeps it while the sign-up calls
+  // the API with a session whose address is not verified yet (T11.3).
+  describe('at the sign-up screen', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c4 once the page knows that no one is signed in, named in the tab', async () => {
+      await renderSignedOutAt('/sign-up');
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/sign-up');
+      expect(document.title).toBe('Crea tu cuenta · Cocotta');
+    });
+
+    // The SDK has not answered yet: the person may be signed in, so c4 must not flash.
+    it('shows nothing of c4 while the page does not know the session', async () => {
+      renderAt('/sign-up');
+      await act(settle);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(window.location.pathname).toBe('/sign-up');
+    });
+
+    it('opens from «¿Tienes una invitación? Crea tu cuenta» on c1, with the focus on its title', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Tienes una invitación? Crea tu cuenta' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+      expect(window.location.pathname).toBe('/sign-up');
+      expect(document.activeElement).toBe(title);
+    });
+
+    it('sends whoever arrives signed in home, as c1 does', async () => {
+      await renderSignedInAt('/sign-up', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(window.location.pathname).toBe('/');
+    });
+
+    // G2 § 15, c4: «¿Ya tienes cuenta? Inicia sesión» goes back to c1.
+    it('goes back to c1 with «¿Ya tienes cuenta? Inicia sesión»', async () => {
+      await renderSignedOutAt('/sign-up');
+      await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Ya tienes cuenta? Inicia sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+  });
+
   // G2 § 15, c9, at `/auth/action` (D-ROUTES), where the link of each email of Identity Platform
   // leads (ADR-0011): reachable with a session or without one, verified or not, and loaded apart.
   // Its one-time code never stays in the address or in the history.

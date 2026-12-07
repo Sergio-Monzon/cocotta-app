@@ -11,6 +11,7 @@ import {
   RESET_PASSWORD_PATH,
   SETTINGS_PATH,
   SIGN_IN_PATH,
+  SIGN_UP_PATH,
   VERIFY_EMAIL_PATH,
 } from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
@@ -30,6 +31,11 @@ import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } f
 const SignInContainer = lazy(() =>
   import('../features/sign-in/sign-in-container').then((module) => ({
     default: module.SignInContainer,
+  })),
+);
+const SignUpContainer = lazy(() =>
+  import('../features/sign-up/sign-up-container').then((module) => ({
+    default: module.SignUpContainer,
   })),
 );
 const VerifyEmailContainer = lazy(() =>
@@ -136,6 +142,13 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             {() => <ResetPasswordContainer reportError={reportError} />}
                           </GuestRoute>
                         </Route>
+                        {/* c4, which «¿Tienes una invitación? Crea tu cuenta» opens from c1 (G2
+                            § 15, «El recorrido»): for whoever has no session, as c1, and it holds
+                            its route while it creates the account, which signs it in with the
+                            address still unverified (D-SIGNUPROUTE, T11.3). */}
+                        <Route path={SIGN_UP_PATH}>
+                          <GuestRoute>{() => <SignUpContainer />}</GuestRoute>
+                        </Route>
                         {/* c9, where the link of each email leads (ADR-0011): with a session or
                             without one, verified or not, so with no guard, and an exception of
                             both gates. Its address loses the code of the link before the screen,
@@ -165,7 +178,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         {/* G2 has no screen and no text for a page that does not exist, so an
                             address that the app does not know goes home, in its place in the
                             history (ADR-0012), and from there an account whose email is not
-                            verified goes to c7. Until its task, so does the sign-up. */}
+                            verified goes to c7. */}
                         <Route>
                           <Redirect to="/" replace />
                         </Route>

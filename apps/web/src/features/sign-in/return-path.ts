@@ -8,6 +8,12 @@
 export const SIGN_IN_PATH = '/sign-in';
 
 /**
+ * The address of c4, «Crea tu cuenta» (D-SIGNUPROUTE, ADR-0012), which «¿Tienes una invitación? Crea
+ * tu cuenta» opens from c1, for whoever has no session.
+ */
+export const SIGN_UP_PATH = '/sign-up';
+
+/**
  * The address of c7, «Revisa tu correo», the only screen of an account without its email verified
  * (D-PASSWORD): c1 and the guard of the routes send it there instead of the way back.
  */
