@@ -260,12 +260,12 @@ describe('createAccount', () => {
       },
     );
 
-    it('says that there is no connection when the request gets no answer', async () => {
+    it('says that there is no connection when the request gets no answer, which may be lost', async () => {
       const page = await signedOutPage(answers.offline);
 
       const outcome = await createAccount(page, FORM, ZONE);
 
-      expect(outcome).toEqual({ kind: 'error', errorId: 'comun.sin_conexion' });
+      expect(outcome).toEqual({ kind: 'error', errorId: 'comun.sin_conexion', answerLost: true });
       expect(page.reportError).not.toHaveBeenCalled();
     });
 
@@ -342,6 +342,117 @@ describe('createAccount', () => {
       expect(page.reportError).toHaveBeenCalledExactlyOnceWith(
         new CodedError(CODES.IDENTITY_VERIFICATION_FAILED),
       );
+    });
+  });
+
+  // D-SIGNUPLOSTRESPONSE (PO, 7/12/2026): an earlier send got no answer, which may have been lost
+  // after the API created the account and spent its code. A refusal that only that success explains
+  // makes c4 sign in with what is written now; if it can, the account was the person's.
+  describe('after an earlier send whose answer was lost', () => {
+    const LOST = { afterLostAnswer: true } as const;
+
+    it.each([
+      [410, 'INVITATION_USED'],
+      [409, 'IDENTITY_EMAIL_EXISTS'],
+      [409, 'IDENTITY_EMAIL_EXISTS_INVITATION_SPENT'],
+      [409, 'ALIAS_UNAVAILABLE'],
+    ])('signs in on %i %s, asks for the first email, and is created', async (status, code) => {
+      const page = await signedOutPage(answers.error(status, code));
+
+      const outcome = await createAccount(page, FORM, ZONE, LOST);
+
+      expect(outcome).toEqual({ kind: 'created' });
+      expect(page.identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(FORM.email, PASSWORD);
+      expect(page.identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+      expect(asked(page.fetch)).toEqual(['POST /accounts']);
+      expect(page.reportError).not.toHaveBeenCalled();
+    });
+
+    it('asks for no email for an account whose address is already verified', async () => {
+      const page = await signedOutPage(answers.error(410, 'INVITATION_USED'));
+      page.identity.auth.signIn.mockImplementationOnce(() => Promise.resolve(fakeUser()));
+
+      const outcome = await createAccount(page, FORM, ZONE, LOST);
+
+      expect(outcome).toEqual({ kind: 'created' });
+      expect(page.identity.auth.sendEmailVerification).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [410, 'INVITATION_SPENT', { code: 'alta.codigo.error.agotado' }],
+      [410, 'INVITATION_EXPIRED', { code: 'alta.codigo.error.caducado' }],
+      [400, 'PASSWORD_TOO_SHORT', { password: 'cuenta.contrasena.error.corta' }],
+    ])(
+      'gives %i %s its field error, which no success explains, without signing in',
+      async (status, code, errors) => {
+        const page = await signedOutPage(answers.error(status, code));
+
+        const outcome = await createAccount(page, FORM, ZONE, LOST);
+
+        expect(outcome).toEqual({ kind: 'field-errors', errors });
+        expect(page.identity.auth.signIn).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['refused credentials', CODES.IDENTITY_CREDENTIALS_REJECTED],
+      ['the throttle', CODES.IDENTITY_SIGN_IN_THROTTLED],
+    ])(
+      'gives the field error as without a lost answer when signing in fails for %s, unreported',
+      async (_name, code) => {
+        const page = await signedOutPage(answers.error(410, 'INVITATION_USED'));
+        page.identity.auth.signIn.mockRejectedValueOnce(new CodedError(code));
+
+        const outcome = await createAccount(page, FORM, ZONE, LOST);
+
+        expect(outcome).toEqual({
+          kind: 'field-errors',
+          errors: { code: 'alta.codigo.error.usado' },
+        });
+        expect(page.identity.auth.sendEmailVerification).not.toHaveBeenCalled();
+        expect(page.reportError).not.toHaveBeenCalled();
+      },
+    );
+
+    it('says that there is no connection when signing in gets no answer', async () => {
+      const page = await signedOutPage(answers.error(409, 'IDENTITY_EMAIL_EXISTS'));
+      page.identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_NETWORK_FAILED),
+      );
+
+      const outcome = await createAccount(page, FORM, ZONE, LOST);
+
+      expect(outcome).toEqual({ kind: 'error', errorId: 'comun.sin_conexion' });
+      expect(page.reportError).not.toHaveBeenCalled();
+    });
+
+    it('reports a sign-in that fails for any other reason, and gives the field error', async () => {
+      const page = await signedOutPage(answers.error(410, 'INVITATION_USED'));
+      page.identity.auth.signIn.mockRejectedValueOnce(new Error(PASSWORD));
+
+      const outcome = await createAccount(page, FORM, ZONE, LOST);
+
+      expect(outcome).toEqual({
+        kind: 'field-errors',
+        errors: { code: 'alta.codigo.error.usado' },
+      });
+      expect(page.reportError).toHaveBeenCalledExactlyOnceWith(
+        new CodedError(CODES.IDENTITY_SIGN_IN_FAILED),
+      );
+      expect(reported(page.reportError)).not.toContain(PASSWORD);
+    });
+
+    // Without a lost answer, these refusals are only someone else's code, email or alias.
+    it('signs in on none of them when no earlier answer was lost', async () => {
+      const page = await signedOutPage(answers.error(410, 'INVITATION_USED'));
+
+      const outcome = await createAccount(page, FORM, ZONE);
+
+      expect(outcome).toEqual({
+        kind: 'field-errors',
+        errors: { code: 'alta.codigo.error.usado' },
+      });
+      expect(page.identity.auth.signIn).not.toHaveBeenCalled();
     });
   });
 

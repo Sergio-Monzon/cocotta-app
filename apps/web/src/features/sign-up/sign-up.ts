@@ -56,7 +56,21 @@ export type SignUpOutcome =
   /** The account exists, but signing in failed: the person signs in on c1 (D-SIGNUPAFTER201). */
   | { readonly kind: 'created-signed-out' }
   | { readonly kind: 'field-errors'; readonly errors: SignUpFieldErrors }
-  | { readonly kind: 'error'; readonly errorId: SignUpErrorId };
+  | {
+      readonly kind: 'error';
+      readonly errorId: SignUpErrorId;
+      /**
+       * The request got no answer, which may have been lost after the API created the account
+       * (D-SIGNUPLOSTRESPONSE): the screen tells the next send.
+       */
+      readonly answerLost?: true;
+    };
+
+/** What the screen knows of its earlier sends. */
+export interface SignUpHistory {
+  /** An earlier send of this screen got no answer from the API (D-SIGNUPLOSTRESPONSE). */
+  readonly afterLostAnswer?: boolean;
+}
 
 interface SignUpDependencies {
   readonly session: Pick<SessionActions, 'signIn' | 'sendEmailVerification'>;
@@ -143,6 +157,21 @@ const UNFIXABLE_REFUSALS: ReadonlySet<ApiErrorReading> = new Set<ApiErrorReading
   'PASSWORD_TOO_LONG',
 ]);
 
+/**
+ * The refusals that a send which created the account explains, after its answer was lost
+ * (D-SIGNUPLOSTRESPONSE; ADR-0011, «Las respuestas del alta»). The API spends the code before it
+ * reserves the alias and creates the user, so the same code answers `INVITATION_USED`; with
+ * another code, the same alias answers `ALIAS_UNAVAILABLE`, and another alias with the same email,
+ * `IDENTITY_EMAIL_EXISTS`, or its combined code on the third try. `INVITATION_SPENT` is not one:
+ * a used code answers `INVITATION_USED` first, so only other emails with an account spend it.
+ */
+const LOST_SUCCESS_REFUSALS: ReadonlySet<ApiErrorReading> = new Set<ApiErrorReading>([
+  'INVITATION_USED',
+  'IDENTITY_EMAIL_EXISTS',
+  'IDENTITY_EMAIL_EXISTS_INVITATION_SPENT',
+  'ALIAS_UNAVAILABLE',
+]);
+
 /** What c4 shows for an error answer of the sign-up. */
 function refusal(body: unknown, reportError?: ReportHandledError): SignUpOutcome {
   const code = apiErrorCode(body);
@@ -202,6 +231,42 @@ async function sendFirstEmail(
 }
 
 /**
+ * After a lost answer, a refusal that its success explains: signs in with what is written now. If it
+ * can, the account was the person's, and it goes on as after a 201, with the first email unless the
+ * address is already verified. If Identity Platform refuses, or throttles, the refusal stands as it
+ * would without a lost answer. If the sign-in gets no answer either, nothing is known yet: c4 says
+ * that there is no connection, and the next send tries again.
+ */
+async function recoverLostSuccess(
+  { session, reportError }: SignUpDependencies,
+  form: SignUpForm,
+  refused: SignUpOutcome,
+): Promise<SignUpOutcome> {
+  let person: { emailVerified: boolean };
+  try {
+    person = await session.signIn(form.email, form.password);
+  } catch (failure) {
+    if (failure instanceof CodedError) {
+      switch (failure.code) {
+        case CODES.IDENTITY_NETWORK_FAILED:
+        case CODES.IDENTITY_SDK_UNAVAILABLE:
+          return failed('comun.sin_conexion');
+        // The expected answer when the account is someone else's, and the throttle (D-BRUTE), or
+        // an SDK that the session already reported when it started.
+        case CODES.IDENTITY_CREDENTIALS_REJECTED:
+        case CODES.IDENTITY_SIGN_IN_THROTTLED:
+        case CODES.IDENTITY_SDK_START_FAILED:
+          return refused;
+      }
+    }
+    reportError?.(new CodedError(CODES.IDENTITY_SIGN_IN_FAILED));
+    return refused;
+  }
+  if (!person.emailVerified) await sendFirstEmail(session, reportError);
+  return CREATED;
+}
+
+/**
  * Creates the account with what the person wrote and the zone of the device, signs it in and asks
  * for its first verification email. Resolves with what c4 shows, and never rejects.
  *
@@ -213,6 +278,7 @@ export async function createAccount(
   { session, client, reportError }: SignUpDependencies,
   form: SignUpForm,
   timeZone: string,
+  { afterLostAnswer = false }: SignUpHistory = {},
 ): Promise<SignUpOutcome> {
   const broken = ruleErrors(form);
   if (broken !== undefined) return broken;
@@ -232,12 +298,20 @@ export async function createAccount(
     .catch((failure: unknown): 'unreadable' | 'unanswered' =>
       failure instanceof SyntaxError ? 'unreadable' : 'unanswered',
     );
-  if (answer === 'unanswered') return failed('comun.sin_conexion');
+  if (answer === 'unanswered') {
+    return { kind: 'error', errorId: 'comun.sin_conexion', answerLost: true };
+  }
   if (answer === 'unreadable') {
     reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
     return failed('comun.error_servidor');
   }
-  if (!answer.response.ok) return refusal(answer.error, reportError);
+  if (!answer.response.ok) {
+    const refused = refusal(answer.error, reportError);
+    // D-SIGNUPLOSTRESPONSE: never a new `POST`, only a sign-in with what is written now.
+    return afterLostAnswer && LOST_SUCCESS_REFUSALS.has(apiErrorCode(answer.error))
+      ? recoverLostSuccess({ session, client, reportError }, form, refused)
+      : refused;
+  }
 
   // ADR-0011: after the 201, the web signs in with that email and that password.
   try {

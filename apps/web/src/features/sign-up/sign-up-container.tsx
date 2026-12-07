@@ -49,6 +49,9 @@ export function SignUpContainer({ client, reportError, holdRoute }: SignUpContai
   // A second press, or Enter in a field, while it creates the account sends nothing (G2 § 15). A
   // ref, and not the state, so that two presses before the page renders again still send once.
   const creating = useRef(false);
+  // D-SIGNUPLOSTRESPONSE: an earlier send got no answer, which may have been lost after the API
+  // created the account. It stays so while the screen is open; nothing of what was written is kept.
+  const answerLost = useRef(false);
   const onScreen = useOnScreen();
 
   async function signUp(form: SignUpForm) {
@@ -57,7 +60,10 @@ export function SignUpContainer({ client, reportError, holdRoute }: SignUpContai
     holdRoute(true);
     setScreen({ sending: true });
 
-    const outcome = await createAccount({ session, client, reportError }, form, zone.id);
+    const outcome = await createAccount({ session, client, reportError }, form, zone.id, {
+      afterLostAnswer: answerLost.current,
+    });
+    if (outcome.kind === 'error' && outcome.answerLost === true) answerLost.current = true;
     // The person left c4 while it created the account: the screen that closed sends them nowhere,
     // and has no state left to change.
     if (!onScreen.current) return;

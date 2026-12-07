@@ -259,6 +259,60 @@ describe('SignUpContainer', () => {
     });
   });
 
+  // D-SIGNUPLOSTRESPONSE (PO, 7/12/2026): the answer of a send that created the account was lost.
+  describe('when the answer of an earlier send was lost', () => {
+    it("signs in on the refusal of the next send, and opens c7 if the account was the person's", async () => {
+      let sends = 0;
+      const { fetch, identity, location } = await openSignUp(() => {
+        sends += 1;
+        return sends === 1
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : refused(410, 'INVITATION_USED');
+      });
+
+      fillAndSend();
+      await screen.findByText('sin conexión', { exact: false });
+      expect(identity.auth.signIn).not.toHaveBeenCalled();
+      fireEvent.click(createButton());
+
+      await screen.findByText('Verify');
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(EMAIL, PASSWORD);
+      expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+      expect(location.history).toEqual(['/verify-email']);
+    });
+
+    it("shows the error of the field when the account was someone else's", async () => {
+      let sends = 0;
+      const { identity } = await openSignUp(() => {
+        sends += 1;
+        return sends === 1
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : refused(410, 'INVITATION_USED');
+      });
+      identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+
+      fillAndSend();
+      await screen.findByText('sin conexión', { exact: false });
+      fireEvent.click(createButton());
+
+      await screen.findByText('este código ya se ha usado', { exact: false });
+      expect(document.activeElement).toBe(codeField());
+      expect(written()).toEqual([CODE, EMAIL, PASSWORD, ALIAS]);
+    });
+
+    it('does not sign in on a refusal when no earlier answer was lost', async () => {
+      const { identity } = await openSignUp(() => refused(410, 'INVITATION_USED'));
+
+      fillAndSend();
+
+      await screen.findByText('este código ya se ha usado', { exact: false });
+      expect(identity.auth.signIn).not.toHaveBeenCalled();
+    });
+  });
+
   // G2 § 15, c5 and c6: each error in its field, and what was written stays.
   describe('when a field is wrong', () => {
     it('checks the rules before sending, and sends nothing', async () => {

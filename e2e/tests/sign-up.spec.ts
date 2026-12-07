@@ -106,6 +106,37 @@ test.describe('Signing up with an invitation (c4)', () => {
     await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
   });
 
+  // D-SIGNUPLOSTRESPONSE (PO, 7/12/2026): the API creates the account, and its answer is lost on the
+  // way back. The next send gets «code used», and c4 signs in with what is written: it was theirs.
+  test('recovers an account whose answer was lost, on the next send', async ({ page }) => {
+    const id = uniqueId();
+    const email = `e2e-${id}@example.com`;
+    let created = 0;
+    await page.route(`${API_URL}/accounts`, async (route) => {
+      if (route.request().method() !== 'POST' || created > 0) return route.fallback();
+      // The request reaches the API, which creates the account, and its answer never arrives.
+      const answer = await route.fetch();
+      created = answer.status();
+      return route.abort('connectionreset');
+    });
+    await page.goto('/sign-up');
+    await fill(page, { code: await newInvitationCode(), email, alias: `e2e_${id}` });
+
+    await createButton(page).click();
+    await expect(error(page, 'sin conexión')).toBeVisible();
+    expect(created).toBe(201);
+
+    const refused = page.waitForResponse(
+      (response) =>
+        response.url() === `${API_URL}/accounts` && response.request().method() === 'POST',
+    );
+    await createButton(page).click();
+
+    expect((await refused).status()).toBe(410);
+    await expect(page).toHaveURL(`${WEB_URL}/verify-email`);
+    await expect(page.getByRole('main').getByText(email)).toBeVisible();
+  });
+
   // D-CODEATTEMPTS: an email that already has an account does not spend the code, but counts; the
   // third one spends it, and c6 says both at once, each in its field.
   test('says both errors at once on the third try with an email that has an account', async ({
