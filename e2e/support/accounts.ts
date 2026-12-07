@@ -26,7 +26,7 @@ async function inService(service: string, ...command: string[]): Promise<string>
  * A new invitation code, from `invitation:create` in the container of the API, which has the
  * `DATABASE_URL` of Compose. The script prints the code once, alone on a line, indented by two spaces.
  */
-async function newInvitationCode(): Promise<string> {
+export async function newInvitationCode(): Promise<string> {
   const printed = await inService('api', 'npm', 'run', '--silent', 'invitation:create');
   const code = /^ {2}(\S+)$/m.exec(printed)?.[1];
   if (code === undefined) throw new Error('The invitation script printed no code.');

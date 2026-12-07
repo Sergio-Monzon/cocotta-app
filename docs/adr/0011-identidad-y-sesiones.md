@@ -376,6 +376,29 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   - Si pierde solo la primera, la repetición responde `auth/uid-already-exists`.
   - En los dos casos, la prueba comprueba que el usuario ya no existe.
 
+### Cómo da de alta la web (T11.3)
+
+**Decide:** Claude, en T11.3, con el reparto del orquestador; D-SIGNUPPASS, D-CODEATTEMPTS, D-SIGNUPBUSY y D-SIGNUPBUSYTEXT son del PO, y los textos, de G2 § 15.
+
+- **Las reglas, antes de enviar** (`features/sign-up/sign-up.ts`): la web comprueba cada campo con la regla del dominio que también aplica la API, y pinta a la vez el error de cada uno que falla, sin enviar nada: la forma del código (`parseInvitationCode`), la del correo (`parseEmail`), la contraseña (`checkPassword`, con el alias y el correo escritos como palabras del contexto, como la API) y el alias (`parseAlias`). No es la barrera: la API las vuelve a comprobar. Una contraseña por encima de 4.096 caracteres, que el campo no deja escribir y que no tiene texto (D-PASSWORDCAP), no se envía y da `comun.error_servidor`.
+- **La petición:** `POST /accounts` con el cliente generado y los cinco campos del contrato, los cuatro tal como se escribieron (el alias ya en minúsculas, D-ALIASLOWER) y la zona del dispositivo que la nota de c4 nombra (D-TZ). Nadie tiene sesión en c4, así que no lleva token.
+- **El texto de cada respuesta sale de su `code`,** leído con `apiErrorCode`, nunca del cuerpo:
+
+  | Código | c4 |
+  | --- | --- |
+  | `INVITATION_CODE_INVALID`, `INVITATION_USED`, `INVITATION_SPENT` e `INVITATION_EXPIRED` | En el código: `alta.codigo.error.no_valido`, `.usado`, `.agotado` y `.caducado` |
+  | `EMAIL_INVALID` e `IDENTITY_EMAIL_EXISTS` | En el correo: `cuenta.correo.error.formato` y `alta.correo.error.no_disponible` |
+  | `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT` | Los dos a la vez: `alta.correo.error.no_disponible` en el correo y `alta.codigo.error.agotado` en el código (D-CODEATTEMPTS); el foco va al código, el primero de la pantalla |
+  | `PASSWORD_TOO_SHORT` y `PASSWORD_CONTAINS_CONTEXT` | En la contraseña: `cuenta.contrasena.error.corta` y `.contexto` |
+  | Los cinco de las reglas del alias y `ALIAS_UNAVAILABLE` | En el alias: su `alias.error.*` |
+  | `SIGNUP_BUSY` | Encima de «Crear la cuenta»: `alta.error.ocupado` (D-SIGNUPBUSYTEXT), sin marcar ningún campo y con lo escrito intacto |
+  | `REQUEST_BODY_INVALID`, `TIME_ZONE_INVALID` y `PASSWORD_TOO_LONG` | `comun.error_servidor`, y se informa `SIGN_UP_REQUEST_REFUSED`: ningún campo lo arregla, porque lo escribió la web y no la persona |
+  | 503 `IDENTITY_PROVIDER_UNAVAILABLE`, los 500 y cualquier código que esta compilación no conozca | `comun.error_servidor`, sin informar: es el estado de la API, y la API ya informa de sus 500 |
+  | Ninguna respuesta, o una que no es JSON | `comun.sin_conexion`, sin informar; un cuerpo que no es JSON da `comun.error_servidor` y se informa como `API_CONTRACT_MISMATCH` |
+
+- **Tras el 201,** la web inicia sesión con el correo y la contraseña escritos, con `signIn` de la sesión, y después pide el primer correo de verificación con `sendEmailVerification` de la sesión, que c7 nunca envía. Entonces abre c7, en el lugar de c4 en el historial, como dice el recorrido de G2 § 15. No pide `GET /me`: la cuenta acaba de crearse sin verificar, así que su destino es c7, y c7 ya pregunta a la API con «Ya lo verifiqué». Mientras tanto, c4 retiene su ruta (ADR-0012).
+- **La contraseña** se lee del formulario al enviarlo y va en la petición y al SDK, nada más: nunca entra en el estado de la página, en un resultado, en un error ni en `reportError` (D-SIGNUPPASS). Una prueba de la web lo comprueba con una contraseña reconocible en las respuestas que se informan.
+
 ## La cuenta de la sesión: `/me` (T7, tramo 7)
 
 **Elecciones técnicas de Claude** del 2/12/2026, dentro de lo que deciden D-TZ, D-TZPICK, D-ONBOARDING, D-ONBOARDINGAJUSTES, D-ALIASFREQ, D-ALIASFIRST y D-FRESHSESSION.

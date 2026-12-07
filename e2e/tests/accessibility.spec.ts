@@ -77,6 +77,57 @@ const STATES = [
       ).toBeVisible();
     },
   },
+  // c4, «Crea tu cuenta» (G2 § 15), at rest and in its states c5 and c6. Its behavior is tested in
+  // `sign-up.spec.ts`; here, only what each state looks like. The API is held back or answers for it
+  // only to show a state, so no invitation is spent.
+  {
+    name: 'signing up, at rest (c4)',
+    async reach(page: Page) {
+      await page.goto('/sign-up');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Crea tu cuenta',
+      );
+    },
+  },
+  {
+    name: 'signing up, with an error in each field (c5 and c6)',
+    async reach(page: Page) {
+      await sendSignUp(page, { code: 'ABC', email: 'nadie@', password: 'corta', alias: 'a' });
+      await expect(page.getByRole('main').locator('[aria-invalid="true"]')).toHaveCount(4);
+    },
+  },
+  {
+    name: 'signing up, with too many sign-ups at once (c6)',
+    async reach(page: Page) {
+      await page.route(`${API_URL}/accounts`, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 503,
+              headers: { 'access-control-allow-origin': WEB_URL },
+              json: { statusCode: 503, code: 'SIGNUP_BUSY' },
+            })
+          : route.fallback(),
+      );
+      await sendSignUp(page, SIGN_UP_FIELDS);
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'demasiadas altas' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'signing up, while it sends (c4)',
+    async reach(page: Page) {
+      await page.route(`${API_URL}/accounts`, (route) =>
+        route.request().method() === 'POST'
+          ? undefined // Never answers, so the screen stays in this state while axe looks at it.
+          : route.fallback(),
+      );
+      await sendSignUp(page, SIGN_UP_FIELDS);
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'creando la cuenta' }),
+      ).toBeVisible();
+    },
+  },
   // c8 and c9 for the password (G2 § 15). Their behavior is tested in `reset-password.spec.ts`;
   // here, only what each state looks like.
   {
@@ -297,6 +348,29 @@ async function reachNewPassword(page: Page): Promise<void> {
 }
 
 /** Sends c1 with an email that has no account in the emulator, so it fails with the neutral error. */
+/** Four fields that keep the rules of the domain, with a code that no invitation has. */
+const SIGN_UP_FIELDS = {
+  code: '0123-4567-89AB-CDEF-GHJK-MNPQ',
+  email: 'nadie@example.com',
+  password: 'una frase larga para las pruebas',
+  alias: 'nadie_axe',
+} as const;
+
+/** Opens c4, writes its four fields and presses «Crear la cuenta». */
+async function sendSignUp(
+  page: Page,
+  fields: { code: string; email: string; password: string; alias: string },
+): Promise<void> {
+  await page.goto('/sign-up');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Código de invitación' }).fill(fields.code);
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill(fields.email);
+  // A hidden password has no role, and «Mostrar la contraseña» also says «contraseña».
+  await main.getByLabel('Contraseña', { exact: true }).fill(fields.password);
+  await main.getByRole('textbox', { name: 'Alias' }).fill(fields.alias);
+  await main.getByRole('button', { name: 'Crear la cuenta' }).click();
+}
+
 async function sendSignIn(page: Page): Promise<void> {
   const main = page.getByRole('main');
   await main.getByRole('textbox', { name: 'Correo electrónico' }).fill('nadie@example.com');
