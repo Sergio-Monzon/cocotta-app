@@ -6,6 +6,10 @@ import { memoryLocation } from 'wouter/memory-location';
 import { GuestRoute, RequireSession } from '../../../src/app/route-guard';
 import { createAccessibilitySheetOpener } from '../../../src/features/accessibility-settings/accessibility-sheet-opener';
 import { SettingsContainer } from '../../../src/features/settings/settings-container';
+import {
+  aliasChangedFrom,
+  aliasChangedState,
+} from '../../../src/features/change-alias/alias-state';
 import { arrivedSignedOut } from '../../../src/features/sign-in/return-path';
 import { deviceZone } from '../../../src/features/sign-up/device-zone';
 import { createApiClient } from '../../../src/shared/api/client';
@@ -86,6 +90,12 @@ async function openSettings(answer: Answer = () => Promise.resolve(Response.json
     identity.emit(fakeUser());
   });
   return { identity, session, location, reportError, fetch, opened };
+}
+
+/** Answers GET /me with the account, and PATCH /me as the test says. */
+function api(patch: Answer, account: object = ACCOUNT): Answer {
+  return (request) =>
+    request.method === 'GET' ? Promise.resolve(Response.json(account)) : patch(request);
 }
 
 /** The alert that has a message: the page keeps the empty ones of its states, to announce them. */
@@ -239,6 +249,18 @@ describe('SettingsContainer', () => {
       expect(reportError).toHaveBeenCalledOnce();
       expect(reportError.mock.calls[0]?.[0]).toMatchObject({ code: CODES.API_CONTRACT_MISMATCH });
     });
+
+    // A success whose body is not JSON, such as the page of a gateway, is a bug too.
+    it('reports a success that is not JSON the same way, and says that it failed', async () => {
+      const { reportError } = await openSettings(() =>
+        Promise.resolve(new Response('<html></html>', { status: 200 })),
+      );
+
+      await screen.findByText(SERVER, { exact: false });
+      expect(reportError).toHaveBeenCalledOnce();
+      expect(reportError.mock.calls[0]?.[0]).toMatchObject({ code: CODES.API_CONTRACT_MISMATCH });
+      expect(screen.queryByText('@maria')).toBeNull();
+    });
   });
 
   // G2 § 15, c10, «Alias» (D-ALIASFREQ, D-READMEALIASWEB): «Cambiar el alias» leads to c11, and also
@@ -268,18 +290,42 @@ describe('SettingsContainer', () => {
     });
   });
 
+  // G2 § 15, c10 and c11: once c11 saved the alias, c10 opens with «Hecho:» and the new alias, which
+  // travel in the state of the history and not in the address.
+  describe('after c11 saved the alias', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('says «Hecho: ahora tu alias es …» under the alias, and lets the history go of it', async () => {
+      window.history.replaceState(aliasChangedState('marta'), '', '/settings');
+      const { location } = await openSettings(() =>
+        Promise.resolve(Response.json({ ...ACCOUNT, alias: 'marta' })),
+      );
+
+      const done = (await screen.findByText('ahora tu alias es @marta.')).closest(
+        '[role="status"]',
+      );
+      expect(done?.textContent).toBe('Hecho: ahora tu alias es @marta.');
+      expect(screen.getByText('@marta')).toBeDefined();
+      expect(aliasChangedFrom(location.state)).toBeUndefined();
+      expect(location.history).toEqual(['/settings']);
+    });
+
+    it('says nothing of it when c10 opens any other way', async () => {
+      await openSettings();
+
+      await screen.findByText('@maria');
+      expect(screen.queryByText(/ahora tu alias es/)).toBeNull();
+    });
+  });
+
   // G2 § 15, c10, «¿Cómo sueles cocinar?» (D-ONBOARDINGAJUSTES): the options of 17a, which save as
   // soon as one is chosen.
   describe('the answer of onboarding', () => {
     const radio = (name: string) => screen.getByRole('radio', { name });
     const GUSTO = 'Cocino por gusto o de vez en cuando';
     const DAILY = 'Cocino a diario o de forma profesional';
-
-    /** Answers GET /me with the account, and PATCH /me as the test says. */
-    function api(patch: Answer, account: object = ACCOUNT): Answer {
-      return (request) =>
-        request.method === 'GET' ? Promise.resolve(Response.json(account)) : patch(request);
-    }
 
     it('shows its question, its help and the two options of 17a, with the saved one chosen', async () => {
       await openSettings();
@@ -398,11 +444,6 @@ describe('SettingsContainer', () => {
   describe('the time zone', () => {
     const useDevice = () => screen.queryByRole('button', { name: /^Usar la de este dispositivo/ });
 
-    function api(patch: Answer, account: object = ACCOUNT): Answer {
-      return (request) =>
-        request.method === 'GET' ? Promise.resolve(Response.json(account)) : patch(request);
-    }
-
     it('shows the zone of the account with its identifier and its name, and its help', async () => {
       await openSettings();
 
@@ -506,6 +547,50 @@ describe('SettingsContainer', () => {
 
       await screen.findByText(/^a partir del 8 de diciembre de 2026/);
       expect(gusto().getAttribute('aria-checked')).toBe('true');
+    });
+
+    // The button goes once the zone is sent, and the focus that it had must not fall to the page.
+    it('gives the focus to the zone when its button goes with the focus on it', async () => {
+      deviceIs('Atlantic/Canary', 'hora de Europa occidental');
+      await openSettings(
+        api(() =>
+          Promise.resolve(
+            Response.json({
+              ...ACCOUNT,
+              pendingTimeZone: { timeZone: 'Atlantic/Canary', startsOn: '2026-12-08' },
+            }),
+          ),
+        ),
+      );
+      await screen.findByText('@maria');
+      const button = screen.getByRole('button', { name: /^Usar la de este dispositivo/ });
+      button.focus();
+
+      fireEvent.click(button);
+
+      await screen.findByText(/^a partir del 8 de diciembre de 2026/);
+      await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByText(/^Europe\/Madrid \(.+\)$/));
+      });
+    });
+
+    // A zone that `Intl` does not know is compared as it was written.
+    it('compares a zone that Intl does not know as it is written', async () => {
+      deviceIs('Mars/Olympus');
+      await openSettings(() =>
+        Promise.resolve(Response.json({ ...ACCOUNT, timeZone: 'Mars/Olympus' })),
+      );
+
+      await screen.findByText('@maria');
+      expect(useDevice()).toBeNull();
+    });
+
+    it('offers the zone of the device when it is one that Intl does not know and another is in force', async () => {
+      deviceIs('Mars/Olympus');
+      await openSettings();
+
+      await screen.findByText('@maria');
+      expect(useDevice()).not.toBeNull();
     });
 
     it('shows the change that already waits, and offers nothing when it is the zone of the device', async () => {

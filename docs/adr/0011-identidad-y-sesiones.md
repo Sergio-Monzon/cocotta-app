@@ -498,6 +498,8 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 | 403 | `EMAIL_NOT_VERIFIED` | El correo sin verificar |
 | 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió, ni en 10 s |
 
+**La web cambia el alias en c11** (`/settings/alias`, T12.4): comprueba las reglas del dominio antes de enviar y manda `PATCH /me/alias`; cada 400 de las reglas y el 409 `ALIAS_UNAVAILABLE` salen en el campo, con los `alias.error.*` de c4; `ALIAS_CHANGE_TOO_SOON` pide `GET /me` para decir desde qué día (`alias.cambiar.espera`), porque su cuerpo no lo lleva; y `ACCOUNT_PROTECTED` sale como `alias.cambiar.protegido`, porque Ajustes enseña «Cambiar el alias» también en la cuenta del README (D-READMEALIASWEB). Cualquier otro rechazo es `comun.error_servidor`, y un 401 lo atiende la sesión (c15).
+
 **Las pruebas de integración** cambian el alias a ambos lados de la medianoche local del día 30, con una cuenta dada de alta a las 00:30 de Madrid, cuando en UTC todavía es el día anterior; comprueban que el alias anterior no vuelve, ni para otra cuenta ni para la suya; y lanzan dos cambios a la vez, de dos cuentas al mismo alias y de una cuenta a dos alias, y solo uno gana.
 
 ## El alta desde el cliente, desactivada

@@ -6,6 +6,7 @@ import { Link } from '../../shared/ui/atoms/link/link';
 import { OnboardingOptions } from '../../shared/ui/molecules/onboarding-options/onboarding-options';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
+import { ALIAS_SIGIL, CHANGE_ALIAS_PATH } from '../change-alias/alias-state';
 import {
   ONBOARDING_OPTIONS as OPTIONS,
   type OnboardingAnswer,
@@ -14,18 +15,14 @@ import {
 import { dayOf, type NamedZone } from './settings';
 import styles from './settings-view.module.css';
 
-/** Where «Cambiar el alias» leads: c11, which T12.4 builds (ADR-0012). */
-const CHANGE_ALIAS_PATH = '/settings/alias';
-
-/** The sign that goes before an alias wherever it is shown (G2 § 15, c10). Not text of the catalog. */
-const ALIAS_SIGIL = '@';
-
 /** What Ajustes shows of the account once `GET /me` has answered. */
 export interface SettingsAccount {
   /** The alias in its stored form, which the view writes after its «@». */
   alias: string;
   /** Whether it can change today, and from which local day it can (D-ALIASFREQ). */
   aliasChange: { allowed: boolean; firstAllowedOn: string };
+  /** The alias that c11 just saved, for «Hecho:» under the alias. None, if it did not come from c11. */
+  aliasDone?: string | undefined;
   /** The option of 17a that shows chosen: the saved one, or the one being saved. None, if none. */
   answer?: OnboardingAnswer | undefined;
   /** While the choice is saved: the options are inactive. */
@@ -59,7 +56,7 @@ export interface SettingsViewProps {
   /** «Usar la de este dispositivo» was pressed. */
   onUseDeviceZone: () => void;
   /** «Abrir los ajustes de accesibilidad» was pressed: the button, for the focus to come back. */
-  onOpenAccessibility: (opener: HTMLElement | null) => void;
+  onOpenAccessibility: (button: HTMLElement | null) => void;
 }
 
 /**
@@ -129,6 +126,14 @@ export function SettingsView({
                 />
               </p>
             )}
+            <Status tone="success">
+              {account.aliasDone === undefined ? undefined : (
+                <FormattedMessage
+                  id="alias.cambiar.hecho"
+                  values={{ alias: ALIAS_SIGIL + account.aliasDone }}
+                />
+              )}
+            </Status>
           </FormPageGroup>
 
           <FormPageGroup>

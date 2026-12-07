@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'wouter';
+import { useHistoryState } from 'wouter/use-browser-location';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
@@ -9,8 +11,9 @@ import {
   type OnboardingAnswer,
   type SaveFailureId,
 } from '../onboarding/onboarding';
+import { aliasChangedFrom } from '../change-alias/alias-state';
 import { useSignOut } from '../session/use-sign-out';
-import { SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
+import { SETTINGS_PATH, SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { deviceZone } from '../sign-up/device-zone';
 import {
   loadAccount,
@@ -56,7 +59,9 @@ interface ZoneState {
  * saves each change at once, with no «Guardar»: the answer of onboarding when it is chosen
  * (D-ONBOARDINGAJUSTES) and the zone of the device when it is asked for (D-TZPICK). «Cerrar
  * sesión» signs out on this device, and c1 then says so (D-AUTHEXTRA). «Abrir los ajustes de
- * accesibilidad» asks the page to open its one sheet, and the focus comes back to that button.
+ * accesibilidad» asks the page to open its one sheet, and the focus comes back to that button. When
+ * c11 saved the alias it comes here with the new one in the state of the history, and Ajustes says
+ * «Hecho:» under the alias (G2 § 15); once it is read, the history lets it go.
  */
 export function SettingsContainer({
   client,
@@ -64,7 +69,22 @@ export function SettingsContainer({
   accessibilitySheet,
 }: SettingsContainerProps) {
   const { leaving, failed, signOut } = useSignOut(reportError);
+  const [, navigate] = useLocation();
+  // The alias that c11 saved, from the state of the history, read once so that «Hecho:» stays while
+  // the page is open. Then the entry of c10 lets it go, so that going back and forth brings it back no
+  // more. Its address never had it.
+  const arrived = useHistoryState<unknown>();
+  const [aliasDone] = useState(() => aliasChangedFrom(arrived));
+  useEffect(() => {
+    if (aliasDone !== undefined) navigate(SETTINGS_PATH, { replace: true });
+  }, [aliasDone, navigate]);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  // «Hecho:» arrives one render after the account, so that its live region is already on the page,
+  // empty, when the message goes in, and a screen reader announces it.
+  const [aliasShown, setAliasShown] = useState<string>();
+  useEffect(() => {
+    if (load.status === 'loaded' && aliasDone !== undefined) setAliasShown(aliasDone);
+  }, [load.status, aliasDone]);
   const [answer, setAnswer] = useState<AnswerState>({});
   const [zone, setZone] = useState<ZoneState>({ saving: false });
   // The zone of the device is read once, as c4 does, so that the screen does not change by itself.
@@ -138,6 +158,7 @@ export function SettingsContainer({
     account = {
       alias: me.alias,
       aliasChange: me.aliasChange,
+      aliasDone: aliasShown,
       answer: answer.choosing ?? me.onboardingAnswer ?? undefined,
       answerSaving: answer.choosing !== undefined,
       answerStatus: answer.status,
@@ -167,8 +188,8 @@ export function SettingsContainer({
       onUseDeviceZone={() => {
         void useDeviceZone();
       }}
-      onOpenAccessibility={(opener) => {
-        accessibilitySheet.open(opener);
+      onOpenAccessibility={(button) => {
+        accessibilitySheet.open(button);
       }}
     />
   );

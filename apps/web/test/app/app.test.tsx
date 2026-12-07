@@ -675,6 +675,59 @@ describe('App', () => {
     });
 
     // D-AUTHEXTRA: c1 says that the person signed out on this device, and the address says nothing.
+    // G2 § 15, c11: «Cambiar el alias» of c10 opens it, loaded apart, with the focus on its title and
+    // no «Volver» in the header: its way back is «Cancelar», which goes to c10.
+    it('opens c11 from «Cambiar el alias», with the focus on its title and no «Volver»', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/settings', session, () =>
+        Promise.resolve(
+          Response.json({
+            alias: 'maria',
+            emailVerified: true,
+            timeZone: 'Europe/Madrid',
+            pendingTimeZone: null,
+            onboardingAnswer: 'gusto',
+            aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+            accessibility: null,
+          }),
+        ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      fireEvent.click(await screen.findByRole('link', { name: 'Cambiar el alias' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Cambiar el alias' });
+      expect(window.location.pathname).toBe('/settings/alias');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Cambiar el alias · Cocotta');
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      expect(window.location.pathname).toBe('/settings');
+    });
+
+    // D-PASSWORD: an account whose email is not verified only sees c7, also instead of c11.
+    it('sends an account without its email verified from c11 to c7', async () => {
+      await renderSignedInAt('/settings/alias', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+    });
+
+    it('sends whoever is signed out from c11 to c1, with the way back to it', async () => {
+      await renderSignedOutAt('/settings/alias');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fsettings%2Falias',
+      );
+    });
+
     it('signs out on this device, and c1 says so', async () => {
       const identity = await renderSignedInAt('/verify-email', false);
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });

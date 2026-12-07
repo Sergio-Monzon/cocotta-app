@@ -9,6 +9,7 @@ import {
 import { createAccessibilitySheetOpener } from '../features/accessibility-settings/accessibility-sheet-opener';
 import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
+import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
@@ -52,6 +53,11 @@ const VerifyEmailContainer = lazy(() =>
 const SettingsContainer = lazy(() =>
   import('../features/settings/settings-container').then((module) => ({
     default: module.SettingsContainer,
+  })),
+);
+const ChangeAliasContainer = lazy(() =>
+  import('../features/change-alias/change-alias-container').then((module) => ({
+    default: module.ChangeAliasContainer,
   })),
 );
 const OnboardingContainer = lazy(() =>
@@ -217,6 +223,14 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               reportError={reportError}
                               accessibilitySheet={accessibilitySheet}
                             />
+                          </RequireSession>
+                        </Route>
+                        {/* c11, which «Cambiar el alias» of c10 opens, also in the account of the README,
+                            whose change the API refuses when it is saved (D-READMEALIASWEB). Without
+                            «Volver» in the header: G2 draws «Cancelar» for the way back. */}
+                        <Route path={CHANGE_ALIAS_PATH}>
+                          <RequireSession>
+                            <ChangeAliasContainer client={apiClient} reportError={reportError} />
                           </RequireSession>
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account

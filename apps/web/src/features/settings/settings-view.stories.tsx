@@ -144,3 +144,15 @@ export const Leaving: Story = { args: { leaving: true } };
 
 /** It could not sign out: the error of our side, above the button. */
 export const SignOutFailed: Story = { args: { failed: true } };
+
+/** c10 after c11 saved the alias: «Hecho: ahora tu alias es …» under it (G2 § 15). */
+export const AliasChanged: Story = {
+  args: {
+    account: {
+      ...ACCOUNT,
+      alias: 'marta',
+      aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+      aliasDone: 'marta',
+    },
+  },
+};
