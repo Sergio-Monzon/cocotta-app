@@ -51,6 +51,7 @@
   "alta.correo.error.no_disponible": "no podemos crear una cuenta con este correo. Si ya tienes una, inicia sesión o restablece la contraseña.",
   "alta.entradilla": "Cocotta está en una prueba cerrada: para crear una cuenta necesitas un código de invitación.",
   "alta.enviando": "creando la cuenta…",
+  "alta.error.ocupado": "hay demasiadas altas a la vez. Vuelve a intentarlo en unos segundos.",
   "alta.titulo": "Crea tu cuenta",
   "alta.ya_tengo": "¿Ya tienes cuenta? Inicia sesión",
   "alta.zona.nota": "Usaremos la zona horaria de este dispositivo, {zona}, para saber cuándo empieza y termina tu día. Puedes cambiarla en Ajustes.",

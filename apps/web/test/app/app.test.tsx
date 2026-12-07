@@ -366,6 +366,53 @@ describe('App', () => {
       expect(window.location.pathname).toBe('/');
     });
 
+    // G2 § 15, «El recorrido»: c4 → the API creates the account → the web signs in and asks for the
+    // first email → c7. The session it opens is unverified, and c4 holds its route until it is done.
+    it('creates the account with the API client of the page, and then opens c7', async () => {
+      window.history.replaceState(null, '', '/sign-up');
+      const fetch = vi.fn((request: Request) =>
+        Promise.resolve(
+          request.method === 'POST' && new URL(request.url).pathname === '/accounts'
+            ? Response.json({ alias: 'nueva_cocinera', timeZone: 'Europe/Madrid' }, { status: 201 })
+            : Response.json({ status: 'ok' }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const identity = fakeIdentity();
+      identity.auth.signIn.mockImplementation(() =>
+        Promise.resolve(fakeUser({ emailVerified: false })),
+      );
+      const session = createSession(() => Promise.resolve(identity.auth));
+      render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+      await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+
+      fireEvent.change(screen.getByRole('textbox', { name: 'Código de invitación' }), {
+        target: { value: '0123-4567-89AB-CDEF-GHJK-MNPQ' },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Correo electrónico' }), {
+        target: { value: 'nueva@example.com' },
+      });
+      fireEvent.change(screen.getByLabelText('Contraseña', { selector: 'input' }), {
+        target: { value: 'tomate azul lunes cuchara' },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Alias' }), {
+        target: { value: 'nueva_cocinera' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Crear la cuenta' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(
+        'nueva@example.com',
+        'tomate azul lunes cuchara',
+      );
+      expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+    });
+
     // G2 § 15, c4: «¿Ya tienes cuenta? Inicia sesión» goes back to c1.
     it('goes back to c1 with «¿Ya tienes cuenta? Inicia sesión»', async () => {
       await renderSignedOutAt('/sign-up');

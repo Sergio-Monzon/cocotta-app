@@ -1,7 +1,6 @@
 import { useEffect, useRef, type SubmitEvent } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { MessageId } from '../../shared/i18n/message-ids';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { Link } from '../../shared/ui/atoms/link/link';
 import { Status } from '../../shared/ui/molecules/status/status';
@@ -9,28 +8,13 @@ import { TextField } from '../../shared/ui/molecules/text-field/text-field';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
 import { SIGN_IN_PATH } from '../sign-in/return-path';
 import type { DeviceZone } from './device-zone';
+import {
+  SIGN_UP_FIELDS,
+  type SignUpErrorId,
+  type SignUpFieldErrors,
+  type SignUpForm,
+} from './sign-up';
 import styles from './sign-up-view.module.css';
-
-/** The fields of c4, in the order of the screen (G2 § 15, c4). */
-const FIELDS = ['code', 'email', 'password', 'alias'] as const;
-
-export type SignUpField = (typeof FIELDS)[number];
-
-/** The errors of the form of c4 (c5 and c6), above «Crear la cuenta». */
-export type SignUpErrorId = Extract<MessageId, 'comun.sin_conexion' | 'comun.error_servidor'>;
-
-/** The errors of a field of c4: the code, the address, the password and the alias, each its own. */
-export type SignUpFieldErrorId = Extract<
-  MessageId,
-  | `alta.codigo.error.${string}`
-  | `alta.correo.error.${string}`
-  | `cuenta.correo.error.${string}`
-  | `cuenta.contrasena.error.${string}`
-  | `alias.error.${string}`
->;
-
-/** The error of each field of c4, when the answer gave it one (c5 and c6). */
-export type SignUpFieldErrors = Partial<Record<SignUpField, SignUpFieldErrorId>>;
 
 export interface SignUpViewProps {
   /** The zone of the device, which c4 names and does not ask for (D-TZ). */
@@ -44,6 +28,11 @@ export interface SignUpViewProps {
    * each one gives the focus to the first field of the screen with an error (G2 § 15).
    */
   fieldErrors?: SignUpFieldErrors | undefined;
+  /**
+   * «Crear la cuenta» was pressed, or Enter in a field: what the four fields hold, the alias already
+   * in lowercase. The password is read here, when it is sent, and never kept by the view.
+   */
+  onSubmit: (form: SignUpForm) => void;
 }
 
 /**
@@ -52,9 +41,9 @@ export interface SignUpViewProps {
  * the two slots of Legal; and then «Crear la cuenta» with the message of the form above it and
  * «¿Ya tienes cuenta? Inicia sesión». The template of a form page inside the screen's own form,
  * which the browser does not check (D-FORMPAGE). The fields hold what was written, so an error
- * keeps it; the view does not read them, since sending the form is T11.3's.
+ * keeps it; the view reads them only when the form is sent.
  */
-export function SignUpView({ zone, sending, errorId, fieldErrors }: SignUpViewProps) {
+export function SignUpView({ zone, sending, errorId, fieldErrors, onSubmit }: SignUpViewProps) {
   const intl = useIntl();
   const form = useRef<HTMLFormElement>(null);
   const message = sending ? 'alta.enviando' : errorId;
@@ -63,7 +52,7 @@ export function SignUpView({ zone, sending, errorId, fieldErrors }: SignUpViewPr
   // screen that has one. The errors of the form go above the button, in the live regions.
   useEffect(() => {
     if (fieldErrors === undefined) return;
-    for (const name of FIELDS) {
+    for (const name of SIGN_UP_FIELDS) {
       if (fieldErrors[name] === undefined) continue;
       const field = form.current?.elements.namedItem(name);
       if (field instanceof HTMLInputElement) field.focus();
@@ -79,8 +68,16 @@ export function SignUpView({ zone, sending, errorId, fieldErrors }: SignUpViewPr
   );
 
   function send(event: SubmitEvent<HTMLFormElement>) {
-    // Sending the form is T11.3's: until then, it goes nowhere and the page does not reload.
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    // A text field always gives text, never a file.
+    const read = (name: string) => form.get(name) as string;
+    onSubmit({
+      code: read('code'),
+      email: read('email'),
+      password: read('password'),
+      alias: read('alias'),
+    });
   }
 
   return (

@@ -1,0 +1,246 @@
+// Creating an account with an invitation (G2 § 15, c4 to c6, and «El recorrido»; ADR-0011). The web
+// checks the rules of the domain first, to give each error in its field; then the API creates the
+// account (`POST /accounts`), and the web signs in with what the person wrote and asks Identity
+// Platform for the first verification email, which c7 never sends. The text of each refusal comes
+// from the `code` of the answer, never from its body (D-ERRORBODY).
+import {
+  checkPassword,
+  parseAlias,
+  parseEmail,
+  parseInvitationCode,
+  type AliasViolation,
+  type PasswordViolation,
+} from '@cocotta/domain';
+
+import { apiErrorCode, type ApiErrorReading } from '../../shared/api/api-error-code';
+import type { ApiClient } from '../../shared/api/client';
+import { CodedError } from '../../shared/errors/coded-error';
+import { CODES } from '../../shared/errors/codes';
+import type { MessageId } from '../../shared/i18n/message-ids';
+import type { ReportHandledError } from '../../shared/observability/report-errors';
+import type { SessionActions } from '../../shared/session/session';
+
+/** The fields of c4, in the order of the screen (G2 § 15, c4). */
+export const SIGN_UP_FIELDS = ['code', 'email', 'password', 'alias'] as const;
+
+export type SignUpField = (typeof SIGN_UP_FIELDS)[number];
+
+/**
+ * What the person wrote on c4, read from the form when it is sent. The password goes from there to
+ * the API and the SDK, and nothing keeps it, writes it or reports it (D-SIGNUPPASS).
+ */
+export type SignUpForm = Readonly<Record<SignUpField, string>>;
+
+/** The errors of the form of c4 (c5 and c6), above «Crear la cuenta». */
+export type SignUpErrorId = Extract<
+  MessageId,
+  'comun.sin_conexion' | 'comun.error_servidor' | 'alta.error.ocupado'
+>;
+
+/** The errors of a field of c4: the code, the address, the password and the alias, each its own. */
+export type SignUpFieldErrorId = Extract<
+  MessageId,
+  | `alta.codigo.error.${string}`
+  | `alta.correo.error.${string}`
+  | `cuenta.correo.error.${string}`
+  | `cuenta.contrasena.error.${string}`
+  | `alias.error.${string}`
+>;
+
+/** The error of each field of c4, when the rules or the answer gave it one (c5 and c6). */
+export type SignUpFieldErrors = Partial<Record<SignUpField, SignUpFieldErrorId>>;
+
+export type SignUpOutcome =
+  | { readonly kind: 'created' }
+  | { readonly kind: 'field-errors'; readonly errors: SignUpFieldErrors }
+  | { readonly kind: 'error'; readonly errorId: SignUpErrorId };
+
+interface SignUpDependencies {
+  readonly session: Pick<SessionActions, 'signIn' | 'sendEmailVerification'>;
+  /** The client of the page. Nobody is signed in on c4, so the sign-up carries no token. */
+  readonly client: ApiClient;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  readonly reportError?: ReportHandledError | undefined;
+}
+
+const CREATED: SignUpOutcome = { kind: 'created' };
+const failed = (errorId: SignUpErrorId): SignUpOutcome => ({ kind: 'error', errorId });
+
+/** The error of the field for each way in which the rule of the alias refuses it (ADR-0013). */
+const ALIAS_ERRORS: Readonly<Record<AliasViolation, SignUpFieldErrorId>> = {
+  invalid_characters: 'alias.error.caracteres',
+  too_short: 'alias.error.corto',
+  too_long: 'alias.error.largo',
+  misplaced_dot: 'alias.error.puntos',
+  reserved: 'alias.error.reservado',
+};
+
+/** The error of the field for each way in which the rule refuses a password (D-PASSWORDWORDS). */
+const PASSWORD_ERRORS: Readonly<Record<PasswordViolation, SignUpFieldErrorId | undefined>> = {
+  too_short: 'cuenta.contrasena.error.corta',
+  contains_context: 'cuenta.contrasena.error.contexto',
+  // The field stops at the maximum (D-PASSWORDCAP), so the person never gets here, and G2 has no
+  // text for it. A password that does is not sent.
+  too_long: undefined,
+};
+
+/**
+ * The rules of the domain that the API checks too, each one on its own field, so that every error
+ * shows at once. The password takes the alias and the email of the same form as its words, as the
+ * API does (D-PASSWORDWORDS). `undefined` when the form can be sent; a password past its maximum,
+ * which has no text, is never sent either.
+ */
+function ruleErrors({ code, email, password, alias }: SignUpForm): SignUpOutcome | undefined {
+  const errors: SignUpFieldErrors = {};
+  if (!parseInvitationCode(code).ok) errors.code = 'alta.codigo.error.no_valido';
+  if (!parseEmail(email).ok) errors.email = 'cuenta.correo.error.formato';
+  const passwordRule = checkPassword(password, { alias, email });
+  const passwordError = passwordRule.ok ? undefined : PASSWORD_ERRORS[passwordRule.violation];
+  if (passwordError !== undefined) errors.password = passwordError;
+  const aliasRule = parseAlias(alias);
+  if (!aliasRule.ok) errors.alias = ALIAS_ERRORS[aliasRule.violation];
+
+  if (Object.keys(errors).length > 0) return { kind: 'field-errors', errors };
+  return passwordRule.ok ? undefined : failed('comun.error_servidor');
+}
+
+/** The error of each field for each refusal of the sign-up (ADR-0011, «Las respuestas del alta»). */
+const FIELD_REFUSALS: Partial<Readonly<Record<ApiErrorReading, SignUpFieldErrors>>> = {
+  INVITATION_CODE_INVALID: { code: 'alta.codigo.error.no_valido' },
+  INVITATION_USED: { code: 'alta.codigo.error.usado' },
+  INVITATION_SPENT: { code: 'alta.codigo.error.agotado' },
+  INVITATION_EXPIRED: { code: 'alta.codigo.error.caducado' },
+  EMAIL_INVALID: { email: 'cuenta.correo.error.formato' },
+  IDENTITY_EMAIL_EXISTS: { email: 'alta.correo.error.no_disponible' },
+  // D-CODEATTEMPTS: the third sign-up with an email that already has an account spends the code, so
+  // one code says both, each in its field (G2 § 15, c6).
+  IDENTITY_EMAIL_EXISTS_INVITATION_SPENT: {
+    code: 'alta.codigo.error.agotado',
+    email: 'alta.correo.error.no_disponible',
+  },
+  PASSWORD_TOO_SHORT: { password: 'cuenta.contrasena.error.corta' },
+  PASSWORD_CONTAINS_CONTEXT: { password: 'cuenta.contrasena.error.contexto' },
+  ALIAS_INVALID_CHARACTERS: { alias: 'alias.error.caracteres' },
+  ALIAS_TOO_SHORT: { alias: 'alias.error.corto' },
+  ALIAS_TOO_LONG: { alias: 'alias.error.largo' },
+  ALIAS_MISPLACED_DOT: { alias: 'alias.error.puntos' },
+  ALIAS_RESERVED: { alias: 'alias.error.reservado' },
+  ALIAS_UNAVAILABLE: { alias: 'alias.error.no_disponible' },
+};
+
+/**
+ * Refusals that no field can fix, because the web wrote them and not the person: a body outside the
+ * contract, a zone of the device that the API does not know (D-TZ), or a password longer than the
+ * field lets through. Each one is a bug to report.
+ */
+const UNFIXABLE_REFUSALS: ReadonlySet<ApiErrorReading> = new Set<ApiErrorReading>([
+  'REQUEST_BODY_INVALID',
+  'TIME_ZONE_INVALID',
+  'PASSWORD_TOO_LONG',
+]);
+
+/** What c4 shows for an error answer of the sign-up. */
+function refusal(body: unknown, reportError?: ReportHandledError): SignUpOutcome {
+  const code = apiErrorCode(body);
+  const errors = FIELD_REFUSALS[code];
+  if (errors !== undefined) return { kind: 'field-errors', errors };
+  // D-SIGNUPBUSY and D-SIGNUPBUSYTEXT: two sign-ups at once already, and later can work.
+  if (code === 'SIGNUP_BUSY') return failed('alta.error.ocupado');
+  if (UNFIXABLE_REFUSALS.has(code)) reportError?.(new CodedError(CODES.SIGN_UP_REQUEST_REFUSED));
+  // Identity Platform did not answer (503), a 500 that the API already reported with its code, or
+  // any status with nothing more to say: the state of the API, which is not reported.
+  return failed('comun.error_servidor');
+}
+
+/**
+ * The text of a failure to sign in once the account exists. No text of c4 names the credentials or
+ * the throttle, which a new account should not meet anyway.
+ */
+function signInFailure(failure: unknown, reportError?: ReportHandledError): SignUpErrorId {
+  if (failure instanceof CodedError) {
+    switch (failure.code) {
+      case CODES.IDENTITY_NETWORK_FAILED:
+      case CODES.IDENTITY_SDK_UNAVAILABLE:
+        return 'comun.sin_conexion';
+      // The session reported it once, when it started; the throttle is no bug (D-BRUTE).
+      case CODES.IDENTITY_SDK_START_FAILED:
+      case CODES.IDENTITY_SIGN_IN_THROTTLED:
+        return 'comun.error_servidor';
+    }
+  }
+  reportError?.(new CodedError(CODES.IDENTITY_SIGN_IN_FAILED));
+  return 'comun.error_servidor';
+}
+
+/**
+ * Asks Identity Platform for the first verification email. c7 says that it was sent, and offers
+ * «Reenviar el correo» whatever happened here, so a failure only reports what is a bug, as c7 does:
+ * neither the throttle, the network nor a session that ended meanwhile is one.
+ */
+async function sendFirstEmail(
+  session: SignUpDependencies['session'],
+  reportError?: ReportHandledError,
+): Promise<void> {
+  try {
+    await session.sendEmailVerification();
+  } catch (failure) {
+    if (failure instanceof CodedError) {
+      switch (failure.code) {
+        case CODES.IDENTITY_VERIFICATION_THROTTLED:
+        case CODES.IDENTITY_NETWORK_FAILED:
+        case CODES.IDENTITY_SESSION_ENDED:
+        case CODES.IDENTITY_SDK_UNAVAILABLE:
+        case CODES.IDENTITY_SDK_START_FAILED:
+          return;
+      }
+    }
+    reportError?.(new CodedError(CODES.IDENTITY_VERIFICATION_FAILED));
+  }
+}
+
+/**
+ * Creates the account with what the person wrote and the zone of the device, signs it in and asks
+ * for its first verification email. Resolves with what c4 shows, and never rejects.
+ *
+ * The person is `created` once the API answered 201 and the session is open, even if the first
+ * email failed. If signing in fails after the 201, c4 says so with the error of the form.
+ */
+export async function createAccount(
+  { session, client, reportError }: SignUpDependencies,
+  form: SignUpForm,
+  timeZone: string,
+): Promise<SignUpOutcome> {
+  const broken = ruleErrors(form);
+  if (broken !== undefined) return broken;
+
+  // The client reads a success as JSON: a `SyntaxError` means that its body was something else, a
+  // bug. Anything else is a request that never got an answer.
+  const answer = await client
+    .POST('/accounts', {
+      body: {
+        invitationCode: form.code,
+        email: form.email,
+        password: form.password,
+        alias: form.alias,
+        timeZone,
+      },
+    })
+    .catch((failure: unknown): 'unreadable' | 'unanswered' =>
+      failure instanceof SyntaxError ? 'unreadable' : 'unanswered',
+    );
+  if (answer === 'unanswered') return failed('comun.sin_conexion');
+  if (answer === 'unreadable') {
+    reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+    return failed('comun.error_servidor');
+  }
+  if (!answer.response.ok) return refusal(answer.error, reportError);
+
+  // ADR-0011: after the 201, the web signs in with that email and that password.
+  try {
+    await session.signIn(form.email, form.password);
+  } catch (failure) {
+    return failed(signInFailure(failure, reportError));
+  }
+  await sendFirstEmail(session, reportError);
+  return CREATED;
+}

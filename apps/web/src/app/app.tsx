@@ -147,7 +147,15 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             its route while it creates the account, which signs it in with the
                             address still unverified (D-SIGNUPROUTE, T11.3). */}
                         <Route path={SIGN_UP_PATH}>
-                          <GuestRoute>{() => <SignUpContainer />}</GuestRoute>
+                          <GuestRoute>
+                            {(hold) => (
+                              <SignUpContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                holdRoute={hold}
+                              />
+                            )}
+                          </GuestRoute>
                         </Route>
                         {/* c9, where the link of each email leads (ADR-0011): with a session or
                             without one, verified or not, so with no guard, and an exception of

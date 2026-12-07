@@ -33,6 +33,7 @@ const ALIAS_RESERVED = 'Error: ese alias está reservado y nadie puede usarlo. E
 const OFFLINE =
   'Error: sin conexión. Lo que has escrito sigue aquí: vuelve a intentarlo cuando tengas conexión.';
 const SERVER = 'Error: algo ha fallado por nuestra parte. Vuelve a intentarlo en un rato.';
+const BUSY = 'Error: hay demasiadas altas a la vez. Vuelve a intentarlo en unos segundos.';
 
 /** The zone of the device, as c4 shows it: its IANA identifier and the name that `Intl` gives it. */
 const ZONE = { id: 'Europe/Madrid', name: 'hora de Europa central' } as const;
@@ -43,7 +44,7 @@ function renderView(props: Partial<SignUpViewProps> = {}) {
   render(
     <AppIntlProvider>
       <ScreenFocus>
-        <SignUpView sending={false} zone={ZONE} {...props} />
+        <SignUpView sending={false} zone={ZONE} onSubmit={() => undefined} {...props} />
       </ScreenFocus>
     </AppIntlProvider>,
   );
@@ -168,6 +169,24 @@ describe('SignUpView', () => {
       expect(createButton().getAttribute('aria-disabled')).toBeNull();
     });
 
+    it('gives the four fields as written when the form is sent, the alias in lowercase', () => {
+      const onSubmit = vi.fn();
+      renderView({ onSubmit });
+      fireEvent.change(codeField(), { target: { value: '0123-4567' } });
+      fireEvent.change(emailField(), { target: { value: 'nueva@example.com' } });
+      fireEvent.change(passwordField(), { target: { value: ' una frase con espacios ' } });
+      fireEvent.change(aliasField(), { target: { value: 'Nueva_Cocinera' } });
+
+      fireEvent.click(createButton());
+
+      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+        code: '0123-4567',
+        email: 'nueva@example.com',
+        password: ' una frase con espacios ',
+        alias: 'nueva_cocinera',
+      });
+    });
+
     it('links to signing in, after the button', () => {
       renderView();
 
@@ -224,6 +243,7 @@ describe('SignUpView', () => {
     it.each([
       ['comun.sin_conexion', OFFLINE],
       ['comun.error_servidor', SERVER],
+      ['alta.error.ocupado', BUSY],
     ] as const)('shows %s as an alert above the button', (errorId, text) => {
       renderView({ errorId });
 

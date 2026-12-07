@@ -1,15 +1,87 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useLocation } from 'wouter';
 
+import type { ApiClient } from '../../shared/api/client';
+import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { useSessionActions } from '../../shared/session/session-provider';
+import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { VERIFY_EMAIL_PATH } from '../sign-in/return-path';
 import { deviceZone } from './device-zone';
+import {
+  createAccount,
+  type SignUpErrorId,
+  type SignUpFieldErrors,
+  type SignUpForm,
+} from './sign-up';
 import { SignUpView } from './sign-up-view';
+
+interface SignUpContainerProps {
+  /** The API client of the page. Nobody is signed in on c4, so the sign-up carries no token. */
+  client: ApiClient;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  reportError?: ReportHandledError | undefined;
+  /**
+   * Holds the route while it creates the account, so that the session it opens does not send the
+   * screen away before it has asked for the first email (`GuestRoute` of `app/route-guard.tsx`).
+   */
+  holdRoute: (held: boolean) => void;
+}
+
+interface Screen {
+  sending: boolean;
+  errorId?: SignUpErrorId;
+  fieldErrors?: SignUpFieldErrors;
+}
 
 /**
  * The sign-up, c4 (G2 § 15), which leaves everything on screen to the view (ADR-0004). It reads the
  * zone of the device once, while it mounts, so that the note does not change under the person's
- * hands (D-TZ). Sending the form, and the states of c5 and c6, arrive with T11.3.
+ * hands (D-TZ), and sends it with the form. Once the account exists and is signed in, it goes to c7,
+ * in the place of c4 in the history (G2 § 15, «El recorrido»).
  */
-export function SignUpContainer() {
+export function SignUpContainer({ client, reportError, holdRoute }: SignUpContainerProps) {
+  const session = useSessionActions();
+  const [, navigate] = useLocation();
   const [zone] = useState(deviceZone);
+  const [screen, setScreen] = useState<Screen>({ sending: false });
+  // A second press, or Enter in a field, while it creates the account sends nothing (G2 § 15). A
+  // ref, and not the state, so that two presses before the page renders again still send once.
+  const creating = useRef(false);
+  const onScreen = useOnScreen();
 
-  return <SignUpView zone={zone} sending={false} />;
+  async function signUp(form: SignUpForm) {
+    if (creating.current) return;
+    creating.current = true;
+    holdRoute(true);
+    setScreen({ sending: true });
+
+    const outcome = await createAccount({ session, client, reportError }, form, zone.id);
+    // The person left c4 while it created the account: the screen that closed sends them nowhere,
+    // and has no state left to change.
+    if (!onScreen.current) return;
+    if (outcome.kind === 'created') {
+      // The screen is leaving: it stays held, and sends nothing more.
+      navigate(VERIFY_EMAIL_PATH, { replace: true });
+      return;
+    }
+    creating.current = false;
+    setScreen(
+      outcome.kind === 'error'
+        ? { sending: false, errorId: outcome.errorId }
+        : { sending: false, fieldErrors: outcome.errors },
+    );
+    holdRoute(false);
+  }
+
+  return (
+    <SignUpView
+      zone={zone}
+      sending={screen.sending}
+      errorId={screen.errorId}
+      fieldErrors={screen.fieldErrors}
+      onSubmit={(form) => {
+        void signUp(form);
+      }}
+    />
+  );
 }

@@ -6,9 +6,9 @@ import { SignUpView } from './sign-up-view';
 /**
  * c4, «Crea tu cuenta» (G2 § 15), in each of its states: at rest, the six errors of the alias (c5),
  * the errors of the code, the address and the password (c6) and the two at once (D-CODEATTEMPTS),
- * without connection, something failed on our side, and while it sends. `pnpm test:stories` passes
- * axe over each one in the four themes. Full screen, as a page, inside `ScreenFocus`, as `app.tsx`
- * puts every screen.
+ * without connection, something failed on our side, too many sign-ups at once (D-SIGNUPBUSYTEXT),
+ * and while it sends. `pnpm test:stories` passes axe over each one in the four themes. Full screen,
+ * as a page, inside `ScreenFocus`, as `app.tsx` puts every screen.
  */
 const meta = {
   title: 'Features/SignUp',
@@ -24,6 +24,10 @@ const meta = {
   args: {
     zone: { id: 'Europe/Madrid', name: 'hora de Europa central' },
     sending: false,
+    onSubmit: () => undefined,
+  },
+  argTypes: {
+    onSubmit: { control: false },
   },
 } satisfies Meta<typeof SignUpView>;
 
@@ -98,6 +102,9 @@ export const Offline: Story = { args: { errorId: 'comun.sin_conexion' } };
 
 /** Something failed on our side. */
 export const ServerError: Story = { args: { errorId: 'comun.error_servidor' } };
+
+/** c6: too many sign-ups at once (`SIGNUP_BUSY`, D-SIGNUPBUSYTEXT), with what was written intact. */
+export const Busy: Story = { args: { errorId: 'alta.error.ocupado' } };
 
 /** «Crear la cuenta» inactive but focusable, with «Info: creando la cuenta…». */
 export const Sending: Story = { args: { sending: true } };
