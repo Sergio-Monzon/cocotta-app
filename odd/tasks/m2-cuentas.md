@@ -1889,6 +1889,12 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
     - **T14:** comprobar con Identity Platform que el primer correo sale tras el alta, con su plantilla, y que la política de contraseñas no rechaza a `signIn` una cuenta recién creada por el Admin SDK.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
+- 2026-12-07 · **La revisión nativa de T11.3, aprobada.** Ruta: en línea. Desde `220ce30` hasta `6a134b7`, 26 archivos y 1.679 líneas, con las lentes de riesgo, resiliencia y fiabilidad. La evaluación daba riesgo medio y el orquestador lo subió a alto por seguridad (punto 2: la contraseña y la sesión). El tramo entero desde `84c046e` tenía 2.603 líneas, por encima de lo que las lentes admiten. Linaje `review-c29a1ef3a8801aab`, aprobado y con el acuse hecho, sin bloqueos. T11.2 (`12cef6b`..`220ce30`) se queda sin revisión nativa: riesgo medio, `under_budget`. Quedan para seguimiento:
+  - **R4-SIGNUP-RETRY-AMBIGUOUS, crítico pero inferido, sin bloquear:** si la red pierde la respuesta de un alta que sí se creó, c4 dice «sin conexión», y al pulsar otra vez la API responde que el código ya se usó o que el correo no está disponible, sin decir que la cuenta existe. Es un caso real, aunque raro; arreglarlo es una decisión del PO.
+  - **R4, aviso:** el primer correo se pide antes de abrir c7 y no cambia el resultado; podría pedirse sin esperar.
+  - **R3, aviso:** `signUp` del contenedor confía en que `createAccount` nunca rechaza; si lo hiciera, la ruta quedaría retenida.
+  - **R3, sugerencias:** la contraseña demasiado larga en el navegador no se informa, al revés que su rechazo en la API; y falta la prueba de que c4 no navega a c1 si la persona ya se fue.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
