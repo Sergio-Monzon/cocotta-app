@@ -267,8 +267,16 @@ export function TextField({
           onCompositionStart={() => {
             composing.current = true;
           }}
-          onCompositionEnd={() => {
+          onCompositionEnd={(event) => {
             composing.current = false;
+            // Chromium sends the last change of a composition before its end, and none after it, so
+            // the lowercase that waited for the end comes now (F1 of T11.1, seen in the e2e of c4).
+            const input = event.currentTarget;
+            const written = input.value;
+            const text = asShown(written);
+            if (text === written) return;
+            writeInLowercase(input, written, text);
+            onChange?.(text);
           }}
           onChange={(event) => {
             const input = event.target;

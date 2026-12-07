@@ -788,6 +788,36 @@ describe('TextField', () => {
       expect(onChange).toHaveBeenLastCalledWith('ñandú');
     });
 
+    // F1 of the verification of T11.1: Chromium sends the last change of a composition before its
+    // end, and nothing after it. The lowercase comes with the end itself, in the field and to the page.
+    it('lowercases the commit when the composition ends, with no change after it', () => {
+      const onChange = vi.fn();
+      const { input } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase onChange={onChange} />,
+      );
+
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: 'MARTA' } });
+      fireEvent.compositionEnd(input);
+
+      expect(input.value).toBe('marta');
+      expect(onChange).toHaveBeenLastCalledWith('marta');
+    });
+
+    it('tells the page nothing more when a composition ends with the text already in lowercase', () => {
+      const onChange = vi.fn();
+      const { input } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase onChange={onChange} />,
+      );
+
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: 'marta' } });
+      fireEvent.compositionEnd(input);
+
+      expect(input.value).toBe('marta');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('marta');
+    });
+
     // PRESERVE: the field lowercases nothing unless it is asked to, which is every other one.
     it('leaves the text as it is written when it is not given lowercase', () => {
       const onChange = vi.fn();
