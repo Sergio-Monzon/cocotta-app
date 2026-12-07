@@ -54,14 +54,17 @@ function pending<T>() {
   return { promise, resolve, reject };
 }
 
-/** The account, as `GET /me` gives it (ADR-0011). */
-function account(emailVerified: boolean) {
+/**
+ * The account, as `GET /me` gives it (ADR-0011): with the question of onboarding answered, unless
+ * the test says otherwise.
+ */
+function account(emailVerified: boolean, onboardingAnswer: 'gusto' | null = 'gusto') {
   return {
     alias: 'nueva',
     emailVerified,
     timeZone: 'Europe/Madrid',
     pendingTimeZone: null,
-    onboardingAnswer: null,
+    onboardingAnswer,
     aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
   };
 }
@@ -94,6 +97,9 @@ async function openVerifyEmail({
               </Route>
               <Route path="/sign-in">
                 <GuestRoute>{() => <p>Sign-in screen</p>}</GuestRoute>
+              </Route>
+              <Route path="/onboarding">
+                <p>Onboarding</p>
               </Route>
               <Route path="/">
                 <p>Home</p>
@@ -295,6 +301,22 @@ describe('VerifyEmailContainer', () => {
       expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
       expect(fetch).toHaveBeenCalledOnce();
       expect(location.history).toEqual(['/']);
+    });
+
+    // G2 § 15, «El recorrido», and D-ONBOARDING: 17a while its question has no answer.
+    it('goes to 17a instead, in place of c7, when the question of onboarding has no answer', async () => {
+      const { identity, person, location } = await openVerifyEmail({
+        answer: () => Response.json(account(true, null)),
+      });
+      identity.auth.refreshUser.mockImplementationOnce(() => {
+        person.emailVerified = true;
+        return Promise.resolve(person);
+      });
+
+      fireEvent.click(button('Ya lo verifiqué'));
+
+      await screen.findByText('Onboarding');
+      expect(location.history).toEqual(['/onboarding']);
     });
 
     it('says that it does not see the email verified yet, and stays', async () => {

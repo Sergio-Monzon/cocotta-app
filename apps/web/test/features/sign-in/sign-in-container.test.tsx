@@ -21,14 +21,17 @@ const PASSWORD = 'tomate azul lunes cuchara';
 const NEUTRAL =
   'Error: el correo o la contraseña no son correctos. Si no recuerdas la contraseña, puedes restablecerla.';
 
-/** The account, as `GET /me` gives it (ADR-0011). */
-function account(emailVerified = true) {
+/**
+ * The account, as `GET /me` gives it (ADR-0011): with the question of onboarding answered, unless
+ * the test says otherwise.
+ */
+function account(emailVerified = true, onboardingAnswer: 'gusto' | null = 'gusto') {
   return {
     alias: 'demo',
     emailVerified,
     timeZone: 'Europe/Madrid',
     pendingTimeZone: null,
-    onboardingAnswer: null,
+    onboardingAnswer,
     aliasChange: { allowed: true, firstAllowedOn: '2026-12-03' },
   };
 }
@@ -65,6 +68,9 @@ async function openSignIn(path = '/sign-in', answer = () => Response.json(accoun
               </Route>
               <Route path="/verify-email">
                 <p>Verify</p>
+              </Route>
+              <Route path="/onboarding">
+                <p>Onboarding</p>
               </Route>
               <Route path="/">
                 <p>Home</p>
@@ -183,16 +189,37 @@ describe('SignInContainer', () => {
       expect(location.history).toEqual(['/']);
     });
 
-    // D-PASSWORD: c7, the only screen of an account whose email is not verified.
+    // D-PASSWORD: c7, the only screen of an account whose email is not verified, before 17a too.
     it('sends an account without its email verified to c7', async () => {
       const { location } = await openSignIn('/sign-in?next=%2Fsettings', () =>
-        Response.json(account(false)),
+        Response.json(account(false, null)),
       );
 
       signIn();
 
       await screen.findByText('Verify');
       expect(location.history).toEqual(['/verify-email']);
+    });
+
+    // G2 § 15, «El recorrido», and D-ONBOARDING: the question of 17a, while it has no answer.
+    it('sends an account whose question of onboarding has no answer to 17a, in place of c1', async () => {
+      const { location } = await openSignIn('/sign-in', () => Response.json(account(true, null)));
+
+      signIn();
+
+      await screen.findByText('Onboarding');
+      expect(location.history).toEqual(['/onboarding']);
+    });
+
+    it('asks the question of onboarding before the way back, which 17a does not keep', async () => {
+      const { location } = await openSignIn('/sign-in?next=%2Fsettings', () =>
+        Response.json(account(true, null)),
+      );
+
+      signIn();
+
+      await screen.findByText('Onboarding');
+      expect(location.history).toEqual(['/onboarding']);
     });
   });
 

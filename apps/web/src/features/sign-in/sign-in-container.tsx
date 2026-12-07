@@ -8,6 +8,7 @@ import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import {
   arrivedSignedOut,
+  ONBOARDING_PATH,
   RESET_PASSWORD_PATH,
   returnPathFrom,
   SIGN_IN_PATH,
@@ -35,10 +36,18 @@ interface Screen {
   errorId?: SignInErrorId;
 }
 
+/** Where an account goes once it is in: c7, 17a, the way back or home, in that order. */
+function landing(account: { emailVerified: boolean; onboarded: boolean }, search: string): string {
+  if (!account.emailVerified) return VERIFY_EMAIL_PATH;
+  if (!account.onboarded) return ONBOARDING_PATH;
+  return returnPathFrom(search) ?? '/';
+}
+
 /**
  * Signs in, and leaves everything on screen to the view (ADR-0004). Once in, the person goes where
- * the way back says, or home, and an account without its email verified goes to c7 (G2 § 15, «El
- * recorrido»). Each step takes the place of c1 in the history.
+ * the way back says, or home; an account without its email verified goes to c7, and one whose
+ * question of onboarding has no answer goes to 17a instead of the way back, which 17a does not keep
+ * (G2 § 15, «El recorrido»; D-ONBOARDING). Each step takes the place of c1 in the history.
  */
 export function SignInContainer({ client, reportError, holdRoute }: SignInContainerProps) {
   const session = useSessionActions();
@@ -80,9 +89,7 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
     if (!onScreen.current) return;
     if (outcome.signedIn) {
       // The screen is leaving: it stays held, and sends nothing more.
-      navigate(outcome.emailVerified ? (returnPathFrom(search) ?? '/') : VERIFY_EMAIL_PATH, {
-        replace: true,
-      });
+      navigate(landing(outcome, search), { replace: true });
       return;
     }
     signingIn.current = false;

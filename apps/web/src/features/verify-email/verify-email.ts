@@ -27,7 +27,14 @@ export type VerifyEmailMessageId = Extract<
 >;
 
 export type CheckOutcome =
-  | { readonly verified: true }
+  | {
+      readonly verified: true;
+      /**
+       * Whether the question of onboarding has its answer: without one, c7 sends the person to 17a
+       * (D-ONBOARDING).
+       */
+      readonly onboarded: boolean;
+    }
   | {
       readonly verified: false;
       readonly messageId: VerifyEmailMessageId;
@@ -95,7 +102,8 @@ export async function resendVerification({
 /**
  * «Ya lo verifiqué»: reads the person again with a new ID token, and then asks the API for the
  * account with that token. The email is verified only if both say so (D-PASSWORD), and otherwise
- * c7 says that it is not yet. Resolves with where the person stands, and never rejects.
+ * c7 says that it is not yet. The same account says whether the question of onboarding has its
+ * answer. Resolves with where the person stands, and never rejects.
  *
  * A 401 means that the API no longer accepts the session, as for an account deleted here: the API
  * client marks it expired, and c15 takes the place of c7.
@@ -141,6 +149,6 @@ export async function checkVerification({
     return failed('comun.error_servidor');
   }
   return sessionVerified && account.data.emailVerified
-    ? { verified: true }
+    ? { verified: true, onboarded: account.data.onboardingAnswer !== null }
     : failed('verificar.pendiente');
 }

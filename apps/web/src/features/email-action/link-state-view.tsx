@@ -23,8 +23,11 @@ export type LinkStateViewProps =
   | { state: 'unusable'; againHref: string }
   /** The code could not be checked, so whether it serves is unknown. `verifying`, as above. */
   | { state: 'unreachable'; errorId: LinkFailureId; verifying?: boolean }
-  /** A link to verify the email did: «Hecho:», and «Continuar», which calls `onContinue`. */
-  | { state: 'verified'; onContinue: () => void };
+  /**
+   * A link to verify the email did: «Hecho:», and «Continuar», which calls `onContinue`, inactive
+   * while `continuing`, as the screen decides where it leads.
+   */
+  | { state: 'verified'; onContinue: () => void; continuing?: boolean };
 
 /**
  * The title of each state (G2 § 15): «Verificar el correo» for a link to verify the email, and «El
@@ -73,7 +76,12 @@ export function LinkStateView(props: LinkStateViewProps) {
         </Status>
         {props.state === 'unusable' && <Link href={props.againHref} labelId="cuenta.enlace.otro" />}
         {props.state === 'verified' && (
-          <Button size="detail" labelId="verificar.continuar" onClick={props.onContinue} />
+          <Button
+            size="detail"
+            labelId="verificar.continuar"
+            inactive={props.continuing}
+            onClick={props.onContinue}
+          />
         )}
       </FormPageGroup>
     </FormPage>

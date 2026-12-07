@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 
+import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSession, useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import { SIGN_IN_PATH, VERIFY_EMAIL_PATH } from '../sign-in/return-path';
 import { LinkStateView, type LinkFailureId } from './link-state-view';
-import { applyVerifyLink, refreshVerifiedSession } from './verify-link';
+import { applyVerifyLink, continuePath, refreshVerifiedSession } from './verify-link';
 
 interface VerifyLinkContainerProps {
   /** The one-time code of the link, which lives in memory only. */
   code: string;
+  /** The API client of the page, which signs its requests with the token of the session. */
+  client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
 }
@@ -32,11 +35,11 @@ type Screen =
  * to the view (ADR-0004). It holds its route meanwhile, as c7 does: no gate moves the person away
  * from `/auth/action` while the session turns verified (ADR-0012).
  *
- * «Continuar» leads, when it is pressed, home with a session in this browser, and to c1 without one
- * (`verificar.continuar`). G2 sends a person who has not answered the question of onboarding to 17a
- * first, which comes with T11: until then, home, as c7 does.
+ * «Continuar» decides where it leads when it is pressed (`verificar.continuar`): to c1 without a
+ * session in this browser; with one, it asks the API for the account, inactive meanwhile, and leads
+ * to 17a while the question of onboarding has no answer (D-ONBOARDING), and home otherwise.
  */
-export function VerifyLinkContainer({ code, reportError }: VerifyLinkContainerProps) {
+export function VerifyLinkContainer({ code, client, reportError }: VerifyLinkContainerProps) {
   const session = useSession();
   const actions = useSessionActions();
   const [, navigate] = useLocation();
@@ -44,7 +47,25 @@ export function VerifyLinkContainer({ code, reportError }: VerifyLinkContainerPr
   // Each step once, also when `StrictMode` runs the effects twice: the first use spends the code.
   const applying = useRef(false);
   const refreshing = useRef(false);
+  // One question to the API at a time: a second press of «Continuar» while it asks does nothing.
+  const continuing = useRef(false);
+  const [asking, setAsking] = useState(false);
   const onScreen = useOnScreen();
+
+  async function continueOn() {
+    // In place of c9, whose address no longer holds the link: «Atrás» would show its error.
+    if (session.status !== 'signed-in') {
+      navigate(SIGN_IN_PATH, { replace: true });
+      return;
+    }
+    if (continuing.current) return;
+    continuing.current = true;
+    setAsking(true);
+    const path = await continuePath({ client, reportError });
+    // The person left c9 while it asked: the screen that closed sends them nowhere.
+    if (!onScreen.current) return;
+    navigate(path, { replace: true });
+  }
 
   useEffect(() => {
     if (applying.current) return;
@@ -91,9 +112,9 @@ export function VerifyLinkContainer({ code, reportError }: VerifyLinkContainerPr
       return (
         <LinkStateView
           state="verified"
+          continuing={asking}
           onContinue={() => {
-            // In place of c9, whose address no longer holds the link: «Atrás» would show its error.
-            navigate(session.status === 'signed-in' ? '/' : SIGN_IN_PATH, { replace: true });
+            void continueOn();
           }}
         />
       );

@@ -64,13 +64,18 @@ function unknownSession() {
   return createSession(() => new Promise<SessionIdentity>(() => undefined));
 }
 
-/** Opens the app at `path` of jsdom's address, with an API that never answers. */
-function renderAt(path: string, session = unknownSession()) {
+/**
+ * Opens the app at `path` of jsdom's address, with an API that answers as `answer` says, and by
+ * default never answers. The client of the page reads `fetch` when it is made, so the API is set
+ * before.
+ */
+function renderAt(
+  path: string,
+  session = unknownSession(),
+  answer: (request: Request) => Promise<Response> = () => new Promise(() => undefined),
+) {
   window.history.replaceState(null, '', path);
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise(() => undefined)),
-  );
+  vi.stubGlobal('fetch', vi.fn(answer));
   render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
 }
 
@@ -522,11 +527,27 @@ describe('App', () => {
       /** Part of «Hecho: tu correo está verificado.», whose prefix `Status` writes apart. */
       const VERIFIED = 'tu correo está verificado';
 
-      /** c9 at the link, once the SDK says who is signed in, whom reading again finds verified. */
-      async function openSignedIn() {
+      /**
+       * c9 at the link, once the SDK says who is signed in, whom reading again finds verified, with
+       * an API whose `GET /me` gives `onboardingAnswer`, and whose other answers never come.
+       */
+      async function openSignedIn(onboardingAnswer: 'gusto' | null = 'gusto') {
         const identity = fakeIdentity();
         const session = createSession(() => Promise.resolve(identity.auth));
-        renderAt(VERIFY_LINK, session);
+        renderAt(VERIFY_LINK, session, (request) =>
+          new URL(request.url).pathname === '/me'
+            ? Promise.resolve(
+                Response.json({
+                  alias: 'nueva',
+                  emailVerified: true,
+                  timeZone: 'Europe/Madrid',
+                  pendingTimeZone: null,
+                  onboardingAnswer,
+                  aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+                }),
+              )
+            : new Promise(() => undefined),
+        );
         await act(settle);
         const person = fakeUser({ emailVerified: false });
         identity.auth.refreshUser.mockImplementation(() => {
@@ -569,6 +590,17 @@ describe('App', () => {
 
         await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
         expect(window.location.pathname).toBe('/');
+      });
+
+      // G2 § 15, «El recorrido», and D-ONBOARDING: 17a while the question has no answer.
+      it('leads to 17a with «Continuar» when the question of onboarding has no answer', async () => {
+        await openSignedIn(null);
+        await screen.findByText(VERIFIED, { exact: false });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+        await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+        expect(window.location.pathname).toBe('/onboarding');
       });
 
       // c15 never covers c9: the link works with Identity Platform alone.

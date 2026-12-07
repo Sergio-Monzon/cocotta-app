@@ -6,7 +6,7 @@ import type { ReportHandledError } from '../../shared/observability/report-error
 import { useSession, useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import { useSignOut } from '../session/use-sign-out';
-import { SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
+import { ONBOARDING_PATH, SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { checkVerification, resendVerification, type VerifyEmailMessageId } from './verify-email';
 import { VerifyEmailView } from './verify-email-view';
 
@@ -35,8 +35,9 @@ interface Screen {
  * checks, the screen holds its route: the SDK may say that the email is verified before the API has
  * answered, and only both together send the person on (D-PASSWORD). It keeps holding afterwards
  * only while the SDK says verified and the API has not confirmed it; otherwise a verification that
- * arrives another way, as from another tab, sends the person home as on arrival. Onboarding, after
- * verifying, comes with T11: until then, home.
+ * arrives another way, as from another tab, sends the person home as on arrival. Once both confirm
+ * it, the person goes home, or to 17a while the question of onboarding has no answer (D-ONBOARDING),
+ * which the same `GET /me` says.
  */
 export function VerifyEmailContainer({ client, reportError }: VerifyEmailContainerProps) {
   const session = useSession();
@@ -67,7 +68,7 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
     const late = signOuts.current !== pressed;
     if (outcome.verified && !late) {
       // The screen is leaving: it stays held, and says nothing more.
-      navigate('/', { replace: true });
+      navigate(outcome.onboarded ? '/' : ONBOARDING_PATH, { replace: true });
       return;
     }
     // What the SDK read, when it answered; when it did not, the hold stays as it was.

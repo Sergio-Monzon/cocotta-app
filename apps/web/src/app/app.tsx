@@ -170,7 +170,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         <Route path={AUTH_ACTION_PATH}>
                           <EmailLinkRoute>
                             {(link) => (
-                              <EmailActionContainer link={link} reportError={reportError} />
+                              <EmailActionContainer
+                                link={link}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
                             )}
                           </EmailLinkRoute>
                         </Route>
