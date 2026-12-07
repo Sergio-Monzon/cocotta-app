@@ -3,13 +3,14 @@ import { FormattedMessage } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
 import { Button } from '../../shared/ui/atoms/button/button';
-import {
-  OnboardingOptions,
-  type OnboardingOption,
-} from '../../shared/ui/molecules/onboarding-options/onboarding-options';
+import { OnboardingOptions } from '../../shared/ui/molecules/onboarding-options/onboarding-options';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
-import type { OnboardingAnswer, SaveFailureId } from './onboarding';
+import {
+  ONBOARDING_OPTIONS as OPTIONS,
+  type OnboardingAnswer,
+  type SaveFailureId,
+} from './onboarding';
 import styles from './onboarding-view.module.css';
 
 /**
@@ -33,22 +34,6 @@ export interface OnboardingViewProps {
    */
   onContinue: () => void;
 }
-
-/** The two answers of 17a, in their fixed order and with the same weight (G2 § 4, E10). */
-const OPTIONS = [
-  {
-    value: 'gusto',
-    labelId: 'onboarding.opcion',
-    helpId: 'onboarding.opcion.ayuda',
-    values: { o: 'gusto' },
-  },
-  {
-    value: 'diario',
-    labelId: 'onboarding.opcion',
-    helpId: 'onboarding.opcion.ayuda',
-    values: { o: 'diario' },
-  },
-] as const satisfies readonly (OnboardingOption & { value: OnboardingAnswer })[];
 
 /**
  * 17a, «¿Cómo sueles cocinar?» (G2 § 4), with 17b, its state with an option chosen, and s2, the same

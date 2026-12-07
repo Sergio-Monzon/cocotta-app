@@ -6,6 +6,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { AccessibilitySettingsContainer } from '../../../src/features/accessibility-settings/accessibility-settings-container';
+import {
+  createAccessibilitySheetOpener,
+  type AccessibilitySheetOpener,
+} from '../../../src/features/accessibility-settings/accessibility-sheet-opener';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
@@ -33,12 +37,26 @@ function runScript(stored?: object) {
   runInThisContext(SCRIPT);
 }
 
-function renderSettings(onApplied?: (choices: AccessibilityChoices) => void) {
+function renderSettings(
+  onApplied?: (choices: AccessibilityChoices) => void,
+  opener?: AccessibilitySheetOpener,
+  withAccount?: boolean,
+) {
   return render(
     <AppIntlProvider>
-      <AccessibilitySettingsContainer onApplied={onApplied} />
+      <AccessibilitySettingsContainer
+        onApplied={onApplied}
+        opener={opener}
+        withAccount={withAccount}
+      />
     </AppIntlProvider>,
   );
+}
+
+/** The note that describes the open sheet, read through its `aria-describedby`. */
+function sheetNote(): string | null | undefined {
+  const id = screen.getByRole('dialog', { name: 'Accesibilidad' }).getAttribute('aria-describedby');
+  return id === null ? null : document.getElementById(id)?.textContent;
 }
 
 /** What the browser does in this tab when another tab of the same site keeps new choices. */
@@ -206,6 +224,49 @@ describe('AccessibilitySettingsContainer', () => {
     expect(document.activeElement).toBe(openButton());
   });
 
+  // D-ACCSYNC: Ajustes opens this same sheet, through the opener of the page, and the focus goes back
+  // to the control that asked, not to the header button.
+  it('opens from the opener of the page, and gives the focus back to the control that asked', () => {
+    runScript();
+    const opener = createAccessibilitySheetOpener();
+    renderSettings(undefined, opener);
+    const asking = document.createElement('button');
+    document.body.append(asking);
+
+    act(() => {
+      opener.open(asking);
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Accesibilidad' })).toBeDefined();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(asking);
+
+    // The next time the header button opens it, the focus goes back to that one again.
+    fireEvent.click(openButton());
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+    expect(document.activeElement).toBe(openButton());
+    asking.remove();
+  });
+
+  it('opens from the opener with the choices of the device, and applies once', () => {
+    runScript({ theme: 'dark', contrast: 'system', motion: 'system', textScale: 1 });
+    const opener = createAccessibilitySheetOpener();
+    const applied = vi.fn<(choices: AccessibilityChoices) => void>();
+    renderSettings(applied, opener);
+
+    act(() => {
+      opener.open(null);
+    });
+    expect(option('Tema', 'Oscuro').checked).toBe(true);
+    fireEvent.click(option('Tamaño del texto', '125 %'));
+
+    expect(applied).toHaveBeenCalledOnce();
+    // With no control that asked, the header button takes the focus back.
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+    expect(document.activeElement).toBe(openButton());
+  });
+
   it('does not take the focus when the page loads', () => {
     runScript();
     renderSettings();
@@ -291,5 +352,28 @@ describe('AccessibilitySettingsContainer', () => {
       vi.advanceTimersByTime(INTERVAL);
     });
     expect(root.dataset.theme).toBe('light');
+  });
+  // G2 § 14 and D-ACCSYNC: without a session the choices stay on the device; with one, they go to
+  // the account, and the note of the sheet says which (`accesibilidad.nota.cuenta`).
+  it('says that the choices stay on this device without a session', () => {
+    runScript();
+    renderSettings();
+
+    fireEvent.click(openButton());
+
+    expect(sheetNote()).toBe(
+      'Los cambios se aplican al momento y se guardan solo en este dispositivo. «Sistema» usa lo que ya tienes elegido en él.',
+    );
+  });
+
+  it('says that the choices go to the account with a session', () => {
+    runScript();
+    renderSettings(undefined, undefined, true);
+
+    fireEvent.click(openButton());
+
+    expect(sheetNote()).toBe(
+      'Los cambios se aplican al momento y se guardan en tu cuenta, para cada dispositivo en el que inicies sesión. «Sistema» usa lo que tenga elegido cada dispositivo.',
+    );
   });
 });

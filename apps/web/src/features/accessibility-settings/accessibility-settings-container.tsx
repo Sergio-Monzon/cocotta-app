@@ -9,6 +9,7 @@ import type {
 import { IconButton } from '../../shared/ui/atoms/icon-button/icon-button';
 import { durationToken } from '../../shared/ui/tokens/read-token';
 import { AccessibilitySettingsView, type Setting } from './accessibility-settings-view';
+import type { AccessibilitySheetOpener } from './accessibility-sheet-opener';
 import { createChoiceApplier } from './choice-applier';
 
 /** G1's `motion.limit.luminance-interval-min`, the interval of D-ACCFLASH, as the page has it. */
@@ -25,12 +26,19 @@ function preferencesOfThePage(): AccessibilityPreferences {
   return preferences;
 }
 
-interface AccessibilitySettingsContainerProps {
+export interface AccessibilitySettingsContainerProps {
   /**
    * Hears each set of choices once the sheet applies it, after the interval of D-ACCFLASH, so that
    * it reaches the account (D-ACCSYNC, `features/accessibility-sync`).
    */
   onApplied?: ((choices: AccessibilityChoices) => void) | undefined;
+  /**
+   * What lets Ajustes open this same sheet (D-ACCSYNC): one sheet, one applier and one sync for the
+   * page. Without it, only the header button opens the sheet.
+   */
+  opener?: AccessibilitySheetOpener | undefined;
+  /** Whether a person is signed in, which changes the note of the sheet (D-ACCSYNC). */
+  withAccount?: boolean | undefined;
 }
 
 /**
@@ -38,13 +46,18 @@ interface AccessibilitySettingsContainerProps {
  * D-ACCSHEET). Each choice goes through `window.cocottaAccessibility.save`, so the rule that turns
  * choices into the attributes of the page has one implementation, and applies at once, but for a
  * theme or a contrast within `motion.limit.luminance-interval-min` of the last one (D-ACCFLASH).
- * When the sheet closes, the focus goes back to the button. Choices that the page got from elsewhere,
+ * When the sheet closes, the focus goes back to what opened it: the button, or the control of Ajustes
+ * that asked through `opener`. Choices that the page got from elsewhere,
  * another tab or the account at sign-in, show when the sheet opens; those of another tab also show
  * at once while it is open, through the `storage` event of `theme.js`. A sign-in never happens with
  * the sheet open, because it is modal.
  * It holds the state, and leaves what is on screen to `IconButton` and the view (ADR-0004).
  */
-export function AccessibilitySettingsContainer({ onApplied }: AccessibilitySettingsContainerProps) {
+export function AccessibilitySettingsContainer({
+  onApplied,
+  opener,
+  withAccount,
+}: AccessibilitySettingsContainerProps) {
   /** The listener of the page, read when a choice applies, which may be after an interval. */
   const appliedListener = useRef(onApplied);
   useEffect(() => {
@@ -81,6 +94,18 @@ export function AccessibilitySettingsContainer({ onApplied }: AccessibilitySetti
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  /** The control of a screen that opened the sheet, while it is open; the header button if none. */
+  const returnFocusTo = useRef<HTMLElement | null>(null);
+
+  useEffect(
+    () =>
+      opener?.listen((asking) => {
+        refresh();
+        returnFocusTo.current = asking;
+        setOpen(true);
+      }),
+    [opener, refresh],
+  );
 
   // A theme still waiting for its interval is the person's last choice: it is not lost.
   useEffect(
@@ -93,7 +118,8 @@ export function AccessibilitySettingsContainer({ onApplied }: AccessibilitySetti
   // The sheet gives the focus back to what had it, but a browser such as Safari does not give the
   // focus to a button on a click, so the button takes it back itself (D-SHEETFOCUS).
   useEffect(() => {
-    if (wasOpen.current && !open) button.current?.focus();
+    if (wasOpen.current && !open) (returnFocusTo.current ?? button.current)?.focus();
+    if (!open) returnFocusTo.current = null;
     wasOpen.current = open;
   }, [open]);
 
@@ -115,12 +141,14 @@ export function AccessibilitySettingsContainer({ onApplied }: AccessibilitySetti
         labelId="accesibilidad.abrir"
         onClick={() => {
           refresh();
+          returnFocusTo.current = null;
           setOpen(true);
         }}
       />
       <AccessibilitySettingsView
         open={open}
         choices={choices}
+        withAccount={withAccount}
         onChange={change}
         onClose={() => {
           setOpen(false);

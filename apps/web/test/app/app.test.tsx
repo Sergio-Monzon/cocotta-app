@@ -972,6 +972,45 @@ describe('App', () => {
       );
     });
 
+    // D-ACCSYNC: Ajustes opens the one sheet of the header, and the focus goes back to its button.
+    it('opens the sheet of the header from «Abrir los ajustes de accesibilidad», and gives the focus back', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/settings', session, () =>
+        Promise.resolve(
+          Response.json({
+            alias: 'maria',
+            emailVerified: true,
+            timeZone: 'Europe/Madrid',
+            pendingTimeZone: null,
+            onboardingAnswer: 'gusto',
+            aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+            accessibility: null,
+          }),
+        ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      const opener = await screen.findByRole('button', {
+        name: 'Abrir los ajustes de accesibilidad',
+      });
+
+      fireEvent.click(opener);
+
+      const sheet = screen.getByRole('dialog', { name: 'Accesibilidad' });
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      // With a session, the note says that the choices go to the account (D-ACCSYNC).
+      const note = document.getElementById(sheet.getAttribute('aria-describedby') ?? '');
+      expect(note?.textContent).toMatch(
+        /^Los cambios se aplican al momento y se guardan en tu cuenta/,
+      );
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Cerrar' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    });
+
     it('signs out on this device, and c1 says so', async () => {
       const identity = await renderSignedInAt('/settings', true);
       await screen.findByRole('heading', { level: 1, name: 'Ajustes' });

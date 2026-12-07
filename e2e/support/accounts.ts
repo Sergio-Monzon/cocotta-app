@@ -258,3 +258,38 @@ export async function keepAccessibilityOf(
   });
   expect(changed.ok()).toBe(true);
 }
+
+/** What `GET /me` gives for an account, read with a token of the emulator, as Ajustes reads it. */
+export async function accountOf(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+): Promise<{
+  alias: string;
+  timeZone: string;
+  pendingTimeZone: { timeZone: string; startsOn: string } | null;
+  onboardingAnswer: 'gusto' | 'diario' | null;
+  aliasChange: { allowed: boolean; firstAllowedOn: string };
+}> {
+  const me = await request.get(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+  });
+  expect(me.ok()).toBe(true);
+  return (await me.json()) as Awaited<ReturnType<typeof accountOf>>;
+}
+
+/**
+ * Moves the last alias change of an account back 31 days, so that Ajustes offers «Cambiar el alias»:
+ * a new account, and the one of the README, count their 30 days from their creation (D-ALIASFIRST).
+ * Only the accounts of these tests and the alias of the README. The alias never becomes part of the
+ * SQL, as in `deleteAccountRow`.
+ */
+export async function allowAliasChange(alias: string): Promise<void> {
+  if (!/^(e2e_[a-z0-9]+|demo)$/.test(alias)) throw new Error('Only the accounts of these tests.');
+  const script = [
+    'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --quiet \\',
+    `  -v ON_ERROR_STOP=1 -v alias="$1" <<'SQL'`,
+    `UPDATE accounts SET alias_changed_at = now() - interval '31 days' WHERE alias = :'alias';`,
+    'SQL',
+  ].join('\n');
+  await inService('postgres', 'sh', '-c', script, 'sh', alias);
+}
