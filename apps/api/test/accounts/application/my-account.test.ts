@@ -19,6 +19,15 @@ function signedIn(id: string, emailVerified = true): SignedInAccount {
 // 2026-12-02 at 11:00 in Madrid.
 const NOW = new Date('2026-12-02T10:00:00Z');
 
+// The four choices of ACC-1, as the settings sheet saves them all at once (D-ACCSYNC).
+const DARK_AND_LARGE = {
+  theme: 'dark',
+  contrast: 'more',
+  motion: 'reduce',
+  textScale: 1.5,
+} as const;
+const LIGHT = { theme: 'light', contrast: 'system', motion: 'system', textScale: 1 } as const;
+
 // `GET /me` (ADR-0011, G2 § 15): the account of the session as the web needs it.
 describe('GetMyAccount', () => {
   it('gives the alias, the email state of the token, the zone, the answer of 17a and the next change of alias', async () => {
@@ -41,7 +50,20 @@ describe('GetMyAccount', () => {
       onboardingAnswer: 'diario',
       // D-ALIASFREQ and D-ALIASFIRST: 30 local days after 30/11, the day of the last change.
       aliasChange: { allowed: false, firstAllowedOn: '2026-12-30' },
+      // D-ACCSYNC: none until the first sign-in takes those of the device.
+      accessibility: null,
     });
+  });
+
+  // D-ACCSYNCAPI: ACC-1 travels in `/me`, in the same read that the sign-in already makes.
+  it('gives the choices of ACC-1 that the account keeps', async () => {
+    const tables = fakeAccountSettingsStore({
+      [ANA]: settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }),
+    });
+
+    const account = await new GetMyAccount(tables.store, fixedClock(NOW)).execute(signedIn(ANA));
+
+    expect(account.accessibility).toEqual(DARK_AND_LARGE);
   });
 
   // D-TZ: the new zone is in force from the first instant of its day, with nothing written then.
@@ -107,7 +129,8 @@ describe('GetMyAccount', () => {
   });
 });
 
-// `PATCH /me` (D-TZ, D-TZPICK, D-ONBOARDINGAJUSTES): the zone and the answer of 17a, each on its own.
+// `PATCH /me` (D-TZ, D-TZPICK, D-ONBOARDINGAJUSTES, D-ACCSYNCAPI): the zone, the answer of 17a and
+// the choices of ACC-1, each on its own.
 describe('UpdateMyAccount', () => {
   function start(accounts: Record<string, AccountSettings> = { [ANA]: settingsOf('ana_cocina') }) {
     const tables = fakeAccountSettingsStore(accounts);
@@ -145,18 +168,66 @@ describe('UpdateMyAccount', () => {
     });
   });
 
-  it('changes both at once, in one transaction that locks the row first', async () => {
+  // D-ACCSYNCAPI: the four choices travel whole, as the web saves them.
+  it('saves the choices of ACC-1 whole, and leaves the zone and the answer of 17a as they were', async () => {
+    const { tables, update } = start({
+      [ANA]: settingsOf('ana_cocina', { onboardingAnswer: 'diario' }),
+    });
+
+    const account = await update.execute(signedIn(ANA), { accessibility: DARK_AND_LARGE });
+
+    expect(account).toMatchObject({
+      accessibility: DARK_AND_LARGE,
+      onboardingAnswer: 'diario',
+      timeZone: 'Europe/Madrid',
+      pendingTimeZone: null,
+    });
+    expect(tables.account(ANA)).toEqual(
+      settingsOf('ana_cocina', { onboardingAnswer: 'diario', accessibility: DARK_AND_LARGE }),
+    );
+    expect(tables.steps).toEqual(['begin', 'lock', 'update', 'commit']);
+  });
+
+  // D-ACCSYNC: the last change wins, and replaces the whole value.
+  it('replaces the choices of ACC-1 that the account had', async () => {
+    const { tables, update } = start({
+      [ANA]: settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }),
+    });
+
+    const account = await update.execute(signedIn(ANA), { accessibility: LIGHT });
+
+    expect(account.accessibility).toEqual(LIGHT);
+    expect(tables.account(ANA)?.accessibility).toEqual(LIGHT);
+  });
+
+  it('changes the zone and the answer of 17a, and leaves the choices of ACC-1 as they were', async () => {
+    const { tables, update } = start({
+      [ANA]: settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }),
+    });
+
+    const account = await update.execute(signedIn(ANA), {
+      timeZone: 'America/Mexico_City',
+      onboardingAnswer: 'gusto',
+    });
+
+    expect(account.accessibility).toEqual(DARK_AND_LARGE);
+    expect(tables.account(ANA)?.accessibility).toEqual(DARK_AND_LARGE);
+  });
+
+  it('changes all three at once, in one transaction that locks the row first', async () => {
     const { tables, update } = start();
 
     await update.execute(signedIn(ANA), {
       timeZone: 'America/Mexico_City',
       onboardingAnswer: 'diario',
+      accessibility: LIGHT,
     });
 
     expect(tables.steps).toEqual(['begin', 'lock', 'update', 'commit']);
     expect(tables.account(ANA)).toMatchObject({
       onboardingAnswer: 'diario',
       timeZone: { pending: { timeZone: 'America/Mexico_City' } },
+      accessibility: LIGHT,
     });
   });
 
@@ -175,7 +246,11 @@ describe('UpdateMyAccount', () => {
     const { tables, update } = start();
 
     await expect(
-      update.execute(signedIn(ANA), { timeZone: '+01:00', onboardingAnswer: 'gusto' }),
+      update.execute(signedIn(ANA), {
+        timeZone: '+01:00',
+        onboardingAnswer: 'gusto',
+        accessibility: LIGHT,
+      }),
     ).rejects.toThrow(new CodedError(CODES.TIME_ZONE_INVALID));
     expect(tables.steps).toEqual([]);
   });
@@ -186,7 +261,7 @@ describe('UpdateMyAccount', () => {
       [BEA]: settingsOf('bea_horno'),
     });
 
-    await update.execute(signedIn(ANA), { onboardingAnswer: 'gusto' });
+    await update.execute(signedIn(ANA), { onboardingAnswer: 'gusto', accessibility: LIGHT });
 
     expect(tables.account(BEA)).toEqual(settingsOf('bea_horno'));
   });

@@ -323,6 +323,7 @@ const UNVERIFIED_ACCOUNT = {
   onboardingAnswer: null,
   // Any date: the contract asks for one, and c7 never shows it. Fixed, so the answer is the same.
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-04' },
+  accessibility: null,
 };
 
 /**

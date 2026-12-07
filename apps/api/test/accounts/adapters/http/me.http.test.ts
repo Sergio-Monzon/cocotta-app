@@ -21,6 +21,15 @@ const BEA = '0b9d2c4e-1f3a-4d5b-8c6e-7a9f0e1d2c3b';
 // 2026-12-02 at 11:00 in Madrid.
 const NOW = new Date('2026-12-02T10:00:00Z');
 
+// The four choices of ACC-1, as the settings sheet saves them all at once (D-ACCSYNC).
+const DARK_AND_LARGE = {
+  theme: 'dark',
+  contrast: 'more',
+  motion: 'reduce',
+  textScale: 1.5,
+} as const;
+const LIGHT = { theme: 'light', contrast: 'normal', motion: 'full', textScale: 2 } as const;
+
 const TOKENS = {
   'ana-verified': identityOf(ANA, true),
   'ana-unverified': identityOf(ANA, false),
@@ -100,7 +109,19 @@ describe('/me, the account of the session', () => {
         pendingTimeZone: null,
         onboardingAnswer: null,
         aliasChange: { allowed: false, firstAllowedOn: '2026-12-30' },
+        // D-ACCSYNC: none until the first sign-in takes those of the device.
+        accessibility: null,
       });
+      expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
+    });
+
+    // D-ACCSYNCAPI: in the same read that the sign-in already makes.
+    it('answers the choices of ACC-1 that the account keeps', async () => {
+      await start({ [ANA]: settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }) });
+
+      const response = await send('GET', 'ana-verified');
+
+      expect(response.json()).toMatchObject({ alias: 'ana_cocina', accessibility: DARK_AND_LARGE });
       expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
     });
 
@@ -155,6 +176,51 @@ describe('/me, the account of the session', () => {
       expect(tables.account(BEA)).toEqual(settingsOf('bea_horno', { onboardingAnswer: 'gusto' }));
     });
 
+    // D-ACCSYNCAPI: the four choices travel whole, and only they change.
+    it('saves the choices of ACC-1, and leaves the zone and the answer of 17a as they were', async () => {
+      const { tables } = await start();
+
+      const response = await send('PATCH', 'ana-verified', { accessibility: DARK_AND_LARGE });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        accessibility: DARK_AND_LARGE,
+        timeZone: 'Europe/Madrid',
+        pendingTimeZone: null,
+        onboardingAnswer: null,
+      });
+      expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
+      expect(tables.account(ANA)).toEqual(
+        settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }),
+      );
+      expect(tables.account(BEA)).toEqual(settingsOf('bea_horno', { onboardingAnswer: 'gusto' }));
+    });
+
+    // D-ACCSYNC: the last change wins.
+    it('replaces the choices of ACC-1 with those of the next change', async () => {
+      const { tables } = await start();
+
+      await send('PATCH', 'ana-verified', { accessibility: DARK_AND_LARGE });
+      const response = await send('PATCH', 'ana-verified', { accessibility: LIGHT });
+
+      expect(response.json()).toMatchObject({ accessibility: LIGHT });
+      expect(tables.account(ANA)?.accessibility).toEqual(LIGHT);
+    });
+
+    it('changes the answer of 17a, and leaves the choices of ACC-1 as they were', async () => {
+      const { tables } = await start({
+        [ANA]: settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }),
+      });
+
+      const response = await send('PATCH', 'ana-verified', { onboardingAnswer: 'gusto' });
+
+      expect(response.json()).toMatchObject({
+        onboardingAnswer: 'gusto',
+        accessibility: DARK_AND_LARGE,
+      });
+      expect(tables.account(ANA)?.accessibility).toEqual(DARK_AND_LARGE);
+    });
+
     it('answers the account as it is to an empty body, and writes nothing', async () => {
       const { tables } = await start();
 
@@ -185,6 +251,15 @@ describe('/me, the account of the session', () => {
       ['an answer that is null', { onboardingAnswer: null }],
       ['a zone that is not a text', { timeZone: 1 }],
       ['a list', [{ onboardingAnswer: 'gusto' }]],
+      // D-ACCSYNCAPI: the four choices of ACC-1, whole, each one of those of the device.
+      ['a theme that is not one of ACC-1', { accessibility: { ...LIGHT, theme: 'sepia' } }],
+      ['a contrast that is not one of ACC-1', { accessibility: { ...LIGHT, contrast: 'high' } }],
+      ['a motion that is not one of ACC-1', { accessibility: { ...LIGHT, motion: 'none' } }],
+      ['a text size that is not one of ACC-1', { accessibility: { ...LIGHT, textScale: 3 } }],
+      ['a text size written as a text', { accessibility: { ...LIGHT, textScale: '1.5' } }],
+      ['only some of the choices of ACC-1', { accessibility: { theme: 'dark' } }],
+      ['a field beyond the choices of ACC-1', { accessibility: { ...LIGHT, v: 1 } }],
+      ['choices of ACC-1 that are null', { accessibility: null }],
     ])('answers 400 to a body with %s, and changes nothing', async (_name, body) => {
       const { tables } = await start();
 

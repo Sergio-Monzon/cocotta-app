@@ -544,6 +544,7 @@ describe('App', () => {
                   pendingTimeZone: null,
                   onboardingAnswer,
                   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+                  accessibility: null,
                 }),
               )
             : new Promise(() => undefined),
@@ -757,6 +758,7 @@ describe('App', () => {
                 pendingTimeZone: null,
                 onboardingAnswer: 'gusto',
                 aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+                accessibility: null,
               })
             : Response.json({ status: 'ok' }),
         ),

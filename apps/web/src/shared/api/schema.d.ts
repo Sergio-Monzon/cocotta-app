@@ -209,6 +209,16 @@ export interface operations {
                             /** Format: date */
                             firstAllowedOn: string;
                         };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
                     };
                 };
             };
@@ -245,11 +255,21 @@ export interface operations {
                     timeZone?: string;
                     /** @enum {string} */
                     onboardingAnswer?: "gusto" | "diario";
+                    accessibility?: {
+                        /** @enum {string} */
+                        theme: "system" | "light" | "dark";
+                        /** @enum {string} */
+                        contrast: "system" | "normal" | "more";
+                        /** @enum {string} */
+                        motion: "system" | "full" | "reduce";
+                        /** @enum {number} */
+                        textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                    };
                 };
             };
         };
         responses: {
-            /** @description The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. A body with no field changes nothing. */
+            /** @description The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. A body with no field changes nothing. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -271,6 +291,16 @@ export interface operations {
                             /** Format: date */
                             firstAllowedOn: string;
                         };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
                     };
                 };
             };
@@ -349,6 +379,16 @@ export interface operations {
                             /** Format: date */
                             firstAllowedOn: string;
                         };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
                     };
                 };
             };

@@ -10,13 +10,17 @@ import type {
 // A stand-in for the port of `/me`, for the tests that run without Docker. The integration tests
 // use the real one, against Postgres, where the lock of the row and the keys of the aliases are real.
 
-/** An account as the sign-up leaves it, in Madrid, with its alias changed at `aliasChangedAt`. */
+/**
+ * An account as the sign-up leaves it, in Madrid, with its alias changed at `aliasChangedAt`, and
+ * no choices of ACC-1 yet (D-ACCSYNC).
+ */
 export function settingsOf(alias: string, changes: Partial<AccountSettings> = {}): AccountSettings {
   return {
     alias,
     aliasChangedAt: new Date('2026-11-30T09:00:00Z'),
     timeZone: { timeZone: 'Europe/Madrid', pending: null },
     onboardingAnswer: null,
+    accessibility: null,
     protected: false,
     ...changes,
   };
@@ -62,7 +66,7 @@ export function fakeAccountSettingsStore(
         draft.aliasKeys.add(key);
         return Promise.resolve(true);
       },
-      update: (id, { alias, timeZone, onboardingAnswer }) => {
+      update: (id, { alias, timeZone, onboardingAnswer, accessibility }) => {
         steps.push('update');
         const row = draft.rows.get(id);
         if (row === undefined) return Promise.reject(new Error('The fake has no such row.'));
@@ -71,6 +75,7 @@ export function fakeAccountSettingsStore(
           ...(alias === undefined ? {} : { alias: alias.alias, aliasChangedAt: alias.at }),
           ...(timeZone === undefined ? {} : { timeZone }),
           ...(onboardingAnswer === undefined ? {} : { onboardingAnswer }),
+          ...(accessibility === undefined ? {} : { accessibility }),
         });
         return Promise.resolve();
       },

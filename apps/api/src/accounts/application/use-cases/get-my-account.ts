@@ -10,6 +10,7 @@ import type { Clock } from '../../../shared/clock/clock.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
 import type {
+  AccessibilityChoices,
   AccountSettings,
   AccountSettingsStore,
   OnboardingAnswer,
@@ -18,8 +19,8 @@ import type {
 /**
  * The account of the session as the web needs it (ADR-0011, G2 § 15): for its routes, whether the
  * email is verified and whether 17a has an answer; for Perfil › Ajustes, the alias and when it can
- * change, and the zone with its pending change. Nothing else: no id, and no email, which lives in
- * Identity Platform.
+ * change, and the zone with its pending change; and, for the sign-in, the choices of ACC-1 (D-ACCSYNC).
+ * Nothing else: no id, and no email, which lives in Identity Platform.
  */
 export interface MyAccount {
   alias: string;
@@ -32,6 +33,8 @@ export interface MyAccount {
   onboardingAnswer: OnboardingAnswer | null;
   /** D-ALIASFREQ, counted in the zone in force (ADR-0013 § 7). */
   aliasChange: AliasChangeWindow;
+  /** `null` until the first sign-in gives the account those of the device (D-ACCSYNC). */
+  accessibility: AccessibilityChoices | null;
 }
 
 /**
@@ -52,6 +55,7 @@ export function myAccountOf(
     pendingTimeZone: pending,
     onboardingAnswer: settings.onboardingAnswer,
     aliasChange: aliasChangeWindow({ lastChangedAt: settings.aliasChangedAt, timeZone, now }),
+    accessibility: settings.accessibility,
   };
 }
 
