@@ -331,6 +331,72 @@ describe('createAccessibilitySync', () => {
       });
       expect(current.preferences.pendingAccount()).toBeNull();
     });
+
+    // The account confirmed the older send, not the newer change that waited behind it: the mark
+    // stays, so that change goes first at the next sign-in instead of the account's older choices.
+    it('keeps a change that waits behind a send for its account, even if the person signs out first', async () => {
+      const current = await page();
+      openWithSession(current);
+      await settle();
+      let answerFirst: () => void = () => undefined;
+      current.api.answer = (request) =>
+        new Promise((resolve) => {
+          answerFirst = () => {
+            resolve(answers.saved(request));
+          };
+        });
+      current.preferences.save({ ...DEVICE, textScale: 2 });
+      current.sync.changed();
+      await settle();
+      current.preferences.save({ ...DEVICE, textScale: 1.25 });
+      current.sync.changed();
+      await current.session.signOut();
+      current.api.answer = answers.saved;
+      answerFirst();
+      await settle();
+      await settle();
+      expect(current.preferences.pendingAccount()).toBe(FAKE_UID);
+
+      await signIn(current);
+      current.sync.signedIn({ ...DEVICE, textScale: 2 });
+      await settle();
+      await settle();
+      expect(current.preferences.read()).toEqual({ ...DEVICE, textScale: 1.25 });
+      expect((await sent(current.fetch)).at(-1)).toEqual({
+        accessibility: { ...DEVICE, textScale: 1.25 },
+      });
+    });
+
+    it('sends to the new account, with its token, what the device has when it signs in during a send', async () => {
+      const current = await page();
+      current.identity.emit(fakeUser({ uid: 'uid-a', tokens: ['tok-a'] }));
+      await settle();
+      let answerFirst: () => void = () => undefined;
+      current.api.answer = (request) =>
+        new Promise((resolve) => {
+          answerFirst = () => {
+            resolve(answers.saved(request));
+          };
+        });
+      current.preferences.save({ ...DEVICE, textScale: 2 });
+      current.sync.changed();
+      await settle();
+      current.api.answer = answers.saved;
+      await current.session.signOut();
+      current.identity.auth.signIn.mockResolvedValueOnce(
+        fakeUser({ uid: 'uid-b', tokens: ['tok-b'] }),
+      );
+      await current.session.signIn('b@example.com', 'tomate azul lunes cuchara');
+      current.sync.signedIn(null);
+      answerFirst();
+      await settle();
+      await settle();
+      await settle();
+      expect(
+        current.fetch.mock.calls.map(([request]) => request.headers.get('Authorization')),
+      ).toEqual(['Bearer tok-a', 'Bearer tok-b']);
+      expect(current.preferences.pendingAccount()).toBeNull();
+    });
   });
 
   describe('when the page opens with a session', () => {

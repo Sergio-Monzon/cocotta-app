@@ -87,7 +87,9 @@ export function createAccessibilitySync({
     // An error status is the state of the API, which reports its own 500s; a 401 also ends the
     // session (c15). The choices wait for the next chance, never for a loop.
     if (!reply.response.ok) return;
-    preferences.clearPending(account);
+    // The account confirmed these choices; a newer change that waits behind them for the same
+    // account keeps the mark, even if the person signs out before it goes.
+    if (sendAgainFor !== account) preferences.clearPending(account);
   }
 
   /** Marks the choices of the device as pending for the account of the session, and sends them. */
