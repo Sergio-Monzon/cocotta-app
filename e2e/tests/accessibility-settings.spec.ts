@@ -132,45 +132,50 @@ for (const { group, option, applied, stored } of CHANGES) {
 // D-ACCFLASH: an arrow held down in the theme group goes round it again and again, but the theme
 // changes at most once every `motion.limit.luminance-interval-min`: the first change at once, the
 // last one chosen when the interval ends.
+//
+// The page runs on Playwright's clock, stopped while the keys are pressed and then moved by hand,
+// so the interval is the one of the page's own timer. Timing the changes on real time measured when
+// the browser reported each one, which a loaded CI runner delays: once 795 ms for an 800 ms wait.
 test('changes the theme at most once per interval while an arrow key is held down', async ({
   page,
 }) => {
+  await page.clock.install();
   await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
   const interval = await luminanceInterval(page);
   const sheet = await openSettings(page);
   await page.evaluate(() => {
     const root = document.documentElement;
-    const changes: { value: string | undefined; at: number }[] = [];
+    const changes: (string | undefined)[] = [];
     let last = root.dataset.theme;
     new MutationObserver(() => {
       if (root.dataset.theme === last) return;
       last = root.dataset.theme;
-      changes.push({ value: last, at: performance.now() });
+      changes.push(last);
     }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     (window as { themeChanges?: typeof changes }).themeChanges = changes;
   });
   const changes = () =>
-    page.evaluate(
-      () =>
-        (window as { themeChanges?: { value: string | undefined; at: number }[] }).themeChanges ??
-        [],
-    );
+    page.evaluate(() => (window as { themeChanges?: (string | undefined)[] }).themeChanges ?? []);
 
   await optionOf(sheet, 'Tema', 'Sistema').focus();
+  // From here on, the page's time only moves when the test moves it.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   // Six presses in a row, as a held key repeats: Claro, Oscuro, Sistema, Claro, Oscuro, Sistema.
   for (let press = 0; press < 6; press += 1) await page.keyboard.press('ArrowDown');
   await expect(optionOf(sheet, 'Tema', 'Sistema')).toBeChecked();
 
-  await expect.poll(async () => (await changes()).length, { timeout: interval * 4 }).toBe(2);
-  const [first, second] = await changes();
-  expect(first?.value).toBe('light');
-  // «Sistema», with a system in dark.
-  expect(second?.value).toBe('dark');
-  expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(interval - 1);
+  // The first change at once; the rest wait for the whole interval, and not a millisecond less.
+  expect(await changes()).toEqual(['light']);
+  await page.clock.runFor(interval - 1);
+  expect(await changes()).toEqual(['light']);
+  // «Sistema», with a system in dark, when the interval ends.
+  await page.clock.runFor(1);
+  expect(await changes()).toEqual(['light', 'dark']);
 
   // Nothing is left waiting, and the device keeps the last choice.
-  await page.waitForTimeout(interval * 1.5);
-  expect(await changes()).toHaveLength(2);
+  await page.clock.runFor(interval * 2);
+  expect(await changes()).toEqual(['light', 'dark']);
   expect(await stateOf(page)).toMatchObject({ theme: 'dark', stored: { theme: 'system' } });
 });
 
