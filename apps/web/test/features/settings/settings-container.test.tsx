@@ -7,8 +7,11 @@ import { GuestRoute, RequireSession } from '../../../src/app/route-guard';
 import { createAccessibilitySheetOpener } from '../../../src/features/accessibility-settings/accessibility-sheet-opener';
 import { SettingsContainer } from '../../../src/features/settings/settings-container';
 import {
-  aliasChangedFrom,
-  aliasChangedState,
+  clearChangeAliasOpenedFromSettings,
+  clearSavedAlias,
+  handOverSavedAlias,
+  peekSavedAlias,
+  wasChangeAliasOpenedFromSettings,
 } from '../../../src/features/change-alias/alias-state';
 import { arrivedSignedOut } from '../../../src/features/sign-in/return-path';
 import { deviceZone } from '../../../src/features/sign-up/device-zone';
@@ -291,14 +294,14 @@ describe('SettingsContainer', () => {
   });
 
   // G2 § 15, c10 and c11: once c11 saved the alias, c10 opens with «Hecho:» and the new alias, which
-  // travel in the state of the history and not in the address.
+  // are handed over in memory and never in the address or the history.
   describe('after c11 saved the alias', () => {
     afterEach(() => {
-      window.history.replaceState(null, '', '/');
+      clearSavedAlias();
     });
 
-    it('says «Hecho: ahora tu alias es …» under the alias, and lets the history go of it', async () => {
-      window.history.replaceState(aliasChangedState('marta'), '', '/settings');
+    it('says «Hecho: ahora tu alias es …» under the alias, and lets go of it', async () => {
+      handOverSavedAlias('marta');
       const { location } = await openSettings(() =>
         Promise.resolve(Response.json({ ...ACCOUNT, alias: 'marta' })),
       );
@@ -308,10 +311,43 @@ describe('SettingsContainer', () => {
       );
       expect(done?.textContent).toBe('Hecho: ahora tu alias es @marta.');
       expect(screen.getByText('@marta')).toBeDefined();
-      expect(aliasChangedFrom(location.state)).toBeUndefined();
+      expect(peekSavedAlias()).toBeUndefined();
+      expect(location.state).toBeNull();
       expect(location.history).toEqual(['/settings']);
     });
+  });
 
+  // c11 opens from Ajustes only when «Cambiar el alias» is followed with a plain click, so that its
+  // «Cancelar» and its save go back in the history.
+  describe('«Cambiar el alias»', () => {
+    afterEach(() => {
+      clearChangeAliasOpenedFromSettings();
+    });
+
+    it('marks that c11 opens from Ajustes when it is followed', async () => {
+      await openSettings();
+      const link = await screen.findByRole('link', { name: 'Cambiar el alias' });
+      expect(wasChangeAliasOpenedFromSettings()).toBe(false);
+
+      fireEvent.click(link);
+
+      expect(wasChangeAliasOpenedFromSettings()).toBe(true);
+    });
+
+    it.each([
+      ['a modifier key', { ctrlKey: true }],
+      ['another button', { button: 1 }],
+    ])('does not mark it with %s, which opens elsewhere', async (_name, init) => {
+      await openSettings();
+      const link = await screen.findByRole('link', { name: 'Cambiar el alias' });
+
+      fireEvent.click(link, init);
+
+      expect(wasChangeAliasOpenedFromSettings()).toBe(false);
+    });
+  });
+
+  describe('without c11', () => {
     it('says nothing of it when c10 opens any other way', async () => {
       await openSettings();
 

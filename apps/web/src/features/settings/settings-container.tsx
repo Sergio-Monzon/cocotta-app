@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'wouter';
-import { useHistoryState } from 'wouter/use-browser-location';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
@@ -11,9 +9,13 @@ import {
   type OnboardingAnswer,
   type SaveFailureId,
 } from '../onboarding/onboarding';
-import { aliasChangedFrom } from '../change-alias/alias-state';
+import {
+  clearSavedAlias,
+  markChangeAliasOpenedFromSettings,
+  peekSavedAlias,
+} from '../change-alias/alias-state';
 import { useSignOut } from '../session/use-sign-out';
-import { SETTINGS_PATH, SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
+import { SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { deviceZone } from '../sign-up/device-zone';
 import {
   loadAccount,
@@ -60,8 +62,9 @@ interface ZoneState {
  * (D-ONBOARDINGAJUSTES) and the zone of the device when it is asked for (D-TZPICK). «Cerrar
  * sesión» signs out on this device, and c1 then says so (D-AUTHEXTRA). «Abrir los ajustes de
  * accesibilidad» asks the page to open its one sheet, and the focus comes back to that button. When
- * c11 saved the alias it comes here with the new one in the state of the history, and Ajustes says
- * «Hecho:» under the alias (G2 § 15); once it is read, the history lets it go.
+ * c11 saved the alias it hands the new one over in memory, and Ajustes says «Hecho:» under the alias
+ * (G2 § 15); once it is read, it is let go. Following «Cambiar el alias» marks that c11 opens from
+ * here, so that its «Cancelar» and its save go back in the history.
  */
 export function SettingsContainer({
   client,
@@ -69,15 +72,12 @@ export function SettingsContainer({
   accessibilitySheet,
 }: SettingsContainerProps) {
   const { leaving, failed, signOut } = useSignOut(reportError);
-  const [, navigate] = useLocation();
-  // The alias that c11 saved, from the state of the history, read once so that «Hecho:» stays while
-  // the page is open. Then the entry of c10 lets it go, so that going back and forth brings it back no
-  // more. Its address never had it.
-  const arrived = useHistoryState<unknown>();
-  const [aliasDone] = useState(() => aliasChangedFrom(arrived));
+  // The alias that c11 saved, handed over in memory, read once so that «Hecho:» stays while the page
+  // is open. Then it is let go, so that a later visit of c10 never says it again.
+  const [aliasDone] = useState(peekSavedAlias);
   useEffect(() => {
-    if (aliasDone !== undefined) navigate(SETTINGS_PATH, { replace: true });
-  }, [aliasDone, navigate]);
+    clearSavedAlias();
+  }, []);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // «Hecho:» arrives one render after the account, so that its live region is already on the page,
   // empty, when the message goes in, and a screen reader announces it.
@@ -179,6 +179,7 @@ export function SettingsContainer({
       failed={failed}
       account={account}
       loadFailureId={load.status === 'failed' ? load.errorId : undefined}
+      onChangeAlias={markChangeAliasOpenedFromSettings}
       onSignOut={() => {
         signOut({ href: SIGN_IN_PATH, state: SIGNED_OUT_STATE });
       }}

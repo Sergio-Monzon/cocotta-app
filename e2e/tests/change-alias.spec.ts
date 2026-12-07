@@ -115,7 +115,7 @@ test.describe('Cambiar el alias', () => {
     const me = await accountOf(request, account);
     expect(me.alias).toBe(alias);
     expect(me.aliasChange.allowed).toBe(false);
-    // The state of the history is read once: a reload no longer says «Hecho:».
+    // What c11 handed over is read once: a reload no longer says «Hecho:».
     await page.reload();
     await expect(page.getByRole('main').getByText(`@${alias}`, { exact: true })).toBeVisible();
     await expect(page.getByRole('main').getByText('ahora tu alias es')).toHaveCount(0);
@@ -181,6 +181,49 @@ test.describe('Cambiar el alias', () => {
     ).toBeVisible();
     await expect(page.getByRole('main').getByText('ahora tu alias es')).toHaveCount(0);
     expect((await accountOf(request, account)).alias).toBe(account.alias);
+  });
+
+  // c11 opened from Ajustes goes back in the history, so that «Atrás» lands on the page before Ajustes
+  // and never on Ajustes again.
+  test('«Cancelar» goes back in the history: «Atrás» lands before Ajustes, not on it', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpVerified(request);
+    await allowAliasChange(account.alias);
+    await openChangeAlias(page, account);
+
+    await page.getByRole('main').getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/settings`);
+    await page.goBack();
+
+    await expect(page).not.toHaveURL(`${WEB_URL}/settings`);
+    await expect(page).not.toHaveURL(`${WEB_URL}/settings/alias`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toHaveCount(0);
+  });
+
+  test('a save goes back in the history too: Ajustes says «Hecho:», and «Atrás» lands before it', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpVerified(request);
+    await allowAliasChange(account.alias);
+    const alias = newAlias();
+    await openChangeAlias(page, account);
+
+    await field(page).fill(alias);
+    await save(page).click();
+    await expect(page).toHaveURL(`${WEB_URL}/settings`);
+    await expect(
+      page.getByRole('main').getByRole('status').filter({ hasText: 'ahora tu alias es' }),
+    ).toHaveText(`Hecho: ahora tu alias es @${alias}.`);
+    await page.goBack();
+
+    await expect(page).not.toHaveURL(`${WEB_URL}/settings`);
+    await expect(page).not.toHaveURL(`${WEB_URL}/settings/alias`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toHaveCount(0);
+
+    await deleteAccountRow(alias);
   });
 
   // D-READMEALIAS and D-READMEALIASWEB: c11 opens as in any account, and the API refuses the change.

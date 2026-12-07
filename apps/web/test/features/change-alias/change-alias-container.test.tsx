@@ -1,10 +1,14 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { RequireSession } from '../../../src/app/route-guard';
-import { aliasChangedFrom } from '../../../src/features/change-alias/alias-state';
+import {
+  markChangeAliasOpenedFromSettings,
+  peekSavedAlias,
+  wasChangeAliasOpenedFromSettings,
+} from '../../../src/features/change-alias/alias-state';
 import { ChangeAliasContainer } from '../../../src/features/change-alias/change-alias-container';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CODES } from '../../../src/shared/errors/codes';
@@ -106,6 +110,7 @@ describe('ChangeAliasContainer', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('shows the title, the notice with the alias of now, the field with its help and the buttons', async () => {
@@ -201,7 +206,8 @@ describe('ChangeAliasContainer', () => {
   });
 
   describe('«Cancelar»', () => {
-    it('goes back to c10 in its place, with nothing sent and no «Hecho:»', async () => {
+    it('opened directly, goes to c10 in place of c11, with nothing sent and no «Hecho:»', async () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
       const { fetch, location } = await openChangeAlias();
       write('marta');
 
@@ -210,7 +216,36 @@ describe('ChangeAliasContainer', () => {
       await screen.findByText('Settings screen');
       expect(patches(fetch)).toHaveLength(0);
       expect(location.history).toEqual(['/settings']);
-      expect(aliasChangedFrom(location.state)).toBeUndefined();
+      expect(back).not.toHaveBeenCalled();
+      expect(peekSavedAlias()).toBeUndefined();
+    });
+
+    it('opened from Ajustes, goes back in the history, with nothing sent and no «Hecho:»', async () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+      markChangeAliasOpenedFromSettings();
+      const { fetch, location } = await openChangeAlias();
+      write('marta');
+
+      fireEvent.click(cancelButton());
+
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(patches(fetch)).toHaveLength(0);
+      expect(location.history).toEqual(['/settings/alias']);
+      expect(peekSavedAlias()).toBeUndefined();
+    });
+
+    it('clears the mark when it opens, so that a later direct visit does not go back', async () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+      markChangeAliasOpenedFromSettings();
+      await openChangeAlias();
+      expect(wasChangeAliasOpenedFromSettings()).toBe(false);
+      cleanup();
+
+      await openChangeAlias();
+      fireEvent.click(cancelButton());
+
+      await screen.findByText('Settings screen');
+      expect(back).not.toHaveBeenCalled();
     });
   });
 
@@ -250,7 +285,8 @@ describe('ChangeAliasContainer', () => {
   });
 
   describe('saving it', () => {
-    it('sends PATCH /me/alias, and goes back to c10 with «Hecho:» in the state of the history', async () => {
+    it('sends PATCH /me/alias, and goes to c10 in place of c11, handing the alias over in memory', async () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
       const { fetch, location } = await openChangeAlias(
         api(() => Promise.resolve(Response.json({ ...ACCOUNT, alias: 'marta' }))),
       );
@@ -263,21 +299,39 @@ describe('ChangeAliasContainer', () => {
       expect(request?.method).toBe('PATCH');
       expect(new URL(request?.url ?? '').pathname).toBe('/me/alias');
       expect(await request?.clone().json()).toEqual({ alias: 'marta' });
-      // In place of c11 in the history, and the alias in the state, never in the address.
+      // In place of c11 in the history, and the alias in memory, never in the address.
       expect(location.history).toEqual(['/settings']);
-      expect(aliasChangedFrom(location.state)).toBe('marta');
+      expect(location.state).toBeNull();
+      expect(back).not.toHaveBeenCalled();
+      expect(peekSavedAlias()).toBe('marta');
+    });
+
+    it('opened from Ajustes, goes back in the history after handing the alias over', async () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+      markChangeAliasOpenedFromSettings();
+      const { fetch, location } = await openChangeAlias(
+        api(() => Promise.resolve(Response.json({ ...ACCOUNT, alias: 'marta' }))),
+      );
+      write('marta');
+
+      fireEvent.click(saveButton());
+
+      await waitFor(() => {
+        expect(back).toHaveBeenCalledTimes(1);
+      });
+      expect(patches(fetch)).toHaveLength(1);
+      expect(location.history).toEqual(['/settings/alias']);
+      expect(peekSavedAlias()).toBe('marta');
     });
 
     it('does the same with the alias that the account already has: nothing changes, and it says done', async () => {
-      const { location } = await openChangeAlias(
-        api(() => Promise.resolve(Response.json(ACCOUNT))),
-      );
+      await openChangeAlias(api(() => Promise.resolve(Response.json(ACCOUNT))));
       write('maria');
 
       fireEvent.click(saveButton());
 
       await screen.findByText('Settings screen');
-      expect(aliasChangedFrom(location.state)).toBe('maria');
+      expect(peekSavedAlias()).toBe('maria');
     });
 
     it('keeps «Guardar el alias» inactive while it sends, and sends once', async () => {
@@ -490,6 +544,6 @@ describe('ChangeAliasContainer', () => {
     });
 
     expect(location.history).toEqual(['/settings/alias', '/settings']);
-    expect(aliasChangedFrom(location.state)).toBeUndefined();
+    expect(peekSavedAlias()).toBeUndefined();
   });
 });

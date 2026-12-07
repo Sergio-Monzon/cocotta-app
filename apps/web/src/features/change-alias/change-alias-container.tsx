@@ -6,7 +6,12 @@ import type { ReportHandledError } from '../../shared/observability/report-error
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import { SETTINGS_PATH } from '../sign-in/return-path';
 import { loadAccount } from '../settings/settings';
-import { aliasChangedState } from './alias-state';
+import {
+  clearChangeAliasOpenedFromSettings,
+  clearSavedAlias,
+  handOverSavedAlias,
+  wasChangeAliasOpenedFromSettings,
+} from './alias-state';
 import { changeAlias, type AliasFieldErrorId, type ChangeAliasFailure } from './change-alias';
 import { ChangeAliasView } from './change-alias-view';
 
@@ -33,8 +38,10 @@ interface Screen {
  * c11 at `/settings/alias`, behind `RequireSession`, which only lets in an account whose email is
  * verified, and leaves everything on screen to the view (ADR-0004). It reads `GET /me` once, for the
  * alias that the notice names, and sends `PATCH /me/alias` with what was written. Once it is saved,
- * it goes to c10 in the place of c11 in the history, with the new alias in the state of the history
- * and not in the address, so that c10 says «Hecho:». «Cancelar» goes there too, with nothing sent.
+ * it hands the new alias to c10 in memory, so that c10 says «Hecho:», and goes back to c10. «Cancelar»
+ * goes back too, with nothing sent. When c11 was opened from Ajustes, going back is the browser's own
+ * «Atrás», so that the history returns to the entry of Ajustes; opened any other way, it replaces
+ * c11 with c10 in the history.
  * The account of the README gets the same screen, and the API refuses when it is saved
  * (D-READMEALIASWEB).
  */
@@ -46,6 +53,17 @@ export function ChangeAliasContainer({ client, reportError }: ChangeAliasContain
   // that two presses before the page renders again still send once.
   const sending = useRef(false);
   const onScreen = useOnScreen();
+  // Read once on mount, then cleared: the mark never survives to another visit of c11.
+  const [fromSettings] = useState(wasChangeAliasOpenedFromSettings);
+  useEffect(() => {
+    clearChangeAliasOpenedFromSettings();
+    clearSavedAlias();
+  }, []);
+
+  function goBack() {
+    if (fromSettings) window.history.back();
+    else navigate(SETTINGS_PATH, { replace: true });
+  }
 
   useEffect(() => {
     let current = true;
@@ -73,7 +91,8 @@ export function ChangeAliasContainer({ client, reportError }: ChangeAliasContain
     if (outcome.kind === 'changed') {
       // It stays held, and sends nothing more: c11 leaves the history, since going back to a form
       // for an alias that is now retired would only be refused.
-      navigate(SETTINGS_PATH, { replace: true, state: aliasChangedState(outcome.alias) });
+      handOverSavedAlias(outcome.alias);
+      goBack();
       return;
     }
     sending.current = false;
@@ -93,9 +112,7 @@ export function ChangeAliasContainer({ client, reportError }: ChangeAliasContain
       onSubmit={(alias) => {
         void save(alias);
       }}
-      onCancel={() => {
-        navigate(SETTINGS_PATH, { replace: true });
-      }}
+      onCancel={goBack}
     />
   );
 }

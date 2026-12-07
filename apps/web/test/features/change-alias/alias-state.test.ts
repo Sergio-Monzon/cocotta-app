@@ -1,28 +1,42 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   ALIAS_SIGIL,
   CHANGE_ALIAS_PATH,
-  aliasChangedFrom,
-  aliasChangedState,
+  clearChangeAliasOpenedFromSettings,
+  clearSavedAlias,
+  handOverSavedAlias,
+  markChangeAliasOpenedFromSettings,
+  peekSavedAlias,
+  wasChangeAliasOpenedFromSettings,
 } from '../../../src/features/change-alias/alias-state';
 
-// The state of the history with which c10 opens after c11 saved the alias, so that c10 says «Hecho:»
-// (G2 § 15). In the history and never in the address (ADR-0012).
-describe('aliasChangedState and aliasChangedFrom', () => {
-  it('carries the alias from c11 to c10', () => {
-    expect(aliasChangedFrom(aliasChangedState('marta'))).toBe('marta');
+// What c10 and c11 hand each other in memory (G2 § 15): the mark that c11 was opened from Ajustes and
+// the alias just saved. In memory and never in the address, the history or the storage (ADR-0012).
+describe('what c10 and c11 hand each other', () => {
+  afterEach(() => {
+    clearChangeAliasOpenedFromSettings();
+    clearSavedAlias();
   });
 
-  it.each([
-    ['nothing', null],
-    ['text', 'marta'],
-    ['another state', { cocotta: 'signed-out' }],
-    ['no alias', { cocotta: 'alias-changed' }],
-    ['an empty alias', { cocotta: 'alias-changed', alias: '' }],
-    ['an alias that is not text', { cocotta: 'alias-changed', alias: 3 }],
-  ])('reads nothing from %s', (_name, state) => {
-    expect(aliasChangedFrom(state)).toBeUndefined();
+  it('carries the alias from c11 to c10 until it is cleared', () => {
+    expect(peekSavedAlias()).toBeUndefined();
+
+    handOverSavedAlias('marta');
+    expect(peekSavedAlias()).toBe('marta');
+
+    clearSavedAlias();
+    expect(peekSavedAlias()).toBeUndefined();
+  });
+
+  it('marks that c11 was opened from Ajustes until it is cleared', () => {
+    expect(wasChangeAliasOpenedFromSettings()).toBe(false);
+
+    markChangeAliasOpenedFromSettings();
+    expect(wasChangeAliasOpenedFromSettings()).toBe(true);
+
+    clearChangeAliasOpenedFromSettings();
+    expect(wasChangeAliasOpenedFromSettings()).toBe(false);
   });
 
   it('knows the address of c11 and the sign of the alias', () => {

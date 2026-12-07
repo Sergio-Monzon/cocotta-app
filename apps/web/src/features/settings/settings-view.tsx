@@ -50,6 +50,11 @@ export interface SettingsViewProps {
   account?: SettingsAccount | undefined;
   /** Why the account could not be read, in place of its sections. */
   loadFailureId?: SaveFailureId | undefined;
+  /**
+   * «Cambiar el alias» was followed with a plain click or key: c11 opens from here. Optional, so that
+   * a story needs nothing.
+   */
+  onChangeAlias?: (() => void) | undefined;
   onSignOut: () => void;
   /** The option that a press or an arrow key chooses, which is saved at once. */
   onChooseAnswer: (answer: OnboardingAnswer) => void;
@@ -74,6 +79,7 @@ export function SettingsView({
   failed,
   account,
   loadFailureId,
+  onChangeAlias,
   onSignOut,
   onChooseAnswer,
   onUseDeviceZone,
@@ -117,7 +123,21 @@ export function SettingsView({
             </h2>
             <p className={styles.value}>{ALIAS_SIGIL + account.alias}</p>
             {account.aliasChange.allowed ? (
-              <Link href={CHANGE_ALIAS_PATH} labelId="ajustes.alias.cambiar" />
+              // The `Link` atom takes no click handler, so a click that bubbles up from it is read here.
+              // A click with a modifier or another button opens elsewhere, not from this page.
+              <span
+                onClick={(event) => {
+                  const plain =
+                    event.button === 0 &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey &&
+                    !event.altKey;
+                  if (plain) onChangeAlias?.();
+                }}
+              >
+                <Link href={CHANGE_ALIAS_PATH} labelId="ajustes.alias.cambiar" />
+              </span>
             ) : (
               <p className={styles.help}>
                 <FormattedMessage
