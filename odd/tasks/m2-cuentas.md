@@ -141,7 +141,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - [ ] tramo 13, el alta y el onboarding:
     - [x] T11.1 — los tipos `code` y `alias` del campo de texto (`TextField`), con `new-component`: el alias en minúsculas con una prop nueva del campo (D-ALIASLOWER), `maxLength` 24, con el límite que dice su ayuda y sin contador, como G2 § 0.2 define los límites (D-FIELDLIMIT), sin corrector ni mayúsculas automáticas; y `maxLength` 4.096 en la contraseña nueva, sin texto (D-PASSWORDCAP). Ruta: delegada. Hecha el 6/12/2026 (progreso de ese día), con todas sus comprobaciones en verde;
     - [x] T11.2 — c4 en `/sign-up` (D-SIGNUPROUTE, ADR-0012): la pantalla, sus estados, las claves `alta.*`, `cuenta.campo.alias*`, `alias.error.*`, `onboarding.entradilla`, `comun.sin_conexion` y `comun.error_servidor` que falten en el catálogo de la web, tomadas de la bóveda; la nota de la zona horaria detectada (D-TZ); los dos huecos Legales solo reservados (D-LEGALSLOT); la excepción de la puerta que retiene la ruta mientras termina el alta, como c1. Ruta: delegada. Hecha el 6/12/2026 (progreso de ese día), con todas sus comprobaciones en verde;
-    - [ ] T11.3 — el envío de c4: la lectura de `code` de cada respuesta, los dos errores de `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, `SIGNUP_BUSY` con su texto nuevo (D-SIGNUPBUSYTEXT), el inicio de sesión con lo escrito tras el 201 y el primer correo de verificación con `sendEmailVerification`; la e2e del alta. Ruta: delegada.
+    - [x] T11.3 — el envío de c4: la lectura de `code` de cada respuesta, los dos errores de `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, `SIGNUP_BUSY` con su texto nuevo (D-SIGNUPBUSYTEXT), el inicio de sesión con lo escrito tras el 201 y el primer correo de verificación con `sendEmailVerification`; la e2e del alta. Ruta: delegada. Hecha el 7/12/2026 (progreso de ese día), con D-SIGNUPAFTER201 y todas sus comprobaciones en verde;
     - [ ] T11.4 — 17a en `/onboarding` (D-ONBOARDINGROUTE): una sola pregunta, con 17b como su estado con una opción elegida y s2 como la misma pantalla a 320 pt y al 200 %; guarda con `PATCH /me`; se llega desde c7, desde «Continuar» de c9 y al iniciar sesión si `onboardingAnswer` es `null`; «Continuar» lleva a la portada hasta que M5 traiga 17c (D-ONBOARDINGNEXT); la e2e, también la de volver a preguntar. Ruta: delegada.
 - [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Pendiente de decidir: si Ajustes esconde «Cambiar el alias» en la cuenta del README, que hoy responde 403 `ACCOUNT_PROTECTED` (D-READMEALIAS, progreso del 3/12/2026). Ruta: delegada.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
@@ -274,6 +274,12 @@ Respuestas del PO del 6/12/2026 a las preguntas de T11, antes de empezar el tram
 | D-LEGALSLOT | **c4 solo reserva los dos huecos Legales de G2** (G2-N19): en M2 solo hay cuentas de demo con correos ficticios, y el texto real entra antes de invitar a personas reales | Sí |
 | D-PASSWORDCAP | **La contraseña nueva se limita con `maxLength` 4.096, sin texto,** como el alias con 24 (D-FIELDLIMIT) | Sí |
 | D-SIGNUPBUSYTEXT | **`SIGNUP_BUSY` tiene un texto nuevo,** la clave `alta.error.ocupado`, como error del formulario encima de «Crear la cuenta». **Aprobado por el PO el 6/12/2026,** el texto corto en lugar de la primera propuesta del orquestador: «Error: hay demasiadas altas a la vez. Vuelve a intentarlo en unos segundos.» Está en el catálogo de la bóveda desde el 7/12/2026 (`00705dd`), con el permiso del PO | Sí |
+
+Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si algo falla después del 201, en sus palabras. «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-SIGNUPAFTER201 | **Tras el 201, c4 nunca vuelve a enviar el alta,** porque la cuenta existe y su código está gastado. **Si falla el inicio de sesión,** «Ir a c1 con el correo (Recomendado)»: c4 abre c1 con el correo escrito en el estado del historial (`typedEmailState`, como de c1 a c8), sin texto nuevo, y c1 lleva a c7. **Si falla el primer correo de verificación,** «Ir a c7 igualmente (Recomendado)»: c7 ofrece «Reenviar el correo». Está en ADR-0011 y ADR-0012 | Sí |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -1850,6 +1856,39 @@ Respuestas del PO del 6/12/2026 a las preguntas de T11, antes de empezar el tram
   - **La regla de la web** nombra los dos límites de tipo y `lowercase`, lo que T11.1 había dejado sin hacer.
   - **Comprobaciones:** `pnpm test:web`, 72 archivos y 1.340 pruebas en verde; `pnpm typecheck` y `pnpm lint`, sin errores. La evaluación de riesgo desde `84c046e`, excluyendo los archivos sin seguimiento de T11.2: medio y `under_budget`, sin revisión debida.
 
+- 2026-12-07 · **T11.3 hecha: el envío de c4, la primera sesión y el primer correo, con la respuesta del PO para lo que falla después del 201.** Ruta: delegada, con un redactor, porque escribe más de 2 archivos no triviales (el recorrido del alta, su contenedor, la vista, c1, la app, el campo de texto, sus pruebas, las dos e2e y los ADR) y lee más de 4 (ADR-0011, ADR-0012, las reglas de la web, este documento, G2 § 15 y su catálogo, c1, c8, la sesión, el cliente y el contrato del alta). Un día de calendario, el 7/12/2026 (D-MEASURE). Rama `feat/m2-web-signup`. La revisión nativa queda para el orquestador.
+  - **Los commits:**
+
+    | Commit | Qué | Líneas |
+    | --- | --- | --- |
+    | `ea2156b` | `fix(web)`: el alias pasa a minúsculas al terminar la composición de un método de entrada (F1) | +39 −1 |
+    | `401d482` | `feat(web)`: el envío de c4, los errores por su código y la primera sesión | +1.102 −57 |
+    | `bf95475` | `test(e2e)`: la e2e del alta, c4 en la de accesibilidad, ADR-0011, ADR-0012 y la regla de la web | +278 −4 |
+    | `2964d66` | `feat(web)`: c1 con el correo cuando la cuenta nueva no puede iniciar sesión (D-SIGNUPAFTER201) | +175 −31 |
+
+    `401d482` pasa de las 400 de referencia porque es una sola unidad, el envío con su traducción de cada código; unas 800 de sus líneas son pruebas.
+
+  - **El envío** (`features/sign-up/sign-up.ts`): la web comprueba antes las cuatro reglas del dominio, cada una en su campo y todas a la vez (`parseInvitationCode`, `parseEmail`, `checkPassword` con el alias y el correo escritos, y `parseAlias`), y solo entonces envía `POST /accounts` con el cliente generado y la zona del dispositivo. Cada respuesta se lee por su `code` con `apiErrorCode`: la tabla está en ADR-0011, «Cómo da de alta la web (T11.3)». `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT` pinta los dos errores y lleva el foco al código; `SIGNUP_BUSY`, `alta.error.ocupado` encima de «Crear la cuenta», con lo escrito intacto. Un código nuevo, `SIGN_UP_REQUEST_REFUSED`, informa de las respuestas que ningún campo arregla (`REQUEST_BODY_INVALID`, `TIME_ZONE_INVALID` y `PASSWORD_TOO_LONG`). La clave `alta.error.ocupado` entra en el catálogo de la web byte a byte desde la bóveda (`00705dd`), y `Features/SignUp` gana la historia `Busy`.
+  - **Tras el 201:** `signIn` de la sesión con lo escrito, `sendEmailVerification` de la sesión y c7 en el lugar de c4 en el historial. No pide `GET /me`: ADR-0012 corrige la nota de T11.2 que lo decía. La sesión y la identidad no cambian: ya tenían las dos funciones. `app.tsx` pasa a c4 el cliente, `reportError` y la retención de la ruta, como a c1.
+  - **D-SIGNUPAFTER201** (tabla «Decisiones»): si falla el inicio de sesión, c4 abre c1 con el correo en el estado del historial, y c1 empieza con él y lo quita del historial, como c8; si falla el primer correo, c4 abre c7 igualmente. c4 nunca repite el alta.
+  - **F1 arreglado** (`ea2156b`): Chromium envía el último cambio de una composición antes de `compositionend` y ninguno después, así que el campo escribe la minúscula al terminar la composición. La e2e lo demuestra con el protocolo de DevTools (`Input.imeSetComposition` e `Input.insertText`): antes del arreglo, el alias se quedaba en «MARTA». Sale de «Avisos abiertos».
+  - **Rojo y verde:**
+    - el envío: 13 pruebas rojas y el archivo del recorrido sin módulo; después, 88 de 88 y 111 de 111 con las de los códigos;
+    - la app: la prueba del alta en la app, roja sin el cambio de `app.tsx` (1 fallo) y verde con él (54 de 54);
+    - F1 en jsdom: 1 roja de 62, «lowercases the commit when the composition ends», y 62 de 62 después; la que dice que no avisa de nada más al terminar ya pasaba;
+    - D-SIGNUPAFTER201 en c4: 6 rojas de 86 (las cinco del recorrido y la del contenedor) y 86 de 86 después;
+    - D-SIGNUPAFTER201 en c1: 3 rojas de 47 y 47 de 47 después; la del campo vacío sin correo ya pasaba. Una prueba nueva comprueba que «¿Olvidaste tu contraseña?» sigue llevando a c8 el correo que trajo c4.
+  - **Comprobaciones:**
+    - antes de `2964d66`, sobre `bf95475`: `pnpm test:web`, 73 archivos y 1.398 pruebas en verde; `pnpm typecheck` y `pnpm lint`, sin errores; `pnpm test:e2e`, 153 en verde en 3,3 min, con Compose recompilado; `pnpm test:stories`, 895 en verde en 4,4 min, 4 más por `Busy`;
+    - con `2964d66`: `pnpm test:web`, 73 archivos y 1.403 pruebas en verde; `pnpm typecheck` y `pnpm lint`, sin errores; `pnpm test:e2e`, la suite entera, 154 en verde en 3,1 min, con Compose recompilado: las 5 del alta, las 16 de c4 en la de accesibilidad, y las de c1, c7, c8 y c9. `pnpm test:stories` no se repite, porque ninguna historia cambió desde la ejecución anterior;
+    - `npx prettier --check` sobre los archivos tocados, sin avisos, y _gitleaks_ en el pre-commit de cada commit, sin fugas;
+    - `pnpm lint:css` no se ejecuta, porque no cambió ningún CSS.
+  - **Para las tareas siguientes:**
+    - **T11.4:** tras verificar, c7 y «Continuar» de c9 siguen llevando a la portada; T11.4 los lleva a 17a si `onboardingAnswer` es `null`. c1, tras iniciar sesión, también.
+    - **T12:** el alias de c11 reutiliza `lowercase`, ya arreglado para los métodos de entrada.
+    - **T14:** comprobar con Identity Platform que el primer correo sale tras el alta, con su plantilla, y que la política de contraseñas no rechaza a `signIn` una cuenta recién creada por el Admin SDK.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -1866,8 +1905,7 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 - **El procedimiento para los usuarios huérfanos** (T14): comparar los usuarios de Identity Platform con la tabla de cuentas y borrar los que no tienen cuenta. Sentry solo avisa con al menos un evento por racha, por su integración Dedupe, y ninguno lleva el `uid` (ADR-0011, D-SIGNUPORPHAN).
 - **El _override_ de `websocket-driver`** (D-WSDRIVEROVERRIDE, desde T10.8): `faye-websocket>websocket-driver` a la 0.8.3, por GHSA-mxfr-rg9v-vp3c y GHSA-pgmr-8h6h-x8vv (altos) de la 0.8.2, que llega con `firebase` y `firebase-admin` por `@firebase/database`. Se quita cuando `faye-websocket` o `@firebase/database` resuelvan por sí solos la 0.8.3 o una posterior. Con él, `pnpm audit --prod` da los dos avisos moderados de `glob` y el bajo de `minimatch` (GHSA-3924-r96c-gp9w).
 - **La CSP en la demo publicada** (T14, desde T10.7): comprobar en Pages las tres cabeceras de seguridad, una sola vez cada una, y la `<meta>` de la política sin el emulador, con la consola sin mensajes de la CSP al iniciar sesión, verificar el correo y abrir Ajustes (ADR-0014). La política no admite reCAPTCHA Enterprise: activarlo en Identity Platform para correo y contraseña exige ampliarla con un ADR.
-- **El commit del alias con un método de entrada de verdad** (F1 de la verificación de T11.1, T11.3): con un IME que compone, el alias puede conservar sus mayúsculas hasta el siguiente evento de entrada, y jsdom no lo reproduce. Se comprueba en un navegador de verdad con la e2e del alta.
 
 ## Siguiente paso
 
-T11.3 y T11.4 en orden, en el tramo 13.
+T11.4, en el tramo 13.
