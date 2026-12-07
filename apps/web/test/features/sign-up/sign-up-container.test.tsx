@@ -133,6 +133,7 @@ describe('SignUpContainer', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   // D-TZ: the zone is detected with `Intl` and never asked. The screen reads it while it mounts.
@@ -146,6 +147,24 @@ describe('SignUpContainer', () => {
       expect(note.textContent).toMatch(
         / \([^)]+\), para saber cuándo empieza y termina tu día\. Puedes cambiarla en Ajustes\.$/,
       );
+    });
+
+    // D-TZFALLBACK: a browser that does not know its zone says «Etc/Unknown», which `Intl` refuses
+    // to name and the API refuses as `TIME_ZONE_INVALID`. c4 shows and sends Europe/Madrid instead.
+    it('shows and sends Europe/Madrid when the browser does not know its zone', async () => {
+      const options = Intl.DateTimeFormat().resolvedOptions();
+      vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+        ...options,
+        timeZone: 'Etc/Unknown',
+      });
+      const { fetch } = await openSignUp();
+
+      const note = screen.getByText(/^Usaremos la zona horaria de este dispositivo,/);
+      expect(note.textContent).toContain('Europe/Madrid (');
+      fillAndSend();
+      await screen.findByText('Verify');
+      const body = (await fetch.mock.calls[0]?.[0].json()) as Record<string, string>;
+      expect(body.timeZone).toBe('Europe/Madrid');
     });
 
     it('asks for no zone, and shows the screen at rest', async () => {
