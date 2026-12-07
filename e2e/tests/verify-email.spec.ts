@@ -7,7 +7,7 @@ import {
   verifyEmailInEmulator,
   type TestAccount,
 } from '../support/accounts';
-import { HEALTH_URL, WEB_URL } from '../support/environment';
+import { API_URL, WEB_URL } from '../support/environment';
 
 // c7, «Revisa tu correo», and c9 with the link of the verification email (G2 § 15), with an account
 // made by the sign-up of the API and its email not verified yet (D-INVITE and D-PASSWORD), against
@@ -26,7 +26,7 @@ function button(page: Page, name: string) {
 }
 
 test.describe('Verifying the email', () => {
-  test('sends the email again, waits for its link, and then goes home', async ({
+  test('sends the email again, waits for its link, and then asks the question of 17a', async ({
     page,
     request,
   }) => {
@@ -65,8 +65,9 @@ test.describe('Verifying the email', () => {
     await verifyEmailInEmulator(request, account.email);
     await button(page, 'Ya lo verifiqué').click();
 
-    await expect(page).toHaveURL(`${WEB_URL}/`);
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Cocotta');
+    // The account has not answered the question of onboarding yet (D-ONBOARDING, T11.4).
+    await expect(page).toHaveURL(`${WEB_URL}/onboarding`);
+    await expect(title).toHaveText('¿Cómo sueles cocinar?');
   });
 
   test('signs out from c7, its only other way out, and c1 says so', async ({ page, request }) => {
@@ -133,17 +134,18 @@ test.describe('Verifying the email from its link (c9)', () => {
     await expect(title).toBeFocused();
     await expect(page).toHaveTitle('Verificar el correo · Cocotta');
 
-    // «Continuar» goes home, and no longer to c7. The status of the API on the home page goes with
-    // the token that the session holds now, which says that the email is verified.
+    // «Continuar» asks the API for the account with the token that the session holds now, which
+    // says that the email is verified, and leads to 17a, because the question has no answer yet
+    // (T11.4). The home page is open now too, and no longer sends to c7.
     const signed = page.waitForRequest(
       (sent) =>
-        sent.url() === HEALTH_URL &&
+        sent.url() === `${API_URL}/me` &&
         sent.method() === 'GET' &&
         sent.headers().authorization !== undefined,
     );
     await button(page, 'Continuar').click();
-    await expect(page).toHaveURL(`${WEB_URL}/`);
-    await expect(title).toHaveText('Cocotta');
+    await expect(page).toHaveURL(`${WEB_URL}/onboarding`);
+    await expect(title).toHaveText('¿Cómo sueles cocinar?');
     expect(claimsOf((await signed).headers().authorization).email_verified).toBe(true);
     await page.goto('/');
     await expect(title).toHaveText('Cocotta');
@@ -189,10 +191,13 @@ test.describe('Verifying the email from its link (c9)', () => {
     await page.getByRole('main').getByRole('link', { name: 'Pedir otro enlace' }).click();
     await expect(page).toHaveURL(`${WEB_URL}/sign-in?next=%2Fverify-email`);
 
-    // The email is verified: signing in now goes home, not to c7.
+    // The email is verified: signing in no longer goes to c7, but to 17a, because the question of
+    // onboarding has no answer yet (T11.4).
     await page.goto('/sign-in');
     await signInWith(page, account);
-    await expect(page).toHaveURL(`${WEB_URL}/`);
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Cocotta');
+    await expect(page).toHaveURL(`${WEB_URL}/onboarding`);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+      '¿Cómo sueles cocinar?',
+    );
   });
 });

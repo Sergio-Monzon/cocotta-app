@@ -142,7 +142,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - [x] T11.1 — los tipos `code` y `alias` del campo de texto (`TextField`), con `new-component`: el alias en minúsculas con una prop nueva del campo (D-ALIASLOWER), `maxLength` 24, con el límite que dice su ayuda y sin contador, como G2 § 0.2 define los límites (D-FIELDLIMIT), sin corrector ni mayúsculas automáticas; y `maxLength` 4.096 en la contraseña nueva, sin texto (D-PASSWORDCAP). Ruta: delegada. Hecha el 6/12/2026 (progreso de ese día), con todas sus comprobaciones en verde;
     - [x] T11.2 — c4 en `/sign-up` (D-SIGNUPROUTE, ADR-0012): la pantalla, sus estados, las claves `alta.*`, `cuenta.campo.alias*`, `alias.error.*`, `onboarding.entradilla`, `comun.sin_conexion` y `comun.error_servidor` que falten en el catálogo de la web, tomadas de la bóveda; la nota de la zona horaria detectada (D-TZ); los dos huecos Legales solo reservados (D-LEGALSLOT); la excepción de la puerta que retiene la ruta mientras termina el alta, como c1. Ruta: delegada. Hecha el 6/12/2026 (progreso de ese día), con todas sus comprobaciones en verde;
     - [x] T11.3 — el envío de c4: la lectura de `code` de cada respuesta, los dos errores de `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, `SIGNUP_BUSY` con su texto nuevo (D-SIGNUPBUSYTEXT), el inicio de sesión con lo escrito tras el 201 y el primer correo de verificación con `sendEmailVerification`; la e2e del alta. Ruta: delegada. Hecha el 7/12/2026 (progreso de ese día), con D-SIGNUPAFTER201 y todas sus comprobaciones en verde;
-    - [ ] T11.4 — 17a en `/onboarding` (D-ONBOARDINGROUTE): una sola pregunta, con 17b como su estado con una opción elegida y s2 como la misma pantalla a 320 pt y al 200 %; guarda con `PATCH /me`; se llega desde c7, desde «Continuar» de c9 y al iniciar sesión si `onboardingAnswer` es `null`; «Continuar» lleva a la portada hasta que M5 traiga 17c (D-ONBOARDINGNEXT); la e2e, también la de volver a preguntar. Ruta: delegada.
+    - [ ] T11.4 — 17a en `/onboarding` (D-ONBOARDINGROUTE): una sola pregunta, con 17b como su estado con una opción elegida y s2 como la misma pantalla a 320 pt y al 200 %; guarda con `PATCH /me`; se llega desde c7, desde «Continuar» de c9 y al iniciar sesión si `onboardingAnswer` es `null`; «Continuar» lleva a la portada hasta que M5 traiga 17c (D-ONBOARDINGNEXT); la e2e, también la de volver a preguntar. Ruta: delegada. En curso el 7/12/2026 (progreso de ese día): falta adaptar la e2e de c8, que esperaba la portada tras iniciar sesión, y está fuera de lo autorizado;
 - [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Pendiente de decidir: si Ajustes esconde «Cambiar el alias» en la cuenta del README, que hoy responde 403 `ACCOUNT_PROTECTED` (D-READMEALIAS, progreso del 3/12/2026). Ruta: delegada.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
   - `DELETE /me` en dos pasos, con un inicio de sesión reciente y el decorador de D-FRESHSESSION;
@@ -1915,9 +1915,45 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
   - **R1, aviso:** la recuperación depende solo de esa marca del navegador. Sin riesgo nuevo: inicia sesión con lo que la persona escribió, y la contraseña solo va al SDK (D-SIGNUPPASS).
   - **R4 y R3, sugerencias:** ninguna métrica dice cuántas veces se entra en la recuperación, y falta la prueba de `IDENTITY_SDK_START_FAILED` en ese camino.
 
+- 2026-12-07 · **T11.4, en parte: 17a en `/onboarding`, y c7, c9 y c1 llevan a ella mientras falta la respuesta.** Ruta: delegada, con un redactor, en la misma rama. El mismo día de calendario (D-MEASURE). La revisión nativa queda para el orquestador.
+  - **Los commits:**
+
+    | Commit | Qué |
+    | --- | --- |
+    | `ff028c0` | `feat(web)`: 17a en `/onboarding`, su vista con sus historias, su contenedor y `PATCH /me` |
+    | `9b92931` | `feat(web)`: c7, «Continuar» de c9 y c1 llevan a 17a mientras `onboardingAnswer` es `null` |
+    | El de este progreso | `test(e2e)`: la e2e de 17a, la de volver a preguntar y s2, 17a en la de accesibilidad, ADR-0011, ADR-0012 y la regla de la web |
+
+  - **17a** (`features/onboarding/`): una sola pantalla, con 17b como su estado con una opción elegida. La pregunta es el título `h1` y nombra el grupo de `OnboardingOptions`. Sin respuesta, «Continuar» está inactivo y enfocable, y al pulsarlo dice `onboarding.error` en el pie, encima del botón, que lo describe, sin avanzar. Con respuesta, guarda solo `onboardingAnswer` con `PATCH /me` y el cliente generado, y lleva a la portada en el lugar de 17a (D-ONBOARDINGNEXT). Sin red, `comun.sin_conexion`; con una respuesta de error, `comun.error_servidor`, sin informar; fuera del contrato, informado como `API_CONTRACT_MISMATCH`. No necesitó claves nuevas: las seis de `onboarding.*` y las dos de `comun.*` ya estaban en el catálogo de la web.
+  - **Sin `FormPage`, elección técnica de Claude:** el título de la plantilla no tiene `id` para nombrar el grupo, y G2 § 4 dibuja un pie fijo que la plantilla no tiene. La columna toma sus medidas; el pie es `position: sticky` con el fondo de la página (s2, E03-3). El borde de `border.subtle` que el tablero pone encima del pie de s2 no está, porque CSS no sabe si el contenido pasa por debajo. ADR-0012 y la regla de la web lo recogen.
+  - **Las entradas:** c1 y c7 leen `onboardingAnswer` del `GET /me` que ya pedían; c9 lo pide al pulsar «Continuar» con sesión, con el botón inactivo mientras tanto. Si c9 no puede leer la cuenta, va a la portada, como antes, porque la pregunta vuelve en el siguiente inicio de sesión (elección técnica de Claude, ADR-0011). En c1, 17a va antes que la vuelta (`next`), que se pierde: es lo que dicen la tarea, G2 § 15 y D-ONBOARDINGNEXT. c7 al abrirse con el correo ya verificado sigue llevando a la portada sin preguntar a la API.
+  - **Rojo y verde:**
+    - el guardado (`onboarding.test.ts`), la vista y el contenedor: los tres archivos sin módulo en rojo, y 10, 11 y 10 pruebas en verde después; una del contenedor necesitó esperar a la petición, que sale tras el token;
+    - la ruta en la app: 3 rojas de 4 (17a con sesión, el guardado y la vuelta desde c1); la del correo sin verificar ya pasaba, por `UnverifiedEmailGate`;
+    - c1: 6 rojas de 109 (las 4 del resultado con `onboarded` y las 2 del contenedor que van a 17a) y 109 de 109 después;
+    - c7: 4 rojas de 51 y 51 de 51 después;
+    - c9: 4 rojas de 19 (17a, el botón inactivo, el contrato y la persona que se fue) y 19 de 19 después; la de sin red ya pasaba, porque iba a la portada. La de la app para c9 hacia 17a se escribió después del código, sin rojo observado;
+    - lo que ya llevaba a la portada sigue llevando allí con una respuesta: los datos de prueba de c1, c7 y c9 tienen ahora una respuesta, y sus pruebas de siempre lo comprueban.
+  - **La e2e** (`e2e/tests/onboarding.spec.ts`, con cuentas nuevas y verificadas, `signUpVerified`): c1 lleva a 17a, «Continuar» sin respuesta da el error con el foco en el botón, 17b guarda `diario` (leído después con `GET /me`) y el siguiente inicio de sesión va a la portada; salir por «Cocotta» deja `null` y el siguiente inicio de sesión vuelve a 17a; y s2, a 320 px y al 200 %, con la página que se desplaza, deja el error y «Continuar» entre el borde de arriba y el de abajo de la ventana. Playwright no pulsa un control con `aria-disabled` (espera a que deje de estarlo), así que la e2e pulsa ese «Continuar» con Intro. La de c7 (`verify-email.spec.ts`), la de c9 y la del alta (`sign-up.spec.ts`) esperan ahora 17a. La de accesibilidad gana 17a, 17a con su error y 17b en los cuatro temas. **La cuenta del README:** Compose la deja sin respuesta (D-READMERESTORE), así que `readmeCredentials` (`e2e/support/readme-account.ts`) le da una con `PATCH /me` antes de devolver sus datos, para que las e2e que la usan para otras pantallas sigan llegando a la portada o a la vuelta.
+  - **Comprobaciones:**
+    - `pnpm test:web`: 76 archivos y 1.456 pruebas en verde con `ff028c0`, y 1.467 con `9b92931`;
+    - `pnpm typecheck`, `pnpm lint` y `pnpm lint:css`: sin errores;
+    - `pnpm test:stories`: 919 en verde en 3,4 min, 24 más por las seis historias de `Features/Onboarding`;
+    - `pnpm test:e2e`, la suite entera, con Compose recompilado: 163 en verde y 7 rojas en 9,8 min. Seis eran de esta tarea (Playwright esperaba a que «Continuar» dejara de estar inactivo, y s2 medía también el ancho) y pasan tras el arreglo: 15 de 15 al repetir `onboarding.spec.ts` y los estados de 17a de `accessibility.spec.ts`. **Queda roja** `reset-password.spec.ts:27`, que espera la portada tras iniciar sesión con una cuenta nueva, sin respuesta: ahora llega a 17a, como debe. Su archivo está fuera de lo autorizado;
+    - `npx prettier --check` sobre los archivos tocados, sin avisos, y _gitleaks_ en el pre-commit de cada commit, sin fugas;
+    - el JavaScript: la entrada mide 422,66 kB (130,09 kB con gzip); el trozo de 17a, 4,04 kB (1,72 kB) y su CSS, 4,15 kB (1,01 kB). Sin cifra de antes para comparar.
+  - **Para las tareas siguientes:**
+    - **T11.4, para cerrarla:** en `e2e/tests/reset-password.spec.ts`, tras iniciar sesión con la contraseña nueva, esperar `/onboarding` y «¿Cómo sueles cocinar?» en lugar de la portada, y repetir `pnpm test:e2e`;
+    - **T12:** Ajustes reutiliza las opciones de 17a con `OnboardingOptions` y `PATCH /me` (`saveOnboardingAnswer` de `features/onboarding/onboarding.ts` sirve tal cual);
+    - **T14:** el visitante de la demo ve 17a al iniciar sesión con la cuenta del README mientras nadie la responde;
+    - **M5:** 17c sustituye a la portada como destino de «Continuar» (`OnboardingContainer`).
+  - **Sin hacer, fuera de lo autorizado:** la e2e de c8, arriba, y el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
+
+- **La cabecera se sale de la ventana a 320 px con el texto al 200 %** (visto en T11.4): mide 451 px en la portada y en c1, así que toda pantalla se desplaza a los lados (WCAG 1.4.10). No es de 17a; su arreglo está en `app.module.css`.
 
 - **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
 - **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
@@ -1934,4 +1970,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T11.4, en el tramo 13.
+Cerrar T11.4: adaptar `e2e/tests/reset-password.spec.ts` a 17a y repetir `pnpm test:e2e`. Con eso, el tramo 13 queda completo, y su PR contra `develop` espera el OK del PO.

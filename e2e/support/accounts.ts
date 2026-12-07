@@ -4,7 +4,13 @@ import { promisify } from 'node:util';
 
 import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
 
-import { API_URL, EMULATOR_PROJECT, EMULATOR_URL, WEB_URL } from './environment';
+import {
+  API_URL,
+  EMULATOR_PROJECT,
+  EMULATOR_SIGN_IN_URL,
+  EMULATOR_URL,
+  WEB_URL,
+} from './environment';
 
 // Accounts made for one test, against the Compose environment, as a person and the PO make them:
 // an invitation from the PO's own script (T9), and the sign-up of the API (`POST /accounts`), whose
@@ -170,4 +176,45 @@ export function refuseTheSession(route: Route): Promise<void> {
     headers: { 'access-control-allow-origin': WEB_URL },
     json: { statusCode: 401, code: 'ACCOUNT_NOT_FOUND' },
   });
+}
+
+/**
+ * An account made for one test, as `signUpUnverified` makes it, whose email is then verified as a
+ * person does it: the emulator keeps a verification email, as the sign-up of the web asks for it,
+ * and its link is opened outside the page. Its question of onboarding has no answer yet.
+ */
+export async function signUpVerified(request: APIRequestContext): Promise<TestAccount> {
+  const account = await signUpUnverified(request);
+  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
+    data: { email: account.email, password: account.password, returnSecureToken: true },
+  });
+  expect(signedIn.ok()).toBe(true);
+  const { idToken } = (await signedIn.json()) as { idToken: string };
+  const sent = await request.post(
+    `${EMULATOR_URL}/identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=fake-api-key`,
+    { data: { requestType: 'VERIFY_EMAIL', idToken } },
+  );
+  expect(sent.ok()).toBe(true);
+  await verifyEmailInEmulator(request, account.email);
+  return account;
+}
+
+/**
+ * The answer of the question of onboarding that the API keeps for an account, read with a token of
+ * the emulator, as the web reads it with `GET /me`.
+ */
+export async function onboardingAnswerOf(
+  request: APIRequestContext,
+  { email, password }: { email: string; password: string },
+): Promise<unknown> {
+  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
+    data: { email, password, returnSecureToken: true },
+  });
+  expect(signedIn.ok()).toBe(true);
+  const { idToken } = (await signedIn.json()) as { idToken: string };
+  const me = await request.get(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${idToken}` },
+  });
+  expect(me.ok()).toBe(true);
+  return ((await me.json()) as { onboardingAnswer: unknown }).onboardingAnswer;
 }

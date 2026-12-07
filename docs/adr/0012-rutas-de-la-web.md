@@ -1,6 +1,6 @@
 # ADR-0012 · Las rutas de la web: wouter
 
-**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 (T10.1 y T10.6a), el 2026-12-04 (T10.6b y T10.6c) y el 2026-12-06 (T10.8) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026; M2 (T10.6a), D-T10TEXTS, del 3/12/2026; M2 (T10.6b), D-SETTINGSMIN, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
+**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 (T10.1 y T10.6a), el 2026-12-04 (T10.6b y T10.6c), el 2026-12-06 (T10.8) y el 2026-12-07 (T11.4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026; M2 (T10.6a), D-T10TEXTS, del 3/12/2026; M2 (T10.6b), D-SETTINGSMIN, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
 
 ## Contexto
 
@@ -79,9 +79,10 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 | `/reset-password` | c8, restablecer la contraseña | T10.8 |
 | `/auth/action` | c9, la página del enlace del correo. Es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14 | T10.8 y T10.9 |
 | `/sign-up` | c4, crear la cuenta (D-SIGNUPROUTE). La confirma T11.2, que la añade a esta tabla | T11.2 |
+| `/onboarding` | 17a, la pregunta del onboarding, con 17b como su estado con una opción elegida (D-ONBOARDINGROUTE) | T11.4 |
 
 - **c15, la sesión caducada, no tiene dirección:** tapa el contenido de la pantalla en la que está, sin cambiar de dirección.
-- **Las direcciones del onboarding (T11.4) y de Perfil › Ajustes** se fijan en su tarea. La de Perfil › Ajustes la fija D-SETTINGSMIN, con T10.6b. La del alta quedó fijada en `/sign-up` por D-SIGNUPROUTE, y T11.2 la añade a esta tabla.
+- **Las direcciones del onboarding (T11.4) y de Perfil › Ajustes** se fijan en su tarea. La de Perfil › Ajustes la fija D-SETTINGSMIN, con T10.6b. La del alta quedó fijada en `/sign-up` por D-SIGNUPROUTE, y T11.2 la añade a esta tabla. La del onboarding, en `/onboarding` por D-ONBOARDINGROUTE, y T11.4 la añade.
 - **Ninguna dirección lleva datos de una persona.** Sentry recibe los cambios de página sin la consulta ni el fragmento (ADR-0006), así que el código que trae el enlace de un correo a `/auth/action` no sale de la web.
 
 ## Ampliación del 3/12/2026: cómo navega la web (T10.1)
@@ -115,7 +116,7 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 
 **Decide:** Claude, en T10.6b, con el reparto del orquestador; D-SETTINGSMIN y D-AUTHEXTRA son del PO.
 
-- **c7, `/verify-email`,** va dentro de `RequireSession`, que deja pasar a la cuenta diga lo que diga su correo. Una cuenta ya verificada no tiene nada que hacer allí y va a la portada, en el lugar de c7. Al pulsar «Ya lo verifiqué», c7 **retiene la ruta** hasta que responde la API: el SDK puede decir que el correo está verificado antes que ella, y solo las dos juntas mandan a la persona a la portada (D-PASSWORD). El onboarding llega con T11.
+- **c7, `/verify-email`,** va dentro de `RequireSession`, que deja pasar a la cuenta diga lo que diga su correo. Una cuenta ya verificada no tiene nada que hacer allí y va a la portada, en el lugar de c7. Al pulsar «Ya lo verifiqué», c7 **retiene la ruta** hasta que responde la API: el SDK puede decir que el correo está verificado antes que ella, y solo las dos juntas mandan a la persona a la portada (D-PASSWORD). Desde T11.4, a 17a si la pregunta del onboarding no tiene respuesta.
 - **Ajustes (c10), `/settings`,** va dentro de `RequireSession`: solo con el correo verificado; sin él, a c7; sin sesión, a c1 con la vuelta.
 - **«Perfil» y «Volver» son enlaces, no botones.** Los dos llevan a otra pantalla, así que son `IconLink`, la variante de enlace del botón de icono de la cabecera (punto abierto de G2 § 15), con sus mismas reglas. «Perfil» abre Ajustes desde el hueco de la sesión (c16). «Volver» aparece a la izquierda de «Cocotta» solo en Ajustes y lleva a la portada, la pantalla de encima mientras Perfil no tiene más (M4). **Elección técnica de Claude:** volver atrás en el historial no sirve, porque tras las redirecciones, que ocupan el lugar de su dirección, la entrada anterior puede ser otro sitio, y la web no tiene forma fiable de saberlo. La cabecera ya no reparte el espacio entre sus hijos: el grupo de la derecha se sujeta con su margen, así que nada se mueve cuando aparece «Volver».
 - **c15 no tiene dirección** (D-ROUTES). `ExpiredSessionGate` (`app/route-guard.tsx`) rodea las pantallas en `app.tsx` y, mientras la API rechaza la sesión de quien sigue dentro (`expired`), pinta c15 en su lugar, en cualquier dirección; la cabecera se queda. **Nunca en c1:** allí la sesión solo se rechaza mientras c1 retiene la ruta para iniciar sesión, como con el 401 `ACCOUNT_NOT_FOUND` de `GET /me`, y c1 la cierra enseguida.
@@ -151,6 +152,17 @@ Una cuenta con el correo sin verificar solo ve c7 (D-PASSWORD), y desde T10.6c e
 - **c4 retiene la ruta mientras crea la cuenta,** como c1 mientras inicia sesión: el alta abre la sesión con lo escrito y pide después el primer correo de verificación, y es la pantalla la que lleva a la persona a c7, en su lugar del historial. T11.3 le da ese uso a `holdRoute`. **Corregido en T11.3:** esta nota decía que c4 pedía después la cuenta a la API (`GET /me`); no la pide, porque G2 § 15 va de c4 al inicio de sesión, al correo y a c7, y la cuenta recién creada siempre está sin verificar (ADR-0011, «Cómo da de alta la web»).
 - **De c4 a c1 con el correo** (D-SIGNUPAFTER201, T11.3): si la cuenta se creó y no pudo iniciar sesión, c4 abre c1 en su lugar del historial, con el correo escrito en el estado del historial (`typedEmailState`, el mismo que lleva de c1 a c8), nunca en la dirección. c1 lo lee una sola vez como el texto con el que empieza su campo y enseguida sustituye su entrada por otra sin estado, conservando su consulta, como c8. c4 también sale del historial al ir a c7: su código ya está gastado, y «Atrás» solo llevaría a un formulario que responde que se usó.
 - **La excepción de `UnverifiedEmailGate`:** `/sign-up` es una de las direcciones que una cuenta sin verificar puede ver. Sin ella, la sesión que abre el alta, todavía sin verificar, mandaría a c7 en medio del formulario, antes de que la pantalla termine de pedir el primer correo. Quien llega a c4 ya con sesión sigue yendo a la portada y de allí a c7, como en c1: la excepción no cambia esa regla, y quien se queda en c4 es el que la retiene.
+
+## Ampliación del 7/12/2026: 17a, el onboarding (T11.4)
+
+**Decide:** Claude, en T11.4, con el reparto del orquestador; D-ONBOARDING, D-ONBOARDINGROUTE y D-ONBOARDINGNEXT son del PO.
+
+- **17a, `/onboarding`,** va dentro de `RequireSession` y se carga aparte. Sin sesión, a c1 con la vuelta; con el correo sin verificar, `UnverifiedEmailGate` la lleva a c7, como a cualquier otra dirección. Es una sola pantalla: 17b es su estado con una opción elegida y s2, la misma pantalla a 320 pt y al 200 % (D-ONBOARDINGROUTE). La dirección vive en `features/sign-in/return-path.ts` con las demás (`ONBOARDING_PATH`).
+- **Por dónde se llega,** siempre en el lugar de la pantalla anterior en el historial, y solo si `onboardingAnswer` es `null`: desde c7, tras «Ya lo verifiqué»; desde «Continuar» de c9, con sesión; y desde c1, tras iniciar sesión. Con respuesta, las tres siguen llevando adonde llevaban. ADR-0011 explica de dónde sale la respuesta en cada una.
+- **En c1, 17a va antes que la vuelta,** que 17a no conserva: «Continuar» lleva a la portada (D-ONBOARDINGNEXT). Es lo que dicen G2 § 15, «El recorrido», y la tarea; solo ocurre a una cuenta sin respuesta, que llegue a c1 con `next`, como desde c15.
+- **c7 al abrirse** con el correo ya verificado sigue llevando a la portada, sin preguntar a la API: la pregunta vuelve en el siguiente inicio de sesión.
+- **«Continuar» de 17a** guarda la respuesta y lleva a la portada, en el lugar de 17a, hasta que M5 traiga 17c (D-ONBOARDINGNEXT). La pregunta no se salta (G2 § 4): sin respuesta, «Continuar» está inactivo y enfocable, y al pulsarlo dice `onboarding.error` en el pie, sin avanzar. Salir por la cabecera no guarda nada, y la pregunta vuelve en el siguiente inicio de sesión (D-ONBOARDING). Lo que hace tras guardar no navega si la persona ya se fue (`useOnScreen`).
+- **No usa `FormPage`.** Su título, la pregunta, nombra el grupo de opciones (G2 § 4, `aria-labelledby`), y el título de la plantilla no tiene un `id`; y G2 § 4 dibuja para 17a un pie fijo, que la plantilla no tiene. Su columna toma las medidas de una página de formulario, así que tampoco añade margen a los lados. El pie, con el error encima de «Continuar», es `position: sticky` al final de la página, con el fondo de la página, para que se vea sin desplazar a 320 pt y al 200 % (s2, E03-3). El borde que el tablero dibuja encima del pie de s2 no está: CSS no sabe si el contenido pasa por debajo.
 
 ## Fuentes
 

@@ -75,9 +75,13 @@ test.describe('Signing up with an invitation (c4)', () => {
     await expect(page.getByRole('main').getByText(email)).toBeVisible();
 
     // c7 sends nothing when it opens, so the link can only come from the email that c4 asked for.
+    // The new account has not answered the question of onboarding, so c7 leads to 17a (T11.4).
     await verifyEmailInEmulator(request, email);
     await page.getByRole('main').getByRole('button', { name: 'Ya lo verifiqué' }).click();
-    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(page).toHaveURL(`${WEB_URL}/onboarding`);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+      '¿Cómo sueles cocinar?',
+    );
   });
 
   // D-SIGNUPAFTER201 (PO, 7/12/2026): once the account exists, its code is spent, so c4 never sends

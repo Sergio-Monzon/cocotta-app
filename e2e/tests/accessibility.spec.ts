@@ -264,6 +264,36 @@ const STATES = [
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
     },
   },
+  // 17a, 17b (G2 § 4). Their behavior is tested in `onboarding.spec.ts`; here, only what each
+  // state looks like.
+  {
+    name: 'asking the question of onboarding (17a)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+    },
+  },
+  {
+    name: 'asking the question of onboarding, with its error (17a)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+      // With Enter, as Playwright never clicks a control with `aria-disabled`: it waits for it.
+      await page.getByRole('main').getByRole('button', { name: 'Continuar' }).press('Enter');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'elige una opción' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with an answer to the question of onboarding chosen (17b)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+      const daily = page
+        .getByRole('main')
+        .getByRole('radio', { name: 'Cocino a diario o de forma profesional' });
+      await daily.click();
+      await expect(daily).toHaveAttribute('aria-checked', 'true');
+    },
+  },
   {
     name: 'with the session expired (c15)',
     async reach(page: Page) {
@@ -317,6 +347,25 @@ async function reachVerifyEmail(page: Page): Promise<void> {
   await signInWith(page, credentials);
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
     'Revisa tu correo',
+  );
+}
+
+/**
+ * Reaches 17a with the account of the README, whose email is verified, and an API that answers
+ * `GET /me` with an account without an answer, only to show the state: the real question is tested
+ * in `onboarding.spec.ts`, and this needs no account for each theme.
+ */
+async function reachOnboarding(page: Page): Promise<void> {
+  await page.route(`${API_URL}/me`, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { ...UNVERIFIED_ACCOUNT, alias: 'demo', emailVerified: true },
+    }),
+  );
+  await page.goto('/sign-in');
+  await signInWith(page, await readmeCredentials());
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+    '¿Cómo sueles cocinar?',
   );
 }
 
