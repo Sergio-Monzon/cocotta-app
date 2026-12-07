@@ -1910,6 +1910,11 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
     - `pnpm test:stories` y `pnpm lint:css` no se ejecutan, porque no cambió ninguna historia ni ningún CSS.
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
+- 2026-12-07 · **La revisión nativa de D-SIGNUPLOSTRESPONSE, aprobada.** Ruta: en línea. Desde `6a134b7` hasta `20424c3`, 7 archivos y 315 líneas, con las lentes de riesgo, resiliencia y fiabilidad, subida a riesgo alto por seguridad (punto 2). Linaje `review-546e30489f296b3a`, aprobado y con el acuse hecho, sin bloqueos. Quedan para seguimiento:
+  - **R4-001, aviso:** la marca de la respuesta perdida no se borra tras recuperar ni tras un error definitivo, así que otro envío posterior con uno de los cuatro rechazos también intenta iniciar sesión. Sin daño visible: si la cuenta no es de la persona, el inicio de sesión falla y sale el error del campo; pero gasta un intento del freno de Identity Platform.
+  - **R1, aviso:** la recuperación depende solo de esa marca del navegador. Sin riesgo nuevo: inicia sesión con lo que la persona escribió, y la contraseña solo va al SDK (D-SIGNUPPASS).
+  - **R4 y R3, sugerencias:** ninguna métrica dice cuántas veces se entra en la recuperación, y falta la prueba de `IDENTITY_SDK_START_FAILED` en ese camino.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
