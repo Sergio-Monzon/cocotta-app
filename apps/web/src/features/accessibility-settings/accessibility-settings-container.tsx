@@ -39,7 +39,9 @@ interface AccessibilitySettingsContainerProps {
  * choices into the attributes of the page has one implementation, and applies at once, but for a
  * theme or a contrast within `motion.limit.luminance-interval-min` of the last one (D-ACCFLASH).
  * When the sheet closes, the focus goes back to the button. Choices that the page got from elsewhere,
- * another tab or the account at sign-in, show when the sheet opens, and at once while it is open.
+ * another tab or the account at sign-in, show when the sheet opens; those of another tab also show
+ * at once while it is open, through the `storage` event of `theme.js`. A sign-in never happens with
+ * the sheet open, because it is modal.
  * It holds the state, and leaves what is on screen to `IconButton` and the view (ADR-0004).
  */
 export function AccessibilitySettingsContainer({ onApplied }: AccessibilitySettingsContainerProps) {
