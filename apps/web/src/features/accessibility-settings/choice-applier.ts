@@ -6,11 +6,21 @@ export interface ChoiceApplier {
   choose(choices: AccessibilityChoices): void;
   /** Applies at once what is still waiting, and waits no longer: the sheet is leaving the page. */
   flush(): void;
+  /**
+   * Another place applied `choices` on the page: another tab, or the account at sign-in (D-ACCSYNC).
+   * If they are not what this applier applied last, it takes them as applied and as chosen, saves
+   * nothing, and lets a running interval go on, so D-ACCFLASH still holds. Returns whether it took
+   * them; if not, a theme or a contrast that waits for its interval is still the last choice.
+   */
+  adopt(choices: AccessibilityChoices): boolean;
 }
 
 /** Whether two sets of choices give the screen the same luminance: the same theme and contrast. */
 const sameLuminance = (one: AccessibilityChoices, other: AccessibilityChoices) =>
   one.theme === other.theme && one.contrast === other.contrast;
+
+const sameChoices = (one: AccessibilityChoices, other: AccessibilityChoices) =>
+  sameLuminance(one, other) && one.motion === other.motion && one.textScale === other.textScale;
 
 /**
  * D-ACCFLASH (PO, 23/11/2026): a theme or a contrast changes the luminance of the whole screen, and
@@ -68,6 +78,12 @@ export function createChoiceApplier(
       clearTimeout(timer);
       timer = undefined;
       if (!sameLuminance(latest, applied)) apply(withLatestLuminance());
+    },
+    adopt(choices) {
+      if (sameChoices(choices, applied)) return false;
+      applied = choices;
+      latest = choices;
+      return true;
     },
   };
 }

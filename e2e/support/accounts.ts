@@ -218,3 +218,43 @@ export async function onboardingAnswerOf(
   expect(me.ok()).toBe(true);
   return ((await me.json()) as { onboardingAnswer: unknown }).onboardingAnswer;
 }
+
+/** An ID token of the emulator for an account, as the web SDK gets one when it signs in. */
+async function idTokenOf(
+  request: APIRequestContext,
+  { email, password }: { email: string; password: string },
+): Promise<string> {
+  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
+    data: { email, password, returnSecureToken: true },
+  });
+  expect(signedIn.ok()).toBe(true);
+  return ((await signedIn.json()) as { idToken: string }).idToken;
+}
+
+/**
+ * The choices of ACC-1 that the API keeps for an account, or `null` while it has none, read with a
+ * token of the emulator, as the web reads them with `GET /me` (D-ACCSYNCAPI).
+ */
+export async function accessibilityOf(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+): Promise<unknown> {
+  const me = await request.get(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+  });
+  expect(me.ok()).toBe(true);
+  return ((await me.json()) as { accessibility: unknown }).accessibility;
+}
+
+/** Keeps choices of ACC-1 in an account with `PATCH /me`, as another device of the person does. */
+export async function keepAccessibilityOf(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+  accessibility: Record<string, string | number>,
+): Promise<void> {
+  const changed = await request.patch(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+    data: { accessibility },
+  });
+  expect(changed.ok()).toBe(true);
+}

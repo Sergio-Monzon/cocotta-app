@@ -11,7 +11,8 @@ import { CodedError } from '../../src/shared/errors/coded-error';
 import { CODES } from '../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
-import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
+import type { AccessibilityChoices } from '../../src/shared/preferences/accessibility-preferences';
+import { FAKE_UID, fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
 import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
 
 /**
@@ -90,6 +91,10 @@ describe('App', () => {
     window.cocottaAccessibility = {
       read: () => ({ theme: 'system', contrast: 'system', motion: 'system', textScale: 1 }),
       save: (choices) => choices,
+      subscribe: () => () => undefined,
+      pendingAccount: () => null,
+      markPending: () => undefined,
+      clearPending: () => undefined,
     };
   });
 
@@ -796,6 +801,123 @@ describe('App', () => {
       expect(`${window.location.pathname}${window.location.search}`).toBe(
         '/sign-in?next=%2Fonboarding',
       );
+    });
+  });
+
+  // D-ACCSYNC and D-ACCSYNCFAIL: the choices of ACC-1 go with the account, through the sync that
+  // the page makes once, which the sheet, c1 and the session reach.
+  describe('with the choices of ACC-1 and the account', () => {
+    const SYSTEM: AccessibilityChoices = {
+      theme: 'system',
+      contrast: 'system',
+      motion: 'system',
+      textScale: 1,
+    };
+    const ACCOUNT: AccessibilityChoices = { ...SYSTEM, contrast: 'more', textScale: 1.25 };
+    let kept: AccessibilityChoices;
+    let mark: string | null;
+    const save = vi.fn((choices: AccessibilityChoices) => {
+      kept = choices;
+      return choices;
+    });
+
+    /** The API: the account after `GET /me` and `PATCH /me`, and the status on the home page. */
+    function answerAll(accessibility: AccessibilityChoices | null) {
+      return (request: Request) =>
+        Promise.resolve(
+          new URL(request.url).pathname === '/me'
+            ? Response.json({
+                alias: 'demo',
+                emailVerified: true,
+                timeZone: 'Europe/Madrid',
+                pendingTimeZone: null,
+                onboardingAnswer: 'gusto',
+                aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+                accessibility,
+              })
+            : Response.json({ status: 'ok' }),
+        );
+    }
+
+    /** What each `PATCH /me` carried, in order. */
+    async function patched(): Promise<unknown[]> {
+      const fetch = vi.mocked(globalThis.fetch as (request: Request) => Promise<Response>);
+      const requests = fetch.mock.calls
+        .map(([request]) => request)
+        .filter((request) => request.method === 'PATCH');
+      return Promise.all(requests.map((request) => request.clone().json()));
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+      Element.prototype.scrollIntoView = vi.fn();
+      kept = SYSTEM;
+      mark = null;
+      save.mockClear();
+      window.cocottaAccessibility = {
+        read: () => kept,
+        save,
+        subscribe: () => () => undefined,
+        pendingAccount: () => mark,
+        markPending: (account) => {
+          mark = account;
+        },
+        clearPending: (account) => {
+          if (mark === account) mark = null;
+        },
+      };
+    });
+
+    it('sends each choice of the sheet to the account of the session', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/', session, answerAll(null));
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+
+      fireEvent.click(
+        within(screen.getByRole('banner')).getByRole('button', { name: 'Accesibilidad' }),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: 'Reducido' }));
+      await act(settle);
+
+      expect(await patched()).toEqual([{ accessibility: { ...SYSTEM, motion: 'reduce' } }]);
+      expect(mark).toBeNull();
+    });
+
+    it('applies the choices of the account when c1 signs in', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/sign-in', session, answerAll(ACCOUNT));
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+      const main = within(screen.getByRole('main'));
+      fireEvent.change(await main.findByRole('textbox', { name: 'Correo electrónico' }), {
+        target: { value: 'demo@example.com' },
+      });
+      fireEvent.change(main.getByLabelText('Contraseña', { selector: 'input' }), {
+        target: { value: 'tomate azul lunes cuchara' },
+      });
+      fireEvent.click(main.getByRole('button', { name: 'Iniciar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(save).toHaveBeenCalledExactlyOnceWith(ACCOUNT);
+      expect(await patched()).toEqual([]);
+    });
+
+    it('sends what waits for the account when the page opens with its session', async () => {
+      mark = FAKE_UID;
+
+      // The API never answers here, so the choices keep waiting.
+      await renderSignedInAt('/', true);
+      await act(settle);
+
+      expect(await patched()).toEqual([{ accessibility: SYSTEM }]);
+      expect(mark).toBe(FAKE_UID);
     });
   });
 

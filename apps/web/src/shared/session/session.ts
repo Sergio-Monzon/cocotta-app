@@ -32,9 +32,11 @@ export interface SignedInUser {
 
 /**
  * What the session reads of the `User` of the SDK. The email is only shown on c7, never kept in the
- * state of the page, written or reported.
+ * state of the page, written or reported. The uid only marks, on this device, the account that the
+ * choices of ACC-1 have still to reach (D-ACCSYNCFAIL); it is never reported either.
  */
 export interface IdentityUser extends SignedInUser {
+  readonly uid: string;
   readonly email: string | null;
   readonly emailVerified: boolean;
 }
@@ -133,6 +135,8 @@ export interface Session extends ApiSession, SessionActions {
   readonly subscribe: (listener: () => void) => () => void;
   /** Loads the SDK and follows the session, until the returned function is called. */
   readonly follow: () => () => void;
+  /** The uid of the account signed in, or `undefined` while no one is (D-ACCSYNCFAIL). */
+  readonly accountId: () => string | undefined;
 }
 
 const UNKNOWN: SessionState = Object.freeze({ status: 'unknown' });
@@ -207,6 +211,7 @@ export function createSession(
       };
     },
     signedInUser: () => user,
+    accountId: () => user?.uid,
     expire(person) {
       if (person !== user || state.status !== 'signed-in') return;
       show({ ...state, expired: true });

@@ -4,6 +4,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { GuestRoute } from '../../../src/app/route-guard';
+import type { AccessibilitySync } from '../../../src/features/accessibility-sync/accessibility-sync';
 import { typedEmailState } from '../../../src/features/sign-in/return-path';
 import { SignUpContainer } from '../../../src/features/sign-up/sign-up-container';
 import { createApiClient } from '../../../src/shared/api/client';
@@ -39,7 +40,10 @@ function refused(status: number, code: string) {
  * c4 on its route, signed out, as the app has it: held by the guard of that route, with the session
  * of the page and the API client that signs its requests, and a stand-in for c7 and the home page.
  */
-async function openSignUp(answer: () => Response | Promise<Response> = created) {
+async function openSignUp(
+  answer: () => Response | Promise<Response> = created,
+  accessibilitySync?: Pick<AccessibilitySync, 'signedIn'>,
+) {
   const fetch = vi.fn<(request: Request) => Promise<Response>>(() => Promise.resolve(answer()));
   vi.stubGlobal('fetch', fetch);
   const identity = fakeIdentity();
@@ -59,7 +63,12 @@ async function openSignUp(answer: () => Response | Promise<Response> = created) 
               <Route path="/sign-up">
                 <GuestRoute>
                   {(hold) => (
-                    <SignUpContainer client={client} reportError={reportError} holdRoute={hold} />
+                    <SignUpContainer
+                      client={client}
+                      reportError={reportError}
+                      accessibilitySync={accessibilitySync}
+                      holdRoute={hold}
+                    />
                   )}
                 </GuestRoute>
               </Route>
@@ -196,6 +205,17 @@ describe('SignUpContainer', () => {
       expect(identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(EMAIL, PASSWORD);
       expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
       expect(location.history).toEqual(['/verify-email']);
+    });
+
+    // D-ACCSYNC: the new account adopts the choices of ACC-1 of the device.
+    it('hands the new account to the sync of ACC-1 of the page', async () => {
+      const accessibilitySync = { signedIn: vi.fn() };
+      await openSignUp(created, accessibilitySync);
+
+      fillAndSend();
+
+      await screen.findByText('Verify');
+      expect(accessibilitySync.signedIn).toHaveBeenCalledExactlyOnceWith(null);
     });
 
     it('sends the alias in lowercase, as the field shows it', async () => {

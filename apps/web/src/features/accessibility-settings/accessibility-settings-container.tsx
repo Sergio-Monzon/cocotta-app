@@ -25,24 +25,40 @@ function preferencesOfThePage(): AccessibilityPreferences {
   return preferences;
 }
 
+interface AccessibilitySettingsContainerProps {
+  /**
+   * Hears each set of choices once the sheet applies it, after the interval of D-ACCFLASH, so that
+   * it reaches the account (D-ACCSYNC, `features/accessibility-sync`).
+   */
+  onApplied?: ((choices: AccessibilityChoices) => void) | undefined;
+}
+
 /**
  * The header button «Accesibilidad» and the settings sheet that it opens (G2 § 14, D-ACCENTRY and
  * D-ACCSHEET). Each choice goes through `window.cocottaAccessibility.save`, so the rule that turns
  * choices into the attributes of the page has one implementation, and applies at once, but for a
  * theme or a contrast within `motion.limit.luminance-interval-min` of the last one (D-ACCFLASH).
- * When the sheet closes, the focus goes back to the button. It holds the state, and leaves what is
- * on screen to `IconButton` and the view (ADR-0004).
+ * When the sheet closes, the focus goes back to the button. Choices that the page got from elsewhere,
+ * another tab or the account at sign-in, show when the sheet opens, and at once while it is open.
+ * It holds the state, and leaves what is on screen to `IconButton` and the view (ADR-0004).
  */
-export function AccessibilitySettingsContainer() {
-  const [{ initial, applier }] = useState(() => {
-    const preferences = preferencesOfThePage();
-    const kept = preferences.read();
+export function AccessibilitySettingsContainer({ onApplied }: AccessibilitySettingsContainerProps) {
+  /** The listener of the page, read when a choice applies, which may be after an interval. */
+  const appliedListener = useRef(onApplied);
+  useEffect(() => {
+    appliedListener.current = onApplied;
+  }, [onApplied]);
+  const [{ preferences, initial, applier }] = useState(() => {
+    const page = preferencesOfThePage();
+    const kept = page.read();
     return {
+      preferences: page,
       initial: kept,
       applier: createChoiceApplier(
         kept,
         (choices) => {
-          preferences.save(choices);
+          page.save(choices);
+          appliedListener.current?.(choices);
         },
         () => durationToken(document.documentElement, LUMINANCE_INTERVAL),
       ),
@@ -51,6 +67,15 @@ export function AccessibilitySettingsContainer() {
   const [choices, setChoices] = useState(initial);
   /** The choices as the last press left them, also before React renders them. */
   const latest = useRef(initial);
+
+  /** Takes what the page has now, if another place applied it (`ChoiceApplier.adopt`). */
+  const [refresh] = useState(() => () => {
+    const kept = preferences.read();
+    if (!applier.adopt(kept)) return;
+    latest.current = kept;
+    setChoices(kept);
+  });
+  useEffect(() => preferences.subscribe(refresh), [preferences, refresh]);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -87,6 +112,7 @@ export function AccessibilitySettingsContainer() {
         name="accessibility"
         labelId="accesibilidad.abrir"
         onClick={() => {
+          refresh();
           setOpen(true);
         }}
       />

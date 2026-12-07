@@ -12,17 +12,22 @@ export const SENTINEL_TOKEN = 'sentinel-id-token-0f9e8d7c';
 /** The email of the person of `fakeUser`, which c7 shows on screen and nothing writes elsewhere. */
 export const FAKE_EMAIL = 'demo@example.com';
 
+/** The uid of the person of `fakeUser`, unless a test gives another one. */
+export const FAKE_UID = 'uid-demo-0001';
+
 /**
- * A person signed in, as the `User` of the SDK has it: the email, whether it is verified, and
- * tokens. One object for the whole session, as the SDK keeps it: reading the person again changes
- * its `emailVerified` in place.
+ * A person signed in, as the `User` of the SDK has it: the uid, the email, whether it is verified,
+ * and tokens. One object for the whole session, as the SDK keeps it: reading the person again
+ * changes its `emailVerified` in place.
  */
 export function fakeUser({
   emailVerified = true,
   tokens = [SENTINEL_TOKEN],
-}: { emailVerified?: boolean; tokens?: string[] } = {}) {
+  uid = FAKE_UID,
+}: { emailVerified?: boolean; tokens?: string[]; uid?: string } = {}) {
   let next = 0;
   return {
+    uid,
     email: FAKE_EMAIL,
     emailVerified,
     // Each call gives the next token of the list, and the last one again once the list runs out.

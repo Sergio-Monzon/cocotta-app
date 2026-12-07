@@ -13,6 +13,7 @@ import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import type { SessionActions } from '../../shared/session/session';
+import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync';
 
 /** What the person wrote on c1. Neither is kept, written or reported anywhere. */
 export interface Credentials {
@@ -44,6 +45,8 @@ interface SignInDependencies {
   readonly client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   readonly reportError?: ReportHandledError | undefined;
+  /** The choices of ACC-1 with the account, which takes those of `GET /me` (D-ACCSYNC). */
+  readonly accessibility?: Pick<AccessibilitySync, 'signedIn'> | undefined;
 }
 
 const failed = (errorId: SignInErrorId): SignInOutcome => ({ signedIn: false, errorId });
@@ -79,9 +82,10 @@ function identityFailure(failure: unknown, reportError?: ReportHandledError): Si
  * `GET /me` answers 401 `ACCOUNT_NOT_FOUND` to a user of Identity Platform without an account here,
  * such as the orphan of a sign-up that failed half-way (ADR-0011). The person then gets the same
  * error as for a wrong password, signed out, so that no answer says whether an account exists.
+ * Once the person is in, the choices of ACC-1 of the account go to `accessibility` (D-ACCSYNC).
  */
 export async function signInToAccount(
-  { session, client, reportError }: SignInDependencies,
+  { session, client, reportError, accessibility }: SignInDependencies,
   { email, password }: Credentials,
 ): Promise<SignInOutcome> {
   let person: { emailVerified: boolean };
@@ -132,6 +136,8 @@ export async function signInToAccount(
     reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
     return undo('comun.error_servidor');
   }
+  // D-ACCSYNCAPI: the choices of ACC-1 come in this same read, and the person is in now.
+  accessibility?.signedIn(account.data.accessibility);
   // D-PASSWORD: unverified if either says so, the SDK or the token that the API read.
   return {
     signedIn: true,

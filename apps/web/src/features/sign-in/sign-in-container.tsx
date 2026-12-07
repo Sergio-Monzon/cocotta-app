@@ -6,6 +6,7 @@ import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync';
 import {
   arrivedSignedOut,
   ONBOARDING_PATH,
@@ -24,6 +25,8 @@ interface SignInContainerProps {
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
+  /** The choices of ACC-1 with the account (D-ACCSYNC). Absent where nothing syncs them. */
+  accessibilitySync?: Pick<AccessibilitySync, 'signedIn'> | undefined;
   /**
    * Holds the route while it signs in, so that the session it opens does not send the screen away
    * before it has asked the API for the account (`GuestRoute` of `app/route-guard.tsx`).
@@ -49,7 +52,12 @@ function landing(account: { emailVerified: boolean; onboarded: boolean }, search
  * question of onboarding has no answer goes to 17a instead of the way back, which 17a does not keep
  * (G2 § 15, «El recorrido»; D-ONBOARDING). Each step takes the place of c1 in the history.
  */
-export function SignInContainer({ client, reportError, holdRoute }: SignInContainerProps) {
+export function SignInContainer({
+  client,
+  reportError,
+  accessibilitySync,
+  holdRoute,
+}: SignInContainerProps) {
   const session = useSessionActions();
   const [, navigate] = useLocation();
   const search = useSearch();
@@ -83,7 +91,10 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
     holdRoute(true);
     setScreen({ sending: true });
 
-    const outcome = await signInToAccount({ session, client, reportError }, credentials);
+    const outcome = await signInToAccount(
+      { session, client, reportError, accessibility: accessibilitySync },
+      credentials,
+    );
     // The person left c1 while it signed in, as with «Cocotta» in the header: the screen that
     // closed sends them nowhere, and has no state left to change.
     if (!onScreen.current) return;

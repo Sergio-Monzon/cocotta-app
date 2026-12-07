@@ -9,6 +9,7 @@ import { AccessibilitySettingsContainer } from '../../../src/features/accessibil
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
+import type { AccessibilityChoices } from '../../../src/shared/preferences/accessibility-preferences';
 import { clearPageStyles, stylePage } from '../../shared/ui/page-styles';
 
 // The script that the page loads before anything else, run as the page runs it: the container goes
@@ -32,13 +33,26 @@ function runScript(stored?: object) {
   runInThisContext(SCRIPT);
 }
 
-function renderSettings() {
+function renderSettings(onApplied?: (choices: AccessibilityChoices) => void) {
   return render(
     <AppIntlProvider>
-      <AccessibilitySettingsContainer />
+      <AccessibilitySettingsContainer onApplied={onApplied} />
     </AppIntlProvider>,
   );
 }
+
+/** What the browser does in this tab when another tab of the same site keeps new choices. */
+function anotherTabStores(choices: AccessibilityChoices) {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, ...choices }));
+  window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
+}
+
+const SYSTEM: AccessibilityChoices = {
+  theme: 'system',
+  contrast: 'system',
+  motion: 'system',
+  textScale: 1,
+};
 
 const openButton = () => screen.getByRole('button', { name: 'Accesibilidad' });
 const group = (name: string) => screen.getByRole('group', { name });
@@ -202,5 +216,80 @@ describe('AccessibilitySettingsContainer', () => {
   it('throws with a code when the script before the first paint did not run', () => {
     expect(() => renderSettings()).toThrow(CODES.ACCESSIBILITY_PREFERENCES_MISSING);
     expect(() => renderSettings()).toThrow(CodedError);
+  });
+
+  // D-ACCSYNC: each choice that the sheet applies reaches the account, after D-ACCFLASH.
+  it('tells the page each set of choices that it applies, when it applies it', () => {
+    vi.useFakeTimers();
+    runScript();
+    const onApplied = vi.fn<(choices: AccessibilityChoices) => void>();
+    renderSettings(onApplied);
+    fireEvent.click(openButton());
+
+    fireEvent.click(option('Tema', 'Oscuro'));
+    fireEvent.click(option('Tema', 'Claro'));
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    act(() => {
+      vi.advanceTimersByTime(INTERVAL);
+    });
+
+    expect(onApplied.mock.calls).toEqual([
+      [{ ...SYSTEM, theme: 'dark' }],
+      [{ ...SYSTEM, theme: 'dark', motion: 'reduce' }],
+      [{ ...SYSTEM, theme: 'light', motion: 'reduce' }],
+    ]);
+  });
+
+  it('shows in the open sheet the choices that another tab keeps', () => {
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+
+    act(() => {
+      anotherTabStores({ ...SYSTEM, theme: 'dark', textScale: 2 });
+    });
+
+    expect(option('Tema', 'Oscuro').checked).toBe(true);
+    expect(option('Tamaño del texto', '200 %').checked).toBe(true);
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    expect(stored()).toEqual({ v: 1, ...SYSTEM, theme: 'dark', textScale: 2, motion: 'reduce' });
+  });
+
+  // D-ACCSYNC: at sign-in, the choices of the account apply on the device, with the sheet closed.
+  it('opens with the choices applied meanwhile without it, and keeps them with the next change', () => {
+    runScript();
+    renderSettings();
+    window.cocottaAccessibility?.save({ ...SYSTEM, contrast: 'more', textScale: 1.5 });
+
+    fireEvent.click(openButton());
+
+    expect(option('Contraste', 'Más contraste').checked).toBe(true);
+    expect(option('Tamaño del texto', '150 %').checked).toBe(true);
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    expect(stored()).toEqual({
+      v: 1,
+      ...SYSTEM,
+      contrast: 'more',
+      textScale: 1.5,
+      motion: 'reduce',
+    });
+  });
+
+  it('keeps a theme that waits for its interval when the sheet opens again', () => {
+    vi.useFakeTimers();
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+    fireEvent.click(option('Tema', 'Oscuro'));
+    fireEvent.click(option('Tema', 'Claro'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+
+    fireEvent.click(openButton());
+
+    expect(option('Tema', 'Claro').checked).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(INTERVAL);
+    });
+    expect(root.dataset.theme).toBe('light');
   });
 });

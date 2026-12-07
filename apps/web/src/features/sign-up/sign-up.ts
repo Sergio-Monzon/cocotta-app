@@ -19,6 +19,7 @@ import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import type { SessionActions } from '../../shared/session/session';
+import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync';
 
 /** The fields of c4, in the order of the screen (G2 § 15, c4). */
 export const SIGN_UP_FIELDS = ['code', 'email', 'password', 'alias'] as const;
@@ -78,6 +79,11 @@ interface SignUpDependencies {
   readonly client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   readonly reportError?: ReportHandledError | undefined;
+  /**
+   * The choices of ACC-1 with the account: a new one has none, so it adopts those of the device
+   * (D-ACCSYNC), once it is signed in.
+   */
+  readonly accessibility?: Pick<AccessibilitySync, 'signedIn'> | undefined;
 }
 
 const CREATED: SignUpOutcome = { kind: 'created' };
@@ -238,7 +244,7 @@ async function sendFirstEmail(
  * that there is no connection, and the next send tries again.
  */
 async function recoverLostSuccess(
-  { session, reportError }: SignUpDependencies,
+  { session, reportError, accessibility }: SignUpDependencies,
   form: SignUpForm,
   refused: SignUpOutcome,
 ): Promise<SignUpOutcome> {
@@ -262,6 +268,7 @@ async function recoverLostSuccess(
     reportError?.(new CodedError(CODES.IDENTITY_SIGN_IN_FAILED));
     return refused;
   }
+  accessibility?.signedIn(null);
   if (!person.emailVerified) await sendFirstEmail(session, reportError);
   return CREATED;
 }
@@ -275,7 +282,7 @@ async function recoverLostSuccess(
  * failed, and `created-signed-out` if signing in failed, to sign in on c1.
  */
 export async function createAccount(
-  { session, client, reportError }: SignUpDependencies,
+  { session, client, reportError, accessibility }: SignUpDependencies,
   form: SignUpForm,
   timeZone: string,
   { afterLostAnswer = false }: SignUpHistory = {},
@@ -309,7 +316,7 @@ export async function createAccount(
     const refused = refusal(answer.error, reportError);
     // D-SIGNUPLOSTRESPONSE: never a new `POST`, only a sign-in with what is written now.
     return afterLostAnswer && LOST_SUCCESS_REFUSALS.has(apiErrorCode(answer.error))
-      ? recoverLostSuccess({ session, client, reportError }, form, refused)
+      ? recoverLostSuccess({ session, client, reportError, accessibility }, form, refused)
       : refused;
   }
 
@@ -320,6 +327,7 @@ export async function createAccount(
     reportSignInFailure(failure, reportError);
     return CREATED_SIGNED_OUT;
   }
+  accessibility?.signedIn(null);
   await sendFirstEmail(session, reportError);
   return CREATED;
 }

@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandler } from 'wouter';
 
 import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
+import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
@@ -87,8 +88,16 @@ const replaceSamePage: AroundNavHandler = (navigate, to, options) => {
   navigate(to, samePage ? { ...options, replace: true } : options);
 };
 
-/** The page and its screens, one for each route of ADR-0012. */
+/**
+ * The page and its screens, one for each route of ADR-0012. The choices of ACC-1 go with the
+ * account (D-ACCSYNC): the sheet hands over each one that it applies, c1 and c4 what the sign-in
+ * finds, and the sync itself listens to the session and the connection for what still waits.
+ */
 export function App({ apiClient, session, reportError }: AppProps) {
+  const [accessibilitySync] = useState(() =>
+    createAccessibilitySync({ session, client: apiClient, reportError }),
+  );
+  useEffect(() => accessibilitySync.follow(), [accessibilitySync]);
   return (
     <AppIntlProvider>
       <SessionProvider session={session}>
@@ -108,7 +117,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 </RouteLink>
                 <div className={styles.actions}>
                   <SessionSlotContainer />
-                  <AccessibilitySettingsContainer />
+                  <AccessibilitySettingsContainer onApplied={accessibilitySync.changed} />
                 </div>
               </header>
               <main>
@@ -136,6 +145,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               <SignInContainer
                                 client={apiClient}
                                 reportError={reportError}
+                                accessibilitySync={accessibilitySync}
                                 holdRoute={hold}
                               />
                             )}
@@ -158,6 +168,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               <SignUpContainer
                                 client={apiClient}
                                 reportError={reportError}
+                                accessibilitySync={accessibilitySync}
                                 holdRoute={hold}
                               />
                             )}
