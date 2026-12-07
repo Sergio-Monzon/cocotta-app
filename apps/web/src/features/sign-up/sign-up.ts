@@ -55,15 +55,7 @@ export type SignUpOutcome =
   | { readonly kind: 'created' }
   /** The account exists, but signing in failed: the person signs in on c1 (D-SIGNUPAFTER201). */
   | { readonly kind: 'created-signed-out' }
-  | {
-      readonly kind: 'field-errors';
-      readonly errors: SignUpFieldErrors;
-      /**
-       * Identity Platform refused what is written after a lost answer, so that answer was not this
-       * account (D-SIGNUPLOSTRESPONSE): the screen forgets it, and later refusals sign in no more.
-       */
-      readonly lostAnswerSettled?: true;
-    }
+  | { readonly kind: 'field-errors'; readonly errors: SignUpFieldErrors }
   | {
       readonly kind: 'error';
       readonly errorId: SignUpErrorId;
@@ -259,13 +251,9 @@ async function recoverLostSuccess(
         case CODES.IDENTITY_NETWORK_FAILED:
         case CODES.IDENTITY_SDK_UNAVAILABLE:
           return failed('comun.sin_conexion');
-        // The expected answer when the account is someone else's, which settles the lost answer.
+        // The expected answer when the account is someone else's, and the throttle (D-BRUTE), or
+        // an SDK that the session already reported when it started.
         case CODES.IDENTITY_CREDENTIALS_REJECTED:
-          return refused.kind === 'field-errors'
-            ? { ...refused, lostAnswerSettled: true }
-            : refused;
-        // The throttle (D-BRUTE), or an SDK that the session already reported when it started:
-        // nothing is known of the account yet, so the next refusal signs in again.
         case CODES.IDENTITY_SIGN_IN_THROTTLED:
         case CODES.IDENTITY_SDK_START_FAILED:
           return refused;

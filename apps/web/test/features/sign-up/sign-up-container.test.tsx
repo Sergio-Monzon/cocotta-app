@@ -322,12 +322,14 @@ describe('SignUpContainer', () => {
       expect(written()).toEqual([CODE, EMAIL, PASSWORD, ALIAS]);
     });
 
-    // R4-001 of its native review: once Identity Platform refuses what is written, the lost answer
-    // was not this account, and a later refusal is only a refusal. Each sign-in spends one try of
-    // the throttle of Identity Platform (D-BRUTE).
-    it('signs in no more once the credentials were refused, and shows the refusal', async () => {
+    // R4-001 of its native review was undone: refused credentials do not settle the lost answer,
+    // because what is written now may differ from what the lost send carried, and c4 never keeps
+    // that password (D-SIGNUPPASS). Each later refusal of the four signs in again, at the cost of
+    // one try of the throttle of Identity Platform (D-BRUTE).
+    it('signs in again after refused credentials, and opens c7 once the password is the one of the lost send', async () => {
+      const otherPassword = 'pimiento verde martes tenedor';
       let sends = 0;
-      const { fetch, identity } = await openSignUp(() => {
+      const { fetch, identity, location } = await openSignUp(() => {
         sends += 1;
         return sends === 1
           ? Promise.reject(new TypeError('Failed to fetch'))
@@ -339,18 +341,20 @@ describe('SignUpContainer', () => {
 
       fillAndSend();
       await screen.findByText('sin conexión', { exact: false });
-      fireEvent.click(createButton());
+      fillAndSend({ password: otherPassword });
       await screen.findByText('este código ya se ha usado', { exact: false });
       await waitFor(() => {
         expect(createButton().getAttribute('aria-disabled')).toBeNull();
       });
-      fireEvent.click(createButton());
+      fillAndSend();
 
-      await waitFor(() => {
-        expect(fetch).toHaveBeenCalledTimes(3);
-      });
-      await screen.findByText('este código ya se ha usado', { exact: false });
-      expect(identity.auth.signIn).toHaveBeenCalledOnce();
+      await screen.findByText('Verify');
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(identity.auth.signIn.mock.calls).toEqual([
+        [EMAIL, otherPassword],
+        [EMAIL, PASSWORD],
+      ]);
+      expect(location.history).toEqual(['/verify-email']);
     });
 
     // The throttle answers nothing about the account: the lost answer may still be this one.

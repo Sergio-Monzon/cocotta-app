@@ -50,8 +50,9 @@ export function SignUpContainer({ client, reportError, holdRoute }: SignUpContai
   // ref, and not the state, so that two presses before the page renders again still send once.
   const creating = useRef(false);
   // D-SIGNUPLOSTRESPONSE: an earlier send got no answer, which may have been lost after the API
-  // created the account. It stays so while the screen is open, until Identity Platform refuses what
-  // is written; nothing of what was written is kept.
+  // created the account. It stays so while the screen is open, also after Identity Platform refuses
+  // what is written: that may not be what the lost send carried, whose password nothing keeps
+  // (D-SIGNUPPASS). Nothing of what was written is kept.
   const answerLost = useRef(false);
   const onScreen = useOnScreen();
 
@@ -65,9 +66,6 @@ export function SignUpContainer({ client, reportError, holdRoute }: SignUpContai
       afterLostAnswer: answerLost.current,
     });
     if (outcome.kind === 'error' && outcome.answerLost === true) answerLost.current = true;
-    if (outcome.kind === 'field-errors' && outcome.lostAnswerSettled === true) {
-      answerLost.current = false;
-    }
     // The person left c4 while it created the account: the screen that closed sends them nowhere,
     // and has no state left to change.
     if (!onScreen.current) return;
