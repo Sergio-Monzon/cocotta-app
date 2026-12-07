@@ -406,6 +406,7 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   - **Si Identity Platform rechaza las credenciales o frena los intentos,** queda la negativa en su campo, como sin la respuesta perdida, sin informar: es lo esperado cuando el código, el alias o el correo son de otra persona. Otro fallo del SDK también deja la negativa, y se informa `IDENTITY_SIGN_IN_FAILED`.
   - **Si el inicio de sesión tampoco tiene respuesta,** c4 dice `comun.sin_conexion`, que es cierto: todavía no se sabe si la cuenta es suya, y el siguiente envío lo vuelve a intentar.
   - **Lo que se guarda:** solo que un envío de esa pantalla no tuvo respuesta, mientras sigue abierta. Nada de lo escrito, tampoco la contraseña (D-SIGNUPPASS).
+  - **Cuándo se olvida:** cuando Identity Platform rechaza las credenciales, porque entonces la respuesta perdida no era de esta cuenta, y las negativas siguientes ya no inician sesión. Cada intento gasta uno del freno de Identity Platform (D-BRUTE). El freno, un SDK que no arrancó o la falta de respuesta no dicen nada de la cuenta, así que la marca sigue (R4-001 de la revisión nativa del 7/12/2026).
 - **La contraseña** se lee del formulario al enviarlo y va en la petición y al SDK, nada más: nunca entra en el estado de la página, en un resultado, en un error ni en `reportError` (D-SIGNUPPASS). Una prueba de la web lo comprueba con una contraseña reconocible en las respuestas que se informan.
 
 ## La cuenta de la sesión: `/me` (T7, tramo 7)

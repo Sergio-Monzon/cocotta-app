@@ -303,6 +303,63 @@ describe('SignUpContainer', () => {
       expect(written()).toEqual([CODE, EMAIL, PASSWORD, ALIAS]);
     });
 
+    // R4-001 of its native review: once Identity Platform refuses what is written, the lost answer
+    // was not this account, and a later refusal is only a refusal. Each sign-in spends one try of
+    // the throttle of Identity Platform (D-BRUTE).
+    it('signs in no more once the credentials were refused, and shows the refusal', async () => {
+      let sends = 0;
+      const { fetch, identity } = await openSignUp(() => {
+        sends += 1;
+        return sends === 1
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : refused(410, 'INVITATION_USED');
+      });
+      identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+
+      fillAndSend();
+      await screen.findByText('sin conexión', { exact: false });
+      fireEvent.click(createButton());
+      await screen.findByText('este código ya se ha usado', { exact: false });
+      await waitFor(() => {
+        expect(createButton().getAttribute('aria-disabled')).toBeNull();
+      });
+      fireEvent.click(createButton());
+
+      await waitFor(() => {
+        expect(fetch).toHaveBeenCalledTimes(3);
+      });
+      await screen.findByText('este código ya se ha usado', { exact: false });
+      expect(identity.auth.signIn).toHaveBeenCalledOnce();
+    });
+
+    // The throttle answers nothing about the account: the lost answer may still be this one.
+    it('signs in again on the next refusal after the throttle', async () => {
+      let sends = 0;
+      const { fetch, identity, location } = await openSignUp(() => {
+        sends += 1;
+        return sends === 1
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : refused(410, 'INVITATION_USED');
+      });
+      identity.auth.signIn.mockRejectedValueOnce(new CodedError(CODES.IDENTITY_SIGN_IN_THROTTLED));
+
+      fillAndSend();
+      await screen.findByText('sin conexión', { exact: false });
+      fireEvent.click(createButton());
+      await screen.findByText('este código ya se ha usado', { exact: false });
+      await waitFor(() => {
+        expect(createButton().getAttribute('aria-disabled')).toBeNull();
+      });
+      fireEvent.click(createButton());
+
+      await screen.findByText('Verify');
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(identity.auth.signIn).toHaveBeenCalledTimes(2);
+      expect(location.history).toEqual(['/verify-email']);
+    });
+
     it('does not sign in on a refusal when no earlier answer was lost', async () => {
       const { identity } = await openSignUp(() => refused(410, 'INVITATION_USED'));
 

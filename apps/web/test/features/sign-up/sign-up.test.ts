@@ -394,12 +394,14 @@ describe('createAccount', () => {
       },
     );
 
+    // Refused credentials settle it: the lost answer was not this account (R4-001). The throttle
+    // settles nothing, so the next refusal signs in again.
     it.each([
-      ['refused credentials', CODES.IDENTITY_CREDENTIALS_REJECTED],
-      ['the throttle', CODES.IDENTITY_SIGN_IN_THROTTLED],
+      ['refused credentials', CODES.IDENTITY_CREDENTIALS_REJECTED, { lostAnswerSettled: true }],
+      ['the throttle', CODES.IDENTITY_SIGN_IN_THROTTLED, {}],
     ])(
       'gives the field error as without a lost answer when signing in fails for %s, unreported',
-      async (_name, code) => {
+      async (_name, code, settled) => {
         const page = await signedOutPage(answers.error(410, 'INVITATION_USED'));
         page.identity.auth.signIn.mockRejectedValueOnce(new CodedError(code));
 
@@ -408,6 +410,7 @@ describe('createAccount', () => {
         expect(outcome).toEqual({
           kind: 'field-errors',
           errors: { code: 'alta.codigo.error.usado' },
+          ...settled,
         });
         expect(page.identity.auth.sendEmailVerification).not.toHaveBeenCalled();
         expect(page.reportError).not.toHaveBeenCalled();
