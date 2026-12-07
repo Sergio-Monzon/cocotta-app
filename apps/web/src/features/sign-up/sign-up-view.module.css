@@ -1,0 +1,40 @@
+/*
+ * The note of the zone of the device and the place of the two slots of Legal, in c4 (G2 § 15,
+ * «La zona horaria en c4» and «Los huecos de Legal en c4»).
+ */
+
+/* D-TZ: the note is `caption` in `text.secondary`, as the help of c7, above the slots of Legal. */
+.note {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+/*
+ * D-LEGALSLOT: the slots keep their place until Legal gives them their texts (P-45 and P-46), and
+ * while they are empty they take no room: as an item of the group of their own, they would add the
+ * `space.stack-lg` that separates the items above «Crear la cuenta».
+ */
+.legal:empty {
+  display: none;
+}
+
+/*
+ * «Crear la cuenta» with the message of the form above it, as c1 has it (G2 § 15, «Anatomía»: the
+ * messages go above the primary button, so that they show without scrolling). The two are one item
+ * of their group: the live regions of the message stay on the page while empty, and as an item of
+ * their own they would add the gap of the group above the button.
+ */
+.send {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A message, while there is one, as far above the button as the items of a group are apart. */
+.message {
+  margin-block-end: var(--cc-space-stack-lg);
+}
