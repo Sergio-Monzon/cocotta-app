@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
-import { Redirect, useLocation } from 'wouter';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'wouter';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSession, useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { continuePath } from '../email-action/verify-link';
 import { useSignOut } from '../session/use-sign-out';
 import { ONBOARDING_PATH, SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { checkVerification, resendVerification, type VerifyEmailMessageId } from './verify-email';
@@ -29,13 +30,15 @@ interface Screen {
 /**
  * c7 at `/verify-email`, the only address where `UnverifiedEmailGate` lets an account without its
  * email verified stay, and leaves everything on screen to the view (ADR-0004). An account whose
- * email is verified has nothing to do here, and goes home in place of c7.
+ * email is verified has nothing to do here: c7 asks the API for the account, with both buttons
+ * inactive, and leads in its place to 17a while the question of onboarding has no answer
+ * (D-ONBOARDING), and home otherwise or when the API cannot say, as «Continuar» of c9 does.
  *
  * c7 does one call at a time, and says what it is doing while it runs. While «Ya lo verifiqué»
  * checks, the screen holds its route: the SDK may say that the email is verified before the API has
  * answered, and only both together send the person on (D-PASSWORD). It keeps holding afterwards
  * only while the SDK says verified and the API has not confirmed it; otherwise a verification that
- * arrives another way, as from another tab, sends the person home as on arrival. Once both confirm
+ * arrives another way, as from another tab, leads the person on as on arrival. Once both confirm
  * it, the person goes home, or to 17a while the question of onboarding has no answer (D-ONBOARDING),
  * which the same `GET /me` says.
  */
@@ -53,11 +56,16 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
   // How many times «Cerrar sesión» was pressed. A call that started before the last press ends
   // without a word and sends nobody anywhere, so that what signing out says stays on screen.
   const signOuts = useRef(0);
+  // The email turned verified without a check of this screen: c7 asks the API once where the person
+  // goes. A ref for the press that arrives before React renders the inactive buttons, and the state
+  // for those buttons.
+  const leaving = useRef(false);
+  const [asking, setAsking] = useState(false);
   const onScreen = useOnScreen();
   const signOut = useSignOut(reportError);
 
   async function check() {
-    if (running.current) return;
+    if (running.current || leaving.current) return;
     running.current = true;
     const pressed = signOuts.current;
     setScreen({ running: 'check', messageId: 'verificar.comprobando' });
@@ -78,7 +86,7 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
   }
 
   async function resend() {
-    if (running.current) return;
+    if (running.current || leaving.current) return;
     running.current = true;
     const pressed = signOuts.current;
     setScreen({ running: 'resend', messageId: 'verificar.enviando' });
@@ -90,13 +98,29 @@ export function VerifyEmailContainer({ client, reportError }: VerifyEmailContain
   }
 
   const held = screen.running === 'check' || unconfirmed;
-  if (session.status === 'signed-in' && session.emailVerified && !held) {
-    return <Redirect to="/" replace />;
-  }
+  const verified = session.status === 'signed-in' && session.emailVerified && !held;
+  useEffect(() => {
+    if (!verified || leaving.current) return;
+    leaving.current = true;
+    setAsking(true);
+    const pressed = signOuts.current;
+    void (async () => {
+      const path = await continuePath({ client, reportError });
+      if (!onScreen.current) return;
+      // As after «Ya lo verifiqué»: signing out meanwhile keeps what it says on screen.
+      if (signOuts.current === pressed) {
+        navigate(path, { replace: true });
+        return;
+      }
+      leaving.current = false;
+      setAsking(false);
+    })();
+  }, [verified, client, reportError, navigate, onScreen]);
+
   return (
     <VerifyEmailView
       email={actions.email()}
-      busy={screen.running !== undefined}
+      busy={screen.running !== undefined || asking}
       // The newest wins: signing out clears the message, so that its error shows.
       messageId={screen.messageId ?? (signOut.failed ? 'comun.error_servidor' : undefined)}
       leaving={signOut.leaving}
