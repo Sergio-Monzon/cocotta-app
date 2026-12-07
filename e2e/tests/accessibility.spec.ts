@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { refuseTheSession, signInWith, uniqueId } from '../support/accounts';
 import { API_URL, EMULATOR_SIGN_UP_URL, HEALTH_URL, WEB_URL } from '../support/environment';
-import { readmeCredentials } from '../support/readme-account';
+import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The four themes of G1, reached the way a person reaches them: through the preferences of the
 // system, which `public/theme.js` reads. axe leaves `color-contrast-enhanced` (7:1) off by default,
@@ -258,6 +258,7 @@ const STATES = [
   {
     name: 'in Ajustes (c10)',
     async reach(page: Page) {
+      await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
       await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
@@ -303,6 +304,7 @@ const STATES = [
           ? route.continue()
           : refuseTheSession(route),
       );
+      await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
