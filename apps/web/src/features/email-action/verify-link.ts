@@ -2,10 +2,14 @@
 // page applies the code of the link with Identity Platform, which uses it up and marks the email of
 // its account verified. The ID token of a person signed in here still says that it is not, and the
 // API reads `email_verified` from that token, so the session then asks for a new one.
+import { meResponseSchema } from '@cocotta/contracts';
+
+import type { ApiClient } from '../../shared/api/client';
 import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import type { SessionActions } from '../../shared/session/session';
+import { ONBOARDING_PATH } from '../sign-in/return-path';
 import type { LinkFailureId } from './link-state-view';
 
 export type VerifyLinkOutcome =
@@ -74,4 +78,39 @@ export async function refreshVerifiedSession({
     }
     reportError?.(new CodedError(CODES.IDENTITY_VERIFICATION_FAILED));
   }
+}
+
+interface ContinueDependencies {
+  /** The client of the page, which signs each request with the token of the session. */
+  readonly client: ApiClient;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  readonly reportError?: ReportHandledError | undefined;
+}
+
+/**
+ * Where «Continuar» leads the person signed in here (G2 § 15, «El recorrido»): to 17a while the
+ * question of onboarding has no answer (D-ONBOARDING), as `GET /me` says, and home otherwise.
+ * Resolves with the path, and never rejects.
+ *
+ * When the API cannot say, the person goes home, as before T11.4: the email is verified whatever
+ * happens here, and an account without an answer is asked again on its next sign-in. A request that
+ * never got an answer, or an error answer, is the state of the API; a 401 also ends the session, and
+ * c15 takes the place of the home page (ADR-0011). An answer outside the contract is a bug, reported
+ * with its code alone.
+ */
+export async function continuePath({ client, reportError }: ContinueDependencies): Promise<string> {
+  // The client reads a success as JSON: a `SyntaxError` means that its body was something else.
+  const answer = await client
+    .GET('/me')
+    .catch((failure: unknown): 'unreadable' | 'unanswered' =>
+      failure instanceof SyntaxError ? 'unreadable' : 'unanswered',
+    );
+  if (answer === 'unanswered') return '/';
+  if (answer !== 'unreadable' && !answer.response.ok) return '/';
+  const account = answer === 'unreadable' ? undefined : meResponseSchema.safeParse(answer.data);
+  if (account?.success !== true) {
+    reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+    return '/';
+  }
+  return account.data.onboardingAnswer === null ? ONBOARDING_PATH : '/';
 }

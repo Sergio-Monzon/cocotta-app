@@ -14,11 +14,11 @@ import { createSession, type IdentityUser } from '../../src/shared/session/sessi
 import { SessionProvider } from '../../src/shared/session/session-provider';
 import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
 
-/** A screen of the sign-in route, which holds the route while the test says so. */
-function SignInProbe({ hold }: { hold: (held: boolean) => void }) {
+/** A screen of a route of whoever has no session, which holds its route while the test says so. */
+function GuestProbe({ screen: label, hold }: { screen: string; hold: (held: boolean) => void }) {
   return (
     <>
-      <p>Sign-in screen</p>
+      <p>{label}</p>
       <button
         type="button"
         onClick={() => {
@@ -52,8 +52,8 @@ function HomePage() {
 
 /**
  * Routes made only for these tests: a page that needs a session, the screen of c7 (which an
- * account without its email verified may see), the sign-in screen, the home page, and an address
- * that the app does not know, which goes home, as in the app.
+ * account without its email verified may see), the screens of c1 and c4, the home page, and an
+ * address that the app does not know, which goes home, as in the app.
  */
 function Routes() {
   return (
@@ -69,7 +69,10 @@ function Routes() {
         </RequireSession>
       </Route>
       <Route path="/sign-in">
-        <GuestRoute>{(hold) => <SignInProbe hold={hold} />}</GuestRoute>
+        <GuestRoute>{(hold) => <GuestProbe screen="Sign-in screen" hold={hold} />}</GuestRoute>
+      </Route>
+      <Route path="/sign-up">
+        <GuestRoute>{(hold) => <GuestProbe screen="Sign-up screen" hold={hold} />}</GuestRoute>
       </Route>
       <Route path="/auth/action">
         <p>Email link page</p>
@@ -312,6 +315,33 @@ describe('UnverifiedEmailGate', () => {
     expect(location.history).toEqual(['/verify-email']);
     expect(shows('Verify page')).toBe(true);
     expect(shows('Sign-in screen')).toBe(false);
+    expect(homeMounted).not.toHaveBeenCalled();
+  });
+
+  // c4 creates the account and signs it in before asking the API for it, so its session arrives
+  // with the address unverified, as c1's does: the gate leaves it there until the screen finishes.
+  it('leaves c4 on screen while it holds its route', async () => {
+    const { location, tell } = await openAt('/sign-up', <GatedRoutes />);
+    tell(null);
+    act(() => {
+      screen.getByRole('button', { name: 'hold' }).click();
+    });
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(shows('Sign-up screen')).toBe(true);
+    expect(shows('Verify page')).toBe(false);
+    expect(location.history).toEqual(['/sign-up']);
+  });
+
+  it('sends an account that arrives at c4 already signed in on to c7, never through the home page', async () => {
+    const { location, tell } = await openAt('/sign-up', <GatedRoutes />);
+
+    tell(fakeUser({ emailVerified: false }));
+
+    expect(location.history).toEqual(['/verify-email']);
+    expect(shows('Verify page')).toBe(true);
+    expect(shows('Sign-up screen')).toBe(false);
     expect(homeMounted).not.toHaveBeenCalled();
   });
 

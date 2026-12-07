@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { signInWith } from '../support/accounts';
 import { API_URL, EMULATOR_URL, WEB_URL } from '../support/environment';
-import { readmeCredentials } from '../support/readme-account';
+import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The content security policy of the web (ADR-0014, D-CSP), against the Compose build: the <meta>
 // that the build writes, the three headers of nginx, and no violation on the screens that exist.
@@ -148,6 +148,7 @@ test.describe('What the browser blocks', () => {
       const violations = await recordViolations(page);
 
       // Signing in goes to the emulator, and `GET /me` to the API with the token.
+      await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
       await expect(page).toHaveURL(HOME);

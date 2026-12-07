@@ -13,20 +13,26 @@ import { FAKE_EMAIL, fakeIdentity, fakeUser, settle } from '../../shared/session
 
 const API = 'http://api.test';
 
-/** The account, as `GET /me` gives it (ADR-0011). */
-function account(emailVerified: boolean) {
+/**
+ * The account, as `GET /me` gives it (ADR-0011): with the question of onboarding answered, unless
+ * the test says otherwise.
+ */
+function account(emailVerified: boolean, onboardingAnswer: 'gusto' | null = 'gusto') {
   return {
     alias: 'nueva',
     emailVerified,
     timeZone: 'Europe/Madrid',
     pendingTimeZone: null,
-    onboardingAnswer: null,
+    onboardingAnswer,
     aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
   };
 }
 
 const answers = {
-  account: (emailVerified: boolean) => () => Promise.resolve(Response.json(account(emailVerified))),
+  account:
+    (emailVerified: boolean, onboardingAnswer: 'gusto' | null = 'gusto') =>
+    () =>
+      Promise.resolve(Response.json(account(emailVerified, onboardingAnswer))),
   error: (status: number, code: string) => () =>
     Promise.resolve(Response.json({ statusCode: status, code }, { status })),
   notJson: () => Promise.resolve(new Response('<html>', { status: 200 })),
@@ -112,10 +118,18 @@ describe('checkVerification', () => {
     const page = await unverifiedPage(answers.account(true));
     page.person.emailVerified = true;
 
-    await expect(checkVerification(page)).resolves.toEqual({ verified: true });
+    await expect(checkVerification(page)).resolves.toEqual({ verified: true, onboarded: true });
     expect(page.identity.auth.refreshUser).toHaveBeenCalledOnce();
     expect(page.fetch).toHaveBeenCalledOnce();
     expect(page.fetch.mock.calls[0]?.[0].url).toBe(`${API}/me`);
+  });
+
+  // D-ONBOARDING: c7 then sends to 17a an account whose question has no answer yet.
+  it('says whether the question of onboarding has its answer, as the API says', async () => {
+    const page = await unverifiedPage(answers.account(true, null));
+    page.person.emailVerified = true;
+
+    await expect(checkVerification(page)).resolves.toEqual({ verified: true, onboarded: false });
   });
 
   // The API reads the account of a token: the new one, taken after the person was read again.
@@ -127,7 +141,7 @@ describe('checkVerification', () => {
       return Promise.resolve(page.person);
     });
 
-    await expect(checkVerification(page)).resolves.toEqual({ verified: true });
+    await expect(checkVerification(page)).resolves.toEqual({ verified: true, onboarded: true });
   });
 
   it('is pending while Identity Platform says that the email is not verified', async () => {

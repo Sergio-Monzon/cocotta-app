@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { refuseTheSession, signInWith, uniqueId } from '../support/accounts';
 import { API_URL, EMULATOR_SIGN_UP_URL, HEALTH_URL, WEB_URL } from '../support/environment';
-import { readmeCredentials } from '../support/readme-account';
+import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The four themes of G1, reached the way a person reaches them: through the preferences of the
 // system, which `public/theme.js` reads. axe leaves `color-contrast-enhanced` (7:1) off by default,
@@ -74,6 +74,57 @@ const STATES = [
       await sendSignIn(page);
       await expect(
         page.getByRole('main').getByRole('status').filter({ hasText: 'iniciando sesión' }),
+      ).toBeVisible();
+    },
+  },
+  // c4, «Crea tu cuenta» (G2 § 15), at rest and in its states c5 and c6. Its behavior is tested in
+  // `sign-up.spec.ts`; here, only what each state looks like. The API is held back or answers for it
+  // only to show a state, so no invitation is spent.
+  {
+    name: 'signing up, at rest (c4)',
+    async reach(page: Page) {
+      await page.goto('/sign-up');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Crea tu cuenta',
+      );
+    },
+  },
+  {
+    name: 'signing up, with an error in each field (c5 and c6)',
+    async reach(page: Page) {
+      await sendSignUp(page, { code: 'ABC', email: 'nadie@', password: 'corta', alias: 'a' });
+      await expect(page.getByRole('main').locator('[aria-invalid="true"]')).toHaveCount(4);
+    },
+  },
+  {
+    name: 'signing up, with too many sign-ups at once (c6)',
+    async reach(page: Page) {
+      await page.route(`${API_URL}/accounts`, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 503,
+              headers: { 'access-control-allow-origin': WEB_URL },
+              json: { statusCode: 503, code: 'SIGNUP_BUSY' },
+            })
+          : route.fallback(),
+      );
+      await sendSignUp(page, SIGN_UP_FIELDS);
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'demasiadas altas' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'signing up, while it sends (c4)',
+    async reach(page: Page) {
+      await page.route(`${API_URL}/accounts`, (route) =>
+        route.request().method() === 'POST'
+          ? undefined // Never answers, so the screen stays in this state while axe looks at it.
+          : route.fallback(),
+      );
+      await sendSignUp(page, SIGN_UP_FIELDS);
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'creando la cuenta' }),
       ).toBeVisible();
     },
   },
@@ -207,10 +258,41 @@ const STATES = [
   {
     name: 'in Ajustes (c10)',
     async reach(page: Page) {
+      await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
       await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
+    },
+  },
+  // 17a, 17b (G2 § 4). Their behavior is tested in `onboarding.spec.ts`; here, only what each
+  // state looks like.
+  {
+    name: 'asking the question of onboarding (17a)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+    },
+  },
+  {
+    name: 'asking the question of onboarding, with its error (17a)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+      // With Enter, as Playwright never clicks a control with `aria-disabled`: it waits for it.
+      await page.getByRole('main').getByRole('button', { name: 'Continuar' }).press('Enter');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'elige una opción' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with an answer to the question of onboarding chosen (17b)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+      const daily = page
+        .getByRole('main')
+        .getByRole('radio', { name: 'Cocino a diario o de forma profesional' });
+      await daily.click();
+      await expect(daily).toHaveAttribute('aria-checked', 'true');
     },
   },
   {
@@ -222,6 +304,7 @@ const STATES = [
           ? route.continue()
           : refuseTheSession(route),
       );
+      await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
@@ -269,6 +352,25 @@ async function reachVerifyEmail(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Reaches 17a with the account of the README, whose email is verified, and an API that answers
+ * `GET /me` with an account without an answer, only to show the state: the real question is tested
+ * in `onboarding.spec.ts`, and this needs no account for each theme.
+ */
+async function reachOnboarding(page: Page): Promise<void> {
+  await page.route(`${API_URL}/me`, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { ...UNVERIFIED_ACCOUNT, alias: 'demo', emailVerified: true },
+    }),
+  );
+  await page.goto('/sign-in');
+  await signInWith(page, await readmeCredentials());
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+    '¿Cómo sueles cocinar?',
+  );
+}
+
 /** Sends c8 with `email`, which has no account in the emulator: the same «Info:» as with one. */
 async function sendResetLink(page: Page, email: string): Promise<void> {
   await page.goto('/reset-password');
@@ -297,6 +399,29 @@ async function reachNewPassword(page: Page): Promise<void> {
 }
 
 /** Sends c1 with an email that has no account in the emulator, so it fails with the neutral error. */
+/** Four fields that keep the rules of the domain, with a code that no invitation has. */
+const SIGN_UP_FIELDS = {
+  code: '0123-4567-89AB-CDEF-GHJK-MNPQ',
+  email: 'nadie@example.com',
+  password: 'una frase larga para las pruebas',
+  alias: 'nadie_axe',
+} as const;
+
+/** Opens c4, writes its four fields and presses «Crear la cuenta». */
+async function sendSignUp(
+  page: Page,
+  fields: { code: string; email: string; password: string; alias: string },
+): Promise<void> {
+  await page.goto('/sign-up');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Código de invitación' }).fill(fields.code);
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill(fields.email);
+  // A hidden password has no role, and «Mostrar la contraseña» also says «contraseña».
+  await main.getByLabel('Contraseña', { exact: true }).fill(fields.password);
+  await main.getByRole('textbox', { name: 'Alias' }).fill(fields.alias);
+  await main.getByRole('button', { name: 'Crear la cuenta' }).click();
+}
+
 async function sendSignIn(page: Page): Promise<void> {
   const main = page.getByRole('main');
   await main.getByRole('textbox', { name: 'Correo electrónico' }).fill('nadie@example.com');

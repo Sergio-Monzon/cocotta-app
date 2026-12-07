@@ -8,8 +8,11 @@ import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import {
   arrivedSignedOut,
+  ONBOARDING_PATH,
   RESET_PASSWORD_PATH,
   returnPathFrom,
+  SIGN_IN_PATH,
+  typedEmailFrom,
   typedEmailState,
   VERIFY_EMAIL_PATH,
 } from './return-path';
@@ -33,10 +36,18 @@ interface Screen {
   errorId?: SignInErrorId;
 }
 
+/** Where an account goes once it is in: c7, 17a, the way back or home, in that order. */
+function landing(account: { emailVerified: boolean; onboarded: boolean }, search: string): string {
+  if (!account.emailVerified) return VERIFY_EMAIL_PATH;
+  if (!account.onboarded) return ONBOARDING_PATH;
+  return returnPathFrom(search) ?? '/';
+}
+
 /**
  * Signs in, and leaves everything on screen to the view (ADR-0004). Once in, the person goes where
- * the way back says, or home, and an account without its email verified goes to c7 (G2 § 15, «El
- * recorrido»). Each step takes the place of c1 in the history.
+ * the way back says, or home; an account without its email verified goes to c7, and one whose
+ * question of onboarding has no answer goes to 17a instead of the way back, which 17a does not keep
+ * (G2 § 15, «El recorrido»; D-ONBOARDING). Each step takes the place of c1 in the history.
  */
 export function SignInContainer({ client, reportError, holdRoute }: SignInContainerProps) {
   const session = useSessionActions();
@@ -50,11 +61,21 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
   // «Info: has cerrado la sesión…» when c1 opens after the person signed out (D-AUTHEXTRA), from the
   // state of the history. After the first paint, so that the live region of the form is already on
   // the page when the message arrives, and a screen reader announces it (G2 § 0.5).
-  const signedOut = arrivedSignedOut(useHistoryState());
+  const arrived = useHistoryState<unknown>();
+  const signedOut = arrivedSignedOut(arrived);
   const [notice, setNotice] = useState(false);
   useEffect(() => {
     setNotice(signedOut);
   }, [signedOut]);
+  // D-SIGNUPAFTER201 (WCAG 3.3.7): the email written on c4, which created the account and could not
+  // sign it in, from the state of the history, as the text that the field starts with. Read once,
+  // and then the entry of c1 lets it go, as c8 does, so that going back and forth brings it back no
+  // more. Its address never had it, and keeps its way back.
+  const [typed] = useState(() => typedEmailFrom(arrived));
+  useEffect(() => {
+    if (typed === undefined) return;
+    navigate(search === '' ? SIGN_IN_PATH : `${SIGN_IN_PATH}?${search}`, { replace: true });
+  }, [typed, navigate, search]);
 
   async function signIn(credentials: Credentials) {
     if (signingIn.current) return;
@@ -68,9 +89,7 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
     if (!onScreen.current) return;
     if (outcome.signedIn) {
       // The screen is leaving: it stays held, and sends nothing more.
-      navigate(outcome.emailVerified ? (returnPathFrom(search) ?? '/') : VERIFY_EMAIL_PATH, {
-        replace: true,
-      });
+      navigate(landing(outcome, search), { replace: true });
       return;
     }
     signingIn.current = false;
@@ -83,6 +102,7 @@ export function SignInContainer({ client, reportError, holdRoute }: SignInContai
       sending={screen.sending}
       errorId={screen.errorId}
       arrivalId={notice ? 'sesion.cerrada' : undefined}
+      email={typed}
       onSubmit={(credentials) => {
         void signIn(credentials);
       }}

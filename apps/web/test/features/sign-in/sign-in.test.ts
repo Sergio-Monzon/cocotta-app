@@ -13,14 +13,17 @@ const EMAIL = 'demo@example.com';
 const PASSWORD = 'tomate azul lunes cuchara';
 const CREDENTIALS = { email: EMAIL, password: PASSWORD };
 
-/** The account of the README, as `GET /me` gives it (ADR-0011). */
-function account(emailVerified = true) {
+/**
+ * The account of the README, as `GET /me` gives it (ADR-0011): with the question of onboarding
+ * answered, unless the test says otherwise.
+ */
+function account(emailVerified = true, onboardingAnswer: 'gusto' | null = 'gusto') {
   return {
     alias: 'demo',
     emailVerified,
     timeZone: 'Europe/Madrid',
     pendingTimeZone: null,
-    onboardingAnswer: null,
+    onboardingAnswer,
     aliasChange: { allowed: true, firstAllowedOn: '2026-12-03' },
   };
 }
@@ -34,9 +37,9 @@ function api(answer: () => Promise<Response>) {
 
 const answers = {
   account:
-    (emailVerified = true) =>
+    (emailVerified = true, onboardingAnswer: 'gusto' | null = 'gusto') =>
     () =>
-      Promise.resolve(Response.json(account(emailVerified))),
+      Promise.resolve(Response.json(account(emailVerified, onboardingAnswer))),
   error: (status: number, code: string) => () =>
     Promise.resolve(Response.json({ statusCode: status, code }, { status })),
   nest500: () =>
@@ -174,7 +177,7 @@ describe('signInToAccount', () => {
       expect(page.fetch.mock.calls[0]?.[0].headers.get('Authorization')).toBe(
         `Bearer ${SENTINEL_TOKEN}`,
       );
-      expect(outcome).toEqual({ signedIn: true, emailVerified: true });
+      expect(outcome).toEqual({ signedIn: true, emailVerified: true, onboarded: true });
       expect(page.session.state()).toMatchObject({ status: 'signed-in' });
     });
 
@@ -185,6 +188,7 @@ describe('signInToAccount', () => {
       await expect(signInToAccount(page, CREDENTIALS)).resolves.toEqual({
         signedIn: true,
         emailVerified: false,
+        onboarded: true,
       });
     });
 
@@ -195,6 +199,18 @@ describe('signInToAccount', () => {
       await expect(signInToAccount(page, CREDENTIALS)).resolves.toEqual({
         signedIn: true,
         emailVerified: false,
+        onboarded: true,
+      });
+    });
+
+    // D-ONBOARDING: an account whose question has no answer is asked again on each sign-in.
+    it('says that the question of onboarding has no answer yet, as the API says', async () => {
+      const page = await signedOutPage(answers.account(true, null));
+
+      await expect(signInToAccount(page, CREDENTIALS)).resolves.toEqual({
+        signedIn: true,
+        emailVerified: true,
+        onboarded: false,
       });
     });
   });

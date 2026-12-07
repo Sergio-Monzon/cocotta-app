@@ -54,14 +54,17 @@ function pending<T>() {
   return { promise, resolve, reject };
 }
 
-/** The account, as `GET /me` gives it (ADR-0011). */
-function account(emailVerified: boolean) {
+/**
+ * The account, as `GET /me` gives it (ADR-0011): with the question of onboarding answered, unless
+ * the test says otherwise.
+ */
+function account(emailVerified: boolean, onboardingAnswer: 'gusto' | null = 'gusto') {
   return {
     alias: 'nueva',
     emailVerified,
     timeZone: 'Europe/Madrid',
     pendingTimeZone: null,
-    onboardingAnswer: null,
+    onboardingAnswer,
     aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
   };
 }
@@ -94,6 +97,9 @@ async function openVerifyEmail({
               </Route>
               <Route path="/sign-in">
                 <GuestRoute>{() => <p>Sign-in screen</p>}</GuestRoute>
+              </Route>
+              <Route path="/onboarding">
+                <p>Onboarding</p>
               </Route>
               <Route path="/">
                 <p>Home</p>
@@ -162,8 +168,91 @@ describe('VerifyEmailContainer', () => {
     it('sends an account whose email is verified home, in place of c7', async () => {
       const { location } = await openVerifyEmail({ verified: true });
 
-      expect(screen.getByText('Home')).toBeDefined();
+      await screen.findByText('Home');
       expect(location.history).toEqual(['/']);
+    });
+
+    // D-ONBOARDING: the same `GET /me` as «Ya lo verifiqué» says whether the question has its answer.
+    it('sends an account whose email is verified to 17a instead, while the question has no answer', async () => {
+      const { fetch, location } = await openVerifyEmail({
+        verified: true,
+        answer: () => Response.json(account(true, null)),
+      });
+
+      await screen.findByText('Onboarding');
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(location.history).toEqual(['/onboarding']);
+    });
+  });
+
+  // The email is verified another way while c7 is open, as from the link in another tab. c7 asks
+  // the API for the account, as «Ya lo verifiqué» does, and leads where that answer says.
+  describe('when the email turns verified elsewhere', () => {
+    /** The session turns verified, as when another tab opens the link of the email. */
+    function verifyElsewhere({ identity, person }: Awaited<ReturnType<typeof openVerifyEmail>>) {
+      person.emailVerified = true;
+      act(() => {
+        identity.emit(person);
+      });
+    }
+
+    it('goes to 17a, in place of c7, while the question of onboarding has no answer', async () => {
+      const page = await openVerifyEmail({ answer: () => Response.json(account(true, null)) });
+
+      verifyElsewhere(page);
+
+      await screen.findByText('Onboarding');
+      expect(page.fetch).toHaveBeenCalledOnce();
+      expect(page.location.history).toEqual(['/onboarding']);
+    });
+
+    it('goes home, in place of c7, when the question has its answer', async () => {
+      const page = await openVerifyEmail({ answer: () => Response.json(account(true)) });
+
+      verifyElsewhere(page);
+
+      await screen.findByText('Home');
+      expect(page.fetch).toHaveBeenCalledOnce();
+      expect(page.location.history).toEqual(['/']);
+    });
+
+    // As before T11.4, and as «Continuar» of c9: the email is verified whatever the API says, and
+    // the question comes again on the next sign-in (D-ONBOARDING).
+    it('goes home when the API cannot say, unreported', async () => {
+      const page = await openVerifyEmail();
+      page.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+      verifyElsewhere(page);
+
+      await screen.findByText('Home');
+      expect(page.fetch).toHaveBeenCalledOnce();
+      expect(page.location.history).toEqual(['/']);
+      expect(page.reportError).not.toHaveBeenCalled();
+    });
+
+    it('goes home on an answer outside the contract, and reports it with its code alone', async () => {
+      const page = await openVerifyEmail({ answer: () => Response.json({ alias: 'nueva' }) });
+
+      verifyElsewhere(page);
+
+      await screen.findByText('Home');
+      expect(page.reportError).toHaveBeenCalledExactlyOnceWith(
+        new CodedError(CODES.API_CONTRACT_MISMATCH),
+      );
+    });
+
+    it('makes «Ya lo verifiqué» and «Reenviar el correo» inactive while it asks', async () => {
+      const page = await openVerifyEmail();
+      page.fetch.mockReturnValueOnce(new Promise(() => undefined));
+
+      verifyElsewhere(page);
+
+      await waitFor(() => {
+        expect(button('Ya lo verifiqué').getAttribute('aria-disabled')).toBe('true');
+      });
+      expect(button('Reenviar el correo').getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(button('Ya lo verifiqué'));
+      expect(page.identity.auth.refreshUser).not.toHaveBeenCalled();
     });
   });
 
@@ -297,6 +386,22 @@ describe('VerifyEmailContainer', () => {
       expect(location.history).toEqual(['/']);
     });
 
+    // G2 § 15, «El recorrido», and D-ONBOARDING: 17a while its question has no answer.
+    it('goes to 17a instead, in place of c7, when the question of onboarding has no answer', async () => {
+      const { identity, person, location } = await openVerifyEmail({
+        answer: () => Response.json(account(true, null)),
+      });
+      identity.auth.refreshUser.mockImplementationOnce(() => {
+        person.emailVerified = true;
+        return Promise.resolve(person);
+      });
+
+      fireEvent.click(button('Ya lo verifiqué'));
+
+      await screen.findByText('Onboarding');
+      expect(location.history).toEqual(['/onboarding']);
+    });
+
     it('says that it does not see the email verified yet, and stays', async () => {
       const { location } = await openVerifyEmail();
 
@@ -375,7 +480,7 @@ describe('VerifyEmailContainer', () => {
         identity.emit(person);
       });
 
-      expect(screen.getByText('Home')).toBeDefined();
+      await screen.findByText('Home');
       expect(location.history).toEqual(['/']);
     });
 
@@ -392,6 +497,7 @@ describe('VerifyEmailContainer', () => {
         identity.emit(person);
       });
 
+      await screen.findByText('Home');
       expect(location.history).toEqual(['/']);
     });
 

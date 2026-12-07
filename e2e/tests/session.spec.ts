@@ -9,7 +9,7 @@ import {
   signUpUnverified,
 } from '../support/accounts';
 import { API_URL, HEALTH_URL, WEB_URL } from '../support/environment';
-import { readmeCredentials } from '../support/readme-account';
+import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The session of the web against the Auth emulator of Compose and the API (G2 § 15): «Perfil» and
 // Ajustes (c10 and c16), signing out on this device (D-AUTHEXTRA) and the expired session (c15).
@@ -25,6 +25,7 @@ test.describe('Ajustes and signing out', () => {
   test('opens Ajustes from «Perfil», signs out on this device, and c1 says so', async ({
     page,
   }) => {
+    await answerReadmeOnboarding();
     await page.goto('/sign-in');
     await signInWith(page, await readmeCredentials());
     await expect(page).toHaveURL(`${WEB_URL}/`);
@@ -69,6 +70,7 @@ test.describe('Ajustes and signing out', () => {
       if (route.request().method() === 'GET') await delay(1_500);
       await route.continue();
     });
+    await answerReadmeOnboarding();
     await page.goto('/sign-in');
     await signInWith(page, await readmeCredentials());
 
@@ -93,6 +95,7 @@ test.describe('When the API refuses the session (c15)', () => {
         ? route.continue()
         : refuseTheSession(route),
     );
+    await answerReadmeOnboarding();
     await page.goto('/sign-in');
     await signInWith(page, await readmeCredentials());
 

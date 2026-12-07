@@ -5,6 +5,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { EmailActionContainer } from '../../../src/features/email-action/email-action-container';
+import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
@@ -39,6 +40,7 @@ async function openLink(
                 <Route path="/auth/action">
                   <EmailActionContainer
                     link={{ mode: 'resetPassword', code: CODE }}
+                    client={createApiClient('http://api.test', session)}
                     reportError={reportError}
                   />
                 </Route>

@@ -1,8 +1,9 @@
 // Signing in to an account of Cocotta (G2 § 15, c1 to c3, and «El recorrido»; ADR-0011). Identity
 // Platform checks the email and the password, and the API then says whether the account exists
-// here and whether its email is verified (`GET /me`, the one route that admits it unverified). The
-// person is in only when both agree: any failure after the first step signs out again, so that the
-// sign-in screen never stays with half a session.
+// here, whether its email is verified and whether the question of onboarding has its answer (`GET
+// /me`, the one route that admits it unverified). The person is in only when both agree: any
+// failure after the first step signs out again, so that the sign-in screen never stays with half a
+// session.
 import { meResponseSchema } from '@cocotta/contracts';
 
 import { apiErrorCode } from '../../shared/api/api-error-code';
@@ -26,7 +27,15 @@ export type SignInErrorId = Extract<
 >;
 
 export type SignInOutcome =
-  | { readonly signedIn: true; readonly emailVerified: boolean }
+  | {
+      readonly signedIn: true;
+      readonly emailVerified: boolean;
+      /**
+       * Whether the question of onboarding has its answer: without one, 17a asks it again on each
+       * sign-in (D-ONBOARDING).
+       */
+      readonly onboarded: boolean;
+    }
   | { readonly signedIn: false; readonly errorId: SignInErrorId };
 
 interface SignInDependencies {
@@ -124,5 +133,9 @@ export async function signInToAccount(
     return undo('comun.error_servidor');
   }
   // D-PASSWORD: unverified if either says so, the SDK or the token that the API read.
-  return { signedIn: true, emailVerified: person.emailVerified && account.data.emailVerified };
+  return {
+    signedIn: true,
+    emailVerified: person.emailVerified && account.data.emailVerified,
+    onboarded: account.data.onboardingAnswer !== null,
+  };
 }

@@ -4,6 +4,7 @@ import { Redirect, useLocation, useSearch } from 'wouter';
 import {
   AUTH_ACTION_PATH,
   SIGN_IN_PATH,
+  SIGN_UP_PATH,
   signInHref,
   VERIFY_EMAIL_PATH,
 } from '../features/sign-in/return-path';
@@ -56,10 +57,11 @@ export function GuestRoute({ children }: GuestRouteProps) {
   return children(hold);
 }
 
-/** Where an account without its email verified may be: c7, c1 and c9 (ADR-0012). */
+/** Where an account without its email verified may be: c7, c1, c4 and c9 (ADR-0012). */
 const UNVERIFIED_MAY_SEE: ReadonlySet<string> = new Set([
   VERIFY_EMAIL_PATH,
   SIGN_IN_PATH,
+  SIGN_UP_PATH,
   AUTH_ACTION_PATH,
 ]);
 
@@ -70,9 +72,12 @@ const UNVERIFIED_MAY_SEE: ReadonlySet<string> = new Set([
  * while it renders, so the screen it replaces never mounts, not even for one paint.
  *
  * c1 keeps its own rule: it holds its route while it signs in, and sends the person on itself;
- * whoever arrives there already signed in goes home, and from there to c7. c9, the page of the link
- * of an email, is the other exception: the link opens in the browser where the account may be
- * signed in and still unverified, and c9 needs no session. While the page does not know the
+ * whoever arrives there already signed in goes home, and from there to c7. c4 has the same hold, and
+ * needs this exception: it creates the account and signs it in before it asks for the first
+ * verification email, so the session it opens has its address unverified until the screen finishes
+ * (T11.3). c9, the page of
+ * the link of an email, is the other exception: the link opens in the browser where the account may
+ * be signed in and still unverified, and c9 needs no session. While the page does not know the
  * session, the screens show as they would: the home page is public and does not wait for the SDK
  * (ADR-0011), and a screen with a session shows nothing yet (`RequireSession`).
  */

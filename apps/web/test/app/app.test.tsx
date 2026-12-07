@@ -64,13 +64,18 @@ function unknownSession() {
   return createSession(() => new Promise<SessionIdentity>(() => undefined));
 }
 
-/** Opens the app at `path` of jsdom's address, with an API that never answers. */
-function renderAt(path: string, session = unknownSession()) {
+/**
+ * Opens the app at `path` of jsdom's address, with an API that answers as `answer` says, and by
+ * default never answers. The client of the page reads `fetch` when it is made, so the API is set
+ * before.
+ */
+function renderAt(
+  path: string,
+  session = unknownSession(),
+  answer: (request: Request) => Promise<Response> = () => new Promise(() => undefined),
+) {
   window.history.replaceState(null, '', path);
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise(() => undefined)),
-  );
+  vi.stubGlobal('fetch', vi.fn(answer));
   render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
 }
 
@@ -321,6 +326,110 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c4, at `/sign-up` (D-SIGNUPROUTE), loaded apart and for whoever has no session, as c1,
+  // from which it opens (G2 § 15, «El recorrido de M2»). The gate keeps it while the sign-up calls
+  // the API with a session whose address is not verified yet (T11.3).
+  describe('at the sign-up screen', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows c4 once the page knows that no one is signed in, named in the tab', async () => {
+      await renderSignedOutAt('/sign-up');
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(window.location.pathname).toBe('/sign-up');
+      expect(document.title).toBe('Crea tu cuenta · Cocotta');
+    });
+
+    // The SDK has not answered yet: the person may be signed in, so c4 must not flash.
+    it('shows nothing of c4 while the page does not know the session', async () => {
+      renderAt('/sign-up');
+      await act(settle);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(window.location.pathname).toBe('/sign-up');
+    });
+
+    it('opens from «¿Tienes una invitación? Crea tu cuenta» on c1, with the focus on its title', async () => {
+      await renderSignedOutAt('/sign-in');
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Tienes una invitación? Crea tu cuenta' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+      expect(window.location.pathname).toBe('/sign-up');
+      expect(document.activeElement).toBe(title);
+    });
+
+    it('sends whoever arrives signed in home, as c1 does', async () => {
+      await renderSignedInAt('/sign-up', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(window.location.pathname).toBe('/');
+    });
+
+    // G2 § 15, «El recorrido»: c4 → the API creates the account → the web signs in and asks for the
+    // first email → c7. The session it opens is unverified, and c4 holds its route until it is done.
+    it('creates the account with the API client of the page, and then opens c7', async () => {
+      window.history.replaceState(null, '', '/sign-up');
+      const fetch = vi.fn((request: Request) =>
+        Promise.resolve(
+          request.method === 'POST' && new URL(request.url).pathname === '/accounts'
+            ? Response.json({ alias: 'nueva_cocinera', timeZone: 'Europe/Madrid' }, { status: 201 })
+            : Response.json({ status: 'ok' }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const identity = fakeIdentity();
+      identity.auth.signIn.mockImplementation(() =>
+        Promise.resolve(fakeUser({ emailVerified: false })),
+      );
+      const session = createSession(() => Promise.resolve(identity.auth));
+      render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+      await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+
+      fireEvent.change(screen.getByRole('textbox', { name: 'Código de invitación' }), {
+        target: { value: '0123-4567-89AB-CDEF-GHJK-MNPQ' },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Correo electrónico' }), {
+        target: { value: 'nueva@example.com' },
+      });
+      fireEvent.change(screen.getByLabelText('Contraseña', { selector: 'input' }), {
+        target: { value: 'tomate azul lunes cuchara' },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Alias' }), {
+        target: { value: 'nueva_cocinera' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Crear la cuenta' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+      expect(identity.auth.signIn).toHaveBeenCalledExactlyOnceWith(
+        'nueva@example.com',
+        'tomate azul lunes cuchara',
+      );
+      expect(identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
+    });
+
+    // G2 § 15, c4: «¿Ya tienes cuenta? Inicia sesión» goes back to c1.
+    it('goes back to c1 with «¿Ya tienes cuenta? Inicia sesión»', async () => {
+      await renderSignedOutAt('/sign-up');
+      await screen.findByRole('heading', { level: 1, name: 'Crea tu cuenta' });
+
+      fireEvent.click(screen.getByRole('link', { name: '¿Ya tienes cuenta? Inicia sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(window.location.pathname).toBe('/sign-in');
+    });
+  });
+
   // G2 § 15, c9, at `/auth/action` (D-ROUTES), where the link of each email of Identity Platform
   // leads (ADR-0011): reachable with a session or without one, verified or not, and loaded apart.
   // Its one-time code never stays in the address or in the history.
@@ -418,11 +527,27 @@ describe('App', () => {
       /** Part of «Hecho: tu correo está verificado.», whose prefix `Status` writes apart. */
       const VERIFIED = 'tu correo está verificado';
 
-      /** c9 at the link, once the SDK says who is signed in, whom reading again finds verified. */
-      async function openSignedIn() {
+      /**
+       * c9 at the link, once the SDK says who is signed in, whom reading again finds verified, with
+       * an API whose `GET /me` gives `onboardingAnswer`, and whose other answers never come.
+       */
+      async function openSignedIn(onboardingAnswer: 'gusto' | null = 'gusto') {
         const identity = fakeIdentity();
         const session = createSession(() => Promise.resolve(identity.auth));
-        renderAt(VERIFY_LINK, session);
+        renderAt(VERIFY_LINK, session, (request) =>
+          new URL(request.url).pathname === '/me'
+            ? Promise.resolve(
+                Response.json({
+                  alias: 'nueva',
+                  emailVerified: true,
+                  timeZone: 'Europe/Madrid',
+                  pendingTimeZone: null,
+                  onboardingAnswer,
+                  aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+                }),
+              )
+            : new Promise(() => undefined),
+        );
         await act(settle);
         const person = fakeUser({ emailVerified: false });
         identity.auth.refreshUser.mockImplementation(() => {
@@ -465,6 +590,17 @@ describe('App', () => {
 
         await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
         expect(window.location.pathname).toBe('/');
+      });
+
+      // G2 § 15, «El recorrido», and D-ONBOARDING: 17a while the question has no answer.
+      it('leads to 17a with «Continuar» when the question of onboarding has no answer', async () => {
+        await openSignedIn(null);
+        await screen.findByText(VERIFIED, { exact: false });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+        await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+        expect(window.location.pathname).toBe('/onboarding');
       });
 
       // c15 never covers c9: the link works with Identity Platform alone.
@@ -587,6 +723,77 @@ describe('App', () => {
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
       expect(`${window.location.pathname}${window.location.search}`).toBe('/verify-email');
       expect(screen.queryByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeNull();
+    });
+  });
+
+  // G2 § 4, 17a and 17b, at `/onboarding` (D-ONBOARDINGROUTE): loaded apart, inside the routes with
+  // a session and the email verified.
+  describe('at the question of onboarding', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows 17a to an account whose email is verified, named in the tab', async () => {
+      await renderSignedInAt('/onboarding', true);
+
+      const title = await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(screen.getByRole('radiogroup', { name: '¿Cómo sueles cocinar?' })).toBeDefined();
+      expect(window.location.pathname).toBe('/onboarding');
+      expect(document.title).toBe('¿Cómo sueles cocinar? · Cocotta');
+    });
+
+    it('saves the answer with the API client of the page, and then goes home', async () => {
+      window.history.replaceState(null, '', '/onboarding');
+      // The client of the page reads `fetch` when it is made, so the API answers from the start:
+      // the account after the change to `PATCH /me`, and the status of the API on the home page.
+      const fetch = vi.fn((request: Request) =>
+        Promise.resolve(
+          new URL(request.url).pathname === '/me'
+            ? Response.json({
+                alias: 'demo',
+                emailVerified: true,
+                timeZone: 'Europe/Madrid',
+                pendingTimeZone: null,
+                onboardingAnswer: 'gusto',
+                aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+              })
+            : Response.json({ status: 'ok' }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser({ emailVerified: true }));
+      });
+      await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(window.location.pathname).toBe('/');
+      const saved = fetch.mock.calls.find(([request]) => request.method === 'PATCH')?.[0];
+      await expect(saved?.json()).resolves.toEqual({ onboardingAnswer: 'gusto' });
+    });
+
+    it('sends an account without its email verified to c7 instead', async () => {
+      await renderSignedInAt('/onboarding', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+    });
+
+    it('sends whoever is signed out to c1, with the way back to the question', async () => {
+      await renderSignedOutAt('/onboarding');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fonboarding',
+      );
     });
   });
 

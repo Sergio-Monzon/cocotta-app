@@ -99,6 +99,11 @@ const codes = {
   SCREEN_FOCUS_MISSING: 'SCREEN_FOCUS_MISSING',
   /** `useSession` outside `SessionProvider`, where nothing would ever start the session. */
   SESSION_PROVIDER_MISSING: 'SESSION_PROVIDER_MISSING',
+  /**
+   * The API refused a sign-up for a reason that no field of c4 can fix: a body outside its contract,
+   * a zone of the device that it does not know, or a password longer than the field lets through.
+   */
+  SIGN_UP_REQUEST_REFUSED: 'SIGN_UP_REQUEST_REFUSED',
   /** `AllergenTag` received a level of spice that is not one of the three of G2 (D-SPICE). */
   SPICE_LEVEL_UNKNOWN: 'SPICE_LEVEL_UNKNOWN',
   /** `Status` received a tone that is not one of the four states of G1 § 3.4. */

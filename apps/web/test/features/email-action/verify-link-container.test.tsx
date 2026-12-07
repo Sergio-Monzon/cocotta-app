@@ -5,6 +5,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { EmailActionContainer } from '../../../src/features/email-action/email-action-container';
+import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
@@ -19,16 +20,36 @@ const CODE = 'oob-code-sentinel-5a4b3c';
 const VERIFIED = 'tu correo está verificado';
 
 /**
+ * The account, as `GET /me` gives it (ADR-0011): with the question of onboarding answered, unless
+ * the test says otherwise.
+ */
+function account(onboardingAnswer: 'gusto' | null = 'gusto') {
+  return {
+    alias: 'nueva',
+    emailVerified: true,
+    timeZone: 'Europe/Madrid',
+    pendingTimeZone: null,
+    onboardingAnswer,
+    aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+  };
+}
+
+/**
  * c9 with a link to verify the email, as `EmailLinkRoute` hands it over, in `StrictMode`, as
- * `main.tsx` renders the page. The test decides what the identity answers before it opens, and
- * then who is signed in, with `identity.emit`: until then, the page does not know.
+ * `main.tsx` renders the page, with an API that answers `GET /me` as `me` says. The test decides
+ * what the identity answers before it opens, and then who is signed in, with `identity.emit`:
+ * until then, the page does not know.
  */
 async function openLink(
   prepare: (identity: ReturnType<typeof fakeIdentity>) => void = () => undefined,
+  me: () => Promise<Response> = () => Promise.resolve(Response.json(account())),
 ) {
+  const fetch = vi.fn<(request: Request) => Promise<Response>>(me);
+  vi.stubGlobal('fetch', fetch);
   const identity = fakeIdentity();
   prepare(identity);
   const session = createSession(() => Promise.resolve(identity.auth));
+  const client = createApiClient('http://api.test', session);
   const reportError = vi.fn<ReportHandledError>();
   const location = memoryLocation({ path: '/auth/action', record: true });
   render(
@@ -41,11 +62,15 @@ async function openLink(
                 <Route path="/auth/action">
                   <EmailActionContainer
                     link={{ mode: 'verifyEmail', code: CODE }}
+                    client={client}
                     reportError={reportError}
                   />
                 </Route>
                 <Route path="/">
                   <p>Home</p>
+                </Route>
+                <Route path="/onboarding">
+                  <p>Onboarding</p>
                 </Route>
                 <Route path="/sign-in">
                   <p>Sign-in screen</p>
@@ -58,7 +83,7 @@ async function openLink(
     </StrictMode>,
   );
   await act(settle);
-  return { identity, session, location, reportError };
+  return { identity, session, location, reportError, fetch };
 }
 
 /** Says who is signed in, as the SDK does once it has read the session, and lets the page answer. */
@@ -148,15 +173,16 @@ describe('c9 with a link to verify the email', () => {
       expect(reportError).not.toHaveBeenCalled();
     });
 
-    // `verificar.continuar`: to c1, if this browser has no session.
+    // `verificar.continuar`: to c1, if this browser has no session, with nothing asked of the API.
     it('leads to c1 with «Continuar», in place of c9 in the history', async () => {
-      const { identity, location } = await openLink();
+      const { identity, location, fetch } = await openLink();
       await signedIn(identity, null);
 
       fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
 
       expect(await screen.findByText('Sign-in screen')).toBeDefined();
       expect(location.history).toEqual(['/sign-in']);
+      expect(fetch).not.toHaveBeenCalled();
     });
   });
 
@@ -214,6 +240,75 @@ describe('c9 with a link to verify the email', () => {
 
       expect(await screen.findByText('Home')).toBeDefined();
       expect(location.history).toEqual(['/']);
+    });
+
+    // G2 § 15, «El recorrido», and D-ONBOARDING: 17a, if the question has no answer yet, which the
+    // API says when «Continuar» is pressed.
+    it('leads to 17a with «Continuar» when the question of onboarding has no answer', async () => {
+      const { identity, location, fetch, reportError } = await openLink(undefined, () =>
+        Promise.resolve(Response.json(account(null))),
+      );
+      await signedIn(identity, unverifiedPerson(identity));
+      await screen.findByText(VERIFIED, { exact: false });
+      expect(fetch).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      expect(await screen.findByText('Onboarding')).toBeDefined();
+      expect(location.history).toEqual(['/onboarding']);
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch.mock.calls[0]?.[0].url).toBe('http://api.test/me');
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('makes «Continuar» inactive while it asks, and asks once on a second press', async () => {
+      const answer = later<Response>();
+      const { identity, fetch } = await openLink(undefined, () => answer.promise);
+      await signedIn(identity, unverifiedPerson(identity));
+      await screen.findByText(VERIFIED, { exact: false });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+      await act(settle);
+
+      expect(screen.getByRole('button', { name: 'Continuar' }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      expect(fetch).toHaveBeenCalledOnce();
+      await act(async () => {
+        answer.resolve(Response.json(account(null)));
+        await settle();
+      });
+      expect(await screen.findByText('Onboarding')).toBeDefined();
+    });
+
+    // The question comes again on the next sign-in (D-ONBOARDING), so home is no loss.
+    it('leads home when the API cannot say, and reports nothing', async () => {
+      const { identity, location, reportError } = await openLink(undefined, () =>
+        Promise.reject(new TypeError('Failed to fetch')),
+      );
+      await signedIn(identity, unverifiedPerson(identity));
+      await screen.findByText(VERIFIED, { exact: false });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      expect(await screen.findByText('Home')).toBeDefined();
+      expect(location.history).toEqual(['/']);
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('leads home when the API answers outside the contract, and reports it by its code', async () => {
+      const { identity, location, reportError } = await openLink(undefined, () =>
+        Promise.resolve(Response.json({ alias: 'nueva' })),
+      );
+      await signedIn(identity, unverifiedPerson(identity));
+      await screen.findByText(VERIFIED, { exact: false });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      expect(await screen.findByText('Home')).toBeDefined();
+      expect(location.history).toEqual(['/']);
+      expect(reportedCode(reportError)).toBe(CODES.API_CONTRACT_MISMATCH);
     });
 
     it('asks for the new token of a person already verified too', async () => {
@@ -322,6 +417,25 @@ describe('c9 with a link to verify the email', () => {
       expect(screen.getByText('Home')).toBeDefined();
       expect(location.history).toEqual(['/auth/action', '/']);
       expect(identity.auth.refreshUser).not.toHaveBeenCalled();
+    });
+
+    it('goes nowhere when the account arrives after the person left', async () => {
+      const answer = later<Response>();
+      const { identity, location } = await openLink(undefined, () => answer.promise);
+      await signedIn(identity, unverifiedPerson(identity));
+      await screen.findByText(VERIFIED, { exact: false });
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      act(() => {
+        location.navigate('/');
+      });
+      await act(async () => {
+        answer.resolve(Response.json(account(null)));
+        await settle();
+      });
+
+      expect(screen.getByText('Home')).toBeDefined();
+      expect(location.history).toEqual(['/auth/action', '/']);
     });
 
     it('changes nothing when the new token arrives', async () => {

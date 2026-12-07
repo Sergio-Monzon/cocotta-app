@@ -151,6 +151,23 @@ describe('SignInView', () => {
     });
   });
 
+  // D-SIGNUPAFTER201 (WCAG 3.3.7): c1 starts with the email of an account that c4 created and could
+  // not sign in, so that the person does not write it again.
+  describe('with an email to start with', () => {
+    it('starts the email field with it, and leaves the password empty', () => {
+      renderView({ email: 'nueva@example.com' });
+
+      expect((emailField() as HTMLInputElement).value).toBe('nueva@example.com');
+      expect((passwordField() as HTMLInputElement).value).toBe('');
+    });
+
+    it('starts the email field empty without one', () => {
+      renderView();
+
+      expect((emailField() as HTMLInputElement).value).toBe('');
+    });
+  });
+
   // G2 § 15, «Accesibilidad» (WCAG 3.3.7): «¿Olvidaste tu contraseña?» takes to c8 the email
   // written here, so that c8 does not ask for it again. The screen carries it; the view hands it on.
   describe('with «¿Olvidaste tu contraseña?»', () => {

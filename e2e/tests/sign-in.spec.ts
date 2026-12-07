@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { API_URL, EMULATOR_SIGN_UP_URL, WEB_URL } from '../support/environment';
-import { readmeCredentials } from '../support/readme-account';
+import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // c1, «Iniciar sesión» (G2 § 15), with the web SDK against the Auth emulator of Compose and the API.
 // No service worker: these tests are about the screen and the session, and the worker has its own.
@@ -54,6 +54,7 @@ async function recordPreflights(page: Page): Promise<string[]> {
 test.describe('Signing in', () => {
   // The account of the README, which anyone can use: it lands on the home page, signed in.
   test('signs in with the account of the README and lands on the home page', async ({ page }) => {
+    await answerReadmeOnboarding();
     const { email, password } = await readmeCredentials();
     const preflights = await recordPreflights(page);
     await page.goto('/sign-in');
