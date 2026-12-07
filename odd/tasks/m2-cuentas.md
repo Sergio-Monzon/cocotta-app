@@ -282,6 +282,12 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
 | D-SIGNUPAFTER201 | **Tras el 201, c4 nunca vuelve a enviar el alta,** porque la cuenta existe y su código está gastado. **Si falla el inicio de sesión,** «Ir a c1 con el correo (Recomendado)»: c4 abre c1 con el correo escrito en el estado del historial (`typedEmailState`, como de c1 a c8), sin texto nuevo, y c1 lleva a c7. **Si falla el primer correo de verificación,** «Ir a c7 igualmente (Recomendado)»: c7 ofrece «Reenviar el correo». Está en ADR-0011 y ADR-0012 | Sí |
 | D-SIGNUPLOSTRESPONSE | **Si se pierde la respuesta de un alta que sí se creó,** el siguiente envío de c4 inicia sesión con lo escrito cuando la API responde lo que solo explica ese éxito (`INVITATION_USED`, `ALIAS_UNAVAILABLE`, `IDENTITY_EMAIL_EXISTS` o `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`), sin repetir el alta y sin texto nuevo. Si puede, sigue como tras un 201; si no, queda el error del campo. «Arréglalo ahora así», el 7/12/2026, ante R4-SIGNUP-RETRY-AMBIGUOUS de la revisión nativa de T11.3. Está en ADR-0011 | Sí |
 
+Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («Sí, me parece bien»). «Recomendada» dice si coincide con la opción recomendada.
+
+| ID | Decisión | Recomendada |
+| --- | --- | --- |
+| D-TZFALLBACK | **c4 nunca falla por la zona del navegador.** Si el navegador no la sabe (`Etc/Unknown` o ninguna) o la regla del dominio no la acepta, c4 enseña y envía `Europe/Madrid`, la zona de las cuentas de demo, que la persona puede cambiar en Ajustes (T12, D-TZPICK). Si `Intl` no sabe nombrar una zona válida, el nombre es su identificador. Está en ADR-0011 | Sí |
+
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
 - el SDK `firebase/auth`, cargado solo cuando hace falta, como dice ADR-0003;
@@ -1911,7 +1917,7 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
   - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
 - 2026-12-07 · **La revisión nativa de D-SIGNUPLOSTRESPONSE, aprobada.** Ruta: en línea. Desde `6a134b7` hasta `20424c3`, 7 archivos y 315 líneas, con las lentes de riesgo, resiliencia y fiabilidad, subida a riesgo alto por seguridad (punto 2). Linaje `review-546e30489f296b3a`, aprobado y con el acuse hecho, sin bloqueos. Quedan para seguimiento:
-  - **R4-001, aviso:** la marca de la respuesta perdida no se borra tras recuperar ni tras un error definitivo, así que otro envío posterior con uno de los cuatro rechazos también intenta iniciar sesión. Sin daño visible: si la cuenta no es de la persona, el inicio de sesión falla y sale el error del campo; pero gasta un intento del freno de Identity Platform. **Arreglado el mismo día, a petición del PO** («Arregla el R4-001 y sigue con T11.4»): la marca se olvida cuando Identity Platform rechaza las credenciales, y sigue con el freno, un SDK que no arrancó o la falta de respuesta (ADR-0011, «Cuándo se olvida»). Rojo: la prueba del contenedor (un tercer envío ya no inicia sesión) y la unitaria del resultado fallaron antes del cambio; la del freno pasaba desde el principio. Verde: `pnpm test:web`, 1.421 pruebas; `pnpm typecheck` y `pnpm lint`, sin errores.
+  - **R4-001, aviso:** la marca de la respuesta perdida no se borra tras recuperar ni tras un error definitivo, así que otro envío posterior con uno de los cuatro rechazos también intenta iniciar sesión. Sin daño visible: si la cuenta no es de la persona, el inicio de sesión falla y sale el error del campo; pero gasta un intento del freno de Identity Platform. **Arreglado el mismo día, a petición del PO** («Arregla el R4-001 y sigue con T11.4»): la marca se olvida cuando Identity Platform rechaza las credenciales, y sigue con el freno, un SDK que no arrancó o la falta de respuesta (ADR-0011, «Cuándo se olvida»). Rojo: la prueba del contenedor (un tercer envío ya no inicia sesión) y la unitaria del resultado fallaron antes del cambio; la del freno pasaba desde el principio. Verde: `pnpm test:web`, 1.421 pruebas; `pnpm typecheck` y `pnpm lint`, sin errores. **Deshecho el mismo día, con el OK del PO** (revisión del tramo 13, progreso del 7/12/2026 más abajo): lo escrito ahora puede no ser lo del envío perdido. Si la persona crea la cuenta con una contraseña y se pierde la respuesta, prueba otra y la rechazan, y vuelve a la primera, la marca ya estaba olvidada y nunca iniciaba sesión; distinguirlo exigiría guardar la contraseña del envío perdido, que D-SIGNUPPASS prohíbe. El coste de deshacerlo: un intento más del freno de Identity Platform por cada negativa, y solo después de una respuesta perdida (ADR-0011, «Cuándo se olvida»).
   - **R1, aviso:** la recuperación depende solo de esa marca del navegador. Sin riesgo nuevo: inicia sesión con lo que la persona escribió, y la contraseña solo va al SDK (D-SIGNUPPASS).
   - **R4 y R3, sugerencias:** ninguna métrica dice cuántas veces se entra en la recuperación, y falta la prueba de `IDENTITY_SDK_START_FAILED` en ese camino.
 
@@ -1949,12 +1955,41 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
     - **M5:** 17c sustituye a la portada como destino de «Continuar» (`OnboardingContainer`).
   - **Sin hacer, fuera de lo autorizado:** la e2e de c8, arriba, y el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
+- 2026-12-07 · **Los hallazgos de la revisión del tramo 13, arreglados.** Ruta: delegada, con un redactor, en la misma rama. El PO aprobó el 7/12/2026 una corrección por hallazgo («Sí, me parece bien»), y el 4 queda en «Avisos abiertos». El mismo día de calendario (D-MEASURE).
+  - **Los commits:**
+
+    | Commit | Qué |
+    | --- | --- |
+    | `691ef06` | `fix(web)`: hallazgo 1, c4 con `Europe/Madrid` cuando el navegador no sabe su zona (D-TZFALLBACK) |
+    | `259a3ef` | `fix(web)`: hallazgo 2, deshace el arreglo de R4-001 (`9487beb`) |
+    | `9b632b6` | `fix(web)`: hallazgo 3, c7 lleva a 17a cuando el correo pasa a verificado por otro camino |
+    | `09e64f9` | `test(e2e)`: hallazgo 5, `readmeCredentials` sin efectos y `answerReadmeOnboarding` aparte |
+    | El de este progreso | `docs(odd)`: este progreso, D-TZFALLBACK, el hallazgo 4 y el siguiente paso |
+
+  - **1, c4 fallaba sin zona:** `Intl` puede dar `Etc/Unknown`, con la que `timeZoneName` lanza un `RangeError` y c4 no se pintaba. Ahora una zona que falta, `Etc/Unknown` o una que `parseTimeZone` del dominio no acepta se enseña y se envía como `Europe/Madrid`, y una zona válida que `Intl` no sabe nombrar se nombra por su identificador (ADR-0011, D-TZFALLBACK).
+  - **2, R4-001 deshecho:** la marca de la respuesta perdida ya no se olvida mientras c4 sigue abierta (ADR-0011, «Cuándo se olvida», y la entrada de R4-001, arriba). Una prueba del contenedor fija el caso de las dos contraseñas: el tercer envío, con la primera, inicia sesión y abre c7.
+  - **3, c7 y 17a:** cuando la sesión pasa a verificada sin «Ya lo verifiqué», o c7 se abre con el correo ya verificado, c7 pide `GET /me` con `continuePath` de c9 (`features/email-action/verify-link.ts`), con sus dos botones inactivos, y lleva a 17a mientras `onboardingAnswer` es `null`, o a la portada. Si la API no puede decirlo, a la portada, como antes, y solo se informa la respuesta fuera del contrato. **Elección técnica de Claude:** el caso de abrir c7 ya verificado sigue la misma regla, en lugar de ir a la portada sin preguntar, porque no se distingue de una verificación que llega justo al abrir.
+  - **5, la cuenta del README en las e2e:** `readmeCredentials()` solo lee el README. `answerReadmeOnboarding()` responde una vez por proceso de Playwright, y solo la llaman las e2e que inician sesión con esa cuenta y esperan la portada o la vuelta: Ajustes y c15 en la de accesibilidad, la de la CSP con sesión, las tres de `session.spec.ts` y la de `sign-in.spec.ts` que llega a la portada.
+  - **Rojo y verde,** con `pnpm --filter @cocotta/web exec vitest run`:
+    - 1: 6 rojas (las 5 de `device-zone.test.ts` y la del contenedor) y 111 de 111 en `test/features/sign-up` después; la de una zona normal pasaba desde el principio;
+    - 2: la del contenedor de las dos contraseñas, roja, y 111 de 111 después; la del freno pasaba desde el principio y sigue;
+    - 3: 6 rojas de 57 en `test/features/verify-email` y 57 de 57 después; tres pruebas de siempre esperan ahora la portada con `findByText`, porque se llega tras la petición;
+    - 5: sin prueba unitaria; lo comprueba la suite e2e entera.
+  - **Comprobaciones:**
+    - `pnpm test:web`: 77 archivos y 1.480 pruebas en verde;
+    - `pnpm typecheck` y `pnpm lint`: sin errores;
+    - `pnpm test:e2e`, la suite entera, con Compose recompilado: 170 de 170 en verde en 3,9 min;
+    - `npx prettier --check` sobre los archivos tocados, sin avisos, y _gitleaks_ en el pre-commit de cada commit, sin fugas;
+    - `pnpm test:stories` y `pnpm lint:css` no se ejecutan, porque no cambió ninguna historia ni ningún CSS.
+  - **Fuera de lo autorizado:** ADR-0012 dice todavía que c7 lleva a la portada cuando el correo llega verificado por otro camino y al abrirse ya verificado (la sección de c7 y la de T11.4); hay que alinearlo con el hallazgo 3. Y el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 - **La cabecera se sale de la ventana a 320 px con el texto al 200 %** (visto en T11.4): mide 451 px en la portada y en c1, así que toda pantalla se desplaza a los lados (WCAG 1.4.10). No es de 17a; su arreglo está en `app.module.css`.
 
+- **«Continuar» de c9 pregunta por la cuenta de este navegador** (hallazgo de la revisión del tramo 13, sin arreglar por decisión del PO del 7/12/2026): `GET /me` lleva el token de la sesión abierta aquí, que puede no ser la cuenta del enlace. Si otra cuenta tiene la sesión, c9 la lleva a 17a o a la portada según la respuesta de esa otra cuenta. Para seguimiento.
 - **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
 - **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
 - **`FIREBASE_PROJECT_ID` en el servicio de Cloud Run** (T14), junto a `DATABASE_URL`: desde T5, la API tampoco arranca sin ella. Nunca `FIREBASE_AUTH_EMULATOR_HOST`, con la que la API se niega a arrancar en Cloud Run. La cuenta de servicio del servicio necesita además permiso para gestionar los usuarios de Identity Platform, sin comprobar con qué rol.
@@ -1967,7 +2002,8 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 - **El procedimiento para los usuarios huérfanos** (T14): comparar los usuarios de Identity Platform con la tabla de cuentas y borrar los que no tienen cuenta. Sentry solo avisa con al menos un evento por racha, por su integración Dedupe, y ninguno lleva el `uid` (ADR-0011, D-SIGNUPORPHAN).
 - **El _override_ de `websocket-driver`** (D-WSDRIVEROVERRIDE, desde T10.8): `faye-websocket>websocket-driver` a la 0.8.3, por GHSA-mxfr-rg9v-vp3c y GHSA-pgmr-8h6h-x8vv (altos) de la 0.8.2, que llega con `firebase` y `firebase-admin` por `@firebase/database`. Se quita cuando `faye-websocket` o `@firebase/database` resuelvan por sí solos la 0.8.3 o una posterior. Con él, `pnpm audit --prod` da los dos avisos moderados de `glob` y el bajo de `minimatch` (GHSA-3924-r96c-gp9w).
 - **La CSP en la demo publicada** (T14, desde T10.7): comprobar en Pages las tres cabeceras de seguridad, una sola vez cada una, y la `<meta>` de la política sin el emulador, con la consola sin mensajes de la CSP al iniciar sesión, verificar el correo y abrir Ajustes (ADR-0014). La política no admite reCAPTCHA Enterprise: activarlo en Identity Platform para correo y contraseña exige ampliarla con un ADR.
+- **Las dos paradas de la herramienta en la revisión nativa del tramo 13** (T11.1, el 6 y el 7/12/2026): los revisores de legibilidad y de fiabilidad, con `nan/deepseek-v4-flash`, agotaron su presupuesto de salida de 16.384 tokens razonando y no dieron veredicto en cuatro intentos idénticos; con `nan/glm5.3-flash` respondieron. Después, con gentle-ai ya en la 5.1.0, la que el PO instaló porque la 4.0.0 no podía leer el linaje que había dejado la otra sesión, la comprobación previa del proveedor rechazó los veredictos con `managed_assets_outdated`, y el `sync --agent pi` que da como remedio contestó «no managed sync actions needed» las tres veces, mientras `gentle-ai doctor` y el registro de los recursos gestionados coincidían entre sí. La actualización es la circunstancia que coincide, no una causa probada: este repositorio no llegó a establecerla. De T11.1 no queda nada pendiente ni que recuperar: cerró aprobada, con el linaje `review-2aa18ea237e637c6` y el acuse hecho, y su autoridad ya no está porque la aprobación la consumió, que es el final normal de una revisión y no una pérdida. **La regla útil:** un modelo revisor tiene que poder responder a una petición de unos 44 kB dentro de su presupuesto de salida, y una parada que da `sync` como remedio pero sobrevive a tres `sync` es un defecto de la herramienta, no un motivo para reintentar.
 
 ## Siguiente paso
 
-El tramo 13 está completo. Antes de su PR contra `develop`, con el OK del PO: la revisión nativa de T11.4 y el `security-review` del tramo, que es de login (CLAUDE.md).
+El tramo 13 está completo, con los hallazgos 1, 2, 3 y 5 de su revisión arreglados y el 4 en «Avisos abiertos». Lo siguiente es su PR contra `develop`, con el OK del PO. Antes, la revisión nativa de T11.4 y de estos arreglos, y el `security-review` del tramo, que es de login (CLAUDE.md); la revisión nativa de T11.4 no se ejecutó en la sesión anterior, por el motivo de «Avisos abiertos».
