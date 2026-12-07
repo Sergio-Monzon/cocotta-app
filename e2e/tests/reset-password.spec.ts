@@ -80,14 +80,15 @@ test.describe('Resetting the password', () => {
 
     // c9 → c1. The old password no longer opens the account; the new one does. The link proved that
     // the person reads that inbox, so Identity Platform marks the email as verified when the reset
-    // is confirmed: the account, made unverified, now goes to the home page, not to c7.
+    // is confirmed: the account, made unverified, no longer goes to c7. It has not answered the
+    // question of onboarding yet, so signing in leads to 17a (T11.4).
     await main.getByRole('link', { name: 'Iniciar sesión' }).click();
     await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
     await signInWith(page, account);
     await expect(message(page, 'no son correctos')).toBeVisible();
     await signInWith(page, { email: account.email, password: newPassword });
-    await expect(page).toHaveURL(`${WEB_URL}/`);
-    await expect(title(page)).toHaveText('Cocotta');
+    await expect(page).toHaveURL(`${WEB_URL}/onboarding`);
+    await expect(title(page)).toHaveText('¿Cómo sueles cocinar?');
 
     // The same link again, used now and with a session open: the error state, which leads to c8.
     await page.goto(link);
