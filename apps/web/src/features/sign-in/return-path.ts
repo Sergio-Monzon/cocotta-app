@@ -37,6 +37,12 @@ export const RESET_PASSWORD_PATH = '/reset-password';
  */
 export const AUTH_ACTION_PATH = '/auth/action';
 
+/**
+ * The address of 17a, «¿Cómo sueles cocinar?» (D-ONBOARDINGROUTE), for an account whose email is
+ * verified. c7, «Continuar» of c9 and c1 send there an account whose question has no answer yet.
+ */
+export const ONBOARDING_PATH = '/onboarding';
+
 const NEXT = 'next';
 
 /**

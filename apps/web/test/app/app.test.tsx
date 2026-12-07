@@ -694,6 +694,77 @@ describe('App', () => {
     });
   });
 
+  // G2 § 4, 17a and 17b, at `/onboarding` (D-ONBOARDINGROUTE): loaded apart, inside the routes with
+  // a session and the email verified.
+  describe('at the question of onboarding', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('shows 17a to an account whose email is verified, named in the tab', async () => {
+      await renderSignedInAt('/onboarding', true);
+
+      const title = await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBe(title);
+      expect(screen.getByRole('radiogroup', { name: '¿Cómo sueles cocinar?' })).toBeDefined();
+      expect(window.location.pathname).toBe('/onboarding');
+      expect(document.title).toBe('¿Cómo sueles cocinar? · Cocotta');
+    });
+
+    it('saves the answer with the API client of the page, and then goes home', async () => {
+      window.history.replaceState(null, '', '/onboarding');
+      // The client of the page reads `fetch` when it is made, so the API answers from the start:
+      // the account after the change to `PATCH /me`, and the status of the API on the home page.
+      const fetch = vi.fn((request: Request) =>
+        Promise.resolve(
+          new URL(request.url).pathname === '/me'
+            ? Response.json({
+                alias: 'demo',
+                emailVerified: true,
+                timeZone: 'Europe/Madrid',
+                pendingTimeZone: null,
+                onboardingAnswer: 'gusto',
+                aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+              })
+            : Response.json({ status: 'ok' }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser({ emailVerified: true }));
+      });
+      await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(window.location.pathname).toBe('/');
+      const saved = fetch.mock.calls.find(([request]) => request.method === 'PATCH')?.[0];
+      await expect(saved?.json()).resolves.toEqual({ onboardingAnswer: 'gusto' });
+    });
+
+    it('sends an account without its email verified to c7 instead', async () => {
+      await renderSignedInAt('/onboarding', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+    });
+
+    it('sends whoever is signed out to c1, with the way back to the question', async () => {
+      await renderSignedOutAt('/onboarding');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fonboarding',
+      );
+    });
+  });
+
   // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
   // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
   // verified.

@@ -1,0 +1,63 @@
+/*
+ * 17a, 17b and s2 (G2 § 4, «Anatomía»): the title and its lead, the options, and a fixed footer with
+ * the error above «Continuar». All of its values are G1 tokens. The column takes the measures of a
+ * form page (G2 § 15, «Medidas de la página»), as `FormPage` gives them to the other screens.
+ */
+
+/*
+ * One column, as wide as the page less `space.gutter` on each side, never wider than
+ * `form.max-width`, and in the middle: the content first, then the footer, `space.stack-xl` apart.
+ */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  width: calc(100% - 2 * var(--cc-space-gutter));
+  max-width: var(--cc-form-max-width);
+  margin-inline: auto;
+}
+
+/* The question, with its lead, and then the options, as far apart as the groups of a form page. */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+}
+
+/* The title and its lead: the 14 of 17a, which is `space.stack-md` by D-SPACING14. */
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+}
+
+/* The lead, in `body` and `text.secondary` (the board's `.f-body.sec`). */
+.lead {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+/*
+ * The fixed footer (the board's `.foot`): it stays at the bottom of the page while the content
+ * scrolls under it, on the background of the page, so that the error and «Continuar» show without
+ * scrolling at any scale (s2, E03-3). The board's 10 px above it is `space.stack-md`, as close as
+ * the tokens go, and the same below it.
+ */
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--cc-space-stack-md);
+  background: var(--cc-color-surface-default);
+}
+
+/* A message, while there is one, as far above the button as the items of a group are apart. */
+.message {
+  margin-block-end: var(--cc-space-stack-lg);
+}

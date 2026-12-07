@@ -8,6 +8,7 @@ import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
   AUTH_ACTION_PATH,
+  ONBOARDING_PATH,
   RESET_PASSWORD_PATH,
   SETTINGS_PATH,
   SIGN_IN_PATH,
@@ -46,6 +47,11 @@ const VerifyEmailContainer = lazy(() =>
 const SettingsContainer = lazy(() =>
   import('../features/settings/settings-container').then((module) => ({
     default: module.SettingsContainer,
+  })),
+);
+const OnboardingContainer = lazy(() =>
+  import('../features/onboarding/onboarding-container').then((module) => ({
+    default: module.OnboardingContainer,
   })),
 );
 const EmailActionContainer = lazy(() =>
@@ -173,6 +179,13 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         <Route path={SETTINGS_PATH}>
                           <RequireSession>
                             <SettingsContainer reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account
+                            whose email is verified gets past `UnverifiedEmailGate`. */}
+                        <Route path={ONBOARDING_PATH}>
+                          <RequireSession>
+                            <OnboardingContainer client={apiClient} reportError={reportError} />
                           </RequireSession>
                         </Route>
                         {/* c7, the only screen of an account whose email is not verified
