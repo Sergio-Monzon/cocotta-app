@@ -14,7 +14,7 @@
 
 | Qué | Cómo |
 | --- | --- |
-| Catálogo de componentes | Storybook 10, con el constructor de React y Vite, en `apps/web/.storybook/` |
+| Catálogo de componentes | Storybook 11, con el constructor de React y Vite, en `apps/web/.storybook/`. Sus paquetes suben juntos, en un grupo propio de Dependabot |
 | Iconos generales | `lucide-react`, con versión exacta y solo los iconos que se usan |
 | Iconos propios | Los 19 SVG de G1 copiados byte a byte en `shared/ui/atoms/icon/own/`, y dibujados en línea en `own-icons.tsx` |
 | Componentes | `Icon`, `IconButton`, `Button`, `Link`, `Checkbox` y `AllergenTag` en `shared/ui/atoms/`, y `Status`, `TextField`, `Switch`, `OnboardingOptions`, `RadioGroup`, `TabBar`, `Dialog`, `Sheet` y `Toast` en `shared/ui/molecules/` |

@@ -21,6 +21,11 @@ updates:
       prefix: build
       include: scope
     groups:
+      # Storybook's packages only work on the same version, so they move together, majors included.
+      # Split, each pull request fails on its own (#58 and #59). Listed first: Dependabot puts a
+      # dependency in the first group it matches.
+      storybook:
+        patterns: ['storybook', '@storybook/*']
       # Minor and patch updates share one pull request. A major one comes alone: it can break.
       minor-and-patch:
         update-types: [minor, patch]
