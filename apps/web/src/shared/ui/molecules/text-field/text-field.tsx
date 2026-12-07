@@ -57,9 +57,9 @@ function isKind(kind: string): kind is TextFieldKind {
 
 /**
  * The most characters that a kind takes on its own, which are the ones of a rule of the account: the
- * 24 of the alias (D-ALIASLOWER) and the 4096 of a new password (D-PASSWORDCAP), the most that the
+ * 24 of the alias and the 4096 of a new password (D-FIELDLIMIT and D-PASSWORDCAP), the most that the
  * policy of the domain takes. The browser stops there, so the limit cannot be passed and needs no
- * message (D-FIELDLIMIT), and a screen can give a smaller one.
+ * message. A screen can give a smaller one with `maxLength`, never a larger one (see `limitOf`).
  */
 const LIMITS: Record<TextFieldKind, number | undefined> = {
   text: undefined,
@@ -69,6 +69,16 @@ const LIMITS: Record<TextFieldKind, number | undefined> = {
   code: undefined,
   alias: ALIAS_MAX_LENGTH,
 };
+
+/**
+ * The limit of the field: the smaller of the one that the screen gives and the one of its kind, so
+ * that no screen can let the browser take more than the rule of the account takes.
+ */
+function limitOf(kind: TextFieldKind, maxLength: number | undefined): number | undefined {
+  const own = LIMITS[kind];
+  if (maxLength === undefined) return own;
+  return own === undefined ? maxLength : Math.min(maxLength, own);
+}
 
 /**
  * The text that it holds comes in one of two ways. A page that keeps the text gives `value` and
@@ -133,6 +143,7 @@ interface CommonProps {
   /**
    * The most characters that it takes, such as the 500 of the details of 14b, which its help text
    * says. The browser stops there, so the limit cannot be passed and needs no error (D-FIELDLIMIT).
+   * For an alias or a new password, it can only lower the limit of the kind, never raise it.
    */
   maxLength?: number;
 }
@@ -225,7 +236,7 @@ export function TextField({
     helpId === undefined ? undefined : helpTextId,
     errorId === undefined ? undefined : errorTextId,
   ].filter(Boolean);
-  const limit = maxLength ?? LIMITS[kind];
+  const limit = limitOf(kind, maxLength);
   const asShown = (text: string) => (lowercase ? text.toLowerCase() : text);
 
   return (

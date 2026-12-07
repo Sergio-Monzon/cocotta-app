@@ -390,6 +390,19 @@ describe('TextField', () => {
       });
     });
 
+    it('is described by the help text of the code, which says how long it lasts', () => {
+      renderField(
+        <TextField labelId="alta.campo.codigo" helpId="alta.campo.codigo.ayuda" kind="code" />,
+      );
+
+      expect(
+        screen.getByRole('textbox', {
+          name: 'Código de invitación',
+          description: 'Cada código sirve para una sola cuenta y caduca a los 14 días.',
+        }),
+      ).toBeDefined();
+    });
+
     // A kind can arrive untyped, from a control of Storybook or from data.
     it('fails with a coded error for a kind that it does not know', () => {
       const unknown = { ...DETAILS, kind: 'number' } as unknown as ComponentProps<typeof TextField>;
@@ -645,6 +658,24 @@ describe('TextField', () => {
       expect(screen.getByRole('textbox', { name: 'Alias', description: ALIAS_HELP })).toBe(input);
     });
 
+    // A screen can ask for fewer characters than the rule of the alias, never for more: the browser
+    // must stop where the domain stops, so that the limit needs no message (D-FIELDLIMIT).
+    it('takes a smaller limit from its screen, and never a larger one than its 24', () => {
+      const { input, rerender } = renderField(
+        <TextField {...ALIAS} kind="alias" lowercase maxLength={10} />,
+      );
+
+      expect(input.maxLength).toBe(10);
+
+      rerender(
+        <AppIntlProvider>
+          <TextField {...ALIAS} kind="alias" lowercase maxLength={40} />
+        </AppIntlProvider>,
+      );
+
+      expect(input.maxLength).toBe(24);
+    });
+
     it('shows in lowercase the text that it is given, from the first one and as it changes', () => {
       const { input, rerender } = renderField(
         <TextField {...ALIAS} kind="alias" lowercase value="Cocina.Ñ" onChange={vi.fn()} />,
@@ -691,6 +722,22 @@ describe('TextField', () => {
 
       expect(input.value).toBe('i̇ki');
       expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    });
+
+    // A capital sigma becomes «ς» at the end of a word and «σ» inside one, so its lowercase depends
+    // on what follows it; both take one place, and the caret stays in front of what comes next.
+    it('leaves the caret in place when a letter takes another lowercase in the middle of a word', () => {
+      const { input } = renderField(<TextField {...ALIAS} kind="alias" lowercase />);
+
+      fireEvent.change(input, { target: { value: 'ΟΣΑ', selectionStart: 2, selectionEnd: 2 } });
+
+      expect(input.value).toBe('οσα');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+
+      fireEvent.change(input, { target: { value: 'ΟΔΟΣ', selectionStart: 4, selectionEnd: 4 } });
+
+      expect(input.value).toBe('οδος');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4]);
     });
 
     // What is pasted arrives as a whole text, in capitals as often as not.
@@ -763,6 +810,22 @@ describe('TextField', () => {
       expect(input.maxLength).toBe(4096);
       expect(input.hasAttribute('aria-describedby')).toBe(false);
       expect(screen.getByRole('alert').textContent).toBe('');
+    });
+
+    it('takes a smaller limit from its screen, and never a larger one than its 4096', () => {
+      const { input, rerender } = renderNewPassword(
+        <TextField labelId={NEW_PASSWORD} kind="new-password" maxLength={64} />,
+      );
+
+      expect(input.maxLength).toBe(64);
+
+      rerender(
+        <AppIntlProvider>
+          <TextField labelId={NEW_PASSWORD} kind="new-password" maxLength={5000} />
+        </AppIntlProvider>,
+      );
+
+      expect(input.maxLength).toBe(4096);
     });
 
     it('takes 4095 and 4096 characters whole, and leaves the 4097th to the browser', () => {
