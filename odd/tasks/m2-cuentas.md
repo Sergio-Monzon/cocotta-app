@@ -144,6 +144,11 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - [x] T11.3 — el envío de c4: la lectura de `code` de cada respuesta, los dos errores de `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, `SIGNUP_BUSY` con su texto nuevo (D-SIGNUPBUSYTEXT), el inicio de sesión con lo escrito tras el 201 y el primer correo de verificación con `sendEmailVerification`; la e2e del alta. Ruta: delegada. Hecha el 7/12/2026 (progreso de ese día), con D-SIGNUPAFTER201 y todas sus comprobaciones en verde;
     - [x] T11.4 — 17a en `/onboarding` (D-ONBOARDINGROUTE): una sola pregunta, con 17b como su estado con una opción elegida y s2 como la misma pantalla a 320 pt y al 200 %; guarda con `PATCH /me`; se llega desde c7, desde «Continuar» de c9 y al iniciar sesión si `onboardingAnswer` es `null`; «Continuar» lleva a la portada hasta que M5 traiga 17c (D-ONBOARDINGNEXT); la e2e, también la de volver a preguntar. Ruta: delegada. Hecha el 7/12/2026 (progreso de ese día), con todas sus comprobaciones en verde.
 - [ ] T12 — Perfil › Ajustes y ACC-1 con la cuenta: el alias, la respuesta del onboarding con las opciones de 17a (D-ONBOARDINGAJUSTES), la zona horaria del dispositivo (D-TZPICK), la entrada de accesibilidad y cerrar sesión. La sincronización sigue D-ACCSYNC, más el evento `storage`. Pendiente de decidir: si Ajustes esconde «Cambiar el alias» en la cuenta del README, que hoy responde 403 `ACCOUNT_PROTECTED` (D-READMEALIAS, progreso del 3/12/2026). Ruta: delegada.
+  - [ ] tramo 14, Ajustes y ACC-1 con la cuenta (plan del 7/12/2026). Ruta de cada unidad: delegada, una detrás de otra, por el respaldo de contexto de la sesión; ninguna corre en paralelo, porque las de la web comparten `settings-view.tsx`, `app.tsx` y el catálogo:
+    - [ ] T12.1 — ACC-1 en la cuenta, en la API (D-ACCSYNCAPI): `GET /me` devuelve `accessibility` (tema, contraste, movimiento y tamaño del texto, o `null` mientras la cuenta no tenga), y `PATCH /me` lo acepta entero, en la columna `accounts.accessibility_preferences`, que ya existe. El contrato, los casos de uso, las pruebas en tres capas, el OpenAPI, el cliente y ADR-0011. Modelo: Opus;
+    - [ ] T12.2 — ACC-1 con la cuenta en la web (D-ACCSYNC, D-ACCSYNCFAIL): al iniciar sesión, la cuenta sin `accessibility` adopta lo del dispositivo y, si lo tiene, manda la cuenta; con sesión, cada cambio aplicado se envía con `PATCH /me`; si falla, el dispositivo lo marca como pendiente en `cocotta.acc1` y lo reenvía en silencio con el siguiente cambio, al volver la conexión o al abrir la web con sesión, antes de que mande la cuenta; y `theme.js` escucha el evento `storage` para aplicar en cada pestaña lo elegido en otra. ADR-0010. Modelo: Opus;
+    - [ ] T12.3 — c10 y c12, las secciones de Ajustes: lee `GET /me` y enseña, antes de «Cuenta», el alias con «Cambiar el alias» o `ajustes.alias.proximo`; la respuesta del onboarding con las opciones de 17a, que se guarda al elegirla (D-ONBOARDINGAJUSTES); la zona horaria, con «Usar la de este dispositivo» solo si la del dispositivo es otra y el cambio pendiente (D-TZPICK, `deviceZone()`); y «Accesibilidad», que abre la hoja de G2 § 14. Las claves `ajustes.*` y `accesibilidad.nota.cuenta` del catálogo, historias, axe y e2e. Modelo: Sonnet;
+    - [ ] T12.4 — c11, cambiar el alias, en `/settings/alias` (ADR-0012): el aviso, el campo, «Guardar el alias» y «Cancelar»; los errores `alias.error.*`, `ALIAS_UNAVAILABLE`, `ALIAS_CHANGE_TOO_SOON` y, en la cuenta del README, `alias.cambiar.protegido` (D-READMEALIASWEB); vuelve a c10 con «Hecho:». Las claves `alias.cambiar.*`, historias, axe y e2e. Modelo: Sonnet.
 - [ ] T13 — Borrar la cuenta. Ruta: delegada. **SEG**
   - `DELETE /me` en dos pasos, con un inicio de sesión reciente y el decorador de D-FRESHSESSION;
   - borra en Identity Platform y en la base de datos, y retira el alias;
@@ -287,6 +292,9 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 | ID | Decisión | Recomendada |
 | --- | --- | --- |
 | D-TZFALLBACK | **c4 nunca falla por la zona del navegador.** Si el navegador no la sabe (`Etc/Unknown` o ninguna) o la regla del dominio no la acepta, c4 enseña y envía `Europe/Madrid`, la zona de las cuentas de demo, que la persona puede cambiar en Ajustes (T12, D-TZPICK). Si `Intl` no sabe nombrar una zona válida, el nombre es su identificador. Está en ADR-0011 | Sí |
+| D-READMEALIASWEB | **Ajustes enseña «Cambiar el alias» también en la cuenta del README.** c11 se abre igual, y al guardar, el 403 `ACCOUNT_PROTECTED` de la API se enseña como «Error:» con `alias.cambiar.protegido`, ya aprobado el 3/12/2026. `GET /me` sigue sin ningún campo nuevo, como dice D-READMEALIAS. La otra opción, esconderlo, necesitaba un campo nuevo en `GET /me`. Del PO, el 7/12/2026 | Sí |
+| D-ACCSYNCFAIL | **Si falla el envío de ACC-1 a la cuenta, se reintenta en silencio.** El dispositivo se queda con la elección y la marca como pendiente; la reenvía con el siguiente cambio, al volver la conexión o al abrir la web con sesión, antes de que mande la cuenta. Sin texto nuevo en G2. Las otras opciones eran avisar en la hoja con `comun.sin_conexion` o `comun.error_servidor`, sin reintentar, o ignorarlo; con las dos, la elección se perdía al iniciar sesión otra vez. Del PO, el 7/12/2026 | Sí |
+| D-ACCSYNCAPI | **ACC-1 viaja dentro de `/me`.** `GET /me` gana `accessibility`, `null` mientras la cuenta no tenga, y `PATCH /me` lo acepta entero, como la zona y la respuesta del onboarding. Sin una ruta propia: no necesita `checkRevoked`, y así sale en la misma lectura que ya hace el inicio de sesión. Elección técnica de Claude, el 7/12/2026 | — |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -1990,6 +1998,12 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **Comprobaciones:** la prueba, 5 veces seguidas con `--repeat-each=5`, en verde y en 0,46 s en lugar de 1,9 s; `pnpm test:e2e`, la suite entera con Compose recompilado, 170 de 170 en 3,8 min; ESLint y Prettier, sin avisos.
   - Sale de «Avisos abiertos».
 
+- **El plan de T12** (7/12/2026, rama `feat/m2-web-settings`): un explorador de solo lectura mapeó lo que hay.
+  - **Ya existe:** Ajustes en `/settings`, detrás de `RequireSession`, con solo «Cerrar sesión» (D-SETTINGSMIN); `GET /me`, `PATCH /me` (zona y respuesta del onboarding) y `PATCH /me/alias`, con el cliente generado; la columna `accounts.accessibility_preferences`; ACC-1 en el dispositivo con `theme.js`, `cocotta.acc1` y la hoja de la cabecera; y las piezas `saveOnboardingAnswer`, `deviceZone()`, `OnboardingOptions`, el tipo `alias` de `TextField` y `FormPage`.
+  - **Falta:** ACC-1 en la API, que no lee ni escribe la columna; ACC-1 con la cuenta en la web y el evento `storage`, que nadie escucha; las secciones de Ajustes; c11 y su ruta; abrir la hoja de accesibilidad desde Ajustes; y las claves `ajustes.*`, `alias.cambiar.*` y `accesibilidad.nota.cuenta` en el catálogo de la web, que sí están en el de la bóveda.
+  - **Decisiones del PO:** D-READMEALIASWEB y D-ACCSYNCFAIL. Y una elección técnica, D-ACCSYNCAPI.
+  - **Por confirmar con el PO:** la fila de D-ONBOARDINGAJUSTES dice que sus textos están en borrador, y el catálogo de la bóveda da `ajustes.onboarding.ayuda` y `ajustes.onboarding.hecho` por aprobados el 25/11/2026.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -2012,4 +2026,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El tramo 13 está fusionado. Empieza el tramo 14, T12, en la rama `feat/m2-web-settings` desde `develop` en `0de857d`: primero el mapa de lo que ya existe (Ajustes, `PATCH /me`, ACC-1 y las láminas de G2), después el plan de T12 en unidades, y la decisión pendiente de D-READMEALIAS: si Ajustes esconde «Cambiar el alias» en la cuenta del README.
+T12.1, ACC-1 en la API (D-ACCSYNCAPI), con un escritor delegado. Antes de T12.3, confirmar con el PO el estado de los textos de D-ONBOARDINGAJUSTES.
