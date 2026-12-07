@@ -280,6 +280,7 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
 | ID | Decisión | Recomendada |
 | --- | --- | --- |
 | D-SIGNUPAFTER201 | **Tras el 201, c4 nunca vuelve a enviar el alta,** porque la cuenta existe y su código está gastado. **Si falla el inicio de sesión,** «Ir a c1 con el correo (Recomendado)»: c4 abre c1 con el correo escrito en el estado del historial (`typedEmailState`, como de c1 a c8), sin texto nuevo, y c1 lleva a c7. **Si falla el primer correo de verificación,** «Ir a c7 igualmente (Recomendado)»: c7 ofrece «Reenviar el correo». Está en ADR-0011 y ADR-0012 | Sí |
+| D-SIGNUPLOSTRESPONSE | **Si se pierde la respuesta de un alta que sí se creó,** el siguiente envío de c4 inicia sesión con lo escrito cuando la API responde lo que solo explica ese éxito (`INVITATION_USED`, `ALIAS_UNAVAILABLE`, `IDENTITY_EMAIL_EXISTS` o `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`), sin repetir el alta y sin texto nuevo. Si puede, sigue como tras un 201; si no, queda el error del campo. «Arréglalo ahora así», el 7/12/2026, ante R4-SIGNUP-RETRY-AMBIGUOUS de la revisión nativa de T11.3. Está en ADR-0011 | Sí |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -1894,6 +1895,20 @@ Respuestas del PO del 7/12/2026 a la pregunta de T11.3 sobre lo que hace c4 si a
   - **R4, aviso:** el primer correo se pide antes de abrir c7 y no cambia el resultado; podría pedirse sin esperar.
   - **R3, aviso:** `signUp` del contenedor confía en que `createAccount` nunca rechaza; si lo hiciera, la ruta quedaría retenida.
   - **R3, sugerencias:** la contraseña demasiado larga en el navegador no se informa, al revés que su rechazo en la API; y falta la prueba de que c4 no navega a c1 si la persona ya se fue.
+
+- 2026-12-07 · **D-SIGNUPLOSTRESPONSE hecha: c4 recupera el alta cuya respuesta se perdió** (R4-SIGNUP-RETRY-AMBIGUOUS de la revisión nativa de T11.3). Ruta: delegada, con el mismo redactor, en la misma rama. El mismo día de calendario (D-MEASURE). Un commit, `66577b1`, con +288 −6 líneas, de ellas unas 200 de pruebas. La revisión nativa queda para el orquestador.
+  - **El cambio:** si un envío de c4 no tuvo respuesta de la API, c4 lo recuerda mientras sigue abierta, sin guardar nada de lo escrito. Si un envío posterior recibe `INVITATION_USED`, `ALIAS_UNAVAILABLE`, `IDENTITY_EMAIL_EXISTS` o `IDENTITY_EMAIL_EXISTS_INVITATION_SPENT`, que es lo que respondería tras un alta que sí se creó, c4 inicia sesión con lo escrito, sin repetir el alta. Si puede, sigue como tras un 201: el primer correo, salvo que el correo ya esté verificado, y c7. Si Identity Platform rechaza las credenciales o frena los intentos, queda el error del campo de siempre; si el inicio de sesión tampoco tiene respuesta, `comun.sin_conexion`. ADR-0011 explica el porqué de cada código, en «Cómo da de alta la web (T11.3)».
+  - **Por qué esas cuatro negativas y no `INVITATION_SPENT`:** la API gasta el código antes de reservar el alias y de crear el usuario, así que el mismo código responde `INVITATION_USED`, otro código con el mismo alias, `ALIAS_UNAVAILABLE`, y otro alias con el mismo correo, `IDENTITY_EMAIL_EXISTS` o su variante del tercer intento. Un código usado responde `INVITATION_USED` antes que `INVITATION_SPENT`, así que ese solo lo causan otros correos con cuenta.
+  - **El inicio de sesión sin respuesta, elección técnica de Claude:** `comun.sin_conexion`, porque es cierto y no dice nada que no se sepa: no se sabe si la cuenta es suya, y el siguiente envío lo vuelve a intentar. El freno da el error del campo, como sin la respuesta perdida, porque c4 no tiene texto para él.
+  - **Rojo y verde:** con `pnpm --filter @cocotta/web exec vitest run test/features/sign-up`, 9 rojas de 102 (la que marca la respuesta perdida, las cuatro de la recuperación, la del correo ya verificado, la de la red, la del fallo que se informa y la del contenedor) y 102 de 102 después. Ocho pasaban desde el principio, porque fijan lo que c4 ya hacía: las tres negativas que no disparan nada, las dos de credenciales y freno, las dos sin respuesta perdida (en el recorrido y en el contenedor) y la del contenedor con la cuenta de otra persona.
+  - **La e2e** (`e2e/tests/sign-up.spec.ts`): Playwright deja llegar el primer `POST /accounts` a la API con `route.fetch()`, que crea la cuenta (201), y corta su respuesta con `route.abort('connectionreset')`; el segundo envío recibe 410 `INVITATION_USED`, y c4 abre c7 con el correo de la cuenta.
+  - **Comprobaciones:**
+    - `pnpm test:web`: 73 archivos y 1.419 pruebas en verde;
+    - `pnpm typecheck` y `pnpm lint`: sin errores;
+    - `pnpm test:e2e`, la suite entera, con Compose recompilado: 155 en verde en 3,1 min, las 6 del alta;
+    - `npx prettier --check` sobre los archivos tocados, sin avisos, y _gitleaks_ en el pre-commit, sin fugas;
+    - `pnpm test:stories` y `pnpm lint:css` no se ejecutan, porque no cambió ninguna historia ni ningún CSS.
+  - **Sin hacer, fuera de lo autorizado:** el espejo de Engram de este documento (`odd/m2-cuentas/tasks`), que actualiza el orquestador.
 
 ## Avisos abiertos
 
