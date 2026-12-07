@@ -118,7 +118,14 @@ export function SettingsContainer({
     savingZone.current = false;
     if (!onScreen.current) return;
     if (outcome.ok) {
-      setLoad({ status: 'loaded', account: outcome.account });
+      // Only the zone, on the latest state: the answer may have been saved meanwhile, and this
+      // reply brings the account as it was when it left.
+      const { timeZone, pendingTimeZone } = outcome.account;
+      setLoad((now) =>
+        now.status === 'loaded'
+          ? { status: 'loaded', account: { ...now.account, timeZone, pendingTimeZone } }
+          : now,
+      );
       setZone({ saving: false });
       return;
     }

@@ -470,6 +470,44 @@ describe('SettingsContainer', () => {
       expect(useDevice()).toBeNull();
     });
 
+    // Two saves at once, each with its own PATCH /me: the zone that answers last brings the account
+    // as it was when it left, and must not take back the answer that was saved meanwhile.
+    it('keeps the answer saved meanwhile when the zone answers later', async () => {
+      deviceIs('Atlantic/Canary', 'hora de Europa occidental');
+      let answerZone: () => void = () => undefined;
+      await openSettings(
+        api(async (request) => {
+          const body = (await request.clone().json()) as { timeZone?: string };
+          if (body.timeZone === undefined) {
+            return Response.json({ ...ACCOUNT, onboardingAnswer: 'gusto' });
+          }
+          return new Promise<Response>((resolve) => {
+            answerZone = () => {
+              resolve(
+                Response.json({
+                  ...ACCOUNT,
+                  pendingTimeZone: { timeZone: 'Atlantic/Canary', startsOn: '2026-12-08' },
+                }),
+              );
+            };
+          });
+        }),
+      );
+      await screen.findByText('@maria');
+
+      fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
+      const gusto = () =>
+        screen.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' });
+      fireEvent.click(gusto());
+      await screen.findByText('hemos guardado tu respuesta.');
+      act(() => {
+        answerZone();
+      });
+
+      await screen.findByText(/^a partir del 8 de diciembre de 2026/);
+      expect(gusto().getAttribute('aria-checked')).toBe('true');
+    });
+
     it('shows the change that already waits, and offers nothing when it is the zone of the device', async () => {
       deviceIs('Atlantic/Canary', 'hora de Europa occidental');
       await openSettings(() =>
