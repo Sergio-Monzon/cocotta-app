@@ -24,8 +24,9 @@ const config: StorybookConfig = {
     sidebarOnboardingChecklist: false,
     menuOnboardingChecklist: false,
   },
-  // No docs pages, so no prop tables to read from the components.
-  typescript: { reactDocgen: false },
+  // No docs pages, but Storybook 11 reads the props on its server (`docgenServer`, on by default),
+  // and the only way to switch docgen off entirely is the builder option `typescript.reactDocgen`,
+  // which is deprecated and goes away in Storybook 12. So the default stays.
 };
 
 export default config;
