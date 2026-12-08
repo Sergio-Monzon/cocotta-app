@@ -11,9 +11,11 @@ export const RECENT_SIGN_IN_MS = 5 * 60 * 1000;
 
 /**
  * Whether `signedInAt` is at most 5 minutes before `now`, the limit included. A sign-in a little
- * after `now` is recent too: the clocks of Google and of the API may differ a little. An instant that
- * is not a number, as from a token with no `auth_time`, never is.
+ * after `now` is recent too, up to the same 5 minutes: the clocks of Google and of the API may differ a
+ * little, never that much. An instant that is not a number, as from a token with no `auth_time`, never is.
  */
 export function signedInRecently(signedInAt: Date, now: Date): boolean {
-  return now.getTime() - signedInAt.getTime() <= RECENT_SIGN_IN_MS;
+  // The same margin both ways: a sign-in a little after the clock of the API is the clocks of
+  // Google and the API differing, and one more than 5 minutes after is no recent sign-in.
+  return Math.abs(now.getTime() - signedInAt.getTime()) <= RECENT_SIGN_IN_MS;
 }

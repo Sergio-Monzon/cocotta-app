@@ -25,6 +25,13 @@ describe('signedInRecently', () => {
     expect(signedInRecently(new Date(NOW.getTime() + 1000), NOW)).toBe(true);
   });
 
+  // No clock is 5 minutes ahead of the other: a later sign-in is not a recent one (review of T13.1).
+  it('takes a sign-in up to 5 minutes after the clock of the API, and refuses one later', () => {
+    expect(signedInRecently(new Date(NOW.getTime() + 5 * MINUTE), NOW)).toBe(true);
+    expect(signedInRecently(new Date(NOW.getTime() + 5 * MINUTE + 1), NOW)).toBe(false);
+    expect(signedInRecently(new Date(NOW.getTime() + 60 * MINUTE), NOW)).toBe(false);
+  });
+
   // A token with no `auth_time` gives an instant that is not a number: never recent.
   it('refuses a sign-in with no instant', () => {
     expect(signedInRecently(new Date(Number.NaN), NOW)).toBe(false);

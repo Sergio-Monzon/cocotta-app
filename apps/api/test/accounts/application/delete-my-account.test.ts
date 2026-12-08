@@ -169,6 +169,8 @@ describe('DeleteMyAccount', () => {
     expect(failure).toEqual(new CodedError(CODES.ACCOUNT_DELETION_NOT_COMMITTED));
     expect((failure as Error).cause).toBeUndefined();
     expect(JSON.stringify(failure)).not.toContain(ANA);
+    // The commit failed, so the row stays, now with no user in Identity Platform.
+    expect(tables.account(ANA)).toBeDefined();
   });
 
   it('lets an error before the user was deleted through as it is', async () => {
