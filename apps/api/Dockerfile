@@ -3,7 +3,7 @@
 #
 # The last stage, `api`, is the default and has no demo data. Compose also builds `seed`, which adds
 # the demo seeds on top of the same files (ADR-0004).
-FROM node:24.22.3-trixie-slim AS node
+FROM node:24.23.0-trixie-slim AS node
 
 FROM node AS build
 WORKDIR /repo
