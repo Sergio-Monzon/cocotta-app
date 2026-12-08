@@ -39,6 +39,7 @@ const EXPECTED: Record<string, number> = {
   IDENTITY_EMAIL_EXISTS_INVITATION_SPENT: 409,
   // Two sign-ups already wait for Identity Platform on this instance: later can work.
   SIGNUP_BUSY: 503,
+  ACCOUNT_DELETION_BUSY: 503,
   // The account changed its alias less than 30 local days ago (D-ALIASFREQ): the state of the
   // account, not the request, is what stands in the way, and the web shows the day from `GET /me`.
   ALIAS_CHANGE_TOO_SOON: 409,

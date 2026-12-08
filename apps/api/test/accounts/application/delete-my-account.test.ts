@@ -183,4 +183,43 @@ describe('DeleteMyAccount', () => {
     );
     expect(identity.deleteUser).not.toHaveBeenCalled();
   });
+
+  // As the sign-up (D-SIGNUPBUSY): each deletion holds a connection while Identity Platform answers,
+  // so a slow Identity Platform must not take every connection of the pool.
+  it('refuses a third deletion while two wait for Identity Platform, before touching the store', async () => {
+    const { steps, identity, deleteMyAccount } = start();
+    const answers: (() => void)[] = [];
+    identity.deleteUser.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    const useCase = deleteMyAccount();
+    const first = useCase.execute(ANA_SESSION);
+    const second = useCase.execute({ ...ANA_SESSION, id: BEA });
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    const before = [...steps];
+
+    await expect(useCase.execute(ANA_SESSION)).rejects.toMatchObject({
+      code: CODES.ACCOUNT_DELETION_BUSY,
+    });
+    expect(steps).toEqual(before);
+
+    for (const answer of answers) answer();
+    await Promise.all([first, second]);
+  });
+
+  it('takes a deletion again once one of the two has finished', async () => {
+    const { tables, deleteMyAccount } = start();
+    const useCase = deleteMyAccount();
+
+    await useCase.execute(ANA_SESSION);
+    await useCase.execute({ ...ANA_SESSION, id: BEA });
+
+    expect(tables.account(ANA)).toBeUndefined();
+    expect(tables.account(BEA)).toBeUndefined();
+  });
 });

@@ -12,6 +12,7 @@ describe('CODES', () => {
 
   it('holds the codes that the API throws, each one named after itself', () => {
     expect(Object.entries(CODES)).toEqual([
+      ['ACCOUNT_DELETION_BUSY', 'ACCOUNT_DELETION_BUSY'],
       ['ACCOUNT_DELETION_NOT_COMMITTED', 'ACCOUNT_DELETION_NOT_COMMITTED'],
       ['ACCOUNT_NOT_FOUND', 'ACCOUNT_NOT_FOUND'],
       ['ACCOUNT_PROTECTED', 'ACCOUNT_PROTECTED'],

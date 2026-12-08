@@ -284,7 +284,7 @@
             }
           },
           "503": {
-            "description": "The token could not be verified, because Identity Platform did not answer.",
+            "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
               "application/json": {
                 "schema": {
@@ -530,7 +530,7 @@
             }
           },
           "503": {
-            "description": "The token could not be verified, because Identity Platform did not answer.",
+            "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
               "application/json": {
                 "schema": {
@@ -577,7 +577,7 @@
             }
           },
           "503": {
-            "description": "Identity Platform did not answer when asked to delete the user, so nothing was deleted (IDENTITY_PROVIDER_UNAVAILABLE): trying again later can work. Or the token could not be verified, because Identity Platform did not answer.",
+            "description": "Identity Platform did not answer when asked to delete the user, so nothing was deleted (IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
             "content": {
               "application/json": {
                 "schema": {
@@ -785,7 +785,7 @@
             }
           },
           "503": {
-            "description": "The token could not be verified, because Identity Platform did not answer.",
+            "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
               "application/json": {
                 "schema": {
@@ -854,6 +854,7 @@
               "IDENTITY_EMAIL_EXISTS",
               "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT",
               "SIGNUP_BUSY",
+              "ACCOUNT_DELETION_BUSY",
               "ALIAS_CHANGE_TOO_SOON",
               "ACCOUNT_PROTECTED",
               "SIGN_IN_NOT_RECENT"

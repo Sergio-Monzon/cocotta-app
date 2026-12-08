@@ -222,7 +222,23 @@ describe('createOpenApiDocument', () => {
         /ACCOUNT_PROTECTED.*not verified its email.*SIGN_IN_NOT_RECENT/,
       ) as string,
     });
+    // Its own 503, with the two deletions at once, and then the guard's, which keeps the capitals
+    // of «Identity Platform».
+    expect(remove?.responses['503']).toMatchObject({
+      description: expect.stringMatching(
+        /ACCOUNT_DELETION_BUSY.*Or Identity Platform did not answer, so the token could not be verified\.$/,
+      ) as string,
+    });
     expect(remove?.security).toEqual([{ bearer: [] }]);
+  });
+
+  // The guard's 503 keeps the words that the document already published for every route.
+  it('documents the 503 of the guard with its published words', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    expect(document.paths['/me']?.get?.responses['503']).toMatchObject({
+      description: 'Identity Platform did not answer, so the token could not be verified.',
+    });
   });
 
   it('says that /health needs no token, as the matrix does', async () => {

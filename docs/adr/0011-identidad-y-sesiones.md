@@ -647,6 +647,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
   5. llama a `deleteUser`. Si Identity Platform falla, todo se deshace y responde su error: 503 `IDENTITY_PROVIDER_UNAVAILABLE` si no respondió, o 500 con otro fallo. **`IDENTITY_USER_NOT_FOUND` no es un fallo:** el usuario ya no existe, como tras borrarlo en la consola, y deshacer dejaría una fila que nadie puede usar ni borrar por la API, porque ningún token suyo se acepta ya;
   6. confirma. Si la confirmación falla con el usuario ya borrado, responde 500 con `ACCOUNT_DELETION_NOT_COMMITTED`, que llega a Sentry con su código y nada más, sin el `uid` (D-SENTRY). La fila se queda sin usuario: nadie puede entrar con ella.
 - **`deleteUser` no lleva plazo:** escribe, y abandonada podría borrar después (D-VERIFYDEADLINE).
+- **Como mucho dos borrados a la vez en cada instancia,** como el alta (`SIGNUP_BUSY`): cada uno tiene una conexión del _pool_ y el bloqueo de su fila mientras Identity Platform responde, y el _pool_ tiene 5. Un tercero responde 503 `ACCOUNT_DELETION_BUSY` antes de tocar la base de datos. Lo pidió la revisión nativa de T13.1.
 
 | Estado | Código | Cuándo |
 | --- | --- | --- |
@@ -656,6 +657,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 | 403 | `SIGN_IN_NOT_RECENT` | Un inicio de sesión de hace más de 5 minutos (D-DELETERECENT) |
 | 403 | `ACCOUNT_PROTECTED` | La cuenta del README (D-DELETE) |
 | 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió al verificar el token o al borrar el usuario: no se borró nada |
+| 503 | `ACCOUNT_DELETION_BUSY` | La instancia ya tenía dos borrados en marcha: no se tocó nada |
 | 500 | `ACCOUNT_DELETION_NOT_COMMITTED` o `IDENTITY_PROVIDER_FAILED` | Fuera del contrato: la confirmación falló con el usuario ya borrado, o Identity Platform rechazó el borrado |
 
 ## Las cuentas de demo (T9)

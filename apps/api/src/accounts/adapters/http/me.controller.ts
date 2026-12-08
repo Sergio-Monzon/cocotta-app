@@ -149,7 +149,8 @@ export class MeController {
   @ApiServiceUnavailableResponse({
     description:
       'Identity Platform did not answer when asked to delete the user, so nothing was deleted ' +
-      '(IDENTITY_PROVIDER_UNAVAILABLE): trying again later can work.',
+      '(IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it ' +
+      'takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work.',
     schema: API_ERROR,
   })
   async remove(@CurrentAccount() account: SignedInAccount): Promise<void> {

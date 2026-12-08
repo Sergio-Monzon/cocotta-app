@@ -52,7 +52,7 @@ function guardAnswers(access: Exclude<Access, 'public'>): Record<string, GuardAn
               : `${unverified}.`,
           ),
         }),
-    503: guardAnswer('The token could not be verified, because Identity Platform did not answer.'),
+    503: guardAnswer('Identity Platform did not answer, so the token could not be verified.'),
   };
 }
 
@@ -67,7 +67,11 @@ function addGuardAnswers(
 ): void {
   for (const [status, answer] of Object.entries(guard)) {
     const own = responses[status];
-    const reason = answer.description.charAt(0).toLowerCase() + answer.description.slice(1);
+    // After «Or», the guard's reason goes on in lowercase, unless it starts with a name of two
+    // capitalized words, as «Identity Platform», which keeps its capitals.
+    const reason = /^[A-Z]\w*\s+[A-Z]/.test(answer.description)
+      ? answer.description
+      : answer.description.charAt(0).toLowerCase() + answer.description.slice(1);
     responses[status] =
       own !== undefined && 'description' in own
         ? { ...answer, description: `${own.description} Or ${reason}` }

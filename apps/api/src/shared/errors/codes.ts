@@ -13,6 +13,12 @@ const codes = {
    * `DELETE /me` could not commit after Identity Platform deleted the user (ADR-0011): the row
    * stays, with no user to sign in or to try again with. For Sentry, with no uid (D-SENTRY).
    */
+  /**
+   * This instance was already running the two deletions it takes at once, as the sign-up does, so
+   * that a slow Identity Platform cannot take every connection of the pool (ADR-0011). Nothing was
+   * touched: later can work.
+   */
+  ACCOUNT_DELETION_BUSY: 'ACCOUNT_DELETION_BUSY',
   ACCOUNT_DELETION_NOT_COMMITTED: 'ACCOUNT_DELETION_NOT_COMMITTED',
   /** Identity Platform accepted the token, but no account here has its uid (ADR-0011). */
   ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',

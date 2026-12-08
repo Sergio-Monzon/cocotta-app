@@ -24,6 +24,14 @@ import type { IdentityProvider } from '../ports/identity-provider.js';
  *    try again with: `ACCOUNT_DELETION_NOT_COMMITTED`, a 500 that reaches Sentry with its code and
  *    nothing else, never the uid (D-SENTRY).
  */
+/**
+ * The deletions that one instance runs at once, as the sign-up (`MAX_SIGN_UPS_AT_ONCE`): each holds a
+ * connection of the pool and the lock of its row while Identity Platform answers, and the pool has 5
+ * (`MAX_CONNECTIONS`). With 2, at least 3 are always left for every other route. A third answers
+ * `ACCOUNT_DELETION_BUSY`, before it touches the store.
+ */
+const MAX_DELETIONS_AT_ONCE = 2;
+
 export class DeleteMyAccount {
   constructor(
     private readonly store: AccountSettingsStore,
@@ -31,7 +39,20 @@ export class DeleteMyAccount {
     private readonly identity: IdentityProvider,
   ) {}
 
+  /** The deletions not finished yet. The module builds a single `DeleteMyAccount`. */
+  private running = 0;
+
   async execute(account: SignedInAccount): Promise<void> {
+    if (this.running >= MAX_DELETIONS_AT_ONCE) throw new CodedError(CODES.ACCOUNT_DELETION_BUSY);
+    this.running += 1;
+    try {
+      await this.deleteAccount(account);
+    } finally {
+      this.running -= 1;
+    }
+  }
+
+  private async deleteAccount(account: SignedInAccount): Promise<void> {
     // Whether the user is gone: if the transaction still fails then, only its commit can have
     // failed. A property, because the work sets it from a callback, where the compiler does not
     // follow an assignment to a local variable.
