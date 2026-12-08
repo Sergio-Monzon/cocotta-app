@@ -155,6 +155,10 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la cuenta del README se niega, con 403 `ACCOUNT_PROTECTED`, el código de T9;
   - el puerto para borrar las fotos, que M3 conecta;
   - el diálogo en la web y la e2e.
+  - [ ] tramo 15, borrar la cuenta (plan del 8/12/2026). Ruta de cada unidad: delegada, una detrás de otra, por el respaldo de contexto de la sesión; las tres tocan la identidad, así que cada una lleva su verificación y su revisión:
+    - [ ] T13.1 — `DELETE /me` en la API (D-DELETE, D-DELETERECENT, D-DELETEAPI): un decorador nuevo para «sesión sin revocar y con un inicio de sesión de hace 5 minutos como mucho», con su nivel en la matriz y su código cuando el inicio no es reciente; el caso de uso, que niega la cuenta del README con 403 `ACCOUNT_PROTECTED` y, en una transacción, borra la fila y llama a `deleteUser` antes de confirmar (ADR-0011, «Borrar la cuenta»); el alias queda retirado (ADR-0013); el puerto para borrar las fotos, sin nada que borrar hasta M3. Pruebas en tres capas, el OpenAPI, el cliente y ADR-0011. Modelo: Opus;
+    - [ ] T13.2 — la web vuelve a pedir la contraseña y borra: `reauthenticateWithCredential` en la identidad y en la sesión, la llamada a `DELETE /me` con el token nuevo y sus errores, y la salida a c1 con «Info: hemos borrado tu cuenta.» (`cuenta.borrada`), con la sesión cerrada. Sin pantallas todavía. Modelo: Opus;
+    - [ ] T13.3 — c13 y c14, pantallas y no un diálogo (D-DELETESCREENS, G2 § 15), con sus rutas en ADR-0012: «Borrar la cuenta» como enlace al final de Ajustes; c13 con los efectos, el aviso, «Volver» y «Continuar»; c14 con la contraseña, «Cancelar» y «Borrar la cuenta», y sus errores (`cuenta.borrar.error.contrasena`, `cuenta.borrar.error.demo`). Las claves `cuenta.borrar.*` y `cuenta.borrada`, historias, axe y e2e. Modelo: Opus.
 - [ ] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
   - la guía de lo que crea el PO;
   - la enmienda de ADR-0007;
@@ -296,6 +300,9 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 | D-ACCSYNCFAIL | **Si falla el envío de ACC-1 a la cuenta, se reintenta en silencio.** El dispositivo se queda con la elección y la marca como pendiente; la reenvía con el siguiente cambio, al volver la conexión o al abrir la web con sesión, antes de que mande la cuenta. Sin texto nuevo en G2. Las otras opciones eran avisar en la hoja con `comun.sin_conexion` o `comun.error_servidor`, sin reintentar, o ignorarlo; con las dos, la elección se perdía al iniciar sesión otra vez. Del PO, el 7/12/2026 | Sí |
 | D-ACCSYNCAPI | **ACC-1 viaja dentro de `/me`.** `GET /me` gana `accessibility`, `null` mientras la cuenta no tenga, y `PATCH /me` lo acepta entero, como la zona y la respuesta del onboarding. Sin una ruta propia: no necesita `checkRevoked`, y así sale en la misma lectura que ya hace el inicio de sesión. Elección técnica de Claude, el 7/12/2026 | — |
 | D-READMEACC | **La cuenta del README guarda ACC-1 como cualquier otra.** Quien prueba la demo con ella deja sus elecciones en la cuenta, y la siguiente visita las recibe al iniciar sesión, hasta la restauración, que las vuelve a `null` (D-READMERESTORE). Riesgo aceptado. La otra opción era que la API no guardara ACC-1 en la cuenta protegida y que `GET /me` lo devolviera siempre en `null`, como su alias, que no cambia. Del PO, el 8/12/2026, tras el `code-review` de T12.1 | No |
+| D-DELETERECENT | **Borrar la cuenta exige un inicio de sesión de hace 5 minutos como mucho,** además de una sesión sin revocar: la propuesta de ADR-0011. c14 pide la contraseña justo antes de enviar, así que en el uso normal siempre se cumple, y solo frena un token viejo o robado. Las otras opciones eran 1 minuto, que con una red lenta podía negarse sin motivo, y 15, sin ventaja práctica. Del PO, el 8/12/2026 | Sí |
+| D-DELETESCREENS | **c13 y c14 son pantallas, no un diálogo,** como dibuja G2 § 15: c14 lleva un campo, sus errores y el gestor de contraseñas. La línea de T13 decía «el diálogo en la web». Elección de Claude, el 8/12/2026, siguiendo G2, ya aprobado | — |
+| D-DELETEAPI | **El inicio de sesión reciente va en un decorador nuevo,** junto a `checkRevoked`, con su nivel propio en la matriz, porque solo borrar la cuenta lo pide y `PATCH /me/alias` no. Un inicio que no es reciente responde 403 con un código propio, y no 401, para que la web no lo tome por una sesión caducada (c15). Elección técnica de Claude, el 8/12/2026 | — |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -2064,6 +2071,11 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **`code-review` en nivel medio de T12.1** (`505cfca..f4ae40e`): tres hallazgos. Uno importante, la cuenta del README compartía ACC-1 entre visitas: el PO lo acepta como riesgo (D-READMEACC). Dos menores, sin cambio y como avisos: si la web nueva se despliega antes que la API, el inicio de sesión falla con `API_CONTRACT_MISMATCH` mientras tanto, porque `accessibility` es obligatorio en `meResponseSchema` (para T14, con el orden del despliegue); y los cuatro valores de ACC-1 están escritos en el contrato, el puerto y el tipo de la base de datos, que podrían separarse.
   - **`code-review` en nivel medio de T12.4** (`db87ce9..e262afb`): un hallazgo importante. Al guardar o cancelar en c11 quedaban dos entradas de Ajustes seguidas en el historial, y «Atrás» volvía a Ajustes. Arreglado: si c11 se abrió desde el enlace de Ajustes, «Cancelar» y guardar vuelven con history.back() a la entrada de Ajustes, y el alias guardado pasa a c10 en memoria, dentro de la página, nunca en la dirección ni en el almacenamiento; abierto de otra forma, sustituye su entrada como antes. Las pruebas de c11, con la vuelta rota a propósito, fallan 2 de 40; la e2e gana dos pruebas que vuelven atrás. Comprobaciones: pnpm test:web, 1.617 de 1.617; pnpm test:e2e, 193 de 193; pnpm typecheck y pnpm lint, sin errores.
 
+- **El plan de T13** (8/12/2026, rama `feat/m2-delete-account`): un explorador de solo lectura mapeó lo que hay.
+  - **Ya existe:** `@RequireFreshSession` con `checkRevoked`; `signedInAt` en la cuenta de la sesión, leído de `auth_time`, sin ningún uso; `ACCOUNT_PROTECTED` con su 403; la columna `deletion_protected` y el disparador que impide borrar esa fila; las claves de `alias_keys`, que ni se cambian ni se borran, y la clave ajena de `accounts` con `ON DELETE RESTRICT`; `deleteUser` en el puerto de Identity Platform y en su adaptador; la molécula `Dialog`; y las 11 claves de G2 de borrar la cuenta, todas aprobadas el 25/11/2026.
+  - **Falta:** `DELETE /me` entero, con su entrada en la matriz; el inicio de sesión reciente; el puerto de las fotos; en la web, volver a pedir la contraseña (no hay `reauthenticateWithCredential` en la identidad ni en la sesión), c13, c14 y sus rutas, y las claves `cuenta.borrar.*` y `cuenta.borrada` en el catálogo.
+  - **Decisiones:** del PO, D-DELETERECENT; elecciones de Claude, D-DELETESCREENS y D-DELETEAPI.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -2090,4 +2102,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-El tramo 14 está fusionado. Empieza el tramo 15, T13, borrar la cuenta, en la rama `feat/m2-delete-account` desde `develop` en `1e91793`: primero el mapa de lo que ya existe (`DELETE /me`, D-FRESHSESSION, la protección de la cuenta del README, la retirada del alias y las láminas de G2), después el plan de T13 en unidades y las decisiones que falten.
+T13.1, `DELETE /me` en la API, con un escritor delegado.
