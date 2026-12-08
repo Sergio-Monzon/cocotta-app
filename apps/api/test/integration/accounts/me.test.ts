@@ -31,6 +31,15 @@ import { createEmptyDatabase, migrateUp, startPostgres } from '../support/postgr
 const PHRASE = 'fake-phrase-for-the-me-tests';
 const HOUR = 60 * 60 * 1000;
 
+// The four choices of ACC-1, as the settings sheet saves them all at once (D-ACCSYNC).
+const DARK_AND_LARGE = {
+  theme: 'dark',
+  contrast: 'more',
+  motion: 'reduce',
+  textScale: 1.75,
+} as const;
+const LIGHT = { theme: 'light', contrast: 'system', motion: 'full', textScale: 1.25 } as const;
+
 interface Person {
   email: string;
   alias: string;
@@ -182,6 +191,8 @@ describe('/me, against Postgres and the Auth emulator', () => {
         onboardingAnswer: null,
         // D-ALIASFIRST: 30 days from the local day of the sign-up in Madrid, 1/12, not 30/11.
         aliasChange: { allowed: false, firstAllowedOn: '2026-12-31' },
+        // D-ACCSYNC: none until the first sign-in takes those of the device.
+        accessibility: null,
       });
       expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
       expectNothingOf(person, response.body);
@@ -272,8 +283,66 @@ describe('/me, against Postgres and the Auth emulator', () => {
       });
     });
 
+    // D-ACCSYNCAPI: the four choices travel whole, in the shape v1 of the column, and the last change
+    // wins (D-ACCSYNC). Neither the zone nor the answer of 17a moves.
+    it('saves the choices of ACC-1, replaces them with the next change, and gives them back', async () => {
+      const person = await newPerson('ana');
+      await call('PATCH', '/me', person.token, { onboardingAnswer: 'gusto' });
+
+      const first = await call('PATCH', '/me', person.token, { accessibility: DARK_AND_LARGE });
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toMatchObject({ accessibility: DARK_AND_LARGE });
+      expect(meResponseSchema.safeParse(first.json()).success).toBe(true);
+      expect(await rowOf(person.alias)).toMatchObject({
+        accessibility_preferences: { v: 1, ...DARK_AND_LARGE },
+      });
+
+      const second = await call('PATCH', '/me', person.token, { accessibility: LIGHT });
+      expect(second.json()).toMatchObject({ accessibility: LIGHT });
+      expect(await rowOf(person.alias)).toMatchObject({
+        accessibility_preferences: { v: 1, ...LIGHT },
+        onboarding_answer: 'gusto',
+        time_zone: 'Europe/Madrid',
+        pending_time_zone: null,
+      });
+      expect((await call('GET', '/me', person.token)).json()).toMatchObject({
+        accessibility: LIGHT,
+        onboardingAnswer: 'gusto',
+      });
+    });
+
+    it('changes the zone and the answer of 17a, and leaves the choices of ACC-1 as they were', async () => {
+      const person = await newPerson('ana', { at: new Date('2026-12-02T09:00:00Z') });
+      now = new Date('2026-12-02T10:00:00Z');
+      await call('PATCH', '/me', person.token, { accessibility: DARK_AND_LARGE });
+
+      const response = await call('PATCH', '/me', person.token, {
+        timeZone: 'Asia/Tokyo',
+        onboardingAnswer: 'diario',
+      });
+
+      expect(response.json()).toMatchObject({
+        accessibility: DARK_AND_LARGE,
+        onboardingAnswer: 'diario',
+        pendingTimeZone: { timeZone: 'Asia/Tokyo' },
+      });
+      expect(await rowOf(person.alias)).toMatchObject({
+        accessibility_preferences: { v: 1, ...DARK_AND_LARGE },
+      });
+    });
+
     it.each([
       ['a zone that is not IANA', { timeZone: 'Mars/Olympus' }, CODES.TIME_ZONE_INVALID],
+      [
+        'a text size that is not one of ACC-1',
+        { accessibility: { ...LIGHT, textScale: 3 } },
+        CODES.REQUEST_BODY_INVALID,
+      ],
+      [
+        'only some of the choices of ACC-1',
+        { accessibility: { theme: 'dark' } },
+        CODES.REQUEST_BODY_INVALID,
+      ],
       [
         'an answer that is not one of 17a',
         { onboardingAnswer: 'nunca' },
@@ -336,22 +405,24 @@ describe('/me, against Postgres and the Auth emulator', () => {
   });
 
   // The row is locked while a change works on it, and each change writes only what it was sent, so
-  // two at once from the same account both stay.
-  it('keeps two changes that the same account sends at once', async () => {
+  // the changes that the same account sends at once all stay.
+  it('keeps the changes that the same account sends at once', async () => {
     const person = await newPerson('ana', { at: new Date('2026-12-02T09:00:00Z') });
     now = new Date('2026-12-02T10:00:00Z');
 
     const answers = await Promise.all([
       call('PATCH', '/me', person.token, { timeZone: 'Europe/Lisbon' }),
       call('PATCH', '/me', person.token, { onboardingAnswer: 'gusto' }),
+      call('PATCH', '/me', person.token, { accessibility: LIGHT }),
     ]);
 
-    expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200]);
+    expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200, 200]);
     expect(await rowOf(person.alias)).toMatchObject({
       time_zone: 'Europe/Madrid',
       pending_time_zone: 'Europe/Lisbon',
       pending_time_zone_starts_on: '2026-12-03',
       onboarding_answer: 'gusto',
+      accessibility_preferences: { v: 1, ...LIGHT },
     });
   });
 

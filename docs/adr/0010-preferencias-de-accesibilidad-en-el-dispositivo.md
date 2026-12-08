@@ -26,7 +26,7 @@
 3. **En el almacenamiento local del navegador** (D-ACCSTORAGE), nunca en una cookie:
    - una cookie viajaría en cada petición sin que nadie la lea, porque la web no tiene SSR (ADR-0002);
    - PR-36 pide el tema sin `cookies()`;
-   - la sincronización con la cuenta espera a M2. Entonces, la cuenta adopta lo que se eligió sin cuenta, sin perderlo (ACC-1).
+   - la sincronización con la cuenta espera a M2. Entonces, la cuenta adopta lo que se eligió sin cuenta, sin perderlo (ACC-1). Se construye en M2 (T12.2): está en «Con la cuenta», más abajo.
 4. **Un solo guion previo a pintar,** `apps/web/public/theme.js`: un guion clásico en `<head>`, no un módulo, para que se ejecute antes del primer pintado. Hace cuatro cosas:
    - lee la elección guardada;
    - pone los atributos ya resueltos;
@@ -68,20 +68,36 @@ Decidido en T7.2. Eran las elecciones técnicas que la decisión dejaba abiertas
   - Si no deja guardar, la elección se aplica igual a esa página.
 - **Una sola implementación de la regla:** `public/theme.js`, que ofrece `read()` y `save()` en `window.cocottaAccessibility`. Sus tipos están en `apps/web/src/shared/preferences/accessibility-preferences.d.ts`, para la hoja de T7.3, que nunca lee el almacenamiento ni pone los atributos por su cuenta.
   - **Por qué así,** y no un módulo de `src` compilado dentro del guion: el guion sigue siendo un archivo clásico que el navegador ejecuta tal cual, igual en desarrollo, en la compilación, en las pruebas y en el _service worker_. No hace falta un paso de compilación nuevo que mantener ni una dependencia para hacerlo.
-  - **Lo que cuesta:** es JavaScript, sin tipos propios y fuera de la cobertura de v8. Lo compensan sus 42 casos en jsdom (`apps/web/test/shared/theme/theme-script.test.ts`), las e2e en Chromium (`e2e/tests/accessibility-preferences.spec.ts`) y los tipos de su API.
+  - **Lo que cuesta:** es JavaScript, sin tipos propios y fuera de la cobertura de v8. Lo compensan sus 51 casos en jsdom (`apps/web/test/shared/theme/theme-script.test.ts`), las e2e en Chromium (`e2e/tests/accessibility-preferences.spec.ts`) y los tipos de su API.
 - **El umbral del modo compacto:** `vite.config.ts` lee `cook.compact-from-scale` de la fuente de los tokens en `packages/tokens`, porque ese paquete todavía no emite su salida de TypeScript. `index.html` se lo da al guion en `data-compact-from-scale`, como `%SURFACE_LIGHT%`. Una e2e compara el valor de la página compilada con el del token. Sin un umbral válido, el guion nunca marca el modo compacto.
 - **`theme-color`:** las dos etiquetas conservan su `media`, para una página sin guion, y el guion da a las dos la superficie del tema que se ve, que lee de `data-surface-light` y `data-surface-dark`. En los temas a 7:1 es la del claro o la del oscuro, como hasta ahora, porque `surface-colors.json` solo trae esas dos.
 - **El tamaño:** el guion pone en `<html>` el paso en porcentaje, de `125%` a `200%`, así que multiplica el tamaño propio del navegador, y a 1 no escribe nada. Ese tamaño no tiene tope: solo los pasos de ACC-1 se quedan en 200 %.
 - **`data-text-scale`:** `compact` cuando la letra raíz calculada ÷ 16 llega al umbral, y ausente fuera del modo compacto, porque G2 y el código solo nombran `compact`.
 - **Seguir al sistema:** el guion sigue escuchando las tres consultas de medios. Un cambio vuelve a resolverlo todo, y solo cambia lo que está en «Sistema».
 - **D-ACCFLASH** lo construye la hoja, en T7.3 (`apps/web/src/features/accessibility-settings/choice-applier.ts`): el límite es de lo que elige la persona, no del guion, que solo aplica. El tema y el contraste comparten un solo intervalo, porque los dos cambian la luminancia, y la hoja lo lee de `motion.limit.luminance-interval-min` con `durationToken` cada vez que empieza uno. El tamaño y el movimiento se aplican al momento, con el tema y el contraste que ya están aplicados. Lo que queda esperando cuando la hoja sale de la página se aplica entonces, para no perder la última elección.
-- **La hoja usa la API del guion,** `window.cocottaAccessibility`: lee las elecciones al montarse y guarda cada cambio con `save()`. Sin la API, que solo falta si el guion no corrió antes, lanza `ACCESSIBILITY_PREFERENCES_MISSING`. Sus pruebas en jsdom ejecutan el guion de verdad, así que comprueban que la hoja y el guion comparten la regla.
+- **La hoja usa la API del guion,** `window.cocottaAccessibility`: lee las elecciones al montarse y al abrirse, y guarda cada cambio con `save()`. Sin la API, que solo falta si el guion no corrió antes, lanza `ACCESSIBILITY_PREFERENCES_MISSING`. Sus pruebas en jsdom ejecutan el guion de verdad, así que comprueban que la hoja y el guion comparten la regla.
+
+## Con la cuenta
+
+Añadido en M2 (T12.2), con D-ACCSYNC y D-ACCSYNCFAIL, del PO, y D-ACCSYNCAPI, de Claude. El dispositivo sigue guardando y aplicando las elecciones como arriba; la cuenta las guarda también, enteras, en `/me` ([ADR-0011](0011-identidad-y-sesiones.md)).
+
+- **Al iniciar sesión** (c1, y c4 tras su 201), con lo que ya trae la lectura de `GET /me` del inicio de sesión, sin otra petición:
+  - una cuenta sin elecciones (`null`) adopta las del dispositivo, con `PATCH /me`;
+  - una cuenta con elecciones manda, y se aplican en el dispositivo con `save()`;
+  - salvo si el dispositivo tiene un cambio pendiente para esa misma cuenta: es más reciente, así que se envía y gana.
+- **Cada cambio que aplica la hoja,** después del intervalo de D-ACCFLASH, se envía entero con `PATCH /me` si hay sesión con el correo verificado: gana el último. Solo hay un envío a la vez, y lo que se elige mientras tanto sale cuando acaba, así que un envío antiguo nunca pisa uno nuevo.
+- **Si el envío falla** (sin red, un estado de error o una respuesta fuera del contrato), no se dice nada en pantalla (D-ACCSYNCFAIL). El dispositivo se queda con la elección y la marca como pendiente para esa cuenta. Se vuelve a enviar con el siguiente cambio, al volver la conexión (el evento `online`), al abrir la web con esa sesión y al verificar el correo, que es cuando `PATCH /me` empieza a aceptarla. Nunca hay reintentos solos: un 401 o un 403 la dejan pendiente sin repetir la petición. Solo se informa a Sentry de una respuesta fuera del contrato, con `API_CONTRACT_MISMATCH`.
+- **La marca de pendiente** va en su propia clave, `cocotta.acc1.pending`, con `{"v":1,"account":…}`, el uid de Identity Platform de la cuenta, para que `cocotta.acc1` siga en la versión 1. Las elecciones pendientes son las del dispositivo; la marca solo dice a qué cuenta tienen que llegar. Se pone antes de cada envío y se quita cuando la cuenta lo confirma, así que una pestaña que se cierra a mitad también lo reenvía. Una marca de otra cuenta nunca se envía: el inicio de sesión de otra persona la descarta, y su cuenta decide como arriba.
+- **Al abrir la web con una sesión que ya existe** (recargar), no se aplica nada de la cuenta: el dispositivo se queda con lo que tiene, y solo se envía lo pendiente de esa cuenta.
+- **Cerrar sesión** no toca las elecciones del dispositivo.
+- **Entre pestañas:** `theme.js` escucha el evento `storage`. Cuando otra pestaña guarda `cocotta.acc1`, o borra el almacenamiento, lo vuelve a leer con sus mismas reglas, lo aplica y avisa a quien se suscribió con `subscribe()`: la hoja abierta enseña las elecciones nuevas sin recargar. La pestaña que hizo el cambio es la única que lo envía a la cuenta.
+- **Dónde vive:** la regla está en `apps/web/src/features/accessibility-sync/accessibility-sync.ts`. `app.tsx` crea una sola sincronización, se la da a la hoja (`onApplied`), a c1 y a c4, y la deja escuchando la sesión y la conexión. Todo lo que se guarda en el dispositivo, también la marca, sigue pasando por `window.cocottaAccessibility` (`pendingAccount()`, `markPending()` y `clearPending()`): nadie más lee `localStorage`.
 
 ## Consecuencias
 
 - Las e2e pueden llegar a los cuatro temas por la elección guardada, no solo emulando las preferencias del sistema.
 - El guion crece. Tiene que seguir siendo pequeño, síncrono y sin dependencias, y un fallo suyo no puede dejar la página sin tema.
-- En M2 hay que llevar la elección guardada a la cuenta.
+- Desde M2, la elección viaja con la cuenta («Con la cuenta»), y el dispositivo guarda el uid de la cuenta mientras un envío está pendiente.
 - Mientras Legal no confirme G2-N17, el guardado sin aviso es una decisión pendiente de revisión.
 
 ## Fuentes

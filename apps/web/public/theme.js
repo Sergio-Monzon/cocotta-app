@@ -3,10 +3,15 @@
 // (ADR-0010). It is a plain script, loaded in <head> and not a module, so that it runs before the
 // first paint and the page never flashes the wrong theme (G1). The tokens read these attributes.
 // It is the only place that reads, keeps and applies the choices: the settings sheet goes through
-// `window.cocottaAccessibility` (`src/shared/preferences/accessibility-preferences.d.ts`).
+// `window.cocottaAccessibility` (`src/shared/preferences/accessibility-preferences.d.ts`). It also
+// applies what another tab of the page keeps, and keeps which account the choices have still to
+// reach, when sending them failed (D-ACCSYNC and D-ACCSYNCFAIL).
 (function () {
   var KEY = 'cocotta.acc1';
   var VERSION = 1;
+  // The account that the choices of this device have still to reach. A key of its own, so that the
+  // choices keep their version 1.
+  var PENDING_KEY = 'cocotta.acc1.pending';
 
   // The first value of each list is the default (D-ACCSYSTEM and D-ACCSIZE).
   var CHOICES = {
@@ -120,6 +125,54 @@
     return pick(current);
   }
 
+  var listeners = [];
+
+  /** Calls `listener` after each change that another tab made, until the returned function. */
+  function subscribe(listener) {
+    listeners.push(listener);
+    return function () {
+      listeners = listeners.filter(function (other) {
+        return other !== listener;
+      });
+    };
+  }
+
+  /** The account that the choices have still to reach, or `null`. A mark it cannot read is none. */
+  function pendingAccount() {
+    try {
+      var mark = JSON.parse(window.localStorage.getItem(PENDING_KEY));
+      return mark !== null &&
+        typeof mark === 'object' &&
+        mark.v === VERSION &&
+        typeof mark.account === 'string' &&
+        mark.account !== ''
+        ? mark.account
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function markPending(account) {
+    try {
+      window.localStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({ v: VERSION, account: String(account) }),
+      );
+    } catch {
+      // A device that cannot keep the mark sends the choices with the next change, or never.
+    }
+  }
+
+  function clearPending(account) {
+    if (pendingAccount() !== account) return;
+    try {
+      window.localStorage.removeItem(PENDING_KEY);
+    } catch {
+      // As above: nothing to do.
+    }
+  }
+
   function save(choices) {
     current = pick(choices || {});
     try {
@@ -139,5 +192,22 @@
   queries.forEach(function (query) {
     query.addEventListener('change', apply);
   });
-  window.cocottaAccessibility = Object.freeze({ read: read, save: save });
+  // Another tab of the page kept new choices, or cleared the storage (`key` is then `null`): this
+  // one reads them with the same rules and applies them, so every tab shows the last choice.
+  window.addEventListener('storage', function (event) {
+    if (event.key !== KEY && event.key !== null) return;
+    current = load();
+    apply();
+    listeners.slice().forEach(function (listener) {
+      listener();
+    });
+  });
+  window.cocottaAccessibility = Object.freeze({
+    read: read,
+    save: save,
+    subscribe: subscribe,
+    pendingAccount: pendingAccount,
+    markPending: markPending,
+    clearPending: clearPending,
+  });
 })();

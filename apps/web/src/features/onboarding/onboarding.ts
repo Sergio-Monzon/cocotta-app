@@ -8,9 +8,29 @@ import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import type { OnboardingOption } from '../../shared/ui/molecules/onboarding-options/onboarding-options';
 
 /** One of the two answers of 17a, the values of `onboarding.opcion` (G2 § 4). */
 export type OnboardingAnswer = (typeof ONBOARDING_ANSWERS)[number];
+
+/**
+ * The two answers of 17a, in their fixed order and with the same weight (G2 § 4, E10). Ajustes offers
+ * the same ones (D-ONBOARDINGAJUSTES), so they live here once.
+ */
+export const ONBOARDING_OPTIONS = [
+  {
+    value: 'gusto',
+    labelId: 'onboarding.opcion',
+    helpId: 'onboarding.opcion.ayuda',
+    values: { o: 'gusto' },
+  },
+  {
+    value: 'diario',
+    labelId: 'onboarding.opcion',
+    helpId: 'onboarding.opcion.ayuda',
+    values: { o: 'diario' },
+  },
+] as const satisfies readonly (OnboardingOption & { value: OnboardingAnswer })[];
 
 /** Why the answer was not saved: no connection, or a failure on our side. */
 export type SaveFailureId = Extract<MessageId, 'comun.sin_conexion' | 'comun.error_servidor'>;

@@ -11,7 +11,8 @@ import { CodedError } from '../../src/shared/errors/coded-error';
 import { CODES } from '../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
-import { fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
+import type { AccessibilityChoices } from '../../src/shared/preferences/accessibility-preferences';
+import { FAKE_UID, fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
 import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
 
 /**
@@ -90,6 +91,10 @@ describe('App', () => {
     window.cocottaAccessibility = {
       read: () => ({ theme: 'system', contrast: 'system', motion: 'system', textScale: 1 }),
       save: (choices) => choices,
+      subscribe: () => () => undefined,
+      pendingAccount: () => null,
+      markPending: () => undefined,
+      clearPending: () => undefined,
     };
   });
 
@@ -544,6 +549,7 @@ describe('App', () => {
                   pendingTimeZone: null,
                   onboardingAnswer,
                   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+                  accessibility: null,
                 }),
               )
             : new Promise(() => undefined),
@@ -669,6 +675,59 @@ describe('App', () => {
     });
 
     // D-AUTHEXTRA: c1 says that the person signed out on this device, and the address says nothing.
+    // G2 § 15, c11: «Cambiar el alias» of c10 opens it, loaded apart, with the focus on its title and
+    // no «Volver» in the header: its way back is «Cancelar», which goes to c10.
+    it('opens c11 from «Cambiar el alias», with the focus on its title and no «Volver»', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/settings', session, () =>
+        Promise.resolve(
+          Response.json({
+            alias: 'maria',
+            emailVerified: true,
+            timeZone: 'Europe/Madrid',
+            pendingTimeZone: null,
+            onboardingAnswer: 'gusto',
+            aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+            accessibility: null,
+          }),
+        ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      fireEvent.click(await screen.findByRole('link', { name: 'Cambiar el alias' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Cambiar el alias' });
+      expect(window.location.pathname).toBe('/settings/alias');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Cambiar el alias · Cocotta');
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      expect(window.location.pathname).toBe('/settings');
+    });
+
+    // D-PASSWORD: an account whose email is not verified only sees c7, also instead of c11.
+    it('sends an account without its email verified from c11 to c7', async () => {
+      await renderSignedInAt('/settings/alias', false);
+
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(window.location.pathname).toBe('/verify-email');
+    });
+
+    it('sends whoever is signed out from c11 to c1, with the way back to it', async () => {
+      await renderSignedOutAt('/settings/alias');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fsettings%2Falias',
+      );
+    });
+
     it('signs out on this device, and c1 says so', async () => {
       const identity = await renderSignedInAt('/verify-email', false);
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
@@ -757,6 +816,7 @@ describe('App', () => {
                 pendingTimeZone: null,
                 onboardingAnswer: 'gusto',
                 aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+                accessibility: null,
               })
             : Response.json({ status: 'ok' }),
         ),
@@ -794,6 +854,123 @@ describe('App', () => {
       expect(`${window.location.pathname}${window.location.search}`).toBe(
         '/sign-in?next=%2Fonboarding',
       );
+    });
+  });
+
+  // D-ACCSYNC and D-ACCSYNCFAIL: the choices of ACC-1 go with the account, through the sync that
+  // the page makes once, which the sheet, c1 and the session reach.
+  describe('with the choices of ACC-1 and the account', () => {
+    const SYSTEM: AccessibilityChoices = {
+      theme: 'system',
+      contrast: 'system',
+      motion: 'system',
+      textScale: 1,
+    };
+    const ACCOUNT: AccessibilityChoices = { ...SYSTEM, contrast: 'more', textScale: 1.25 };
+    let kept: AccessibilityChoices;
+    let mark: string | null;
+    const save = vi.fn((choices: AccessibilityChoices) => {
+      kept = choices;
+      return choices;
+    });
+
+    /** The API: the account after `GET /me` and `PATCH /me`, and the status on the home page. */
+    function answerAll(accessibility: AccessibilityChoices | null) {
+      return (request: Request) =>
+        Promise.resolve(
+          new URL(request.url).pathname === '/me'
+            ? Response.json({
+                alias: 'demo',
+                emailVerified: true,
+                timeZone: 'Europe/Madrid',
+                pendingTimeZone: null,
+                onboardingAnswer: 'gusto',
+                aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+                accessibility,
+              })
+            : Response.json({ status: 'ok' }),
+        );
+    }
+
+    /** What each `PATCH /me` carried, in order. */
+    async function patched(): Promise<unknown[]> {
+      const fetch = vi.mocked(globalThis.fetch as (request: Request) => Promise<Response>);
+      const requests = fetch.mock.calls
+        .map(([request]) => request)
+        .filter((request) => request.method === 'PATCH');
+      return Promise.all(requests.map((request) => request.clone().json()));
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+      Element.prototype.scrollIntoView = vi.fn();
+      kept = SYSTEM;
+      mark = null;
+      save.mockClear();
+      window.cocottaAccessibility = {
+        read: () => kept,
+        save,
+        subscribe: () => () => undefined,
+        pendingAccount: () => mark,
+        markPending: (account) => {
+          mark = account;
+        },
+        clearPending: (account) => {
+          if (mark === account) mark = null;
+        },
+      };
+    });
+
+    it('sends each choice of the sheet to the account of the session', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/', session, answerAll(null));
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+
+      fireEvent.click(
+        within(screen.getByRole('banner')).getByRole('button', { name: 'Accesibilidad' }),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: 'Reducido' }));
+      await act(settle);
+
+      expect(await patched()).toEqual([{ accessibility: { ...SYSTEM, motion: 'reduce' } }]);
+      expect(mark).toBeNull();
+    });
+
+    it('applies the choices of the account when c1 signs in', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/sign-in', session, answerAll(ACCOUNT));
+      await act(settle);
+      act(() => {
+        identity.emit(null);
+      });
+      const main = within(screen.getByRole('main'));
+      fireEvent.change(await main.findByRole('textbox', { name: 'Correo electrónico' }), {
+        target: { value: 'demo@example.com' },
+      });
+      fireEvent.change(main.getByLabelText('Contraseña', { selector: 'input' }), {
+        target: { value: 'tomate azul lunes cuchara' },
+      });
+      fireEvent.click(main.getByRole('button', { name: 'Iniciar sesión' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Cocotta' });
+      expect(save).toHaveBeenCalledExactlyOnceWith(ACCOUNT);
+      expect(await patched()).toEqual([]);
+    });
+
+    it('sends what waits for the account when the page opens with its session', async () => {
+      mark = FAKE_UID;
+
+      // The API never answers here, so the choices keep waiting.
+      await renderSignedInAt('/', true);
+      await act(settle);
+
+      expect(await patched()).toEqual([{ accessibility: SYSTEM }]);
+      expect(mark).toBe(FAKE_UID);
     });
   });
 
@@ -846,6 +1023,45 @@ describe('App', () => {
       expect(`${window.location.pathname}${window.location.search}`).toBe(
         '/sign-in?next=%2Fsettings',
       );
+    });
+
+    // D-ACCSYNC: Ajustes opens the one sheet of the header, and the focus goes back to its button.
+    it('opens the sheet of the header from «Abrir los ajustes de accesibilidad», and gives the focus back', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/settings', session, () =>
+        Promise.resolve(
+          Response.json({
+            alias: 'maria',
+            emailVerified: true,
+            timeZone: 'Europe/Madrid',
+            pendingTimeZone: null,
+            onboardingAnswer: 'gusto',
+            aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+            accessibility: null,
+          }),
+        ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      const opener = await screen.findByRole('button', {
+        name: 'Abrir los ajustes de accesibilidad',
+      });
+
+      fireEvent.click(opener);
+
+      const sheet = screen.getByRole('dialog', { name: 'Accesibilidad' });
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      // With a session, the note says that the choices go to the account (D-ACCSYNC).
+      const note = document.getElementById(sheet.getAttribute('aria-describedby') ?? '');
+      expect(note?.textContent).toMatch(
+        /^Los cambios se aplican al momento y se guardan en tu cuenta/,
+      );
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Cerrar' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(opener);
     });
 
     it('signs out on this device, and c1 says so', async () => {

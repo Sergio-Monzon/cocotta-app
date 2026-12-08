@@ -31,6 +31,20 @@ export interface AccessibilityPreferences {
    * default. If the device cannot keep them, they still apply to this page. Returns what it kept.
    */
   save(choices: AccessibilityChoices): AccessibilityChoices;
+  /**
+   * Calls `listener` after another tab of the page kept new choices, which this page already
+   * applies and `read` gives; never after `save` of this page. Returns how to stop.
+   */
+  subscribe(listener: () => void): () => void;
+  /**
+   * The account, by its uid, that the choices of this device have still to reach, because sending
+   * them failed (D-ACCSYNCFAIL); `null` for none, or for a mark that the device cannot read.
+   */
+  pendingAccount(): string | null;
+  /** Marks the choices of this device as still to reach `account`, in place of any other mark. */
+  markPending(account: string): void;
+  /** Clears the mark, only if it is for `account`. */
+  clearPending(account: string): void;
 }
 
 declare global {

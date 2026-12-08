@@ -31,6 +31,7 @@ function account(onboardingAnswer: 'gusto' | null = 'gusto') {
     pendingTimeZone: null,
     onboardingAnswer,
     aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+    accessibility: null,
   };
 }
 

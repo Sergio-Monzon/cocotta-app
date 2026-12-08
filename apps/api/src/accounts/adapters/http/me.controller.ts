@@ -63,7 +63,8 @@ export class MeController {
   @ApiOkResponse({
     description:
       'The account after the change. A new zone counts from the next local day, so it waits as ' +
-      '`pendingTimeZone` until then. A body with no field changes nothing.',
+      '`pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the ' +
+      'account had. A body with no field changes nothing.',
     standardSchema: meResponseSchema,
   })
   @ApiBadRequestResponse({

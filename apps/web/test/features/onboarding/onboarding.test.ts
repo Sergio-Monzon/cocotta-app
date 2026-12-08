@@ -18,6 +18,7 @@ const SAVED = {
   pendingTimeZone: null,
   onboardingAnswer: 'diario',
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+  accessibility: null,
 };
 
 const answers = {

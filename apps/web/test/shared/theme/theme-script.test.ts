@@ -468,3 +468,165 @@ describe('what the script offers the settings sheet', () => {
     expect(root.dataset.theme).toBe('light');
   });
 });
+
+describe('a change made in another tab', () => {
+  /** The `storage` listeners of the scripts that each test runs, removed after it. */
+  let added: EventListenerOrEventListenerObject[] = [];
+
+  beforeEach(() => {
+    added = [];
+    const add = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation(
+      (type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+        if (type === 'storage') added.push(listener);
+        add(type, listener, options as AddEventListenerOptions);
+      },
+    );
+  });
+
+  afterEach(() => {
+    for (const listener of added) window.removeEventListener('storage', listener);
+  });
+
+  /** What the browser does in this tab when another tab of the same site writes the storage. */
+  function anotherTabStores(key: string | null, value?: unknown) {
+    if (key === null) localStorage.clear();
+    else localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+  }
+
+  it('applies the choices of the other tab, and reads them afterwards', () => {
+    stubPreferences();
+    const accessibility = run();
+
+    anotherTabStores(KEY, {
+      v: 1,
+      theme: 'dark',
+      contrast: 'more',
+      motion: 'reduce',
+      textScale: 2,
+    });
+
+    expect(root.dataset.theme).toBe('dark');
+    expect(root.dataset.contrast).toBe('more');
+    expect(root.dataset.motion).toBe('reduce');
+    expect(root.style.fontSize).toBe('200%');
+    expect(accessibility.read()).toEqual({
+      theme: 'dark',
+      contrast: 'more',
+      motion: 'reduce',
+      textScale: 2,
+    });
+  });
+
+  it('reads what the other tab stored with the same rules, and «Sistema» once it clears it', () => {
+    stubPreferences();
+    const accessibility = run();
+
+    anotherTabStores(KEY, { v: 1, theme: 'dark', contrast: 'loud', textScale: 3 });
+    expect(accessibility.read()).toEqual({ ...SYSTEM, theme: 'dark' });
+
+    anotherTabStores(null);
+    expect(accessibility.read()).toEqual(SYSTEM);
+    expect(root.dataset.theme).toBe('light');
+  });
+
+  it('ignores the other keys of the storage', () => {
+    stubPreferences();
+    const accessibility = run();
+    store({ v: 1, ...SYSTEM, theme: 'dark' });
+
+    anotherTabStores('something.else', 'x');
+
+    expect(accessibility.read()).toEqual(SYSTEM);
+    expect(root.dataset.theme).toBe('light');
+  });
+
+  it('tells its listeners, so an open sheet shows the new choices, until they leave', () => {
+    stubPreferences();
+    const accessibility = run();
+    const listener = vi.fn();
+    const leave = accessibility.subscribe(listener);
+
+    anotherTabStores(KEY, { v: 1, ...SYSTEM, theme: 'dark' });
+    expect(listener).toHaveBeenCalledOnce();
+
+    // Its own saves are no news to the one that made them.
+    accessibility.save({ ...SYSTEM, motion: 'reduce' });
+    expect(listener).toHaveBeenCalledOnce();
+
+    leave();
+    anotherTabStores(KEY, { v: 1, ...SYSTEM });
+    expect(listener).toHaveBeenCalledOnce();
+  });
+});
+
+// D-ACCSYNCFAIL: the choices that did not reach the account wait on the device, marked with the
+// account that they are for, in a key of their own, so that `cocotta.acc1` keeps its version 1.
+describe('the choices still to send to an account', () => {
+  const PENDING = 'cocotta.acc1.pending';
+
+  it('are for no account until one is marked', () => {
+    stubPreferences();
+    const accessibility = run();
+
+    expect(accessibility.pendingAccount()).toBeNull();
+
+    accessibility.markPending('uid-a');
+    expect(accessibility.pendingAccount()).toBe('uid-a');
+    expect(JSON.parse(localStorage.getItem(PENDING) ?? 'null')).toEqual({ v: 1, account: 'uid-a' });
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('are cleared for their own account only', () => {
+    stubPreferences();
+    const accessibility = run();
+    accessibility.markPending('uid-a');
+
+    accessibility.clearPending('uid-b');
+    expect(accessibility.pendingAccount()).toBe('uid-a');
+
+    accessibility.clearPending('uid-a');
+    expect(accessibility.pendingAccount()).toBeNull();
+    expect(localStorage.getItem(PENDING)).toBeNull();
+  });
+
+  it('read what another tab marked', () => {
+    stubPreferences();
+    const accessibility = run();
+
+    localStorage.setItem(PENDING, JSON.stringify({ v: 1, account: 'uid-c' }));
+
+    expect(accessibility.pendingAccount()).toBe('uid-c');
+  });
+
+  it('are for no account when the mark cannot be used', () => {
+    stubPreferences();
+    const accessibility = run();
+
+    for (const value of ['{', '{"v":2,"account":"uid-a"}', '{"v":1,"account":""}', '{"v":1}']) {
+      localStorage.setItem(PENDING, value);
+      expect(accessibility.pendingAccount()).toBeNull();
+    }
+  });
+
+  it('are for no account, with no error, when the device cannot keep the mark', () => {
+    stubPreferences();
+    const accessibility = run();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('The storage is full.', 'QuotaExceededError');
+    });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('The storage is blocked.', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('The storage is blocked.', 'SecurityError');
+    });
+
+    expect(() => {
+      accessibility.markPending('uid-a');
+      accessibility.clearPending('uid-a');
+    }).not.toThrow();
+    expect(accessibility.pendingAccount()).toBeNull();
+  });
+});

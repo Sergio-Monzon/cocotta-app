@@ -25,6 +25,7 @@ function account(emailVerified = true, onboardingAnswer: 'gusto' | null = 'gusto
     pendingTimeZone: null,
     onboardingAnswer,
     aliasChange: { allowed: true, firstAllowedOn: '2026-12-03' },
+    accessibility: null,
   };
 }
 
@@ -212,6 +213,38 @@ describe('signInToAccount', () => {
         emailVerified: true,
         onboarded: false,
       });
+    });
+
+    // D-ACCSYNC and D-ACCSYNCAPI: the choices of ACC-1 come in the same `GET /me`.
+    it('hands the choices of the account to the sync of ACC-1, from the same read', async () => {
+      const choices = { theme: 'dark', contrast: 'more', motion: 'system', textScale: 1.25 };
+      const page = await signedOutPage(() =>
+        Promise.resolve(Response.json({ ...account(), accessibility: choices })),
+      );
+      const accessibility = { signedIn: vi.fn() };
+
+      await signInToAccount({ ...page, accessibility }, CREDENTIALS);
+
+      expect(accessibility.signedIn).toHaveBeenCalledExactlyOnceWith(choices);
+      expect(asked(page.fetch)).toEqual(['GET /me']);
+    });
+
+    it('hands over none for an account that has no choices yet', async () => {
+      const page = await signedOutPage();
+      const accessibility = { signedIn: vi.fn() };
+
+      await signInToAccount({ ...page, accessibility }, CREDENTIALS);
+
+      expect(accessibility.signedIn).toHaveBeenCalledExactlyOnceWith(null);
+    });
+
+    it('hands nothing over when the sign-in does not hold', async () => {
+      const page = await signedOutPage(answers.error(401, 'ACCOUNT_NOT_FOUND'));
+      const accessibility = { signedIn: vi.fn() };
+
+      await signInToAccount({ ...page, accessibility }, CREDENTIALS);
+
+      expect(accessibility.signedIn).not.toHaveBeenCalled();
     });
   });
 

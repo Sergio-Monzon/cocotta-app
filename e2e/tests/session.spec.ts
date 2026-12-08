@@ -36,7 +36,13 @@ test.describe('Ajustes and signing out', () => {
     await expect(screenTitle(page)).toHaveText('Ajustes');
     await expect(screenTitle(page)).toBeFocused();
     await expect(page).toHaveTitle('Ajustes · Cocotta');
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText('Cuenta');
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+      'Alias',
+      '¿Cómo sueles cocinar?',
+      'Zona horaria',
+      'Accesibilidad',
+      'Cuenta',
+    ]);
     await expect(page.getByRole('banner').getByRole('link', { name: 'Volver' })).toHaveAttribute(
       'href',
       '/',

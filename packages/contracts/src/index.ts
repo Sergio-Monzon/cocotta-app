@@ -1,10 +1,16 @@
 export {
+  accessibilityChoicesSchema,
   changeAliasRequestSchema,
   meResponseSchema,
   ONBOARDING_ANSWERS,
   updateMeRequestSchema,
 } from './accounts/me.js';
-export type { ChangeAliasRequest, MeResponse, UpdateMeRequest } from './accounts/me.js';
+export type {
+  AccessibilityChoices,
+  ChangeAliasRequest,
+  MeResponse,
+  UpdateMeRequest,
+} from './accounts/me.js';
 export { signUpRequestSchema, signUpResponseSchema } from './accounts/sign-up.js';
 export type { SignUpRequest, SignUpResponse } from './accounts/sign-up.js';
 export { API_ERROR_CODES, apiErrorSchema } from './errors/api-error.js';

@@ -34,8 +34,11 @@ function usableZone(zone: string | undefined): string {
   return parseTimeZone(zone).ok ? zone : FALLBACK_ZONE;
 }
 
-/** The name that `Intl` gives the zone, or its identifier when `Intl` cannot name it. */
-function zoneName(id: string): string {
+/**
+ * The name that `Intl` gives the zone, or its identifier when `Intl` cannot name it. Ajustes names
+ * the zone of the account with it too, as c4 names that of the device.
+ */
+export function zoneName(id: string): string {
   try {
     return (
       new Intl.DateTimeFormat(LANGUAGE, { timeZone: id, timeZoneName: 'long' })

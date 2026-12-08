@@ -53,6 +53,7 @@ const SAVED = {
   pendingTimeZone: null,
   onboardingAnswer: 'diario',
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
+  accessibility: null,
 };
 
 /** An answer that the test gives when it says, with `resolve`. */

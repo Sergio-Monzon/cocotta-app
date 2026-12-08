@@ -42,6 +42,18 @@ describe('createSession', () => {
     expect(session.signedInUser()).toBeUndefined();
   });
 
+  // D-ACCSYNCFAIL: a change of ACC-1 that did not reach the account waits for that account alone.
+  it('names the account signed in by its uid, and none while no one is', async () => {
+    const { session, identity } = await following();
+    expect(session.accountId()).toBeUndefined();
+
+    identity.emit(fakeUser({ uid: 'uid-a' }));
+    expect(session.accountId()).toBe('uid-a');
+
+    identity.emit(null);
+    expect(session.accountId()).toBeUndefined();
+  });
+
   it('tells its listeners of each change, and only of a change', async () => {
     const { session, identity } = await following();
     const listener = vi.fn();

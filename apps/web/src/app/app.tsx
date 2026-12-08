@@ -1,9 +1,15 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandler } from 'wouter';
 
-import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
+import {
+  AccessibilitySettingsContainer,
+  type AccessibilitySettingsContainerProps,
+} from '../features/accessibility-settings/accessibility-settings-container';
+import { createAccessibilitySheetOpener } from '../features/accessibility-settings/accessibility-sheet-opener';
+import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
+import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
@@ -19,7 +25,7 @@ import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
 import type { Session } from '../shared/session/session';
-import { SessionProvider } from '../shared/session/session-provider';
+import { SessionProvider, useSession } from '../shared/session/session-provider';
 import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
@@ -47,6 +53,11 @@ const VerifyEmailContainer = lazy(() =>
 const SettingsContainer = lazy(() =>
   import('../features/settings/settings-container').then((module) => ({
     default: module.SettingsContainer,
+  })),
+);
+const ChangeAliasContainer = lazy(() =>
+  import('../features/change-alias/change-alias-container').then((module) => ({
+    default: module.ChangeAliasContainer,
   })),
 );
 const OnboardingContainer = lazy(() =>
@@ -87,8 +98,27 @@ const replaceSamePage: AroundNavHandler = (navigate, to, options) => {
   navigate(to, samePage ? { ...options, replace: true } : options);
 };
 
-/** The page and its screens, one for each route of ADR-0012. */
+/**
+ * The page and its screens, one for each route of ADR-0012. The choices of ACC-1 go with the
+ * account (D-ACCSYNC): the sheet hands over each one that it applies, c1 and c4 what the sign-in
+ * finds, and the sync itself listens to the session and the connection for what still waits.
+ */
+/**
+ * The accessibility sheet of the header, told whether a person is signed in, which changes its note
+ * (D-ACCSYNC): inside the session's provider, which `App` itself renders.
+ */
+function HeaderAccessibility(props: Omit<AccessibilitySettingsContainerProps, 'withAccount'>) {
+  const signedIn = useSession().status === 'signed-in';
+  return <AccessibilitySettingsContainer {...props} withAccount={signedIn} />;
+}
+
 export function App({ apiClient, session, reportError }: AppProps) {
+  const [accessibilitySync] = useState(() =>
+    createAccessibilitySync({ session, client: apiClient, reportError }),
+  );
+  useEffect(() => accessibilitySync.follow(), [accessibilitySync]);
+  // The one accessibility sheet is the header's: Ajustes asks it to open through this (D-ACCSYNC).
+  const [accessibilitySheet] = useState(createAccessibilitySheetOpener);
   return (
     <AppIntlProvider>
       <SessionProvider session={session}>
@@ -108,7 +138,10 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 </RouteLink>
                 <div className={styles.actions}>
                   <SessionSlotContainer />
-                  <AccessibilitySettingsContainer />
+                  <HeaderAccessibility
+                    onApplied={accessibilitySync.changed}
+                    opener={accessibilitySheet}
+                  />
                 </div>
               </header>
               <main>
@@ -136,6 +169,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               <SignInContainer
                                 client={apiClient}
                                 reportError={reportError}
+                                accessibilitySync={accessibilitySync}
                                 holdRoute={hold}
                               />
                             )}
@@ -158,6 +192,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               <SignUpContainer
                                 client={apiClient}
                                 reportError={reportError}
+                                accessibilitySync={accessibilitySync}
                                 holdRoute={hold}
                               />
                             )}
@@ -179,10 +214,23 @@ export function App({ apiClient, session, reportError }: AppProps) {
                           </EmailLinkRoute>
                         </Route>
                         {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
-                            account whose email is verified gets past `UnverifiedEmailGate`. */}
+                            account whose email is verified gets past `UnverifiedEmailGate`. It
+                            opens the sheet of the header, never one of its own (D-ACCSYNC). */}
                         <Route path={SETTINGS_PATH}>
                           <RequireSession>
-                            <SettingsContainer reportError={reportError} />
+                            <SettingsContainer
+                              client={apiClient}
+                              reportError={reportError}
+                              accessibilitySheet={accessibilitySheet}
+                            />
+                          </RequireSession>
+                        </Route>
+                        {/* c11, which «Cambiar el alias» of c10 opens, also in the account of the README,
+                            whose change the API refuses when it is saved (D-READMEALIASWEB). Without
+                            «Volver» in the header: G2 draws «Cancelar» for the way back. */}
+                        <Route path={CHANGE_ALIAS_PATH}>
+                          <RequireSession>
+                            <ChangeAliasContainer client={apiClient} reportError={reportError} />
                           </RequireSession>
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account

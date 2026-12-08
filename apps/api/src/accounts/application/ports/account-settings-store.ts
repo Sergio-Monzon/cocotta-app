@@ -1,15 +1,26 @@
 import type { AccountTimeZone } from '@cocotta/domain';
 
 // What `/me` reads and changes of an account, as its use cases see it (ADR-0004, ADR-0011): its
-// alias, its time zone and the answer of the onboarding. Each change goes through a transaction
-// that locks the row first, so that two of them on the same account wait for each other. Nothing
-// here names Kysely or SQL, so `application` stays free of them.
+// alias, its time zone, the answer of the onboarding and the choices of ACC-1. Each change goes
+// through a transaction that locks the row first, so that two of them on the same account wait for
+// each other. Nothing here names Kysely or SQL, so `application` stays free of them.
 
 /** Identifies the port before NestJS, which cannot see an interface at run time (ADR-0004). */
 export const ACCOUNT_SETTINGS_STORE = Symbol('ACCOUNT_SETTINGS_STORE');
 
 /** The two answers of 17a (D-ONBOARDING, G2 § 4). */
 export type OnboardingAnswer = 'gusto' | 'diario';
+
+/**
+ * The four choices of ACC-1, as the device keeps them (ADR-0010): what the person chose, so `system`
+ * keeps following the system. They are written whole, and the last write wins (D-ACCSYNC).
+ */
+export interface AccessibilityChoices {
+  theme: 'system' | 'light' | 'dark';
+  contrast: 'system' | 'normal' | 'more';
+  motion: 'system' | 'full' | 'reduce';
+  textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+}
 
 /** An account as `/me` sees it. Never its id, which the caller already has, nor its alias key. */
 export interface AccountSettings {
@@ -20,6 +31,8 @@ export interface AccountSettings {
   /** As stored: a pending change may already be in force (`settleTimeZone`). */
   timeZone: AccountTimeZone;
   onboardingAnswer: OnboardingAnswer | null;
+  /** `null` until the first sign-in gives the account those of the device (D-ACCSYNC). */
+  accessibility: AccessibilityChoices | null;
   /**
    * The README account, which anyone may use: its alias never changes (D-READMEALIAS), and nothing
    * deletes it (D-DELETE). The column is `deletion_protected`. Never shown in `GET /me`.
@@ -40,6 +53,8 @@ export interface AccountSettingsChanges {
   alias?: NewAlias;
   timeZone?: AccountTimeZone;
   onboardingAnswer?: OnboardingAnswer;
+  /** Replaces the four choices that the account had, if any. */
+  accessibility?: AccessibilityChoices;
 }
 
 /** What a change of `/me` does inside its transaction. */

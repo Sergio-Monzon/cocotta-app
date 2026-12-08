@@ -13,6 +13,7 @@ import {
   type SignUpFieldErrors,
   type SignUpForm,
 } from './sign-up';
+import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync';
 import { SignUpView } from './sign-up-view';
 
 interface SignUpContainerProps {
@@ -20,6 +21,8 @@ interface SignUpContainerProps {
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
+  /** The choices of ACC-1 with the account (D-ACCSYNC). Absent where nothing syncs them. */
+  accessibilitySync?: Pick<AccessibilitySync, 'signedIn'> | undefined;
   /**
    * Holds the route while it creates the account, so that the session it opens does not send the
    * screen away before it has asked for the first email (`GuestRoute` of `app/route-guard.tsx`).
@@ -41,7 +44,12 @@ interface Screen {
  * failed, it goes to c1 instead, with the email written in the state of the history, never in the
  * address, so that the person signs in there and goes on to c7 (D-SIGNUPAFTER201).
  */
-export function SignUpContainer({ client, reportError, holdRoute }: SignUpContainerProps) {
+export function SignUpContainer({
+  client,
+  reportError,
+  accessibilitySync,
+  holdRoute,
+}: SignUpContainerProps) {
   const session = useSessionActions();
   const [, navigate] = useLocation();
   const [zone] = useState(deviceZone);
@@ -62,9 +70,12 @@ export function SignUpContainer({ client, reportError, holdRoute }: SignUpContai
     holdRoute(true);
     setScreen({ sending: true });
 
-    const outcome = await createAccount({ session, client, reportError }, form, zone.id, {
-      afterLostAnswer: answerLost.current,
-    });
+    const outcome = await createAccount(
+      { session, client, reportError, accessibility: accessibilitySync },
+      form,
+      zone.id,
+      { afterLostAnswer: answerLost.current },
+    );
     if (outcome.kind === 'error' && outcome.answerLost === true) answerLost.current = true;
     // The person left c4 while it created the account: the screen that closed sends them nowhere,
     // and has no state left to change.

@@ -218,3 +218,78 @@ export async function onboardingAnswerOf(
   expect(me.ok()).toBe(true);
   return ((await me.json()) as { onboardingAnswer: unknown }).onboardingAnswer;
 }
+
+/** An ID token of the emulator for an account, as the web SDK gets one when it signs in. */
+async function idTokenOf(
+  request: APIRequestContext,
+  { email, password }: { email: string; password: string },
+): Promise<string> {
+  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
+    data: { email, password, returnSecureToken: true },
+  });
+  expect(signedIn.ok()).toBe(true);
+  return ((await signedIn.json()) as { idToken: string }).idToken;
+}
+
+/**
+ * The choices of ACC-1 that the API keeps for an account, or `null` while it has none, read with a
+ * token of the emulator, as the web reads them with `GET /me` (D-ACCSYNCAPI).
+ */
+export async function accessibilityOf(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+): Promise<unknown> {
+  const me = await request.get(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+  });
+  expect(me.ok()).toBe(true);
+  return ((await me.json()) as { accessibility: unknown }).accessibility;
+}
+
+/** Keeps choices of ACC-1 in an account with `PATCH /me`, as another device of the person does. */
+export async function keepAccessibilityOf(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+  accessibility: Record<string, string | number>,
+): Promise<void> {
+  const changed = await request.patch(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+    data: { accessibility },
+  });
+  expect(changed.ok()).toBe(true);
+}
+
+/** What `GET /me` gives for an account, read with a token of the emulator, as Ajustes reads it. */
+export async function accountOf(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+): Promise<{
+  alias: string;
+  timeZone: string;
+  pendingTimeZone: { timeZone: string; startsOn: string } | null;
+  onboardingAnswer: 'gusto' | 'diario' | null;
+  aliasChange: { allowed: boolean; firstAllowedOn: string };
+}> {
+  const me = await request.get(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+  });
+  expect(me.ok()).toBe(true);
+  return (await me.json()) as Awaited<ReturnType<typeof accountOf>>;
+}
+
+/**
+ * Moves the last alias change of an account back 31 days, so that Ajustes offers «Cambiar el alias»:
+ * a new account, and the one of the README, count their 30 days from their creation (D-ALIASFIRST).
+ * Only the accounts of these tests and the alias of the README. The alias never becomes part of the
+ * SQL, as in `deleteAccountRow`.
+ */
+export async function allowAliasChange(alias: string): Promise<void> {
+  if (!/^(e2e_[a-z0-9]+|demo)$/.test(alias)) throw new Error('Only the accounts of these tests.');
+  const script = [
+    'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --quiet \\',
+    `  -v ON_ERROR_STOP=1 -v alias="$1" <<'SQL'`,
+    `UPDATE accounts SET alias_changed_at = now() - interval '31 days' WHERE alias = :'alias';`,
+    'SQL',
+  ].join('\n');
+  await inService('postgres', 'sh', '-c', script, 'sh', alias);
+}

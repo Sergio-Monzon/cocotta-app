@@ -1,7 +1,12 @@
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
-import type { AccountsTable, Database } from '../../../shared/database/database.js';
 import type {
+  AccessibilityPreferences,
+  AccountsTable,
+  Database,
+} from '../../../shared/database/database.js';
+import type {
+  AccessibilityChoices,
   AccountSettings,
   AccountSettingsChanges,
   AccountSettingsStore,
@@ -10,8 +15,8 @@ import type {
 import { reserveAliasKey } from './alias-keys.js';
 
 /**
- * The columns of `accounts` that `/me` reads: never the id, the key or the ACC-1 choices. The flag of
- * the README account is read too, for the change of alias, and never leaves the use cases.
+ * The columns of `accounts` that `/me` reads: never the id or the key. The flag of the README account
+ * is read too, for the change of alias, and never leaves the use cases.
  */
 const COLUMNS = [
   'alias',
@@ -20,10 +25,31 @@ const COLUMNS = [
   'pending_time_zone',
   'pending_time_zone_starts_on',
   'onboarding_answer',
+  'accessibility_preferences',
   'deletion_protected',
 ] as const;
 
 type SettingsRow = Pick<Selectable<AccountsTable>, (typeof COLUMNS)[number]>;
+
+/**
+ * The choices of ACC-1 without the version of their shape, which only the column keeps: the check
+ * `accounts_accessibility_preferences_v1` lets in nothing but v1 (ADR-0010).
+ */
+function choicesOf(stored: AccessibilityPreferences | null): AccessibilityChoices | null {
+  if (stored === null) return null;
+  const { theme, contrast, motion, textScale } = stored;
+  return { theme, contrast, motion, textScale };
+}
+
+/** The four choices in the shape v1 of the column, and nothing else of the object. */
+function storedOf({
+  theme,
+  contrast,
+  motion,
+  textScale,
+}: AccessibilityChoices): AccessibilityPreferences {
+  return { v: 1, theme, contrast, motion, textScale };
+}
 
 /**
  * The row as the use cases see it. The table keeps the pending zone and its day both set or both
@@ -41,6 +67,7 @@ function settingsOf(row: SettingsRow | undefined): AccountSettings | undefined {
         pendingZone === null || startsOn === null ? null : { timeZone: pendingZone, startsOn },
     },
     onboardingAnswer: row.onboarding_answer,
+    accessibility: choicesOf(row.accessibility_preferences),
     protected: row.deletion_protected,
   };
 }
@@ -88,12 +115,13 @@ class KyselyAccountSettingsTransaction implements AccountSettingsTransaction {
 
   async update(
     id: string,
-    { alias, timeZone, onboardingAnswer }: AccountSettingsChanges,
+    { alias, timeZone, onboardingAnswer, accessibility }: AccountSettingsChanges,
   ): Promise<void> {
     // A new alias points the account to its new key, which `reserveAliasKey` has just inserted, and
     // leaves the old one in `alias_keys`, retired (ADR-0013 § 6). A new zone writes its three columns
     // together, so the checks of the table always see the zone and its pending change as the domain
-    // left them. `updated_at` moves by itself (T3).
+    // left them. The choices of ACC-1 replace the whole value, in the shape v1 that the device keeps
+    // (ADR-0010); `pg` sends the object as JSON. `updated_at` moves by itself (T3).
     await this.transaction
       .updateTable('accounts')
       .set({
@@ -108,6 +136,9 @@ class KyselyAccountSettingsTransaction implements AccountSettingsTransaction {
               pending_time_zone_starts_on: timeZone.pending?.startsOn ?? null,
             }),
         ...(onboardingAnswer === undefined ? {} : { onboarding_answer: onboardingAnswer }),
+        ...(accessibility === undefined
+          ? {}
+          : { accessibility_preferences: storedOf(accessibility) }),
       })
       .where('id', '=', id)
       .execute();

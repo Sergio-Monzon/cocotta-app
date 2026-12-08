@@ -210,6 +210,53 @@
                         "firstAllowedOn"
                       ],
                       "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -218,7 +265,8 @@
                     "timeZone",
                     "pendingTimeZone",
                     "onboardingAnswer",
-                    "aliasChange"
+                    "aliasChange",
+                    "accessibility"
                   ],
                   "additionalProperties": false
                 }
@@ -274,6 +322,52 @@
                       "gusto",
                       "diario"
                     ]
+                  },
+                  "accessibility": {
+                    "type": "object",
+                    "properties": {
+                      "theme": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "light",
+                          "dark"
+                        ]
+                      },
+                      "contrast": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "normal",
+                          "more"
+                        ]
+                      },
+                      "motion": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "full",
+                          "reduce"
+                        ]
+                      },
+                      "textScale": {
+                        "type": "number",
+                        "enum": [
+                          1,
+                          1.25,
+                          1.5,
+                          1.75,
+                          2
+                        ]
+                      }
+                    },
+                    "required": [
+                      "theme",
+                      "contrast",
+                      "motion",
+                      "textScale"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -283,7 +377,7 @@
         },
         "responses": {
           "200": {
-            "description": "The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. A body with no field changes nothing.",
+            "description": "The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. A body with no field changes nothing.",
             "content": {
               "application/json": {
                 "schema": {
@@ -342,6 +436,53 @@
                         "firstAllowedOn"
                       ],
                       "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -350,7 +491,8 @@
                     "timeZone",
                     "pendingTimeZone",
                     "onboardingAnswer",
-                    "aliasChange"
+                    "aliasChange",
+                    "accessibility"
                   ],
                   "additionalProperties": false
                 }
@@ -492,6 +634,53 @@
                         "firstAllowedOn"
                       ],
                       "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -500,7 +689,8 @@
                     "timeZone",
                     "pendingTimeZone",
                     "onboardingAnswer",
-                    "aliasChange"
+                    "aliasChange",
+                    "accessibility"
                   ],
                   "additionalProperties": false
                 }

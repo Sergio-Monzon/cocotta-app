@@ -19,6 +19,7 @@ import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import type { SessionActions } from '../../shared/session/session';
+import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync';
 
 /** The fields of c4, in the order of the screen (G2 § 15, c4). */
 export const SIGN_UP_FIELDS = ['code', 'email', 'password', 'alias'] as const;
@@ -46,6 +47,9 @@ export type SignUpFieldErrorId = Extract<
   | `cuenta.contrasena.error.${string}`
   | `alias.error.${string}`
 >;
+
+/** The errors of the alias, in c4 and in c11 (`features/change-alias/`): each rule of ADR-0013 its own. */
+export type AliasFieldErrorId = Extract<MessageId, `alias.error.${string}`>;
 
 /** The error of each field of c4, when the rules or the answer gave it one (c5 and c6). */
 export type SignUpFieldErrors = Partial<Record<SignUpField, SignUpFieldErrorId>>;
@@ -78,6 +82,11 @@ interface SignUpDependencies {
   readonly client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   readonly reportError?: ReportHandledError | undefined;
+  /**
+   * The choices of ACC-1 with the account: a new one has none, so it adopts those of the device
+   * (D-ACCSYNC), once it is signed in.
+   */
+  readonly accessibility?: Pick<AccessibilitySync, 'signedIn'> | undefined;
 }
 
 const CREATED: SignUpOutcome = { kind: 'created' };
@@ -85,13 +94,26 @@ const CREATED_SIGNED_OUT: SignUpOutcome = { kind: 'created-signed-out' };
 const failed = (errorId: SignUpErrorId): SignUpOutcome => ({ kind: 'error', errorId });
 
 /** The error of the field for each way in which the rule of the alias refuses it (ADR-0013). */
-const ALIAS_ERRORS: Readonly<Record<AliasViolation, SignUpFieldErrorId>> = {
+export const ALIAS_ERRORS: Readonly<Record<AliasViolation, AliasFieldErrorId>> = {
   invalid_characters: 'alias.error.caracteres',
   too_short: 'alias.error.corto',
   too_long: 'alias.error.largo',
   misplaced_dot: 'alias.error.puntos',
   reserved: 'alias.error.reservado',
 };
+
+/**
+ * The error of the alias for each refusal of the API that is about the alias, from the rules to the
+ * key that is taken (ADR-0011). c4 and c11 (`features/change-alias/`) read the same answers.
+ */
+export const ALIAS_REFUSALS = {
+  ALIAS_INVALID_CHARACTERS: 'alias.error.caracteres',
+  ALIAS_TOO_SHORT: 'alias.error.corto',
+  ALIAS_TOO_LONG: 'alias.error.largo',
+  ALIAS_MISPLACED_DOT: 'alias.error.puntos',
+  ALIAS_RESERVED: 'alias.error.reservado',
+  ALIAS_UNAVAILABLE: 'alias.error.no_disponible',
+} as const satisfies Partial<Record<ApiErrorReading, AliasFieldErrorId>>;
 
 /** The error of the field for each way in which the rule refuses a password (D-PASSWORDWORDS). */
 const PASSWORD_ERRORS: Readonly<Record<PasswordViolation, SignUpFieldErrorId | undefined>> = {
@@ -138,12 +160,12 @@ const FIELD_REFUSALS: Partial<Readonly<Record<ApiErrorReading, SignUpFieldErrors
   },
   PASSWORD_TOO_SHORT: { password: 'cuenta.contrasena.error.corta' },
   PASSWORD_CONTAINS_CONTEXT: { password: 'cuenta.contrasena.error.contexto' },
-  ALIAS_INVALID_CHARACTERS: { alias: 'alias.error.caracteres' },
-  ALIAS_TOO_SHORT: { alias: 'alias.error.corto' },
-  ALIAS_TOO_LONG: { alias: 'alias.error.largo' },
-  ALIAS_MISPLACED_DOT: { alias: 'alias.error.puntos' },
-  ALIAS_RESERVED: { alias: 'alias.error.reservado' },
-  ALIAS_UNAVAILABLE: { alias: 'alias.error.no_disponible' },
+  ALIAS_INVALID_CHARACTERS: { alias: ALIAS_REFUSALS.ALIAS_INVALID_CHARACTERS },
+  ALIAS_TOO_SHORT: { alias: ALIAS_REFUSALS.ALIAS_TOO_SHORT },
+  ALIAS_TOO_LONG: { alias: ALIAS_REFUSALS.ALIAS_TOO_LONG },
+  ALIAS_MISPLACED_DOT: { alias: ALIAS_REFUSALS.ALIAS_MISPLACED_DOT },
+  ALIAS_RESERVED: { alias: ALIAS_REFUSALS.ALIAS_RESERVED },
+  ALIAS_UNAVAILABLE: { alias: ALIAS_REFUSALS.ALIAS_UNAVAILABLE },
 };
 
 /**
@@ -238,7 +260,7 @@ async function sendFirstEmail(
  * that there is no connection, and the next send tries again.
  */
 async function recoverLostSuccess(
-  { session, reportError }: SignUpDependencies,
+  { session, reportError, accessibility }: SignUpDependencies,
   form: SignUpForm,
   refused: SignUpOutcome,
 ): Promise<SignUpOutcome> {
@@ -262,6 +284,7 @@ async function recoverLostSuccess(
     reportError?.(new CodedError(CODES.IDENTITY_SIGN_IN_FAILED));
     return refused;
   }
+  accessibility?.signedIn(null);
   if (!person.emailVerified) await sendFirstEmail(session, reportError);
   return CREATED;
 }
@@ -275,7 +298,7 @@ async function recoverLostSuccess(
  * failed, and `created-signed-out` if signing in failed, to sign in on c1.
  */
 export async function createAccount(
-  { session, client, reportError }: SignUpDependencies,
+  { session, client, reportError, accessibility }: SignUpDependencies,
   form: SignUpForm,
   timeZone: string,
   { afterLostAnswer = false }: SignUpHistory = {},
@@ -309,7 +332,7 @@ export async function createAccount(
     const refused = refusal(answer.error, reportError);
     // D-SIGNUPLOSTRESPONSE: never a new `POST`, only a sign-in with what is written now.
     return afterLostAnswer && LOST_SUCCESS_REFUSALS.has(apiErrorCode(answer.error))
-      ? recoverLostSuccess({ session, client, reportError }, form, refused)
+      ? recoverLostSuccess({ session, client, reportError, accessibility }, form, refused)
       : refused;
   }
 
@@ -320,6 +343,7 @@ export async function createAccount(
     reportSignInFailure(failure, reportError);
     return CREATED_SIGNED_OUT;
   }
+  accessibility?.signedIn(null);
   await sendFirstEmail(session, reportError);
   return CREATED;
 }

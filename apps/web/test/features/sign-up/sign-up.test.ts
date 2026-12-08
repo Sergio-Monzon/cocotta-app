@@ -108,6 +108,23 @@ describe('createAccount', () => {
       });
       expect(page.reportError).not.toHaveBeenCalled();
     });
+
+    // D-ACCSYNC: a new account adopts the choices of ACC-1 of the device at its first sign-in.
+    it('hands the new account, signed in, to the sync of ACC-1, as one without choices', async () => {
+      const page = await signedOutPage();
+      const states: unknown[] = [];
+      const accessibility = {
+        signedIn: vi.fn(() => {
+          states.push(page.session.state());
+        }),
+      };
+
+      await createAccount({ ...page, accessibility }, FORM, ZONE);
+
+      expect(accessibility.signedIn).toHaveBeenCalledExactlyOnceWith(null);
+      expect(states).toEqual([{ status: 'signed-in', emailVerified: false, expired: false }]);
+      expect(asked(page.fetch)).toEqual(['POST /accounts']);
+    });
   });
 
   // ADR-0011, «La contraseña»: the web checks the rules of the domain before sending, to give each
@@ -316,6 +333,18 @@ describe('createAccount', () => {
       );
     });
 
+    it('signing in, if it fails, hands nothing to the sync of ACC-1', async () => {
+      const page = await signedOutPage();
+      page.identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_NETWORK_FAILED),
+      );
+      const accessibility = { signedIn: vi.fn() };
+
+      await createAccount({ ...page, accessibility }, FORM, ZONE);
+
+      expect(accessibility.signedIn).not.toHaveBeenCalled();
+    });
+
     it.each([
       CODES.IDENTITY_VERIFICATION_THROTTLED,
       CODES.IDENTITY_NETWORK_FAILED,
@@ -366,6 +395,15 @@ describe('createAccount', () => {
       expect(page.identity.auth.sendEmailVerification).toHaveBeenCalledOnce();
       expect(asked(page.fetch)).toEqual(['POST /accounts']);
       expect(page.reportError).not.toHaveBeenCalled();
+    });
+
+    it('hands the account that it finds to the sync of ACC-1, as a new one', async () => {
+      const page = await signedOutPage(answers.error(410, 'INVITATION_USED'));
+      const accessibility = { signedIn: vi.fn() };
+
+      await createAccount({ ...page, accessibility }, FORM, ZONE, LOST);
+
+      expect(accessibility.signedIn).toHaveBeenCalledExactlyOnceWith(null);
     });
 
     it('asks for no email for an account whose address is already verified', async () => {
