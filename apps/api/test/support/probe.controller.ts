@@ -1,6 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
 
-import { AllowUnverifiedEmail, Public, RequireFreshSession } from '../../src/shared/auth/access.js';
+import {
+  AllowUnverifiedEmail,
+  Public,
+  RequireFreshSession,
+  RequireRecentSignIn,
+} from '../../src/shared/auth/access.js';
 import { CurrentAccount } from '../../src/shared/auth/current-account.decorator.js';
 import type { SignedInAccount } from '../../src/shared/auth/signed-in-account.js';
 
@@ -35,6 +40,14 @@ export class ProbeController {
   @RequireFreshSession()
   @Get('fresh-session')
   freshSession(@CurrentAccount() account: SignedInAccount): SignedInAccount {
+    return account;
+  }
+
+  // What deleting the account gets (D-DELETEAPI): all of that, and a sign-in of 5 minutes ago at
+  // most (D-DELETERECENT).
+  @RequireRecentSignIn()
+  @Get('recent-sign-in')
+  recentSignIn(@CurrentAccount() account: SignedInAccount): SignedInAccount {
     return account;
   }
 

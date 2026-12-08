@@ -11,9 +11,14 @@ import {
   ACCOUNT_SETTINGS_STORE,
   type AccountSettingsStore,
 } from '../../../src/accounts/application/ports/account-settings-store.js';
+import {
+  IDENTITY_PROVIDER,
+  type IdentityProvider,
+} from '../../../src/accounts/application/ports/identity-provider.js';
 import { AppModule } from '../../../src/app.module.js';
 import { CLOCK, type Clock } from '../../../src/shared/clock/clock.js';
 import { createDatabase, type Database } from '../../../src/shared/database/database.js';
+import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
 import { keyOf } from '../../support/account-settings-fakes.js';
 import { recordingLogger } from '../../support/recording-logger.js';
@@ -103,7 +108,12 @@ describe('/me, against Postgres and the Auth emulator', () => {
     return `${prefix}_${String(aliases)}`;
   }
 
-  async function call(method: 'GET' | 'PATCH', url: string, token?: string, payload?: unknown) {
+  async function call(
+    method: 'GET' | 'PATCH' | 'DELETE',
+    url: string,
+    token?: string,
+    payload?: unknown,
+  ) {
     return started().app.inject({
       method,
       url,
@@ -626,6 +636,188 @@ describe('/me, against Postgres and the Auth emulator', () => {
       });
       expect(await keyKept(wanted[won] ?? '')).toBe(true);
       expect(await keyKept(wanted[1 - won] ?? '')).toBe(false);
+    });
+  });
+
+  // ADR-0011, «Borrar la cuenta»: D-DELETE, D-DELETERECENT and D-DELETEAPI.
+  describe('DELETE /me', () => {
+    const MINUTE = 60 * 1000;
+
+    /** When the token of `person` says that it signed in: `auth_time`, in whole seconds. */
+    function signedInAt(person: Person): Date {
+      const payload = person.token.split('.')[1] ?? '';
+      const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+        auth_time: number;
+      };
+      return new Date(claims.auth_time * 1000);
+    }
+
+    /** A person whose last sign-in was `ago` milliseconds before the clock of the API. */
+    async function personSignedIn(prefix: string, ago: number): Promise<Person> {
+      const person = await newPerson(prefix);
+      now = new Date(signedInAt(person).getTime() + ago);
+      return person;
+    }
+
+    async function idOf(person: Person): Promise<string> {
+      return (await rowOf(person.alias)).id;
+    }
+
+    async function rowExists(id: string): Promise<boolean> {
+      const row = await started()
+        .db.selectFrom('accounts')
+        .select('id')
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return row !== undefined;
+    }
+
+    async function keyKept(alias: string): Promise<boolean> {
+      const row = await started()
+        .db.selectFrom('alias_keys')
+        .select('key')
+        .where('key', '=', keyOf(alias))
+        .executeTakeFirst();
+      return row !== undefined;
+    }
+
+    /** Whether Identity Platform still lets `person` sign in. */
+    async function canSignIn(person: Person): Promise<boolean> {
+      return started()
+        .emulator.signIn(person.email, PHRASE)
+        .then(
+          () => true,
+          () => false,
+        );
+    }
+
+    it('deletes the row and the user, keeps the key of the alias, and answers 204', async () => {
+      const bea = await newPerson('bea');
+      const ana = await personSignedIn('ana', MINUTE);
+      const id = await idOf(ana);
+
+      const response = await call('DELETE', '/me', ana.token);
+
+      expect(response.statusCode).toBe(204);
+      expect(response.body).toBe('');
+      expect(await rowExists(id)).toBe(false);
+      expect(await canSignIn(ana)).toBe(false);
+      // ADR-0013 § 6: the alias of a deleted account is retired, never freed.
+      expect(await keyKept(ana.alias)).toBe(true);
+      expect(await rowExists(await idOf(bea))).toBe(true);
+      expect(await canSignIn(bea)).toBe(true);
+      expectNothingOf(ana, response.body);
+      // Its token no longer opens a session: the row is gone (ADR-0011).
+      expect((await call('GET', '/me', ana.token)).statusCode).toBe(401);
+    });
+
+    // D-DELETERECENT: 5 minutes at most, the limit included.
+    it('takes a sign-in of exactly 5 minutes ago', async () => {
+      const ana = await personSignedIn('ana', 5 * MINUTE);
+      const id = await idOf(ana);
+
+      expect((await call('DELETE', '/me', ana.token)).statusCode).toBe(204);
+      expect(await rowExists(id)).toBe(false);
+    });
+
+    it('refuses a sign-in a millisecond older with 403 and its own code, and deletes nothing', async () => {
+      const ana = await personSignedIn('ana', 5 * MINUTE + 1);
+      const id = await idOf(ana);
+
+      const response = await call('DELETE', '/me', ana.token);
+
+      expect(response.json()).toEqual({ statusCode: 403, code: CODES.SIGN_IN_NOT_RECENT });
+      expect(await rowExists(id)).toBe(true);
+      expect(await canSignIn(ana)).toBe(true);
+      expectNothingOf(ana, response.body);
+    });
+
+    // D-DELETE: anyone may hold the password of the README account.
+    it('refuses the README account with 403, and keeps its row and its user', async () => {
+      const ana = await personSignedIn('demo', MINUTE);
+      await started()
+        .db.updateTable('accounts')
+        .set({ deletion_protected: true })
+        .where('alias', '=', ana.alias)
+        .execute();
+
+      const response = await call('DELETE', '/me', ana.token);
+
+      expect(response.json()).toEqual({ statusCode: 403, code: CODES.ACCOUNT_PROTECTED });
+      expect(await rowExists(await idOf(ana))).toBe(true);
+      expect(await canSignIn(ana)).toBe(true);
+    });
+
+    it('answers 403 to an account whose email is not verified yet, and deletes nothing', async () => {
+      const ana = await newPerson('ana', { verified: false });
+      now = new Date(signedInAt(ana).getTime() + MINUTE);
+
+      const response = await call('DELETE', '/me', ana.token);
+
+      expect(response.json()).toEqual({ statusCode: 403, code: CODES.EMAIL_NOT_VERIFIED });
+      expect(await rowExists(await idOf(ana))).toBe(true);
+    });
+
+    it('answers 401 to a session revoked after it signed in, and deletes nothing', async () => {
+      const ana = await personSignedIn('ana', MINUTE);
+      const id = await idOf(ana);
+      // Revoking counts in whole seconds: a sign-in in the same second would still pass (T5).
+      await vi.waitFor(
+        () => {
+          expect(Date.now()).toBeGreaterThanOrEqual(signedInAt(ana).getTime() + 1000);
+        },
+        { timeout: 10_000, interval: 100 },
+      );
+      await started().app.get<IdentityProvider>(IDENTITY_PROVIDER).revokeRefreshTokens(id);
+
+      const response = await call('DELETE', '/me', ana.token);
+
+      expect(response.json()).toEqual({ statusCode: 401, code: CODES.IDENTITY_TOKEN_REVOKED });
+      expect(await rowExists(id)).toBe(true);
+    });
+
+    // ADR-0011: Identity Platform fails inside the transaction, so nothing is deleted, and the
+    // person can try again.
+    it('rolls the row back when Identity Platform fails, and deletes it on the next try', async () => {
+      const ana = await personSignedIn('ana', MINUTE);
+      const id = await idOf(ana);
+      const identity = started().app.get<IdentityProvider>(IDENTITY_PROVIDER);
+      const deleteUser = vi
+        .spyOn(identity, 'deleteUser')
+        .mockRejectedValueOnce(new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE));
+
+      try {
+        const refused = await call('DELETE', '/me', ana.token);
+
+        expect(refused.json()).toEqual({
+          statusCode: 503,
+          code: CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+        });
+        expect(await rowExists(id)).toBe(true);
+        expect(await canSignIn(ana)).toBe(true);
+
+        expect((await call('DELETE', '/me', ana.token)).statusCode).toBe(204);
+        expect(await rowExists(id)).toBe(false);
+        expect(await canSignIn(ana)).toBe(false);
+      } finally {
+        deleteUser.mockRestore();
+      }
+    });
+
+    // The lock of the row: the second waits, and then finds no account, or the guard already finds
+    // no user. A 401 either way, and the account is deleted once.
+    it('deletes the account once when it is asked twice at once', async () => {
+      const ana = await personSignedIn('ana', MINUTE);
+      const id = await idOf(ana);
+
+      const answers = await Promise.all([
+        call('DELETE', '/me', ana.token),
+        call('DELETE', '/me', ana.token),
+      ]);
+
+      expect(answers.map((answer) => answer.statusCode).sort()).toEqual([204, 401]);
+      expect(await rowExists(id)).toBe(false);
+      expect(await keyKept(ana.alias)).toBe(true);
     });
   });
 });

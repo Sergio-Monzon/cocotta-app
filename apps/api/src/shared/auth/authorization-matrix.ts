@@ -7,8 +7,8 @@ import type { Access } from './access.js';
 // - `pnpm openapi:generate` fails for an endpoint that is not here;
 // - a test fails if this list and `apps/api/openapi.json` do not name the same operations;
 // - another test sends each endpoint here a request with no session, one with an unverified email,
-//   one with a verified email and one whose session was revoked, and fails if the guard does not
-//   answer as `access` says, which is what the decorators of its route decide (`access.ts`).
+//   one with a verified email, one whose session was revoked and one whose sign-in is not recent,
+//   and fails if the guard does not answer as `access` says, which is what the decorators of its route decide (`access.ts`).
 //
 // A new endpoint joins this list with its route, in the same commit.
 
@@ -33,4 +33,7 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'PATCH', path: '/me', access: 'verified' },
   // The alias, whose old one is retired for good: a session that was not revoked (D-FRESHSESSION).
   { method: 'PATCH', path: '/me/alias', access: 'fresh-session' },
+  // Deleting the account, which nothing undoes: a session that was not revoked and a sign-in of 5
+  // minutes ago at most, the password typed again just before (D-DELETERECENT, D-DELETEAPI).
+  { method: 'DELETE', path: '/me', access: 'recent-sign-in' },
 ];

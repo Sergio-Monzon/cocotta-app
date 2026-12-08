@@ -1,6 +1,6 @@
 # ADR-0011 · Identidad y sesiones: el SDK web bajo demanda, el token en `Authorization` y el alta por la API
 
-**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION), y con `/me`, la cuenta de la sesión, y el cambio de alias, con el código `ALIAS_CHANGE_TOO_SOON` (M2, T7, tramo 7); y el 2026-12-03, con el script de las invitaciones, las cuentas de demo y el alias congelado de la cuenta del README, con el código `ACCOUNT_PROTECTED` (M2, T9: D-READMEALIAS, D-READMERESTORE, D-DEMOACCOUNTS y D-READMECREDS), con la configuración pública del SDK web, su cargador y el emulador en la web (M2, T10.4), con la sesión de la web, el token en cada petición y la señal de c15 (M2, T10.5), y con el inicio de sesión de la web, sus fallos y la elección tras `GET /me` (M2, T10.6a); el 2026-12-04, con la verificación del correo, cerrar sesión y la sesión caducada en la web (M2, T10.6b), y con el enlace a la CSP de ADR-0014 (M2, T10.7); y el 2026-12-06, con el restablecimiento de la contraseña en la web, c8 y c9 (M2, T10.8); y el 2026-12-07, con la pregunta del onboarding en la web, 17a (M2, T11.4), y con ACC-1 en `/me` (M2, T12.1, D-ACCSYNCAPI) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
+**Estado:** aceptada el 2026-11-25; actualizada el 2026-11-26 con D-PASSWORD15, la forma del código de invitación y D-PASSWORDWORDS (M2, T4), el 2026-11-29 con lo comprobado al construir el adaptador de Identity Platform (M2, T5), y el 2026-11-30 con la comprobación de Identity Platform al arrancar (M2, T5), con el _guard_, el cuerpo de los errores y la matriz de autorización (M2, T6), y, tras `judgment-day`, con la confirmación del cuerpo de los errores (D-ERRORBODY) y con dos fallos del Admin SDK que el adaptador traduce de otra forma; el 2026-12-01, con el alta por HTTP (M2, T7, tramo 6): su ruta, su respuesta, sus estados y códigos, y los dos errores del tercer intento en un solo código, y el mismo día con D-SIGNUPORPHAN, el usuario que `createUser` pudo crear sin responder, también cuando el SDK repite la petición y encuentra su `uid` ya creado, y la confirmación del 500 con Identity Platform caído; el 2026-12-02, con el plazo de 10 s para verificar el token (D-VERIFYDEADLINE) y con `checkRevoked` en el _guard_, con `@RequireFreshSession()` (D-FRESHSESSION), y con `/me`, la cuenta de la sesión, y el cambio de alias, con el código `ALIAS_CHANGE_TOO_SOON` (M2, T7, tramo 7); y el 2026-12-03, con el script de las invitaciones, las cuentas de demo y el alias congelado de la cuenta del README, con el código `ACCOUNT_PROTECTED` (M2, T9: D-READMEALIAS, D-READMERESTORE, D-DEMOACCOUNTS y D-READMECREDS), con la configuración pública del SDK web, su cargador y el emulador en la web (M2, T10.4), con la sesión de la web, el token en cada petición y la señal de c15 (M2, T10.5), y con el inicio de sesión de la web, sus fallos y la elección tras `GET /me` (M2, T10.6a); el 2026-12-04, con la verificación del correo, cerrar sesión y la sesión caducada en la web (M2, T10.6b), y con el enlace a la CSP de ADR-0014 (M2, T10.7); y el 2026-12-06, con el restablecimiento de la contraseña en la web, c8 y c9 (M2, T10.8); y el 2026-12-07, con la pregunta del onboarding en la web, 17a (M2, T11.4), y con ACC-1 en `/me` (M2, T12.1, D-ACCSYNCAPI); y el 2026-12-08, con borrar la cuenta en la API, `DELETE /me`, el inicio de sesión reciente con `@RequireRecentSignIn()` y el código `SIGN_IN_NOT_RECENT` (M2, T13.1: D-DELETERECENT y D-DELETEAPI) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), con las decisiones del PO del 25/11/2026 D-REGISTRO, D-AUTHEXTRA, D-INVITE, D-INVITECODE, D-PASSWORD, D-DELETE y D-BRUTE, sus respuestas del mismo día D-SIGNUPPASS, D-EMAILEXISTS y D-CODEATTEMPTS, D-PASSWORD15 del 26/11/2026, D-PASSWORDWORDS del 26/11/2026, y las elecciones técnicas de Claude de `odd/tasks/m2-cuentas.md` · **Completa:** [ADR-0003](0003-login-google-identity-platform.md), que elige Identity Platform detrás del puerto `IdentityProvider`; [ADR-0002](0002-frontend-react-vite-pwa.md), con su enmienda de CORS del mismo día; y [ADR-0004](0004-capas-y-datos.md), las capas
 
 ## Contexto
 
@@ -25,7 +25,7 @@ Vocabulario:
 | SDK web | `firebase/app` y `firebase/auth`, cargados con `import()` desde un solo módulo de la web, nunca en el JavaScript de entrada |
 | Sesión en el navegador | La del SDK, en IndexedDB (`indexedDBLocalPersistence`), sin cookies |
 | Token | El de ID, en la cabecera `Authorization: Bearer`, en cada petición a la API |
-| Verificación | `verifyIdToken` del Admin SDK, con un plazo de 10 s (D-VERIFYDEADLINE); con `checkRevoked`, solo en borrar la cuenta y cambiar el alias, que lo piden al _guard_ con `@RequireFreshSession()` (D-FRESHSESSION) |
+| Verificación | `verifyIdToken` del Admin SDK, con un plazo de 10 s (D-VERIFYDEADLINE); con `checkRevoked`, solo en borrar la cuenta y cambiar el alias, que lo piden al _guard_ con `@RequireRecentSignIn()` y `@RequireFreshSession()` (D-FRESHSESSION, D-DELETEAPI) |
 | _Guard_ | Token válido, y una cuenta con ese `uid` en nuestra base de datos; además, el correo verificado, salvo en `GET /me` |
 | Errores | Un cuerpo con el estado y un código fijo, `{ statusCode, code }` (`ApiError`), sin ningún dato de la petición |
 | Alta | Por la API, `POST /accounts`, con la invitación, en una sola transacción que llama a Identity Platform antes de confirmarse. Tres altas con un correo que ya tiene cuenta agotan el código (D-CODEATTEMPTS) |
@@ -34,7 +34,7 @@ Vocabulario:
 | Contraseña | 15 caracteres o más (D-PASSWORD15), sin reglas de composición, en la política de Identity Platform y en el dominio. Sin «cocotta», el alias ni el correo, solo en el dominio (D-PASSWORDWORDS). Sin lista de contraseñas comunes |
 | Fuerza bruta | La limitación propia de Identity Platform, como desvío escrito de AUTH-2 (D-BRUTE) |
 | Enlaces del correo | Una página propia de la web, con los textos de G2 |
-| Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión reciente |
+| Borrar la cuenta | La web vuelve a pedir la contraseña, y la API exige un inicio de sesión de hace 5 minutos como mucho (D-DELETERECENT) |
 | Emulador | En local y en la CI. La API no arranca con `FIREBASE_AUTH_EMULATOR_HOST` fuera de un proyecto `demo-` o dentro de Cloud Run |
 | Arranque | La API pregunta a Identity Platform por un usuario que no puede existir antes de escuchar, y no arranca si no obtiene respuesta |
 
@@ -190,10 +190,11 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health` y el alta. Para todo lo demás, en este orden:
 
 1. Sin `Authorization: Bearer`, **401**.
-2. Si `verifyIdToken` no lo acepta, **401**. En una ruta con `@RequireFreshSession()`, la verificación lleva `checkRevoked`, y una sesión revocada también es un **401** (D-FRESHSESSION).
+2. Si `verifyIdToken` no lo acepta, **401**. En una ruta con `@RequireFreshSession()` o `@RequireRecentSignIn()`, la verificación lleva `checkRevoked`, y una sesión revocada también es un **401** (D-FRESHSESSION).
 3. **Si no hay una cuenta con ese `uid` en nuestra base de datos, 401.** Un usuario de Identity Platform sin cuenta aquí no entra: una cuenta borrada, un alta a medias o un usuario creado a mano en la consola.
 4. Si `email_verified` no es `true`, **403**, salvo en `GET /me`, que dice a la web en qué estado está la cuenta (D-PASSWORD). Tras verificar, la web pide un token nuevo (`getIdToken(true)`), porque el que tiene sigue diciendo `false`.
-5. La cuenta actual llega a los casos de uso, que deciden quién es el dueño de qué (`.claude/rules/api.md`).
+5. En una ruta con `@RequireRecentSignIn()`, si el inicio de sesión (`auth_time`) es de hace más de 5 minutos según el reloj de la API, **403** `SIGN_IN_NOT_RECENT` (D-DELETERECENT, D-DELETEAPI, «Borrar la cuenta»).
+6. La cuenta actual llega a los casos de uso, que deciden quién es el dueño de qué (`.claude/rules/api.md`).
 
 ### Cómo se construye (T6)
 
@@ -203,6 +204,7 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
   - `@AllowUnverifiedEmail()`: sesión, con el correo verificado o sin verificar. Solo `GET /me` (T7).
   - Sin decorador: sesión y correo verificado. Es lo que niega por defecto.
   - `@RequireFreshSession()`: sesión, correo verificado y una sesión que Identity Platform dice que no se revocó, preguntado en esa misma petición (D-FRESHSESSION, más abajo).
+  - `@RequireRecentSignIn()`: todo lo anterior, y un inicio de sesión de hace 5 minutos como mucho. Solo `DELETE /me` («Borrar la cuenta»).
 - **La cabecera** tiene que ser exactamente `Bearer`, un espacio y el token, con los caracteres de RFC 6750. El esquema no distingue mayúsculas (RFC 7235). RFC 6750 admite más de un espacio, pero el único cliente es la web, que envía uno, así que cualquier otra forma responde 401 sin preguntar a Identity Platform. Node se queda con la primera de dos cabeceras `Authorization`.
 - **La cuenta actual** llega al _handler_ con `@CurrentAccount()`, como `SignedInAccount` (`shared/auth/signed-in-account.ts`): el `uid`, si el correo está verificado y `auth_time`. Nunca el token. Pedirla en una ruta pública es un error del código, y responde 500.
 - **`HEAD`:** Fastify responde a `HEAD` con el _handler_ de `GET`, así que el _guard_ también está ahí.
@@ -214,19 +216,19 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
 - **Un decorador nuevo, `@RequireFreshSession()`,** hace que el _guard_ verifique el token con `checkRevoked` en esa ruta. Una sesión revocada, o con su usuario desactivado o borrado, responde 401 `IDENTITY_TOKEN_REVOKED`, como cualquier otro token que Identity Platform no acepta. Después, como en cualquier ruta, la fila de la cuenta y el correo verificado.
 - **El token nunca sale del _guard_.** El caso de uso recibe la cuenta, como en cualquier otra ruta, y no puede olvidarse de pedir la comprobación: la pide la ruta, y la matriz lo dice.
 - **Es un nivel de acceso más de la matriz,** `fresh-session`, con sus pruebas: la del _guard_ contra la matriz envía además un token cuya sesión se revocó, que solo rechaza una ruta `fresh-session`; y el OpenAPI documenta en su 401 que la sesión revocada también se rechaza.
-- **Solo dos rutas:** `PATCH /me/alias` (tramo 7) y `DELETE /me` (T13). Por eso el cambio de alias tiene su propia ruta, y los cambios de la zona horaria y del onboarding (`PATCH /me`) no pagan la petición de más.
-- **Solo `checkRevoked`.** T13 reutiliza el decorador en `DELETE /me`, y puede añadir el inicio de sesión reciente que pide «Borrar la cuenta» (`auth_time`, que llega como `signedInAt`), en el mismo decorador o en otro. No se construye ahora.
+- **Solo dos rutas:** `PATCH /me/alias` (tramo 7) y `DELETE /me` (T13), que lo pide con `@RequireRecentSignIn()`. Por eso el cambio de alias tiene su propia ruta, y los cambios de la zona horaria y del onboarding (`PATCH /me`) no pagan la petición de más.
+- **Solo `checkRevoked`.** El inicio de sesión reciente que pide «Borrar la cuenta» va en otro decorador, `@RequireRecentSignIn()`, que pide también `checkRevoked` (D-DELETEAPI, «Borrar la cuenta»): cambiar el alias no lo necesita.
 - **Con el emulador,** el Admin SDK pregunta siempre por el usuario, así que las pruebas de integración no distinguen las dos verificaciones: lo ven las pruebas unitarias y HTTP, con el proveedor sustituto, que solo rechaza una sesión revocada con `checkRevoked`, como Identity Platform.
 
 ### La matriz de autorización
 
-`shared/auth/authorization-matrix.ts` dice, para cada endpoint, lo que pide: `public`, `signed-in`, `verified` o `fresh-session`. Es la lista que el PO lee y revisa, y la fuente de la seguridad de cada operación del OpenAPI. Tres comprobaciones la mantienen cierta:
+`shared/auth/authorization-matrix.ts` dice, para cada endpoint, lo que pide: `public`, `signed-in`, `verified`, `fresh-session` o `recent-sign-in`. Es la lista que el PO lee y revisa, y la fuente de la seguridad de cada operación del OpenAPI. Tres comprobaciones la mantienen cierta:
 
 - **`pnpm openapi:generate` falla** con un endpoint que no está en ella, y lo nombra.
 - **Una prueba compara la matriz con `apps/api/openapi.json`,** y falla si una nombra una operación que la otra no tiene.
-- **Otra prueba envía a cada endpoint de la matriz** una petición sin sesión, una con el correo sin verificar, otra con el correo verificado y otra con la sesión revocada, y falla si el _guard_ no responde lo que la matriz dice. Así, los decoradores de la ruta y la matriz no pueden decir cosas distintas.
+- **Otra prueba envía a cada endpoint de la matriz** una petición sin sesión, una con el correo sin verificar, otra con el correo verificado, otra con la sesión revocada y otra con un inicio de sesión de hace más de 5 minutos, y falla si el _guard_ no responde lo que la matriz dice. Así, los decoradores de la ruta y la matriz no pueden decir cosas distintas.
 
-**El OpenAPI declara el token** (`bearer`, de tipo `http`, con `bearerFormat: JWT`) y, en cada operación, `security`: vacía en las públicas, el token en las demás, que además documentan sus respuestas 401, 403 (con `verified` y `fresh-session`) y 503 con el cuerpo de los errores.
+**El OpenAPI declara el token** (`bearer`, de tipo `http`, con `bearerFormat: JWT`) y, en cada operación, `security`: vacía en las públicas, el token en las demás, que además documentan sus respuestas 401, 403 (con `verified`, `fresh-session` y `recent-sign-in`) y 503 con el cuerpo de los errores. En `recent-sign-in`, el 401 dice que se rechaza la sesión revocada, y el 403, el inicio de sesión que no es reciente.
 
 ## El cuerpo de los errores (T6)
 
@@ -244,6 +246,7 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
   | `IDENTITY_TOKEN_REVOKED` | 401 | La sesión terminó: revocada, o su usuario desactivado o borrado |
   | `ACCOUNT_NOT_FOUND` | 401 | Un token válido sin cuenta aquí |
   | `EMAIL_NOT_VERIFIED` | 403 | El correo sin verificar, en una ruta que lo pide |
+  | `SIGN_IN_NOT_RECENT` | 403 | Un inicio de sesión de hace más de 5 minutos, en una ruta con `@RequireRecentSignIn()` (D-DELETEAPI) |
   | `IDENTITY_PROVIDER_UNAVAILABLE` | 503 | Identity Platform no respondió, ni en 10 s (D-VERIFYDEADLINE), o no se pudieron pedir a Google las claves con las que se comprueba la firma |
 
 - **Por qué así:**
@@ -422,6 +425,7 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   | `GET /me` | `signed-in` (`@AllowUnverifiedEmail()`) | La cuenta, también con el correo sin verificar: la web sabe así que tiene que enseñar c7 |
   | `PATCH /me` | `verified` | La zona horaria, la respuesta de 17a y las elecciones de ACC-1, cada una por su lado |
   | `PATCH /me/alias` | `fresh-session` (`@RequireFreshSession()`) | El alias, una vez cada 30 días, con el anterior retirado para siempre (ADR-0013 § 7) |
+  | `DELETE /me` | `recent-sign-in` (`@RequireRecentSignIn()`) | Borrar la cuenta, con la contraseña escrita otra vez justo antes («Borrar la cuenta») |
 
 ### Lo que responde `GET /me`
 
@@ -624,10 +628,35 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 ## Borrar la cuenta
 
 - **La web vuelve a pedir la contraseña** (`reauthenticateWithCredential`, G2 § 15, c14), y llama a `DELETE /me` con el token nuevo.
-- **La API exige un inicio de sesión reciente:** `checkRevoked` y un `auth_time` de **5 minutos como mucho**. Es una propuesta: la documentación de Firebase dice que borrar la cuenta exige un inicio de sesión reciente, pero no da el plazo.
+- **La API exige un inicio de sesión reciente:** `checkRevoked` y un `auth_time` de **5 minutos como mucho** (D-DELETERECENT, **lo decide el PO** el 8/12/2026). La documentación de Firebase dice que borrar la cuenta exige un inicio de sesión reciente, pero no da el plazo. c14 pide la contraseña justo antes de enviar, así que en el uso normal siempre se cumple, y solo frena un token viejo o robado. Las otras opciones eran 1 minuto, que con una red lenta podía negarse sin motivo, y 15, sin ventaja práctica.
 - **Borra en una transacción** la cuenta y lo que depende de ella. La clave del alias se queda, retirada (ADR-0013). **Dentro de la transacción, antes de confirmarla,** llama a `deleteUser`: si Identity Platform falla, no se borra nada y la persona puede repetirlo. Si lo que falla es la confirmación, informa a Sentry, porque ya no hay usuario con el que volver a intentarlo.
 - **La cuenta del README se niega con 403** (D-DELETE), con el mismo código que el cambio de su alias, `ACCOUNT_PROTECTED`. Su fila lo dice con `deletion_protected` («Las cuentas de demo»), y el _trigger_ de T3 impide borrarla también desde una consulta a mano.
 - **Borrar el usuario revoca sus tokens,** y el _guard_ rechaza a las demás sesiones de la cuenta en su siguiente petición, porque ya no tiene fila: la web les muestra «Tu sesión ha caducado» (c15).
+
+### Cómo se construye (T13.1)
+
+**Elecciones técnicas de Claude** del 8/12/2026 (D-DELETEAPI), dentro de D-DELETE y D-DELETERECENT.
+
+- **Un decorador nuevo, `@RequireRecentSignIn()`,** con su nivel en la matriz, `recent-sign-in`: todo lo de `fresh-session` y, después del correo verificado, que `signedInAt` (el `auth_time` del token) sea de hace 5 minutos como mucho según el reloj de la API (`Clock`), con el límite incluido. Va aparte de `@RequireFreshSession()` porque solo borrar la cuenta lo pide, y cambiar el alias no. La regla está en `shared/auth/recent-sign-in.ts`, y el _guard_ la aplica: el token nunca sale de él. Un token sin `auth_time` da un instante que no es un número, y nunca es reciente. Uno un poco posterior al reloj de la API sí lo es: los relojes de Google y de la API pueden no coincidir.
+- **Un inicio que no es reciente responde 403 `SIGN_IN_NOT_RECENT`, y no 401:** la sesión sigue valiendo, y un 401 haría que la web la diera por caducada (c15). Con el 403, la web vuelve a pedir la contraseña (T13.2). El correo sin verificar se comprueba antes: un inicio reciente no lo arregla.
+- **`DELETE /me` responde 204, sin cuerpo,** y no lleva cuerpo en la petición. El caso de uso, `DeleteMyAccount`, hace en una sola transacción, por este orden:
+  1. bloquea la fila (`lock`, `SELECT … FOR UPDATE`). Sin fila, `ACCOUNT_NOT_FOUND` (401), como el _guard_ cuando ya no la encuentra: así acaba la segunda de dos peticiones a la vez;
+  2. con `deletion_protected`, 403 `ACCOUNT_PROTECTED`, sin tocar nada ni llamar a Identity Platform;
+  3. borra las fotos de la cuenta con el puerto `AccountPhotos`, que en M2 no tiene nada que borrar: M3 lo conecta, y decide entonces qué va dentro de la transacción, como sus filas, y qué después de confirmarla, como sus archivos;
+  4. borra la fila. No toca `alias_keys`: la clave del alias se queda, retirada (ADR-0013 § 6);
+  5. llama a `deleteUser`. Si Identity Platform falla, todo se deshace y responde su error: 503 `IDENTITY_PROVIDER_UNAVAILABLE` si no respondió, o 500 con otro fallo. **`IDENTITY_USER_NOT_FOUND` no es un fallo:** el usuario ya no existe, como tras borrarlo en la consola, y deshacer dejaría una fila que nadie puede usar ni borrar por la API, porque ningún token suyo se acepta ya;
+  6. confirma. Si la confirmación falla con el usuario ya borrado, responde 500 con `ACCOUNT_DELETION_NOT_COMMITTED`, que llega a Sentry con su código y nada más, sin el `uid` (D-SENTRY). La fila se queda sin usuario: nadie puede entrar con ella.
+- **`deleteUser` no lleva plazo:** escribe, y abandonada podría borrar después (D-VERIFYDEADLINE).
+
+| Estado | Código | Cuándo |
+| --- | --- | --- |
+| 204 | — | La cuenta y su usuario se borraron |
+| 401 | `IDENTITY_TOKEN_REVOKED` y los demás del _guard_ | Sin sesión, o una sesión revocada (D-FRESHSESSION) |
+| 403 | `EMAIL_NOT_VERIFIED` | El correo sin verificar |
+| 403 | `SIGN_IN_NOT_RECENT` | Un inicio de sesión de hace más de 5 minutos (D-DELETERECENT) |
+| 403 | `ACCOUNT_PROTECTED` | La cuenta del README (D-DELETE) |
+| 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió al verificar el token o al borrar el usuario: no se borró nada |
+| 500 | `ACCOUNT_DELETION_NOT_COMMITTED` o `IDENTITY_PROVIDER_FAILED` | Fuera del contrato: la confirmación falló con el usuario ya borrado, o Identity Platform rechazó el borrado |
 
 ## Las cuentas de demo (T9)
 
@@ -652,7 +681,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
   - en Identity Platform, su correo y su contraseña, el correo verificado y la cuenta activada, y se terminan sus sesiones;
   - en su fila, Europe/Madrid, sin cambio de zona pendiente, sin respuesta de 17a, sin preferencias de ACC-1 (que hasta T12 nadie escribe) y protegida.
 - **El alias de la cuenta del README no cambia** (D-READMEALIAS). Cualquiera tiene su contraseña, y un cambio retiraría `demo` para siempre (ADR-0013 § 6): el siguiente visitante encontraría el alias que eligió otro, durante 30 días, y el README ya no diría la verdad.
-  - **`PATCH /me/alias` responde 403 `ACCOUNT_PROTECTED`,** después de las reglas 1 a 4 del dominio y del bloqueo de la fila, y antes de todo lo demás (`PATCH /me/alias`, más arriba). T13 reutiliza el código en `DELETE /me` (D-DELETE).
+  - **`PATCH /me/alias` responde 403 `ACCOUNT_PROTECTED`,** después de las reglas 1 a 4 del dominio y del bloqueo de la fila, y antes de todo lo demás (`PATCH /me/alias`, más arriba). `DELETE /me` responde el mismo código (D-DELETE, «Borrar la cuenta»).
   - **Por qué 403:** lo impide la cuenta, no la sesión ni la petición, y ni otra petición ni esperar lo arreglan. No es un 409, que en esta API se resuelve con otra petición o más tarde. Su código propio lo distingue del correo sin verificar.
   - **`PATCH /me` sigue permitido:** la zona y la respuesta de 17a se pueden deshacer, y el script las restaura.
   - **`GET /me` no gana ningún campo,** y su `aliasChange` no sabe de la cuenta del README. Si la web esconde «Cambiar el alias» lo decide T12. Mientras tanto, la web pinta el error con `alias.cambiar.protegido` de G2 § 15, «Error: el alias de la cuenta de prueba no se puede cambiar.», que el PO aprueba el 3/12/2026.

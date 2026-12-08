@@ -34,17 +34,25 @@ function guardAnswers(access: Exclude<Access, 'public'>): Record<string, GuardAn
   const noSession =
     'No session that the API accepts: no bearer token, one that Identity Platform does not ' +
     'accept, or no account here with its uid.';
+  const unverified = 'The account has not verified its email yet (D-PASSWORD)';
   return {
     401: guardAnswer(
-      access === 'fresh-session'
+      access === 'fresh-session' || access === 'recent-sign-in'
         ? `${noSession} Here Identity Platform is also asked whether the session was revoked, ` +
             'and a revoked one is refused too (D-FRESHSESSION).'
         : noSession,
     ),
     ...(access === 'signed-in'
       ? {}
-      : { 403: guardAnswer('The account has not verified its email yet (D-PASSWORD).') }),
-    503: guardAnswer('Identity Platform did not answer, so the token could not be verified.'),
+      : {
+          403: guardAnswer(
+            access === 'recent-sign-in'
+              ? `${unverified}, or its last sign-in was more than 5 minutes ago ` +
+                  '(SIGN_IN_NOT_RECENT, D-DELETERECENT).'
+              : `${unverified}.`,
+          ),
+        }),
+    503: guardAnswer('The token could not be verified, because Identity Platform did not answer.'),
   };
 }
 

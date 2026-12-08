@@ -46,6 +46,9 @@ const STATUS = {
   // The README account refuses what it protects, whoever holds its session (D-READMEALIAS): the
   // account forbids it, and no change to the request or wait will lift that (ADR-0011).
   [CODES.ACCOUNT_PROTECTED]: 403,
+  // `DELETE /me` with a sign-in of more than 5 minutes ago (D-DELETERECENT). A 403 and not a 401:
+  // the session is fine, and the web asks for the password again instead of ending it (D-DELETEAPI).
+  [CODES.SIGN_IN_NOT_RECENT]: 403,
 } as const satisfies Record<ApiErrorCode, number>;
 
 function isAnswered(code: string): code is ApiErrorCode {

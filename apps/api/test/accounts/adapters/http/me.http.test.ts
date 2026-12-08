@@ -4,8 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AccountSettings } from '../../../../src/accounts/application/ports/account-settings-store.js';
 import { CLOCK } from '../../../../src/shared/clock/clock.js';
+import { CodedError } from '../../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
-import { fakeAccountSettingsStore, settingsOf } from '../../../support/account-settings-fakes.js';
+import {
+  fakeAccountSettingsStore,
+  keyOf,
+  settingsOf,
+} from '../../../support/account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
 import { recordingLogger } from '../../../support/recording-logger.js';
 import { fixedClock } from '../../../support/sign-up-fakes.js';
@@ -36,6 +41,11 @@ const TOKENS = {
   'bea-verified': identityOf(BEA, true),
   // Revoked since it was issued: only a verification with `checkRevoked` sees it (ADR-0011).
   'ana-revoked-session': { revokedSession: identityOf(ANA, true) },
+  // Signed in a minute before the clock: recent enough to delete the account (D-DELETERECENT).
+  'ana-just-signed-in': { ...identityOf(ANA, true), signedInAt: new Date('2026-12-02T09:59:00Z') },
+  'ana-revoked-just-signed-in': {
+    revokedSession: { ...identityOf(ANA, true), signedInAt: new Date('2026-12-02T09:59:00Z') },
+  },
 };
 
 describe('/me, the account of the session', () => {
@@ -77,7 +87,12 @@ describe('/me, the account of the session', () => {
     return { app, tables };
   }
 
-  async function send(method: 'GET' | 'PATCH', token: string, payload?: unknown, url = '/me') {
+  async function send(
+    method: 'GET' | 'PATCH' | 'DELETE',
+    token: string,
+    payload?: unknown,
+    url = '/me',
+  ) {
     const started = app ?? (await start()).app;
     return started.inject({
       method,
@@ -394,6 +409,97 @@ describe('/me, the account of the session', () => {
         403,
         CODES.EMAIL_NOT_VERIFIED,
       );
+    });
+  });
+
+  // ADR-0011, «Borrar la cuenta»: D-DELETE, D-DELETERECENT and D-DELETEAPI.
+  describe('DELETE /me', () => {
+    const accounts = {
+      [ANA]: settingsOf('ana_cocina'),
+      [BEA]: settingsOf('bea_horno', { onboardingAnswer: 'gusto' }),
+    };
+
+    it('asks for a fresh session, deletes the row and the user, and answers 204 with no body', async () => {
+      const { tables } = await start(accounts);
+      identity.deleteUser.mockResolvedValue(undefined);
+
+      const response = await send('DELETE', 'ana-just-signed-in');
+
+      expect(response.statusCode).toBe(204);
+      expect(response.body).toBe('');
+      expect(identity.verifyIdToken).toHaveBeenCalledExactlyOnceWith('ana-just-signed-in', {
+        checkRevoked: true,
+      });
+      expect(identity.deleteUser).toHaveBeenCalledExactlyOnceWith(ANA);
+      expect(tables.account(ANA)).toBeUndefined();
+      expect(tables.account(BEA)).toEqual(accounts[BEA]);
+      expect(tables.aliasKeys()).toContain(keyOf('ana_cocina'));
+    });
+
+    // D-DELETEAPI: a 403 of its own, not a 401, so the web asks for the password again (c14).
+    it('answers 403 with its own code to a sign-in of more than 5 minutes ago, and deletes nothing', async () => {
+      const { tables } = await start(accounts);
+
+      expectRefusal(await send('DELETE', 'ana-verified'), 403, CODES.SIGN_IN_NOT_RECENT);
+      expect(tables.steps).toEqual([]);
+      expect(identity.deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 to a session revoked since its token was issued, and deletes nothing', async () => {
+      const { tables } = await start(accounts);
+
+      expectRefusal(
+        await send('DELETE', 'ana-revoked-just-signed-in'),
+        401,
+        CODES.IDENTITY_TOKEN_REVOKED,
+      );
+      expect(tables.steps).toEqual([]);
+    });
+
+    it('answers 403 to an account whose email is not verified yet', async () => {
+      const { tables } = await start(accounts);
+
+      expectRefusal(await send('DELETE', 'ana-unverified'), 403, CODES.EMAIL_NOT_VERIFIED);
+      expect(tables.steps).toEqual([]);
+    });
+
+    // D-DELETE: anyone may hold the password of the README account.
+    it('answers 403 with its own code to the README account, and deletes nothing', async () => {
+      const readme = { ...accounts, [ANA]: settingsOf('demo', { protected: true }) };
+      const { tables } = await start(readme);
+
+      expectRefusal(await send('DELETE', 'ana-just-signed-in'), 403, CODES.ACCOUNT_PROTECTED);
+      expect(tables.account(ANA)).toEqual(readme[ANA]);
+      expect(identity.deleteUser).not.toHaveBeenCalled();
+    });
+
+    // ADR-0011: nothing is deleted, and the person can try again later.
+    it('answers 503 and keeps the account when Identity Platform does not answer', async () => {
+      const { tables } = await start(accounts);
+      identity.deleteUser.mockRejectedValue(new CodedError(CODES.IDENTITY_PROVIDER_UNAVAILABLE));
+
+      expectRefusal(
+        await send('DELETE', 'ana-just-signed-in'),
+        503,
+        CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+      );
+      expect(tables.account(ANA)).toEqual(accounts[ANA]);
+    });
+
+    it('answers 204 and deletes the row when Identity Platform no longer has the user', async () => {
+      const { tables } = await start(accounts);
+      identity.deleteUser.mockRejectedValue(new CodedError(CODES.IDENTITY_USER_NOT_FOUND));
+
+      expect((await send('DELETE', 'ana-just-signed-in')).statusCode).toBe(204);
+      expect(tables.account(ANA)).toBeUndefined();
+    });
+
+    // The guard found the row, and another deletion took it before the lock (ADR-0011).
+    it('answers 401 when the row of the account is gone after the guard', async () => {
+      await start({ [BEA]: accounts[BEA] });
+
+      expectRefusal(await send('DELETE', 'ana-just-signed-in'), 401, CODES.ACCOUNT_NOT_FOUND);
+      expect(identity.deleteUser).not.toHaveBeenCalled();
     });
   });
 });

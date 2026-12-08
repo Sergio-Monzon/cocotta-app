@@ -2,9 +2,11 @@ import { apiErrorSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { CLOCK } from '../../../../src/shared/clock/clock.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
 import { ProbeController } from '../../../support/probe.controller.js';
+import { fixedClock } from '../../../support/sign-up-fakes.js';
 import { testingAppModule } from '../../../support/testing-app.js';
 
 const ANA = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
@@ -23,7 +25,18 @@ const TOKENS = {
   revoked: { fails: CODES.IDENTITY_TOKEN_REVOKED },
   unavailable: { fails: CODES.IDENTITY_PROVIDER_UNAVAILABLE },
   failed: { fails: CODES.IDENTITY_PROVIDER_FAILED },
+  // D-DELETERECENT: 5 minutes before the clock of the API, and a millisecond more.
+  'ana-at-the-limit': { ...identityOf(ANA, true), signedInAt: new Date('2026-11-30T08:58:00Z') },
+  'ana-just-past': { ...identityOf(ANA, true), signedInAt: new Date('2026-11-30T08:57:59.999Z') },
+  'ana-no-sign-in-time': { ...identityOf(ANA, true), signedInAt: new Date(Number.NaN) },
+  'ana-unverified-long-ago': {
+    ...identityOf(ANA, false),
+    signedInAt: new Date('2026-11-29T09:00:00Z'),
+  },
 };
+
+// The clock of the API: 3 minutes after the sign-in of `identityOf`.
+const NOW = new Date('2026-11-30T09:03:00Z');
 
 // Through the real Fastify adapter, with `inject`, and the real guard and filter of `AppModule`. The
 // identity provider and the accounts table are stand-ins: the integration tests use the real ones.
@@ -39,7 +52,10 @@ describe('The global guard', () => {
       identity,
       accounts,
       controllers: [ProbeController],
-    }).compile();
+    })
+      .overrideProvider(CLOCK)
+      .useValue(fixedClock(NOW))
+      .compile();
     const created = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
     });
@@ -244,6 +260,79 @@ describe('The global guard', () => {
     it('answers 503 when the provider does not answer', async () => {
       expectRefusal(
         await get('/probe/fresh-session', 'Bearer unavailable'),
+        503,
+        CODES.IDENTITY_PROVIDER_UNAVAILABLE,
+      );
+    });
+  });
+
+  // D-DELETEAPI: what deleting the account asks for, a session that was not revoked and a sign-in of
+  // 5 minutes ago at most (D-DELETERECENT, ADR-0011).
+  describe('on a route marked @RequireRecentSignIn()', () => {
+    it('asks whether the session was revoked, and lets a recent sign-in through', async () => {
+      const response = await get('/probe/recent-sign-in', 'Bearer ana-verified');
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ id: ANA, emailVerified: true });
+      expect(identity.verifyIdToken).toHaveBeenCalledExactlyOnceWith('ana-verified', {
+        checkRevoked: true,
+      });
+    });
+
+    it('takes a sign-in of exactly 5 minutes ago', async () => {
+      expect((await get('/probe/recent-sign-in', 'Bearer ana-at-the-limit')).statusCode).toBe(200);
+    });
+
+    // 403 and not 401, so that the web does not take it for a session that expired (c15).
+    it('answers 403 with its own code to a sign-in a millisecond older', async () => {
+      expectRefusal(
+        await get('/probe/recent-sign-in', 'Bearer ana-just-past'),
+        403,
+        CODES.SIGN_IN_NOT_RECENT,
+      );
+    });
+
+    it('answers 403 to a token with no instant of sign-in', async () => {
+      expectRefusal(
+        await get('/probe/recent-sign-in', 'Bearer ana-no-sign-in-time'),
+        403,
+        CODES.SIGN_IN_NOT_RECENT,
+      );
+    });
+
+    // Only this kind of route looks at the sign-in: the same token passes everywhere else.
+    it('is the only kind of route that asks for a recent sign-in', async () => {
+      for (const route of ['/probe/fresh-session', '/probe/verified', '/probe/signed-in']) {
+        expect((await get(route, 'Bearer ana-just-past')).statusCode).toBe(200);
+      }
+    });
+
+    it('answers 401 to a session revoked since its token was issued', async () => {
+      expectRefusal(
+        await get('/probe/recent-sign-in', 'Bearer ana-revoked-session'),
+        401,
+        CODES.IDENTITY_TOKEN_REVOKED,
+      );
+    });
+
+    // The email comes first: a recent sign-in would not verify it.
+    it('still asks for a session, its account and a verified email, in that order', async () => {
+      expectRefusal(await get('/probe/recent-sign-in'), 401, CODES.AUTHORIZATION_MISSING);
+      expectRefusal(
+        await get('/probe/recent-sign-in', 'Bearer stranger-verified'),
+        401,
+        CODES.ACCOUNT_NOT_FOUND,
+      );
+      expectRefusal(
+        await get('/probe/recent-sign-in', 'Bearer ana-unverified-long-ago'),
+        403,
+        CODES.EMAIL_NOT_VERIFIED,
+      );
+    });
+
+    it('answers 503 when the provider does not answer', async () => {
+      expectRefusal(
+        await get('/probe/recent-sign-in', 'Bearer unavailable'),
         503,
         CODES.IDENTITY_PROVIDER_UNAVAILABLE,
       );

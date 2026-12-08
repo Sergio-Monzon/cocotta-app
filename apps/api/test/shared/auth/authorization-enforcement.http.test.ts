@@ -6,9 +6,11 @@ import {
   AUTHORIZATION_MATRIX,
   type AuthorizationEntry,
 } from '../../../src/shared/auth/authorization-matrix.js';
+import { CLOCK } from '../../../src/shared/clock/clock.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
 import { fakeAccountSettingsStore, settingsOf } from '../../support/account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../support/fakes.js';
+import { fixedClock } from '../../support/sign-up-fakes.js';
 import { testingAppModule } from '../../support/testing-app.js';
 
 const ACCOUNT = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
@@ -21,6 +23,7 @@ const REFUSALS: string[] = [
   CODES.ACCOUNT_NOT_FOUND,
   CODES.EMAIL_NOT_VERIFIED,
   CODES.IDENTITY_TOKEN_REVOKED,
+  CODES.SIGN_IN_NOT_RECENT,
 ];
 
 /** The path with a made-up value in each of its parameters, as `/recipes/{id}`. */
@@ -41,13 +44,21 @@ describe('Each endpoint of the matrix, against the guard of the running routes',
         verified: identityOf(ACCOUNT, true),
         // Revoked since it was issued: only a route that asks with `checkRevoked` refuses it.
         revoked: { revokedSession: identityOf(ACCOUNT, true) },
+        // Signed in more than 5 minutes before the clock: only a route that asks for a recent
+        // sign-in refuses it (D-DELETERECENT).
+        stale: { ...identityOf(ACCOUNT, true), signedInAt: new Date('2026-11-30T08:50:00Z') },
       }),
       accounts: fakeAccounts([ACCOUNT]),
       // So that a route of `/me` that the guard lets through answers as it would, not with the
-      // `ACCOUNT_NOT_FOUND` of a row that the stand-in does not have.
+      // `ACCOUNT_NOT_FOUND` of a row that the stand-in does not have. The fake provider refuses to
+      // delete a user, so `DELETE /me` rolls back and keeps the row for the next request.
       accountSettings: fakeAccountSettingsStore({ [ACCOUNT]: settingsOf('cook_of_the_test') })
         .store,
-    }).compile();
+    })
+      // 3 minutes after the sign-in of `identityOf`.
+      .overrideProvider(CLOCK)
+      .useValue(fixedClock(new Date('2026-11-30T09:03:00Z')))
+      .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
     });
@@ -90,6 +101,7 @@ describe('Each endpoint of the matrix, against the guard of the running routes',
       const unverified = await refusalOf(entry, 'unverified');
       const verified = await refusalOf(entry, 'verified');
       const revoked = await refusalOf(entry, 'revoked');
+      const stale = await refusalOf(entry, 'stale');
 
       const expected: Record<Access, object> = {
         public: {
@@ -97,27 +109,40 @@ describe('Each endpoint of the matrix, against the guard of the running routes',
           unverified: undefined,
           verified: undefined,
           revoked: undefined,
+          stale: undefined,
         },
         'signed-in': {
           withoutSession: CODES.AUTHORIZATION_MISSING,
           unverified: undefined,
           verified: undefined,
           revoked: undefined,
+          stale: undefined,
         },
         verified: {
           withoutSession: CODES.AUTHORIZATION_MISSING,
           unverified: CODES.EMAIL_NOT_VERIFIED,
           verified: undefined,
           revoked: undefined,
+          stale: undefined,
         },
         'fresh-session': {
           withoutSession: CODES.AUTHORIZATION_MISSING,
           unverified: CODES.EMAIL_NOT_VERIFIED,
           verified: undefined,
           revoked: CODES.IDENTITY_TOKEN_REVOKED,
+          stale: undefined,
+        },
+        'recent-sign-in': {
+          withoutSession: CODES.AUTHORIZATION_MISSING,
+          unverified: CODES.EMAIL_NOT_VERIFIED,
+          verified: undefined,
+          revoked: CODES.IDENTITY_TOKEN_REVOKED,
+          stale: CODES.SIGN_IN_NOT_RECENT,
         },
       };
-      expect({ withoutSession, unverified, verified, revoked }).toEqual(expected[entry.access]);
+      expect({ withoutSession, unverified, verified, revoked, stale }).toEqual(
+        expected[entry.access],
+      );
     },
   );
 });

@@ -201,6 +201,30 @@ describe('createOpenApiDocument', () => {
     expect(changeAlias?.security).toEqual([{ bearer: [] }]);
   });
 
+  // D-DELETE, D-DELETERECENT, D-DELETEAPI: 204 with no body, and each refusal with its reason.
+  it('describes DELETE /me with no body, a revoked session, and each of its three 403', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const remove = document.paths['/me']?.delete;
+
+    expect(Object.keys(remove?.responses ?? {}).sort()).toEqual(['204', '401', '403', '503']);
+    expect(remove?.responses['204']).not.toHaveProperty('content');
+    expect(remove?.requestBody).toBeUndefined();
+    for (const status of ['401', '403', '503']) {
+      expect(remove?.responses[status]).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+    expect(remove?.responses['401']).toMatchObject({
+      description: expect.stringContaining('revoked') as string,
+    });
+    expect(remove?.responses['403']).toMatchObject({
+      description: expect.stringMatching(
+        /ACCOUNT_PROTECTED.*not verified its email.*SIGN_IN_NOT_RECENT/,
+      ) as string,
+    });
+    expect(remove?.security).toEqual([{ bearer: [] }]);
+  });
+
   it('says that /health needs no token, as the matrix does', async () => {
     const document = await createOpenApiDocument(documentedApi());
 
@@ -244,6 +268,34 @@ describe('createOpenApiDocument', () => {
     });
     expect(remove?.responses['401']).not.toMatchObject({
       description: expect.stringContaining('revoked') as string,
+    });
+    // Only `recent-sign-in` speaks of the sign-in (D-DELETEAPI).
+    for (const operation of [remove, rename]) {
+      expect(operation?.responses['403']).not.toMatchObject({
+        description: expect.stringContaining('SIGN_IN_NOT_RECENT') as string,
+      });
+    }
+  });
+
+  // D-DELETEAPI: everything that `fresh-session` documents, and the sign-in that is not recent.
+  it('documents a revoked session and a sign-in that is not recent on a recent-sign-in endpoint', async () => {
+    const document = await createOpenApiDocument(LocksModule, [
+      { method: 'DELETE', path: '/locks/{id}', access: 'recent-sign-in' },
+    ]);
+    const remove = document.paths['/locks/{id}']?.delete;
+
+    expect(remove?.security).toEqual([{ bearer: [] }]);
+    expect(remove?.responses['401']).toMatchObject({
+      description: expect.stringContaining('revoked') as string,
+    });
+    expect(remove?.responses['403']).toEqual({
+      description:
+        'This lock never opens. Or the account has not verified its email yet (D-PASSWORD), ' +
+        'or its last sign-in was more than 5 minutes ago (SIGN_IN_NOT_RECENT, D-DELETERECENT).',
+      content: { 'application/json': { schema: ERROR } },
+    });
+    expect(remove?.responses['503']).toMatchObject({
+      content: { 'application/json': { schema: ERROR } },
     });
   });
 
