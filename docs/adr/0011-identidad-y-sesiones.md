@@ -162,7 +162,7 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 ## La verificación en la API
 
 - **`verifyIdToken`** devuelve el token descifrado solo si tiene buena forma, no ha caducado y está bien firmado. Por defecto no comprueba si se revocó.
-- **`checkRevoked` cuesta una petición más** a Identity Platform en cada uso: la documentación la llama «una operación cara». Por eso no se pide en todas las rutas, sino solo en las dos operaciones que no tienen vuelta atrás: **borrar la cuenta** y **cambiar el alias**, que retira el anterior para siempre (ADR-0013). Las dos lo piden al _guard_ con `@RequireFreshSession()` («El _guard_», D-FRESHSESSION).
+- **`checkRevoked` cuesta una petición más** a Identity Platform en cada uso: la documentación la llama «una operación cara». Por eso no se pide en todas las rutas, sino solo en las dos operaciones que no tienen vuelta atrás: **borrar la cuenta** y **cambiar el alias**, que retira el anterior para siempre (ADR-0013). Las dos lo piden al _guard_: borrar la cuenta con `@RequireRecentSignIn()`, que además exige un inicio de sesión reciente (T13.1), y cambiar el alias con `@RequireFreshSession()` («El _guard_», D-FRESHSESSION).
 - **Sin `checkRevoked` en todo lo demás, una sesión robada dura como mucho una hora** tras revocarla, lo que dura su token de ID. Identity Platform revoca solo los tokens de actualización al borrar o desactivar la cuenta y al restablecer la contraseña, así que el ladrón no puede pedir otro token. **Una cuenta borrada se rechaza al momento,** porque el _guard_ exige su fila en nuestra base de datos.
 
 ### Dos fallos que el Admin SDK no distingue (30/11/2026)

@@ -2,7 +2,10 @@ import { apiErrorSchema, meResponseSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { AccountSettings } from '../../../../src/accounts/application/ports/account-settings-store.js';
+import type {
+  AccountSettings,
+  AccountSettingsStore,
+} from '../../../../src/accounts/application/ports/account-settings-store.js';
 import { CLOCK } from '../../../../src/shared/clock/clock.js';
 import { CodedError } from '../../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
@@ -67,13 +70,15 @@ describe('/me, the account of the session', () => {
       [ANA]: settingsOf('ana_cocina'),
       [BEA]: settingsOf('bea_horno', { onboardingAnswer: 'gusto' }),
     },
+    /** Changes the store that the app gets, to make one of its steps fail. */
+    storeOf = (store: AccountSettingsStore) => store,
   ) {
     const tables = fakeAccountSettingsStore(accounts);
     identity = fakeIdentity(TOKENS);
     const moduleRef = await testingAppModule({
       identity,
       accounts: fakeAccounts([ANA, BEA]),
-      accountSettings: tables.store,
+      accountSettings: storeOf(tables.store),
     })
       .overrideProvider(CLOCK)
       .useValue(fixedClock(NOW))
@@ -500,6 +505,40 @@ describe('/me, the account of the session', () => {
 
       expectRefusal(await send('DELETE', 'ana-just-signed-in'), 401, CODES.ACCOUNT_NOT_FOUND);
       expect(identity.deleteUser).not.toHaveBeenCalled();
+    });
+
+    // From the independent verification of T13.1: the commit fails once the user is gone, and
+    // neither the answer nor the log says which account it was (D-SENTRY).
+    it('answers a bare 500 with nothing of the account when the commit fails after the user is gone', async () => {
+      await start(accounts, (store) => ({
+        ...store,
+        inTransaction: (work) =>
+          store.inTransaction(async (transaction) => {
+            await work(transaction);
+            throw new Error('commit');
+          }),
+      }));
+      identity.deleteUser.mockResolvedValue(undefined);
+
+      const response = await send('DELETE', 'ana-just-signed-in');
+
+      expect(response.statusCode).toBe(500);
+      expect(response.body).not.toContain(ANA);
+      expect(response.body).not.toContain('ACCOUNT_DELETION');
+      const logged = logs.join(' ');
+      expect(logged).not.toContain(ANA);
+      expect(logged).toContain(CODES.ACCOUNT_DELETION_NOT_COMMITTED);
+    });
+
+    it('deletes only the account of the session, whatever the body or the query names', async () => {
+      const { tables } = await start(accounts);
+      identity.deleteUser.mockResolvedValue(undefined);
+
+      const response = await send('DELETE', 'ana-just-signed-in', { id: BEA }, `/me?id=${BEA}`);
+
+      expect(response.statusCode).toBe(204);
+      expect(tables.account(BEA)).toEqual(accounts[BEA]);
+      expect(identity.deleteUser).toHaveBeenCalledExactlyOnceWith(ANA);
     });
   });
 });
