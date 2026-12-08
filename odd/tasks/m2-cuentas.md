@@ -345,6 +345,7 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - Tramo 12, rama `feat/m2-web-email-links` (T10.8 y T10.9), desde `develop` en `ab0030f`: 24 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 6/12/2026, desde `2fd24a4` (empieza el tramo) hasta `fa37806` (anota las revisiones del cierre). Fusionado en `develop` con el PR #56 (`edc58ad`) el 6/12/2026. Sin medir, porque no sale de Git: el día en que se abrió el PR, lo que dijo la CI y los commits de la bóveda. Son 5.429 líneas añadidas y 89 quitadas en 63 archivos, de las que 8 y 4 son del _lockfile_ (5.421 y 85 en los otros 62), por encima de las 400 del presupuesto.
   - Tramo 13, rama `feat/m2-web-signup` (T11), desde `develop` en `edc58ad`: 25 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 6 y el 7/12/2026, desde `9cd5d97` (empieza el tramo) hasta `8efde52` (c7 y 17a en ADR-0011). Fusionado en `develop` con el PR #60 (`006b7c6`) el 7/12/2026.
   - Fuera de los tramos, el 7/12/2026: el PR #61 (`0de857d`) sube `storybook` y `@storybook/react-vite` juntos a la 11.0.2 y les da un grupo propio en Dependabot, en lugar de los PR #58 y #59, que fallaban cada uno por separado; el PR #62 (`02af146`) pasa al reloj de Playwright la e2e del freno del tema (progreso de ese día). Antes se fusionó el PR #57 de Dependabot, con las versiones menores y de parche (`2298466`).
+  - Tramo 14, rama `feat/m2-web-settings` (T12), desde `develop` en `0de857d`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 7 y el 8/12/2026, desde `6e454df` (empieza el tramo) hasta `a499efc` (las revisiones antes del PR). Fusionado en `develop` con el PR #65 (`30c73c1`) el 8/12/2026. Después entraron dos PR de Dependabot: #63 (`b63bc15`, la imagen de Node de la API) y #64 (`1e91793`, `actions/setup-node`).
 
 ## Progreso
 
@@ -2089,4 +2090,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T12 está completo. Antes del PR del tramo 14, que toca la sesión y lo que se guarda por cuenta en el dispositivo, el `security-review` de la rama y el `code-review` en nivel medio de T12.1 y T12.4, que no pasaron la revisión nativa (CLAUDE.md, «Qué revisión usar»). Después, el PR contra `develop`, con el OK del PO.
+El tramo 14 está fusionado. Empieza el tramo 15, T13, borrar la cuenta, en la rama `feat/m2-delete-account` desde `develop` en `1e91793`: primero el mapa de lo que ya existe (`DELETE /me`, D-FRESHSESSION, la protección de la cuenta del README, la retirada del alias y las láminas de G2), después el plan de T13 en unidades y las decisiones que falten.
