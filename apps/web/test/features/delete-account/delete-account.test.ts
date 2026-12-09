@@ -261,7 +261,45 @@ describe('deleteAccount', () => {
       expect(page.fetch).not.toHaveBeenCalled();
       expect(page.reportError).not.toHaveBeenCalled();
     });
+
+    // From the independent verification of T13.2: the account checked is no longer the session's.
+    it('sends nothing when another account signs in while the SDK checks the password', async () => {
+      const page = await signedInPage();
+      const other = fakeUser({ uid: 'uid-other', tokens: ['other-token'] });
+      page.identity.auth.reauthenticate.mockImplementation(() => {
+        page.identity.emit(other);
+        return Promise.resolve(page.person);
+      });
+
+      await expect(deleteAccount(page, PASSWORD)).resolves.toEqual({
+        kind: 'error',
+        errorId: 'comun.error_servidor',
+      });
+      expect(page.fetch).not.toHaveBeenCalled();
+      expect(page.identity.auth.signOut).not.toHaveBeenCalled();
+      expect(page.reportError).not.toHaveBeenCalled();
+    });
   });
+
+  // From the independent verification of T13.2: the API reports its own failures (ADR-0011).
+  it.each([
+    [500, 'IDENTITY_PROVIDER_FAILED'],
+    [500, 'ACCOUNT_DELETION_NOT_COMMITTED'],
+    [503, 'ACCOUNT_DELETION_BUSY'],
+    [503, 'IDENTITY_PROVIDER_UNAVAILABLE'],
+  ])(
+    'says comun.error_servidor for %i %s, reports nothing and stays signed in',
+    async (status, code) => {
+      const page = await signedInPage(answers.error(status, code));
+
+      await expect(deleteAccount(page, PASSWORD)).resolves.toEqual({
+        kind: 'error',
+        errorId: 'comun.error_servidor',
+      });
+      expect(page.reportError).not.toHaveBeenCalled();
+      expect(page.identity.auth.signOut).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // Kept apart from the cases above: a token that was never renewed must never reach `DELETE /me`.
