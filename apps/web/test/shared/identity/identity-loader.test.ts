@@ -1,5 +1,5 @@
 import type { FirebaseApp } from 'firebase/app';
-import type { Auth, Persistence, User, UserCredential } from 'firebase/auth';
+import type { Auth, EmailAuthCredential, Persistence, User, UserCredential } from 'firebase/auth';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -34,6 +34,7 @@ function fakeSdk() {
   // Only their identity matters: the loader passes them on and never looks inside.
   const app = { name: 'the app' } as unknown as FirebaseApp;
   const persistence = { type: 'LOCAL' } as unknown as Persistence;
+  const credential = { providerId: 'password' };
   const reload = vi.fn(() => Promise.resolve());
   const getIdToken = vi.fn<(forceRefresh?: boolean) => Promise<string>>(() =>
     Promise.resolve('a new ID token'),
@@ -67,9 +68,29 @@ function fakeSdk() {
     ),
     confirmPasswordReset: vi.fn<IdentitySdk['confirmPasswordReset']>(() => Promise.resolve()),
     applyActionCode: vi.fn<IdentitySdk['applyActionCode']>(() => Promise.resolve()),
+    // Only the identity of the credential matters: the loader hands it to the SDK as it comes.
+    EmailAuthProvider: {
+      credential: vi.fn<IdentitySdk['EmailAuthProvider']['credential']>(
+        () => credential as unknown as EmailAuthCredential,
+      ),
+    },
+    reauthenticateWithCredential: vi.fn<IdentitySdk['reauthenticateWithCredential']>(() =>
+      Promise.resolve({ user } as UserCredential),
+    ),
   };
   const importSdk = vi.fn(() => Promise.resolve<IdentitySdk>(sdk));
-  return { sdk, app, auth, user, reload, getIdToken, unsubscribe, persistence, importSdk };
+  return {
+    sdk,
+    app,
+    auth,
+    user,
+    credential,
+    reload,
+    getIdToken,
+    unsubscribe,
+    persistence,
+    importSdk,
+  };
 }
 
 /** What a rejected promise gives, or fails the test if it resolves. */
@@ -491,6 +512,77 @@ describe('the link to verify the email, through the identity', () => {
   });
 });
 
+// G2 § 15, c14: before deleting the account, the SDK checks the password of the person signed in
+// again (ADR-0011, «Borrar la cuenta»), with the two parts of the SDK that the build keeps by their
+// names. The `User` keeps the new ID token of that check, which `getIdToken()` gives from then on.
+describe('the reauthentication, through the identity', () => {
+  it('checks the email of the person signed in with the password written, and gives the person', async () => {
+    const { sdk, user, credential, importSdk } = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(identity.reauthenticate(PASSWORD)).resolves.toBe(user);
+
+    expect(sdk.EmailAuthProvider.credential).toHaveBeenCalledExactlyOnceWith(EMAIL, PASSWORD);
+    expect(sdk.reauthenticateWithCredential).toHaveBeenCalledExactlyOnceWith(user, credential);
+  });
+
+  it('turns a wrong password into its code, with neither the email nor the password', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.reauthenticateWithCredential.mockRejectedValueOnce(
+      Object.assign(firebaseFailure('auth/invalid-credential'), { password: PASSWORD }),
+    );
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.reauthenticate(PASSWORD));
+
+    expect(failure).toBeInstanceOf(CodedError);
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_CREDENTIALS_REJECTED });
+    expect(failure).not.toHaveProperty('cause');
+    expect(everythingIn(failure)).not.toContain(EMAIL);
+    expect(everythingIn(failure)).not.toContain(PASSWORD);
+  });
+
+  it('gives the throttle and the network their own codes', async () => {
+    const { sdk, importSdk } = fakeSdk();
+    sdk.reauthenticateWithCredential
+      .mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'))
+      .mockRejectedValueOnce(firebaseFailure('auth/network-request-failed'));
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(failureOf(() => identity.reauthenticate(PASSWORD))).resolves.toMatchObject({
+      code: CODES.IDENTITY_SIGN_IN_THROTTLED,
+    });
+    await expect(failureOf(() => identity.reauthenticate(PASSWORD))).resolves.toMatchObject({
+      code: CODES.IDENTITY_NETWORK_FAILED,
+    });
+  });
+
+  it('fails with IDENTITY_SESSION_ENDED, and checks nothing, when no one is signed in', async () => {
+    const { sdk, auth, importSdk } = fakeSdk();
+    auth.currentUser = null;
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    await expect(failureOf(() => identity.reauthenticate(PASSWORD))).resolves.toMatchObject({
+      code: CODES.IDENTITY_SESSION_ENDED,
+    });
+    expect(sdk.reauthenticateWithCredential).not.toHaveBeenCalled();
+  });
+
+  // Every account of Cocotta signs in with an email and a password, so a person without an email
+  // would be a bug: there is nothing to check the password against.
+  it('fails with IDENTITY_REAUTHENTICATION_FAILED, and checks nothing, for a person without an email', async () => {
+    const { sdk, user, importSdk } = fakeSdk();
+    Object.assign(user, { email: null });
+    const identity = await createIdentityLoader(CONFIG, importSdk)();
+
+    const failure = await failureOf(() => identity.reauthenticate(PASSWORD));
+
+    expect(failure).toMatchObject({ code: CODES.IDENTITY_REAUTHENTICATION_FAILED });
+    expect(everythingIn(failure)).not.toContain(PASSWORD);
+    expect(sdk.reauthenticateWithCredential).not.toHaveBeenCalled();
+  });
+});
+
 // The only `import()` of Firebase in the web (ADR-0011). It runs here for real, from the installed
 // package, without calling anything that would talk to Google. Vitest loads the Node build of the
 // SDK, whose IndexedDB persistence is a stand-in, so the test compares what the importer hands over
@@ -502,12 +594,14 @@ describe('importIdentitySdk', () => {
     const sdk = await importIdentitySdk();
 
     expect(Object.keys(sdk).sort()).toEqual([
+      'EmailAuthProvider',
       'applyActionCode',
       'confirmPasswordReset',
       'connectAuthEmulator',
       'indexedDBLocalPersistence',
       'initializeApp',
       'initializeAuth',
+      'reauthenticateWithCredential',
       'sendEmailVerification',
       'sendPasswordResetEmail',
       'signInWithEmailAndPassword',
@@ -523,5 +617,7 @@ describe('importIdentitySdk', () => {
     expect(sdk.verifyPasswordResetCode).toBe(auth.verifyPasswordResetCode);
     expect(sdk.confirmPasswordReset).toBe(auth.confirmPasswordReset);
     expect(sdk.applyActionCode).toBe(auth.applyActionCode);
+    expect(sdk.EmailAuthProvider).toBe(auth.EmailAuthProvider);
+    expect(sdk.reauthenticateWithCredential).toBe(auth.reauthenticateWithCredential);
   });
 });

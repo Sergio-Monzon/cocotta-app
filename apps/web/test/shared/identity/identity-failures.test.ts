@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CODES } from '../../../src/shared/errors/codes';
 import {
   passwordResetFailure,
+  reauthenticationFailure,
   resetEmailAsSent,
   resetEmailFailure,
   signInFailure,
@@ -288,5 +289,57 @@ describe('verificationCodeFailure', () => {
     undefined,
   ])('gives anything else the code of a failed verification link (%#)', (failure) => {
     expect(verificationCodeFailureCode(failure)).toBe(CODES.IDENTITY_VERIFICATION_CODE_FAILED);
+  });
+});
+
+// G2 § 15, c14: before deleting the account, the person writes the password again, and the SDK
+// checks it with `reauthenticateWithCredential` (ADR-0011, «Borrar la cuenta»). Its failures read as
+// those of the sign-in, so a wrong password, the throttle and the network stay apart; the person is
+// signed in, so a session that ended elsewhere is its own case.
+describe('reauthenticationFailure', () => {
+  /** The code of the error that c14 gets for `failure`, which never keeps it as its cause. */
+  function reauthenticationFailureCode(failure: unknown): string {
+    const error = reauthenticationFailure(failure);
+    expect(error).not.toHaveProperty('cause');
+    return error.code;
+  }
+
+  it.each(['auth/invalid-credential', 'auth/wrong-password', 'auth/missing-password'])(
+    'tells a wrong password, as %s, apart',
+    (code) => {
+      expect(reauthenticationFailureCode(firebaseFailure(code))).toBe(
+        CODES.IDENTITY_CREDENTIALS_REJECTED,
+      );
+    },
+  );
+
+  it('tells the throttle of Identity Platform apart', () => {
+    expect(reauthenticationFailureCode(firebaseFailure('auth/too-many-requests'))).toBe(
+      CODES.IDENTITY_SIGN_IN_THROTTLED,
+    );
+  });
+
+  it('tells a request that never reached Google apart', () => {
+    expect(reauthenticationFailureCode(firebaseFailure('auth/network-request-failed'))).toBe(
+      CODES.IDENTITY_NETWORK_FAILED,
+    );
+  });
+
+  // USER_DISABLED and TOKEN_EXPIRED make the SDK sign out on its own (`_logoutIfInvalidated`), and a
+  // user that no longer exists arrives as `auth/user-mismatch` (`_reauthenticate`).
+  it.each(['auth/user-disabled', 'auth/user-token-expired', 'auth/user-mismatch'])(
+    'tells a session that ended elsewhere, as %s, apart',
+    (code) => {
+      expect(reauthenticationFailureCode(firebaseFailure(code))).toBe(CODES.IDENTITY_SESSION_ENDED);
+    },
+  );
+
+  it.each([
+    firebaseFailure('auth/operation-not-allowed'),
+    firebaseFailure('auth/internal-error'),
+    new Error('Something else'),
+    undefined,
+  ])('gives anything else the code of a failed reauthentication (%#)', (failure) => {
+    expect(reauthenticationFailureCode(failure)).toBe(CODES.IDENTITY_REAUTHENTICATION_FAILED);
   });
 });

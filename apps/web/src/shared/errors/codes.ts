@@ -9,6 +9,11 @@ type SelfNamed<T> = { readonly [K in keyof T]: K };
 const codes = {
   /** The settings sheet found no `window.cocottaAccessibility`: `public/theme.js` did not run first. */
   ACCESSIBILITY_PREFERENCES_MISSING: 'ACCESSIBILITY_PREFERENCES_MISSING',
+  /**
+   * `DELETE /me` answered `SIGN_IN_NOT_RECENT` right after the SDK checked the password again (c14):
+   * the clocks of Google and of the API disagree by more than 5 minutes, or a bug (D-DELETERECENT).
+   */
+  ACCOUNT_DELETION_SIGN_IN_NOT_RECENT: 'ACCOUNT_DELETION_SIGN_IN_NOT_RECENT',
   /** `AllergenTag` received a kind that is none of «Contiene», «Sin alérgenos» and the spice. */
   ALLERGEN_TAG_KIND_UNKNOWN: 'ALLERGEN_TAG_KIND_UNKNOWN',
   /** `AllergenTag` was asked to say «Contiene:» with no allergen to name. */
@@ -49,6 +54,11 @@ const codes = {
    * is not the link, the password, the throttle or the network.
    */
   IDENTITY_PASSWORD_RESET_FAILED: 'IDENTITY_PASSWORD_RESET_FAILED',
+  /**
+   * The SDK failed to check the password of the person signed in again (c14), for a reason that is
+   * not the password, the throttle, the network or a session that ended elsewhere.
+   */
+  IDENTITY_REAUTHENTICATION_FAILED: 'IDENTITY_REAUTHENTICATION_FAILED',
   /**
    * The SDK failed to ask for the link to reset the password (c8), for a reason that is not the
    * address, the throttle or the network.

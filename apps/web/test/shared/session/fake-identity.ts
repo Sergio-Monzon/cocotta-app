@@ -48,7 +48,9 @@ export function fakeUser({
  * again in place; with no one, it fails as the identity does. Of the password reset,
  * `sendPasswordResetEmail` and `confirmPasswordReset` resolve, and `checkPasswordResetCode` gives
  * `FAKE_EMAIL`, until a test says otherwise. `applyVerificationCode` resolves, and changes no one:
- * as with the SDK, only reading the person again tells the session.
+ * as with the SDK, only reading the person again tells the session. `reauthenticate` accepts any
+ * password and gives the person last emitted, as `refreshUser`; a test that needs the new ID token of
+ * the check makes the person's `getIdToken` give it.
  */
 export function fakeIdentity() {
   let listener: ((user: IdentityUser | null) => void) | undefined;
@@ -77,6 +79,11 @@ export function fakeIdentity() {
     ),
     confirmPasswordReset: vi.fn<SessionIdentity['confirmPasswordReset']>(() => Promise.resolve()),
     applyVerificationCode: vi.fn<SessionIdentity['applyVerificationCode']>(() => Promise.resolve()),
+    reauthenticate: vi.fn<SessionIdentity['reauthenticate']>(() =>
+      current === null
+        ? Promise.reject(new CodedError(CODES.IDENTITY_SESSION_ENDED))
+        : Promise.resolve(current),
+    ),
   } satisfies SessionIdentity;
   return {
     auth,

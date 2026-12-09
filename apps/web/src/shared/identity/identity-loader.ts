@@ -16,13 +16,15 @@
 // them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth` only call those methods,
 // and the method `reload` only calls the function (`@firebase/auth` 1.13.11). A function that is not
 // a method, as `signInWithEmailAndPassword`, `sendEmailVerification`, the three of the password
-// reset or `applyActionCode`, joins `IdentitySdk` and the `import()` below by its name, so that the
+// reset, `applyActionCode` or `reauthenticateWithCredential` and `EmailAuthProvider`, joins `IdentitySdk` and the `import()` below by its name, so that the
 // build leaves the rest of the SDK out. Each failure of the SDK becomes a `CodedError` without its
 // cause: a `FirebaseError` may carry the email in `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
 import type {
   Auth,
+  AuthCredential,
   Dependencies,
+  EmailAuthProvider,
   Persistence,
   Unsubscribe,
   User,
@@ -37,6 +39,7 @@ import {
   resetEmailAsSent,
   resetEmailFailure,
   signInFailure,
+  reauthenticationFailure,
   verificationCodeFailure,
   verificationFailure,
 } from './identity-failures';
@@ -65,6 +68,12 @@ export interface IdentitySdk {
     newPassword: string,
   ) => Promise<void>;
   readonly applyActionCode: (auth: Auth, oobCode: string) => Promise<void>;
+  /** Only its static `credential`, which builds the credential of an email and a password. */
+  readonly EmailAuthProvider: Pick<typeof EmailAuthProvider, 'credential'>;
+  readonly reauthenticateWithCredential: (
+    user: User,
+    credential: AuthCredential,
+  ) => Promise<UserCredential>;
 }
 
 /** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
@@ -114,6 +123,13 @@ export interface Identity {
    * new one. Rejects with the `CodedError` of `verificationCodeFailure`.
    */
   readonly applyVerificationCode: (code: string) => Promise<void>;
+  /**
+   * Checks the password of the person signed in again, with their email (c14), and gives the same
+   * `User`, which keeps the new ID token of the check: `getIdToken()` gives it from then on. Rejects
+   * with the `CodedError` of `reauthenticationFailure`, never with the error of the SDK, or with
+   * `IDENTITY_SESSION_ENDED` if no one is signed in.
+   */
+  readonly reauthenticate: (password: string) => Promise<User>;
 }
 
 /** Gives the `Identity` of the SDK, loading and starting the SDK on the first call. */
@@ -129,8 +145,10 @@ export async function importIdentitySdk(): Promise<IdentitySdk> {
     applyActionCode,
     confirmPasswordReset,
     connectAuthEmulator,
+    EmailAuthProvider,
     indexedDBLocalPersistence,
     initializeAuth,
+    reauthenticateWithCredential,
     sendEmailVerification,
     sendPasswordResetEmail,
     signInWithEmailAndPassword,
@@ -141,9 +159,11 @@ export async function importIdentitySdk(): Promise<IdentitySdk> {
     applyActionCode,
     confirmPasswordReset,
     connectAuthEmulator,
+    EmailAuthProvider,
     indexedDBLocalPersistence,
     initializeApp,
     initializeAuth,
+    reauthenticateWithCredential,
     sendEmailVerification,
     sendPasswordResetEmail,
     signInWithEmailAndPassword,
@@ -232,6 +252,21 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
       } catch (failure) {
         throw verificationCodeFailure(failure);
       }
+    },
+    // `reauthenticateWithCredential` stores the new ID token of the check on the same `User`
+    // (`_updateTokensIfNecessary`, `@firebase/auth` 1.13.11), with a new `auth_time`, and tells the
+    // listener of `onIdTokenChanged` with that `User`. So the next `getIdToken()`, without forcing
+    // it, already gives the token that `DELETE /me` needs (D-DELETERECENT).
+    async reauthenticate(password) {
+      const user = signedIn();
+      if (user.email === null) throw new CodedError(CODES.IDENTITY_REAUTHENTICATION_FAILED);
+      try {
+        const credential = sdk.EmailAuthProvider.credential(user.email, password);
+        await sdk.reauthenticateWithCredential(user, credential);
+      } catch (failure) {
+        throw reauthenticationFailure(failure);
+      }
+      return user;
     },
   };
 }

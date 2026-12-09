@@ -63,6 +63,8 @@ export interface SessionIdentity extends FollowedIdentity {
   readonly checkPasswordResetCode: (code: string) => Promise<string>;
   readonly confirmPasswordReset: (code: string, password: string) => Promise<void>;
   readonly applyVerificationCode: (code: string) => Promise<void>;
+  /** Checks the password again, and gives the same `User`, with the new ID token of the check. */
+  readonly reauthenticate: (password: string) => Promise<IdentityUser>;
 }
 
 /** What the API client needs of the session (`shared/api/session-middleware.ts`). */
@@ -75,7 +77,8 @@ export interface ApiSession {
 
 /**
  * What a screen does with the session: sign in (c1), sign out on this device (D-AUTHEXTRA), verify
- * the email (c7 and c9), and reset the password (c8 and c9).
+ * the email (c7 and c9), reset the password (c8 and c9), and check the password again before
+ * deleting the account (c14).
  */
 export interface SessionActions {
   /**
@@ -126,6 +129,15 @@ export interface SessionActions {
    * identity, and reports nothing.
    */
   readonly applyVerificationCode: (code: string) => Promise<void>;
+  /**
+   * Checks the password of the person signed in again (c14, D-DELETE). Once it resolves, the same
+   * person is signed in, and the next request of the API client carries the new ID token of the
+   * check, whose sign-in is recent (D-DELETERECENT). The password goes straight to the SDK, never
+   * kept or written. A session that the API refused stays refused. Rejects with the `CodedError` of
+   * the identity, or with `IDENTITY_SESSION_ENDED` if the person signed out meanwhile, and reports
+   * nothing.
+   */
+  readonly reauthenticate: (password: string) => Promise<void>;
 }
 
 export interface Session extends ApiSession, SessionActions {
@@ -261,6 +273,14 @@ export function createSession(
     async applyVerificationCode(code) {
       const identity = await loadIdentity();
       await identity.applyVerificationCode(code);
+    },
+    // As `refreshEmailVerification`: the SDK checks the `User` it had when it started, and gives it
+    // back even if the person signed out meanwhile, so the session only sees it if it is still theirs.
+    async reauthenticate(password) {
+      const identity = await loadIdentity();
+      const person = await identity.reauthenticate(password);
+      if (person !== user) throw new CodedError(CODES.IDENTITY_SESSION_ENDED);
+      see(person);
     },
   };
 }

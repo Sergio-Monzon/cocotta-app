@@ -264,6 +264,83 @@ describe('createSession', () => {
     });
   });
 
+  // G2 § 15, c14: the password again before deleting the account (ADR-0011, «Borrar la cuenta»),
+  // through the session and never with the SDK. The same person stays signed in, with a new token.
+  describe('checking the password again (c14)', () => {
+    const PASSWORD = 'tomate azul lunes cuchara';
+
+    it('checks the password through the identity, and keeps the same person signed in', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+
+      await session.reauthenticate(PASSWORD);
+
+      expect(identity.auth.reauthenticate).toHaveBeenCalledExactlyOnceWith(PASSWORD);
+      expect(session.signedInUser()).toBe(person);
+      expect(session.state()).toEqual({ status: 'signed-in', emailVerified: true, expired: false });
+    });
+
+    it('keeps a refused session refused: checking the password is no new sign-in', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+      session.expire(person);
+
+      await session.reauthenticate(PASSWORD);
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', expired: true });
+    });
+
+    it('rejects with the code of the identity, and reports nothing', async () => {
+      const { session, identity, reportError } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+      identity.auth.reauthenticate.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+
+      await expect(session.reauthenticate(PASSWORD)).rejects.toMatchObject({
+        code: CODES.IDENTITY_CREDENTIALS_REJECTED,
+      });
+      expect(session.signedInUser()).toBe(person);
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    // The SDK checks the `User` it had when it started, and gives it back even if the person signed
+    // out meanwhile: seeing it again would sign the page back in.
+    it('stays signed out when the person signs out while the SDK checks the password', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      identity.emit(person);
+      let finish: () => void = () => undefined;
+      identity.auth.reauthenticate.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => {
+            resolve(person);
+          };
+        }),
+      );
+      const checking = session.reauthenticate(PASSWORD);
+
+      await session.signOut();
+      finish();
+
+      await expect(checking).rejects.toMatchObject({ code: CODES.IDENTITY_SESSION_ENDED });
+      expect(session.state()).toEqual({ status: 'signed-out' });
+    });
+
+    it('rejects with IDENTITY_SDK_UNAVAILABLE when the SDK never arrives', async () => {
+      const session = createSession(() =>
+        Promise.reject(new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE)),
+      );
+
+      await expect(session.reauthenticate(PASSWORD)).rejects.toMatchObject({
+        code: CODES.IDENTITY_SDK_UNAVAILABLE,
+      });
+    });
+  });
+
   // G2 § 15, c7: «Reenviar el correo» and «Ya lo verifiqué», through the session and never with the
   // SDK. The new ID token is taken here, and not by the API client, whose type cannot force one.
   describe('verifying the email (c7)', () => {

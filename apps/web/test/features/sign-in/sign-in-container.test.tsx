@@ -4,7 +4,11 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { GuestRoute } from '../../../src/app/route-guard';
-import { SIGNED_OUT_STATE, typedEmailState } from '../../../src/features/sign-in/return-path';
+import {
+  ACCOUNT_DELETED_STATE,
+  SIGNED_OUT_STATE,
+  typedEmailState,
+} from '../../../src/features/sign-in/return-path';
 import { SignInContainer } from '../../../src/features/sign-in/sign-in-container';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -259,6 +263,38 @@ describe('SignInContainer', () => {
 
       await screen.findByText(NEUTRAL.replace('Error: ', ''), { exact: false });
       expect(screen.queryByText('has cerrado la sesión', { exact: false })).toBeNull();
+    });
+  });
+
+  // G2 § 15, c1: «Info:» when it opens after the account was deleted (D-DELETE), as after signing
+  // out: the state of the history that the deletion leaves, never the address.
+  describe('when it opens after the account was deleted', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('says «Info: hemos borrado tu cuenta.», and nothing of signing out', async () => {
+      await openInHistory(ACCOUNT_DELETED_STATE);
+
+      await screen.findByText('hemos borrado tu cuenta', { exact: false });
+      expect(screen.getAllByRole('status').map((region) => region.textContent)).toContain(
+        'Info: hemos borrado tu cuenta.',
+      );
+      expect(screen.queryByText('has cerrado la sesión', { exact: false })).toBeNull();
+      expect(window.location.search).toBe('');
+    });
+
+    it('gives its place to the error of a sign-in that fails', async () => {
+      const identity = await openInHistory(ACCOUNT_DELETED_STATE);
+      await screen.findByText('hemos borrado tu cuenta', { exact: false });
+      identity.auth.signIn.mockRejectedValueOnce(
+        new CodedError(CODES.IDENTITY_CREDENTIALS_REJECTED),
+      );
+
+      signIn();
+
+      await screen.findByText(NEUTRAL.replace('Error: ', ''), { exact: false });
+      expect(screen.queryByText('hemos borrado tu cuenta', { exact: false })).toBeNull();
     });
   });
 

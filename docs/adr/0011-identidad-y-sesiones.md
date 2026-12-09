@@ -638,7 +638,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 **Elecciones técnicas de Claude** del 8/12/2026 (D-DELETEAPI), dentro de D-DELETE y D-DELETERECENT.
 
 - **Un decorador nuevo, `@RequireRecentSignIn()`,** con su nivel en la matriz, `recent-sign-in`: todo lo de `fresh-session` y, después del correo verificado, que `signedInAt` (el `auth_time` del token) sea de hace 5 minutos como mucho según el reloj de la API (`Clock`), con el límite incluido. Va aparte de `@RequireFreshSession()` porque solo borrar la cuenta lo pide, y cambiar el alias no. La regla está en `shared/auth/recent-sign-in.ts`, y el _guard_ la aplica: el token nunca sale de él. Un token sin `auth_time` da un instante que no es un número, y nunca es reciente. Uno posterior al reloj de la API también lo es, pero solo hasta 5 minutos después, el mismo margen: los relojes de Google y de la API pueden no coincidir, nunca tanto. Lo pidió la revisión nativa de T13.1, porque sin ese límite cualquier instante futuro contaba como reciente.
-- **Un inicio que no es reciente responde 403 `SIGN_IN_NOT_RECENT`, y no 401:** la sesión sigue valiendo, y un 401 haría que la web la diera por caducada (c15). Con el 403, la web vuelve a pedir la contraseña (T13.2). El correo sin verificar se comprueba antes: un inicio reciente no lo arregla.
+- **Un inicio que no es reciente responde 403 `SIGN_IN_NOT_RECENT`, y no 401:** la sesión sigue valiendo, y un 401 haría que la web la diera por caducada (c15). La web lo trata como un fallo nuestro (`comun.error_servidor`) y lo informa con su código, porque acaba de comprobar la contraseña: no debería pasar. c14 vuelve a pedirla en cada intento (T13.2). El correo sin verificar se comprueba antes: un inicio reciente no lo arregla.
 - **`DELETE /me` responde 204, sin cuerpo,** y no lleva cuerpo en la petición. El caso de uso, `DeleteMyAccount`, hace en una sola transacción, por este orden:
   1. bloquea la fila (`lock`, `SELECT … FOR UPDATE`). Sin fila, `ACCOUNT_NOT_FOUND` (401), como el _guard_ cuando ya no la encuentra: así acaba la segunda de dos peticiones a la vez;
   2. con `deletion_protected`, 403 `ACCOUNT_PROTECTED`, sin tocar nada ni llamar a Identity Platform;
@@ -659,6 +659,29 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 | 503 | `IDENTITY_PROVIDER_UNAVAILABLE` | Identity Platform no respondió al verificar el token o al borrar el usuario: no se borró nada |
 | 503 | `ACCOUNT_DELETION_BUSY` | La instancia ya tenía dos borrados en marcha: no se tocó nada |
 | 500 | `ACCOUNT_DELETION_NOT_COMMITTED` o `IDENTITY_PROVIDER_FAILED` | Fuera del contrato: la confirmación falló con el usuario ya borrado, o Identity Platform rechazó el borrado |
+
+### Cómo lo hace la web (T13.2)
+
+**Elecciones técnicas de Claude** del 9/12/2026, dentro de D-DELETE y D-DELETERECENT. Sin pantallas: c13 y c14 llegan en T13.3.
+
+- **Volver a pedir la contraseña:** la identidad gana `reauthenticate`, que construye la credencial con `EmailAuthProvider.credential(correo, contraseña)` y llama a `reauthenticateWithCredential(user, credencial)`, las dos por su nombre en `IdentitySdk` y en el `import()` del cargador, comprobadas en el código de `@firebase/auth` 1.13.11 el 8/12/2026. El correo sale del `User` del SDK, nunca de la pantalla. La sesión la da como `reauthenticate(contraseña)`, que sigue con la misma persona, como `refreshEmailVerification`: una sesión rechazada sigue rechazada, y si la persona cerró sesión mientras tanto, falla con `IDENTITY_SESSION_ENDED`. El trozo de `firebase/auth` pasa de 71,60 kB (20,85 kB con gzip) a 71,70 kB (20,88 kB): `signInWithEmailAndPassword` ya usaba `EmailAuthProvider` por dentro.
+- **El token nuevo, sin forzarlo:** `reauthenticateWithCredential` guarda en el mismo `User` el token de la comprobación, con un `auth_time` nuevo (`_updateTokensIfNecessary`), y avisa a `onIdTokenChanged`. El cliente de la API pide el token a ese `User` antes de cada petición, así que `DELETE /me` sale ya con él, sin `getIdToken(true)`.
+- **Los fallos al comprobar la contraseña** (`reauthenticationFailure`, en `shared/identity/identity-failures.ts`), leídos como los de iniciar sesión:
+
+  | Código del SDK | Nuestro código | Texto de c14 |
+  | --- | --- | --- |
+  | `auth/invalid-credential`, `auth/wrong-password` y los demás de las credenciales | `IDENTITY_CREDENTIALS_REJECTED` | `cuenta.borrar.error.contrasena`, bajo el campo |
+  | `auth/too-many-requests` (D-BRUTE) | `IDENTITY_SIGN_IN_THROTTLED` | `sesion.iniciar.bloqueo` |
+  | `auth/network-request-failed`, o el SDK que no llegó | `IDENTITY_NETWORK_FAILED` | `comun.sin_conexion` |
+  | `auth/user-disabled`, `auth/user-token-expired` y `auth/user-mismatch`, que da el SDK a un usuario que ya no existe: la sesión terminó en otro sitio | `IDENTITY_SESSION_ENDED` | `comun.error_servidor` |
+  | Cualquier otro | `IDENTITY_REAUTHENTICATION_FAILED`, que se informa | `comun.error_servidor` |
+
+  Con la protección contra la enumeración de correos, un usuario ya borrado puede llegar como `auth/invalid-credential`, y c14 dice entonces que la contraseña no es correcta. Si la comprobación falla, no se envía nada a la API.
+
+- **Las respuestas de `DELETE /me`** (`features/delete-account/delete-account.ts`, que nunca rechaza y lee cada negativa por su código): 204, borrada; 403 `ACCOUNT_PROTECTED`, `cuenta.borrar.error.demo`; 403 `SIGN_IN_NOT_RECENT`, `comun.error_servidor`, y se informa `ACCOUNT_DELETION_SIGN_IN_NOT_RECENT`, porque justo después de comprobar la contraseña solo pasa si los relojes discrepan más de 5 minutos o por un fallo; una petición sin respuesta, o un token que el SDK no pudo dar, `comun.sin_conexion`; cualquier otra, como los 503 o un 500 que la API ya informó, `comun.error_servidor`, sin informar. Un 401 marca además la sesión `expired`, y c15 ocupa el lugar de la pantalla (T10.5).
+- **La salida:** con el 204, la web cierra sesión en este dispositivo y abre c1 en el lugar de la pantalla, con `ACCOUNT_DELETED_STATE` en el estado del historial, y c1 dice «Info: hemos borrado tu cuenta.» (`cuenta.borrada`) igual que dice «has cerrado la sesión» (D-AUTHEXTRA). `auth.signOut()` del SDK solo borra lo que guarda el dispositivo, sin preguntar a Google, así que le da igual que el usuario ya no exista. Si aun así falla, la cuenta ya está borrada: se informa `IDENTITY_SIGN_OUT_FAILED` y la persona va a c1 igual; con la sesión todavía abierta en el dispositivo, `GuestRoute` la lleva a la portada, y su siguiente petición a la API acaba en c15.
+- **Un borrado cada vez:** `useDeleteAccount` (`features/delete-account/`) no empieza otro mientras uno sigue en marcha, con una `ref`, como c1, y solo cambia el estado de una pantalla que sigue ahí (`useOnScreen`).
+- **La contraseña** va del formulario al SDK y a ninguna otra parte: ni al estado, ni al historial, ni a un resultado, un error o `reportError`.
 
 ## Las cuentas de demo (T9)
 

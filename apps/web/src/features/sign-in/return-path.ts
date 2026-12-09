@@ -52,14 +52,28 @@ const NEXT = 'next';
  */
 export const SIGNED_OUT_STATE = Object.freeze({ cocotta: 'signed-out' });
 
+/**
+ * The state of the history with which c1 opens after the account was deleted (G2 § 15, c1; D-DELETE),
+ * so that c1 says «Info: hemos borrado tu cuenta.». In the history and not in the address, as
+ * `SIGNED_OUT_STATE`.
+ */
+export const ACCOUNT_DELETED_STATE = Object.freeze({ cocotta: 'account-deleted' });
+
+/** Whether the state of the history carries the mark `cocotta` of one of the states above. */
+function marked(state: unknown, mark: string): boolean {
+  return (
+    typeof state === 'object' && state !== null && 'cocotta' in state && state.cocotta === mark
+  );
+}
+
 /** Whether c1 opens after the person signed out on this device, from the state of the history. */
 export function arrivedSignedOut(state: unknown): boolean {
-  return (
-    typeof state === 'object' &&
-    state !== null &&
-    'cocotta' in state &&
-    state.cocotta === SIGNED_OUT_STATE.cocotta
-  );
+  return marked(state, SIGNED_OUT_STATE.cocotta);
+}
+
+/** Whether c1 opens after the account of the person was deleted, from the state of the history. */
+export function arrivedAccountDeleted(state: unknown): boolean {
+  return marked(state, ACCOUNT_DELETED_STATE.cocotta);
 }
 
 const TYPED_EMAIL = 'typed-email';
