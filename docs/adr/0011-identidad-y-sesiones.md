@@ -662,7 +662,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 
 ### Cómo lo hace la web (T13.2)
 
-**Elecciones técnicas de Claude** del 9/12/2026, dentro de D-DELETE y D-DELETERECENT. Sin pantallas: c13 y c14 llegan en T13.3.
+**Elecciones técnicas de Claude** del 9/12/2026, dentro de D-DELETE y D-DELETERECENT. Las pantallas, c13 y c14, llegan en T13.3 (más abajo).
 
 - **Volver a pedir la contraseña:** la identidad gana `reauthenticate`, que construye la credencial con `EmailAuthProvider.credential(correo, contraseña)` y llama a `reauthenticateWithCredential(user, credencial)`, las dos por su nombre en `IdentitySdk` y en el `import()` del cargador, comprobadas en el código de `@firebase/auth` 1.13.11 el 8/12/2026. El correo sale del `User` del SDK, nunca de la pantalla. La sesión la da como `reauthenticate(contraseña)`, que sigue con la misma persona, como `refreshEmailVerification`: una sesión rechazada sigue rechazada, y si la persona cerró sesión mientras tanto, falla con `IDENTITY_SESSION_ENDED`. El trozo de `firebase/auth` pasa de 71,60 kB (20,85 kB con gzip) a 71,70 kB (20,88 kB): `signInWithEmailAndPassword` ya usaba `EmailAuthProvider` por dentro.
 - **El token nuevo, sin forzarlo:** `reauthenticateWithCredential` guarda en el mismo `User` el token de la comprobación, con un `auth_time` nuevo (`_updateTokensIfNecessary`), y avisa a `onIdTokenChanged`. El cliente de la API pide el token a ese `User` antes de cada petición, así que `DELETE /me` sale ya con él, sin `getIdToken(true)`.
@@ -682,6 +682,15 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - **La salida:** con el 204, la web cierra sesión en este dispositivo y abre c1 en el lugar de la pantalla, con `ACCOUNT_DELETED_STATE` en el estado del historial, y c1 dice «Info: hemos borrado tu cuenta.» (`cuenta.borrada`) igual que dice «has cerrado la sesión» (D-AUTHEXTRA). `auth.signOut()` del SDK solo borra lo que guarda el dispositivo, sin preguntar a Google, así que le da igual que el usuario ya no exista. Si aun así falla, la cuenta ya está borrada: se informa `IDENTITY_SIGN_OUT_FAILED` y la persona va a c1 igual; con la sesión todavía abierta en el dispositivo, `GuestRoute` la lleva a la portada, y su siguiente petición a la API acaba en c15.
 - **Un borrado cada vez:** `useDeleteAccount` (`features/delete-account/`) no empieza otro mientras uno sigue en marcha, con una `ref`, como c1, y solo cambia el estado de una pantalla que sigue ahí (`useOnScreen`).
 - **La contraseña** va del formulario al SDK y a ninguna otra parte: ni al estado, ni al historial, ni a un resultado, un error o `reportError`.
+
+### Las pantallas (T13.3)
+
+**Elecciones de Claude** del 9/12/2026, con G2 § 15 y D-DELETESCREENS. Las direcciones y el historial están en ADR-0012.
+
+- **c13** (`DeleteAccountContainer`) lee `GET /me` para el alias que nombra uno de los efectos, como Ajustes y c11, y no envía nada más. Mientras llega, o si falla, solo enseña el título, el error y «Volver»: sin los efectos no hay «Continuar».
+- **c14** (`ConfirmDeletionContainer`) usa `useDeleteAccount` tal cual: el campo de la contraseña es el de c1 (`current-password`), para que el gestor de contraseñas lo rellene. La contraseña mal escrita va bajo el campo, que recibe el foco en cada intento; los demás errores, y «Info: borrando la cuenta…» mientras borra, van encima de «Borrar la cuenta», que queda inactivo y enfocable. «Cancelar» no envía nada.
+- **El orden de los botones** es el de G2: el neutro primero, «Volver» o «Cancelar», y después el serio, como en el diálogo de 14c.
+- **La e2e contra el emulador** (`e2e/tests/delete-account.spec.ts`) comprueba con el SDK real que `DELETE /me` sale con el token de la comprobación, con un `auth_time` posterior al del inicio de sesión, lo que la revisión de T13.2 dejó para aquí; que la fila y el usuario desaparecen y la clave del alias se queda; y que la cuenta del README no se borra.
 
 ## Las cuentas de demo (T9)
 

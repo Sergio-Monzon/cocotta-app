@@ -220,7 +220,7 @@ export async function onboardingAnswerOf(
 }
 
 /** An ID token of the emulator for an account, as the web SDK gets one when it signs in. */
-async function idTokenOf(
+export async function idTokenOf(
   request: APIRequestContext,
   { email, password }: { email: string; password: string },
 ): Promise<string> {
@@ -292,4 +292,50 @@ export async function allowAliasChange(alias: string): Promise<void> {
     'SQL',
   ].join('\n');
   await inService('postgres', 'sh', '-c', script, 'sh', alias);
+}
+
+/**
+ * Runs one statement of psql in the database of Compose with `value` as its variable `value`, and
+ * gives what it printed, without headers or alignment. The value never becomes part of the SQL, as
+ * in `deleteAccountRow`: psql quotes it as a literal with `:'value'`.
+ */
+async function queryWith(statement: string, value: string): Promise<string> {
+  const script = [
+    'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --quiet \\',
+    `  --tuples-only --no-align -v ON_ERROR_STOP=1 -v value="$1" <<'SQL'`,
+    statement,
+    'SQL',
+  ].join('\n');
+  return inService('postgres', 'sh', '-c', script, 'sh', value);
+}
+
+/**
+ * The key of the alias that the row of an account points to (ADR-0013 § 6), or nothing once the row
+ * is gone, as after deleting the account. Only the accounts of these tests.
+ */
+export async function aliasKeyOf(alias: string): Promise<string | undefined> {
+  if (!/^e2e_[a-z0-9]+$/.test(alias)) throw new Error('Only the accounts of these tests.');
+  const printed = await queryWith(`SELECT alias_key FROM accounts WHERE alias = :'value';`, alias);
+  const key = printed.replace(/\r?\n$/, '');
+  return key === '' ? undefined : key;
+}
+
+/** Whether `alias_keys` still has a key: deleting the account leaves it there, retired (ADR-0013). */
+export async function aliasKeyIsKept(key: string): Promise<boolean> {
+  const printed = await queryWith(`SELECT count(*) FROM alias_keys WHERE key = :'value';`, key);
+  return printed.trim() === '1';
+}
+
+/**
+ * Whether Identity Platform still lets an email and a password in, asked to the emulator as the web
+ * SDK signs in. Once the account is deleted, its user is gone, and it never does.
+ */
+export async function signsInToEmulator(
+  request: APIRequestContext,
+  { email, password }: { email: string; password: string },
+): Promise<boolean> {
+  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
+    data: { email, password, returnSecureToken: true },
+  });
+  return signedIn.ok();
 }

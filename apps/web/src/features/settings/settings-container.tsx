@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'wouter';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
@@ -14,6 +15,10 @@ import {
   markChangeAliasOpenedFromSettings,
   peekSavedAlias,
 } from '../change-alias/alias-state';
+import {
+  DELETE_ACCOUNT_PATH,
+  DELETION_FROM_SETTINGS_STATE,
+} from '../delete-account/delete-account-route';
 import { useSignOut } from '../session/use-sign-out';
 import { SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { deviceZone } from '../sign-up/device-zone';
@@ -64,13 +69,16 @@ interface ZoneState {
  * accesibilidad» asks the page to open its one sheet, and the focus comes back to that button. When
  * c11 saved the alias it hands the new one over in memory, and Ajustes says «Hecho:» under the alias
  * (G2 § 15); once it is read, it is let go. Following «Cambiar el alias» marks that c11 opens from
- * here, so that its «Cancelar» and its save go back in the history.
+ * here, so that its «Cancelar» and its save go back in the history. Following «Borrar la cuenta»
+ * opens c13 with the mark of Ajustes in its entry of the history, for its «Volver» and the
+ * «Cancelar» of c14 (ADR-0012).
  */
 export function SettingsContainer({
   client,
   reportError,
   accessibilitySheet,
 }: SettingsContainerProps) {
+  const [, navigate] = useLocation();
   const { leaving, failed, signOut } = useSignOut(reportError);
   // The alias that c11 saved, handed over in memory, read once so that «Hecho:» stays while the page
   // is open. Then it is let go, so that a later visit of c10 never says it again.
@@ -180,6 +188,9 @@ export function SettingsContainer({
       account={account}
       loadFailureId={load.status === 'failed' ? load.errorId : undefined}
       onChangeAlias={markChangeAliasOpenedFromSettings}
+      onDeleteAccount={() => {
+        navigate(DELETE_ACCOUNT_PATH, { state: DELETION_FROM_SETTINGS_STATE });
+      }}
       onSignOut={() => {
         signOut({ href: SIGN_IN_PATH, state: SIGNED_OUT_STATE });
       }}

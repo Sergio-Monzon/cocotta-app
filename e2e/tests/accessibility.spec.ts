@@ -312,7 +312,35 @@ const STATES = [
       );
     },
   },
+  // c13 and c14, the two steps of deleting the account (G2 § 15), with the account of the README,
+  // which only reads here: its deletion is tested in `delete-account.spec.ts`.
+  {
+    name: 'showing what deleting the account does (c13)',
+    async reach(page: Page) {
+      await reachDeletion(page);
+    },
+  },
+  {
+    name: 'asking for the password to delete the account (c14)',
+    async reach(page: Page) {
+      await reachDeletion(page);
+      await page.getByRole('main').getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Confirma que eres tú',
+      );
+    },
+  },
 ] as const;
+
+/** Reaches c13 with the account of the README: Ajustes from «Perfil», and «Borrar la cuenta». */
+async function reachDeletion(page: Page): Promise<void> {
+  await page.goto('/sign-in');
+  await signInWith(page, await readmeCredentials());
+  await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
+  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Borrar la cuenta' }).click();
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
+}
 
 /** The account that `GET /me` gives here to a user of the emulator: its email is not verified. */
 const UNVERIFIED_ACCOUNT = {
