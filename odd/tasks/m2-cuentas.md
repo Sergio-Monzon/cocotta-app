@@ -157,7 +157,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - el diálogo en la web y la e2e.
   - [ ] tramo 15, borrar la cuenta (plan del 8/12/2026). Ruta de cada unidad: delegada, una detrás de otra, por el respaldo de contexto de la sesión; las tres tocan la identidad, así que cada una lleva su verificación y su revisión:
     - [x] T13.1 — `DELETE /me` en la API (D-DELETE, D-DELETERECENT, D-DELETEAPI): un decorador nuevo para «sesión sin revocar y con un inicio de sesión de hace 5 minutos como mucho», con su nivel en la matriz y su código cuando el inicio no es reciente; el caso de uso, que niega la cuenta del README con 403 `ACCOUNT_PROTECTED` y, en una transacción, borra la fila y llama a `deleteUser` antes de confirmar (ADR-0011, «Borrar la cuenta»); el alias queda retirado (ADR-0013); el puerto para borrar las fotos, sin nada que borrar hasta M3. Pruebas en tres capas, el OpenAPI, el cliente y ADR-0011. Modelo: Opus;
-    - [ ] T13.2 — la web vuelve a pedir la contraseña y borra: `reauthenticateWithCredential` en la identidad y en la sesión, la llamada a `DELETE /me` con el token nuevo y sus errores, y la salida a c1 con «Info: hemos borrado tu cuenta.» (`cuenta.borrada`), con la sesión cerrada. Sin pantallas todavía. Modelo: Opus;
+    - [x] T13.2 — la web vuelve a pedir la contraseña y borra: `reauthenticateWithCredential` en la identidad y en la sesión, la llamada a `DELETE /me` con el token nuevo y sus errores, y la salida a c1 con «Info: hemos borrado tu cuenta.» (`cuenta.borrada`), con la sesión cerrada. Sin pantallas todavía. Modelo: Opus;
     - [ ] T13.3 — c13 y c14, pantallas y no un diálogo (D-DELETESCREENS, G2 § 15), con sus rutas en ADR-0012: «Borrar la cuenta» como enlace al final de Ajustes; c13 con los efectos, el aviso, «Volver» y «Continuar»; c14 con la contraseña, «Cancelar» y «Borrar la cuenta», y sus errores (`cuenta.borrar.error.contrasena`, `cuenta.borrar.error.demo`). Las claves `cuenta.borrar.*` y `cuenta.borrada`, historias, axe y e2e. Modelo: Opus.
 - [ ] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
   - la guía de lo que crea el PO;
@@ -2087,10 +2087,20 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
     - **Sin cambio:** R1-002, `AccountsModule` exporta `CLOCK` para el _guard_; R3-2 repetía R4-001.
   - **Comprobaciones:** `pnpm test:api`, 583 de 583; `pnpm test:integration`, 228 de 228, con Docker; `pnpm test:web`, 1.619 de 1.619; `pnpm typecheck`, `pnpm lint`, `pnpm openapi:check` y `pnpm client:check`, sin errores.
 
+- **T13.2, la web vuelve a pedir la contraseña y borra** (9/12/2026, escritor delegado con Opus; `cb116ee` y `f249924`), sin pantallas:
+  - **La identidad y la sesión** ganan `reauthenticate(password)`, con `EmailAuthProvider` y `reauthenticateWithCredential` cargados por su nombre y comprobados en `@firebase/auth` 1.13.11. El correo es el del usuario del SDK, nunca lo escrito. Sus fallos se leen como los del inicio de sesión; uno desconocido se informa con `IDENTITY_REAUTHENTICATION_FAILED`.
+  - **`deleteAccount`** vuelve a pedir la contraseña, envía `DELETE /me` con el token nuevo, que el SDK guarda en el mismo usuario (`_updateTokensIfNecessary`), cierra sesión en el dispositivo y abre c1 con «Info: hemos borrado tu cuenta.» (`ACCOUNT_DELETED_STATE`, en el estado del historial). Una contraseña mal escrita es un error de campo y no envía nada; la cuenta del README da `cuenta.borrar.error.demo` y sigue con sesión; el bloqueo por intentos, la falta de conexión y lo demás dan los textos del inicio de sesión. Un 403 `SIGN_IN_NOT_RECENT` justo después de comprobar la contraseña se informa con `ACCOUNT_DELETION_SIGN_IN_NOT_RECENT`. `useDeleteAccount` borra de uno en uno. La contraseña nunca va al estado, al historial, a un error ni a Sentry.
+  - **Rojo y verde:** 34 pruebas en rojo y 2 archivos que no cargaban antes del código; 371 de 371 después.
+  - **Verificación independiente** (elemento 2 de riesgo; Opus): PASS, sin bloqueos. Comprobó que la contraseña no se filtra, que `DELETE /me` lleva el token nuevo, el orden, que un cambio de sesión a mitad no envía nada, cada respuesta y el catálogo. Dos sondeos quedan como pruebas en `f249924`.
+  - **Revisión nativa** de `1b6cd88`, `cb116ee` y `f249924`, desde `dd00877`, con las lentes de riesgo, resiliencia y fiabilidad, tras el consentimiento del PO: aprobada sin corrección, `review-c19a59777508aa92`. Avisos sin cambio: R4-001, cualquier excepción de la petición se lee como falta de conexión, como en las demás pantallas; R3, que el token nuevo no se prueba contra el SDK real, lo cubre la e2e de T13.3 contra el emulador; R3, informar el 403 de inicio no reciente sin distinguir un desfase de reloj.
+  - **Comprobaciones:** `pnpm test:web`, 1.679 de 1.679, y 32 de 32 en `test/features/delete-account` con los sondeos; `pnpm test:e2e`, 193 de 193; `pnpm typecheck` y `pnpm lint`, sin errores. El trozo de `firebase/auth` pasa de 71,60 a 71,70 kB (ADR-0011).
+  - ADR-0011 y las reglas de la web lo describen; la línea de T13.1 que decía que la web vuelve a pedir la contraseña con el 403 de inicio no reciente se corrigió.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
+- **Un borrado con la respuesta perdida** (de la verificación de T13.2): si la API borra la cuenta y su respuesta no llega, la persona ve `comun.sin_conexion` y sigue con sesión; al reintentar, la comprobación de la contraseña falla (`auth/user-mismatch` o, con la protección contra la enumeración, «la contraseña no es correcta.»), y no sabe que la cuenta ya no existe hasta que el SDK renueva el token, en menos de una hora.
 - **Una fila sin usuario tras un borrado a medias** (T14, de la verificación de T13.1): si `deleteUser` borra en Google pero su respuesta se pierde, o si la confirmación falla con el usuario ya borrado, la fila se queda sin usuario y la persona no puede volver a intentarlo. ADR-0011 lo acepta. El procedimiento de huérfanos de T14 solo busca usuarios sin fila; hace falta también el de filas sin usuario.
 - **Las fotos de M3 y la transacción del borrado** (de T13.1): `AccountPhotos` se llama dentro de la transacción, antes de Identity Platform. Si M3 borra allí archivos guardados y después falla Identity Platform, la vuelta atrás no los devuelve. M3 decide qué va antes y qué después de confirmar.
 - **El orden del despliegue de T12** (T14, del `code-review` de T12.1): la web nueva exige `accessibility` en `GET /me`; si se publica antes que la API, el inicio de sesión falla hasta que la API está al día. Desplegar la API primero, o aceptar un campo ausente como `null` durante la transición.
@@ -2115,4 +2125,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T13.2, la web vuelve a pedir la contraseña y borra la cuenta, con un escritor delegado.
+T13.3, c13 y c14, las pantallas de borrar la cuenta, con un escritor delegado.
