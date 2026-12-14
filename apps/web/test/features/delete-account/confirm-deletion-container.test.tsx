@@ -330,5 +330,24 @@ describe('ConfirmDeletionContainer', () => {
       expect(go).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
     });
+
+    // From the native review of T13.3: leaving while the deletion goes on would let the person
+    // think it was cancelled, and the account would be deleted all the same.
+    it('stays inactive while it deletes, and leaves nothing', async () => {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+      await openConfirmation({ answer: () => new Promise(() => undefined) });
+      write(PASSWORD);
+      await act(async () => {
+        send();
+        await settle();
+      });
+
+      fireEvent.click(cancelButton());
+
+      expect(cancelButton().getAttribute('aria-disabled')).toBe('true');
+      expect(cancelButton().hasAttribute('disabled')).toBe(false);
+      expect(go).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe('/settings/delete-account/confirm');
+    });
   });
 });

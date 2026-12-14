@@ -70,7 +70,14 @@ export function ConfirmDeletionView({
           />
         </FormPageGroup>
         <FormPageGroup>
-          <Button variant="neutral" labelId="comun.cancelar" onClick={onCancel} />
+          {/* Inactive while it deletes: leaving then would not stop the deletion, and the person
+              would believe it cancelled. */}
+          <Button
+            variant="neutral"
+            labelId="comun.cancelar"
+            inactive={deleting}
+            onClick={onCancel}
+          />
           <div className={styles.send}>
             {/* Always on the page, so that its live regions are there before the first message. */}
             <div className={message === undefined ? undefined : styles.message}>
