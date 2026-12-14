@@ -27,8 +27,11 @@ updates:
       storybook:
         patterns: ['storybook', '@storybook/*']
       # Minor and patch updates share one pull request. A major one comes alone: it can break.
+      # Storybook stays out by name: even listed first, its group took only `storybook` and this
+      # one took `@storybook/react-vite` (#66 and #67), and both failed again.
       minor-and-patch:
         update-types: [minor, patch]
+        exclude-patterns: ['storybook', '@storybook/*']
     ignore:
       # typescript-eslint and openapi-typescript do not accept TypeScript 7 yet (CLAUDE.md).
       - dependency-name: typescript
