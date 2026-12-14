@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "style-dictionary": "5.8.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
