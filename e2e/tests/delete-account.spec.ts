@@ -272,6 +272,7 @@ test.describe('Borrar la cuenta', () => {
     }) => {
       const account = await signUpVerified(request);
       await openSettings(page, account);
+      const before = await page.evaluate(() => window.history.length);
 
       await page.goto('/settings/delete-account/confirm');
 
@@ -279,6 +280,10 @@ test.describe('Borrar la cuenta', () => {
       await expect(title(page)).toHaveText('Borrar la cuenta');
       await page.getByRole('main').getByRole('button', { name: 'Volver' }).click();
       await expect(page).toHaveURL(SETTINGS);
+      // ADR-0012: c14 and c13 take only the entry of the typed address, which «Volver» replaces with
+      // Ajustes. With Ajustes right before it, as here, two entries of Ajustes follow each other: a
+      // known limit, since a page cannot know which entry lies behind it.
+      expect(await page.evaluate(() => window.history.length)).toBe(before + 1);
     });
   });
 });
