@@ -164,6 +164,25 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la enmienda de ADR-0007;
   - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está;
   - las cuentas de demo en la demo pública, que el PO crea con `pnpm db:demo-accounts` desde su máquina (progreso del 3/12/2026, «Para las tareas siguientes»).
+  - [ ] tramo 16, el despliegue (plan del 15/12/2026). Las propuestas de abajo son de Claude, y el PO las confirma al fusionar el PR. T14.1 y T14.2 van en paralelo, con archivos distintos, por el respaldo de contexto de la sesión:
+    - **Propuestas:**
+      - **Identity Platform, en el mismo proyecto de Google Cloud que la API.** `GCP_PROJECT_ID` sirve para las dos cosas, y los permisos quedan en un solo sitio.
+      - **Un rol propio para `cocotta-runtime`,** `cocottaAuthUsers`, con tres permisos: `firebaseauth.users.create`, `.get` y `.delete`. Los roles predefinidos dejan además cambiar la configuración y leer los parámetros de los _hashes_ de las contraseñas.
+      - **Un segundo secreto,** `cocotta-database-url-pooled`, con la conexión agrupada de Neon para el servicio. El job de las migraciones sigue con la directa.
+      - **Una variable nueva en GitHub,** `FIREBASE_WEB_API_KEY`: la clave pública de la web, que no es un secreto.
+      - **La configuración de Identity Platform, en un archivo del repositorio,** `tools/deploy/identity-platform.json`, que el PO aplica con un comando y vuelve a leer para comprobarla.
+      - **Los correos, en español:** la web fija el idioma del SDK, porque hoy no fija ninguno.
+      - **Sin `Access-Control-Max-Age`:** medido el 15/12/2026 contra la demo, la pregunta previa tarda unos 45 ms con la conexión abierta (seis medidas, de 41 a 167 ms), y el navegador ya la recuerda 5 s.
+      - **Los usuarios y las filas sueltos, a mano,** con un procedimiento en la guía: en una demo con invitación son pocas cuentas, y un comando nuevo no compensa.
+    - [ ] T14.1 — la CI y sus comprobaciones: el servicio con `DATABASE_URL` del secreto agrupado y `FIREBASE_PROJECT_ID`; la web con su clave y su proyecto; `check-deploy-config` exige la clave; `check-deployment` comprueba que `/me` sin token responde 401, que el servicio no lleva la variable del emulador y sí sus dos ajustes, y que la web llega con las tres cabeceras de seguridad, una vez cada una, y con la CSP de su compilación sin el emulador. Además, el idioma de los correos. Modelo: Opus;
+    - [ ] T14.2 — la guía y los ADR: `docs/despliegue.md` con los pasos de M2 para una demo que ya existe, el archivo de la configuración, las cuentas de demo antes que las invitaciones, los usuarios y las filas sueltos y las comprobaciones a mano; las enmiendas de ADR-0007, ADR-0011 y ADR-0002. Modelo: Opus;
+    - [ ] T14.3 — el despliegue real, con el PO: sigue la guía, fusiona el PR de `develop` a `main` y se recorren las comprobaciones a mano. El tag `v0.3.0` espera a T15. Lo que solo se puede comprobar ahí:
+      - `callbackUri` por REST, sin añadir Firebase al proyecto, que no se puede deshacer;
+      - las plantillas y su idioma, con un correo de verdad;
+      - la política de 15 caracteres, leída de vuelta, y un alta con ella;
+      - crear y borrar cuentas con los tres permisos, y con el alta y el borrado del cliente desactivados;
+      - `pnpm db:demo-accounts` con las credenciales del PO en su máquina: Google avisa de que Identity Platform puede rechazarlas;
+      - `roles/run.developer` con un secreto en el servicio, y no solo en el job.
 - [ ] T15 — El cierre:
   - `security-review` de M2;
   - las medidas y los días con las horas del PO;
@@ -2141,4 +2160,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T13 está en `develop`. Sigue T14, el despliegue con Identity Platform, en la rama `feat/m2-deployment` (tramo 16), desde `develop` en `6361823`.
+T13 está en `develop`. Sigue T14, el despliegue con Identity Platform, en la rama `feat/m2-deployment` (tramo 16), desde `develop` en `6361823`: T14.1 y T14.2, y después T14.3 con el PO.
