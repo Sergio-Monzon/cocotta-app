@@ -18,7 +18,8 @@
 // previous deployment did after that (ADR-0007). Cloud Run also takes a moment to move the traffic,
 // and meanwhile the previous revision answers. So `/health` and `/me` are retried until each answer
 // is right, and so is the whole web: `/` with this build and every header, all in the same attempt.
-// What the two files say cannot change, so it is judged once. A retried check that keeps failing
+// What the two files say cannot change, so it is judged once, and neither can waiting make a service
+// public, so a 401 or a 403 of `/health` is the last answer. A retried check that keeps failing
 // ends after about a minute when each attempt fails at once, and after about 5 minutes at worst,
 // when each one waits for its time limit: 12 × 20 s + 11 × 5 s. The two checks of the API run at the
 // same time, and an attempt on the web sends all its requests at once, so neither waits longer. The
@@ -217,12 +218,13 @@ async function poll(read, done, { attempts, delayMs }) {
 /**
  * Asks the API as the web would, until `problemsOf` finds nothing wrong with the answer, and returns
  * what it finds in the last one. No answer or a 5xx may come from an instance that is starting, and
- * any other wrong answer from the previous revision.
+ * any other wrong answer from the previous revision. An answer that `isFinal` accepts is the last
+ * one, because waiting cannot change it.
  */
-async function askApi(url, problemsOf, { webOrigin, attempts, delayMs }) {
+async function askApi(url, problemsOf, { webOrigin, attempts, delayMs, isFinal = () => false }) {
   const answer = await poll(
     () => get(url, { origin: webOrigin }),
-    (each) => problemsOf(each).length === 0,
+    (each) => problemsOf(each).length === 0 || isFinal(each),
     { attempts, delayMs },
   );
   return problemsOf(answer);
@@ -254,15 +256,19 @@ export async function checkApi({ apiUrl, webOrigin, attempts, delayMs, log = con
     webOrigin,
     attempts,
     delayMs,
+    isFinal: notPublic,
   });
   if (problems.length === 0) log(`ok   ${url}: 200 {"status":"ok"}, readable from ${webOrigin}`);
   return problems;
 }
 
+/** The refusal of Cloud Run itself, for the whole service and not for one revision. */
+const notPublic = ({ status }) => status === 401 || status === 403;
+
 /** What is wrong with the `answer` of `/health`. */
 function healthProblems({ url, webOrigin, answer }) {
   if (answer.error !== undefined) return [`The API did not answer at ${url}: ${answer.error}`];
-  if (answer.status === 401 || answer.status === 403) {
+  if (notPublic(answer)) {
     return [
       `The API answered ${String(answer.status)} at ${url}: the service is not public ` +
         '(--no-invoker-iam-check, docs/despliegue.md)',

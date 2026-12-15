@@ -426,8 +426,13 @@ describe('checkApi', () => {
     expect(calls).toBe(3);
   });
 
-  it('fails when the service is not public, and says how to make it public', async () => {
-    const apiUrl = await api(() => ({ status: 403, body: 'Forbidden' }));
+  // Waiting cannot make a service public, so this one is never asked again.
+  it.each([401, 403])('fails at once on a %i, and says how to make it public', async (status) => {
+    let calls = 0;
+    const apiUrl = await api(() => {
+      calls += 1;
+      return { status, body: 'Forbidden' };
+    });
 
     const problems = await checkApi({
       apiUrl,
@@ -437,8 +442,9 @@ describe('checkApi', () => {
     });
 
     expect(problems).toEqual([
-      `The API answered 403 at ${apiUrl}/health: the service is not public (--no-invoker-iam-check, docs/despliegue.md)`,
+      `The API answered ${String(status)} at ${apiUrl}/health: the service is not public (--no-invoker-iam-check, docs/despliegue.md)`,
     ]);
+    expect(calls).toBe(1);
   });
 
   it('fails after the last attempt when the API keeps failing', async () => {
