@@ -60,7 +60,7 @@ Vocabulario:
 
 ### La configuración pública (T10.4)
 
-Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shared/identity/identity-config.ts`), y las escribe en el código. Ninguna es un secreto, pero ningún mensaje repite su valor, y nada las escribe en un registro.
+Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shared/identity/identity-config.ts`), y las escribe en el código. Ninguna es un secreto, y nuestros mensajes no repiten su valor. El registro de la CI sí enseña la clave y el proyecto: GitHub escribe las variables de entorno de cada paso y solo tapa los secretos. No pasa nada, porque la clave es pública por diseño y acaba en el JavaScript de la web.
 
 | Variable | Qué es | Al compilar (`pnpm build:web`) | Con `pnpm dev:web`, si falta |
 | --- | --- | --- | --- |
@@ -663,7 +663,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
   3. borra las fotos de la cuenta con el puerto `AccountPhotos`, que en M2 no tiene nada que borrar: M3 lo conecta, y decide entonces qué va dentro de la transacción, como sus filas, y qué después de confirmarla, como sus archivos;
   4. borra la fila. No toca `alias_keys`: la clave del alias se queda, retirada (ADR-0013 § 6);
   5. llama a `deleteUser`. Si Identity Platform falla, todo se deshace y responde su error: 503 `IDENTITY_PROVIDER_UNAVAILABLE` si no respondió, o 500 con otro fallo. **`IDENTITY_USER_NOT_FOUND` no es un fallo:** el usuario ya no existe, como tras borrarlo en la consola, y deshacer dejaría una fila que nadie puede usar ni borrar por la API, porque ningún token suyo se acepta ya;
-  6. confirma. Si la confirmación falla con el usuario ya borrado, responde 500 con `ACCOUNT_DELETION_NOT_COMMITTED`, que llega a Sentry con su código y nada más, sin el `uid` (D-SENTRY). La fila se queda sin usuario: nadie puede entrar con ella, y se borra a mano con el procedimiento de la [guía](../despliegue.md#m2-13-los-usuarios-y-las-filas-sueltos). Su alias queda retirado, como en cualquier borrado.
+  6. confirma. Si la confirmación falla con el usuario ya borrado, responde 500 con `ACCOUNT_DELETION_NOT_COMMITTED`, que llega a Sentry con su código y nada más, sin el `uid` (D-SENTRY). La fila se queda sin usuario: nadie puede entrar con ella, y se borra a mano con el procedimiento de la [guía](../despliegue.md#m2-13-los-usuarios-y-las-filas-sueltos). Su alias queda retirado, como en cualquier borrado. Puede quedar igual con un 503 `IDENTITY_PROVIDER_UNAVAILABLE` del paso 5, si Identity Platform borró al usuario y su respuesta se perdió: la transacción se deshace y la fila vuelve. Ese código tiene casi siempre causas inocentes, y la guía dice cómo distinguirlo.
 - **`deleteUser` no lleva plazo:** escribe, y abandonada podría borrar después (D-VERIFYDEADLINE).
 - **Como mucho dos borrados a la vez en cada instancia,** como el alta (`SIGNUP_BUSY`): cada uno tiene una conexión del _pool_ y el bloqueo de su fila mientras Identity Platform responde, y el _pool_ tiene 5. Un tercero responde 503 `ACCOUNT_DELETION_BUSY` antes de tocar la base de datos. Lo pidió la revisión nativa de T13.1.
 
@@ -750,7 +750,9 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - **Una cuenta privada que ya existe conserva su contraseña:** el script nunca la cambia en silencio. **Si el PO la pierde,** `npm run demo:accounts -- --reset-password <alias>` sortea otra, la enseña una vez y termina sus sesiones; en el emulador, vuelve a la del archivo. La del README no lo necesita, porque se restaura siempre.
 - **Lo que escribe en la terminal:** una línea por cuenta, con la contraseña solo cuando la acaba de sortear. Nunca `DATABASE_URL` ni las contraseñas del archivo. Como un job de Cloud Run guardaría esa salida en Cloud Logging, una contraseña se sortea desde la máquina del PO (T14).
 - **Antes que cualquier invitación** (T14): si alguien se diera de alta antes con el alias `demo`, ese alias no volvería a estar libre y la cuenta del README no se podría crear. El orden es desplegar, que migra la base de datos, ejecutar el script y solo después crear la primera invitación ([guía](../despliegue.md#m2-10-las-cuentas-de-demo)).
-- **Con las credenciales del PO, sin comprobar.** Fuera del emulador, el script usa las credenciales por defecto de la máquina (`applicationDefault()`). La documentación del Admin SDK dice que Firebase Authentication no acepta las que crea `gcloud` con su propio cliente de OAuth. Si las rechaza, el script lo dice con `IDENTITY_PROVIDER_FAILED`, sin el motivo de Google, y las filas ya escritas no estorban: repetirlo crea los usuarios que falten. La cuenta `cocotta-runtime` no sirve, porque no tiene `firebaseauth.users.update`. La alternativa se decide si hace falta, en T14.3.
+- **Con una cuenta de servicio propia, sin clave** (T14.2). Fuera del emulador, el script usa las credenciales por defecto de la máquina (`applicationDefault()`). La documentación del Admin SDK dice que Firebase Authentication no acepta las de usuario que crea `gcloud`, así que el PO abre esa sesión suplantando a `cocotta-accounts`, que solo puede crear, leer y cambiar usuarios (`getUser`, `createUser`, `updateUser` y `revokeRefreshTokens`, que también es un cambio). El motivo de la cuenta está en [ADR-0007](0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio).
+  - **Comprobado el 15/12/2026 sin red,** con credenciales falsas y un servidor local en lugar de Google: `firebase-admin` 14.6.0, con `google-auth-library` 11.3.4, lee ese archivo, pide el _token_ de la cuenta de servicio y llama con él a Identity Platform. No envía `x-goog-user-project`, porque `gcloud` no guarda un proyecto de cuota en ese archivo, y no hace falta: la cuenta de servicio es del mismo proyecto.
+  - **Sin comprobar contra Google** hasta T14.3. Si falla, el script dice `IDENTITY_PROVIDER_FAILED`, sin el motivo, tanto si Google no deja suplantar la cuenta como si rechaza la petición. Las filas ya escritas no estorban: repetirlo crea los usuarios que falten. La opción siguiente, un cliente de OAuth propio, se elige entonces.
 - **Sin entrada de _gitleaks_** (D-READMECREDS): la contraseña publicada es una frase con espacios, y _gitleaks_ 8.30.1, con sus reglas, no la marca, ni en `accounts.json` ni en el README (comprobado el 2/12/2026 sobre los commits de T9). Una contraseña aleatoria sí la marcaría, como `generic-api-key`. Si una versión futura la marca, la excepción va en `.gitleaksignore`, con su huella (ADR-0005).
 - **Las pruebas:**
   - **unitarias** del caso de uso `SetUpDemoAccounts`, con sustitutos;
@@ -911,7 +913,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - Que los correos lleguen, en español y con el enlace de `/auth/action`.
 - Que la política leída de vuelta sea la del archivo, y que un alta pase con ella.
 - Que la API cree y borre cuentas con los tres permisos, con el alta y el borrado del cliente desactivados.
-- Que `pnpm db:demo-accounts` funcione con las credenciales del PO.
+- Que `pnpm db:demo-accounts` funcione suplantando a `cocotta-accounts`, con sus tres permisos.
 - Qué responde Identity Platform a un enlace de verificación anterior, sin usar, en una cuenta ya verificada («Cómo verifica el correo la web»).
 - Que activar Identity Platform cree una clave de API para la web. No está documentado, y la guía dice qué hacer si no la hay.
 

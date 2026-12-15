@@ -162,7 +162,7 @@ gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
   --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser
 ```
 
-`cocotta-runtime` recibe los suyos más adelante: leer el secreto de las migraciones en el paso 8, gestionar los usuarios en el M2-5 y leer el secreto del servicio en el M2-6. El motivo de cada rol está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio).
+`cocotta-runtime` recibe los suyos más adelante: leer el secreto de las migraciones en el paso 8, gestionar los usuarios en el M2-5 y leer el secreto del servicio en el M2-6. El motivo de cada rol está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio). Hay una tercera cuenta, `cocotta-accounts`, para crear las cuentas de demo desde tu máquina: se crea en el M2-5.
 
 **El servicio, público desde el principio.** Hacer público un servicio exige un permiso que la CI no tiene, así que se crea aquí, con la imagen de ejemplo de Google. El primer despliegue lo sustituye por la API:
 
@@ -350,7 +350,7 @@ Si un trabajo falla, arregla lo que dice y, en la página de la ejecución, puls
 | El servicio, porque el contenedor no arranca | La API se para si le falta algo, y la demo sigue con la revisión anterior. El motivo está en sus registros: `gcloud run services logs read "$SERVICE" --region="$REGION" --limit=50` |
 | En esos registros, `IDENTITY_PROVIDER_FAILED` | Identity Platform sin activar (M2-1), o el rol `cocottaAuthUsers` (M2-5) |
 | En esos registros, `IDENTITY_PROVIDER_UNAVAILABLE` | Google no respondió en tres intentos. Vuelve a ejecutar el trabajo |
-| En esos registros, `DATABASE_URL_INVALID` | La cadena del paso M2-6 se guardó mal: guarda una versión nueva |
+| En esos registros, `DATABASE_URL_INVALID` | La cadena del paso M2-6 se guardó mal: guarda una versión nueva y vuelve a ejecutar el trabajo |
 | Un ajuste del servicio: `FIREBASE_AUTH_EMULATOR_HOST`, `FIREBASE_PROJECT_ID` o `DATABASE_URL` | Alguien cambió el servicio a mano, o el flujo de la CI. Para y díselo a Claude |
 | `/me` sin sesión no responde 401 | El servicio publicado no exige sesión, o no es esta API. Para y díselo a Claude |
 | `/health` con 403 | El servicio dejó de ser público: `gcloud run services update "$SERVICE" --region="$REGION" --no-invoker-iam-check` |
@@ -408,13 +408,16 @@ M2 trae cuentas de personas. La API necesita la base de datos y **Identity Platf
 
 Abre Git Bash en la raíz del repositorio. Si la terminal es nueva y `gcloud --version` no responde, repite el bloque de `gcloud` de «Antes de empezar».
 
-**Las variables.** Solo escribes la primera: el proyecto, la cuenta y la dirección se leen de las variables de GitHub del paso 11, así que no hay que copiarlos a mano. Deja esta terminal abierta hasta el final.
+**Estos dos bloques son los de toda la parte 2:** las variables y las funciones. Solo existen en la terminal donde los pegas. **En una terminal nueva, pégalos otra vez antes de seguir en cualquier paso.**
+
+**Las variables.** Solo escribes la primera: el proyecto, la cuenta y la dirección se leen de las variables de GitHub del paso 11, así que no hay que copiarlos a mano.
 
 ```sh
 GITHUB_REPOSITORY=propietario/cocotta        # El tuyo
 PROJECT_ID=$(gh variable get GCP_PROJECT_ID --repo "$GITHUB_REPOSITORY")
 RUNTIME_SA=$(gh variable get GCP_RUNTIME_SERVICE_ACCOUNT --repo "$GITHUB_REPOSITORY")
 PAGES_ORIGIN=$(gh variable get PAGES_ORIGIN --repo "$GITHUB_REPOSITORY")
+ACCOUNTS_SA="cocotta-accounts@$PROJECT_ID.iam.gserviceaccount.com"
 REGION=europe-west1
 SERVICE=cocotta-api
 DATABASE_SECRET=cocotta-database-url
@@ -425,6 +428,48 @@ printf '%s\n' "$PROJECT_ID" "$RUNTIME_SA" "$PAGES_ORIGIN"
 ```
 
 **Debes ver** tres líneas con tu proyecto, tu cuenta `cocotta-runtime@…` y tu dirección de Pages, sin barra final. Si falta una, párate aquí.
+
+**Las funciones:**
+
+| Función | Qué hace |
+| --- | --- |
+| `identity_config` | Llama a Google con tu sesión de `gcloud`. Tu _token_, la contraseña temporal de esa sesión, vive solo dentro de la función: no se imprime, no aparece en los argumentos de ningún programa y se borra al terminar |
+| `done_or_error` | Dice solo si ha ido bien. La respuesta entera de Google lleva también la clave y los parámetros con los que protege las contraseñas, que no hacen falta en la pantalla |
+| `check_connection` | Dice si una cadena de Neon es la directa o la agrupada, sin enseñarla |
+
+```sh
+identity_config() {
+  local token
+  token=$(gcloud auth print-access-token) || return 1
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl --silent --show-error --header @- --header "X-Goog-User-Project: $PROJECT_ID" "$@"
+}
+
+done_or_error() {
+  node -e '
+    const text = require("node:fs").readFileSync(0, "utf8");
+    try {
+      const { error } = JSON.parse(text);
+      console.log(error ? `ERROR ${error.code}: ${error.message}` : "Hecho");
+    } catch {
+      console.log("ERROR: Google no ha respondido, o la respuesta no se entiende. Repite");
+    }
+  '
+}
+
+check_connection() {
+  local found=directa
+  case "$1" in
+    postgresql://* | postgres://*) ;;
+    *) echo 'MAL: copia solo la cadena, desde postgresql://, sin psql ni comillas'; return 1 ;;
+  esac
+  case "$1" in *-pooler.*) found=agrupada ;; esac
+  [ "$found" = "$2" ] || { echo "MAL: es la $found, y hace falta la $2"; return 1; }
+  echo "Bien: es la $2"
+}
+```
+
+Al pegarlas no sale nada: solo quedan definidas.
 
 **Las API.** `identitytoolkit` es Identity Platform, `securetoken` renueva las sesiones y `apikeys` deja limitar la clave en el paso M2-4:
 
@@ -458,24 +503,6 @@ La configuración está en [`tools/deploy/identity-platform.json`](../tools/depl
 | `emailPrivacyConfig` | Los errores no dicen si un correo tiene cuenta |
 | `notification.defaultLocale` | Los correos, en español |
 
-**Dos funciones de ayuda.** Pégalas una vez. La primera llama a Google con tu sesión de `gcloud`. Tu _token_, la contraseña temporal de esa sesión, vive solo dentro de la función: no se imprime, no aparece en los argumentos de ningún programa y se borra al terminar. La segunda solo dice si ha ido bien, porque la respuesta entera lleva también datos que no hacen falta en la pantalla, como la clave y los parámetros con los que Google protege las contraseñas.
-
-```sh
-identity_config() {
-  local token
-  token=$(gcloud auth print-access-token) || return 1
-  printf 'Authorization: Bearer %s\n' "$token" |
-    curl --silent --show-error --header @- --header "X-Goog-User-Project: $PROJECT_ID" "$@"
-}
-
-done_or_error() {
-  node -e '
-    const answer = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-    console.log(answer.error ? `ERROR ${answer.error.code}: ${answer.error.message}` : "Hecho");
-  '
-}
-```
-
 **Aplica el archivo.** `updateMask` es la lista de lo que cambia: Google no toca nada que no esté en ella.
 
 ```sh
@@ -498,6 +525,10 @@ identity_config --request PATCH --header 'Content-Type: application/json' \
 ```sh
 identity_config "$CONFIG_URL" | node -e '
   const { readFileSync } = require("node:fs");
+  process.on("uncaughtException", ({ message }) => {
+    console.log("ERROR al leer la configuración:", message);
+    process.exit(1);
+  });
   const live = JSON.parse(readFileSync(0, "utf8"));
   if (live.error) throw new Error(live.error.message);
   const compare = (wanted, found, path) => {
@@ -526,7 +557,12 @@ identity_config --request PATCH --header 'Content-Type: application/json' \
   done_or_error
 
 identity_config "$CONFIG_URL" | node -e '
+  process.on("uncaughtException", ({ message }) => {
+    console.log("ERROR al leer la configuración:", message);
+    process.exit(1);
+  });
   const live = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  if (live.error) throw new Error(live.error.message);
   console.log(live.notification?.sendEmail?.callbackUri);
 '
 ```
@@ -569,9 +605,9 @@ gh variable list --repo "$GITHUB_REPOSITORY"
 
 **Debes ver** `FIREBASE_WEB_API_KEY` en la lista, con un valor.
 
-## M2-5. El permiso de la API sobre los usuarios
+## M2-5. Los permisos sobre los usuarios
 
-La API corre como `cocotta-runtime` y tiene que crear, leer y borrar usuarios, y nada más. Los roles de Google dan de más, así que se crea uno propio con esos tres permisos:
+**La API** corre como `cocotta-runtime` y tiene que crear, leer y borrar usuarios, y nada más. Los roles de Google dan de más, así que se crea uno propio con esos tres permisos:
 
 ```sh
 gcloud iam roles create cocottaAuthUsers \
@@ -586,7 +622,34 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
   --condition=None
 ```
 
-**Debes ver** primero el rol con sus tres permisos, y después la política del proyecto, con `cocottaAuthUsers` junto a `cocotta-runtime`. El motivo está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio).
+**Debes ver** primero el rol con sus tres permisos, y después la política del proyecto, con `cocottaAuthUsers` junto a `cocotta-runtime`.
+
+**Las cuentas de demo** las crea un comando desde tu máquina, en el paso M2-10, y necesita también cambiar usuarios. Google avisa de que Identity Platform no acepta tu sesión normal de `gcloud` para eso. Por eso se crea `cocotta-accounts`, una cuenta de servicio que solo usarás tú, actuando como ella con tu propia cuenta de Google. A eso Google lo llama **suplantar** (_impersonate_): no hay ninguna clave que guardar ni que perder. Se prepara ya porque los permisos tardan en aplicarse:
+
+```sh
+gcloud iam service-accounts create cocotta-accounts --display-name="Cocotta: cuentas de demo"
+
+gcloud iam roles create cocottaDemoAccounts \
+  --project="$PROJECT_ID" \
+  --title="Cocotta: cuentas de demo" \
+  --permissions=firebaseauth.users.create,firebaseauth.users.get,firebaseauth.users.update \
+  --stage=GA
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$ACCOUNTS_SA" \
+  --role="projects/$PROJECT_ID/roles/cocottaDemoAccounts" \
+  --condition=None
+```
+
+Y tu permiso para actuar como ella, solo como ella. Ser propietario del proyecto no lo incluye:
+
+```sh
+gcloud iam service-accounts add-iam-policy-binding "$ACCOUNTS_SA" \
+  --member="user:$(gcloud config get-value account)" \
+  --role=roles/iam.serviceAccountTokenCreator
+```
+
+**Debes ver** el segundo rol con `create`, `get` y `update`, y al final tu correo junto a `roles/iam.serviceAccountTokenCreator`. Si un comando dice que la cuenta de servicio no existe, espera un minuto y repítelo: acaba de crearse. El motivo de cada permiso está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio).
 
 ## M2-6. El segundo secreto, con la conexión agrupada
 
@@ -615,11 +678,10 @@ En Neon, pulsa **Connect**, deja la rama, la base de datos y el rol de siempre, 
 3. Comprueba que es la agrupada, sin enseñarla:
 
    ```sh
-   case "$DATABASE_URL_VALUE" in
-     *-pooler.*) echo 'Bien: es la agrupada' ;;
-     *) echo 'Para: no lleva -pooler. Vuelve al punto 1' ;;
-   esac
+   check_connection "$DATABASE_URL_VALUE" agrupada
    ```
+
+   **Debes ver** `Bien: es la agrupada`. Con `MAL`, no la guardes: vuelve al punto 1.
 
 4. Guárdala, bórrala de la terminal y deja que `cocotta-runtime` la lea:
 
@@ -634,11 +696,21 @@ En Neon, pulsa **Connect**, deja la rama, la base de datos y el rol de siempre, 
 
 ### Si cambias la contraseña en Neon
 
-Las dos cadenas llevan la misma contraseña. Desde M2, cambiarla en Neon deja la demo sin base de datos hasta terminar estos pasos:
+Las dos cadenas llevan la misma contraseña. Desde M2, cambiarla en Neon deja la demo sin base de datos hasta terminar estos pasos. En una terminal nueva, pega antes los dos bloques del paso M2-1.
 
-1. Guarda la cadena **directa** nueva en `cocotta-database-url` (paso 8) y la **agrupada** nueva en `cocotta-database-url-pooled` (los cuatro puntos de arriba, sin crear el secreto otra vez).
-2. Despliega de nuevo: en **Actions**, abre la **última** ejecución de `main` y pulsa **Re-run all jobs**. Hace falta porque cada instancia lee el secreto al arrancar, y las que ya están en marcha siguen con la cadena antigua.
-3. Cuando todo funcione, destruye la versión antigua de cada secreto, como explica el paso 8. **No se puede deshacer.**
+1. Guarda la cadena **directa** nueva en `cocotta-database-url` (los tres puntos del paso 8) y la **agrupada** nueva en `cocotta-database-url-pooled` (los cuatro puntos de arriba, sin crear el secreto otra vez).
+2. Crea una revisión nueva, igual que la actual. Hace falta porque cada instancia lee el secreto al arrancar, y las que ya están en marcha siguen con la cadena antigua:
+
+   ```sh
+   gcloud run services update "$SERVICE" --region="$REGION" \
+     --update-secrets="DATABASE_URL=$POOLED_SECRET:latest"
+   ```
+
+   **Debes ver** una revisión nueva con el 100 % del tráfico. Sirve en cualquier momento, con la misma imagen y los mismos ajustes. No cambia la web ni la base de datos. El job no necesita nada: lee su secreto en cada ejecución.
+
+3. Inicia sesión en la web. Cuando funcione, destruye la versión antigua de cada secreto, como explica el paso 8. **No se puede deshacer.**
+
+**Si antes habías vuelto atrás a una revisión concreta** (paso 14), el tráfico sigue en ella y la revisión nueva no recibe nada. Las instancias que la antigua arranque desde ahora ya leen la cadena nueva. Para no esperar a que se paren las que quedan, pide ayuda a Claude: mandar el tráfico a la última revisión desharía la vuelta atrás.
 
 ## M2-7. Un tope de peticiones (opcional)
 
@@ -654,9 +726,10 @@ Cualquiera puede usar la clave pública para probar contraseñas contra Google. 
 
 Espera unos minutos desde el paso M2-4: los límites de la clave y los permisos tardan en aplicarse.
 
-**Nadie puede darse de alta sin nuestra API.** Esta prueba intenta crear un usuario con la clave pública y un correo inventado, como haría un atacante. `Referer` es la cabecera con la que el navegador dice desde qué web llama:
+**Nadie puede darse de alta sin nuestra API.** Esta prueba intenta crear un usuario con la clave pública y un correo inventado, como haría un atacante. `Referer` es la cabecera con la que el navegador dice desde qué web llama. En una terminal nueva, pega antes los dos bloques del paso M2-1:
 
 ```sh
+FIREBASE_WEB_API_KEY=$(gh variable get FIREBASE_WEB_API_KEY --repo "$GITHUB_REPOSITORY")
 curl --silent --show-error \
   --header "Referer: $PAGES_ORIGIN/" \
   --header 'Content-Type: application/json' \
@@ -676,13 +749,17 @@ curl --silent --show-error \
 
 ```sh
 gcloud iam roles describe cocottaAuthUsers --project="$PROJECT_ID" --format='value(includedPermissions)'
+gcloud iam roles describe cocottaDemoAccounts --project="$PROJECT_ID" --format='value(includedPermissions)'
+gcloud iam service-accounts get-iam-policy "$ACCOUNTS_SA" --format='value(bindings.members)'
 gcloud secrets versions list "$POOLED_SECRET" --format='table(name,state)'
 gcloud secrets get-iam-policy "$POOLED_SECRET" --format='value(bindings.members)'
 ```
 
 - [ ] El paso M2-2 dio 14 líneas con `bien`, y el M2-3, tu dirección acabada en `/auth/action`.
 - [ ] El alta directa responde `ADMIN_ONLY_OPERATION`.
-- [ ] El rol tiene tres permisos: `create`, `delete` y `get`.
+- [ ] `cocottaAuthUsers` tiene tres permisos: `create`, `delete` y `get`.
+- [ ] `cocottaDemoAccounts` tiene tres permisos: `create`, `get` y `update`.
+- [ ] Tu correo puede actuar como `cocotta-accounts`, y nadie más.
 - [ ] El secreto nuevo tiene una versión activa (`enabled`), y `cocotta-runtime` lo puede leer.
 - [ ] `FIREBASE_WEB_API_KEY` está en las variables de GitHub.
 
@@ -705,34 +782,48 @@ Fusiona el PR de `develop` en `main`, con la CI en verde. La CI hace esto, por o
 
 El comando crea la cuenta del README y dos privadas tuyas, en la base de datos y en Identity Platform. Se ejecuta **desde tu máquina y nunca como job de Cloud Run:** enseña contraseñas, y Google guardaría esa salida en sus registros.
 
-1. Con el código que acabas de desplegar y `pnpm install` hecho, da permiso a los programas de tu máquina para usar tu cuenta de Google. Es una sesión aparte de la de `gcloud`, llamada **ADC** (_Application Default Credentials_), que se abre en el navegador:
+En una terminal nueva, pega antes los dos bloques del paso M2-1.
+
+1. Ponte en el código que acabas de desplegar:
 
    ```sh
-   unset FIREBASE_AUTH_EMULATOR_HOST GOOGLE_APPLICATION_CREDENTIALS
-   gcloud auth application-default login
-   gcloud auth application-default set-quota-project "$PROJECT_ID"
+   git switch main
+   git pull
+   pnpm install
    ```
 
-2. Copia de Neon la cadena **directa**, con **Connection pooling** desactivado. Pega esta línea sola, pulsa Intro, pega la cadena y pulsa Intro otra vez:
+2. Abre la sesión para el comando. Se llama **ADC** (_Application Default Credentials_), es aparte de la de `gcloud`, y aquí actúa como `cocotta-accounts`. El navegador te pide tu cuenta de Google de siempre:
+
+   ```sh
+   unset FIREBASE_AUTH_EMULATOR_HOST GOOGLE_APPLICATION_CREDENTIALS GOOGLE_CLOUD_QUOTA_PROJECT
+   gcloud auth application-default login --impersonate-service-account="$ACCOUNTS_SA"
+   gcloud auth application-default print-access-token > /dev/null && echo 'Bien: puedes actuar como cocotta-accounts'
+   ```
+
+   **Debes ver** la línea que empieza por `Bien`. Con un error de permisos, el del paso M2-5 falta o todavía no se aplica: espera unos minutos y repite la última línea. No uses `set-quota-project`, aunque otra guía lo pida: con esta sesión no hace falta, y `gcloud` lo rechaza.
+
+3. Copia de Neon la cadena **directa**, con **Connection pooling** desactivado. Pega esta línea sola, pulsa Intro, pega la cadena y pulsa Intro otra vez:
 
    ```sh
    read -rsp 'Pega la cadena directa de Neon y pulsa Intro: ' DATABASE_URL; echo
    ```
 
-3. Ejecuta el comando. Compila la API antes, así que tarda un poco:
+4. Ejecuta el comando, que solo arranca si la cadena es la directa. Compila la API antes, así que tarda un poco:
 
    ```sh
    export DATABASE_URL FIREBASE_PROJECT_ID="$PROJECT_ID"
-   pnpm db:demo-accounts
+   check_connection "$DATABASE_URL" directa && pnpm db:demo-accounts
    ```
 
-4. **Guarda las dos contraseñas en tu gestor ahora:** salen una sola vez.
-5. Borra la cadena de la terminal y cierra la sesión del punto 1:
+5. **Guarda las dos contraseñas en tu gestor ahora:** salen una sola vez.
+6. Borra la cadena de la terminal y cierra la sesión del punto 2:
 
    ```sh
    unset DATABASE_URL FIREBASE_PROJECT_ID
    gcloud auth application-default revoke
    ```
+
+7. Si no vas a crear ahora una invitación (M2-11), vuelve a tu rama: `git switch -` y `pnpm install`.
 
 **Debes ver** una línea por cuenta:
 
@@ -745,30 +836,38 @@ Puede salir también un aviso, `SECURITY WARNING: The SSL modes…`. Es de la bi
 
 | Si sale | Qué hacer |
 | --- | --- |
-| `failed with IDENTITY_PROVIDER_FAILED` | Google rechazó la petición. Lo más probable es que no acepte las credenciales del punto 1: **Google avisa de que Authentication no acepta las de `gcloud`.** Comprueba que hiciste el punto 1 entero, con la cuenta propietaria del proyecto, y repite. Si vuelve a fallar, **para y díselo a Claude** |
-| `failed with IDENTITY_PROVIDER_UNAVAILABLE` | Google no respondió. Repite el punto 3 |
+| `failed with IDENTITY_PROVIDER_FAILED` | Google rechazó la petición. El comando no dice el motivo, para no enseñar datos. Repite la línea `print-access-token` del punto 2. Si falla, es tu permiso para actuar como `cocotta-accounts`. Si va bien, comprueba en el paso M2-8 que `cocottaDemoAccounts` tiene sus tres permisos, espera unos minutos y repite el punto 4. Si sigue igual, **para y díselo a Claude** |
+| `failed with IDENTITY_PROVIDER_UNAVAILABLE` | Google no respondió. Repite el punto 4 |
 | `failed with IDENTITY_EMAIL_EXISTS` | Ya hay un usuario con ese correo y otro identificador. Para y díselo a Claude |
 | `skipped. Its alias is taken or retired` | Alguien tiene o tuvo ese alias. Para y díselo a Claude |
-| `DATABASE_URL_MISSING` o `DATABASE_URL_INVALID` | La cadena no se leyó bien. Repite los puntos 2 y 3 |
+| `DATABASE_URL_MISSING` o `DATABASE_URL_INVALID` | La cadena no se leyó bien. Repite los puntos 3 y 4 |
 
+- **Esto no se ha probado todavía contra Google.** Sabemos por su código que el comando admite esta sesión. Si Google la rechaza, la opción siguiente es un cliente de OAuth propio ([documentación del Admin SDK](https://firebase.google.com/docs/admin/setup)), que se elige y se prepara con Claude. Mientras tanto, no crees invitaciones.
 - **Repetir el comando es seguro:** completa lo que falte, deja la cuenta del README como dice el README y no cambia las contraseñas privadas.
-- **No crees una clave de cuenta de servicio para salir del paso,** ni uses `cocotta-runtime`: no tiene permiso para cambiar usuarios, y el comando lo necesita. Hay otras identidades posibles, y se eligen con Claude. Mientras tanto, no crees invitaciones.
-- **Si pierdes una contraseña privada,** repite los puntos del 1 al 5 con `pnpm db:demo-accounts --reset-password pruebas_uno`.
+- **No crees una clave de cuenta de servicio para salir del paso,** ni des más permisos a `cocotta-runtime`: la usa la API publicada.
+- **Si pierdes una contraseña privada,** repite los puntos del 1 al 6, y en el 4 usa `pnpm db:demo-accounts --reset-password pruebas_uno`.
 - **Si un visitante estropea la cuenta del README,** el mismo comando la restaura.
 
 ## M2-11. Las invitaciones
 
-Cada código da de alta una sola cuenta y caduca a los 14 días. Este comando solo necesita la cadena **directa**, sin sesión de Google. Como antes, pega la primera línea sola:
+Cada código da de alta una sola cuenta y caduca a los 14 días. Este comando solo necesita la cadena **directa**, sin sesión de Google.
 
-```sh
-read -rsp 'Pega la cadena directa de Neon y pulsa Intro: ' DATABASE_URL; echo
-```
+1. Si vienes del paso M2-10, sigue en la misma terminal. **Si es otro día,** pega los dos bloques del paso M2-1 y repite el punto 1 del M2-10.
+2. Como antes, pega esta línea sola, pulsa Intro, pega la cadena y pulsa Intro otra vez:
 
-```sh
-export DATABASE_URL
-pnpm db:invitation
-unset DATABASE_URL
-```
+   ```sh
+   read -rsp 'Pega la cadena directa de Neon y pulsa Intro: ' DATABASE_URL; echo
+   ```
+
+3. Crea el código y borra la cadena de la terminal:
+
+   ```sh
+   export DATABASE_URL
+   check_connection "$DATABASE_URL" directa && pnpm db:invitation
+   unset DATABASE_URL
+   ```
+
+4. Vuelve a tu rama: `git switch -` y `pnpm install`.
 
 **Debes ver** `New invitation code`, el código y la fecha en la que caduca. **El código sale una sola vez:** la base de datos solo guarda su huella. Si lo pierdes, crea otro. Para el paso siguiente te hace falta uno, para ti.
 
@@ -792,7 +891,7 @@ Lo que la CI no puede ver. Usa un correo tuyo de verdad y un **alias que no te i
 
 **La puerta cerrada y el borrado**
 
-- [ ] La prueba del alta directa del paso M2-8 sigue respondiendo `ADMIN_ONLY_OPERATION`.
+- [ ] La prueba del alta directa del paso M2-8 sigue respondiendo `ADMIN_ONLY_OPERATION`. En una terminal nueva, necesita los dos bloques del paso M2-1.
 - [ ] Borra tu cuenta de prueba desde Ajustes. **No se puede deshacer.** Su correo ya no está en **Identity Platform**, **Users**, y en el editor SQL de Neon esta consulta no devuelve filas:
 
   ```sql
@@ -807,18 +906,21 @@ El tiempo de las preguntas previas de CORS ya está medido ([ADR-0002](adr/0002-
 
 Cada cuenta está en dos sitios: un usuario en Identity Platform y una fila en la tabla `accounts`, con el mismo identificador. Si una operación se corta a la mitad, puede quedar solo una de las dos partes.
 
-**Cuándo mirarlo:** si llega a Sentry uno de estos dos errores. Sentry junta los repetidos y no dice de qué cuenta son, así que hay que comparar las dos listas.
+**Cuándo mirarlo:** si llega a Sentry uno de los dos primeros errores, o el tercero en un borrado. También si alguien dice que no pudo terminar de borrar su cuenta. Sentry junta los repetidos y no dice de qué cuenta son, así que hay que comparar las dos listas.
 
 | Error en Sentry | Qué puede haber quedado suelto |
 | --- | --- |
 | `SIGNUP_USER_ORPHANED` | Un **usuario sin fila:** nadie puede usar la aplicación con él, y su correo no sirve para otra alta |
 | `ACCOUNT_DELETION_NOT_COMMITTED` | Una **fila sin usuario:** la persona ya no puede entrar ni terminar de borrar su cuenta |
+| `IDENTITY_PROVIDER_UNAVAILABLE`, al borrar una cuenta | Puede que nada, o una **fila sin usuario:** Google no respondió, y no se sabe si llegó a borrar al usuario. La fila se queda siempre |
+
+**`IDENTITY_PROVIDER_UNAVAILABLE` casi siempre es inocente:** Google no respondió a tiempo al comprobar una sesión o en un alta. Solo interesa si la traza del error, en Sentry, nombra `deleteUser`.
 
 **Comparar:**
 
 1. Espera al menos 15 minutos desde el error. Un alta o un borrado en marcha puede tener, por un momento, solo una de las partes, y Cloud Run corta cada petición a los 5 minutos.
 2. En **Identity Platform**, **Users**, mira la columna **User UID**.
-3. En el editor SQL de Neon:
+3. En el editor SQL de Neon, que no necesita la terminal:
 
    ```sql
    select id, alias, created_at from accounts order by created_at;
@@ -847,7 +949,7 @@ Cada cuenta está en dos sitios: un usuario en Identity Platform y una fila en l
 
 ## M2-14. Volver a `v0.2.0`
 
-Los comandos son los del [paso 14](#14-volver-atrás). `v0.2.0` no tiene cuentas ni usa la base de datos, así que su API funciona sin nada de esta parte, pero **solo con su web:**
+Los comandos son los del [paso 14](#14-volver-atrás). En una terminal nueva, pega antes el bloque de las variables del paso M2-1. `v0.2.0` no tiene cuentas ni usa la base de datos, así que su API funciona sin nada de esta parte, pero **solo con su web:**
 
 | API      | Web      | Resultado                                               |
 | -------- | -------- | ------------------------------------------------------- |
@@ -859,4 +961,4 @@ Por eso, **primero la web y después la API.** Muchas veces basta con la web.
 
 - **La revisión antigua solo arranca mientras exista su imagen,** una de las 5 más recientes.
 - **No borres nada de Identity Platform ni de Neon.** Las cuentas se quedan donde están y vuelven con el siguiente despliegue.
-- **Volver atrás no cambia los secretos:** si el problema es una cadena de Neon, guarda una versión nueva y despliega, como en el paso M2-6.
+- **Volver atrás no cambia los secretos:** si el problema es una cadena de Neon, sigue [«Si cambias la contraseña en Neon»](#si-cambias-la-contraseña-en-neon).

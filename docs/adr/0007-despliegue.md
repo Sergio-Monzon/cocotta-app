@@ -42,6 +42,7 @@ M2 trae cuentas, así que la API necesita la base de datos e Identity Platform p
 | --- | --- | --- |
 | Identity Platform | No había | En el mismo proyecto que la API: `GCP_PROJECT_ID` sirve para las dos cosas, y los permisos quedan en un solo sitio |
 | `cocotta-runtime` | Leer un secreto | Leer dos, y crear, leer y borrar usuarios, con un rol propio de tres permisos |
+| `cocotta-accounts` | No había | Una cuenta que solo usa el PO desde su máquina, sin clave, para el script de las cuentas de demo |
 | `DATABASE_URL` del servicio | No tenía | El secreto `cocotta-database-url-pooled`, la conexión agrupada. El job sigue con la directa |
 | Variables de GitHub | Siete y el secreto | Una más, `FIREBASE_WEB_API_KEY`, la clave pública de la web. No es un secreto (ADR-0011) |
 | Configuración de Identity Platform | — | En [`tools/deploy/identity-platform.json`](../../tools/deploy/identity-platform.json). La aplica el PO, que la lee de vuelta, y no la CI |
@@ -95,10 +96,13 @@ Usa los identificadores numéricos y no los nombres, como recomienda Google: un 
 | `cocotta-runtime`, la del servicio y el job | `roles/secretmanager.secretAccessor` | El secreto `cocotta-database-url` | Que el job lea `DATABASE_URL`, con la conexión directa |
 |  | `roles/secretmanager.secretAccessor` | El secreto `cocotta-database-url-pooled` | Que el servicio lea `DATABASE_URL`, con la conexión agrupada (M2) |
 |  | `cocottaAuthUsers`, propio: `firebaseauth.users.create`, `firebaseauth.users.get` y `firebaseauth.users.delete` | El proyecto | Dar de alta, comprobar una sesión revocada, la pregunta del arranque y borrar la cuenta (M2, ADR-0011) |
+| `cocotta-accounts`, la del script de las cuentas de demo (M2) | `cocottaDemoAccounts`, propio: `firebaseauth.users.create`, `firebaseauth.users.get` y `firebaseauth.users.update` | El proyecto | Crear y restaurar las cuentas de demo desde la máquina del PO (ADR-0011) |
+| La cuenta de Google del PO | `roles/iam.serviceAccountTokenCreator` | La cuenta `cocotta-accounts` | Actuar como ella con credenciales temporales. Ser propietario del proyecto no lo incluye |
 | El conjunto de WIF | `roles/iam.workloadIdentityUser` | La cuenta `cocotta-deploy` | Que la CI actúe como esa cuenta |
 
 - **Sin cuenta propia,** Cloud Run usaría la cuenta por defecto de Compute Engine, que puede tener el rol de editor sobre todo el proyecto.
-- **Un rol propio para los usuarios** (M2). `roles/firebaseauth.admin` permite además cambiar usuarios y la configuración, y leer los secretos de los proveedores y los parámetros de los _hashes_ de las contraseñas; `roles/firebaseauth.viewer` no deja crear ni borrar. Google admite los tres permisos en roles propios. Que basten de verdad se comprueba en T14.3. El script de las cuentas de demo necesita también `firebaseauth.users.update`, y por eso no usa esta cuenta: lo ejecuta el PO con la suya.
+- **Un rol propio para los usuarios** (M2). `roles/firebaseauth.admin` permite además cambiar usuarios y la configuración, y leer los secretos de los proveedores y los parámetros de los _hashes_ de las contraseñas; `roles/firebaseauth.viewer` no deja crear ni borrar. Google admite los tres permisos en roles propios. Que basten de verdad se comprueba en T14.3. La API no necesita cambiar usuarios, así que no puede.
+- **Una cuenta aparte para las cuentas de demo** (M2). El script necesita `firebaseauth.users.update`, con el que se puede cambiar la contraseña de cualquiera, así que ese permiso no se da a la API publicada. Va en `cocotta-accounts`, que no usan ni la CI ni el servicio: solo el PO, suplantándola desde su máquina. No tiene clave: cada uso pide a Google un _token_ de una hora. Se prefiere a la sesión normal de `gcloud` porque la documentación del Admin SDK dice que Firebase Authentication no la acepta. Sin probar contra Google hasta T14.3.
 - **El servicio y el job comparten cuenta,** así que el servicio también puede leer el secreto de la conexión directa. Las dos cadenas llevan el mismo usuario de Postgres, y separarlos no quitaría ningún acceso a los datos.
 - **El servicio se hace público una sola vez, en la guía,** al crearlo con una imagen de ejemplo de Google y `--no-invoker-iam-check`. Las dos formas de hacerlo público exigen `run.services.setIamPolicy`, que solo está en `roles/run.admin`, y desactivar la comprobación del invocador es la que recomienda Google. La CI nunca lo cambia, y la comprobación del final falla si el servicio deja de ser público.
 - **El _token_ de Cloudflare** solo tiene el permiso Account · Cloudflare Pages · Edit, en esta cuenta.
@@ -138,8 +142,8 @@ Las capas iguales se guardan una vez por repositorio, así que cada versión nue
 
 El servicio lee `cocotta-database-url-pooled:latest`. Cloud Run resuelve la versión **al arrancar cada instancia**, no en cada petición ni al desplegar, y si no puede leerla, la instancia no arranca. Google recomienda fijar una versión en las variables de entorno. Se acepta `latest` sabiendo lo que cuesta:
 
-- **Por qué:** cambiar la contraseña de Neon exige solo una versión nueva y volver a desplegar el mismo commit. Con la versión fijada, habría que cambiar también el flujo, en un PR, con la demo caída mientras tanto.
-- **Dos instancias pueden tener cadenas distintas** durante un cambio. La antigua deja de valer en cuanto se cambia la contraseña en Neon, así que no hay un momento en el que sirvan las dos. La guía termina siempre con un despliegue, que sustituye las instancias.
+- **Por qué:** cambiar la contraseña de Neon exige solo una versión nueva y un comando que crea otra revisión igual (`gcloud run services update … --update-secrets`), que el PO puede ejecutar en cualquier momento. No depende de GitHub, que solo deja repetir una ejecución durante 30 días. Con la versión fijada, habría que cambiar también el flujo, en un PR, con la demo caída mientras tanto, o el siguiente despliegue volvería a la versión antigua.
+- **Dos instancias pueden tener cadenas distintas** durante un cambio. La antigua deja de valer en cuanto se cambia la contraseña en Neon, así que no hay un momento en el que sirvan las dos. La guía termina siempre con una revisión nueva, que sustituye las instancias. Con el tráfico fijo en una revisión anterior, tras una vuelta atrás, la nueva no lo recibe.
 - **Una versión mala afecta a todas las revisiones:** la siguiente instancia que arranque la leerá, aunque nadie despliegue, y volver a una revisión anterior no vuelve a la cadena anterior. Se arregla con otra versión.
 
 ## El servicio
@@ -264,6 +268,8 @@ Los pasos exactos están en la guía.
 | Fijar la versión del secreto | Cambiar la URL obligaría a cambiar el flujo («`latest`, también en el servicio») |
 | Identity Platform en otro proyecto | Separaría los usuarios de la API, pero serían dos proyectos que configurar y un permiso entre los dos. En una demo con un solo equipo no protege de nadie más |
 | `roles/firebaseauth.admin` para la API | Le dejaría cambiar la configuración, como volver a abrir el alta desde el cliente, y leer los parámetros de los _hashes_ |
+| Dar `firebaseauth.users.update` a `cocotta-runtime` para el script | La API publicada podría cambiar la contraseña de cualquiera sin necesitarlo |
+| La sesión normal de `gcloud` del PO para el script | La documentación del Admin SDK dice que Firebase Authentication no la acepta, y daría al script todos los permisos del propietario |
 | Que la CI aplique la configuración de Identity Platform | Necesitaría `firebaseauth.configs.update`, y quien escribe en `main` podría abrir el alta |
 | La conexión directa también en el servicio | Cada instancia gastaría conexiones de Postgres, que son pocas. La agrupada las reparte |
 | Guardar todas las imágenes | Los 0,5 GB se acabarían en unos 13 despliegues |
@@ -278,8 +284,8 @@ Los pasos exactos están en la guía.
 - Si Lighthouse falla, la versión nueva sigue publicada.
 - La primera visita tras un rato sin uso espera unos segundos a que arranque una instancia, y Neon tarda otro poco en despertar. Desde M2, cada instancia pregunta además a Identity Platform antes de escuchar (ADR-0011).
 - Sin `SNYK_TOKEN`, `Dependency vulnerabilities` pasa con un aviso y no frena el despliegue (ADR-0005).
-- Cuando el repositorio sea público, sus registros también: mostrarán el proyecto, las cuentas de servicio y las URL. Son identificadores, no credenciales.
-- Cambiar la contraseña de Neon obliga a guardar dos secretos y a volver a desplegar (M2).
+- Cuando el repositorio sea público, sus registros también: mostrarán el proyecto, las cuentas de servicio, las URL y, desde M2, la clave pública de la web. Son identificadores, no credenciales.
+- Cambiar la contraseña de Neon obliga a guardar dos secretos y a crear una revisión nueva (M2).
 - La configuración de Identity Platform puede separarse de su archivo si alguien la cambia en la consola: nada lo vigila. La guía la vuelve a aplicar y la lee de vuelta.
 
 ## Supuestos
@@ -304,7 +310,9 @@ Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ej
 
 - Que `roles/run.developer` baste para desplegar el servicio con un secreto, y no solo el job.
 - Que los tres permisos de `cocottaAuthUsers` basten para la pregunta del arranque, crear y borrar.
+- Que el script de las cuentas de demo funcione suplantando a `cocotta-accounts`, con los tres permisos de `cocottaDemoAccounts`.
 - Que la API trabaje bien con la conexión agrupada de Neon.
+- Que `gcloud run services update` con el mismo secreto cree una revisión nueva. Así lo hace el código de `gcloud` 593.0.0 (añade una etiqueta al azar), y Cloud Run documenta que todo cambio de configuración la crea.
 
 **Sin comprobar todavía:**
 
@@ -317,7 +325,7 @@ Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ej
 
 - Google Cloud, identidad: [WIF con GitHub Actions](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) (condición obligatoria y campos `*_id`), [`google-github-actions/auth`](https://github.com/google-github-actions/auth) (v3.0.0) y [`setup-gcloud`](https://github.com/google-github-actions/setup-gcloud) (v3.0.1); GitHub: [token OIDC](https://docs.github.com/en/actions/reference/security/oidc) (`repository_id`, `repository_owner_id`, `ref`).
 - Cloud Run: [roles de IAM](https://docs.cloud.google.com/run/docs/reference/iam/roles), [acceso público](https://docs.cloud.google.com/run/docs/authenticating/public), [secretos en jobs](https://docs.cloud.google.com/run/docs/configuring/jobs/secrets), [`gcloud run deploy`](https://docs.cloud.google.com/sdk/gcloud/reference/run/deploy), [`gcloud run jobs deploy`](https://docs.cloud.google.com/sdk/gcloud/reference/run/jobs/deploy), [precios](https://cloud.google.com/run/pricing) y [notas de versión de `gcloud`](https://docs.cloud.google.com/sdk/docs/release-notes).
-- M2, leídas el 15/12/2026: [secretos en servicios de Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/secrets) (la versión se resuelve al arrancar la instancia, y se recomienda fijarla), [los permisos de Identity Platform](https://docs.cloud.google.com/identity-platform/docs/access-control), [sus roles](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaseauth), [los permisos que admiten los roles propios](https://docs.cloud.google.com/iam/docs/custom-roles-permissions-support), [la configuración por REST](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v2/Config) y [los precios de Identity Platform](https://cloud.google.com/identity-platform/pricing).
+- M2, leídas el 15/12/2026: [secretos en servicios de Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/secrets) (la versión se resuelve al arrancar la instancia, y se recomienda fijarla), [los permisos de Identity Platform](https://docs.cloud.google.com/identity-platform/docs/access-control), [sus roles](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaseauth), [los permisos que admiten los roles propios](https://docs.cloud.google.com/iam/docs/custom-roles-permissions-support), [la configuración por REST](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v2/Config), [los precios de Identity Platform](https://cloud.google.com/identity-platform/pricing), [suplantar una cuenta de servicio](https://docs.cloud.google.com/docs/authentication/use-service-account-impersonation) y [repetir una ejecución en GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
 - Artifact Registry: [políticas de limpieza](https://docs.cloud.google.com/artifact-registry/docs/repositories/cleanup-policy). Plan gratuito de Google Cloud: [límites](https://docs.cloud.google.com/free/docs/free-cloud-features#free-tier-usage-limits). Presupuestos: [cómo funcionan](https://docs.cloud.google.com/billing/docs/how-to/budgets) y [`gcloud billing budgets create`](https://docs.cloud.google.com/sdk/gcloud/reference/billing/budgets/create).
 - Neon: [planes](https://neon.com/docs/introduction/plans) (actualizada el 4/11/2026), [regiones](https://neon.com/docs/introduction/regions), [conexión agrupada](https://neon.com/docs/connect/connection-pooling) y [extensiones](https://neon.com/docs/extensions/pg-extensions).
 - Cloudflare: [subida directa](https://developers.cloudflare.com/pages/get-started/direct-upload/), [subida directa desde una CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/), [comandos de Wrangler para Pages](https://developers.cloudflare.com/workers/wrangler/commands/pages/), [límites de Pages](https://developers.cloudflare.com/pages/platform/limits/), [identificador de la cuenta](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/) y el código de [`wrangler-action`](https://github.com/cloudflare/wrangler-action) v4.1.3 (`src/packageManagers.ts`).
