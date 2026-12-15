@@ -17,6 +17,7 @@ const READY = {
     'projects/123456789012/locations/global/workloadIdentityPools/github/providers/cocotta',
   GCP_DEPLOY_SERVICE_ACCOUNT: 'cocotta-deploy@cocotta-demo.iam.gserviceaccount.com',
   GCP_RUNTIME_SERVICE_ACCOUNT: 'cocotta-runtime@cocotta-demo.iam.gserviceaccount.com',
+  FIREBASE_WEB_API_KEY: 'web-key_for-the-tests-0',
   CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
   CLOUDFLARE_PAGES_PROJECT: 'cocotta',
   PAGES_ORIGIN: 'https://cocotta.pages.dev',
@@ -33,6 +34,7 @@ describe('checkDeployConfig', () => {
       'GCP_WORKLOAD_IDENTITY_PROVIDER',
       'GCP_DEPLOY_SERVICE_ACCOUNT',
       'GCP_RUNTIME_SERVICE_ACCOUNT',
+      'FIREBASE_WEB_API_KEY',
       'CLOUDFLARE_ACCOUNT_ID',
       'CLOUDFLARE_PAGES_PROJECT',
       'PAGES_ORIGIN',
@@ -73,6 +75,7 @@ describe('checkDeployConfig', () => {
         'The variable GCP_WORKLOAD_IDENTITY_PROVIDER is not set',
         'The variable GCP_DEPLOY_SERVICE_ACCOUNT is not set',
         'The variable GCP_RUNTIME_SERVICE_ACCOUNT is not set',
+        'The variable FIREBASE_WEB_API_KEY is not set',
         'The variable CLOUDFLARE_ACCOUNT_ID is not set',
         'The variable CLOUDFLARE_PAGES_PROJECT is not set',
         'The variable PAGES_ORIGIN is not set',
@@ -85,7 +88,7 @@ describe('checkDeployConfig', () => {
     const { state, problems } = checkDeployConfig({ CLOUDFLARE_API_TOKEN_SET: 'true' });
 
     expect(state).toBe('incomplete');
-    expect(problems).toHaveLength(7);
+    expect(problems).toHaveLength(8);
     expect(problems).not.toContain('The secret CLOUDFLARE_API_TOKEN is not set');
   });
 
@@ -146,6 +149,22 @@ describe('checkDeployConfig', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(name);
     expect(problems[0]).not.toContain(value);
+  });
+
+  // The web key is public, but ADR-0011 keeps it out of every message, as a DSN.
+  it.each([
+    ['a colon, which the SDK refuses', 'web:key'],
+    ['a space copied with it', 'web-key_for-the-tests-0 '],
+    ['quotes copied with it', '"web-key_for-the-tests-0"'],
+    ['a second line', 'web-key_for-the-tests-0\nanother'],
+    ['the filler of the emulator', 'emulator-accepts-any-key'],
+  ])('rejects FIREBASE_WEB_API_KEY with %s, without repeating it', (_, value) => {
+    const { state, problems } = checkDeployConfig({ ...READY, FIREBASE_WEB_API_KEY: value });
+
+    expect(state).toBe('incomplete');
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('FIREBASE_WEB_API_KEY');
+    expect(problems[0]).not.toContain(value.trim());
   });
 
   it('rejects one DSN for the API and the web, which are two Sentry projects', () => {
@@ -216,7 +235,7 @@ describe('the script, as the workflow runs it', () => {
   async function run(settings) {
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
-        ([name]) => !/^(GCP_|CLOUDFLARE_|PAGES_|SENTRY_)/.test(name),
+        ([name]) => !/^(GCP_|FIREBASE_|CLOUDFLARE_|PAGES_|SENTRY_)/.test(name),
       ),
     );
     const files = {

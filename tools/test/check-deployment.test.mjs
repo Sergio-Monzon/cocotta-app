@@ -10,18 +10,23 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   assetPaths,
   checkApi,
+  checkMe,
   checkWeb,
+  contentPolicy,
   entryModule,
   IMMUTABLE,
   judgeService,
+  judgeSettings,
   NO_CACHE,
   NO_CACHE_PATHS,
+  SECURITY_HEADERS,
   serviceUrl,
 } from '../check-deployment.mjs';
 
 const SCRIPT = join(import.meta.dirname, '..', 'check-deployment.mjs');
 const REVISION = 'cocotta-api-1a2b3c4-12-1';
 const PREVIOUS = 'cocotta-api-9f8e7d6-11-1';
+const PROJECT = 'cocotta-demo-123456';
 /** Short waits, so that a test of a failure does not take a minute. */
 const FAST = { attempts: 3, delayMs: 5 };
 const quiet = () => undefined;
@@ -36,17 +41,26 @@ async function run(...args) {
   }
 }
 
+/** The policy of a build for the public demo, trimmed, with `connect` as what it may call. */
+const policyFor = (connect) =>
+  `default-src 'self'; script-src 'self'; connect-src 'self' ${connect} ` +
+  "https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'";
+const POLICY = policyFor('https://cocotta-api-123456789012.europe-west1.run.app');
+
 /**
  * The `index.html` of a build, as Vite writes it, trimmed. With `preload`, a `modulepreload` link
  * of another chunk comes before the entry script.
  */
-function indexHtml(hash, { preload = false } = {}) {
+function indexHtml(hash, { preload = false, policy = POLICY } = {}) {
   const chunk = preload
     ? `<link rel="modulepreload" crossorigin href="/assets/vendor-${hash}.js">`
     : '';
   return `<!doctype html>
 <html lang="es">
   <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="${policy}" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <script src="/theme.js"></script>
     ${chunk}
@@ -58,11 +72,28 @@ function indexHtml(hash, { preload = false } = {}) {
 `;
 }
 
+/** The environment of the service, as the workflow sets it: two values and one secret. */
+const SETTINGS = {
+  cors: { name: 'CORS_ALLOWED_ORIGINS', value: 'https://cocotta.pages.dev' },
+  project: { name: 'FIREBASE_PROJECT_ID', value: PROJECT },
+  database: {
+    name: 'DATABASE_URL',
+    valueFrom: { secretKeyRef: { key: 'latest', name: 'cocotta-database-url-pooled' } },
+  },
+};
+
 /** What `gcloud run services describe --format=json` prints, reduced to what the check reads. */
-function service({ created = REVISION, ready = REVISION, traffic, url } = {}) {
+function service({
+  created = REVISION,
+  ready = REVISION,
+  traffic,
+  url,
+  env = Object.values(SETTINGS),
+} = {}) {
   return {
     apiVersion: 'serving.knative.dev/v1',
     kind: 'Service',
+    spec: { template: { spec: { containers: [{ image: 'api', env }] } } },
     status: {
       url: url ?? 'https://cocotta-api-123456789012.europe-west1.run.app',
       latestCreatedRevisionName: created,
@@ -84,15 +115,24 @@ async function serve(respond) {
   return { origin: `http://127.0.0.1:${String(port)}`, close: () => server.close() };
 }
 
+/** The three headers of ADR-0014, written here as the ADR has them. */
+const SECURITY = {
+  'content-security-policy': "frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+};
+
 /** What Cloudflare's edge gave `/index.html` right after the first deployment (ADR-0007). */
 const STALE = 'public, s-maxage=604800';
 
 /**
  * Pages as `_headers` and its documentation describe it: every file outside `/assets` with
- * `no-cache`, the hashed assets kept for a year, `/index.html` sent to `/`, and any route of the app
- * answered with `index.html`. `builds` is what `/` serves on each request, the last one repeated.
- * `stale` counts, for a path, the first requests that get a 200 with the `Cache-Control` of the
- * previous deployment instead, as the edge gave right after the switch.
+ * `no-cache`, the hashed assets kept for a year, `/index.html` sent to `/`, any route of the app
+ * answered with `index.html`, and the security headers on all of them. `builds` is what `/` serves
+ * on each request, the last one repeated. `override` replaces the answer to a path, and keeps the
+ * security headers that it does not set: `undefined` takes one away. `stale` counts, for a path, the
+ * first requests that get a 200 with the headers of the previous deployment instead, as the edge
+ * gave right after the switch: another `Cache-Control`, and no security header.
  */
 function pages({ builds, override = {}, stale = {} }) {
   let served = 0;
@@ -112,7 +152,13 @@ function pages({ builds, override = {}, stale = {} }) {
   };
   return (path) => {
     const answer = fresh(path);
-    if ((left[path] ?? 0) === 0) return answer;
+    if ((left[path] ?? 0) === 0) {
+      const headers = Object.entries({ ...SECURITY, ...answer.headers });
+      return {
+        ...answer,
+        headers: Object.fromEntries(headers.filter(([, value]) => value !== undefined)),
+      };
+    }
     left[path] -= 1;
     return { headers: { 'cache-control': STALE }, body: answer.body };
   };
@@ -168,6 +214,89 @@ describe('judgeService', () => {
       `Revision ${REVISION} is not ready. The latest ready one is none`,
       `Revision ${REVISION} receives 0 % of the traffic, not 100 %`,
       'The service has no URL',
+    ]);
+  });
+});
+
+describe('judgeSettings', () => {
+  const { cors, project, database } = SETTINGS;
+  const EMULATOR = 'FIREBASE_AUTH_EMULATOR_HOST';
+  const NO_EMULATOR =
+    `The service has ${EMULATOR}, with which the API would accept unsigned tokens. ` +
+    'It must not exist there, not even empty (ADR-0011)';
+
+  it('passes with the project, the pooled secret and no emulator', () => {
+    expect(judgeSettings(service(), PROJECT)).toEqual([]);
+  });
+
+  it.each([
+    ['with a value', { name: EMULATOR, value: 'auth:9099' }],
+    ['empty', { name: EMULATOR, value: '' }],
+    ['empty, with no value written', { name: EMULATOR }],
+  ])('fails when the service has the variable of the emulator %s', (_, variable) => {
+    const env = [cors, project, database, variable];
+
+    expect(judgeSettings(service({ env }), PROJECT)).toEqual([NO_EMULATOR]);
+  });
+
+  it('fails when another container of the service has the variable of the emulator', () => {
+    const answer = service();
+    answer.spec.template.spec.containers.push({ env: [{ name: EMULATOR, value: '' }] });
+
+    expect(judgeSettings(answer, PROJECT)).toEqual([NO_EMULATOR]);
+  });
+
+  it('fails when the service has no project', () => {
+    expect(judgeSettings(service({ env: [cors, database] }), PROJECT)).toEqual([
+      'The service has no FIREBASE_PROJECT_ID',
+    ]);
+  });
+
+  it.each([
+    ['another project', { ...project, value: 'demo-cocotta' }, '"demo-cocotta"'],
+    ['an empty one', { name: project.name }, 'not a plain value'],
+    ['a secret', { ...database, name: project.name }, 'not a plain value'],
+  ])('fails when FIREBASE_PROJECT_ID is %s', (_, variable, found) => {
+    expect(judgeSettings(service({ env: [cors, variable, database] }), PROJECT)).toEqual([
+      `FIREBASE_PROJECT_ID of the service is ${found}, and it must be ${PROJECT}`,
+    ]);
+  });
+
+  it('fails when the service has no database', () => {
+    expect(judgeSettings(service({ env: [cors, project] }), PROJECT)).toEqual([
+      'The service has no DATABASE_URL',
+    ]);
+  });
+
+  it('fails when DATABASE_URL is written as it is, and never repeats it', () => {
+    const value = 'postgres://someone:a-password@db.example.com/cocotta';
+    const env = [cors, project, { name: 'DATABASE_URL', value }];
+
+    const problems = judgeSettings(service({ env }), PROJECT);
+
+    expect(problems).toEqual([
+      'DATABASE_URL of the service does not come from a secret: it must be a reference to cocotta-database-url-pooled',
+    ]);
+    expect(problems.join()).not.toContain('a-password');
+  });
+
+  it('fails when DATABASE_URL comes from the direct connection, which is for the migrations', () => {
+    const valueFrom = { secretKeyRef: { key: 'latest', name: 'cocotta-database-url' } };
+    const env = [cors, project, { name: 'DATABASE_URL', valueFrom }];
+
+    expect(judgeSettings(service({ env }), PROJECT)).toEqual([
+      'DATABASE_URL of the service comes from the secret "cocotta-database-url", not from cocotta-database-url-pooled',
+    ]);
+  });
+
+  it.each([
+    ['nothing', null],
+    ['no spec', {}],
+    ['a container with no environment', service({ env: null })],
+  ])('fails on a service with %s', (_, answer) => {
+    expect(judgeSettings(answer, PROJECT)).toEqual([
+      'The service has no FIREBASE_PROJECT_ID',
+      'The service has no DATABASE_URL',
     ]);
   });
 });
@@ -229,6 +358,21 @@ describe('entryModule', () => {
       '<link rel="modulepreload" href="/assets/vendor-DOu6-DF4.js"></html>';
 
     expect(entryModule(html)).toBeUndefined();
+  });
+});
+
+describe('contentPolicy', () => {
+  it('reads the policy of the <meta> of the build', () => {
+    expect(contentPolicy(indexHtml('DOu6-DF4'))).toBe(POLICY);
+  });
+
+  it.each([
+    ['no policy', '<html><meta charset="UTF-8" /><meta name="theme-color" content="x" /></html>'],
+    ['an empty policy', indexHtml('DOu6-DF4', { policy: '' })],
+    // A browser applies both, so reading one of them would not say what the page allows.
+    ['two policies', indexHtml('DOu6-DF4') + indexHtml('DOu6-DF4')],
+  ])('reads nothing from a page with %s', (_, html) => {
+    expect(contentPolicy(html)).toBeUndefined();
   });
 });
 
@@ -354,11 +498,103 @@ describe('checkApi', () => {
   });
 });
 
+describe('checkMe', () => {
+  const web = 'https://cocotta.pages.dev';
+  const REFUSAL = '{"statusCode":401,"code":"AUTHORIZATION_MISSING"}';
+  let server;
+
+  afterEach(() => {
+    server?.close();
+  });
+
+  async function check(respond) {
+    server = await serve(respond);
+    const problems = await checkMe({
+      apiUrl: server.origin,
+      webOrigin: web,
+      ...FAST,
+      log: quiet,
+    });
+    return { url: `${server.origin}/me`, problems };
+  }
+
+  const refuses = ({ status = 401, origin = web, body = REFUSAL } = {}) => ({
+    status,
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin },
+    body,
+  });
+
+  it('passes when the guard refuses a request with no token, and the web can read it', async () => {
+    const requests = [];
+    const { problems } = await check((path, { method, headers }) => {
+      requests.push({ path, method, origin: headers.origin, token: headers.authorization });
+      return refuses();
+    });
+
+    expect(problems).toEqual([]);
+    expect(requests).toEqual([{ path: '/me', method: 'GET', origin: web, token: undefined }]);
+  });
+
+  it('waits for an instance that is still starting', async () => {
+    let calls = 0;
+    const { problems } = await check(() => {
+      calls += 1;
+      return calls < 3 ? { status: 503 } : refuses();
+    });
+
+    expect(problems).toEqual([]);
+    expect(calls).toBe(3);
+  });
+
+  it.each([200, 403, 404, 500])('fails when it answers %s', async (status) => {
+    const { url, problems } = await check(() => refuses({ status }));
+
+    expect(problems).toEqual([
+      `The API answered ${String(status)} at ${url} to a request with no token, not 401`,
+    ]);
+  });
+
+  it.each([
+    ['the page of Cloud Run', '<html><title>401 Unauthorized</title></html>'],
+    ['no body', ''],
+    ['null', 'null'],
+    ['another code', '{"statusCode":401,"code":"IDENTITY_TOKEN_INVALID"}'],
+    ['the body of NestJS, with no code', '{"statusCode":401,"message":"Unauthorized"}'],
+    ['another status in the body', '{"statusCode":403,"code":"AUTHORIZATION_MISSING"}'],
+  ])('fails on a 401 with %s, which is not the refusal of our guard', async (_, body) => {
+    const { url, problems } = await check(() => refuses({ body }));
+
+    expect(problems).toEqual([
+      `The API answered 401 at ${url} without ${REFUSAL}, so the guard of the API did not answer`,
+    ]);
+  });
+
+  it('fails when CORS does not let the web read the refusal', async () => {
+    const { problems } = await check(() => refuses({ origin: 'http://127.0.0.1:8080' }));
+
+    expect(problems).toEqual([
+      'The API does not let https://cocotta.pages.dev read /me (Access-Control-Allow-Origin: http://127.0.0.1:8080). Check CORS_ALLOWED_ORIGINS',
+    ]);
+  });
+
+  it('fails when nothing answers', async () => {
+    server = await serve(() => ({}));
+    const apiUrl = server.origin;
+    server.close();
+
+    const problems = await checkMe({ apiUrl, webOrigin: web, ...FAST, log: quiet });
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(new RegExp(`^The API did not answer at ${apiUrl}/me: `));
+  });
+});
+
 describe('checkWeb', () => {
   const NEW = indexHtml('n3w-bu1ld');
   const OLD = indexHtml('0ld-bu1ld');
   const assets = assetPaths(NEW);
   const entry = '/assets/index-n3w-bu1ld.js';
+  const policy = POLICY;
   let server;
   /** The path of every request that the site got, in order. */
   let requested;
@@ -390,19 +626,19 @@ describe('checkWeb', () => {
   it('passes when / serves this build and every header is as _headers says', async () => {
     const webOrigin = await site({ builds: [NEW] });
 
-    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([]);
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([]);
   });
 
   it('waits while / still serves the previous build', async () => {
     const webOrigin = await site({ builds: [OLD, OLD, NEW] });
 
-    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([]);
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([]);
   });
 
   it('fails when / never serves this build', async () => {
     const webOrigin = await site({ builds: [OLD] });
 
-    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
       `${webOrigin}/ does not serve this build: it does not load /assets/index-n3w-bu1ld.js, /assets/index-n3w-bu1ld.css`,
     ]);
   });
@@ -414,16 +650,136 @@ describe('checkWeb', () => {
       const webOrigin = await site({ builds: [NEW], stale: { [path]: 2 } });
 
       expect(
-        await checkWeb({ webOrigin, assets, entry, ...FAST, log: (line) => lines.push(line) }),
+        await checkWeb({
+          webOrigin,
+          assets,
+          entry,
+          policy,
+          ...FAST,
+          log: (line) => lines.push(line),
+        }),
       ).toEqual([]);
       // Once each, after the attempt that found everything right.
       expect(lines).toEqual([
         `ok   ${webOrigin}/ serves this build`,
         ...NO_CACHE_PATHS.map((each) => `ok   ${each}: ${NO_CACHE}`),
         `ok   ${entry}: ${IMMUTABLE}`,
+        'ok   each of them has the three security headers, once, and / has the policy of this build',
       ]);
     },
   );
+
+  it('checks the three headers of ADR-0014', () => {
+    expect(SECURITY_HEADERS).toEqual(SECURITY);
+  });
+
+  it.each([...NO_CACHE_PATHS.filter((path) => path !== '/index.html'), entry])(
+    'fails when %s misses a security header',
+    async (path) => {
+      const body = path.startsWith('/assets/') ? '//' : NEW;
+      const cache = path === entry ? IMMUTABLE : NO_CACHE;
+      const webOrigin = await site({
+        builds: [NEW],
+        override: {
+          [path]: {
+            headers: { 'cache-control': cache, 'x-content-type-options': undefined },
+            body,
+          },
+        },
+      });
+
+      // `/index.html` ends at `/`, so what `/` misses is missing there too.
+      const named = path === '/' ? ['/', '/index.html'] : [path];
+      expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual(
+        named.map((each) => `${each} answered with X-Content-Type-Options: none, not nosniff`),
+      );
+    },
+  );
+
+  it.each([
+    ['Content-Security-Policy', "frame-ancestors 'none'"],
+    ['X-Content-Type-Options', 'nosniff'],
+    ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+  ])('fails when %s comes twice, as when two places set it', async (name, value) => {
+    const headers = { 'cache-control': NO_CACHE, [name.toLowerCase()]: [value, value] };
+    const webOrigin = await site({ builds: [NEW], override: { '/sw.js': { headers } } });
+
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
+      `/sw.js answered with ${name}: ${value}, ${value}, not ${value}`,
+    ]);
+  });
+
+  it('names every header that is wrong in one file', async () => {
+    const headers = { 'cache-control': 'max-age=3600', 'referrer-policy': 'no-referrer' };
+    const webOrigin = await site({ builds: [NEW], override: { '/sw.js': { headers } } });
+
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
+      `/sw.js answered with Cache-Control: max-age=3600, not ${NO_CACHE}`,
+      '/sw.js answered with Referrer-Policy: no-referrer, not strict-origin-when-cross-origin',
+    ]);
+  });
+
+  it('waits while / still serves the policy of another build', async () => {
+    const other = indexHtml('n3w-bu1ld', { policy: policyFor('https://api.example.com') });
+    const webOrigin = await site({ builds: [other, other, NEW, NEW] });
+
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([]);
+  });
+
+  it.each([
+    ['the policy of another build', { policy: policyFor('https://api.example.com') }],
+    ['no policy', { policy: '' }],
+  ])('fails when / serves the files of this build with %s', async (_, options) => {
+    const webOrigin = await site({ builds: [indexHtml('n3w-bu1ld', options)] });
+
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
+      `${webOrigin}/ does not carry the content security policy of this build in its <meta>`,
+    ]);
+  });
+
+  it('fails when the build has no policy, before any request', async () => {
+    const webOrigin = await site({ builds: [NEW] });
+
+    expect(
+      await checkWeb({ webOrigin, assets, entry, policy: undefined, ...FAST, log: quiet }),
+    ).toEqual(['The index.html of this build has no content security policy in one <meta>']);
+    expect(requested).toEqual([]);
+  });
+
+  it.each([
+    'http://127.0.0.1:9099',
+    'http://auth.example.com:9099',
+    'http:',
+    'localhost:9099',
+    'https://localhost',
+    '127.0.0.1:9099',
+    'HTTP://LOCALHOST:9099',
+  ])('fails when the policy of the build names %s, before any request', async (source) => {
+    const webOrigin = await site({ builds: [NEW] });
+
+    expect(
+      await checkWeb({
+        webOrigin,
+        assets,
+        entry,
+        policy: policyFor(`https://api.example.com ${source}`),
+        ...FAST,
+        log: quiet,
+      }),
+    ).toEqual([
+      `The content security policy of this build names ${source}: a local address, as the one of the emulator, must not reach the public web (ADR-0014)`,
+    ]);
+    expect(requested).toEqual([]);
+  });
+
+  it('accepts a host that only contains those names', async () => {
+    const other = policyFor('https://localhost.example.com https://http.example.com');
+    const webOrigin = await site({ builds: [indexHtml('n3w-bu1ld', { policy: other })] });
+
+    expect(
+      await checkWeb({ webOrigin, assets, entry, policy: other, ...FAST, log: quiet }),
+    ).toEqual([]);
+  });
 
   it('fails when a header stays wrong on every attempt, and names the last value', async () => {
     const respond = pages({ builds: [NEW] });
@@ -431,11 +787,11 @@ describe('checkWeb', () => {
     server = await serve((path) => {
       if (path !== '/sw.js') return respond(path);
       asked += 1;
-      return { headers: { 'cache-control': `max-age=${String(asked)}` } };
+      return { headers: { ...SECURITY, 'cache-control': `max-age=${String(asked)}` } };
     });
 
     expect(
-      await checkWeb({ webOrigin: server.origin, assets, entry, ...FAST, log: quiet }),
+      await checkWeb({ webOrigin: server.origin, assets, entry, policy, ...FAST, log: quiet }),
     ).toEqual([
       `/sw.js answered with Cache-Control: max-age=${String(FAST.attempts)}, not ${NO_CACHE}`,
     ]);
@@ -449,7 +805,7 @@ describe('checkWeb', () => {
       override: { '/assets/index-n3w-bu1ld.js': { headers: { 'cache-control': joined } } },
     });
 
-    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
       `/assets/index-n3w-bu1ld.js answered with Cache-Control: ${joined}, not ${IMMUTABLE}`,
     ]);
   });
@@ -460,7 +816,7 @@ describe('checkWeb', () => {
       override: { '/sw.js': { headers: { 'cache-control': 'max-age=3600' } } },
     });
 
-    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
       `/sw.js answered with Cache-Control: max-age=3600, not ${NO_CACHE}`,
     ]);
   });
@@ -471,7 +827,7 @@ describe('checkWeb', () => {
       override: { '/manifest.webmanifest': { status: 404 }, '/recetas': { body: NEW } },
     });
 
-    expect(await checkWeb({ webOrigin, assets, entry, ...FAST, log: quiet })).toEqual([
+    expect(await checkWeb({ webOrigin, assets, entry, policy, ...FAST, log: quiet })).toEqual([
       '/manifest.webmanifest answered 404, not 200',
       `/recetas answered with Cache-Control: none, not ${NO_CACHE}`,
     ]);
@@ -495,16 +851,16 @@ describe('checkWeb', () => {
     });
 
     expect(
-      await checkWeb({ webOrigin, assets: assetPaths(html), entry, ...FAST, log: quiet }),
+      await checkWeb({ webOrigin, assets: assetPaths(html), entry, policy, ...FAST, log: quiet }),
     ).toEqual([`${entry} answered with Cache-Control: ${NO_CACHE}, not ${IMMUTABLE}`]);
   });
 
   it('fails when the build has no entry script, because no asset is then sure to load', async () => {
     const webOrigin = await site({ builds: [NEW] });
 
-    expect(await checkWeb({ webOrigin, assets, entry: undefined, ...FAST, log: quiet })).toEqual([
-      'The index.html of this build has no <script type="module"> from /assets/',
-    ]);
+    expect(
+      await checkWeb({ webOrigin, assets, entry: undefined, policy, ...FAST, log: quiet }),
+    ).toEqual(['The index.html of this build has no <script type="module"> from /assets/']);
     expect(requested).toEqual([]);
   });
 });
@@ -517,9 +873,11 @@ describe('the script, as the workflow runs it', () => {
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), 'cocotta-deployment-'));
     web = await serve(pages({ builds: [indexHtml('n3w-bu1ld')] }));
-    api = await serve(() => ({
+    api = await serve((path) => ({
+      status: path === '/me' ? 401 : 200,
       headers: { 'content-type': 'application/json', 'access-control-allow-origin': web.origin },
-      body: '{"status":"ok"}',
+      body:
+        path === '/me' ? '{"statusCode":401,"code":"AUTHORIZATION_MISSING"}' : '{"status":"ok"}',
     }));
     await writeFile(join(folder, 'service.json'), JSON.stringify(service({ url: api.origin })));
     await writeFile(join(folder, 'index.html'), indexHtml('n3w-bu1ld'));
@@ -534,6 +892,7 @@ describe('the script, as the workflow runs it', () => {
   const apiArgs = (revision, service = join(folder, 'service.json')) => [
     `--service=${service}`,
     `--revision=${revision}`,
+    `--project=${PROJECT}`,
     `--web-origin=${web.origin}`,
   ];
   const webArgs = (index = join(folder, 'index.html')) => [
@@ -547,6 +906,8 @@ describe('the script, as the workflow runs it', () => {
     expect(code).toBe(0);
     expect(stdout).toContain(`ok   ${REVISION} is ready`);
     expect(stdout).toContain(`ok   ${api.origin}/health`);
+    expect(stdout).toContain(`ok   ${api.origin}/me`);
+    expect(stdout).toContain(`ok   the service signs in with ${PROJECT}`);
     expect(stdout).not.toContain('/assets/');
   });
 
@@ -556,6 +917,28 @@ describe('the script, as the workflow runs it', () => {
     expect(code).toBe(0);
     expect(stdout).toContain('ok   /assets/index-n3w-bu1ld.js');
     expect(stdout).not.toContain('/health');
+    expect(stdout).not.toContain('/me');
+  });
+
+  it('ends with 1 when the project of the service is not the one of --project', async () => {
+    const args = apiArgs(REVISION).map((arg) =>
+      arg.startsWith('--project=') ? '--project=another-project' : arg,
+    );
+
+    const { code, stderr } = await run(...args);
+
+    expect(code).toBe(1);
+    expect(stderr).toContain(`FIREBASE_PROJECT_ID of the service is "${PROJECT}"`);
+  });
+
+  it('ends with 1 when the build names the emulator', async () => {
+    const path = join(folder, 'index.html');
+    await writeFile(path, indexHtml('n3w-bu1ld', { policy: policyFor('http://127.0.0.1:9099') }));
+
+    const { code, stderr } = await run(...webArgs(path));
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('names http://127.0.0.1:9099');
   });
 
   it('checks everything at once', async () => {
@@ -577,9 +960,21 @@ describe('the script, as the workflow runs it', () => {
   });
 
   it.each([
-    [[], '--web-origin; --service and --revision, or --index'],
-    [['--web-origin=https://cocotta.pages.dev'], '--service and --revision, or --index'],
-    [['--web-origin=https://cocotta.pages.dev', '--service=service.json'], '--revision'],
+    [[], '--web-origin; --service, --revision and --project, or --index'],
+    [['--web-origin=https://cocotta.pages.dev'], '--service, --revision and --project, or --index'],
+    [['--web-origin=https://cocotta.pages.dev', '--service=service.json'], '--revision; --project'],
+    [
+      ['--web-origin=https://cocotta.pages.dev', '--service=service.json', '--project=a-project'],
+      '--revision',
+    ],
+    [
+      [
+        '--web-origin=https://cocotta.pages.dev',
+        '--service=service.json',
+        `--revision=${REVISION}`,
+      ],
+      '--project',
+    ],
   ])('ends with 1 and names what is missing from %j', async (args, missing) => {
     const { code, stderr } = await run(...args);
 

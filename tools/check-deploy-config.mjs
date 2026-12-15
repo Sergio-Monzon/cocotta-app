@@ -7,7 +7,8 @@
 // with another shape fails too, here, and not halfway through the deploy.
 //
 // The workflow passes the variables as they are, and for the secret only whether it exists, never
-// its value. None of the variables is a secret, so a message repeats the value, except a DSN.
+// its value. None of the variables is a secret, so a message repeats the value, except a DSN and
+// the web key, which ADR-0011 keeps out of every log.
 import { appendFileSync } from 'node:fs';
 
 /** The settings that every deploy needs, in the order of the guide. The last one is the secret. */
@@ -16,6 +17,7 @@ export const SETTINGS = [
   'GCP_WORKLOAD_IDENTITY_PROVIDER',
   'GCP_DEPLOY_SERVICE_ACCOUNT',
   'GCP_RUNTIME_SERVICE_ACCOUNT',
+  'FIREBASE_WEB_API_KEY',
   'CLOUDFLARE_ACCOUNT_ID',
   'CLOUDFLARE_PAGES_PROJECT',
   'PAGES_ORIGIN',
@@ -65,6 +67,11 @@ const SHAPES = {
 /** A DSN of sentry.io: a public key, a host and a project number, and nothing that could split it. */
 const DSN = /^https:\/\/[0-9a-f]+@[a-z0-9.-]+\/\d+$/;
 
+/** What a web key is made of, as the build of the web checks it (`identity-config.ts`, ADR-0011). */
+const WEB_API_KEY = /^[A-Za-z0-9_-]+$/;
+/** What Compose and `pnpm dev:web` use as the web key: it has the shape of one, and is none. */
+const EMULATOR_WEB_API_KEY = 'emulator-accepts-any-key';
+
 const isSet = (value) => typeof value === 'string' && value.trim() !== '';
 const secretIsSet = (env) => env[SECRET_FLAG] === 'true';
 
@@ -100,6 +107,20 @@ function invalid(env) {
     problems.push(
       'GCP_DEPLOY_SERVICE_ACCOUNT and GCP_RUNTIME_SERVICE_ACCOUNT must be two different accounts',
     );
+  }
+
+  // Public, and still never repeated (ADR-0011).
+  if (present('FIREBASE_WEB_API_KEY')) {
+    if (!WEB_API_KEY.test(env.FIREBASE_WEB_API_KEY)) {
+      problems.push(
+        'FIREBASE_WEB_API_KEY must be the web key of the project, as Identity Platform shows it: ' +
+          'only letters, digits, hyphens and underscores',
+      );
+    } else if (env.FIREBASE_WEB_API_KEY === EMULATOR_WEB_API_KEY) {
+      problems.push(
+        'FIREBASE_WEB_API_KEY is the filler of the local emulator, not the web key of the project',
+      );
+    }
   }
 
   // A DSN is not a secret, but logs keep whatever they are given, so it is never repeated here.
