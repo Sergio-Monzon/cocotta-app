@@ -8,6 +8,7 @@ import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync';
 import {
+  arrivedAccountDeleted,
   arrivedSignedOut,
   ONBOARDING_PATH,
   RESET_PASSWORD_PATH,
@@ -18,7 +19,7 @@ import {
   VERIFY_EMAIL_PATH,
 } from './return-path';
 import { signInToAccount, type Credentials, type SignInErrorId } from './sign-in';
-import { SignInView } from './sign-in-view';
+import { SignInView, type SignInArrivalId } from './sign-in-view';
 
 interface SignInContainerProps {
   /** The API client of the page, which signs its requests with the token of the session. */
@@ -37,6 +38,13 @@ interface SignInContainerProps {
 interface Screen {
   sending: boolean;
   errorId?: SignInErrorId;
+}
+
+/** What c1 says of how the person arrived, from the state of the history, or nothing. */
+function arrivalOf(state: unknown): SignInArrivalId | undefined {
+  if (arrivedSignedOut(state)) return 'sesion.cerrada';
+  if (arrivedAccountDeleted(state)) return 'cuenta.borrada';
+  return undefined;
 }
 
 /** Where an account goes once it is in: c7, 17a, the way back or home, in that order. */
@@ -66,15 +74,16 @@ export function SignInContainer({
   // state, so that two presses before the page renders again still send once.
   const signingIn = useRef(false);
   const onScreen = useOnScreen();
-  // «Info: has cerrado la sesión…» when c1 opens after the person signed out (D-AUTHEXTRA), from the
-  // state of the history. After the first paint, so that the live region of the form is already on
-  // the page when the message arrives, and a screen reader announces it (G2 § 0.5).
+  // «Info: has cerrado la sesión…» when c1 opens after the person signed out (D-AUTHEXTRA), and
+  // «Info: hemos borrado tu cuenta.» after the account was deleted (D-DELETE), from the state of the
+  // history. After the first paint, so that the live region of the form is already on the page when
+  // the message arrives, and a screen reader announces it (G2 § 0.5).
   const arrived = useHistoryState<unknown>();
-  const signedOut = arrivedSignedOut(arrived);
-  const [notice, setNotice] = useState(false);
+  const arrival = arrivalOf(arrived);
+  const [notice, setNotice] = useState<SignInArrivalId | undefined>(undefined);
   useEffect(() => {
-    setNotice(signedOut);
-  }, [signedOut]);
+    setNotice(arrival);
+  }, [arrival]);
   // D-SIGNUPAFTER201 (WCAG 3.3.7): the email written on c4, which created the account and could not
   // sign it in, from the state of the history, as the text that the field starts with. Read once,
   // and then the entry of c1 lets it go, as c8 does, so that going back and forth brings it back no
@@ -112,7 +121,7 @@ export function SignInContainer({
     <SignInView
       sending={screen.sending}
       errorId={screen.errorId}
-      arrivalId={notice ? 'sesion.cerrada' : undefined}
+      arrivalId={notice}
       email={typed}
       onSubmit={(credentials) => {
         void signIn(credentials);

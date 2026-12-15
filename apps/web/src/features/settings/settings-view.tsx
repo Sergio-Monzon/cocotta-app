@@ -7,6 +7,7 @@ import { OnboardingOptions } from '../../shared/ui/molecules/onboarding-options/
 import { Status } from '../../shared/ui/molecules/status/status';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
 import { ALIAS_SIGIL, CHANGE_ALIAS_PATH } from '../change-alias/alias-state';
+import { DELETE_ACCOUNT_PATH } from '../delete-account/delete-account-route';
 import {
   ONBOARDING_OPTIONS as OPTIONS,
   type OnboardingAnswer,
@@ -55,6 +56,11 @@ export interface SettingsViewProps {
    * a story needs nothing.
    */
   onChangeAlias?: (() => void) | undefined;
+  /**
+   * «Borrar la cuenta» was followed with a plain click or key: the screen opens c13 itself, marked as
+   * opened from here. Optional, so that a story needs nothing: without it, the link opens c13.
+   */
+  onDeleteAccount?: (() => void) | undefined;
   onSignOut: () => void;
   /** The option that a press or an arrow key chooses, which is saved at once. */
   onChooseAnswer: (answer: OnboardingAnswer) => void;
@@ -67,11 +73,12 @@ export interface SettingsViewProps {
 /**
  * c10, Perfil › Ajustes, and c12, with another zone on the device (G2 § 15): the title «Ajustes»
  * and its sections, each a `FormPageGroup` with its `h2`, in the order of G2: «Alias», «¿Cómo sueles
- * cocinar?», «Zona horaria», «Accesibilidad» and «Cuenta». T13 adds «Borrar la cuenta» at the end.
- * «Volver» goes in the header of the page (`app.tsx`).
+ * cocinar?», «Zona horaria», «Accesibilidad» and «Cuenta», which ends the page with «Borrar la
+ * cuenta», a link to c13 (D-DELETE). «Volver» goes in the header of the page (`app.tsx`).
  *
  * Until the account is read, or when it cannot be, the sections that depend on it do not show: the
- * title and «Cuenta», which does not need it, so «Cerrar sesión» is always there. G2 draws neither
+ * title and «Cuenta», which does not need it, so «Cerrar sesión» and «Borrar la cuenta» are always
+ * there. G2 draws neither
  * state, so the failure takes the place of the sections with the error of the form (`comun.*`).
  */
 export function SettingsView({
@@ -80,6 +87,7 @@ export function SettingsView({
   account,
   loadFailureId,
   onChangeAlias,
+  onDeleteAccount,
   onSignOut,
   onChooseAnswer,
   onUseDeviceZone,
@@ -282,6 +290,24 @@ export function SettingsView({
         <p id={helpId} className={styles.help}>
           <FormattedMessage id="sesion.cerrar.ayuda" />
         </p>
+        {/* Before the router sees a plain click or key: the screen opens c13 itself, with the mark
+            of Ajustes in its entry of the history, which `Link` of `shared/ui` cannot carry. A click
+            with a modifier or another button stays the browser's, as the router leaves it. */}
+        <span
+          onClickCapture={(event) => {
+            const plain =
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey;
+            if (!plain || onDeleteAccount === undefined) return;
+            event.preventDefault();
+            onDeleteAccount();
+          }}
+        >
+          <Link href={DELETE_ACCOUNT_PATH} labelId="cuenta.borrar.titulo" />
+        </span>
       </FormPageGroup>
     </FormPage>
   );

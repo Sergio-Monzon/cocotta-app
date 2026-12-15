@@ -10,7 +10,9 @@ import { MeController } from './adapters/http/me.controller.js';
 import { KyselyAccountRepository } from './adapters/persistence/kysely-account-repository.js';
 import { KyselyAccountSettingsStore } from './adapters/persistence/kysely-account-settings-store.js';
 import { KyselySignUpStore } from './adapters/persistence/kysely-sign-up-store.js';
+import { noAccountPhotos } from './adapters/photos/no-account-photos.js';
 import { ACCOUNT_IDS, type AccountIds } from './application/ports/account-ids.js';
+import { ACCOUNT_PHOTOS, type AccountPhotos } from './application/ports/account-photos.js';
 import {
   ACCOUNT_REPOSITORY,
   type AccountRepository,
@@ -27,6 +29,7 @@ import {
 import { SIGN_UP_STORE, type SignUpStore } from './application/ports/sign-up-store.js';
 import { AuthenticateAccount } from './application/use-cases/authenticate-account.js';
 import { ChangeAlias } from './application/use-cases/change-alias.js';
+import { DeleteMyAccount } from './application/use-cases/delete-my-account.js';
 import { GetMyAccount } from './application/use-cases/get-my-account.js';
 import { SignUp } from './application/use-cases/sign-up.js';
 import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
@@ -56,6 +59,8 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
     },
     { provide: INVITATION_CODE_HASH, useValue: sha256InvitationCodeHash },
     { provide: ACCOUNT_IDS, useValue: randomAccountIds },
+    // No photos until M3, which connects the port to the ones it stores (ADR-0011).
+    { provide: ACCOUNT_PHOTOS, useValue: noAccountPhotos },
     { provide: CLOCK, useValue: systemClock },
     {
       // The use cases know nothing about NestJS, so factories build them (ADR-0004).
@@ -90,8 +95,18 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
       useFactory: (store: AccountSettingsStore, clock: Clock) => new ChangeAlias(store, clock),
       inject: [ACCOUNT_SETTINGS_STORE, CLOCK],
     },
+    {
+      provide: DeleteMyAccount,
+      useFactory: (
+        store: AccountSettingsStore,
+        photos: AccountPhotos,
+        identity: IdentityProvider,
+      ) => new DeleteMyAccount(store, photos, identity),
+      inject: [ACCOUNT_SETTINGS_STORE, ACCOUNT_PHOTOS, IDENTITY_PROVIDER],
+    },
   ],
-  // For the guard, which `AppModule` puts in front of every route.
-  exports: [AuthenticateAccount],
+  // For the guard, which `AppModule` puts in front of every route: who sent the request, and the
+  // clock that says whether its sign-in is recent (D-DELETERECENT).
+  exports: [AuthenticateAccount, CLOCK],
 })
 export class AccountsModule {}

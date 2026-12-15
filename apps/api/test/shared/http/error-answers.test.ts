@@ -39,12 +39,16 @@ const EXPECTED: Record<string, number> = {
   IDENTITY_EMAIL_EXISTS_INVITATION_SPENT: 409,
   // Two sign-ups already wait for Identity Platform on this instance: later can work.
   SIGNUP_BUSY: 503,
+  ACCOUNT_DELETION_BUSY: 503,
   // The account changed its alias less than 30 local days ago (D-ALIASFREQ): the state of the
   // account, not the request, is what stands in the way, and the web shows the day from `GET /me`.
   ALIAS_CHANGE_TOO_SOON: 409,
   // The README account, whose alias nobody may change (D-READMEALIAS): the account, not the session
   // or the request, refuses it, and no other request of the same account changes that.
   ACCOUNT_PROTECTED: 403,
+  // DELETE /me with a sign-in of more than 5 minutes ago (D-DELETERECENT): a 403 and not a 401, so
+  // that the web asks for the password again instead of ending the session (D-DELETEAPI).
+  SIGN_IN_NOT_RECENT: 403,
 };
 
 describe('errorAnswerOf', () => {
@@ -73,6 +77,8 @@ describe('errorAnswerOf', () => {
     CODES.DATABASE_URL_INVALID,
     CODES.SIGNUP_NOT_COMMITTED,
     CODES.SIGNUP_USER_ORPHANED,
+    // DELETE /me could not commit after Identity Platform deleted the user (ADR-0011).
+    CODES.ACCOUNT_DELETION_NOT_COMMITTED,
     // Never answered: the sign-up turns it into a 503 or a 500 (D-SIGNUPORPHAN).
     CODES.IDENTITY_UID_EXISTS,
   ])('has no answer for %s, which is not in the contract', (code) => {

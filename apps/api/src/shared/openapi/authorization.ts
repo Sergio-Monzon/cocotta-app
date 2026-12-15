@@ -34,16 +34,24 @@ function guardAnswers(access: Exclude<Access, 'public'>): Record<string, GuardAn
   const noSession =
     'No session that the API accepts: no bearer token, one that Identity Platform does not ' +
     'accept, or no account here with its uid.';
+  const unverified = 'The account has not verified its email yet (D-PASSWORD)';
   return {
     401: guardAnswer(
-      access === 'fresh-session'
+      access === 'fresh-session' || access === 'recent-sign-in'
         ? `${noSession} Here Identity Platform is also asked whether the session was revoked, ` +
             'and a revoked one is refused too (D-FRESHSESSION).'
         : noSession,
     ),
     ...(access === 'signed-in'
       ? {}
-      : { 403: guardAnswer('The account has not verified its email yet (D-PASSWORD).') }),
+      : {
+          403: guardAnswer(
+            access === 'recent-sign-in'
+              ? `${unverified}, or its last sign-in was more than 5 minutes ago ` +
+                  '(SIGN_IN_NOT_RECENT, D-DELETERECENT).'
+              : `${unverified}.`,
+          ),
+        }),
     503: guardAnswer('Identity Platform did not answer, so the token could not be verified.'),
   };
 }
@@ -59,7 +67,11 @@ function addGuardAnswers(
 ): void {
   for (const [status, answer] of Object.entries(guard)) {
     const own = responses[status];
-    const reason = answer.description.charAt(0).toLowerCase() + answer.description.slice(1);
+    // After «Or», the guard's reason goes on in lowercase, unless it starts with a name of two
+    // capitalized words, as «Identity Platform», which keeps its capitals.
+    const reason = /^[A-Z]\w*\s+[A-Z]/.test(answer.description)
+      ? answer.description
+      : answer.description.charAt(0).toLowerCase() + answer.description.slice(1);
     responses[status] =
       own !== undefined && 'description' in own
         ? { ...answer, description: `${own.description} Or ${reason}` }

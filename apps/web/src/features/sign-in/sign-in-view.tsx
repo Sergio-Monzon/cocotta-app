@@ -11,8 +11,11 @@ import { RESET_PASSWORD_PATH } from './return-path';
 import type { Credentials, SignInErrorId } from './sign-in';
 import styles from './sign-in-view.module.css';
 
-/** What c1 says when the person arrives from another screen, as after signing out (G2 § 15). */
-export type SignInArrivalId = Extract<MessageId, 'sesion.cerrada'>;
+/**
+ * What c1 says when the person arrives from another screen, as after signing out or deleting the
+ * account (G2 § 15).
+ */
+export type SignInArrivalId = Extract<MessageId, 'sesion.cerrada' | 'cuenta.borrada'>;
 
 export interface SignInViewProps {
   /** While it signs in: «Iniciar sesión» is inactive, and «Info: iniciando sesión…» says so (c3). */

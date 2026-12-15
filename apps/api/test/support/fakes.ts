@@ -51,7 +51,8 @@ export function fakeIdentity(tokens: FakeTokens = {}) {
       },
     ),
     createUser: vi.fn(notForTheGuard),
-    deleteUser: vi.fn(notForTheGuard),
+    // Typed as the port, so that a test of `DELETE /me` can make it resolve or fail.
+    deleteUser: vi.fn<IdentityProvider['deleteUser']>(notForTheGuard),
     revokeRefreshTokens: vi.fn(notForTheGuard),
   } satisfies IdentityProvider;
 }

@@ -12,10 +12,11 @@ import type { Reflector } from '@nestjs/core';
  *   `GET /me`, which tells the web what state the account is in (D-PASSWORD).
  * - `verified`: all of that, and the email verified. Every route that says nothing else.
  * - `fresh-session`: all of that, and Identity Platform asked, on this request, whether the session
- *   was revoked (`checkRevoked`). Only what cannot be undone: changing the alias, and deleting the
- *   account in T13 (D-FRESHSESSION).
+ *   was revoked (`checkRevoked`). Only what cannot be undone: changing the alias (D-FRESHSESSION).
+ * - `recent-sign-in`: all of that, and a sign-in of 5 minutes ago at most (`signedInAt`). Only
+ *   deleting the account (D-DELETERECENT, D-DELETEAPI).
  */
-export type Access = 'public' | 'signed-in' | 'verified' | 'fresh-session';
+export type Access = 'public' | 'signed-in' | 'verified' | 'fresh-session' | 'recent-sign-in';
 
 const ACCESS = 'cocotta:access';
 
@@ -38,11 +39,22 @@ export function AllowUnverifiedEmail(): CustomDecorator {
  * cannot be undone asks for it (D-FRESHSESSION, ADR-0011). Without it, a revoked session still
  * works for up to the hour that its token lasts. The token never leaves the guard.
  *
- * Only `checkRevoked`. A recent sign-in (`signedInAt`), which deleting the account will also need,
- * is for T13 to add.
+ * Only `checkRevoked`. Deleting the account also asks for a recent sign-in, with
+ * `@RequireRecentSignIn()`.
  */
 export function RequireFreshSession(): CustomDecorator {
   return SetMetadata(ACCESS, 'fresh-session' satisfies Access);
+}
+
+/**
+ * Everything that `@RequireFreshSession()` asks for, and a sign-in of 5 minutes ago at most: the
+ * person typed the password again just before (D-DELETERECENT). Only deleting the account asks for
+ * it, so changing the alias does not (D-DELETEAPI). An older sign-in is a 403 with
+ * `SIGN_IN_NOT_RECENT`, not a 401: the session still works, and the web asks for the password again.
+ * A stolen token that is still valid, or a tab left open, cannot delete the account (ADR-0011).
+ */
+export function RequireRecentSignIn(): CustomDecorator {
+  return SetMetadata(ACCESS, 'recent-sign-in' satisfies Access);
 }
 
 /**

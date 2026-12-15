@@ -79,6 +79,12 @@ export function fakeAccountSettingsStore(
         });
         return Promise.resolve();
       },
+      delete: (id) => {
+        steps.push('delete');
+        // The key of its alias stays in the table, retired, as in Postgres (ADR-0013 § 6).
+        if (!draft.rows.delete(id)) return Promise.reject(new Error('The fake has no such row.'));
+        return Promise.resolve();
+      },
     };
   }
 

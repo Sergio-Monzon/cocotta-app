@@ -10,6 +10,10 @@ import { createAccessibilitySheetOpener } from '../features/accessibility-settin
 import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
+import {
+  CONFIRM_DELETION_PATH,
+  DELETE_ACCOUNT_PATH,
+} from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
@@ -58,6 +62,16 @@ const SettingsContainer = lazy(() =>
 const ChangeAliasContainer = lazy(() =>
   import('../features/change-alias/change-alias-container').then((module) => ({
     default: module.ChangeAliasContainer,
+  })),
+);
+const DeleteAccountContainer = lazy(() =>
+  import('../features/delete-account/delete-account-container').then((module) => ({
+    default: module.DeleteAccountContainer,
+  })),
+);
+const ConfirmDeletionContainer = lazy(() =>
+  import('../features/delete-account/confirm-deletion-container').then((module) => ({
+    default: module.ConfirmDeletionContainer,
   })),
 );
 const OnboardingContainer = lazy(() =>
@@ -231,6 +245,23 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         <Route path={CHANGE_ALIAS_PATH}>
                           <RequireSession>
                             <ChangeAliasContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* c13 and c14, the two steps of deleting the account (D-DELETE), which
+                            «Borrar la cuenta» of c10 opens, also in the account of the README, whose
+                            deletion the API refuses. Without «Volver» in the header: G2 draws
+                            «Volver» and «Cancelar» on the screens. c14 only opens from c13. */}
+                        <Route path={DELETE_ACCOUNT_PATH}>
+                          <RequireSession>
+                            <DeleteAccountContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        <Route path={CONFIRM_DELETION_PATH}>
+                          <RequireSession>
+                            <ConfirmDeletionContainer
+                              client={apiClient}
+                              reportError={reportError}
+                            />
                           </RequireSession>
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account

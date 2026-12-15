@@ -8,7 +8,10 @@ import {
 } from '@cocotta/contracts';
 import {
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Patch,
   SerializeOptions,
   StandardSchemaSerializerInterceptor,
@@ -18,15 +21,22 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 
-import { AllowUnverifiedEmail, RequireFreshSession } from '../../../shared/auth/access.js';
+import {
+  AllowUnverifiedEmail,
+  RequireFreshSession,
+  RequireRecentSignIn,
+} from '../../../shared/auth/access.js';
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { ContractBody } from '../../../shared/http/contract-body.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { ChangeAlias } from '../../application/use-cases/change-alias.js';
+import { DeleteMyAccount } from '../../application/use-cases/delete-my-account.js';
 import { GetMyAccount } from '../../application/use-cases/get-my-account.js';
 import { UpdateMyAccount } from '../../application/use-cases/update-my-account.js';
 
@@ -45,6 +55,7 @@ export class MeController {
     private readonly getMyAccount: GetMyAccount,
     private readonly updateMyAccount: UpdateMyAccount,
     private readonly changeAliasOf: ChangeAlias,
+    private readonly deleteMyAccount: DeleteMyAccount,
   ) {}
 
   // The one route that an unverified email may call: it tells the web to show c7 (D-PASSWORD).
@@ -115,5 +126,34 @@ export class MeController {
     @ContractBody(changeAliasRequestSchema) { alias }: ChangeAliasRequest,
   ): Promise<MeResponse> {
     return this.changeAliasOf.execute(account, alias);
+  }
+
+  // Nothing undoes it, so the guard asks Identity Platform whether the session was revoked, and for
+  // a sign-in of 5 minutes ago at most: the web asks for the password just before (D-DELETERECENT,
+  // D-DELETEAPI). No body, and none in the answer: the interceptor lets `undefined` through.
+  @RequireRecentSignIn()
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description:
+      'The account is deleted, with its user in Identity Platform, which ends every session of ' +
+      'it. Its alias stays retired for good (ADR-0013).',
+  })
+  // The guard adds its own 403s, the unverified email and the sign-in that is not recent.
+  @ApiForbiddenResponse({
+    description:
+      'The README account, which anyone may use, is never deleted (ACCOUNT_PROTECTED, D-DELETE).',
+    schema: API_ERROR,
+  })
+  // The guard adds its own 503, when the token could not be verified.
+  @ApiServiceUnavailableResponse({
+    description:
+      'Identity Platform did not answer when asked to delete the user, so nothing was deleted ' +
+      '(IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it ' +
+      'takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work.',
+    schema: API_ERROR,
+  })
+  async remove(@CurrentAccount() account: SignedInAccount): Promise<void> {
+    await this.deleteMyAccount.execute(account);
   }
 }

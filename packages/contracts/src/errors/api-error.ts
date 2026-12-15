@@ -43,12 +43,17 @@ export const API_ERROR_CODES = [
   'IDENTITY_EMAIL_EXISTS_INVITATION_SPENT',
   // 503: the instance already runs the two sign-ups it takes at once (ADR-0011). Later can work.
   'SIGNUP_BUSY',
+  // 503: the instance already runs the two deletions of accounts it takes at once (ADR-0011).
+  'ACCOUNT_DELETION_BUSY',
   // 409: the alias changed less than 30 local days ago (D-ALIASFREQ). The web shows from which day
   // it can change again, which `GET /me` gives: this body carries no date (ADR-0011).
   'ALIAS_CHANGE_TOO_SOON',
-  // 403: the README account, which anyone may use, keeps its alias (D-READMEALIAS). `DELETE /me`
-  // answers it too, in T13 (D-DELETE).
+  // 403: the README account, which anyone may use, keeps its alias (D-READMEALIAS), and is never
+  // deleted (D-DELETE).
   'ACCOUNT_PROTECTED',
+  // 403: `DELETE /me` with a sign-in of more than 5 minutes ago (D-DELETERECENT). Not a 401: the
+  // session still works, and the web asks for the password again (D-DELETEAPI).
+  'SIGN_IN_NOT_RECENT',
 ] as const;
 
 /**

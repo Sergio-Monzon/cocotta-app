@@ -57,6 +57,34 @@ const SESSION_ENDED: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The session ended elsewhere while c14 checked the password again: those of `SESSION_ENDED`, and a
+ * user that no longer exists, which `_reauthenticate` gives as `auth/user-mismatch` (`@firebase/auth`
+ * 1.13.11, read on 8/12/2026). With the protection against email enumeration on, a deleted user may
+ * arrive as `auth/invalid-credential` instead, as a wrong password.
+ */
+const REAUTHENTICATION_SESSION_ENDED: ReadonlySet<string> = new Set([
+  ...SESSION_ENDED,
+  'auth/user-mismatch',
+]);
+
+/**
+ * Our error for a failure of `reauthenticateWithCredential` (c14), read from its `auth/…` code alone
+ * and as at sign-in, so that a wrong password, the throttle and the network stay apart. The person is
+ * signed in, so a session that ended elsewhere is its own case, and any other failure has its own
+ * code.
+ */
+export function reauthenticationFailure(failure: unknown): CodedError {
+  const code = authCode(failure);
+  if (code !== undefined && REAUTHENTICATION_SESSION_ENDED.has(code)) {
+    return new CodedError(CODES.IDENTITY_SESSION_ENDED);
+  }
+  const signIn = signInFailure(failure);
+  return signIn.code === CODES.IDENTITY_SIGN_IN_FAILED
+    ? new CodedError(CODES.IDENTITY_REAUTHENTICATION_FAILED)
+    : signIn;
+}
+
+/**
  * Our error for a failure of the SDK on c7 (G2 § 15): sending the verification email again, or
  * reading the person again with a new ID token. Read from its `auth/…` code alone.
  */

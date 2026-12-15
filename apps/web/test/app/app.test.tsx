@@ -741,6 +741,88 @@ describe('App', () => {
     });
   });
 
+  // G2 § 15, c13 and c14 (D-DELETE, D-DELETESCREENS), at their addresses of ADR-0012, loaded apart,
+  // each with the focus on its title and no «Volver» in the header: their ways back are «Volver»
+  // and «Cancelar» of the screen.
+  describe('at the screens to delete the account', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    const ACCOUNT = {
+      alias: 'maria',
+      emailVerified: true,
+      timeZone: 'Europe/Madrid',
+      pendingTimeZone: null,
+      onboardingAnswer: 'gusto',
+      aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+      accessibility: null,
+    };
+
+    it('opens c13 from «Borrar la cuenta» of Ajustes, and then c14 with «Continuar»', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/settings', session, () => Promise.resolve(Response.json(ACCOUNT)));
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      fireEvent.click(await screen.findByRole('link', { name: 'Borrar la cuenta' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Borrar la cuenta' });
+      expect(window.location.pathname).toBe('/settings/delete-account');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Borrar la cuenta · Cocotta');
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+
+      const confirm = await screen.findByRole('heading', {
+        level: 1,
+        name: 'Confirma que eres tú',
+      });
+      expect(window.location.pathname).toBe('/settings/delete-account/confirm');
+      expect(document.activeElement).toBe(confirm);
+      expect(document.title).toBe('Confirma que eres tú · Cocotta');
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+    });
+
+    it('sends to c13 whoever opens c14 without passing c13, in its place in the history', async () => {
+      const identity = fakeIdentity();
+      const session = createSession(() => Promise.resolve(identity.auth));
+      renderAt('/settings/delete-account/confirm', session, () =>
+        Promise.resolve(Response.json(ACCOUNT)),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+
+      await screen.findByRole('heading', { level: 1, name: 'Borrar la cuenta' });
+      expect(window.location.pathname).toBe('/settings/delete-account');
+    });
+
+    it.each(['/settings/delete-account', '/settings/delete-account/confirm'])(
+      'sends an account without its email verified from %s to c7',
+      async (path) => {
+        await renderSignedInAt(path, false);
+
+        await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+        expect(window.location.pathname).toBe('/verify-email');
+      },
+    );
+
+    it.each([
+      ['/settings/delete-account', '/sign-in?next=%2Fsettings%2Fdelete-account'],
+      ['/settings/delete-account/confirm', '/sign-in?next=%2Fsettings%2Fdelete-account%2Fconfirm'],
+    ])('sends whoever is signed out from %s to c1, with the way back to it', async (path, to) => {
+      await renderSignedOutAt(path);
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(to);
+    });
+  });
+
   // D-PASSWORD and ADR-0012: an account whose email is not verified only sees c7, from any address,
   // in place of that address. The public home page is no exception, once the page knows who it is.
   describe('with an account whose email is not verified', () => {

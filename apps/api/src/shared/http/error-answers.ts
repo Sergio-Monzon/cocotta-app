@@ -40,12 +40,17 @@ const STATUS = {
   [CODES.IDENTITY_EMAIL_EXISTS_INVITATION_SPENT]: 409,
   // Two sign-ups already wait for Identity Platform on this instance: later can work.
   [CODES.SIGNUP_BUSY]: 503,
+  // Two deletions already wait for Identity Platform on this instance: later can work.
+  [CODES.ACCOUNT_DELETION_BUSY]: 503,
   // `PATCH /me/alias` within the 30 days (D-ALIASFREQ): a conflict with the state of the account,
   // which no change to the request fixes (ADR-0011).
   [CODES.ALIAS_CHANGE_TOO_SOON]: 409,
   // The README account refuses what it protects, whoever holds its session (D-READMEALIAS): the
   // account forbids it, and no change to the request or wait will lift that (ADR-0011).
   [CODES.ACCOUNT_PROTECTED]: 403,
+  // `DELETE /me` with a sign-in of more than 5 minutes ago (D-DELETERECENT). A 403 and not a 401:
+  // the session is fine, and the web asks for the password again instead of ending it (D-DELETEAPI).
+  [CODES.SIGN_IN_NOT_RECENT]: 403,
 } as const satisfies Record<ApiErrorCode, number>;
 
 function isAnswered(code: string): code is ApiErrorCode {

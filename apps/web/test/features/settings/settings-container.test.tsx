@@ -13,6 +13,7 @@ import {
   peekSavedAlias,
   wasChangeAliasOpenedFromSettings,
 } from '../../../src/features/change-alias/alias-state';
+import { openedFromSettings } from '../../../src/features/delete-account/delete-account-route';
 import { arrivedSignedOut } from '../../../src/features/sign-in/return-path';
 import { deviceZone } from '../../../src/features/sign-up/device-zone';
 import { createApiClient } from '../../../src/shared/api/client';
@@ -113,7 +114,7 @@ function signOutButton() {
 }
 
 // G2 § 15, c10 and c12: «Ajustes», with the sections of T12 before «Cuenta», which keeps «Cerrar
-// sesión» and its help. T13 adds «Borrar la cuenta» at its end.
+// sesión» and its help, and «Borrar la cuenta» at its end (T13.3).
 describe('SettingsContainer', () => {
   beforeEach(() => {
     vi.stubGlobal('scrollTo', vi.fn());
@@ -185,8 +186,8 @@ describe('SettingsContainer', () => {
     expect(location.history).toEqual(['/settings']);
   });
 
-  // G2 § 15, c10: «Ajustes» and its five sections, in order, with «Cuenta» last (T13 adds «Borrar
-  // la cuenta» at its end).
+  // G2 § 15, c10: «Ajustes» and its five sections, in order, with «Cuenta» last («Borrar la cuenta»
+  // at its end has no title of its own).
   it('shows its sections in the order of G2, once the account has arrived', async () => {
     await openSettings();
 
@@ -344,6 +345,59 @@ describe('SettingsContainer', () => {
       fireEvent.click(link, init);
 
       expect(wasChangeAliasOpenedFromSettings()).toBe(false);
+    });
+  });
+
+  // G2 § 15, c10: «Borrar la cuenta», a link at the end of the page, after «Cerrar sesión» and its
+  // help (D-DELETE). It opens c13, marked in its entry of the history as opened from here, so that
+  // «Volver» of c13 and «Cancelar» of c14 return to this entry instead of adding another.
+  describe('«Borrar la cuenta»', () => {
+    const deleteLink = () => screen.getByRole('link', { name: 'Borrar la cuenta' });
+
+    it('is a link to c13, last in the page, after «Cerrar sesión» and its help', async () => {
+      await openSettings();
+
+      await screen.findByText('@maria');
+      const help = screen.getByText(
+        'Solo en este dispositivo: en los demás, la sesión sigue abierta.',
+      );
+      expect(deleteLink().getAttribute('href')).toBe('/settings/delete-account');
+      expect(
+        help.compareDocumentPosition(deleteLink()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect([...document.querySelectorAll('a[href], button')].at(-1)).toBe(deleteLink());
+    });
+
+    it('is there while the account has not arrived, as «Cerrar sesión»', async () => {
+      await openSettings(() => new Promise(() => undefined));
+
+      expect(deleteLink()).toBeDefined();
+    });
+
+    it('opens c13 as a new entry, marked as opened from Ajustes, when it is followed', async () => {
+      const { location, fetch } = await openSettings();
+      await screen.findByText('@maria');
+
+      fireEvent.click(deleteLink());
+
+      expect(location.history).toEqual(['/settings', '/settings/delete-account']);
+      expect(openedFromSettings(location.state)).toBe(true);
+      expect(fetch).toHaveBeenCalledOnce();
+      // The mark of c11 is another one: following this link does not set it.
+      expect(wasChangeAliasOpenedFromSettings()).toBe(false);
+    });
+
+    it.each([
+      ['a modifier key', { ctrlKey: true }],
+      ['another button', { button: 1 }],
+    ])('leaves %s to the browser, which opens it elsewhere', async (_name, init) => {
+      const { location } = await openSettings();
+      await screen.findByText('@maria');
+
+      fireEvent.click(deleteLink(), init);
+
+      expect(location.history).toEqual(['/settings']);
+      expect(openedFromSettings(location.state)).toBe(false);
     });
   });
 

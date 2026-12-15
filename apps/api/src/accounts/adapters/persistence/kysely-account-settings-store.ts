@@ -143,4 +143,11 @@ class KyselyAccountSettingsTransaction implements AccountSettingsTransaction {
       .where('id', '=', id)
       .execute();
   }
+
+  async delete(id: string): Promise<void> {
+    // `alias_keys` is never touched: the key of the alias stays there, retired (ADR-0013 § 6). The
+    // trigger `accounts_protected_from_deletion` refuses the README account, which the use case
+    // already refused with `ACCOUNT_PROTECTED` (D-DELETE).
+    await this.transaction.deleteFrom('accounts').where('id', '=', id).execute();
+  }
 }

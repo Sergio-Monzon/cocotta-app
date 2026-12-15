@@ -548,6 +548,53 @@
             "bearer": []
           }
         ]
+      },
+      "delete": {
+        "operationId": "MeController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "The account is deleted, with its user in Identity Platform, which ends every session of it. Its alias stays retired for good (ADR-0013)."
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. Here Identity Platform is also asked whether the session was revoked, and a revoked one is refused too (D-FRESHSESSION).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The README account, which anyone may use, is never deleted (ACCOUNT_PROTECTED, D-DELETE). Or the account has not verified its email yet (D-PASSWORD), or its last sign-in was more than 5 minutes ago (SIGN_IN_NOT_RECENT, D-DELETERECENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer when asked to delete the user, so nothing was deleted (IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/me/alias": {
@@ -807,8 +854,10 @@
               "IDENTITY_EMAIL_EXISTS",
               "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT",
               "SIGNUP_BUSY",
+              "ACCOUNT_DELETION_BUSY",
               "ALIAS_CHANGE_TOO_SOON",
-              "ACCOUNT_PROTECTED"
+              "ACCOUNT_PROTECTED",
+              "SIGN_IN_NOT_RECENT"
             ]
           }
         },

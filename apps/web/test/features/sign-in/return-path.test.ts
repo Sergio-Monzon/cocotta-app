@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACCOUNT_DELETED_STATE,
+  arrivedAccountDeleted,
   arrivedSignedOut,
   returnPathFrom,
   SIGNED_OUT_STATE,
@@ -79,10 +81,26 @@ describe('arrivedSignedOut', () => {
     expect(arrivedSignedOut(structuredClone(SIGNED_OUT_STATE))).toBe(true);
   });
 
-  it.each([null, undefined, {}, { cocotta: 'other' }, 'signed-out', 1])(
+  it.each([null, undefined, {}, { cocotta: 'other' }, 'signed-out', 1, ACCOUNT_DELETED_STATE])(
     'says nothing for any other state of the history (%#)',
     (state) => {
       expect(arrivedSignedOut(state)).toBe(false);
+    },
+  );
+});
+
+// G2 § 15, c1: «Info: hemos borrado tu cuenta.» after deleting the account (D-DELETE). The signal
+// travels in the state of the history, as the one of signing out, never in the address.
+describe('arrivedAccountDeleted', () => {
+  it('tells c1 that the account of the person has just been deleted', () => {
+    expect(arrivedAccountDeleted(ACCOUNT_DELETED_STATE)).toBe(true);
+    expect(arrivedAccountDeleted(structuredClone(ACCOUNT_DELETED_STATE))).toBe(true);
+  });
+
+  it.each([null, undefined, {}, { cocotta: 'other' }, 'account-deleted', 1, SIGNED_OUT_STATE])(
+    'says nothing for any other state of the history (%#)',
+    (state) => {
+      expect(arrivedAccountDeleted(state)).toBe(false);
     },
   );
 });

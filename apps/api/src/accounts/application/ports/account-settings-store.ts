@@ -1,7 +1,8 @@
 import type { AccountTimeZone } from '@cocotta/domain';
 
 // What `/me` reads and changes of an account, as its use cases see it (ADR-0004, ADR-0011): its
-// alias, its time zone, the answer of the onboarding and the choices of ACC-1. Each change goes
+// alias, its time zone, the answer of the onboarding and the choices of ACC-1, and its deletion
+// (`DELETE /me`). Each change goes
 // through a transaction that locks the row first, so that two of them on the same account wait for
 // each other. Nothing here names Kysely or SQL, so `application` stays free of them.
 
@@ -74,6 +75,12 @@ export interface AccountSettingsTransaction {
   reserveAliasKey(key: string): Promise<boolean>;
   /** Writes `changes` to the row of `id`, and to no other. */
   update(id: string, changes: AccountSettingsChanges): Promise<void>;
+  /**
+   * Deletes the row of `id`, and no other. The key of its alias stays in the table of keys,
+   * retired, so that nobody can take that alias again (ADR-0013 § 6). The table refuses to delete
+   * the README account, so the use case checks `protected` first, under the lock.
+   */
+  delete(id: string): Promise<void>;
 }
 
 export interface AccountSettingsStore {
