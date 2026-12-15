@@ -353,6 +353,8 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - Tramo 13, rama `feat/m2-web-signup` (T11), desde `develop` en `edc58ad`: 25 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 6 y el 7/12/2026, desde `9cd5d97` (empieza el tramo) hasta `8efde52` (c7 y 17a en ADR-0011). Fusionado en `develop` con el PR #60 (`006b7c6`) el 7/12/2026.
   - Fuera de los tramos, el 7/12/2026: el PR #61 (`0de857d`) sube `storybook` y `@storybook/react-vite` juntos a la 11.0.2 y les da un grupo propio en Dependabot, en lugar de los PR #58 y #59, que fallaban cada uno por separado; el PR #62 (`02af146`) pasa al reloj de Playwright la e2e del freno del tema (progreso de ese día). Antes se fusionó el PR #57 de Dependabot, con las versiones menores y de parche (`2298466`).
   - Tramo 14, rama `feat/m2-web-settings` (T12), desde `develop` en `0de857d`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 7 y el 8/12/2026, desde `6e454df` (empieza el tramo) hasta `a499efc` (las revisiones antes del PR). Fusionado en `develop` con el PR #65 (`30c73c1`) el 8/12/2026. Después entraron dos PR de Dependabot: #63 (`b63bc15`, la imagen de Node de la API) y #64 (`1e91793`, `actions/setup-node`).
+  - Tramo 15, rama `feat/m2-delete-account` (T13), desde `develop` en `1e91793`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 8 al 14/12/2026, desde `16e14a8` (empieza el tramo) hasta `2dc4cb1` (cierra T13), más `f216a8c`, que trae `develop` con el arreglo de `fastify`. Fusionado en `develop` con el PR #68 (`5bc9513`) el 15/12/2026.
+  - Fuera de los tramos, el 14 y el 15/12/2026: el PR #69 (`d8fe614`) fuerza `fastify` 5.12.9 por tres avisos altos de Snyk, con la autorización del PO, y saca Storybook del grupo `minor-and-patch` de Dependabot, que lo había vuelto a partir (#66 y #67); los de Dependabot #70 (`90ed597`, la imagen de Node de la API), #71 (`b07f45b`, Storybook 11.0.5, ya con sus dos paquetes juntos) y #72 (`6361823`, 14 versiones menores y de parche, con `5eb8302`: el rango `latin-ext` de Fraunces 5.3.2 en `fonts.css`).
 
 ## Progreso
 
@@ -2139,4 +2141,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T13 está completo y revisado. Lo siguiente es el PR del tramo 15 contra `develop`, con el OK del PO.
+T13 está en `develop`. Sigue T14, el despliegue con Identity Platform, en la rama `feat/m2-deployment` (tramo 16), desde `develop` en `6361823`.
