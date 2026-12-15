@@ -50,6 +50,8 @@ function fakeSdk() {
   const auth = {
     name: 'the auth',
     currentUser: user as User | null,
+    // As the SDK creates it: with no language, so nothing says in which one to write the emails.
+    languageCode: null as string | null,
     onIdTokenChanged: vi.fn(() => unsubscribe),
     signOut: vi.fn(() => Promise.resolve()),
   };
@@ -158,6 +160,15 @@ describe('createIdentityLoader', () => {
 
     expect(sdk.initializeAuth).toHaveBeenCalledOnce();
     expect(sdk.initializeAuth.mock.calls[0]).toStrictEqual([app, { persistence }]);
+  });
+
+  // The SDK sends it with each request (`X-Firebase-Locale`), also with the ones that send an email.
+  it('asks Identity Platform for its emails in Spanish, the language of the interface', async () => {
+    const { auth, importSdk } = fakeSdk();
+
+    await createIdentityLoader(CONFIG, importSdk)();
+
+    expect(auth.languageCode).toBe('es');
   });
 
   it('connects to the emulator that the build names, right after Auth starts, with no banner', async () => {
