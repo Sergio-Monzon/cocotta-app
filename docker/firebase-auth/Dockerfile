@@ -1,6 +1,6 @@
 # Firebase Auth emulator, for local development only. There is no official image, and this avoids
 # depending on a third party. The emulator is JavaScript and needs no Java, unlike other emulators.
-FROM node:24.23.0-trixie-slim
+FROM node:24.24.0-trixie-slim
 
 # No install scripts: the Auth emulator does not need what they build. This version is exact, but
 # firebase-tools publishes no lockfile, so its own dependencies can change between clean builds.

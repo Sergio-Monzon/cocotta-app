@@ -1,7 +1,7 @@
 # The web for the local environment, served as the static files that Cloudflare Pages will serve in
 # production (ADR-0004). Built from the repository root:
 #   docker build -f docker/web/Dockerfile --build-arg VITE_API_BASE_URL=http://127.0.0.1:3000 .
-FROM node:24.23.0-trixie-slim AS build
+FROM node:24.24.0-trixie-slim AS build
 WORKDIR /repo
 # Corepack reads the pnpm version from `packageManager` in `package.json`, so it is written only once.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
