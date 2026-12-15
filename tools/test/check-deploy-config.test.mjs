@@ -151,7 +151,7 @@ describe('checkDeployConfig', () => {
     expect(problems[0]).not.toContain(value);
   });
 
-  // The web key is public, but ADR-0011 keeps it out of every message, as a DSN.
+  // The web key is public, but this script never repeats it, as a DSN.
   it.each([
     ['a colon, which the SDK refuses', 'web:key'],
     ['a space copied with it', 'web-key_for-the-tests-0 '],

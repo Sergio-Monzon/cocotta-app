@@ -15,8 +15,9 @@
 // It reads what `gcloud run services describe --format=json` printed and the `index.html` of the
 // build, and only sends GET requests. A Cloud Run instance can take a few seconds to start, Pages a
 // few more to serve a new deployment at its address, and its edge can still answer a file as the
-// previous deployment did after that (ADR-0007). So `/health` and `/me` are retried, and so is the
-// whole web: `/` with this build and every header, until all of them are right in the same attempt.
+// previous deployment did after that (ADR-0007). Cloud Run also takes a moment to move the traffic,
+// and meanwhile the previous revision answers. So `/health` and `/me` are retried until each answer
+// is right, and so is the whole web: `/` with this build and every header, all in the same attempt.
 // What the two files say cannot change, so it is judged once. A retried check that keeps failing
 // ends after about a minute when each attempt fails at once, and after about 5 minutes at worst,
 // when each one waits for its time limit: 12 × 20 s + 11 × 5 s. The two checks of the API run at the
@@ -180,15 +181,14 @@ export function contentPolicy(indexHtml) {
 }
 
 /**
- * The sources of the policy that only a build for local use names: the emulator, which is always on
+ * A source of a policy that only a build for local use names: the emulator, which is always on
  * `http:`, and anything on the machine of the visitor.
  */
+const LOCAL_HOST = String.raw`(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])`;
+const LOCAL_SOURCE = new RegExp(`^http:|^(?:[a-z]+://)?${LOCAL_HOST}(?:[:/]|$)`, 'i');
+
 function localSources(policy) {
-  return policy
-    .split(/[\s;]+/)
-    .filter((source) =>
-      /^http:|^(?:[a-z]+:\/\/)?(?:localhost|127\.0\.0\.1)(?:[:/]|$)/i.test(source),
-    );
+  return policy.split(/[\s;]+/).filter((source) => LOCAL_SOURCE.test(source));
 }
 
 /** One GET, which never throws: a failed request comes back as `error`. */
@@ -214,13 +214,18 @@ async function poll(read, done, { attempts, delayMs }) {
   return answer;
 }
 
-/** Asks the API as the web would. A 5xx or no answer at all is what a starting instance gives. */
-function askApi(url, { webOrigin, attempts, delayMs }) {
-  return poll(
+/**
+ * Asks the API as the web would, until `problemsOf` finds nothing wrong with the answer, and returns
+ * what it finds in the last one. No answer or a 5xx may come from an instance that is starting, and
+ * any other wrong answer from the previous revision.
+ */
+async function askApi(url, problemsOf, { webOrigin, attempts, delayMs }) {
+  const answer = await poll(
     () => get(url, { origin: webOrigin }),
-    ({ error, status }) => error === undefined && status < 500,
+    (each) => problemsOf(each).length === 0,
     { attempts, delayMs },
   );
+  return problemsOf(answer);
 }
 
 /** The body as JSON, or `undefined` when it is not. */
@@ -245,8 +250,17 @@ function corsProblem({ headers }, webOrigin, what) {
 /** `/health` answers 200 with `{"status":"ok"}` to anyone, and the web may read it. */
 export async function checkApi({ apiUrl, webOrigin, attempts, delayMs, log = console.log }) {
   const url = new URL('/health', apiUrl).href;
-  const answer = await askApi(url, { webOrigin, attempts, delayMs });
+  const problems = await askApi(url, (answer) => healthProblems({ url, webOrigin, answer }), {
+    webOrigin,
+    attempts,
+    delayMs,
+  });
+  if (problems.length === 0) log(`ok   ${url}: 200 {"status":"ok"}, readable from ${webOrigin}`);
+  return problems;
+}
 
+/** What is wrong with the `answer` of `/health`. */
+function healthProblems({ url, webOrigin, answer }) {
   if (answer.error !== undefined) return [`The API did not answer at ${url}: ${answer.error}`];
   if (answer.status === 401 || answer.status === 403) {
     return [
@@ -263,7 +277,6 @@ export async function checkApi({ apiUrl, webOrigin, attempts, delayMs, log = con
   }
   const unreadable = corsProblem(answer, webOrigin, 'it');
   if (unreadable !== undefined) problems.push(unreadable);
-  if (problems.length === 0) log(`ok   ${url}: 200 {"status":"ok"}, readable from ${webOrigin}`);
   return problems;
 }
 
@@ -273,8 +286,17 @@ export async function checkApi({ apiUrl, webOrigin, attempts, delayMs, log = con
  */
 export async function checkMe({ apiUrl, webOrigin, attempts, delayMs, log = console.log }) {
   const url = new URL('/me', apiUrl).href;
-  const answer = await askApi(url, { webOrigin, attempts, delayMs });
+  const problems = await askApi(url, (answer) => refusalProblems({ url, webOrigin, answer }), {
+    webOrigin,
+    attempts,
+    delayMs,
+  });
+  if (problems.length === 0) log(`ok   ${url}: 401 ${NO_TOKEN.code} with no token`);
+  return problems;
+}
 
+/** What is wrong with the `answer` of `/me` to a request with no token. */
+function refusalProblems({ url, webOrigin, answer }) {
   if (answer.error !== undefined) return [`The API did not answer at ${url}: ${answer.error}`];
   if (answer.status !== NO_TOKEN.statusCode) {
     return [
@@ -291,7 +313,6 @@ export async function checkMe({ apiUrl, webOrigin, attempts, delayMs, log = cons
   }
   const unreadable = corsProblem(answer, webOrigin, '/me');
   if (unreadable !== undefined) problems.push(unreadable);
-  if (problems.length === 0) log(`ok   ${url}: 401 ${NO_TOKEN.code} with no token`);
   return problems;
 }
 

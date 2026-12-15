@@ -233,6 +233,7 @@ describe('judgeSettings', () => {
     ['with a value', { name: EMULATOR, value: 'auth:9099' }],
     ['empty', { name: EMULATOR, value: '' }],
     ['empty, with no value written', { name: EMULATOR }],
+    ['from a secret', { ...database, name: EMULATOR }],
   ])('fails when the service has the variable of the emulator %s', (_, variable) => {
     const env = [cors, project, database, variable];
 
@@ -496,6 +497,23 @@ describe('checkApi', () => {
       'The API does not let https://cocotta.pages.dev read it (Access-Control-Allow-Origin: http://127.0.0.1:8080). Check CORS_ALLOWED_ORIGINS',
     ]);
   });
+
+  // Cloud Run takes a moment to move the traffic, and meanwhile the previous revision answers.
+  it.each([
+    ['another origin', healthy('https://previous.pages.dev')()],
+    ['another body', { ...healthy('https://cocotta.pages.dev')(), body: '{}' }],
+    ['another status', { status: 404 }],
+  ])('waits while the previous revision still answers with %s', async (_, previous) => {
+    const web = 'https://cocotta.pages.dev';
+    let calls = 0;
+    const apiUrl = await api(() => {
+      calls += 1;
+      return calls < 3 ? previous : healthy(web)();
+    });
+
+    expect(await checkApi({ apiUrl, webOrigin: web, ...FAST, log: quiet })).toEqual([]);
+    expect(calls).toBe(3);
+  });
 });
 
 describe('checkMe', () => {
@@ -544,6 +562,35 @@ describe('checkMe', () => {
 
     expect(problems).toEqual([]);
     expect(calls).toBe(3);
+  });
+
+  // Cloud Run takes a moment to move the traffic, and the revision before M2 has no `/me`.
+  it.each([
+    ['a 404', { status: 404 }],
+    ['a 401 that the web cannot read', { status: 401, body: REFUSAL }],
+    ['a 401 with another body', refuses({ body: '{"statusCode":401}' })],
+  ])('waits while the previous revision still answers with %s', async (_, previous) => {
+    let calls = 0;
+    const { problems } = await check(() => {
+      calls += 1;
+      return calls < 3 ? previous : refuses();
+    });
+
+    expect(problems).toEqual([]);
+    expect(calls).toBe(3);
+  });
+
+  it('fails when the answer is wrong on every attempt, and names the last one', async () => {
+    let calls = 0;
+    const { url, problems } = await check(() => {
+      calls += 1;
+      return calls < FAST.attempts ? refuses({ status: 200 }) : { status: 404 };
+    });
+
+    expect(problems).toEqual([
+      `The API answered 404 at ${url} to a request with no token, not 401`,
+    ]);
+    expect(calls).toBe(FAST.attempts);
   });
 
   it.each([200, 403, 404, 500])('fails when it answers %s', async (status) => {
@@ -754,6 +801,11 @@ describe('checkWeb', () => {
     'https://localhost',
     '127.0.0.1:9099',
     'HTTP://LOCALHOST:9099',
+    'https://[::1]',
+    'https://[::1]:9099',
+    '[::1]:9099',
+    'https://0.0.0.0',
+    '0.0.0.0:9099',
   ])('fails when the policy of the build names %s, before any request', async (source) => {
     const webOrigin = await site({ builds: [NEW] });
 

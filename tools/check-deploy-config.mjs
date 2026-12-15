@@ -8,7 +8,7 @@
 //
 // The workflow passes the variables as they are, and for the secret only whether it exists, never
 // its value. None of the variables is a secret, so a message repeats the value, except a DSN and
-// the web key, which ADR-0011 keeps out of every log.
+// the web key, which this script never repeats.
 import { appendFileSync } from 'node:fs';
 
 /** The settings that every deploy needs, in the order of the guide. The last one is the secret. */
@@ -109,7 +109,7 @@ function invalid(env) {
     );
   }
 
-  // Public, and still never repeated (ADR-0011).
+  // Public, and still never repeated here (ADR-0011).
   if (present('FIREBASE_WEB_API_KEY')) {
     if (!WEB_API_KEY.test(env.FIREBASE_WEB_API_KEY)) {
       problems.push(
