@@ -162,7 +162,7 @@ gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
   --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser
 ```
 
-`cocotta-runtime` recibe los suyos más adelante: leer el secreto de las migraciones en el paso 8, gestionar los usuarios en el M2-5 y leer el secreto del servicio en el M2-6. El motivo de cada rol está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio). Hay una tercera cuenta, `cocotta-accounts`, para crear las cuentas de demo desde tu máquina: se crea en el M2-5.
+`cocotta-runtime` recibe los suyos más adelante: leer el secreto de las migraciones en el paso 8, gestionar los usuarios en el M2-5 y leer el secreto del servicio en el M2-6. El motivo de cada rol está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-las-cuentas-de-servicio). Hay una tercera cuenta, `cocotta-accounts`, para crear las cuentas de demo desde tu máquina: se crea en el M2-5.
 
 **El servicio, público desde el principio.** Hacer público un servicio exige un permiso que la CI no tiene, así que se crea aquí, con la imagen de ejemplo de Google. El primer despliegue lo sustituye por la API:
 
@@ -649,7 +649,7 @@ gcloud iam service-accounts add-iam-policy-binding "$ACCOUNTS_SA" \
   --role=roles/iam.serviceAccountTokenCreator
 ```
 
-**Debes ver** el segundo rol con `create`, `get` y `update`, y al final tu correo junto a `roles/iam.serviceAccountTokenCreator`. Si un comando dice que la cuenta de servicio no existe, espera un minuto y repítelo: acaba de crearse. El motivo de cada permiso está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-dos-cuentas-de-servicio).
+**Debes ver** el segundo rol con `create`, `get` y `update`, y al final tu correo junto a `roles/iam.serviceAccountTokenCreator`. Si un comando dice que la cuenta de servicio no existe, espera un minuto y repítelo: acaba de crearse. El motivo de cada permiso está en [ADR-0007](adr/0007-despliegue.md#identidad-wif-y-las-cuentas-de-servicio).
 
 ## M2-6. El segundo secreto, con la conexión agrupada
 

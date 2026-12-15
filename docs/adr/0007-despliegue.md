@@ -24,7 +24,7 @@ Vocabulario:
 | Región | Cloud Run y Artifact Registry en `europe-west1` (Bélgica, tarifa 1 de Cloud Run); Neon en `aws-eu-central-1` (Fráncfort). Decidido en D-REG |
 | Entornos | Uno solo, la demo cerrada, con variables y secretos del repositorio |
 | Cuándo | En cada push a `main`, solo si pasan `Quality gates`, `End-to-end` y `Dependency vulnerabilities` |
-| Identidad de la CI | WIF sin claves, limitado a la rama `main` de este repositorio por sus identificadores numéricos, y dos cuentas de servicio |
+| Identidad de la CI | WIF sin claves, limitado a la rama `main` de este repositorio por sus identificadores numéricos, y dos cuentas de servicio: la de la CI y la de la API |
 | Imagen | La etapa `api` de `apps/api/Dockerfile`, con el commit como etiqueta, en Artifact Registry con una política de limpieza |
 | Identidad de las personas | Identity Platform, en el mismo proyecto que la API (enmienda del 15/12/2026) |
 | Migraciones | Un job de Cloud Run con la misma imagen y `npm run --silent migrate`, que lee `DATABASE_URL` de Secret Manager. Se ejecuta, y se espera, antes de desplegar el servicio |
@@ -76,7 +76,7 @@ push a main ─┬─ Quality gates ──────────────�
 
 **Concurrencia.** En `main`, un push nuevo ya no cancela la ejecución en curso, porque podría cortarla a mitad de una migración: espera, y sustituye a la que estuviera esperando. Cada trabajo de despliegue tiene además su propio grupo, sin cancelación. Volver a ejecutar una ejecución antigua despliega su commit antiguo, así que solo se vuelve a ejecutar la última.
 
-## Identidad: WIF y dos cuentas de servicio
+## Identidad: WIF y las cuentas de servicio
 
 **La condición del proveedor** solo acepta tokens de este repositorio y de `main`:
 
