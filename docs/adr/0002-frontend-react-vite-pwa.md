@@ -40,11 +40,27 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 - **La lista se escribe entera.** Sin `allowedHeaders`, `@fastify/cors` devuelve las cabeceras que el navegador pida en `Access-Control-Request-Headers`, así que autorizaría cualquiera. Escrita, la API niega por defecto también las cabeceras, como ya hace con los orígenes.
 - **Sigue sin credenciales.** El token va en una cabecera y no en una cookie, así que `Access-Control-Allow-Credentials` sigue sin enviarse: `@fastify/cors` solo lo envía con `credentials: true`. Por eso no hay CSRF (ADR-0011).
 - **Ninguna cabecera expuesta.** La web solo lee el estado y el cuerpo de la respuesta.
-- **Cada petición con `Authorization` pregunta antes** (_preflight_), porque esa cabecera nunca va sin preguntar. Es una petición `OPTIONS` más en cada llamada. `Access-Control-Max-Age`, que deja al navegador recordar la respuesta un tiempo, no se fija ahora. **T6 no lo midió:** lo que cuesta es el tiempo de ida y vuelta entre el navegador y Cloud Run, que en local no se ve, y ninguna pantalla llama todavía a la API con sesión. Sin la cabecera, la norma Fetch deja que el navegador recuerde la respuesta 5 segundos. Lo mide T10, con la primera pantalla que usa la sesión, y, si hace falta, lo propone aquí con su valor.
+- **Cada petición con `Authorization` pregunta antes** (_preflight_), porque esa cabecera nunca va sin preguntar. Es una petición `OPTIONS` más en cada llamada. `Access-Control-Max-Age`, que deja al navegador recordar la respuesta un tiempo, no se fija: lo decide la [medida del 15/12/2026](#medida-del-15122026-sin-access-control-max-age). Lo que cuesta es el tiempo de ida y vuelta entre el navegador y Cloud Run, que en local no se ve. Sin la cabecera, la norma Fetch deja que el navegador recuerde la respuesta 5 segundos.
 - **La prueba de CORS** (`apps/api/test/shared/http/cors.http.test.ts`) comprueba, sobre un servidor real, que la pregunta previa con `Authorization` y `Content-Type` pasa con `GET`, `POST`, `PATCH` y `DELETE`, que la respuesta no nombra otra cabecera ni `PUT`, que ninguna respuesta lleva `Access-Control-Allow-Credentials`, `Access-Control-Expose-Headers` ni `Access-Control-Max-Age`, y que la web puede leer el 401 del _guard_. `@fastify/cors` nombra sus listas fijas a cualquier origen, también a uno que no está en la lista, pero solo los de la lista reciben `Access-Control-Allow-Origin`, sin la que el navegador rechaza la petición (comprobado en T6).
 - **CORS sigue sin ser control de acceso,** como dice este apartado. Quien decide es el _guard_ (ADR-0011).
 
 Fuentes: el [README de `@fastify/cors`](https://github.com/fastify/fastify-cors) (`methods`, `allowedHeaders`, `credentials`, `exposedHeaders` y `maxAge`), consultado el 25/11/2026, y la [norma Fetch](https://fetch.spec.whatwg.org/#cors-safelisted-request-header) (las cabeceras que no necesitan pregunta previa).
+
+### Medida del 15/12/2026: sin `Access-Control-Max-Age`
+
+**Estado:** propuesta de Claude del 2026-12-15 (M2, T14); la confirma el PO al fusionar el PR · **Registro:** M2 (T14).
+
+**La API sigue sin enviar `Access-Control-Max-Age`.** Lo que cuesta una pregunta previa, medido el 15/12/2026 desde la máquina del PO contra la demo de Cloud Run, en Bélgica:
+
+| Pregunta previa                              | Tiempo                       |
+| -------------------------------------------- | ---------------------------- |
+| La primera, que también abre la conexión TLS | 169 ms                       |
+| Las seis siguientes, con la conexión abierta | 42, 43, 44, 52, 131 y 167 ms |
+
+- **Es poco, y casi siempre menos:** la mitad de las seis tarda menos de 50 ms, y abrir la conexión hace falta con pregunta previa o sin ella.
+- **El navegador ya la recuerda 5 segundos** sin la cabecera, así que las peticiones seguidas a la misma ruta la pagan una vez.
+- **Lo que se evita al no fijarla:** una respuesta guardada durante horas seguiría valiendo en el navegador después de cambiar los métodos o las cabeceras que admite la API.
+- **El límite de la medida:** son siete peticiones desde un solo sitio y una sola red. Desde más lejos tardarían más. Se vuelve a mirar si una pantalla encadena varias peticiones a rutas distintas y se nota.
 
 ## Qué guarda el _service worker_
 
@@ -79,6 +95,6 @@ Decidido en T5.
 - La tarjeta tipográfica de las recetas sin foto (MKT-5) se hace solo en CSS.
 - Las apps nativas, COM-7, la publicación en tiendas y la mascota en móvil quedan para después del TFM.
 - **Solo mientras dure el TFM** sustituye a la web de Next.js; el roadmap del producto no cambia.
-- **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, hasta que T10 mida si conviene que la API deje recordarla.
+- **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, que el navegador recuerda 5 segundos. Medida el 15/12/2026, no compensa dejar que la recuerde más.
 - La lista de CORS compara orígenes exactos, así que cada URL de vista previa de Pages tiene un origen propio y no puede llamar a la API si no se añade.
 - **Los iconos no se pueden hacer públicos todavía.** G3 los da por terminados, pero solo permite publicarlos cuando llegue el informe de color y silueta, salvo en la prueba cerrada. Hay que resolverlo antes de publicar el repositorio, o retirarlos de su historial.
