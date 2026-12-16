@@ -544,7 +544,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 **Qué pasó.** El plan era una página propia: cambiar la dirección de los enlaces por `<PAGES_ORIGIN>/auth/action`, con `notification.sendEmail.callbackUri`.
 
 - **Google no deja cambiarla.** El 16/12/2026, en el proyecto real, el `PATCH` respondió `400 EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`. Otras personas cuentan lo mismo desde 2026, también desde la consola de Firebase y sin respuesta oficial ([petición en Firebase](https://firebase.uservoice.com/forums/948424-general/suggestions/51705265-unable-to-update-action-url-subject-for-email-te) e [incidencia 10188 de `firebase-tools`](https://github.com/firebase/firebase-tools/issues/10188)). Así que añadir Firebase al proyecto, que no se puede deshacer, tampoco parece la solución.
-- **La página de Google sí responde.** El mismo día dio 200 en nuestro proyecto, sin añadir Firebase. Su guion, `action.js`, tiene los textos en inglés y lee `continueUrl`, `lang` y `apiKey` de la dirección. Con un enlace de verdad **está sin probar**.
+- **La página de Google sí responde.** El mismo día dio 200 en nuestro proyecto, sin añadir Firebase. Su guion, `action.js`, tiene los textos en inglés y lee `continueUrl`, `lang` y `apiKey` de la dirección. El 16/12/2026, con enlaces de verdad, verificó el correo, cambió la contraseña y volvió a la web en los dos casos.
 
 **Lo descartado para M2:** un proveedor de correo, como Brevo o Resend. Sería un tercero más con los correos de las personas, pediría un dominio propio y varias tareas, y la API tendría que poder crear enlaces de contraseña para cualquier cuenta.
 
@@ -800,7 +800,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - **Antes que cualquier invitación** (T14): si alguien se diera de alta antes con el alias `demo`, ese alias no volvería a estar libre y la cuenta del README no se podría crear. El orden es desplegar, que migra la base de datos, ejecutar el script y solo después crear la primera invitación ([guía](../despliegue.md#m2-10-las-cuentas-de-demo)).
 - **Con una cuenta de servicio propia, sin clave** (T14.2). Fuera del emulador, el script usa las credenciales por defecto de la máquina (`applicationDefault()`). La documentación del Admin SDK dice que Firebase Authentication no acepta las de usuario que crea `gcloud`, así que el PO abre esa sesión suplantando a `cocotta-accounts`, que solo puede crear, leer y cambiar usuarios (`getUser`, `createUser`, `updateUser` y `revokeRefreshTokens`, que también es un cambio). El motivo de la cuenta está en [ADR-0007](0007-despliegue.md#identidad-wif-y-las-cuentas-de-servicio).
   - **Comprobado el 15/12/2026 sin red,** con credenciales falsas y un servidor local en lugar de Google: `firebase-admin` 14.6.0, con `google-auth-library` 11.3.4, lee ese archivo, pide el _token_ de la cuenta de servicio y llama con él a Identity Platform. No envía `x-goog-user-project`, porque `gcloud` no guarda un proyecto de cuota en ese archivo, y no hace falta: la cuenta de servicio es del mismo proyecto.
-  - **Sin comprobar contra Google** hasta T14.3. Si falla, el script dice `IDENTITY_PROVIDER_FAILED`, sin el motivo, tanto si Google no deja suplantar la cuenta como si rechaza la petición. Las filas ya escritas no estorban: repetirlo crea los usuarios que falten. La opción siguiente, un cliente de OAuth propio, se elige entonces.
+  - **Comprobado contra Google** el 16/12/2026: creó las tres cuentas. Si falla, el script dice `IDENTITY_PROVIDER_FAILED`, sin el motivo, tanto si Google no deja suplantar la cuenta como si rechaza la petición. Las filas ya escritas no estorban: repetirlo crea los usuarios que falten. La opción siguiente, un cliente de OAuth propio, se elige entonces.
 - **Sin entrada de _gitleaks_** (D-READMECREDS): la contraseña publicada es una frase con espacios, y _gitleaks_ 8.30.1, con sus reglas, no la marca, ni en `accounts.json` ni en el README (comprobado el 2/12/2026 sobre los commits de T9). Una contraseña aleatoria sí la marcaría, como `generic-api-key`. Si una versión futura la marca, la excepción va en `.gitleaksignore`, con su huella (ADR-0005).
 - **Las pruebas:**
   - **unitarias** del caso de uso `SetUpDemoAccounts`, con sustitutos;
@@ -972,16 +972,20 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - Otra pestaña solo se entera cuando cambia el token: `_onStorageEvent` copia a la persona, y no avisa a los oyentes si el token es el mismo.
 - `UNAUTHORIZED_DOMAIN` llega como `auth/unauthorized-continue-uri` (`SERVER_ERROR_MAP`).
 
-**Por comprobar con Identity Platform de verdad, en T14.3:**
+**Comprobados el 16/12/2026,** por el PO en la demo publicada (T14.3):
 
-- Que los correos lleguen, en español y con el enlace de la página de Google.
-- Que esa página aplique un enlace de verdad, y que su botón vuelva a la web, a c7 o a c1.
-- Qué dice esa página a una contraseña de menos de 15 caracteres.
-- Que un alta pase con la política de contraseñas.
+- Los dos correos llegan, en español y con el enlace de la página de Google.
+- Esa página aplica el enlace, y su botón vuelve a la web: a c7, que lleva a 17a, y a c1.
+- Esa página rechaza una contraseña de 14 caracteres y dice que tiene que ser más larga. Con una de 15 o más, la contraseña nueva sirve para entrar.
+- Un alta pasa con la política de contraseñas.
+- La API crea y borra cuentas con los tres permisos, con el alta y el borrado del cliente desactivados. El alta directa sigue respondiendo `ADMIN_ONLY_OPERATION`.
+- `pnpm db:demo-accounts` funciona suplantando a `cocotta-accounts`, con sus tres permisos.
+- Un enlace de verificación anterior, sin usar, no sirve en una cuenta ya verificada con otro posterior: la página dice que ha caducado o que ya se ha usado. No se sabe si lo anula pedir el segundo o aplicarlo.
+- El PO vio ese último mensaje en español. El guion de la página solo trae textos en inglés, también con `lang=es`, así que suponemos que lo tradujo su navegador.
+
+**Sin comprobar, de la página de Google:**
+
 - Qué responde Google a un correo con cuenta y a uno sin ella mientras el dominio de la vuelta falta en `authorizedDomains`. Si mirara la cuenta antes que el dominio, c8 los distinguiría durante ese fallo de configuración, en contra de AUTH-2.
-- Que la API cree y borre cuentas con los tres permisos, con el alta y el borrado del cliente desactivados.
-- Que `pnpm db:demo-accounts` funcione suplantando a `cocotta-accounts`, con sus tres permisos.
-- Qué responde Identity Platform a un enlace de verificación anterior, sin usar, en una cuenta ya verificada. Se verá en la página de Google.
 
 **Sin comprobar:**
 

@@ -101,7 +101,7 @@ Usa los identificadores numéricos y no los nombres, como recomienda Google: un 
 | El conjunto de WIF | `roles/iam.workloadIdentityUser` | La cuenta `cocotta-deploy` | Que la CI actúe como esa cuenta |
 
 - **Sin cuenta propia,** Cloud Run usaría la cuenta por defecto de Compute Engine, que puede tener el rol de editor sobre todo el proyecto.
-- **Un rol propio para los usuarios** (M2). `roles/firebaseauth.admin` permite además cambiar usuarios y la configuración, y leer los secretos de los proveedores y los parámetros de los _hashes_ de las contraseñas; `roles/firebaseauth.viewer` no deja crear ni borrar. Google admite los tres permisos en roles propios. Que basten de verdad se comprueba en T14.3. La API no necesita cambiar usuarios, así que no puede.
+- **Un rol propio para los usuarios** (M2). `roles/firebaseauth.admin` permite además cambiar usuarios y la configuración, y leer los secretos de los proveedores y los parámetros de los _hashes_ de las contraseñas; `roles/firebaseauth.viewer` no deja crear ni borrar. Google admite los tres permisos en roles propios. Bastan: la API creó y borró una cuenta en la demo el 16/12/2026. La API no necesita cambiar usuarios, así que no puede.
 - **Una cuenta aparte para las cuentas de demo** (M2). El script necesita `firebaseauth.users.update`, con el que se puede cambiar la contraseña de cualquiera, así que ese permiso no se da a la API publicada. Va en `cocotta-accounts`, que no usan ni la CI ni el servicio: solo el PO, suplantándola desde su máquina. No tiene clave: cada uso pide a Google un _token_ de una hora. Se prefiere a la sesión normal de `gcloud` porque la documentación del Admin SDK dice que Firebase Authentication no la acepta. Sin probar contra Google hasta T14.3.
 - **El servicio y el job comparten cuenta,** así que el servicio también puede leer el secreto de la conexión directa. Las dos cadenas llevan el mismo usuario de Postgres, y separarlos no quitaría ningún acceso a los datos.
 - **El servicio se hace público una sola vez, en la guía,** al crearlo con una imagen de ejemplo de Google y `--no-invoker-iam-check`. Las dos formas de hacerlo público exigen `run.services.setIamPolicy`, que solo está en `roles/run.admin`, y desactivar la comprobación del invocador es la que recomienda Google. La CI nunca lo cambia, y la comprobación del final falla si el servicio deja de ser público.
@@ -313,12 +313,18 @@ Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ej
 - El secreto `cocotta-database-url-pooled` tiene su versión 1 activa, y `cocotta-runtime` tiene permiso para leerlo.
 - Activar Identity Platform crea la clave de API de la web, y la clave limitada rechaza otras webs (ADR-0011).
 
-**Sin comprobar hasta el despliegue de M2** (T14.3):
+**Comprobados el 16/12/2026,** en el despliegue de M2 (T14.3, `c62eb5c`):
 
-- Que `roles/run.developer` baste para desplegar el servicio con un secreto, y no solo el job.
-- Que los tres permisos de `cocottaAuthUsers` basten para la pregunta del arranque, crear y borrar.
-- Que el script de las cuentas de demo funcione suplantando a `cocotta-accounts`, con los tres permisos de `cocottaDemoAccounts`.
-- Que la API trabaje bien con la conexión agrupada de Neon.
+- `roles/run.developer` basta para desplegar el servicio con un secreto, y no solo el job.
+- Los tres permisos de `cocottaAuthUsers` bastan para la pregunta del arranque, crear y borrar.
+- El script de las cuentas de demo funciona suplantando a `cocotta-accounts`, con los tres permisos de `cocottaDemoAccounts`.
+- La API trabaja con la conexión agrupada de Neon: inicio de sesión, alta, onboarding y borrado.
+- Se cumplen los cuatro umbrales de Lighthouse, con 434 kB de JavaScript de entrada (134 kB con gzip).
+
+**Comprobado y no previsto:** `End-to-end` falló dos veces en `main` al descargar imágenes de Docker Hub, con `unauthorized: incorrect username or password` y `toomanyrequests: too many failed login attempts`. Nuestra CI no inicia sesión allí, así que suponemos que fallan las credenciales o la dirección de las máquinas de GitHub. El tercer intento pasó sin cambios. Nada se desplegó mientras tanto, porque el despliegue espera a esa prueba. Si se repite, la opción es descargar las imágenes de una copia pública o reintentar la descarga.
+
+**Sin comprobar todavía, de M2:**
+
 - Que `gcloud run services update` con el mismo secreto cree una revisión nueva. Así lo hace el código de `gcloud` 593.0.0 (añade una etiqueta al azar), y Cloud Run documenta que todo cambio de configuración la crea.
 
 **Sin comprobar todavía:**
