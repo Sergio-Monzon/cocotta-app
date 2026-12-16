@@ -1,38 +1,63 @@
 /**
- * The format part of the alias rule (PO-15, PO-21.2 and COM-1). It needs nothing but the text.
+ * The format of an alias: the first three rules of ADR-0013 § 2, which need nothing but the text.
+ * The reserved aliases and the key are in `alias.ts`, and «not available» is the caller's, because
+ * only the table of keys knows it.
  *
- * Not here, because each one needs more than the format: uniqueness, the Unicode skeleton used
- * as its key («rn» against «m»), reserved aliases, which compare with that same key, and never
- * releasing the alias of a deleted account.
+ * Each violation maps to one error of G2 § 15:
+ *
+ * | Violation            | Error                    |
+ * | -------------------- | ------------------------ |
+ * | `invalid_characters` | `alias.error.caracteres` |
+ * | `too_short`          | `alias.error.corto`      |
+ * | `too_long`           | `alias.error.largo`      |
+ * | `misplaced_dot`      | `alias.error.puntos`     |
  */
 
+/** D-ALIASLEN. */
+export const ALIAS_MIN_LENGTH = 3;
 /** PO-15: the «@» shown in front of an alias is not part of it, so it does not count. */
 export const ALIAS_MAX_LENGTH = 24;
 
-export type AliasFormatViolation = 'empty' | 'invalid_characters' | 'too_long';
+export type AliasFormatViolation =
+  'invalid_characters' | 'too_short' | 'too_long' | 'misplaced_dot';
 
 export type AliasFormatResult =
   | { readonly ok: true; readonly alias: string }
   | { readonly ok: false; readonly violation: AliasFormatViolation };
 
 /**
- * What a person may write: the allowed characters and their uppercase forms. It is spelled out,
- * with no `i` flag, because `/k/iu` also matches the Kelvin sign (U+212A), and PO-21.2 rejects
- * any character outside the set exactly as written.
+ * What a person may write, after NFC: the characters of `ALIAS_CHARACTERS` and their uppercase
+ * forms. It is spelled out, with no `i` flag, because `/k/iu` also matches the Kelvin sign
+ * (U+212A), and PO-21.2 rejects any character outside the set.
  */
-const WRITABLE_ALIAS = /^[a-zA-ZñÑ0-9_.]+$/;
+const WRITABLE_ALIAS = /^[a-zA-ZñÑ0-9_.]*$/u;
 
-/** Returns the alias to store, or the rule it breaks. Only uppercase letters are converted. */
+/** D-ALIASLEN: a dot at the start, at the end, or two in a row. */
+const MISPLACED_DOT = /^\.|\.\.|\.$/u;
+
+/**
+ * Returns the stored form of an alias, or the first rule it breaks (ADR-0013 § 1 and § 2).
+ *
+ * NFC first, so that an «ñ» written as «n» and a combining tilde is the «ñ» it looks like. NFC
+ * leaves a full-width «ｍ» as it is, so it is rejected. It does turn the Kelvin sign into «K»,
+ * because Unicode holds them to be the same character.
+ */
 export function parseAliasFormat(written: string): AliasFormatResult {
-  if (written === '') {
-    return { ok: false, violation: 'empty' };
-  }
-  if (!WRITABLE_ALIAS.test(written)) {
+  const composed = written.normalize('NFC');
+  if (!WRITABLE_ALIAS.test(composed)) {
     return { ok: false, violation: 'invalid_characters' };
   }
-  if (written.length > ALIAS_MAX_LENGTH) {
+  // Every allowed character is a single UTF-16 unit, so `length` counts characters here.
+  if (composed.length < ALIAS_MIN_LENGTH) {
+    return { ok: false, violation: 'too_short' };
+  }
+  if (composed.length > ALIAS_MAX_LENGTH) {
     return { ok: false, violation: 'too_long' };
   }
-  // `toLowerCase` ignores the locale, so «I» gives «i» on a Turkish system too.
-  return { ok: true, alias: written.toLowerCase() };
+  if (MISPLACED_DOT.test(composed)) {
+    return { ok: false, violation: 'misplaced_dot' };
+  }
+  // `toLowerCase` ignores the locale, so «I» gives «i» on a Turkish system too. Only «A» to «Z»
+  // and «Ñ» are left to convert.
+  return { ok: true, alias: composed.toLowerCase() };
 }

@@ -1,0 +1,26 @@
+{
+  "signIn": {
+    "email": { "enabled": true, "passwordRequired": true }
+  },
+  "client": {
+    "permissions": { "disabledUserSignup": true, "disabledUserDeletion": true }
+  },
+  "passwordPolicyConfig": {
+    "passwordPolicyEnforcementState": "ENFORCE",
+    "forceUpgradeOnSignin": false,
+    "passwordPolicyVersions": [
+      {
+        "customStrengthOptions": {
+          "minPasswordLength": 15,
+          "maxPasswordLength": 4096,
+          "containsLowercaseCharacter": false,
+          "containsUppercaseCharacter": false,
+          "containsNumericCharacter": false,
+          "containsNonAlphanumericCharacter": false
+        }
+      }
+    ]
+  },
+  "emailPrivacyConfig": { "enableImprovedEmailPrivacy": true },
+  "notification": { "defaultLocale": "es" }
+}

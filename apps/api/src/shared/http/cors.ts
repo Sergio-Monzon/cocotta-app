@@ -38,10 +38,25 @@ export function parseAllowedOrigins(value: string | undefined): string[] {
     .map(parseOrigin);
 }
 
-export function corsOptions(value: string | undefined): { origin: string[]; methods: string[] } {
+/** What `@fastify/cors` receives: every list written whole, so that it denies by default. */
+export interface CorsOptions {
+  origin: string[];
+  methods: string[];
+  allowedHeaders: string[];
+  credentials: false;
+}
+
+export function corsOptions(value: string | undefined): CorsOptions {
   return {
     origin: parseAllowedOrigins(value),
-    // Only what the API has today. A new method is added here along with its endpoint.
-    methods: ['GET', 'HEAD'],
+    // The methods of the endpoints of M2, all at once (ADR-0002, amendment of M2): allowing one
+    // creates no route. Another one, such as PUT, is added here along with its endpoint.
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+    // The ID token, and the JSON of a body. Without this list, `@fastify/cors` would allow whatever
+    // headers the browser asked for.
+    allowedHeaders: ['Authorization', 'Content-Type'],
+    // The token travels in a header, never in a cookie, so the browser never sends credentials and
+    // `Access-Control-Allow-Credentials` is never sent (ADR-0011). No header is exposed either.
+    credentials: false,
   };
 }

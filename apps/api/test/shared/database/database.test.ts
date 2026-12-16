@@ -29,7 +29,7 @@ async function listenWithoutAnswering(): Promise<{ url: string; close: () => Pro
 }
 
 describe('createDatabase', () => {
-  it('builds Postgres queries without connecting, and its type knows no tables yet', async () => {
+  it('builds Postgres queries without connecting, only for the tables of its type', async () => {
     const db = createDatabase('postgres://user:password@127.0.0.1:1/unused');
 
     // @ts-expect-error A table that the database type does not declare must not compile.

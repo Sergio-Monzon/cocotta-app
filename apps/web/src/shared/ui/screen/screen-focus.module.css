@@ -1,0 +1,33 @@
+/*
+ * The title of a screen, its `h1`, in G1's role `h1` with its fluid size, which grows with the width
+ * and with ACC-1's text size (web rules).
+ */
+.title {
+  /* As wide as its text, so that the focus ring wraps the words and not the whole column. */
+  width: fit-content;
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h1-font-family);
+  font-size: var(--cc-typography-h1-font-size-fluid);
+  font-weight: var(--cc-typography-h1-font-weight);
+  line-height: var(--cc-typography-h1-line-height);
+  letter-spacing: var(--cc-typography-h1-letter-spacing);
+  /* The soft, non-quirky cut of the serif (G1). These axes are not tokens. */
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 0;
+  font-optical-sizing: auto;
+}
+
+/*
+ * The code brings the focus here after a change of screen (ADR-0012). Whoever moves with the
+ * keyboard sees where it went: G1 § 3.5's ring, 3 px wide in the two 7:1 themes.
+ */
+.title:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .title:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}

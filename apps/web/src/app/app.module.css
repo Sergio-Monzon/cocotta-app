@@ -1,33 +1,82 @@
+/*
+ * The page: the header of every screen, and its main content below, in one centered column. The
+ * page adds no gutter of its own at the sides: a form page has its own (`FormPage`, D-FORMLAYOUT),
+ * so a phone shows one and not two, and the header and the other screens take theirs below.
+ */
 .page {
   display: grid;
   gap: var(--cc-space-stack-lg);
   max-width: 40rem;
   margin-inline: auto;
-  padding: var(--cc-space-section) var(--cc-space-gutter);
+  padding-block: var(--cc-space-section);
 }
 
 /*
- * The header of the page: its title, and the header icon button «Accesibilidad» at the top right
- * (D-ACCENTRY), `space.stack-sm` apart, as the title and «Cerrar» in the header of a sheet.
+ * The header of the page: «Cocotta», the way home, and the header icon button «Accesibilidad» at the
+ * top right (D-ACCENTRY), with the place of the session at its left (c16), `space.stack-sm` apart,
+ * as the title and «Cerrar» in the header of a sheet. On Ajustes, «Volver» goes before «Cocotta», as
+ * far apart. `space.gutter` at each side, as before.
  */
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--cc-space-stack-sm);
+  padding-inline: var(--cc-space-gutter);
 }
 
-.title {
-  margin: 0;
+/*
+ * The top right of the header: the place of «Iniciar sesión» or «Perfil», and then «Accesibilidad»
+ * (G2 § 15, c16), as far apart as «Cocotta» and «Accesibilidad» were. Its start margin holds this
+ * group at the right edge of the header, so «Accesibilidad» never moves when the place of the
+ * session fills, nor when «Volver» comes before «Cocotta».
+ */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  margin-inline-start: auto;
+}
+
+/*
+ * A screen that is not a form page, as the home page: its title first, and then what it shows, with
+ * `space.gutter` at each side, as the page gave it before form pages had their own.
+ */
+.screen {
+  display: grid;
+  gap: var(--cc-space-stack-lg);
+  padding-inline: var(--cc-space-gutter);
+}
+
+/*
+ * «Cocotta», a link to the home page with the look that the title of the page had (D-HEADERLINK):
+ * G1's role `h1` at its fixed size, with no underline, and the touch area of every control, which
+ * the line of that role does not reach on its own (G2 § 0.5).
+ */
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cc-size-touch-min);
+  border-radius: var(--cc-radius-control);
   color: var(--cc-color-text-primary);
   font-family: var(--cc-typography-h1-font-family);
   font-size: var(--cc-typography-h1-font-size);
   font-weight: var(--cc-typography-h1-font-weight);
   line-height: var(--cc-typography-h1-line-height);
   letter-spacing: var(--cc-typography-h1-letter-spacing);
+  text-decoration-line: none;
   /* The soft, non-quirky cut of the serif (G1). These axes are not tokens. */
   font-variation-settings:
     'SOFT' 100,
     'WONK' 0;
   font-optical-sizing: auto;
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.home:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .home:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
 }

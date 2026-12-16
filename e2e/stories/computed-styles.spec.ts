@@ -1,9 +1,10 @@
 // What jsdom cannot see, measured in Chromium on the static Storybook build, in the four themes:
 // the colors on hover and when pressed, the stroke of the icons, the underline of links, the link
-// that leaves the app, the borders and the height of the text field, the sizes, states and motion
-// of the checkbox, the switch, the onboarding options, the radio group, the header icon button, the
-// allergen tag and the tab bar, and the dialog, the sheet and the toast: their sizes, focus, closing,
-// drag, time and motion. Each value
+// that leaves the app, the borders and the height of the text field and the button inside a
+// password field, the sizes, states and motion of the checkbox, the switch, the onboarding options,
+// the radio group, the header icon button and its link variant, the allergen tag and the tab bar,
+// the place of the session in the header, and the dialog, the sheet and the toast: their sizes,
+// focus, closing, drag, time and motion. Each value
 // is compared with the token that it comes from, read in the same theme, so a token can change
 // without touching this test, but a rule that stops reading its token fails. From the review of M1
 // tramo 6, where these were only measured by hand.
@@ -261,6 +262,48 @@ async function boxOf(element: Locator) {
   return box;
 }
 
+/**
+ * The parts of the form page of a story: its title, the `h1` of the screen; the lead under it; the
+ * column that holds them; and the groups of the page, which follow the title and its lead.
+ */
+function formPageParts(page: Page) {
+  const title = page.getByRole('heading', { level: 1 });
+  const intro = title.locator('xpath=..');
+  const column = intro.locator('xpath=..');
+  return {
+    title,
+    lead: intro.locator(':scope > p'),
+    column,
+    groups: column.locator(':scope > div:not(:first-child)'),
+  };
+}
+
+/** The name of the button inside a password field, the same pressed or not (D-PASSWORDEYE). */
+const SHOW_PASSWORD = 'Mostrar la contraseña';
+
+/** The password field of a story, found by its label «Contraseña», and the button inside it. */
+function passwordParts(page: Page) {
+  return {
+    field: page.getByLabel('Contraseña', { exact: true }),
+    button: page.getByRole('button', { name: SHOW_PASSWORD }),
+  };
+}
+
+/** A length in px, as a computed style gives it, as a number. */
+async function pxStyle(element: Locator, property: string): Promise<number> {
+  return Number.parseFloat(await style(element, property));
+}
+
+/** How far each box is below the one before it, from its bottom edge to the next top edge. */
+async function gapsBetween(elements: Locator[]): Promise<number[]> {
+  const boxes = await Promise.all(elements.map((element) => boxOf(element)));
+  return boxes.slice(1).map((box, index) => {
+    const above = boxes[index];
+    if (above === undefined) throw new Error('No box above');
+    return box.y - above.y - above.height;
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme.global} theme`, () => {
     // D-HOVER and D-LINKSTATE (G2 § 0.2).
@@ -437,6 +480,71 @@ for (const theme of THEMES) {
       );
       expect(await style(field, 'min-height')).toBe(
         await token(page, 'min-height', '--cc-size-touch-min'),
+      );
+    });
+
+    // D-PASSWORDEYE and D-HEADERICONSTATE: the button inside a password field is a header icon
+    // button, in `text.primary` on the field's surface, which keeps its color on hover and when
+    // pressed, and sinks when pressed.
+    test('keeps the color of the button of a password field on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--password-hidden', theme);
+      const button = page.getByRole('button', { name: SHOW_PASSWORD });
+      const still = await Promise.all([style(button, 'color'), style(button, 'background-color')]);
+
+      expect(still).toEqual([
+        await token(page, 'color', '--cc-color-text-primary'),
+        'rgba(0, 0, 0, 0)',
+      ]);
+      await button.hover();
+      expect([await style(button, 'color'), await style(button, 'background-color')]).toEqual(
+        still,
+      );
+      expect(
+        await whilePressed(page, button, () =>
+          Promise.all([
+            style(button, 'color'),
+            style(button, 'background-color'),
+            style(button, 'transform'),
+          ]),
+        ),
+      ).toEqual([...still, await sunk(page)]);
+    });
+
+    // D-EYEHOVER (PO, 3/12/2026): the field and its button are one control, so the field keeps
+    // the hover border of a control while the pointer is on the button.
+    test('keeps the hover border on a password field while the pointer is on its button', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--password-hidden', theme);
+      const { field, button } = passwordParts(page);
+
+      expect(await style(field, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-border-strong'),
+      );
+      await button.hover();
+      expect(await style(field, 'border-top-color')).toBe(
+        await token(page, 'color', '--cc-color-control-border-hover'),
+      );
+    });
+
+    test('draws the focus ring of the theme on the button of a password field', async ({
+      page,
+    }) => {
+      await openStory(page, 'molecules-textfield--password-shown', theme);
+      const button = page.getByRole('button', { name: SHOW_PASSWORD });
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(button).toBeFocused();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      expect(await style(button, 'outline-style')).toBe('solid');
+      expect(await style(button, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(button, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
       );
     });
 
@@ -1070,6 +1178,110 @@ for (const theme of THEMES) {
       });
     }
 
+    // G2 § 0.2 and § 15, c16 and c10: «Perfil» and «Volver», the link variant of the header icon
+    // button, with its sizes, its colors and its radius, from the same rules.
+    for (const [story, name] of [
+      ['profile', 'Perfil'],
+      ['back', 'Volver'],
+    ] as const) {
+      test(`draws the header icon link at the sizes of the header icon button, ${story}`, async ({
+        page,
+      }) => {
+        await openStory(page, `atoms-iconlink--${story}`, theme);
+        const link = page.getByRole('link', { name });
+        const box = await boxOf(link);
+        const touch = await pxOf(page, '--cc-size-touch-min');
+        const icon = await pxOf(page, '--cc-icon-size-md');
+
+        expect(box.width).toBeGreaterThanOrEqual(touch);
+        expect(box.height).toBeGreaterThanOrEqual(touch);
+        expect(await style(link, 'color')).toBe(
+          await token(page, 'color', '--cc-color-text-primary'),
+        );
+        expect(await style(link, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+        expect(await style(link, 'border-top-left-radius')).toBe(
+          await token(page, 'border-top-left-radius', '--cc-radius-chip'),
+        );
+        expect(await boxOf(link.locator('svg'))).toMatchObject({ width: icon, height: icon });
+      });
+    }
+
+    // D-HEADERICONSTATE, for the link variant too: no color on hover or when pressed, and it sinks.
+    test('keeps the color of the header icon link on hover and when pressed, and sinks it', async ({
+      page,
+    }) => {
+      await openStory(page, 'atoms-iconlink--profile', theme);
+      const link = page.getByRole('link', { name: 'Perfil' });
+      const still = await Promise.all([style(link, 'color'), style(link, 'background-color')]);
+
+      await link.hover();
+      expect([await style(link, 'color'), await style(link, 'background-color')]).toEqual(still);
+      expect(
+        await whilePressed(page, link, () =>
+          Promise.all([
+            style(link, 'color'),
+            style(link, 'background-color'),
+            style(link, 'transform'),
+          ]),
+        ),
+      ).toEqual([...still, await sunk(page)]);
+    });
+
+    test('draws the focus ring of the theme on the header icon link', async ({ page }) => {
+      await openStory(page, 'atoms-iconlink--focused', theme);
+      const link = page.getByRole('link', { name: 'Perfil' });
+      const width =
+        theme.contrast === 'more' ? '--cc-focus-width-contrast-more' : '--cc-focus-width';
+
+      await expect(link).toBeFocused();
+      expect(await style(link, 'outline-style')).toBe('solid');
+      expect(await style(link, 'outline-color')).toBe(
+        await token(page, 'color', '--cc-color-focus-ring'),
+      );
+      expect(await style(link, 'outline-width')).toBe(
+        await token(page, 'outline-width', width, { 'outline-style': 'solid' }),
+      );
+    });
+
+    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» or
+    // «Perfil» in the header is already there, empty, at the touch size, so that the header does not
+    // move when the session is known. «Iniciar sesión» fills it at least that tall, and «Perfil»
+    // exactly, as a header icon button.
+    test('keeps the place of the session at the touch size while it is empty', async ({ page }) => {
+      await openStory(page, 'features-sessionslot--unknown', theme);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+
+      const place = page.locator('#storybook-root > *').first();
+
+      expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
+      await expect(place.locator('*')).toHaveCount(0);
+    });
+
+    test('fills the place of the session with «Perfil», at the touch size', async ({ page }) => {
+      await openStory(page, 'features-sessionslot--signed-in', theme);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+
+      const place = await boxOf(page.locator('#storybook-root > *').first());
+      const profile = await boxOf(page.getByRole('link', { name: 'Perfil' }));
+
+      expect(profile).toMatchObject({ width: touch, height: touch });
+      expect(place).toMatchObject({ width: touch, height: touch });
+    });
+
+    test('fills the place of the session with «Iniciar sesión», at least at the touch size', async ({
+      page,
+    }) => {
+      await openStory(page, 'features-sessionslot--signed-out', theme);
+      const touch = await pxOf(page, '--cc-size-touch-min');
+
+      const place = await boxOf(page.locator('#storybook-root > *').first());
+      const link = await boxOf(page.getByRole('link', { name: 'Iniciar sesión' }));
+
+      expect(link.width).toBeGreaterThanOrEqual(touch);
+      expect(link.height).toBeGreaterThanOrEqual(touch);
+      expect(place).toMatchObject({ width: link.width, height: link.height });
+    });
+
     // D-HEADERICONSTATE: as the neutral button, it keeps its color on hover and when pressed, and
     // sinks when pressed.
     test('keeps the color of the header icon button on hover and when pressed, and sinks it', async ({
@@ -1618,8 +1830,89 @@ for (const theme of THEMES) {
 
       expect(bar.y - toast.y - toast.height).toBeCloseTo(await pxOf(page, '--cc-space-stack-lg'));
     });
+
+    // G2 § 15, «Página de formulario» and «Medidas de la página» (D-FORMLAYOUT and D-FORMPAGE): on a
+    // wide page, the column is `form.max-width` wide and in the middle; the lead, in `body` and
+    // `text.secondary`, `space.stack-md` under the title; the groups, `space.stack-xl` apart; and
+    // inside a group, `space.stack-lg` between what it holds, each as wide as the column.
+    test('draws a form page in its column, with its lead and its groups at their spacing', async ({
+      page,
+    }) => {
+      await openStory(page, 'templates-formpage--with-lead', theme);
+      const { title, lead, column, groups } = formPageParts(page);
+      const viewport = page.viewportSize();
+      const box = await boxOf(column);
+      const actions = await groups.nth(1).locator(':scope > *').all();
+
+      expect(box.width).toBeCloseTo(await pxOf(page, '--cc-form-max-width'));
+      expect(box.x).toBeCloseTo(((viewport?.width ?? 0) - box.width) / 2);
+      expect(await style(lead, 'color')).toBe(
+        await token(page, 'color', '--cc-color-text-secondary'),
+      );
+      expect(await style(lead, 'font-size')).toBe(
+        await token(page, 'font-size', '--cc-typography-body-font-size'),
+      );
+      expect(await style(lead, 'line-height')).toBe(
+        await token(page, 'line-height', '--cc-typography-body-line-height', {
+          'font-size': 'var(--cc-typography-body-font-size)',
+        }),
+      );
+      expect(await groups.count()).toBe(2);
+      const xl = await pxOf(page, '--cc-space-stack-xl');
+      expect(await gapsBetween([title, lead, groups.nth(0), groups.nth(1)])).toEqual([
+        expect.closeTo(await pxOf(page, '--cc-space-stack-md')),
+        expect.closeTo(xl),
+        expect.closeTo(xl),
+      ]);
+      // The pledge, «Enviar reporte» and «Cancelar».
+      expect(actions).toHaveLength(3);
+      const lg = await pxOf(page, '--cc-space-stack-lg');
+      expect(await gapsBetween(actions)).toEqual([expect.closeTo(lg), expect.closeTo(lg)]);
+      for (const item of actions) expect((await boxOf(item)).width).toBeCloseTo(box.width);
+    });
   });
 }
+
+// D-FORMLAYOUT on a narrow page, such as a phone of 320 px: the column leaves `space.gutter` on each
+// side. With no lead, the first group comes `space.stack-xl` under the title. Theme does not matter.
+test('keeps a form page space.gutter from each edge of a narrow page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openStory(page, 'templates-formpage--without-lead', THEMES[0]);
+  const { title, lead, column, groups } = formPageParts(page);
+  const gutter = await pxOf(page, '--cc-space-gutter');
+  const box = await boxOf(column);
+
+  expect(box.width).toBeCloseTo(320 - 2 * gutter);
+  expect(box.x).toBeCloseTo(gutter);
+  await expect(lead).toHaveCount(0);
+  expect(await gapsBetween([title, groups.nth(0)])).toEqual([
+    expect.closeTo(await pxOf(page, '--cc-space-stack-xl')),
+  ]);
+});
+
+// D-FORMLAYOUT: a group is each section of the settings (c10), so several of them stay
+// `space.stack-xl` apart; one group alone holds its field and its button `space.stack-lg` apart.
+// Theme does not matter.
+test('sets the groups of a form page stack-xl apart, and what one group holds stack-lg', async ({
+  page,
+}) => {
+  await openStory(page, 'templates-formpage--several-groups', THEMES[0]);
+  const xl = await pxOf(page, '--cc-space-stack-xl');
+  const sections = await formPageParts(page).groups.all();
+
+  expect(sections).toHaveLength(3);
+  expect(await gapsBetween(sections)).toEqual([expect.closeTo(xl), expect.closeTo(xl)]);
+
+  await openStory(page, 'templates-formpage--one-group', THEMES[0]);
+  const { groups } = formPageParts(page);
+  const items = await groups.locator(':scope > *').all();
+
+  expect(await groups.count()).toBe(1);
+  expect(items).toHaveLength(2);
+  expect(await gapsBetween(items)).toEqual([
+    expect.closeTo(await pxOf(page, '--cc-space-stack-lg')),
+  ]);
+});
 
 // D-TABCOMPACT and G2 § 12: in the compact mode, marked with `data-text-scale="compact"` on the
 // root, the labels leave the sight and stay the names of the tabs; the icons of 24 and the
@@ -1772,6 +2065,139 @@ test.describe('the text field with a limit of 500 characters', () => {
     await field.press('ControlOrMeta+V');
 
     await expect(field).toHaveValue(`a${pasted.slice(0, LIMIT - 1)}`);
+  });
+});
+
+// D-PASSWORDEYE (PO, 3/12/2026) and G2 § 0.2, «Campo de texto»: the button with the eye inside a
+// password field, 44 × 44 like a header icon button, at the end of the line and in the middle of
+// its height, with the end padding of the field at `size.touch.min`, its width. Theme does not
+// matter: the themes only change its colors, measured above.
+test.describe('the button inside a password field', () => {
+  const WRITTEN = 'caldo de pollo casero';
+
+  test('is 44 × 44 inside the border, at the end of the line and in the middle of its height', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    const { field, button } = passwordParts(page);
+    const touch = await pxOf(page, '--cc-size-touch-min');
+    const icon = await pxOf(page, '--cc-icon-size-md');
+    const box = await boxOf(field);
+    const own = await boxOf(button);
+    const border = await pxStyle(field, 'border-top-width');
+
+    expect(own).toMatchObject({ width: touch, height: touch });
+    expect(own.y).toBeGreaterThanOrEqual(box.y + border);
+    expect(own.y + own.height).toBeLessThanOrEqual(box.y + box.height - border);
+    expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width - border);
+    // At the end, the border of a control from the edge, as the token says.
+    expect(box.x + box.width - own.x - own.width).toBeCloseTo(
+      await pxOf(page, '--cc-border-width-control'),
+    );
+    expect(own.y - box.y).toBeCloseTo((box.height - own.height) / 2);
+    expect(await boxOf(button.locator('svg.lucide-eye'))).toMatchObject({
+      width: icon,
+      height: icon,
+    });
+    expect(await style(field, 'padding-right')).toBe(
+      await token(page, 'padding-right', '--cc-size-touch-min'),
+    );
+    expect(await style(field, 'padding-left')).toBe(
+      await token(page, 'padding-left', '--cc-space-stack-md'),
+    );
+  });
+
+  // The text of an input is drawn in its content box, which ends where the end padding starts.
+  // Chromium draws the border of 1.5 px as 1 px and keeps the button 1.5 px from the edge, the
+  // token, so the button may reach that half pixel into the content box, never its icon.
+  test('keeps what is typed clear of it, hidden or shown', async ({ page }) => {
+    // On a phone of 320 px, where what is written is longer than the field.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    const { field, button } = passwordParts(page);
+    const rounded =
+      (await pxOf(page, '--cc-border-width-control')) -
+      (await pxStyle(field, 'border-right-width'));
+    await field.fill(`${WRITTEN} ${WRITTEN} ${WRITTEN}`);
+
+    for (const pressed of ['false', 'true']) {
+      await expect(button).toHaveAttribute('aria-pressed', pressed);
+      const box = await boxOf(field);
+      const own = await boxOf(button);
+      const textEnd =
+        box.x +
+        box.width -
+        (await pxStyle(field, 'border-right-width')) -
+        (await pxStyle(field, 'padding-right'));
+
+      // It is longer than the field, so it reaches the end of the content box.
+      expect(await field.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+      expect(textEnd).toBeLessThanOrEqual(own.x + rounded);
+      expect(textEnd).toBeLessThanOrEqual((await boxOf(button.locator('svg'))).x);
+      if (pressed === 'false') await button.click();
+    }
+  });
+
+  // D-EYEGROW (PO, 3/12/2026) and ACC-1: with the text at 200 %, the icon of `icon.size.md` is
+  // 48 px, so the button grows with it, as a header icon button, and the end padding of the field
+  // with the button, so that the icon stays in the button and what is written stays clear of both.
+  test('grows with its icon with the text at 200 %, and the field leaves it the room', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    await doubleTheText(page);
+    const { field, button } = passwordParts(page);
+    const touch = await pxOf(page, '--cc-size-touch-min');
+    const icon = await pxOf(page, '--cc-icon-size-md');
+    const box = await boxOf(field);
+    const own = await boxOf(button);
+    const drawn = await boxOf(button.locator('svg'));
+    const border = await pxStyle(field, 'border-right-width');
+    const rounded = (await pxOf(page, '--cc-border-width-control')) - border;
+
+    expect(icon).toBeGreaterThan(touch);
+    expect(drawn).toMatchObject({ width: icon, height: icon });
+    expect(own.width).toBeGreaterThanOrEqual(Math.max(touch, icon));
+    expect(own.height).toBeGreaterThanOrEqual(Math.max(touch, icon));
+    // The icon inside the button.
+    expect(drawn.x).toBeGreaterThanOrEqual(own.x);
+    expect(drawn.x + drawn.width).toBeLessThanOrEqual(own.x + own.width);
+    expect(drawn.y).toBeGreaterThanOrEqual(own.y);
+    expect(drawn.y + drawn.height).toBeLessThanOrEqual(own.y + own.height);
+    // The button inside the border, and the end padding at least as wide as the button.
+    expect(own.y).toBeGreaterThanOrEqual(box.y + border);
+    expect(own.y + own.height).toBeLessThanOrEqual(box.y + box.height - border);
+    expect(await pxStyle(field, 'padding-right')).toBeGreaterThanOrEqual(own.width);
+    expect(
+      box.x + box.width - border - (await pxStyle(field, 'padding-right')),
+    ).toBeLessThanOrEqual(own.x + rounded);
+  });
+
+  test('shows what is written and hides it again, and keeps the focus on itself', async ({
+    page,
+  }) => {
+    await openStory(page, 'molecules-textfield--password-hidden', THEMES[0]);
+    const { field, button } = passwordParts(page);
+
+    // It comes after the field, the next stop of the Tab key.
+    await field.focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expect(field).toHaveAttribute('type', 'password');
+
+    await button.click();
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(field).toHaveAttribute('type', 'text');
+    await expect(field).toHaveValue(WRITTEN);
+    await expect(button.locator('svg.lucide-eye-off')).toHaveCount(1);
+
+    await page.keyboard.press('Space');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(field).toHaveAttribute('type', 'password');
+    await expect(field).toHaveValue(WRITTEN);
+    await expect(button.locator('svg.lucide-eye')).toHaveCount(1);
   });
 });
 

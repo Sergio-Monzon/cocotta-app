@@ -1,31 +1,300 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
+import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandler } from 'wouter';
 
-import { AccessibilitySettingsContainer } from '../features/accessibility-settings/accessibility-settings-container';
+import {
+  AccessibilitySettingsContainer,
+  type AccessibilitySettingsContainerProps,
+} from '../features/accessibility-settings/accessibility-settings-container';
+import { createAccessibilitySheetOpener } from '../features/accessibility-settings/accessibility-sheet-opener';
+import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
 import { ApiStatusContainer } from '../features/api-status/api-status-container';
+import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
+import {
+  CONFIRM_DELETION_PATH,
+  DELETE_ACCOUNT_PATH,
+} from '../features/delete-account/delete-account-route';
+import { EmailLinkRoute } from '../features/email-action/email-link-route';
+import { SessionSlotContainer } from '../features/session/session-slot-container';
+import {
+  AUTH_ACTION_PATH,
+  ONBOARDING_PATH,
+  RESET_PASSWORD_PATH,
+  SETTINGS_PATH,
+  SIGN_IN_PATH,
+  SIGN_UP_PATH,
+  VERIFY_EMAIL_PATH,
+} from '../features/sign-in/return-path';
 import type { ApiClient } from '../shared/api/client';
 import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
+import type { Session } from '../shared/session/session';
+import { SessionProvider, useSession } from '../shared/session/session-provider';
+import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
+import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
+import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } from './route-guard';
+
+/**
+ * The screens other than the home page load apart from the entry JavaScript, when the person opens
+ * them (ADR-0012). Each is a named export, so it is turned into the default export that `lazy` reads.
+ */
+const SignInContainer = lazy(() =>
+  import('../features/sign-in/sign-in-container').then((module) => ({
+    default: module.SignInContainer,
+  })),
+);
+const SignUpContainer = lazy(() =>
+  import('../features/sign-up/sign-up-container').then((module) => ({
+    default: module.SignUpContainer,
+  })),
+);
+const VerifyEmailContainer = lazy(() =>
+  import('../features/verify-email/verify-email-container').then((module) => ({
+    default: module.VerifyEmailContainer,
+  })),
+);
+const SettingsContainer = lazy(() =>
+  import('../features/settings/settings-container').then((module) => ({
+    default: module.SettingsContainer,
+  })),
+);
+const ChangeAliasContainer = lazy(() =>
+  import('../features/change-alias/change-alias-container').then((module) => ({
+    default: module.ChangeAliasContainer,
+  })),
+);
+const DeleteAccountContainer = lazy(() =>
+  import('../features/delete-account/delete-account-container').then((module) => ({
+    default: module.DeleteAccountContainer,
+  })),
+);
+const ConfirmDeletionContainer = lazy(() =>
+  import('../features/delete-account/confirm-deletion-container').then((module) => ({
+    default: module.ConfirmDeletionContainer,
+  })),
+);
+const OnboardingContainer = lazy(() =>
+  import('../features/onboarding/onboarding-container').then((module) => ({
+    default: module.OnboardingContainer,
+  })),
+);
+const EmailActionContainer = lazy(() =>
+  import('../features/email-action/email-action-container').then((module) => ({
+    default: module.EmailActionContainer,
+  })),
+);
+const ResetPasswordContainer = lazy(() =>
+  import('../features/reset-password/reset-password-container').then((module) => ({
+    default: module.ResetPasswordContainer,
+  })),
+);
+const SessionExpiredContainer = lazy(() =>
+  import('../features/session-expired/session-expired-container').then((module) => ({
+    default: module.SessionExpiredContainer,
+  })),
+);
 
 interface AppProps {
   apiClient: ApiClient;
+  /** The session of the page, the same one that signs the requests of `apiClient` (ADR-0011). */
+  session: Session;
   /** Reports the errors that the page handles but that are bugs. Absent without Sentry. */
   reportError?: ReportHandledError | undefined;
 }
 
-export function App({ apiClient, reportError }: AppProps) {
+/**
+ * As the browser does with a link to the page that is open: it takes that page's place in the
+ * history instead of adding it again, so that «Atrás» never lands on the same page.
+ */
+const replaceSamePage: AroundNavHandler = (navigate, to, options) => {
+  const samePage = new URL(to, window.location.href).href === window.location.href;
+  navigate(to, samePage ? { ...options, replace: true } : options);
+};
+
+/**
+ * The page and its screens, one for each route of ADR-0012. The choices of ACC-1 go with the
+ * account (D-ACCSYNC): the sheet hands over each one that it applies, c1 and c4 what the sign-in
+ * finds, and the sync itself listens to the session and the connection for what still waits.
+ */
+/**
+ * The accessibility sheet of the header, told whether a person is signed in, which changes its note
+ * (D-ACCSYNC): inside the session's provider, which `App` itself renders.
+ */
+function HeaderAccessibility(props: Omit<AccessibilitySettingsContainerProps, 'withAccount'>) {
+  const signedIn = useSession().status === 'signed-in';
+  return <AccessibilitySettingsContainer {...props} withAccount={signedIn} />;
+}
+
+export function App({ apiClient, session, reportError }: AppProps) {
+  const [accessibilitySync] = useState(() =>
+    createAccessibilitySync({ session, client: apiClient, reportError }),
+  );
+  useEffect(() => accessibilitySync.follow(), [accessibilitySync]);
+  // The one accessibility sheet is the header's: Ajustes asks it to open through this (D-ACCSYNC).
+  const [accessibilitySheet] = useState(createAccessibilitySheetOpener);
   return (
     <AppIntlProvider>
-      <main className={styles.page}>
-        {/* The header of the page: its title and, at the top right, «Accesibilidad» (D-ACCENTRY). */}
-        <header className={styles.header}>
-          <h1 className={styles.title}>
-            <FormattedMessage id="app.name" />
-          </h1>
-          <AccessibilitySettingsContainer />
-        </header>
-        <ApiStatusContainer client={apiClient} reportError={reportError} />
-      </main>
+      <SessionProvider session={session}>
+        <Router aroundNav={replaceSamePage}>
+          <ScreenFocus>
+            <div className={styles.page}>
+              {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
+                  session and «Accesibilidad» (G2 § 15, c16). On Ajustes, «Volver» at the top left
+                  (G2 § 15, c10), which goes to the screen above, home while Perfil has nothing
+                  else (D-SETTINGSMIN): a fixed place, so a link and not a button. */}
+              <header className={styles.header}>
+                <Route path={SETTINGS_PATH}>
+                  <IconLink href="/" name="atras" labelId="comun.volver" />
+                </Route>
+                <RouteLink href="/" className={styles.home}>
+                  <FormattedMessage id="app.name" />
+                </RouteLink>
+                <div className={styles.actions}>
+                  <SessionSlotContainer />
+                  <HeaderAccessibility
+                    onApplied={accessibilitySync.changed}
+                    opener={accessibilitySheet}
+                  />
+                </div>
+              </header>
+              <main>
+                {/* Nothing shows while a screen that loads apart arrives: its title takes the focus
+                    when it does (ADR-0012). c15 takes the place of any screen once the API refuses
+                    the session, at the same address (G2 § 15). Inside it, an account whose email
+                    is not verified only reaches c7, from any address (D-PASSWORD). */}
+                <Suspense fallback={null}>
+                  <ExpiredSessionGate
+                    expired={<SessionExpiredContainer reportError={reportError} />}
+                  >
+                    <UnverifiedEmailGate>
+                      <Switch>
+                        <Route path="/">
+                          <div className={styles.screen}>
+                            <ScreenTitle home>
+                              <FormattedMessage id="app.name" />
+                            </ScreenTitle>
+                            <ApiStatusContainer client={apiClient} reportError={reportError} />
+                          </div>
+                        </Route>
+                        <Route path={SIGN_IN_PATH}>
+                          <GuestRoute>
+                            {(hold) => (
+                              <SignInContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                accessibilitySync={accessibilitySync}
+                                holdRoute={hold}
+                              />
+                            )}
+                          </GuestRoute>
+                        </Route>
+                        {/* c8, which «¿Olvidaste tu contraseña?» opens from c1 (G2 § 15, «El
+                            recorrido»): for whoever has no session, as c1. */}
+                        <Route path={RESET_PASSWORD_PATH}>
+                          <GuestRoute>
+                            {() => <ResetPasswordContainer reportError={reportError} />}
+                          </GuestRoute>
+                        </Route>
+                        {/* c4, which «¿Tienes una invitación? Crea tu cuenta» opens from c1 (G2
+                            § 15, «El recorrido»): for whoever has no session, as c1, and it holds
+                            its route while it creates the account, which signs it in with the
+                            address still unverified (D-SIGNUPROUTE, T11.3). */}
+                        <Route path={SIGN_UP_PATH}>
+                          <GuestRoute>
+                            {(hold) => (
+                              <SignUpContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                accessibilitySync={accessibilitySync}
+                                holdRoute={hold}
+                              />
+                            )}
+                          </GuestRoute>
+                        </Route>
+                        {/* c9, where the link of each email leads (ADR-0011): with a session or
+                            without one, verified or not, so with no guard, and an exception of
+                            both gates. Its address loses the code of the link before the screen,
+                            which loads apart, is asked for. */}
+                        <Route path={AUTH_ACTION_PATH}>
+                          <EmailLinkRoute>
+                            {(link) => (
+                              <EmailActionContainer
+                                link={link}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
+                            )}
+                          </EmailLinkRoute>
+                        </Route>
+                        {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
+                            account whose email is verified gets past `UnverifiedEmailGate`. It
+                            opens the sheet of the header, never one of its own (D-ACCSYNC). */}
+                        <Route path={SETTINGS_PATH}>
+                          <RequireSession>
+                            <SettingsContainer
+                              client={apiClient}
+                              reportError={reportError}
+                              accessibilitySheet={accessibilitySheet}
+                            />
+                          </RequireSession>
+                        </Route>
+                        {/* c11, which «Cambiar el alias» of c10 opens, also in the account of the README,
+                            whose change the API refuses when it is saved (D-READMEALIASWEB). Without
+                            «Volver» in the header: G2 draws «Cancelar» for the way back. */}
+                        <Route path={CHANGE_ALIAS_PATH}>
+                          <RequireSession>
+                            <ChangeAliasContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* c13 and c14, the two steps of deleting the account (D-DELETE), which
+                            «Borrar la cuenta» of c10 opens, also in the account of the README, whose
+                            deletion the API refuses. Without «Volver» in the header: G2 draws
+                            «Volver» and «Cancelar» on the screens. c14 only opens from c13. */}
+                        <Route path={DELETE_ACCOUNT_PATH}>
+                          <RequireSession>
+                            <DeleteAccountContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        <Route path={CONFIRM_DELETION_PATH}>
+                          <RequireSession>
+                            <ConfirmDeletionContainer
+                              client={apiClient}
+                              reportError={reportError}
+                            />
+                          </RequireSession>
+                        </Route>
+                        {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account
+                            whose email is verified gets past `UnverifiedEmailGate`. */}
+                        <Route path={ONBOARDING_PATH}>
+                          <RequireSession>
+                            <OnboardingContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* c7, the only screen of an account whose email is not verified
+                            (D-PASSWORD), the one address where `UnverifiedEmailGate` lets it
+                            stay. */}
+                        <Route path={VERIFY_EMAIL_PATH}>
+                          <RequireSession>
+                            <VerifyEmailContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* G2 has no screen and no text for a page that does not exist, so an
+                            address that the app does not know goes home, in its place in the
+                            history (ADR-0012), and from there an account whose email is not
+                            verified goes to c7. */}
+                        <Route>
+                          <Redirect to="/" replace />
+                        </Route>
+                      </Switch>
+                    </UnverifiedEmailGate>
+                  </ExpiredSessionGate>
+                </Suspense>
+              </main>
+            </div>
+          </ScreenFocus>
+        </Router>
+      </SessionProvider>
     </AppIntlProvider>
   );
 }

@@ -27,11 +27,20 @@
 }
 
 /*
+ * The input and, in a password field, the button over the end of its line: one cell of a grid
+ * holds both, so the button sits on the field without taking a place of its own.
+ */
+.control {
+  display: grid;
+}
+
+/*
  * D-FIELDHEIGHT: the height comes from the content, the line of `body` (24 px), the padding of
  * `space.stack-md` and the border, 51 px, and never under the touch size. D-SPACING14: the board's
  * side padding of 14 px is `space.stack-md` too.
  */
 .input {
+  grid-area: 1 / 1;
   box-sizing: border-box;
   width: 100%;
   min-height: var(--cc-size-touch-min);
@@ -57,15 +66,18 @@
 /*
  * D-CONTROLSTATES and D-STATETOKENS: the border of a control on hover and when pressed. The field
  * does not sink when pressed, because it takes the focus. Inactive, or with an error, it keeps its
- * own border.
+ * own border. D-EYEHOVER: the field and the button inside a password field are one control, so the
+ * hover follows the pointer over the box that holds both, which works in every browser of Vite's
+ * target, unlike `:has()`. The pressed rule goes through the same box, so the two weigh the same and
+ * the pressed one, written after, wins under the pointer.
  */
 @media (hover: hover) {
-  .input:hover:not([aria-disabled='true']):not([aria-invalid='true']) {
+  .control:hover > .input:not([aria-disabled='true']):not([aria-invalid='true']) {
     border-color: var(--cc-color-control-border-hover);
   }
 }
 
-.input:active:not([aria-disabled='true']):not([aria-invalid='true']) {
+.control > .input:active:not([aria-disabled='true']):not([aria-invalid='true']) {
   border-color: var(--cc-color-control-border-pressed);
 }
 
@@ -94,6 +106,60 @@
   background: var(--cc-color-surface-alt);
   color: var(--cc-color-text-secondary);
   cursor: not-allowed;
+}
+
+/*
+ * D-PASSWORDEYE and D-EYEGROW (G2 § 0.2, «Campo de texto»): in a password field, the end padding is
+ * the width of the button, `size.touch.min` or its icon if that is larger, as with the text at
+ * 200 %, so that what is written never runs under it.
+ */
+.input.revealable {
+  padding-inline-end: max(var(--cc-size-touch-min), var(--cc-icon-size-md));
+}
+
+/*
+ * The button that shows a password, as a header icon button (D-HEADERICON and D-EYEGROW): 44 × 44
+ * at least, growing with its icon, inside the border, at the end of the line and in the middle of
+ * its height, in `text.primary` with its icon at `icon.size.md`, which `Icon` draws at 1 em. It has
+ * no surface of its own, so it shows the field's.
+ */
+.reveal {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  justify-self: end;
+  min-width: var(--cc-size-touch-min);
+  min-height: var(--cc-size-touch-min);
+  margin: 0;
+  margin-inline-end: var(--cc-border-width-control);
+  padding: 0;
+  border: none;
+  border-radius: var(--cc-radius-chip);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+  font-size: var(--cc-icon-size-md);
+  cursor: pointer;
+}
+
+/* G1 § 3.5, 3 px wide in the two 7:1 themes. */
+.reveal:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .reveal:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/*
+ * D-HEADERICONSTATE: as the neutral button, no color on hover or when pressed; pressed, it sinks
+ * 1 px. The field around it does not.
+ */
+.reveal:active {
+  transform: translateY(var(--cc-button-pressed-offset));
 }
 
 /* `caption` in `text.secondary`, with `space.stack-2xs` above it, as the board's help text in 14b. */

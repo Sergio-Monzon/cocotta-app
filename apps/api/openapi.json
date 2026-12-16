@@ -31,6 +31,777 @@
         },
         "tags": [
           "Health"
+        ],
+        "security": []
+      }
+    },
+    "/accounts": {
+      "post": {
+        "operationId": "AccountsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "invitationCode": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "alias": {
+                    "type": "string"
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "invitationCode",
+                  "email",
+                  "password",
+                  "alias",
+                  "timeZone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The account was created. The web signs in next, with the email and password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "timeZone"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the one of the contract, or a field breaks a rule of the domain: the code names the rule, for the web to show in its field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The alias is taken, or the email already has an account. At the third time with such an email, the code is spent too, and the answer says both.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The invitation was used, spent or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, or this instance was already running the two sign-ups it takes at once (SIGNUP_BUSY). Nothing was kept, and the code was not spent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Accounts"
+        ],
+        "security": []
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "MeController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The account of the session, as the web needs it for its routes and for Perfil › Ajustes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange",
+                    "accessibility"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "MeController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timeZone": {
+                    "type": "string"
+                  },
+                  "onboardingAnswer": {
+                    "type": "string",
+                    "enum": [
+                      "gusto",
+                      "diario"
+                    ]
+                  },
+                  "accessibility": {
+                    "type": "object",
+                    "properties": {
+                      "theme": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "light",
+                          "dark"
+                        ]
+                      },
+                      "contrast": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "normal",
+                          "more"
+                        ]
+                      },
+                      "motion": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "full",
+                          "reduce"
+                        ]
+                      },
+                      "textScale": {
+                        "type": "number",
+                        "enum": [
+                          1,
+                          1.25,
+                          1.5,
+                          1.75,
+                          2
+                        ]
+                      }
+                    },
+                    "required": [
+                      "theme",
+                      "contrast",
+                      "motion",
+                      "textScale"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. A body with no field changes nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange",
+                    "accessibility"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the one of the contract, or the zone is not an IANA zone (TIME_ZONE_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "MeController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "The account is deleted, with its user in Identity Platform, which ends every session of it. Its alias stays retired for good (ADR-0013)."
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. Here Identity Platform is also asked whether the session was revoked, and a revoked one is refused too (D-FRESHSESSION).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The README account, which anyone may use, is never deleted (ACCOUNT_PROTECTED, D-DELETE). Or the account has not verified its email yet (D-PASSWORD), or its last sign-in was more than 5 minutes ago (SIGN_IN_NOT_RECENT, D-DELETERECENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer when asked to delete the user, so nothing was deleted (IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/me/alias": {
+      "patch": {
+        "operationId": "MeController_changeAlias",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "alias": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "alias"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account with its new alias, and the next day on which it can change again. Asking for the alias that the account already has changes nothing, within the 30 days too.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange",
+                    "accessibility"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the one of the contract, or the alias breaks a rule of the domain: the code names the rule (ADR-0013 § 2).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. Here Identity Platform is also asked whether the session was revoked, and a revoked one is refused too (D-FRESHSESSION).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The README account, which anyone may use, keeps its alias for good (ACCOUNT_PROTECTED, D-READMEALIAS). Asking for the alias that it already has is refused too. Or the account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The alias is not available: in use, retired, or confusable with either (ALIAS_UNAVAILABLE); or the alias changed less than 30 local days ago (ALIAS_CHANGE_TOO_SOON), and `GET /me` says from which day it can.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     }
@@ -44,6 +815,65 @@
   "tags": [],
   "servers": [],
   "components": {
-    "schemas": {}
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "AUTHORIZATION_MISSING",
+              "AUTHORIZATION_MALFORMED",
+              "IDENTITY_TOKEN_INVALID",
+              "IDENTITY_TOKEN_EXPIRED",
+              "IDENTITY_TOKEN_REVOKED",
+              "ACCOUNT_NOT_FOUND",
+              "EMAIL_NOT_VERIFIED",
+              "IDENTITY_PROVIDER_UNAVAILABLE",
+              "REQUEST_BODY_INVALID",
+              "INVITATION_CODE_INVALID",
+              "EMAIL_INVALID",
+              "PASSWORD_TOO_SHORT",
+              "PASSWORD_TOO_LONG",
+              "PASSWORD_CONTAINS_CONTEXT",
+              "ALIAS_INVALID_CHARACTERS",
+              "ALIAS_TOO_SHORT",
+              "ALIAS_TOO_LONG",
+              "ALIAS_MISPLACED_DOT",
+              "ALIAS_RESERVED",
+              "TIME_ZONE_INVALID",
+              "INVITATION_USED",
+              "INVITATION_SPENT",
+              "INVITATION_EXPIRED",
+              "ALIAS_UNAVAILABLE",
+              "IDENTITY_EMAIL_EXISTS",
+              "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT",
+              "SIGNUP_BUSY",
+              "ACCOUNT_DELETION_BUSY",
+              "ALIAS_CHANGE_TOO_SOON",
+              "ACCOUNT_PROTECTED",
+              "SIGN_IN_NOT_RECENT"
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
   }
 }

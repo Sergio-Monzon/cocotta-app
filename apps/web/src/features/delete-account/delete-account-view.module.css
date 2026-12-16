@@ -1,0 +1,20 @@
+/*
+ * c13 (G2 § 15), on the template of a form page. All of its values are G1 tokens.
+ *
+ * The effects, a list with its marks, so that each one reads as a point (G2 § 15, «Accesibilidad»),
+ * in `body` and `text.primary`, as the values of Ajustes. The board's list (`.bul`) puts its points
+ * `space.stack-xs` apart and indents them 18 px, which has no token: `space.stack-lg`, the closest.
+ */
+.effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xs);
+  margin: 0;
+  padding-inline-start: var(--cc-space-stack-lg);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}

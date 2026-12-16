@@ -1,0 +1,13 @@
+/*
+ * The place of «Iniciar sesión» or «Perfil» in the header, at the left of «Accesibilidad» (G2 § 15,
+ * c16). It keeps the touch size from the first paint, before the page knows the session, so that
+ * nothing in the header moves when the session is known (ADR-0011). The link is wider, and grows to
+ * the left, because the header holds it at its right edge.
+ */
+.slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--cc-size-touch-min);
+  min-height: var(--cc-size-touch-min);
+}

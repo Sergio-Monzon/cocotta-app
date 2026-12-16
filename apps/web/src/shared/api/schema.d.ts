@@ -20,10 +20,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MeController_read"];
+        put?: never;
+        post?: never;
+        delete: operations["MeController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["MeController_update"];
+        trace?: never;
+    };
+    "/me/alias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["MeController_changeAlias"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        ApiError: {
+            statusCode: number;
+            /** @enum {string} */
+            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -51,6 +105,381 @@ export interface operations {
                         /** @enum {string} */
                         status: "ok";
                     };
+                };
+            };
+        };
+    };
+    AccountsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    invitationCode: string;
+                    email: string;
+                    password: string;
+                    alias: string;
+                    timeZone: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The account was created. The web signs in next, with the email and password. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alias: string;
+                        timeZone: string;
+                    };
+                };
+            };
+            /** @description The body is not the one of the contract, or a field breaks a rule of the domain: the code names the rule, for the web to show in its field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The alias is taken, or the email already has an account. At the third time with such an email, the code is spent too, and the answer says both. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The invitation was used, spent or expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, or this instance was already running the two sign-ups it takes at once (SIGNUP_BUSY). Nothing was kept, and the code was not spent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    MeController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account of the session, as the web needs it for its routes and for Perfil › Ajustes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alias: string;
+                        emailVerified: boolean;
+                        timeZone: string;
+                        pendingTimeZone: {
+                            timeZone: string;
+                            /** Format: date */
+                            startsOn: string;
+                        } | null;
+                        /** @enum {string|null} */
+                        onboardingAnswer: "gusto" | "diario" | null;
+                        aliasChange: {
+                            allowed: boolean;
+                            /** Format: date */
+                            firstAllowedOn: string;
+                        };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
+                    };
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    MeController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is deleted, with its user in Identity Platform, which ends every session of it. Its alias stays retired for good (ADR-0013). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. Here Identity Platform is also asked whether the session was revoked, and a revoked one is refused too (D-FRESHSESSION). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The README account, which anyone may use, is never deleted (ACCOUNT_PROTECTED, D-DELETE). Or the account has not verified its email yet (D-PASSWORD), or its last sign-in was more than 5 minutes ago (SIGN_IN_NOT_RECENT, D-DELETERECENT). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer when asked to delete the user, so nothing was deleted (IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work. Or Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    MeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    timeZone?: string;
+                    /** @enum {string} */
+                    onboardingAnswer?: "gusto" | "diario";
+                    accessibility?: {
+                        /** @enum {string} */
+                        theme: "system" | "light" | "dark";
+                        /** @enum {string} */
+                        contrast: "system" | "normal" | "more";
+                        /** @enum {string} */
+                        motion: "system" | "full" | "reduce";
+                        /** @enum {number} */
+                        textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. A body with no field changes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alias: string;
+                        emailVerified: boolean;
+                        timeZone: string;
+                        pendingTimeZone: {
+                            timeZone: string;
+                            /** Format: date */
+                            startsOn: string;
+                        } | null;
+                        /** @enum {string|null} */
+                        onboardingAnswer: "gusto" | "diario" | null;
+                        aliasChange: {
+                            allowed: boolean;
+                            /** Format: date */
+                            firstAllowedOn: string;
+                        };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
+                    };
+                };
+            };
+            /** @description The body is not the one of the contract, or the zone is not an IANA zone (TIME_ZONE_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    MeController_changeAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    alias: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The account with its new alias, and the next day on which it can change again. Asking for the alias that the account already has changes nothing, within the 30 days too. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alias: string;
+                        emailVerified: boolean;
+                        timeZone: string;
+                        pendingTimeZone: {
+                            timeZone: string;
+                            /** Format: date */
+                            startsOn: string;
+                        } | null;
+                        /** @enum {string|null} */
+                        onboardingAnswer: "gusto" | "diario" | null;
+                        aliasChange: {
+                            allowed: boolean;
+                            /** Format: date */
+                            firstAllowedOn: string;
+                        };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
+                    };
+                };
+            };
+            /** @description The body is not the one of the contract, or the alias breaks a rule of the domain: the code names the rule (ADR-0013 § 2). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. Here Identity Platform is also asked whether the session was revoked, and a revoked one is refused too (D-FRESHSESSION). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The README account, which anyone may use, keeps its alias for good (ACCOUNT_PROTECTED, D-READMEALIAS). Asking for the alias that it already has is refused too. Or the account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The alias is not available: in use, retired, or confusable with either (ALIAS_UNAVAILABLE); or the alias changed less than 30 local days ago (ALIAS_CHANGE_TOO_SOON), and `GET /me` says from which day it can. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

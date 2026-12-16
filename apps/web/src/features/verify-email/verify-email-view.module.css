@@ -1,0 +1,29 @@
+/*
+ * «Ya lo verifiqué» with the message of c7 above it, as c1 has its form (G2 § 15, «Anatomía»: the
+ * messages go above the primary button, so that they show without scrolling). The two are one item
+ * of their group: the live regions of the message stay on the page while empty, and as an item of
+ * their own they would add the gap of the group above the button.
+ */
+.send {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A message, while there is one, as far above the button as the items of a group are apart. */
+.message {
+  margin-block-end: var(--cc-space-stack-lg);
+}
+
+/*
+ * The help above «Reenviar el correo», in `caption` and `text.secondary` (G2 § 15, c7). G2 does not
+ * say how far above the button: the gap of the group, as between any two of its items.
+ */
+.help {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}

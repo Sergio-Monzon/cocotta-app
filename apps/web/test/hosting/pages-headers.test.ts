@@ -3,8 +3,14 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-// Vite copies it from `public` into `dist`, and Cloudflare Pages applies it to what it serves.
+// The headers of the web in its two hosts: Cloudflare Pages in production, which applies
+// `public/_headers` (Vite copies it into `dist`), and nginx in the Compose environment, with
+// `docker/web/nginx.conf`. Both must send the same ones (the rules of the web).
 const HEADERS_FILE = readFileSync(join(import.meta.dirname, '../../public/_headers'), 'utf8');
+const NGINX_FILE = readFileSync(
+  join(import.meta.dirname, '../../../../docker/web/nginx.conf'),
+  'utf8',
+);
 
 interface Rule {
   path: RegExp;
@@ -36,33 +42,110 @@ function parseRules(text: string): Rule[] {
  * header, it sends both values joined with a comma, unless the later one first detaches the header
  * with `! Name`. Pages matches the path that was asked for, also when it answers with another file.
  */
-function cacheControlFor(path: string): string | undefined {
+function onPages(path: string, header: string): string | undefined {
   let value: string | undefined;
   for (const rule of parseRules(HEADERS_FILE).filter((each) => each.path.test(path))) {
-    if (rule.detached.includes('cache-control')) value = undefined;
-    const added = rule.headers.get('cache-control');
+    if (rule.detached.includes(header)) value = undefined;
+    const added = rule.headers.get(header);
     if (added !== undefined) value = value === undefined ? added : `${value}, ${added}`;
   }
   return value;
 }
 
-// The same policy as `docker/web/nginx.conf`, which serves these files locally.
-describe('the cache policy on Cloudflare Pages', () => {
-  it.each([
-    // The name of a built file includes a hash of its content.
-    ['/assets/index-abc123.js', 'public, max-age=31536000, immutable'],
-    // These keep their name between versions, so the browser has to ask each time.
-    ['/', 'no-cache'],
-    // Pages redirects it to `/`, and the redirect carries the headers too.
-    ['/index.html', 'no-cache'],
-    ['/sw.js', 'no-cache'],
-    // The script that sets the theme before the first paint (ADR-0010): an old one would read the
-    // choices of ACC-1 in an old way.
-    ['/theme.js', 'no-cache'],
-    ['/manifest.webmanifest', 'no-cache'],
-    // A route of the app. With no `404.html` at the top of the build, Pages answers with `index.html`.
-    ['/recipes/1', 'no-cache'],
-  ])('sends %s with Cache-Control %j', (path, expected) => {
-    expect(cacheControlFor(path)).toBe(expected);
+/** A directive of nginx, with its arguments and, for a block such as `location`, what it holds. */
+interface Directive {
+  name: string;
+  args: string[];
+  block: Directive[] | undefined;
+}
+
+/** The words of an nginx file, without comments: a quoted value is one word, without its quotes. */
+function tokens(text: string): string[] {
+  const found = text.replace(/#.*$/gm, '').match(/"[^"]*"|'[^']*'|[{};]|[^\s{};]+/g) ?? [];
+  return found.map((each) => (/^["'].*["']$/.test(each) ? each.slice(1, -1) : each));
+}
+
+/** Reads the directives of an nginx file, with the blocks inside each other. */
+function parseNginx(words: string[]): Directive[] {
+  const directives: Directive[] = [];
+  while (words.length > 0) {
+    const word = words.shift() ?? '';
+    if (word === '}') break;
+    const args: string[] = [];
+    while (words.length > 0 && !['{', ';'].includes(words[0] ?? '')) args.push(words.shift() ?? '');
+    const ending = words.shift();
+    directives.push({ name: word, args, block: ending === '{' ? parseNginx(words) : undefined });
+  }
+  return directives;
+}
+
+/** Each `add_header` of a block, by its name in lowercase. */
+function addedHeaders(block: Directive[]): Map<string, string> {
+  return new Map(
+    block
+      .filter((directive) => directive.name === 'add_header')
+      .map((directive) => [directive.args[0]?.toLowerCase() ?? '', directive.args[1] ?? '']),
+  );
+}
+
+const SERVER = parseNginx(tokens(NGINX_FILE)).find((each) => each.name === 'server')?.block ?? [];
+
+/**
+ * nginx answers `path` from one `location`: an exact one (`=`) first, and otherwise the one with the
+ * longest prefix. A `location` with any `add_header` of its own sends only those, and none of the
+ * `server` block, so each one has to repeat every header.
+ */
+function onNginx(path: string, header: string): string | undefined {
+  const locations = SERVER.filter((each) => each.name === 'location');
+  const exact = locations.find((each) => each.args[0] === '=' && each.args[1] === path);
+  const prefix = locations
+    .filter((each) => each.args.length === 1 && path.startsWith(each.args[0] ?? ''))
+    .sort((a, b) => (b.args[0]?.length ?? 0) - (a.args[0]?.length ?? 0))[0];
+  const own = addedHeaders((exact ?? prefix)?.block ?? []);
+  return (own.size > 0 ? own : addedHeaders(SERVER)).get(header);
+}
+
+const HOSTS = [
+  ['Cloudflare Pages', onPages],
+  ['nginx', onNginx],
+] as const;
+
+const PATHS = [
+  // The name of a built file includes a hash of its content.
+  ['/assets/index-abc123.js', 'public, max-age=31536000, immutable'],
+  // These keep their name between versions, so the browser has to ask each time.
+  ['/', 'no-cache'],
+  // Pages redirects it to `/`, and the redirect carries the headers too.
+  ['/index.html', 'no-cache'],
+  ['/sw.js', 'no-cache'],
+  // The script that sets the theme before the first paint (ADR-0010): an old one would read the
+  // choices of ACC-1 in an old way.
+  ['/theme.js', 'no-cache'],
+  ['/manifest.webmanifest', 'no-cache'],
+  // A route of the app. With no `404.html` at the top of the build, Pages answers with `index.html`.
+  ['/recipes/1', 'no-cache'],
+] as const;
+
+describe.each(HOSTS)('the cache policy on %s', (_host, headerFor) => {
+  it.each(PATHS)('sends %s with Cache-Control %j', (path, expected) => {
+    expect(headerFor(path, 'cache-control')).toBe(expected);
+  });
+});
+
+// What a <meta> cannot set goes in these headers, on every path (ADR-0014, D-CSP).
+const SECURITY_HEADERS = [
+  // No other site may show the web in a frame: `frame-ancestors` only works as a header.
+  ['content-security-policy', "frame-ancestors 'none'"],
+  // The browser takes the type that the server sends, and never guesses another.
+  ['x-content-type-options', 'nosniff'],
+  // Another origin, such as the API, only learns the origin of the page, never its path.
+  ['referrer-policy', 'strict-origin-when-cross-origin'],
+] as const;
+
+describe.each(HOSTS)('the security headers on %s', (_host, headerFor) => {
+  describe.each(PATHS.map(([path]) => path))('for %s', (path) => {
+    it.each(SECURITY_HEADERS)('sends %s: %s', (header, expected) => {
+      expect(headerFor(path, header)).toBe(expected);
+    });
   });
 });

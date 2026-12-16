@@ -1,7 +1,9 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { HEALTH_URL } from '../support/environment';
+import { refuseTheSession, signInWith, uniqueId } from '../support/accounts';
+import { API_URL, EMULATOR_SIGN_UP_URL, HEALTH_URL, WEB_URL } from '../support/environment';
+import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The four themes of G1, reached the way a person reaches them: through the preferences of the
 // system, which `public/theme.js` reads. axe leaves `color-contrast-enhanced` (7:1) off by default,
@@ -41,7 +43,420 @@ const STATES = [
       await expect(page.getByRole('alert')).toBeVisible();
     },
   },
+  // c1, «Iniciar sesión» (G2 § 15), at rest and in its states c2 and c3. Its behavior is tested in
+  // `sign-in.spec.ts`; here, only what each state looks like.
+  {
+    name: 'signing in, at rest (c1)',
+    async reach(page: Page) {
+      await page.goto('/sign-in');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Iniciar sesión',
+      );
+    },
+  },
+  {
+    name: 'signing in, with the neutral error (c2)',
+    async reach(page: Page) {
+      await page.goto('/sign-in');
+      await sendSignIn(page);
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'no son correctos' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'signing in, while it sends (c3)',
+    async reach(page: Page) {
+      await page.route(/accounts:signInWithPassword/, () => {
+        // Never answers, so the screen stays in this state while axe looks at it.
+      });
+      await page.goto('/sign-in');
+      await sendSignIn(page);
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'iniciando sesión' }),
+      ).toBeVisible();
+    },
+  },
+  // c4, «Crea tu cuenta» (G2 § 15), at rest and in its states c5 and c6. Its behavior is tested in
+  // `sign-up.spec.ts`; here, only what each state looks like. The API is held back or answers for it
+  // only to show a state, so no invitation is spent.
+  {
+    name: 'signing up, at rest (c4)',
+    async reach(page: Page) {
+      await page.goto('/sign-up');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Crea tu cuenta',
+      );
+    },
+  },
+  {
+    name: 'signing up, with an error in each field (c5 and c6)',
+    async reach(page: Page) {
+      await sendSignUp(page, { code: 'ABC', email: 'nadie@', password: 'corta', alias: 'a' });
+      await expect(page.getByRole('main').locator('[aria-invalid="true"]')).toHaveCount(4);
+    },
+  },
+  {
+    name: 'signing up, with too many sign-ups at once (c6)',
+    async reach(page: Page) {
+      await page.route(`${API_URL}/accounts`, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 503,
+              headers: { 'access-control-allow-origin': WEB_URL },
+              json: { statusCode: 503, code: 'SIGNUP_BUSY' },
+            })
+          : route.fallback(),
+      );
+      await sendSignUp(page, SIGN_UP_FIELDS);
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'demasiadas altas' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'signing up, while it sends (c4)',
+    async reach(page: Page) {
+      await page.route(`${API_URL}/accounts`, (route) =>
+        route.request().method() === 'POST'
+          ? undefined // Never answers, so the screen stays in this state while axe looks at it.
+          : route.fallback(),
+      );
+      await sendSignUp(page, SIGN_UP_FIELDS);
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'creando la cuenta' }),
+      ).toBeVisible();
+    },
+  },
+  // c8 and c9 for the password (G2 § 15). Their behavior is tested in `reset-password.spec.ts`;
+  // here, only what each state looks like.
+  {
+    name: 'asking for the link to reset the password, at rest (c8)',
+    async reach(page: Page) {
+      await page.goto('/reset-password');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Restablecer la contraseña',
+      );
+    },
+  },
+  {
+    name: 'asking for the link to reset the password, sent (c8)',
+    async reach(page: Page) {
+      await sendResetLink(page, 'nadie@example.com');
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'si hay una cuenta' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'asking for the link to reset the password, with the error of the email (c8)',
+    async reach(page: Page) {
+      await sendResetLink(page, 'nadie@');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'escribe el correo' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'checking the link of an email (c9)',
+    async reach(page: Page) {
+      await page.route(/accounts:resetPassword/, () => {
+        // Never answers, so the screen stays in this state while axe looks at it.
+      });
+      await page.goto('/auth/action?mode=resetPassword&oobCode=axe-code');
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'comprobando el enlace' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with a link of an email that no longer serves (c9)',
+    async reach(page: Page) {
+      // The emulator never issued this code.
+      await page.goto('/auth/action?mode=resetPassword&oobCode=axe-code');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'ya no sirve' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'choosing a new password, with the error of the field (c9)',
+    async reach(page: Page) {
+      await reachNewPassword(page);
+      const main = page.getByRole('main');
+      await main.getByLabel('Contraseña nueva', { exact: true }).fill('corta');
+      await main.getByRole('button', { name: 'Guardar la contraseña' }).click();
+      await expect(main.getByRole('alert').filter({ hasText: 'al menos 15' })).toBeVisible();
+    },
+  },
+  {
+    name: 'with the new password saved (c9)',
+    async reach(page: Page) {
+      await reachNewPassword(page);
+      const main = page.getByRole('main');
+      await main.getByLabel('Contraseña nueva', { exact: true }).fill('una frase larga y nueva');
+      await main.getByRole('button', { name: 'Guardar la contraseña' }).click();
+      await expect(
+        main.getByRole('status').filter({ hasText: 'ya tienes una contraseña nueva' }),
+      ).toBeVisible();
+    },
+  },
+  // c9 with a link to verify the email (G2 § 15). Its behavior is tested in `verify-email.spec.ts`;
+  // here, only what each state looks like. Its error state is the one of the password, above.
+  {
+    name: 'checking the link to verify the email (c9)',
+    async reach(page: Page) {
+      await page.route(/accounts:update/, () => {
+        // Never answers, so the screen stays in this state while axe looks at it.
+      });
+      await page.goto('/auth/action?mode=verifyEmail&oobCode=axe-code');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Verificar el correo',
+      );
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'comprobando el enlace' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with the email verified from its link (c9)',
+    async reach(page: Page) {
+      // Identity Platform accepts the code here, as it does the code of an account, only to show
+      // the state: the real link is tested in `verify-email.spec.ts`.
+      await page.route(/accounts:update/, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': WEB_URL },
+          json: { email: 'axe@example.com', emailVerified: true },
+        }),
+      );
+      await page.goto('/auth/action?mode=verifyEmail&oobCode=axe-code');
+      const main = page.getByRole('main');
+      await expect(
+        main.getByRole('status').filter({ hasText: 'tu correo está verificado' }),
+      ).toBeVisible();
+      await expect(main.getByRole('button', { name: 'Continuar' })).toBeVisible();
+    },
+  },
+  // c7, c10 and c15 (G2 § 15). Their behavior is tested in `verify-email.spec.ts` and
+  // `session.spec.ts`; here, only what each state looks like.
+  {
+    name: 'asking to verify the email (c7)',
+    async reach(page: Page) {
+      await reachVerifyEmail(page);
+    },
+  },
+  {
+    name: 'asking to verify the email, not verified yet (c7)',
+    async reach(page: Page) {
+      await reachVerifyEmail(page);
+      await page.getByRole('main').getByRole('button', { name: 'Ya lo verifiqué' }).click();
+      await expect(
+        page.getByRole('main').getByRole('status').filter({ hasText: 'todavía no vemos' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'in Ajustes (c10)',
+    async reach(page: Page) {
+      await answerReadmeOnboarding();
+      await page.goto('/sign-in');
+      await signInWith(page, await readmeCredentials());
+      await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
+    },
+  },
+  // 17a, 17b (G2 § 4). Their behavior is tested in `onboarding.spec.ts`; here, only what each
+  // state looks like.
+  {
+    name: 'asking the question of onboarding (17a)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+    },
+  },
+  {
+    name: 'asking the question of onboarding, with its error (17a)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+      // With Enter, as Playwright never clicks a control with `aria-disabled`: it waits for it.
+      await page.getByRole('main').getByRole('button', { name: 'Continuar' }).press('Enter');
+      await expect(
+        page.getByRole('main').getByRole('alert').filter({ hasText: 'elige una opción' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'with an answer to the question of onboarding chosen (17b)',
+    async reach(page: Page) {
+      await reachOnboarding(page);
+      const daily = page
+        .getByRole('main')
+        .getByRole('radio', { name: 'Cocino a diario o de forma profesional' });
+      await daily.click();
+      await expect(daily).toHaveAttribute('aria-checked', 'true');
+    },
+  },
+  {
+    name: 'with the session expired (c15)',
+    async reach(page: Page) {
+      // The status of the API, asked with the token on the home page, answers 401.
+      await page.route(HEALTH_URL, (route) =>
+        route.request().headers().authorization === undefined
+          ? route.continue()
+          : refuseTheSession(route),
+      );
+      await answerReadmeOnboarding();
+      await page.goto('/sign-in');
+      await signInWith(page, await readmeCredentials());
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Tu sesión ha caducado',
+      );
+    },
+  },
+  // c13 and c14, the two steps of deleting the account (G2 § 15), with the account of the README,
+  // which only reads here: its deletion is tested in `delete-account.spec.ts`.
+  {
+    name: 'showing what deleting the account does (c13)',
+    async reach(page: Page) {
+      await reachDeletion(page);
+    },
+  },
+  {
+    name: 'asking for the password to delete the account (c14)',
+    async reach(page: Page) {
+      await reachDeletion(page);
+      await page.getByRole('main').getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+        'Confirma que eres tú',
+      );
+    },
+  },
 ] as const;
+
+/** Reaches c13 with the account of the README: Ajustes from «Perfil», and «Borrar la cuenta». */
+async function reachDeletion(page: Page): Promise<void> {
+  await page.goto('/sign-in');
+  await signInWith(page, await readmeCredentials());
+  await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
+  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Borrar la cuenta' }).click();
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
+}
+
+/** The account that `GET /me` gives here to a user of the emulator: its email is not verified. */
+const UNVERIFIED_ACCOUNT = {
+  alias: 'axe',
+  emailVerified: false,
+  timeZone: 'Europe/Madrid',
+  pendingTimeZone: null,
+  onboardingAnswer: null,
+  // Any date: the contract asks for one, and c7 never shows it. Fixed, so the answer is the same.
+  aliasChange: { allowed: false, firstAllowedOn: '2027-01-04' },
+  accessibility: null,
+};
+
+/**
+ * Reaches c7 with a user made in the emulator alone, whose email is not verified, and an API that
+ * answers `GET /me` with an account for it, only to show the state: the real sign-up is tested in
+ * `verify-email.spec.ts`, and this needs no invitation for each theme.
+ */
+async function reachVerifyEmail(page: Page): Promise<void> {
+  const credentials = {
+    email: `axe-${uniqueId()}@example.com`,
+    password: 'una frase larga para revisar los temas',
+  };
+  const created = await page.request.post(EMULATOR_SIGN_UP_URL, {
+    data: { ...credentials, returnSecureToken: true },
+  });
+  expect(created.ok()).toBe(true);
+  await page.route(`${API_URL}/me`, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: UNVERIFIED_ACCOUNT,
+    }),
+  );
+  await page.goto('/sign-in');
+  await signInWith(page, credentials);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+    'Revisa tu correo',
+  );
+}
+
+/**
+ * Reaches 17a with the account of the README, whose email is verified, and an API that answers
+ * `GET /me` with an account without an answer, only to show the state: the real question is tested
+ * in `onboarding.spec.ts`, and this needs no account for each theme.
+ */
+async function reachOnboarding(page: Page): Promise<void> {
+  await page.route(`${API_URL}/me`, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { ...UNVERIFIED_ACCOUNT, alias: 'demo', emailVerified: true },
+    }),
+  );
+  await page.goto('/sign-in');
+  await signInWith(page, await readmeCredentials());
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+    '¿Cómo sueles cocinar?',
+  );
+}
+
+/** Sends c8 with `email`, which has no account in the emulator: the same «Info:» as with one. */
+async function sendResetLink(page: Page, email: string): Promise<void> {
+  await page.goto('/reset-password');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill(email);
+  await main.getByRole('button', { name: 'Enviar el enlace' }).click();
+}
+
+/**
+ * Reaches the form of c9 with a link whose code Identity Platform accepts here, only to show the
+ * state: `accounts:resetPassword` answers, both to check the code and to set the password, as it
+ * does for a code of an account. The real link is tested in `reset-password.spec.ts`, and this
+ * needs no account for each theme.
+ */
+async function reachNewPassword(page: Page): Promise<void> {
+  await page.route(/accounts:resetPassword/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { email: 'axe@example.com', requestType: 'PASSWORD_RESET' },
+    }),
+  );
+  await page.goto('/auth/action?mode=resetPassword&oobCode=axe-code');
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+    'Elige una contraseña nueva',
+  );
+}
+
+/** Sends c1 with an email that has no account in the emulator, so it fails with the neutral error. */
+/** Four fields that keep the rules of the domain, with a code that no invitation has. */
+const SIGN_UP_FIELDS = {
+  code: '0123-4567-89AB-CDEF-GHJK-MNPQ',
+  email: 'nadie@example.com',
+  password: 'una frase larga para las pruebas',
+  alias: 'nadie_axe',
+} as const;
+
+/** Opens c4, writes its four fields and presses «Crear la cuenta». */
+async function sendSignUp(
+  page: Page,
+  fields: { code: string; email: string; password: string; alias: string },
+): Promise<void> {
+  await page.goto('/sign-up');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Código de invitación' }).fill(fields.code);
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill(fields.email);
+  // A hidden password has no role, and «Mostrar la contraseña» also says «contraseña».
+  await main.getByLabel('Contraseña', { exact: true }).fill(fields.password);
+  await main.getByRole('textbox', { name: 'Alias' }).fill(fields.alias);
+  await main.getByRole('button', { name: 'Crear la cuenta' }).click();
+}
+
+async function sendSignIn(page: Page): Promise<void> {
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Correo electrónico' }).fill('nadie@example.com');
+  await main.getByLabel('Contraseña', { exact: true }).fill('una contraseña de prueba');
+  await main.getByRole('button', { name: 'Iniciar sesión' }).click();
+}
 
 // No service worker: these tests are about what is on screen, and a worker could take over the
 // request that `page.route` holds back. The worker has its own tests.

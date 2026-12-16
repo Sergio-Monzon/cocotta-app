@@ -21,13 +21,34 @@ allowBuilds:
   # as an optional dependency, over a JavaScript shim, and checks its version. Without the script,
   # the shim runs that same binary. Only if that package were missing would it download one.
   esbuild: false
+  # Pulled in by firebase-admin. Its script is for Firebase App Hosting: when FIREBASE_WEBAPP_CONFIG
+  # is set, it may fetch that config from Google and writes it into the package, together with the
+  # emulator hosts of the moment. The API never sets that variable, and without the script the
+  # package keeps its shipped default, which returns nothing.
+  '@firebase/util': false
+
+# Optional dependencies that are never installed. firebase-admin lists the clients of Firestore and
+# Cloud Storage as optional, and loads each one only when its service is called. The API uses only
+# Authentication (ADR-0011), so neither would ever run, and they would add their own dependencies
+# to the image and to every install. If a service of theirs is ever needed, it comes back here.
+ignoredOptionalDependencies:
+  - '@google-cloud/firestore'
+  - '@google-cloud/storage'
 
 # Versions forced below what a dependency pins, each one for a known vulnerability.
 overrides:
-  # @nestjs/platform-fastify pins 9.3.6 (12.5.0) or 9.3.7 (12.6.0). 9.3.8 fixes two critical
-  # advisories: SNYK-JS-FASTIFYMIDDIE-22743505 (case sensitivity) and -22743506 (authentication
-  # bypass through an alternate path). Remove it once @nestjs/platform-fastify pins 9.3.8 or later.
-  '@fastify/middie': 9.3.8
+  # @nestjs/platform-fastify pins 9.3.6 (12.5.0), 9.3.7 (12.6.0) or 9.3.9 (12.6.3). 9.3.8 fixes two
+  # critical advisories: SNYK-JS-FASTIFYMIDDIE-22743505 (case sensitivity) and -22743506
+  # (authentication bypass through an alternate path). 9.3.10 also fixes a third critical one,
+  # SNYK-JS-FASTIFYMIDDIE-23050805 (interpretation conflict), reported by Snyk on 2026-11-30.
+  # Remove it once @nestjs/platform-fastify pins 9.3.10 or later.
+  '@fastify/middie': 9.3.10
+  # @nestjs/platform-fastify 12.6.3, the latest, pins fastify 5.12.8. Snyk reported three high
+  # advisories in it on 2026-12-14, all fixed in 5.12.9: SNYK-JS-FASTIFY-24357239 (uncaught
+  # exception), -24357242 (allocation without limits) and -24357245 (improper check for exceptional
+  # conditions). Authorized by the PO on 2026-12-14. Remove it once @nestjs/platform-fastify pins
+  # 5.12.9 or later.
+  '@nestjs/platform-fastify>fastify': 5.12.9
   # node-pg-migrate 9.0.0, the latest, asks for glob ~13.0.0. Every 13.x is affected by two moderate
   # advisories: GHSA-3g3m-2fjr-6pw4 (glob, fixed in 14.0.2) and GHSA-g3hv-75wg-m249 (minimatch,
   # fixed in 11.0.1, which glob 14 uses). node-pg-migrate only calls glob with `--use-glob`, which
@@ -35,3 +56,17 @@ overrides:
   # already in the lockfile, through @sentry/bundler-plugins. Remove it once node-pg-migrate asks
   # for glob 14.0.2 or later.
   'node-pg-migrate>glob': 14.0.3
+  # firebase 13.4.0, the web SDK (ADR-0011), depends on @firebase/firestore 4.20.0, which asks for
+  # @grpc/grpc-js ~1.9.0. 1.9.16 is affected by a high advisory, GHSA-m9gg-hp2v-232j, and a low one,
+  # GHSA-f596-whhp-79r4, both fixed in 1.14.x. Only the Node builds of Firestore load grpc-js, and
+  # the web never imports Firestore, so the browser never gets it; what 1.14 changed cannot reach
+  # the web. 1.14.7 is already in the lockfile. Decided by the PO on 2026-12-03 (D-GRPCOVERRIDE).
+  # Remove it once @firebase/firestore asks for a fixed @grpc/grpc-js.
+  '@firebase/firestore>@grpc/grpc-js': 1.14.7
+  # @firebase/database, through firebase (the web SDK) and firebase-admin (the API), takes
+  # faye-websocket, which asks for websocket-driver >=0.5.1, and the lockfile holds 0.8.2. 0.8.2 is
+  # affected by two high advisories, GHSA-mxfr-rg9v-vp3c and GHSA-pgmr-8h6h-x8vv, fixed in 0.8.3,
+  # which only caps buffered input and handles a late close; its dependencies are the same. Neither
+  # app ever loads the Realtime Database. Decided by the PO on 2026-12-06 (D-WSDRIVEROVERRIDE).
+  # Remove it once faye-websocket or @firebase/database resolves to 0.8.3 or later by itself.
+  'faye-websocket>websocket-driver': 0.8.3

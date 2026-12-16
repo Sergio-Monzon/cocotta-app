@@ -18,28 +18,33 @@
     "migrate": "node-pg-migrate up --migrations-dir migrations",
     "migrate:down": "node-pg-migrate down --migrations-dir migrations",
     "seed": "node dist/shared/database/seed.js seeds/demo",
+    "invitation:create": "node dist/accounts/adapters/cli/create-invitation.js",
+    "demo:accounts": "node dist/accounts/adapters/cli/demo-accounts.js seeds/demo",
     "openapi:generate": "node dist/shared/openapi/generate.js",
     "openapi:check": "node dist/shared/openapi/check.js"
   },
   "dependencies": {
     "@cocotta/contracts": "workspace:*",
-    "@nestjs/common": "12.5.1",
-    "@nestjs/core": "12.5.1",
-    "@nestjs/platform-fastify": "12.5.1",
-    "@nestjs/swagger": "12.1.2",
-    "@sentry/nestjs": "11.15.0",
+    "@cocotta/domain": "workspace:*",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-fastify": "12.6.3",
+    "@nestjs/swagger": "12.1.3",
+    "@sentry/nestjs": "11.27.0",
+    "firebase-admin": "14.6.0",
     "kysely": "0.29.9",
-    "node-pg-migrate": "9.0.0",
+    "node-pg-migrate": "9.0.1",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
   "devDependencies": {
-    "@nestjs/testing": "12.5.1",
+    "@nestjs/testing": "12.6.3",
     "@testcontainers/postgresql": "12.2.2",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
+    "testcontainers": "12.2.2",
     "typescript": "5.9.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

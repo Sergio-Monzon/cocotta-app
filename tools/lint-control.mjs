@@ -27,6 +27,7 @@ const CODE_CONTROLS = [
     fixture: 'web-observability.ts',
     lintedAs: 'apps/web/src/features/rule/lint-control-observability.ts',
   },
+  { fixture: 'web-identity.ts', lintedAs: 'apps/web/src/features/rule/lint-control-identity.ts' },
   { fixture: 'web-text.tsx', lintedAs: 'apps/web/src/features/rule/lint-control-text.tsx' },
   { fixture: 'web-atom.tsx', lintedAs: 'apps/web/src/shared/ui/atoms/rule/lint-control.tsx' },
   // The same fixture in each app, at the same depth, so that its import resolves in both.

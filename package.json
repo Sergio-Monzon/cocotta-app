@@ -39,6 +39,8 @@
     "db:migrate": "pnpm --filter @cocotta/api run migrate",
     "db:migrate:down": "pnpm --filter @cocotta/api run migrate:down",
     "db:seed": "pnpm build:api && pnpm --filter @cocotta/api run seed",
+    "db:invitation": "pnpm build:api && pnpm --filter @cocotta/api run invitation:create",
+    "db:demo-accounts": "pnpm build:api && pnpm --filter @cocotta/api run demo:accounts",
     "check:no-coverage-ignore": "node tools/check-no-coverage-ignore.mjs",
     "check:contrast": "node tools/check-contrast.mjs",
     "check:vendored-skills": "node tools/check-vendored-skills.mjs",
@@ -53,18 +55,18 @@
     "*": "prettier --check --ignore-unknown"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",
-    "@vitest/coverage-v8": "5.1.1",
-    "eslint": "10.15.0",
-    "eslint-plugin-formatjs": "8.1.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-formatjs": "8.5.0",
     "husky": "9.1.7",
-    "lint-staged": "17.6.1",
-    "prettier": "3.10.1",
-    "stylelint": "18.0.0",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.2",
+    "stylelint": "18.2.0",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.73.0",
-    "vitest": "5.1.1"
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
   }
 }

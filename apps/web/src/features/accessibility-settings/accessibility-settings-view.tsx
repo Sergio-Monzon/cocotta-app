@@ -44,6 +44,11 @@ interface AccessibilitySettingsViewProps {
   onChange: <Name extends Setting>(setting: Name, value: AccessibilityChoices[Name]) => void;
   /** A person asked to close the sheet. */
   onClose: () => void;
+  /**
+   * Whether a person is signed in, so the choices also go to their account (D-ACCSYNC): the note
+   * says so with `accesibilidad.nota.cuenta` instead of `accesibilidad.nota` (G2 § 14 and § 15).
+   */
+  withAccount?: boolean | undefined;
 }
 
 /**
@@ -58,12 +63,13 @@ export function AccessibilitySettingsView({
   choices,
   onChange,
   onClose,
+  withAccount = false,
 }: AccessibilitySettingsViewProps) {
   return (
     <Sheet
       open={open}
       titleId="accesibilidad.titulo"
-      descriptionId="accesibilidad.nota"
+      descriptionId={withAccount ? 'accesibilidad.nota.cuenta' : 'accesibilidad.nota'}
       onClose={onClose}
     >
       <RadioGroup

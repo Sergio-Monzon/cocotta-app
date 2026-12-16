@@ -6,6 +6,15 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 **Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, una CI en GitHub Actions que las repite, y Sentry en la API y en la web, apagado mientras no tenga DSN. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
 
+## Cuenta de prueba
+
+Una cuenta compartida para probar la demo sin invitación, en cuanto la web tenga el inicio de sesión (M2, T10):
+
+- **Correo:** `demo@example.com`
+- **Contraseña:** `tomate azul lunes cuchara`
+
+Es una cuenta sin privilegios, con el alias `demo`, que nadie puede cambiar, y nadie la puede borrar. El correo es de `example.com`, un dominio reservado que no recibe mensajes, así que la cuenta nace ya verificada. Lo que cambie quien la use lo deshace el script de las cuentas de demo, que el PO vuelve a ejecutar cuando hace falta: la contraseña, el correo, la zona horaria o la respuesta del onboarding ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)). En el entorno local, Compose la crea en cada arranque.
+
 ## Stack previsto
 
 | Pieza    | Elección                                                          |
@@ -65,11 +74,11 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm test:e2e` | Arranca o actualiza el entorno local y prueba la web en Chromium, con Playwright y axe. Necesita Docker, falla sin él y deja el entorno en marcha |
 | `pnpm test:e2e:install` | Descarga el Chromium de Playwright que usa `pnpm test:e2e`. Basta una vez por máquina |
 | `pnpm test:stories` | Compila Storybook y pasa axe por cada historia en los cuatro temas, en ese Chromium y sin Docker |
-| `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` |
+| `pnpm dev:web` | Arranca la web en `http://localhost:5173`, contra la API de `127.0.0.1:3000` y el emulador de Auth de `127.0.0.1:9099` |
 | `pnpm storybook` | Abre el catálogo de componentes en `http://localhost:6006`, con los cuatro temas en la barra de herramientas |
 | `pnpm build:storybook` | Compila Storybook en `apps/web/storybook-static` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
-| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, o con un DSN de Sentry sin el resto de su configuración |
+| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`, la clave web y el proyecto de Identity Platform, con `VITE_FIREBASE_AUTH_EMULATOR_HOST` en un proyecto que no empieza por `demo-`, o con un DSN de Sentry sin el resto de su configuración. Todas son públicas ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#la-configuración-pública-t104)) |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
@@ -78,11 +87,13 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm db:migrate` | Aplica las migraciones pendientes a la base de datos de `DATABASE_URL` |
 | `pnpm db:migrate:down` | Deshace la última migración de esa base de datos |
 | `pnpm db:seed` | Compila la API y aplica `apps/api/seeds/demo` a esa base de datos |
+| `pnpm db:invitation` | Compila la API, crea una invitación en esa base de datos y enseña su código una sola vez. La base de datos solo guarda su SHA-256 |
+| `pnpm db:demo-accounts` | Compila la API, y crea o restaura las cuentas de demo en esa base de datos y en Identity Platform. Necesita además `FIREBASE_PROJECT_ID` y unas credenciales, o el emulador ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)) |
 | `pnpm check:no-coverage-ignore` | Falla si el código que mide una puerta de cobertura tiene comentarios que la ignoran |
 | `pnpm check:vendored-skills` | Falla si una skill de terceros de `.claude/skills/` ya no coincide byte a byte con su commit de origen. Necesita red |
-| `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones o las semillas. Necesita Docker y el proyecto parado, y borra lo que arranca |
+| `pnpm check:setup-failure` | Comprueba que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Necesita Docker y el proyecto parado, y borra lo que arranca |
 | `pnpm check:deploy-config` | Decide si la CI de `main` puede desplegar: con ninguna variable del despliegue lo omite, y con solo algunas, o con una de otra forma, falla y las nombra ([ADR-0007](docs/adr/0007-despliegue.md)) |
-| `pnpm check:deployment` | Comprueba la demo desplegada: la revisión de Cloud Run, `/health` con CORS, y que Pages sirve la compilación nueva con las cabeceras de `_headers`. Necesita red |
+| `pnpm check:deployment` | Comprueba la demo desplegada: la revisión de Cloud Run y sus ajustes de identidad y base de datos, `/health` y el 401 de `/me` con CORS, y que Pages sirve la compilación nueva, con su CSP y las cabeceras de `_headers`. Necesita red |
 
 Para arrancar la API compilada, después de `pnpm build:api`:
 
@@ -137,7 +148,7 @@ GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TO
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
-| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones o las semillas. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
 | Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
@@ -164,12 +175,15 @@ docker compose up -d --build --wait
 | `firebase-auth` | Emulador de Firebase Auth, con el proyecto `demo-cocotta` | `127.0.0.1:9099` |
 | `migrate`       | Aplica las migraciones pendientes y termina               | —                |
 | `seed`          | Aplica las semillas de demo y termina                     | —                |
+| `demo-accounts` | Crea o restaura las cuentas de demo y termina             | —                |
 | `api`           | La API, en `GET /health`                                  | `127.0.0.1:3000` |
 | `web`           | La web, compilada y servida como archivos estáticos       | `127.0.0.1:8080` |
 
-Si la migración o las semillas fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
+Si la migración, las semillas o las cuentas de demo fallan, la API no arranca y el comando termina con error. `docker compose logs migrate` enseña el motivo. Volver a ejecutarlo no repite nada: las migraciones ya aplicadas se saltan, y las semillas se pueden repetir.
 
 Las contraseñas son de usar y tirar, y los puertos solo escuchan en esta máquina. Para cambiarlos, copia `.env.example` en `.env`.
+
+Las cuentas de demo están en el emulador y en Postgres: la [cuenta de prueba](#cuenta-de-prueba) y dos privadas, `pruebas_uno` y `pruebas_dos`, con las contraseñas de usar y tirar de `apps/api/seeds/demo/accounts.json`, que solo valen en el emulador. `docker compose down` conserva las filas, pero el emulador pierde sus usuarios cada vez que se para: el siguiente `up` los vuelve a crear con el mismo `uid`.
 
 ```sh
 docker compose down     # Para todo y conserva los datos
@@ -185,6 +199,8 @@ Para ejecutar los comandos `db:*` desde esta máquina contra ese Postgres, defin
 El código es [MIT](LICENSE). El nombre «Cocotta», el logotipo, la mascota y la identidad visual están reservados: véase [`TRADEMARKS.md`](TRADEMARKS.md).
 
 Los 19 iconos propios de la guía de marca también son identidad visual reservada, fuera de la licencia MIT: los archivos de `apps/web/src/shared/ui/atoms/icon/own/` y su dibujo en `own-icons.tsx`. Los iconos de Lucide conservan su licencia ISC, con la parte que hereda de Feather bajo MIT.
+
+Los datos de Unicode de [`packages/domain/vendor/unicode-18.0.0/`](packages/domain/vendor/unicode-18.0.0/README.md), el cuadro de confusables de UTS #39, y el módulo que el dominio genera con ellos, `packages/domain/src/alias/confusables.generated.ts`, están bajo la [Unicode License v3](packages/domain/vendor/unicode-18.0.0/LICENSE.txt): Copyright © 1991-2026 Unicode, Inc. Su aviso de copyright y de permiso va con cada copia, como pide la licencia ([ADR-0013](docs/adr/0013-alias-uts39.md) § 5).
 
 ## Uso de IA
 

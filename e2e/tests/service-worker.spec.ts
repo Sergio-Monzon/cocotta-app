@@ -73,4 +73,18 @@ test.describe('service worker', () => {
     await expect(page.getByRole('alert')).toContainText(FAILURE);
     await expect(page.getByText('la API responde')).toHaveCount(0);
   });
+
+  // ADR-0012: a deep link, such as the link of an email, opens the app with no network too. The
+  // worker answers every address but `/licenses/` with the app shell (`navigateFallback`), and the
+  // app's router decides what to show: here, home, since the app does not know this address.
+  test('opens a deep link with no network, through the app shell', async ({ page, context }) => {
+    await loadUntilServiceWorkerControls(page);
+
+    await context.setOffline(true);
+    const shell = await page.goto('/a/deep/link');
+
+    expect(shell?.fromServiceWorker()).toBe(true);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cocotta');
+  });
 });

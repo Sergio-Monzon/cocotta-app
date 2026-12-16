@@ -1,6 +1,21 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import { judgeSetupFailure, parseComposePs } from '../check-setup-failure.mjs';
+import { judgeSetupFailure, parseComposePs, SETUP_STEPS } from '../check-setup-failure.mjs';
+
+const COMPOSE_FILE = join(import.meta.dirname, '..', '..', 'compose.yaml');
+
+/** The services that the `api` of `compose.yaml` waits for until they end with 0, in order. */
+function stepsTheApiWaitsFor(compose) {
+  const lines = compose.replaceAll('\r\n', '\n');
+  // From `  api:` to the next service, two spaces in.
+  const api = lines.split(/^ {2}api:\n/m)[1]?.split(/^ {2}[\w-]+:\n/m)[0] ?? '';
+  return [...api.matchAll(/^ {6}([\w-]+):\n {8}condition: service_completed_successfully$/gm)].map(
+    (match) => match[1],
+  );
+}
 
 const POSTGRES = { Service: 'postgres', State: 'running', ExitCode: 0 };
 const MIGRATED = { Service: 'migrate', State: 'exited', ExitCode: 0 };
@@ -66,6 +81,28 @@ describe('judgeSetupFailure', () => {
     expect(judgeSetupFailure({ step: 'seed', upExitCode: 1, containers })).toEqual([
       'seed did not run and fail as the control makes it (created, exit code 0)',
     ]);
+  });
+});
+
+// The demo accounts joined the one-shot steps in M2 (T9). A step that the API waits for and that this
+// check does not break would go unproved.
+describe('SETUP_STEPS', () => {
+  it('names every one-shot step that the API waits for in compose.yaml', async () => {
+    const compose = await readFile(COMPOSE_FILE, 'utf8');
+
+    expect(stepsTheApiWaitsFor(compose)).toEqual(SETUP_STEPS);
+  });
+
+  it('judges a failed demo-accounts step like any other', () => {
+    const containers = [
+      POSTGRES,
+      MIGRATED,
+      { Service: 'seed', State: 'exited', ExitCode: 0 },
+      { Service: 'demo-accounts', State: 'exited', ExitCode: 1 },
+      { Service: 'api', State: 'created', ExitCode: 0 },
+    ];
+
+    expect(judgeSetupFailure({ step: 'demo-accounts', upExitCode: 1, containers })).toEqual([]);
   });
 });
 

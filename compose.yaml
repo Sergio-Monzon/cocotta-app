@@ -8,10 +8,17 @@ x-api-build: &api-build
 
 x-database-url: &database-url postgres://${POSTGRES_USER:-cocotta}:${POSTGRES_PASSWORD:-cocotta-dev-only}@postgres:5432/${POSTGRES_DB:-cocotta}
 
+# The Firebase Auth emulator below and its demo project, the one in its Dockerfile. With this
+# variable the Admin SDK accepts unsigned tokens, so the API only starts with it in a `demo-` project
+# and outside Cloud Run (ADR-0011). Written once: the integration tests read the project from here.
+x-firebase-emulator: &firebase-emulator
+  FIREBASE_PROJECT_ID: demo-cocotta
+  FIREBASE_AUTH_EMULATOR_HOST: firebase-auth:9099
+
 services:
   postgres:
     # The integration tests read this line: it is the only place that names the version (ADR-0005).
-    image: postgres:18.6-trixie
+    image: postgres:18.7-trixie
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-cocotta}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cocotta-dev-only}
@@ -86,6 +93,23 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # One-shot step: the README account and the two private demo accounts, with their rows and their
+  # users in the emulator, from `seeds/demo/accounts.json` (T9). Every `up` restores the README
+  # account, and leaves the private ones as they are. Same image as `seed`, the one with demo data.
+  demo-accounts:
+    build:
+      <<: *api-build
+      target: seed
+    command: ['npm', 'run', '--silent', 'demo:accounts']
+    environment:
+      <<: *firebase-emulator
+      DATABASE_URL: *database-url
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      firebase-auth:
+        condition: service_healthy
+
   api:
     build:
       <<: *api-build
@@ -96,9 +120,14 @@ services:
     init: true
     environment:
       PORT: '3000'
+      # The same database that `migrate` and `seed` prepare. The API refuses to start without it,
+      # and it connects on the first query that needs it, not on start (ADR-0004).
+      DATABASE_URL: *database-url
       # The origins that a browser can read the API from: the web below, under the two names of this
       # machine, and the development server of `pnpm dev:web` (ADR-0002).
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://127.0.0.1:${WEB_PORT:-8080},http://localhost:${WEB_PORT:-8080},http://localhost:5173}
+      # The Firebase Auth emulator and its demo project (`x-firebase-emulator`, above).
+      <<: *firebase-emulator
       # Sentry stays off with an empty DSN, which is the default (ADR-0006). `.env.example` says how
       # to turn it on for a test.
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -112,6 +141,10 @@ services:
         condition: service_completed_successfully
       seed:
         condition: service_completed_successfully
+      demo-accounts:
+        condition: service_completed_successfully
+      firebase-auth:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -130,6 +163,11 @@ services:
         # Where the browser finds the API: this machine, not the name of a service in this network.
         # It ends up inside the public JavaScript, so it is never a secret.
         VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-3000}
+        # The Auth emulator above, where the browser finds it on this machine, with the same demo
+        # project as the API. The emulator takes any web key. All three are public (ADR-0011).
+        VITE_FIREBASE_API_KEY: emulator-accepts-any-key
+        VITE_FIREBASE_PROJECT_ID: demo-cocotta
+        VITE_FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:${FIREBASE_AUTH_PORT:-9099}
         # Empty by default, so the web is built without Sentry (ADR-0006).
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
         VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-}

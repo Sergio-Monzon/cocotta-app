@@ -10,6 +10,9 @@ reports/
 playwright-report/
 test-results/
 storybook-static/
+# Data files of Unicode, kept byte for byte as downloaded: a test of the domain compares their SHA-256
+# with `README.md` in the same folder (ADR-0013 § 4). That README is formatted.
+packages/domain/vendor/unicode-*/*.txt
 # Third-party skills, kept byte for byte as upstream (`.claude/skills/THIRD-PARTY.md`). Only these
 # folders: the project's own skills in `.claude/skills/` are formatted.
 .claude/skills/emil-design-eng/

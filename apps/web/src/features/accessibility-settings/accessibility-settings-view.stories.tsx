@@ -18,13 +18,20 @@ function useSettledMotion() {
  * The sheet open, as the page holds it, with the radios following each press. It does not apply
  * the choices: in Storybook, the toolbar sets the theme and the motion of the page.
  */
-function Open({ choices: initial }: { choices: AccessibilityChoices }) {
+function Open({
+  choices: initial,
+  withAccount = false,
+}: {
+  choices: AccessibilityChoices;
+  withAccount?: boolean;
+}) {
   const [choices, setChoices] = useState(initial);
   useSettledMotion();
   return (
     <AccessibilitySettingsView
       open
       choices={choices}
+      withAccount={withAccount}
       onChange={(setting: Setting, value) => {
         setChoices((current) => ({ ...current, [setting]: value }));
       }}
@@ -38,7 +45,7 @@ const meta = {
   title: 'Features/AccessibilitySettings',
   component: Open,
   args: { choices: { theme: 'system', contrast: 'system', motion: 'system', textScale: 1 } },
-  argTypes: { choices: { control: false } },
+  argTypes: { choices: { control: false }, withAccount: { control: false } },
 } satisfies Meta<typeof Open>;
 
 export default meta;
@@ -51,4 +58,9 @@ export const Default: Story = {};
 /** With an explicit choice in every group. */
 export const Chosen: Story = {
   args: { choices: { theme: 'dark', contrast: 'more', motion: 'reduce', textScale: 1.5 } },
+};
+
+/** With a session: the note says that the choices go to the account (D-ACCSYNC). */
+export const WithAccount: Story = {
+  args: { withAccount: true },
 };

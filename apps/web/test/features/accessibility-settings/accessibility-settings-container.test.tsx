@@ -6,9 +6,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { AccessibilitySettingsContainer } from '../../../src/features/accessibility-settings/accessibility-settings-container';
+import {
+  createAccessibilitySheetOpener,
+  type AccessibilitySheetOpener,
+} from '../../../src/features/accessibility-settings/accessibility-sheet-opener';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
+import type { AccessibilityChoices } from '../../../src/shared/preferences/accessibility-preferences';
 import { clearPageStyles, stylePage } from '../../shared/ui/page-styles';
 
 // The script that the page loads before anything else, run as the page runs it: the container goes
@@ -32,13 +37,40 @@ function runScript(stored?: object) {
   runInThisContext(SCRIPT);
 }
 
-function renderSettings() {
+function renderSettings(
+  onApplied?: (choices: AccessibilityChoices) => void,
+  opener?: AccessibilitySheetOpener,
+  withAccount?: boolean,
+) {
   return render(
     <AppIntlProvider>
-      <AccessibilitySettingsContainer />
+      <AccessibilitySettingsContainer
+        onApplied={onApplied}
+        opener={opener}
+        withAccount={withAccount}
+      />
     </AppIntlProvider>,
   );
 }
+
+/** The note that describes the open sheet, read through its `aria-describedby`. */
+function sheetNote(): string | null | undefined {
+  const id = screen.getByRole('dialog', { name: 'Accesibilidad' }).getAttribute('aria-describedby');
+  return id === null ? null : document.getElementById(id)?.textContent;
+}
+
+/** What the browser does in this tab when another tab of the same site keeps new choices. */
+function anotherTabStores(choices: AccessibilityChoices) {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, ...choices }));
+  window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
+}
+
+const SYSTEM: AccessibilityChoices = {
+  theme: 'system',
+  contrast: 'system',
+  motion: 'system',
+  textScale: 1,
+};
 
 const openButton = () => screen.getByRole('button', { name: 'Accesibilidad' });
 const group = (name: string) => screen.getByRole('group', { name });
@@ -192,6 +224,49 @@ describe('AccessibilitySettingsContainer', () => {
     expect(document.activeElement).toBe(openButton());
   });
 
+  // D-ACCSYNC: Ajustes opens this same sheet, through the opener of the page, and the focus goes back
+  // to the control that asked, not to the header button.
+  it('opens from the opener of the page, and gives the focus back to the control that asked', () => {
+    runScript();
+    const opener = createAccessibilitySheetOpener();
+    renderSettings(undefined, opener);
+    const asking = document.createElement('button');
+    document.body.append(asking);
+
+    act(() => {
+      opener.open(asking);
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Accesibilidad' })).toBeDefined();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(asking);
+
+    // The next time the header button opens it, the focus goes back to that one again.
+    fireEvent.click(openButton());
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+    expect(document.activeElement).toBe(openButton());
+    asking.remove();
+  });
+
+  it('opens from the opener with the choices of the device, and applies once', () => {
+    runScript({ theme: 'dark', contrast: 'system', motion: 'system', textScale: 1 });
+    const opener = createAccessibilitySheetOpener();
+    const applied = vi.fn<(choices: AccessibilityChoices) => void>();
+    renderSettings(applied, opener);
+
+    act(() => {
+      opener.open(null);
+    });
+    expect(option('Tema', 'Oscuro').checked).toBe(true);
+    fireEvent.click(option('Tamaño del texto', '125 %'));
+
+    expect(applied).toHaveBeenCalledOnce();
+    // With no control that asked, the header button takes the focus back.
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+    expect(document.activeElement).toBe(openButton());
+  });
+
   it('does not take the focus when the page loads', () => {
     runScript();
     renderSettings();
@@ -202,5 +277,103 @@ describe('AccessibilitySettingsContainer', () => {
   it('throws with a code when the script before the first paint did not run', () => {
     expect(() => renderSettings()).toThrow(CODES.ACCESSIBILITY_PREFERENCES_MISSING);
     expect(() => renderSettings()).toThrow(CodedError);
+  });
+
+  // D-ACCSYNC: each choice that the sheet applies reaches the account, after D-ACCFLASH.
+  it('tells the page each set of choices that it applies, when it applies it', () => {
+    vi.useFakeTimers();
+    runScript();
+    const onApplied = vi.fn<(choices: AccessibilityChoices) => void>();
+    renderSettings(onApplied);
+    fireEvent.click(openButton());
+
+    fireEvent.click(option('Tema', 'Oscuro'));
+    fireEvent.click(option('Tema', 'Claro'));
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    act(() => {
+      vi.advanceTimersByTime(INTERVAL);
+    });
+
+    expect(onApplied.mock.calls).toEqual([
+      [{ ...SYSTEM, theme: 'dark' }],
+      [{ ...SYSTEM, theme: 'dark', motion: 'reduce' }],
+      [{ ...SYSTEM, theme: 'light', motion: 'reduce' }],
+    ]);
+  });
+
+  it('shows in the open sheet the choices that another tab keeps', () => {
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+
+    act(() => {
+      anotherTabStores({ ...SYSTEM, theme: 'dark', textScale: 2 });
+    });
+
+    expect(option('Tema', 'Oscuro').checked).toBe(true);
+    expect(option('Tamaño del texto', '200 %').checked).toBe(true);
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    expect(stored()).toEqual({ v: 1, ...SYSTEM, theme: 'dark', textScale: 2, motion: 'reduce' });
+  });
+
+  // D-ACCSYNC: at sign-in, the choices of the account apply on the device, with the sheet closed.
+  it('opens with the choices applied meanwhile without it, and keeps them with the next change', () => {
+    runScript();
+    renderSettings();
+    window.cocottaAccessibility?.save({ ...SYSTEM, contrast: 'more', textScale: 1.5 });
+
+    fireEvent.click(openButton());
+
+    expect(option('Contraste', 'Más contraste').checked).toBe(true);
+    expect(option('Tamaño del texto', '150 %').checked).toBe(true);
+    fireEvent.click(option('Movimiento', 'Reducido'));
+    expect(stored()).toEqual({
+      v: 1,
+      ...SYSTEM,
+      contrast: 'more',
+      textScale: 1.5,
+      motion: 'reduce',
+    });
+  });
+
+  it('keeps a theme that waits for its interval when the sheet opens again', () => {
+    vi.useFakeTimers();
+    runScript();
+    renderSettings();
+    fireEvent.click(openButton());
+    fireEvent.click(option('Tema', 'Oscuro'));
+    fireEvent.click(option('Tema', 'Claro'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
+
+    fireEvent.click(openButton());
+
+    expect(option('Tema', 'Claro').checked).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(INTERVAL);
+    });
+    expect(root.dataset.theme).toBe('light');
+  });
+  // G2 § 14 and D-ACCSYNC: without a session the choices stay on the device; with one, they go to
+  // the account, and the note of the sheet says which (`accesibilidad.nota.cuenta`).
+  it('says that the choices stay on this device without a session', () => {
+    runScript();
+    renderSettings();
+
+    fireEvent.click(openButton());
+
+    expect(sheetNote()).toBe(
+      'Los cambios se aplican al momento y se guardan solo en este dispositivo. «Sistema» usa lo que ya tienes elegido en él.',
+    );
+  });
+
+  it('says that the choices go to the account with a session', () => {
+    runScript();
+    renderSettings(undefined, undefined, true);
+
+    fireEvent.click(openButton());
+
+    expect(sheetNote()).toBe(
+      'Los cambios se aplican al momento y se guardan en tu cuenta, para cada dispositivo en el que inicies sesión. «Sistema» usa lo que tenga elegido cada dispositivo.',
+    );
   });
 });

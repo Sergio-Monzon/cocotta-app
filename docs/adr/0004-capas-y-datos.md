@@ -1,6 +1,6 @@
 # ADR-0004 · Capas del código y ubicación de los datos
 
-**Estado:** aceptada · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
+**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3) el 2026-11-30 (el apagado con conexiones abiertas, M2, T6) y el 2026-12-01 (la API depende del dominio, M2, T7) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
 
 ## Decisión
 
@@ -33,6 +33,10 @@ packages/contracts <-- adapters/http --> application/use-cases --> packages/doma
 ```
 
 Las flechas siempre apuntan hacia el negocio. Nada de `application` conoce a sus adaptadores.
+
+**La API depende de `packages/domain` desde M2 (T7).** Hasta el alta, ningún caso de uso usaba una regla del dominio, y `apps/api/package.json` no lo declaraba: T3 lo dejó fuera para no añadir una dependencia sin uso. El alta comprueba las reglas del dominio antes de crear nada (ADR-0011), así que la API declara `@cocotta/domain` como paquete del espacio de trabajo, y su imagen lo copia y lo compila antes de `pnpm deploy`, como a `@cocotta/contracts`. Lo autoriza el PO el 1/12/2026. Solo los casos de uso y sus adaptadores lo importan; el contrato, no.
+
+El dominio declara `sideEffects: false` porque sus módulos son puros; si alguno necesitara hacer algo al cargarse, esa promesa dejaría de valer.
 
 ## Motivos
 
@@ -82,12 +86,24 @@ check(): HealthResponse {
 
 ## Migraciones y semillas
 
-Decidido en T4. La API todavía no usa la base de datos: este tramo deja listas las herramientas, no la conexión.
+Decidido en T4. La API todavía no usaba la base de datos: ese tramo dejó listas las herramientas, no la conexión, que llega en M2 (T3, apartado siguiente).
 
 - **`node-pg-migrate` es dependencia de producción de la API.** T10 tiene que migrar al desplegar, y así la misma imagen arranca la API o aplica las migraciones que lleva dentro, sin una segunda imagen que construir y publicar. Cuesta lo medido: 13 MB y 25 paquetes más sobre 102 MB de `node_modules`, que el servidor nunca importa. La alternativa, migrar desde la CI, obligaría a darle acceso a la base de datos de producción.
 - **Las extensiones se crean sin `IF NOT EXISTS`,** porque la migración de bajada las elimina y solo debe eliminar lo que creó la de subida. `pg_trgm` y `unaccent` son de confianza (_trusted_), así que el dueño de la base de datos puede crearlas sin ser superusuario.
 - **Las semillas se aplican enteras en cada `up`, y por eso cada archivo se puede repetir** (`ON CONFLICT DO NOTHING`). Lo garantiza una convención, no el ejecutor, y lo comprueba una prueba de integración que aplica `seeds/demo` dos veces y falla si cambia el número de filas. Una tabla que recordara lo aplicado evitaría la convención, pero habría que explicarla y decidir qué pasa cuando cambia un archivo.
-- **Toda la carpeta va en una transacción.** Si un archivo falla, no queda nada aplicado y el proceso termina con error. Un `COMMIT` dentro de un archivo rompería esa garantía, y nada lo impide: es una regla de revisión.
+- **Las cuentas de demo también viven en `seeds/demo`,** en `accounts.json`, que el ejecutor salta porque solo aplica los `.sql`. Las aplica su propio script, porque además de la fila necesitan un usuario en Identity Platform (M2, T9, [ADR-0011](0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)). Ese script también se puede repetir: solo añade lo que falta y restaura la cuenta del README.
+- **Toda la carpeta va en una transacción.** Si un archivo falla, no queda nada aplicado y el proceso termina con error. Un `COMMIT` dentro de un archivo rompería esa garantía. Desde M2 (T1), el ejecutor lo impide: rechaza la carpeta antes de conectar si una sentencia de un archivo abre o cierra una transacción (`BEGIN`, `START TRANSACTION`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` o `PREPARE TRANSACTION`), y nombra el archivo. No cuentan las palabras de los comentarios, de los textos entre comillas ni de los cuerpos entre `$$`.
+
+## La conexión y el esquema
+
+Decidido en M2 (T3), con las tablas de las cuentas, las claves de los alias y las invitaciones.
+
+- **Un solo _pool_ para toda la API.** `DatabaseModule.forRoot` lo crea con `createDatabase` y lo ofrece a todos los módulos con el _token_ `DATABASE`. Se cierra con `destroy()` en `onApplicationShutdown`, que llega después de cerrar el servidor HTTP, así que ninguna petición en curso pierde su conexión. `AppModule` solo, sin `forRoot`, tiene las rutas y su _guard_, que necesita el _pool_ y la app de Firebase: el OpenAPI lo lee con `forRoot` en modo `preview`, que no crea ninguno, y las pruebas sin Docker le dan sustitutos (M2, T6).
+- **Cerrar el servidor espera a que terminen las conexiones,** y Fastify solo cierra las que están libres cuando empieza a cerrar. Una conexión que se mantiene abierta (_keep-alive_) con una petición en curso seguía abierta después de responder, hasta los 72 s de Fastify, y los ganchos de apagado esperaban más de los 10 s que da Cloud Run. Desde M2 (T6), mientras la API se apaga, cada respuesta pide al cliente que cierre la conexión (`Connection: close`), como Fastify ya hace con una petición que llega entonces (`createApp`). Si borrar la app de Firebase falla, el apagado sigue y se registra un texto fijo.
+- **`DATABASE_URL` se lee antes de crear la app,** como `PORT`. Si falta o no sirve, la API no arranca, con un `CodedError` que nunca repite la URL ni su contraseña. La API arranca sin conectarse: el _pool_ abre la primera conexión con la primera consulta, así que `/health` responde aunque Neon esté dormido.
+- **El tipo `Database` y el esquema se comparan:** una prueba de integración lee las columnas de `information_schema` y las compara con una lista que el compilador obliga a ser la del tipo.
+- **Las reglas que protegen a una persona también las impone la base de datos,** con un _trigger_ y su prueba: ninguna clave de alias se borra ni cambia (ADR-0013), y la cuenta del README no se borra (D-DELETE). El código ya lo evita; el _trigger_ para un error del código o una consulta a mano.
+- **Las restricciones llevan nombre,** y un `date` llega como texto `AAAA-MM-DD` (`.claude/rules/api.md`).
 
 ## Entorno local
 
@@ -97,7 +113,8 @@ Decidido en T4. `docker compose up -d --build --wait` funciona en un clon recié
 | --- | --- | --- |
 | Migración en Compose | `migrate` usa la imagen de la API y solo cambia el comando (`npm run migrate`) | T10 puede hacer lo mismo, y los argumentos se escriben una sola vez, en `apps/api/package.json` |
 | Semillas en Compose | `seed` usa una etapa propia del `Dockerfile`, que añade `seeds/demo` sobre los mismos archivos | La etapa por defecto, la que llegará a producción, no contiene datos de demo |
-| Orden de arranque | `postgres` sano → `migrate` terminado → `seed` terminado → `api` sana → `web` | Si un paso falla, la API no arranca y `up --wait` termina con error |
+| Cuentas de demo en Compose | `demo-accounts` usa la etapa `seed` y ejecuta `npm run demo:accounts` contra el emulador, con `seeds/demo/accounts.json` (M2, T9) | Las cuentas tienen fila en Postgres y usuario en el emulador, y el ejecutor de las semillas solo aplica SQL. El archivo vive con las semillas, así que la etapa por defecto tampoco lo lleva ([ADR-0011](0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)) |
+| Orden de arranque | `postgres` sano → `migrate` terminado → `seed` terminado → `demo-accounts` terminado, con el emulador sano → `api` sana → `web` | Si un paso falla, la API no arranca y `up --wait` termina con error |
 | Datos de Postgres 18 | Volumen en `/var/lib/postgresql`, no en `.../data` | Desde la 18, `PGDATA` incluye la versión (`18/docker`), para poder actualizar con `pg_upgrade --link` |
 | Parada | `init: true` en `api` | Node como proceso 1 ignora SIGTERM si no instala un manejador. Medido con `docker compose stop api`: con `init`, 0,8 s y código 143; sin él, 3,9 s y código 137, porque Docker lo mata. El emulador instala su propio manejador y no lo necesita (0,9 s y código 0). El apagado ordenado de la API es de T10 |
 | Imagen de la API | Varias etapas, usuario `node`, y `pnpm deploy` con `injectWorkspacePackages` solo en ese comando | Con `--legacy`, como anotó T3, `@cocotta/contracts` queda como enlace a `/repo/packages/contracts`, que no existe en la imagen final, y la API no arranca. Activarlo para todo el repositorio también cambiaría cómo se enlazan los paquetes en desarrollo |
@@ -137,6 +154,8 @@ apps/web/src/
   shared/styles/              Fuentes y estilos de base
   shared/ui/atoms/<nombre>/      Átomos, como el icono y el botón (ADR-0009)
   shared/ui/molecules/<nombre>/  Moléculas, como el estado, que junta un icono y un texto
+  shared/ui/templates/<nombre>/  Plantillas, la maqueta de una página sin datos, como FormPage (D-FORMPAGE)
+  shared/ui/screen/              El título de cada pantalla, que recibe el foco al navegar (ADR-0012)
 ```
 
 `shared/ui/` se crea en M1 (T4) con los tres primeros componentes. Cada uno tiene su carpeta, con el componente, sus estilos y sus historias de Storybook, y sus pruebas van en la misma ruta dentro de `apps/web/test`. `shared/ui/organisms/` llegará con el primer organismo. ESLint aplica a toda la carpeta la regla de que un átomo no pide datos ([ADR-0008](0008-puertas-de-la-web.md)).
@@ -152,6 +171,11 @@ apps/web/src/
 | Un átomo no pide datos | ESLint, con control negativo ([ADR-0008](0008-puertas-de-la-web.md)) | M1 (T2) |
 | Las migraciones funcionan desde cero | Prueba de integración, y la CI desde T8 | T4 |
 | Las semillas se pueden repetir | Prueba de integración, y la CI desde T8 | T4 |
+| Ningún archivo de semillas abre ni cierra la transacción | El ejecutor, con pruebas unitarias y de integración | M2 (T1) |
+| El tipo `Database` nombra las mismas tablas y columnas que el esquema migrado | Prueba de integración y comprobación de tipos | M2 (T3) |
+| El _pool_ se cierra al apagarse la API, también con SIGTERM | Pruebas unitarias de `createApp` y `DatabaseModule`, y de integración | M2 (T3) |
+| Al apagarse, una petición en curso termina antes de que se cierren el _pool_ y la app de Firebase, también con la conexión abierta, y un fallo al borrar la app no para el apagado | Pruebas unitarias de `createApp`, de `IdentityModule` y del orden de apagado | M2 (T6) |
+| Ninguna clave de alias se borra ni cambia, y la cuenta del README no se borra | _Triggers_ de las migraciones, con pruebas de integración | M2 (T3) |
 | Esquemas en `packages/contracts`, semillas fuera de las migraciones, organización de la web | Nadie: convención, revisión del PO y reglas de `.claude/rules/` | — |
 
 **Límite conocido:** `@typescript-eslint/no-restricted-imports` solo cubre importaciones estáticas, no `import()` dinámico (documentación de ESLint, y comprobado en T3). Una violación por esa vía la tendría que ver la revisión. Si se cuela alguna, se reabre el uso de `eslint-plugin-boundaries`.

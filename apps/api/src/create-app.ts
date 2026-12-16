@@ -1,0 +1,61 @@
+import type { NestApplicationOptions } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+
+import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
+import { AppModule } from './app.module.js';
+import type { corsOptions } from './shared/http/cors.js';
+
+/** What `main.ts` reads from the environment and checks before the app exists. */
+export interface ApiSettings {
+  databaseUrl: string;
+  identity: IdentitySettings;
+  cors: ReturnType<typeof corsOptions>;
+}
+
+/**
+ * The API that `main.ts` runs, ready to listen. It lives here, and not in `main.ts`, so that its
+ * tests build the same app: each step below fails a test if it goes away. The tests also pass
+ * `options`, to keep the logs of NestJS quiet.
+ */
+export async function createApp(
+  { databaseUrl, identity, cors }: ApiSettings,
+  options: NestApplicationOptions = {},
+): Promise<NestFastifyApplication> {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.forRoot({ databaseUrl, identity }),
+    new FastifyAdapter(),
+    options,
+  );
+
+  app.enableCors(cors);
+
+  // Cloud Run and Docker stop a container with SIGTERM, and kill it if it is still running 10
+  // seconds later. With this, the signal closes the server and runs the shutdown hooks of NestJS,
+  // which close the database pool and the Firebase app, before the process ends. Without it, Node
+  // ends at once, or, as the first process of a container, ignores the signal until it is killed.
+  app.enableShutdownHooks();
+  closeKeptAliveConnectionsOnShutdown(app);
+
+  return app;
+}
+
+/**
+ * Closing the server waits for every connection to end, and Fastify only closes those that are idle
+ * when it starts closing. A kept-alive connection whose request was still in flight would stay open
+ * after its answer, for the 72 s of Fastify's keep-alive, and the shutdown hooks would wait past the
+ * 10 s that Cloud Run gives. So, while the API shuts down, each answer asks the client to close its
+ * connection, as Fastify already does for a request that arrives then. Found in M2 (T6).
+ */
+function closeKeptAliveConnectionsOnShutdown(app: NestFastifyApplication): void {
+  const server = app.getHttpAdapter().getInstance();
+  let shuttingDown = false;
+  server.addHook('preClose', (done) => {
+    shuttingDown = true;
+    done();
+  });
+  server.addHook('onSend', (_request, reply, payload, done) => {
+    if (shuttingDown) reply.header('connection', 'close');
+    done(null, payload);
+  });
+}

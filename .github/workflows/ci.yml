@@ -54,7 +54,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js, from .node-version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -147,7 +147,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js, from .node-version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -263,7 +263,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js, from .node-version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -277,6 +277,7 @@ jobs:
           GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
           GCP_RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
           PAGES_ORIGIN: ${{ vars.PAGES_ORIGIN }}
@@ -311,7 +312,10 @@ jobs:
       REPOSITORY: cocotta
       SERVICE: cocotta-api
       JOB: cocotta-migrate
+      # Two connections to the same database: the direct one, for the migrations, and the pooled one,
+      # for the service (ADR-0007).
       DATABASE_SECRET: cocotta-database-url
+      POOLED_DATABASE_SECRET: cocotta-database-url-pooled
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
       WEB_ORIGIN: ${{ vars.PAGES_ORIGIN }}
@@ -328,7 +332,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js, from .node-version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -369,7 +373,8 @@ jobs:
 
       - name: Apply the migrations with a Cloud Run job, and wait for it
         # The same image with the command of `migrate` in compose.yaml (ADR-0004). The job reads
-        # DATABASE_URL from Secret Manager as the runtime account, so this workflow never sees it.
+        # DATABASE_URL from Secret Manager as the runtime account, so this workflow never sees it. It
+        # is the direct connection: the lock of the migrations needs a session of its own.
         # One attempt: if it fails, this step fails and the service keeps its current revision.
         env:
           IMAGE: ${{ steps.names.outputs.image }}
@@ -390,15 +395,19 @@ jobs:
       - name: Deploy the API as a new revision that receives all the traffic
         id: service
         # From 0 to 3 instances: none while nobody uses the demo, and at most 3 × 5 connections to
-        # the database once the API opens its pool. The service is public since the setup, and this
-        # account cannot change that. Without SENTRY_API_DSN, the API runs with Sentry off. After a
+        # the database, through the pool of Neon. The service is public since the setup, and this
+        # account cannot change that. It reads DATABASE_URL from Secret Manager as the runtime
+        # account, and signs people in with Identity Platform, in this same project (ADR-0011). Each
+        # of the two flags, the variables and the secrets, replaces its whole set, so a variable that
+        # is not here leaves the service: FIREBASE_AUTH_EMULATOR_HOST must never be here, and the
+        # check below looks for it. Without SENTRY_API_DSN, the API runs with Sentry off. After a
         # rollback the traffic stays on the chosen revision, so the deploy moves it back to the
         # latest: a push to `main` means that this commit is the demo.
         env:
           IMAGE: ${{ steps.names.outputs.image }}
           SUFFIX: ${{ steps.names.outputs.suffix }}
         run: |
-          env_vars="CORS_ALLOWED_ORIGINS=$WEB_ORIGIN"
+          env_vars="CORS_ALLOWED_ORIGINS=$WEB_ORIGIN,FIREBASE_PROJECT_ID=$PROJECT_ID"
           if [ -n "$SENTRY_API_DSN" ]; then
             env_vars="$env_vars,SENTRY_DSN=$SENTRY_API_DSN,SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT"
             env_vars="$env_vars,SENTRY_RELEASE=$GITHUB_SHA,SENTRY_SAMPLE_RATE=$SENTRY_SAMPLE_RATE"
@@ -412,7 +421,8 @@ jobs:
             --cpu-boost \
             --min=0 \
             --max=3 \
-            --set-env-vars="$env_vars"
+            --set-env-vars="$env_vars" \
+            --set-secrets="DATABASE_URL=$POOLED_DATABASE_SECRET:latest"
           gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-latest
           gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
             > "$RUNNER_TEMP/service.json"
@@ -422,11 +432,12 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: The new revision serves the API, to anyone, for the web
+        # With its settings, and with the 401 of its guard for `/me` with no token.
         env:
           REVISION: ${{ steps.names.outputs.revision }}
         run: >-
           node tools/check-deployment.mjs --service="$RUNNER_TEMP/service.json"
-          --revision="$REVISION" --web-origin="$WEB_ORIGIN"
+          --revision="$REVISION" --project="$PROJECT_ID" --web-origin="$WEB_ORIGIN"
 
       - name: Summary
         env:
@@ -444,6 +455,8 @@ jobs:
 
   deploy-web:
     name: Deploy the web
+    # Always after the API: the new web requires fields of `GET /me` that only the new API sends, so
+    # with the previous API nobody could sign in.
     needs: deploy-api
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -467,7 +480,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js, from .node-version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -476,10 +489,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build the web against the API that was just deployed
-        # Everything here ends up in the public JavaScript. Without SENTRY_WEB_DSN, the build leaves
-        # Sentry out (ADR-0006).
+        # Everything here ends up in the public JavaScript. The web key and the project are the ones
+        # of Identity Platform, and public by design (ADR-0011). VITE_FIREBASE_AUTH_EMULATOR_HOST
+        # must never be here: the check at the end fails if the build names an emulator. Without
+        # SENTRY_WEB_DSN, the build leaves Sentry out (ADR-0006).
         env:
           VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.api-url }}
+          VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}
         run: |
           if [ -n "$SENTRY_WEB_DSN" ]; then
@@ -511,7 +528,7 @@ jobs:
           npx --yes wrangler@4.152.0 pages deploy "$GITHUB_WORKSPACE/apps/web/dist"
           --project-name="$PAGES_PROJECT" --commit-hash="$GITHUB_SHA"
 
-      - name: The public web serves this build, with the cache policy of _headers
+      - name: The public web serves this build, with its policy and the headers of _headers
         run: pnpm check:deployment --web-origin="$WEB_ORIGIN" --index=apps/web/dist/index.html
 
       - name: Summary

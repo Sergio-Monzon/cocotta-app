@@ -4,10 +4,14 @@
 // noticing, or hide a change to the API from review.
 import { readFile } from 'node:fs/promises';
 
-import { AppModule } from '../../app.module.js';
-import { createOpenApiDocument, OPENAPI_FILE, renderOpenApiDocument } from './openapi-document.js';
+import {
+  createOpenApiDocument,
+  documentedApi,
+  OPENAPI_FILE,
+  renderOpenApiDocument,
+} from './openapi-document.js';
 
-const expected = renderOpenApiDocument(await createOpenApiDocument(AppModule));
+const expected = renderOpenApiDocument(await createOpenApiDocument(documentedApi()));
 const committed = await readFile(OPENAPI_FILE, 'utf8');
 
 if (committed === expected) {

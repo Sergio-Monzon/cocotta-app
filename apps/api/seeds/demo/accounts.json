@@ -1,0 +1,23 @@
+{
+  "timeZone": "Europe/Madrid",
+  "readme": {
+    "id": "7e1fe35c-b4e8-4d1c-b324-4f369157e671",
+    "alias": "demo",
+    "email": "demo@example.com",
+    "password": "tomate azul lunes cuchara"
+  },
+  "private": [
+    {
+      "id": "16a3b154-d07c-4992-9119-75304af80f93",
+      "alias": "pruebas_uno",
+      "email": "pruebas.uno@example.com",
+      "emulatorPassword": "primera cuenta del emulador local"
+    },
+    {
+      "id": "0056e391-fad9-4065-ab9a-e3860316f9f2",
+      "alias": "pruebas_dos",
+      "email": "pruebas.dos@example.com",
+      "emulatorPassword": "segunda cuenta del emulador local"
+    }
+  ]
+}

@@ -156,4 +156,42 @@ describe('createChoiceApplier', () => {
 
     expect(save).toHaveBeenCalledOnce();
   });
+
+  // D-ACCSYNC and the `storage` event: the account at sign-in, or another tab, applies choices on
+  // the page without the sheet. The sheet takes them as its own, and D-ACCFLASH still holds.
+  describe('with choices that another place applied', () => {
+    it('takes them as applied, saving nothing, and builds the next change on them', () => {
+      const { save, applier: choices } = applier();
+      const elsewhere = { ...SYSTEM, theme: 'dark', textScale: 2 } as const;
+
+      expect(choices.adopt(elsewhere)).toBe(true);
+      expect(save).not.toHaveBeenCalled();
+
+      choices.choose({ ...elsewhere, motion: 'reduce' });
+      expect(save).toHaveBeenCalledExactlyOnceWith({ ...elsewhere, motion: 'reduce' });
+    });
+
+    it('keeps the interval of the last theme that it applied', () => {
+      const { save, applier: choices } = applier();
+      choices.choose({ ...SYSTEM, theme: 'dark' });
+
+      choices.adopt({ ...SYSTEM, theme: 'light' });
+      choices.choose({ ...SYSTEM, theme: 'dark' });
+      expect(save).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(INTERVAL);
+      expect(save).toHaveBeenLastCalledWith({ ...SYSTEM, theme: 'dark' });
+    });
+
+    it('keeps a theme that waits for its interval when the page has what it applied', () => {
+      const { save, applier: choices } = applier();
+      choices.choose({ ...SYSTEM, theme: 'dark' });
+      choices.choose({ ...SYSTEM, theme: 'light' });
+
+      expect(choices.adopt({ ...SYSTEM, theme: 'dark' })).toBe(false);
+
+      vi.advanceTimersByTime(INTERVAL);
+      expect(save).toHaveBeenLastCalledWith({ ...SYSTEM, theme: 'light' });
+    });
+  });
 });
