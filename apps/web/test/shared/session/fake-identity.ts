@@ -42,7 +42,8 @@ export function fakeUser({
 /**
  * The identity that the loader gives, over the `Auth` of the SDK: `emit` says who is signed in, as
  * the SDK does once it knows and after each change, and `unsubscribe` tells whether the session
- * stopped. `signIn` gives a verified person, and `signOut` signs out, until a test says otherwise;
+ * stopped. `emit` takes whether the ID token is behind the person too, which it is not until a test
+ * says so. `signIn` gives a verified person, and `signOut` signs out, until a test says otherwise;
  * neither tells the listener, as the SDK may do it after they resolve. `sendEmailVerification`
  * sends nothing, and `refreshUser` gives the person last emitted, as the SDK reads its `User`
  * again in place; with no one, it fails as the identity does. Of the password reset,
@@ -53,13 +54,13 @@ export function fakeUser({
  * the check makes the person's `getIdToken` give it.
  */
 export function fakeIdentity() {
-  let listener: ((user: IdentityUser | null) => void) | undefined;
+  let listener: ((user: IdentityUser | null, tokenIsStale: boolean) => void) | undefined;
   let current: IdentityUser | null = null;
   const unsubscribe = vi.fn(() => {
     listener = undefined;
   });
   const auth = {
-    onIdTokenChanged: vi.fn((next: (user: IdentityUser | null) => void) => {
+    onIdTokenChanged: vi.fn<SessionIdentity['onIdTokenChanged']>((next) => {
       listener = next;
       return unsubscribe;
     }),
@@ -90,11 +91,22 @@ export function fakeIdentity() {
     unsubscribe,
     /** Whether a session follows this identity now. */
     followed: () => listener !== undefined,
-    emit(user: IdentityUser | null): void {
+    emit(user: IdentityUser | null, tokenIsStale = false): void {
       current = user;
-      listener?.(user);
+      listener?.(user, tokenIsStale);
     },
   };
+}
+
+/** A promise that the test settles when it wants, as an answer of Identity Platform on its way. */
+export function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (failure: Error) => void = () => undefined;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
 }
 
 /** Lets every promise that is already settled run its callbacks, as the loader's, by waiting a task. */

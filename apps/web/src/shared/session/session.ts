@@ -43,10 +43,13 @@ export interface IdentityUser extends SignedInUser {
 
 /**
  * What the session needs of the `Auth` of the SDK: to hear of each sign-in, sign-out and new ID
- * token, starting with the session that the SDK finds in IndexedDB. It returns how to stop.
+ * token, starting with the session that the SDK finds in IndexedDB, and whether that token is behind
+ * the person: it still says that their email is not verified. It returns how to stop.
  */
 export interface FollowedIdentity {
-  readonly onIdTokenChanged: (next: (user: IdentityUser | null) => void) => () => void;
+  readonly onIdTokenChanged: (
+    next: (user: IdentityUser | null, tokenIsStale: boolean) => void,
+  ) => () => void;
 }
 
 /**
@@ -154,6 +157,13 @@ export interface Session extends ApiSession, SessionActions {
 const UNKNOWN: SessionState = Object.freeze({ status: 'unknown' });
 const SIGNED_OUT: SessionState = Object.freeze({ status: 'signed-out' });
 
+/** The ways in which a new ID token fails that are no bug, as on c7 and c9 (ADR-0011). */
+const NO_TOKEN_NO_BUG: ReadonlySet<string> = new Set([
+  CODES.IDENTITY_SESSION_ENDED,
+  CODES.IDENTITY_NETWORK_FAILED,
+  CODES.IDENTITY_VERIFICATION_THROTTLED,
+]);
+
 function sameState(a: SessionState, b: SessionState): boolean {
   if (a.status !== 'signed-in' || b.status !== 'signed-in') return a.status === b.status;
   return a.emailVerified === b.emailVerified && a.expired === b.expired;
@@ -171,6 +181,12 @@ export function createSession(
   let state = UNKNOWN;
   /** The `User` of the SDK while someone is signed in. The same object for the whole session. */
   let user: IdentityUser | undefined;
+  /** Who the SDK last said is signed in, also while the page waits for their new ID token. */
+  let latest: IdentityUser | null = null;
+  /** The person whose ID token was behind, so that the page asks for a new one only once. */
+  let renewed: IdentityUser | undefined;
+  /** The person that the SDK is reading again, with a new ID token, while it does. */
+  let reading: IdentityUser | undefined;
   const listeners = new Set<() => void>();
 
   function show(next: SessionState): void {
@@ -179,7 +195,11 @@ export function createSession(
     for (const listener of listeners) listener();
   }
 
-  function see(person: IdentityUser | null): void {
+  function see(
+    person: IdentityUser | null,
+    emailVerified: boolean = person?.emailVerified ?? false,
+  ): void {
+    latest = person;
     if (person === null) {
       user = undefined;
       show(SIGNED_OUT);
@@ -189,7 +209,55 @@ export function createSession(
     // tokens for an account that the API no longer accepts, such as one deleted here.
     const expired = person === user && state.status === 'signed-in' && state.expired;
     user = person;
-    show({ status: 'signed-in', emailVerified: person.emailVerified, expired });
+    show({ status: 'signed-in', emailVerified, expired });
+  }
+
+  async function readAgain(
+    identity: SessionIdentity,
+    person: IdentityUser | undefined,
+  ): Promise<IdentityUser> {
+    reading = person;
+    try {
+      return await identity.refreshUser();
+    } finally {
+      if (reading === person) reading = undefined;
+    }
+  }
+
+  /**
+   * Takes the new ID token of a person whose email was verified outside the page, as on the page of
+   * Google (D-EMAILPAGE), before the page shows them as verified: with the old one, the API answers
+   * 403 to all but `GET /me`. If it fails, the person is not verified yet for the page, so that the
+   * gate of the routes leaves them on c7, where «Ya lo verifiqué» asks for another token.
+   */
+  async function renewToken(identity: SessionIdentity, person: IdentityUser): Promise<void> {
+    let emailVerified = false;
+    try {
+      ({ emailVerified } = await readAgain(identity, person));
+    } catch (failure) {
+      if (!(failure instanceof CodedError && NO_TOKEN_NO_BUG.has(failure.code))) {
+        reportError?.(new CodedError(CODES.IDENTITY_VERIFICATION_FAILED));
+      }
+    }
+    if (latest === person) see(person, emailVerified);
+  }
+
+  /** What the SDK says, starting with the session that it finds in IndexedDB. */
+  function hear(identity: SessionIdentity, person: IdentityUser | null, tokenIsStale: boolean) {
+    if (person === null || !tokenIsStale) {
+      see(person);
+      return;
+    }
+    latest = person;
+    // The SDK tells its listener when it reads the person, before it takes the new token: whoever
+    // asked for that reading shows how it ends.
+    if (reading === person) return;
+    if (renewed === person) {
+      see(person, false);
+      return;
+    }
+    renewed = person;
+    void renewToken(identity, person);
   }
 
   return {
@@ -205,7 +273,10 @@ export function createSession(
       let stop: (() => void) | undefined;
       loadIdentity().then(
         (identity) => {
-          if (following) stop = identity.onIdTokenChanged(see);
+          if (!following) return;
+          stop = identity.onIdTokenChanged((person, tokenIsStale) => {
+            hear(identity, person, tokenIsStale);
+          });
         },
         (failure: unknown) => {
           // A follow that already stopped, as the first of the two that `StrictMode` runs, leaves the
@@ -251,7 +322,7 @@ export function createSession(
     // is over, and seeing that `User` again would sign the page back in.
     async refreshEmailVerification() {
       const identity = await loadIdentity();
-      const person = await identity.refreshUser();
+      const person = await readAgain(identity, user);
       if (person !== user) throw new CodedError(CODES.IDENTITY_SESSION_ENDED);
       see(person);
       return { emailVerified: person.emailVerified };

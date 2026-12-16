@@ -108,6 +108,44 @@ function claimsOf(authorization: string | undefined): Record<string, unknown> {
   return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>;
 }
 
+// D-EMAILPAGE: in the demo, the link opens the page of Google, which verifies the email without our
+// page, and its button comes back to c7. The emulator has no such page with the look of the real one,
+// so its link is followed straight against it, and the button is a new load of the address that the
+// web sent with the email.
+test.describe('Coming back with the email verified outside the page', () => {
+  test('leads to 17a with a token that the API accepts, also in the tab left on c7', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const account = await signUpUnverified(request);
+    const sent = page.waitForRequest(/accounts:sendOobCode/);
+    await askForTheLink(page, account);
+    const { continueUrl } = (await sent).postDataJSON() as { continueUrl: string };
+    expect(continueUrl).toBe(`${WEB_URL}/verify-email`);
+    await verifyEmailInEmulator(request, account.email);
+
+    const back = await context.newPage();
+    await back.goto(continueUrl);
+
+    const question = { name: '¿Cómo sueles cocinar?', level: 1 };
+    await expect(back.getByRole('main').getByRole('heading', question)).toBeVisible();
+    await expect(back).toHaveURL(`${WEB_URL}/onboarding`);
+    // The SDK of the first tab finds the new token in IndexedDB, with nothing pressed there.
+    await expect(page.getByRole('main').getByRole('heading', question)).toBeVisible();
+    await expect(page).toHaveURL(`${WEB_URL}/onboarding`);
+
+    // Saving the answer needs a verified email: the API refuses the token from before with a 403.
+    const saved = back.waitForResponse(
+      (response) => response.url() === `${API_URL}/me` && response.request().method() === 'PATCH',
+    );
+    await back.getByRole('radio', { name: 'Cocino por gusto o de vez en cuando' }).click();
+    await button(back, 'Continuar').click();
+    expect((await saved).status()).toBe(200);
+    await expect(back).toHaveURL(`${WEB_URL}/`);
+  });
+});
+
 // G2 § 15, «El recorrido»: the link of the verification email opens c9, «Hecho: tu correo está
 // verificado.», and «Continuar» leads on. Its code never stays in the address (ADR-0011).
 test.describe('Verifying the email from its link (c9)', () => {
