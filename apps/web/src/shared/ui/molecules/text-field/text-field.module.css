@@ -118,6 +118,15 @@
 }
 
 /*
+ * Microsoft Edge adds its own button to a password field once something is written, next to ours.
+ * Ours stays, because it is the same in every browser and says its state (D-PASSWORDEYE). The
+ * selector stands alone: a browser that does not know it drops its whole rule.
+ */
+.input::-ms-reveal {
+  display: none;
+}
+
+/*
  * The button that shows a password, as a header icon button (D-HEADERICON and D-EYEGROW): 44 × 44
  * at least, growing with its icon, inside the border, at the end of the line and in the middle of
  * its height, in `text.primary` with its icon at `icon.size.md`, which `Icon` draws at 1 em. It has
