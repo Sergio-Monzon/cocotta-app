@@ -44,6 +44,12 @@ import {
   verificationFailure,
 } from './identity-failures';
 
+/**
+ * The language of the emails of Identity Platform, the one of the interface. The SDK sends it with
+ * each request (`X-Firebase-Locale`), and sends none on its own.
+ */
+const EMAIL_LANGUAGE = 'es';
+
 /** The parts of the SDK that the loader calls, and the only ones that the build keeps. */
 export interface IdentitySdk {
   readonly initializeApp: (options: FirebaseOptions) => FirebaseApp;
@@ -274,12 +280,14 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
 /**
  * Starts Auth as ADR-0011 decides: `initializeAuth` and not `getAuth`, so the code of popups and
  * redirects stays out, and so does the emulator host that `getAuth` would read from a cookie named
- * `__FIREBASE_DEFAULTS__`. The session stays in IndexedDB. With an emulator, it connects right after
- * Auth starts, before any request, without the banner that the SDK would add to the page.
+ * `__FIREBASE_DEFAULTS__`. The session stays in IndexedDB, and the emails come in Spanish. With an
+ * emulator, it connects right after Auth starts, before any request, without the banner that the SDK
+ * would add to the page.
  */
 function startAuth(sdk: IdentitySdk, config: IdentityConfig): Auth {
   const app = sdk.initializeApp({ apiKey: config.apiKey, projectId: config.projectId });
   const auth = sdk.initializeAuth(app, { persistence: sdk.indexedDBLocalPersistence });
+  auth.languageCode = EMAIL_LANGUAGE;
   if (config.emulatorHost !== undefined) {
     sdk.connectAuthEmulator(auth, `http://${config.emulatorHost}`, { disableWarnings: true });
   }

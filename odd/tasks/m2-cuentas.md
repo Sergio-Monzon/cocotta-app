@@ -164,6 +164,25 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
   - la enmienda de ADR-0007;
   - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está;
   - las cuentas de demo en la demo pública, que el PO crea con `pnpm db:demo-accounts` desde su máquina (progreso del 3/12/2026, «Para las tareas siguientes»).
+  - [ ] tramo 16, el despliegue (plan del 15/12/2026). Las propuestas de abajo son de Claude, y el PO las confirma al fusionar el PR. T14.1 y T14.2 van en paralelo, con archivos distintos, por el respaldo de contexto de la sesión:
+    - **Propuestas:**
+      - **Identity Platform, en el mismo proyecto de Google Cloud que la API.** `GCP_PROJECT_ID` sirve para las dos cosas, y los permisos quedan en un solo sitio.
+      - **Un rol propio para `cocotta-runtime`,** `cocottaAuthUsers`, con tres permisos: `firebaseauth.users.create`, `.get` y `.delete`. Los roles predefinidos dejan además cambiar la configuración y leer los parámetros de los _hashes_ de las contraseñas.
+      - **Un segundo secreto,** `cocotta-database-url-pooled`, con la conexión agrupada de Neon para el servicio. El job de las migraciones sigue con la directa.
+      - **Una variable nueva en GitHub,** `FIREBASE_WEB_API_KEY`: la clave pública de la web, que no es un secreto.
+      - **La configuración de Identity Platform, en un archivo del repositorio,** `tools/deploy/identity-platform.json`, que el PO aplica con un comando y vuelve a leer para comprobarla.
+      - **Los correos, en español:** la web fija el idioma del SDK, porque hoy no fija ninguno.
+      - **Sin `Access-Control-Max-Age`:** medido el 15/12/2026 contra la demo, la pregunta previa tarda unos 45 ms con la conexión abierta (seis medidas, de 42 a 167 ms), y el navegador ya la recuerda 5 s.
+      - **Los usuarios y las filas sueltos, a mano,** con un procedimiento en la guía: en una demo con invitación son pocas cuentas, y un comando nuevo no compensa.
+    - [x] T14.1 — la CI y sus comprobaciones: el servicio con `DATABASE_URL` del secreto agrupado y `FIREBASE_PROJECT_ID`; la web con su clave y su proyecto; `check-deploy-config` exige la clave; `check-deployment` comprueba que `/me` sin token responde 401, que el servicio no lleva la variable del emulador y sí sus dos ajustes, y que la web llega con las tres cabeceras de seguridad, una vez cada una, y con la CSP de su compilación sin el emulador. Además, el idioma de los correos. Modelo: Opus;
+    - [x] T14.2 — la guía y los ADR: `docs/despliegue.md` con los pasos de M2 para una demo que ya existe, el archivo de la configuración, las cuentas de demo antes que las invitaciones, los usuarios y las filas sueltos y las comprobaciones a mano; las enmiendas de ADR-0007, ADR-0011 y ADR-0002. Modelo: Opus;
+    - [ ] T14.3 — el despliegue real, con el PO: sigue la guía, fusiona el PR de `develop` a `main` y se recorren las comprobaciones a mano. El tag `v0.3.0` espera a T15. Lo que solo se puede comprobar ahí:
+      - `callbackUri` por REST, sin añadir Firebase al proyecto, que no se puede deshacer;
+      - las plantillas y su idioma, con un correo de verdad;
+      - la política de 15 caracteres, leída de vuelta, y un alta con ella;
+      - crear y borrar cuentas con los tres permisos, y con el alta y el borrado del cliente desactivados;
+      - `pnpm db:demo-accounts` desde la máquina del PO, suplantando a `cocotta-accounts`: Google avisa de que no acepta las credenciales normales de `gcloud`;
+      - `roles/run.developer` con un secreto en el servicio, y no solo en el job.
 - [ ] T15 — El cierre:
   - `security-review` de M2;
   - las medidas y los días con las horas del PO;
@@ -353,6 +372,8 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - Tramo 13, rama `feat/m2-web-signup` (T11), desde `develop` en `edc58ad`: 25 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 6 y el 7/12/2026, desde `9cd5d97` (empieza el tramo) hasta `8efde52` (c7 y 17a en ADR-0011). Fusionado en `develop` con el PR #60 (`006b7c6`) el 7/12/2026.
   - Fuera de los tramos, el 7/12/2026: el PR #61 (`0de857d`) sube `storybook` y `@storybook/react-vite` juntos a la 11.0.2 y les da un grupo propio en Dependabot, en lugar de los PR #58 y #59, que fallaban cada uno por separado; el PR #62 (`02af146`) pasa al reloj de Playwright la e2e del freno del tema (progreso de ese día). Antes se fusionó el PR #57 de Dependabot, con las versiones menores y de parche (`2298466`).
   - Tramo 14, rama `feat/m2-web-settings` (T12), desde `develop` en `0de857d`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 7 y el 8/12/2026, desde `6e454df` (empieza el tramo) hasta `a499efc` (las revisiones antes del PR). Fusionado en `develop` con el PR #65 (`30c73c1`) el 8/12/2026. Después entraron dos PR de Dependabot: #63 (`b63bc15`, la imagen de Node de la API) y #64 (`1e91793`, `actions/setup-node`).
+  - Tramo 15, rama `feat/m2-delete-account` (T13), desde `develop` en `1e91793`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 8 al 14/12/2026, desde `16e14a8` (empieza el tramo) hasta `2dc4cb1` (cierra T13), más `f216a8c`, que trae `develop` con el arreglo de `fastify`. Fusionado en `develop` con el PR #68 (`5bc9513`) el 15/12/2026.
+  - Fuera de los tramos, el 14 y el 15/12/2026: el PR #69 (`d8fe614`) fuerza `fastify` 5.12.9 por tres avisos altos de Snyk, con la autorización del PO, y saca Storybook del grupo `minor-and-patch` de Dependabot, que lo había vuelto a partir (#66 y #67); los de Dependabot #70 (`90ed597`, la imagen de Node de la API), #71 (`b07f45b`, Storybook 11.0.5, ya con sus dos paquetes juntos) y #72 (`6361823`, 14 versiones menores y de parche, con `5eb8302`: el rango `latin-ext` de Fraunces 5.3.2 en `fonts.css`).
 
 ## Progreso
 
@@ -2110,6 +2131,25 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 
 - **Antes del PR del tramo 15** (14/12/2026): el `security-review` de la rama desde `1e91793` no tiene hallazgos. Comprobó que una cuenta no puede borrar otra, que la del README no se borra, que el inicio reciente no se salta (`auth_time` firmado por Google, y uno ausente se rechaza), que ninguna ruta pierde `checkRevoked` ni el correo verificado, que la contraseña no se filtra y que no hay XSS. No hace falta `code-review`: las tres unidades pasaron su revisión nativa, y el arreglo de «Cancelar» (`386cdb7`) se evaluó como riesgo medio, `under_budget`. **La tanda completa:** `pnpm test:web`, 1.734 de 1.734; `pnpm test:api`, 583 de 583; `pnpm test:integration`, 228 de 228; `pnpm test:stories`, 1.071; `pnpm test:e2e`, 209 de 209; `pnpm typecheck`, `pnpm lint`, `pnpm lint:css` y `pnpm openapi:check`, sin errores.
 
+- 2026-12-15 · **T14.1 y T14.2, el despliegue preparado** (tramo 16), en commits sin publicar:
+  - **T14.1:** `e172edf` (los correos, en español), `4cbacdf` (la CI y sus comprobaciones), `5b38be6` y `3094d04` (las correcciones) y `2a137f6` (un comentario en su sitio). **Rojo y verde:** `check-deploy-config`, 8 en rojo; el cargador de la identidad, 1; `check-deployment`, 73, y después 12 y 2 con las correcciones.
+  - **T14.2:** `5e94c18` (la guía, el archivo de la configuración y los ADR), `0fe5888` (las cuentas de demo sin clave) y `a0add14` (dos nombres). Los bloques de la guía pasan `bash -n`, y los que no salen de la máquina se ejecutaron contra un servidor falso. Los de `gcloud`, `gh` y Neon no se han ejecutado.
+  - **Verificación independiente** (Opus, por los puntos 2 y 5 de alto riesgo): aprobada, sin bloqueos. De sus notas se corrigió:
+    - una sola respuesta de la revisión anterior, que no tiene `/me`, hacía fallar el primer despliegue de M2. Ahora se insiste hasta la respuesta correcta;
+    - las cuentas de demo, con las credenciales normales de `gcloud`, habrían fallado con toda probabilidad. El PO suplanta a `cocotta-accounts`, sin ninguna clave;
+    - tras cambiar la contraseña de Neon, la guía dependía de repetir una ejecución de GitHub, que solo se puede durante 30 días. Ahora crea una revisión nueva con `gcloud`.
+  - **Revisión nativa, en dos partes,** porque el conjunto pasa del presupuesto de contexto, cada una con el consentimiento del PO:
+
+    | Parte | Hasta | Riesgo y lentes | Resultado |
+    | --- | --- | --- | --- |
+    | El código | `2a137f6` | Alto; riesgo y fiabilidad | Aprobada, `review-04e0470db0460c3e`, tras `3094d04`: un 401 o un 403 de `/health` vuelve a fallar al momento (R3-001) |
+    | La guía | `0fe5888` | Medio; riesgo y legibilidad | Aprobada sin correcciones, `review-f91ac045f22f943f`. Las dos notas de legibilidad se corrigieron en `a0add14` |
+
+  - **`security-review`** de la rama desde `6361823`: ningún hallazgo. No hace falta `code-review`: el código pasó su revisión nativa.
+  - **Comprobaciones:** `pnpm test`, 3.120 de 3.120; `pnpm test:e2e`, 209 de 209, antes de `3094d04`, que solo toca la comprobación del despliegue; `pnpm typecheck` y `pnpm lint`, sin errores.
+  - **Tamaño:** unas 1.670 líneas añadidas, por encima de las 400 del presupuesto: la guía y las pruebas son la mayor parte, y la CI no sirve sin la guía.
+  - **Sin comprobar hasta T14.3:** todo lo que habla con Google, Neon o Cloudflare. Los avisos de T14 siguen abiertos hasta entonces. Ninguna prueba automática mira que las migraciones usen el secreto directo.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
@@ -2139,4 +2179,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T13 está completo y revisado. Lo siguiente es el PR del tramo 15 contra `develop`, con el OK del PO.
+T13 está en `develop`. Sigue T14, el despliegue con Identity Platform, en la rama `feat/m2-deployment` (tramo 16), desde `develop` en `6361823`. T14.1 y T14.2 están hechas y revisadas: sigue el PR del tramo 16 contra `develop`, con el OK del PO, y después T14.3, con la parte 2 de [`docs/despliegue.md`](../../docs/despliegue.md#parte-2-identity-platform-y-las-cuentas-m2) (pasos M2-1 a M2-12).
