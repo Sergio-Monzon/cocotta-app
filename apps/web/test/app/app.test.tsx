@@ -12,7 +12,13 @@ import { CODES } from '../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
 import type { AccessibilityChoices } from '../../src/shared/preferences/accessibility-preferences';
-import { FAKE_UID, fakeIdentity, fakeUser, settle } from '../shared/session/fake-identity';
+import {
+  deferred,
+  FAKE_UID,
+  fakeIdentity,
+  fakeUser,
+  settle,
+} from '../shared/session/fake-identity';
 import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
 
 /**
@@ -864,6 +870,85 @@ describe('App', () => {
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
       expect(`${window.location.pathname}${window.location.search}`).toBe('/verify-email');
       expect(screen.queryByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeNull();
+    });
+  });
+
+  // D-EMAILPAGE: the page of Google verifies the email, and its button opens `/verify-email` in a new
+  // load of the page, with a session whose ID token still says that the email is not verified.
+  describe('back from the page of Google, with the email verified', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    /**
+     * Opens the app at `path` once the SDK has said that the person is verified and their token is
+     * not. `renew` says how taking the new token ends. The API knows the account, whose question of
+     * onboarding has no answer.
+     */
+    async function comeBackAt(path: string, renew: () => Promise<void>) {
+      const identity = fakeIdentity();
+      const person = fakeUser();
+      identity.auth.refreshUser.mockImplementationOnce(() => renew().then(() => person));
+      renderAt(
+        path,
+        createSession(() => Promise.resolve(identity.auth)),
+        (request) =>
+          Promise.resolve(
+            new URL(request.url).pathname === '/me'
+              ? Response.json({
+                  alias: 'demo',
+                  emailVerified: true,
+                  timeZone: 'Europe/Madrid',
+                  pendingTimeZone: null,
+                  onboardingAnswer: null,
+                  aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
+                  accessibility: null,
+                })
+              : Response.json({ status: 'ok' }),
+          ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(person, true);
+      });
+      await act(settle);
+    }
+
+    it('asks the API for nothing until it has the new token, and then leads to 17a', async () => {
+      const renewal = deferred<undefined>();
+      await comeBackAt('/verify-email', () => renewal.promise);
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
+
+      renewal.resolve(undefined);
+
+      await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+      expect(window.location.pathname).toBe('/onboarding');
+    });
+
+    it('stays at any other address that needs a session, without passing through c7', async () => {
+      const renewal = deferred<undefined>();
+      await comeBackAt('/settings', () => renewal.promise);
+      expect(window.location.pathname).toBe('/settings');
+
+      renewal.resolve(undefined);
+
+      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      expect(window.location.pathname).toBe('/settings');
+    });
+
+    it('stays on c7 when the new token does not arrive, and «Ya lo verifiqué» leads on', async () => {
+      await comeBackAt('/verify-email', () =>
+        Promise.reject(new CodedError(CODES.IDENTITY_NETWORK_FAILED)),
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
+      expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ya lo verifiqué' }));
+
+      await screen.findByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+      expect(window.location.pathname).toBe('/onboarding');
     });
   });
 

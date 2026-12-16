@@ -116,6 +116,8 @@ describe('verificationFailure', () => {
     firebaseFailure('auth/internal-error'),
     firebaseFailure('auth/invalid-api-key'),
     firebaseFailure('auth/invalid-credential'),
+    // UNAUTHORIZED_DOMAIN: the domain of the way back is missing in `authorizedDomains` (D-EMAILPAGE).
+    firebaseFailure('auth/unauthorized-continue-uri'),
     new Error('Something else'),
     undefined,
   ])('gives anything else the code of a failed verification (%#)', (failure) => {
@@ -139,6 +141,7 @@ describe('resetEmailAsSent', () => {
     firebaseFailure('auth/too-many-requests'),
     firebaseFailure('auth/network-request-failed'),
     firebaseFailure('auth/invalid-email'),
+    firebaseFailure('auth/unauthorized-continue-uri'),
     new Error('Something else'),
     'auth/user-not-found',
     undefined,
@@ -181,6 +184,8 @@ describe('resetEmailFailure', () => {
     firebaseFailure('auth/internal-error'),
     firebaseFailure('auth/invalid-api-key'),
     firebaseFailure('auth/operation-not-allowed'),
+    // UNAUTHORIZED_DOMAIN: for any address, so c8 never takes it for a link sent (D-EMAILPAGE).
+    firebaseFailure('auth/unauthorized-continue-uri'),
     new Error('Something else'),
     undefined,
   ])('gives anything else the code of a failed request for the link (%#)', (failure) => {

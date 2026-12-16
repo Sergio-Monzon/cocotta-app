@@ -80,7 +80,7 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 | `/settings/delete-account` | c13, borrar la cuenta, paso 1: los efectos con el alias de ahora, «Aviso: no se puede deshacer.», «Volver» y «Continuar», sin «Volver» en la cabecera. Con sesión y el correo verificado, como `/settings`. «Continuar» abre c14 en una entrada nueva del historial; «Volver» vuelve a Ajustes como c11, con la marca en el estado del historial (más abajo, «Borrar la cuenta en dos pantallas») | T13.3 |
 | `/settings/delete-account/confirm` | c14, borrar la cuenta, paso 2: la contraseña, «Cancelar» y «Borrar la cuenta», con sus errores. Solo se abre desde «Continuar» de c13: abierta de otro modo, lleva a c13 en su lugar del historial. «Cancelar» vuelve a Ajustes sin enviar nada. Al borrar, c1 ocupa su lugar con «Info: hemos borrado tu cuenta.» (ADR-0011) | T13.3 |
 | `/reset-password` | c8, restablecer la contraseña | T10.8 |
-| `/auth/action` | c9, la página del enlace del correo. Es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14 | T10.8 y T10.9 |
+| `/auth/action` | c9, la página del enlace del correo. Construida y probada, pero en la demo de M2 ningún correo lleva a ella: los enlaces abren la página de Google, que vuelve a `/verify-email` o a `/sign-in` (D-EMAILPAGE, ADR-0011) | T10.8 y T10.9 |
 | `/sign-up` | c4, crear la cuenta (D-SIGNUPROUTE). La confirma T11.2, que la añade a esta tabla | T11.2 |
 | `/onboarding` | 17a, la pregunta del onboarding, con 17b como su estado con una opción elegida (D-ONBOARDINGROUTE) | T11.4 |
 

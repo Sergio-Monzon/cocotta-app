@@ -4,23 +4,25 @@
 // a static import of it here too, which would pull it into the chunk of whoever imports this file.
 // Types leave nothing in the JavaScript, so they may come from the SDK.
 //
-// Who uses it: `main.tsx` creates one loader with
-// `createIdentityLoader(readIdentityConfig(import.meta.env))` and hands it to the session of the
-// page (`shared/session/session.ts`, T10.5), which loads it after the first paint. The loader gives
-// an `Identity` over the `Auth` of the SDK: the session follows the person with its
+// Who uses it: `main.tsx` creates one loader with `createIdentityLoader`, from the settings of the
+// build and the addresses of the way back from an email (D-EMAILPAGE), and hands it to the session
+// of the page (`shared/session/session.ts`, T10.5), which loads it after the first paint. The loader
+// gives an `Identity` over the `Auth` of the SDK: the session follows the person with its
 // `onIdTokenChanged`, and signs in and out with it (T10.6), and the API client asks the `User` of
 // the SDK for the token of each request with its `getIdToken` method.
 //
 // Methods of the objects that the SDK returns, as `onIdTokenChanged` and `signOut` of `Auth`, or
-// `reload` and `getIdToken` of `User`, are always in the build, so nothing joins the `import()` for
-// them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth` only call those methods,
-// and the method `reload` only calls the function (`@firebase/auth` 1.13.11). A function that is not
-// a method, as `signInWithEmailAndPassword`, `sendEmailVerification`, the three of the password
-// reset, `applyActionCode` or `reauthenticateWithCredential` and `EmailAuthProvider`, joins `IdentitySdk` and the `import()` below by its name, so that the
-// build leaves the rest of the SDK out. Each failure of the SDK becomes a `CodedError` without its
-// cause: a `FirebaseError` may carry the email in `customData`.
+// `reload`, `getIdToken` and `getIdTokenResult` of `User`, are always in the build, so nothing
+// joins the `import()` for them: the functions `onIdTokenChanged` and `signOut` of `firebase/auth`
+// only call those methods, and the methods `reload` and `getIdTokenResult` only call their functions
+// (`@firebase/auth` 1.13.12). A function that is not a method, as `signInWithEmailAndPassword`,
+// `sendEmailVerification`, the three of the password reset, `applyActionCode` or
+// `reauthenticateWithCredential` and `EmailAuthProvider`, joins `IdentitySdk` and the `import()`
+// below by its name, so that the build leaves the rest of the SDK out. Each failure of the SDK
+// becomes a `CodedError` without its cause: a `FirebaseError` may carry the email in `customData`.
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
 import type {
+  ActionCodeSettings,
   Auth,
   AuthCredential,
   Dependencies,
@@ -65,8 +67,12 @@ export interface IdentitySdk {
     email: string,
     password: string,
   ) => Promise<UserCredential>;
-  readonly sendEmailVerification: (user: User) => Promise<void>;
-  readonly sendPasswordResetEmail: (auth: Auth, email: string) => Promise<void>;
+  readonly sendEmailVerification: (user: User, settings: ActionCodeSettings) => Promise<void>;
+  readonly sendPasswordResetEmail: (
+    auth: Auth,
+    email: string,
+    settings: ActionCodeSettings,
+  ) => Promise<void>;
   readonly verifyPasswordResetCode: (auth: Auth, code: string) => Promise<string>;
   readonly confirmPasswordReset: (
     auth: Auth,
@@ -82,13 +88,28 @@ export interface IdentitySdk {
   ) => Promise<UserCredential>;
 }
 
+/**
+ * Where the page of Google that the links of the emails open offers to go back to (D-EMAILPAGE), as
+ * whole addresses of this web. `main.tsx` makes them, because the paths belong to the features.
+ */
+export interface EmailReturn {
+  /** After verifying the email: c7, which leads on an account already verified. */
+  readonly verifyUrl: string;
+  /** After setting a new password: c1. */
+  readonly resetUrl: string;
+}
+
 /** What the page can do with the `Auth` of the SDK, each failure already a `CodedError`. */
 export interface Identity {
   /**
    * Tells `next` of each sign-in, sign-out and new ID token, starting with the session that the SDK
-   * finds in IndexedDB. It returns how to stop.
+   * finds in IndexedDB, and whether the ID token that the SDK keeps is behind the person: it still
+   * says that the email is not verified, while the person has it verified. It asks for no new token.
+   * It returns how to stop.
    */
-  readonly onIdTokenChanged: (next: (user: User | null) => void) => Unsubscribe;
+  readonly onIdTokenChanged: (
+    next: (user: User | null, tokenIsStale: boolean) => void,
+  ) => Unsubscribe;
   /**
    * Signs in with an email and a password, and gives the person. Rejects with the `CodedError` of
    * `signInFailure`, never with the error of the SDK, which may carry the email.
@@ -177,8 +198,24 @@ export async function importIdentitySdk(): Promise<IdentitySdk> {
   };
 }
 
+/**
+ * Whether the ID token that the SDK keeps still says that the email of a verified person is not.
+ * `getIdTokenResult` gives the kept token, and asks Google for another only from five minutes
+ * before it expires (`isExpired` of `StsTokenManager`). So a token that cannot be read was due to be
+ * renewed and could not be: the SDK no longer gives the old one, and the next will be new, not
+ * behind.
+ */
+async function isTokenStale(user: User): Promise<boolean> {
+  try {
+    const { claims } = await user.getIdTokenResult();
+    return claims.email_verified !== true;
+  } catch {
+    return false;
+  }
+}
+
 /** The identity over a started `Auth`. Neither the email nor the password is kept or written. */
-function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
+function identityOf(sdk: IdentitySdk, auth: Auth, emailReturn: EmailReturn): Identity {
   /** The person signed in now, or the end of the session if there is none. */
   function signedIn(): User {
     if (auth.currentUser === null) throw new CodedError(CODES.IDENTITY_SESSION_ENDED);
@@ -186,7 +223,28 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
   }
 
   return {
-    onIdTokenChanged: (next) => auth.onIdTokenChanged(next),
+    // When the page loads, the SDK reads the person again and keeps their ID token
+    // (`reloadAndSetCurrentUserOrClear` and `_reloadWithoutSaving`, `@firebase/auth` 1.13.12). After
+    // a verification outside the page, the person is verified and the token is not, for up to an
+    // hour. Reading the token takes a moment, so a change that arrives meanwhile drops the reading.
+    onIdTokenChanged(next) {
+      let changes = 0;
+      const stop = auth.onIdTokenChanged((user) => {
+        changes += 1;
+        const change = changes;
+        if (user?.emailVerified !== true) {
+          next(user, false);
+          return;
+        }
+        void isTokenStale(user).then((stale) => {
+          if (change === changes) next(user, stale);
+        });
+      });
+      return () => {
+        changes += 1;
+        stop();
+      };
+    },
     async signIn(email, password) {
       try {
         const { user } = await sdk.signInWithEmailAndPassword(auth, email, password);
@@ -205,7 +263,7 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
     async sendEmailVerification() {
       const user = signedIn();
       try {
-        await sdk.sendEmailVerification(user);
+        await sdk.sendEmailVerification(user, { url: emailReturn.verifyUrl });
       } catch (failure) {
         throw verificationFailure(failure);
       }
@@ -225,12 +283,13 @@ function identityOf(sdk: IdentitySdk, auth: Auth): Identity {
       }
       return user;
     },
-    // The three functions of the password reset work on the `Auth`, with no one signed in. No
-    // `ActionCodeSettings`: the address of the link is the one of the template of Identity Platform,
-    // `/auth/action` (D-ROUTES), and c9 ignores any `continueUrl` (ADR-0011).
+    // The three functions of the password reset work on the `Auth`, with no one signed in. The `url`
+    // of both emails is only the way back that the page of Google offers (D-EMAILPAGE), not the
+    // address of the link: Identity Platform refuses it, with `auth/unauthorized-continue-uri`, when
+    // its domain is not in `authorizedDomains`, and c9 ignores any `continueUrl` (ADR-0011).
     async sendPasswordResetEmail(email) {
       try {
-        await sdk.sendPasswordResetEmail(auth, email);
+        await sdk.sendPasswordResetEmail(auth, email, { url: emailReturn.resetUrl });
       } catch (failure) {
         if (resetEmailAsSent(failure)) return;
         throw resetEmailFailure(failure);
@@ -303,6 +362,7 @@ function startAuth(sdk: IdentitySdk, config: IdentityConfig): Auth {
  */
 export function createIdentityLoader(
   config: IdentityConfig,
+  emailReturn: EmailReturn,
   importSdk: () => Promise<IdentitySdk> = importIdentitySdk,
 ): LoadIdentity {
   let loading: Promise<Identity> | undefined;
@@ -315,7 +375,7 @@ export function createIdentityLoader(
       throw new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE);
     }
     try {
-      return identityOf(sdk, startAuth(sdk, config));
+      return identityOf(sdk, startAuth(sdk, config), emailReturn);
     } catch {
       throw new CodedError(CODES.IDENTITY_SDK_START_FAILED);
     }

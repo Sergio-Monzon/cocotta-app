@@ -8,8 +8,10 @@ import type { IdentityConfig } from '../../../src/shared/identity/identity-confi
 import {
   createIdentityLoader,
   importIdentitySdk,
+  type EmailReturn,
   type IdentitySdk,
 } from '../../../src/shared/identity/identity-loader';
+import { settle } from '../session/fake-identity';
 
 // Public by design: a web key only names its Firebase project (ADR-0011). These are made up.
 const CONFIG: IdentityConfig = {
@@ -22,6 +24,12 @@ const EMULATOR: IdentityConfig = {
   apiKey: 'emulator-accepts-any-key',
   projectId: 'demo-cocotta',
   emulatorHost: '127.0.0.1:9099',
+};
+
+/** Where the page of Google offers to go back to (D-EMAILPAGE). */
+const RETURN: EmailReturn = {
+  verifyUrl: 'https://cocotta.test/verify-email',
+  resetUrl: 'https://cocotta.test/sign-in',
 };
 
 const EMAIL = 'demo@example.com';
@@ -39,12 +47,15 @@ function fakeSdk() {
   const getIdToken = vi.fn<(forceRefresh?: boolean) => Promise<string>>(() =>
     Promise.resolve('a new ID token'),
   );
+  // What the ID token that the SDK keeps says, which reading the person again does not change.
+  const getIdTokenResult = vi.fn(() => Promise.resolve({ claims: { email_verified: true } }));
   const user = {
     uid: 'the user',
     email: EMAIL,
     emailVerified: true,
     reload,
     getIdToken,
+    getIdTokenResult,
   } as unknown as User;
   const unsubscribe = vi.fn();
   const auth = {
@@ -52,7 +63,7 @@ function fakeSdk() {
     currentUser: user as User | null,
     // As the SDK creates it: with no language, so nothing says in which one to write the emails.
     languageCode: null as string | null,
-    onIdTokenChanged: vi.fn(() => unsubscribe),
+    onIdTokenChanged: vi.fn<(next: (person: User | null) => void) => () => void>(() => unsubscribe),
     signOut: vi.fn(() => Promise.resolve()),
   };
   const sdk = {
@@ -89,6 +100,11 @@ function fakeSdk() {
     credential,
     reload,
     getIdToken,
+    getIdTokenResult,
+    /** Tells the listener of the loader who is signed in, as the SDK does. */
+    tell: (person: User | null): void => {
+      auth.onIdTokenChanged.mock.calls.at(-1)?.[0](person);
+    },
     unsubscribe,
     persistence,
     importSdk,
@@ -125,27 +141,31 @@ describe('createIdentityLoader', () => {
   it('loads nothing until something asks for the session', () => {
     const { importSdk } = fakeSdk();
 
-    createIdentityLoader(CONFIG, importSdk);
+    createIdentityLoader(CONFIG, RETURN, importSdk);
 
     expect(importSdk).not.toHaveBeenCalled();
   });
 
   it('loads the SDK through the importer it receives, and gives back the identity of its Auth', async () => {
-    const { auth, unsubscribe, importSdk } = fakeSdk();
+    const { auth, tell, unsubscribe, importSdk } = fakeSdk();
     const next = vi.fn();
 
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
     const stop = identity.onIdTokenChanged(next);
 
     expect(importSdk).toHaveBeenCalledOnce();
-    expect(auth.onIdTokenChanged).toHaveBeenCalledExactlyOnceWith(next);
-    expect(stop).toBe(unsubscribe);
+    expect(auth.onIdTokenChanged).toHaveBeenCalledOnce();
+    tell(null);
+    expect(next).toHaveBeenCalledExactlyOnceWith(null, false);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    stop();
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('starts the app with the public settings of the build, and nothing else', async () => {
     const { sdk, importSdk } = fakeSdk();
 
-    await createIdentityLoader(CONFIG, importSdk)();
+    await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     expect(sdk.initializeApp).toHaveBeenCalledOnce();
     expect(sdk.initializeApp.mock.calls[0]).toStrictEqual([
@@ -156,7 +176,7 @@ describe('createIdentityLoader', () => {
   it('keeps the session in IndexedDB, without the resolver of popups and redirects', async () => {
     const { sdk, app, persistence, importSdk } = fakeSdk();
 
-    await createIdentityLoader(CONFIG, importSdk)();
+    await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     expect(sdk.initializeAuth).toHaveBeenCalledOnce();
     expect(sdk.initializeAuth.mock.calls[0]).toStrictEqual([app, { persistence }]);
@@ -166,7 +186,7 @@ describe('createIdentityLoader', () => {
   it('asks Identity Platform for its emails in Spanish, the language of the interface', async () => {
     const { auth, importSdk } = fakeSdk();
 
-    await createIdentityLoader(CONFIG, importSdk)();
+    await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     expect(auth.languageCode).toBe('es');
   });
@@ -174,7 +194,7 @@ describe('createIdentityLoader', () => {
   it('connects to the emulator that the build names, right after Auth starts, with no banner', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
 
-    await createIdentityLoader(EMULATOR, importSdk)();
+    await createIdentityLoader(EMULATOR, RETURN, importSdk)();
 
     expect(sdk.connectAuthEmulator).toHaveBeenCalledExactlyOnceWith(auth, 'http://127.0.0.1:9099', {
       disableWarnings: true,
@@ -185,14 +205,14 @@ describe('createIdentityLoader', () => {
   it('never connects to an emulator when the build names none', async () => {
     const { sdk, importSdk } = fakeSdk();
 
-    await createIdentityLoader(CONFIG, importSdk)();
+    await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     expect(sdk.connectAuthEmulator).not.toHaveBeenCalled();
   });
 
   it('loads and starts the SDK once, also for the calls that arrive while it loads', async () => {
     const { sdk, importSdk } = fakeSdk();
-    const load = createIdentityLoader(CONFIG, importSdk);
+    const load = createIdentityLoader(CONFIG, RETURN, importSdk);
 
     const [first, second] = await Promise.all([load(), load()]);
     const later = await load();
@@ -207,7 +227,7 @@ describe('createIdentityLoader', () => {
   it('tries again on the next call after a failure, as after a lost connection', async () => {
     const { importSdk } = fakeSdk();
     importSdk.mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
-    const load = createIdentityLoader(CONFIG, importSdk);
+    const load = createIdentityLoader(CONFIG, RETURN, importSdk);
 
     await expect(load()).rejects.toBeInstanceOf(CodedError);
     await expect(load()).resolves.toBeDefined();
@@ -218,7 +238,7 @@ describe('createIdentityLoader', () => {
     const { importSdk } = fakeSdk();
     importSdk.mockRejectedValueOnce(firebaseFailure());
 
-    const failure = await failureOf(createIdentityLoader(CONFIG, importSdk));
+    const failure = await failureOf(createIdentityLoader(CONFIG, RETURN, importSdk));
 
     expect(failure).toBeInstanceOf(CodedError);
     expect(failure).toMatchObject({ code: CODES.IDENTITY_SDK_UNAVAILABLE });
@@ -232,7 +252,7 @@ describe('createIdentityLoader', () => {
       throw firebaseFailure();
     });
 
-    const failure = await failureOf(createIdentityLoader(CONFIG, importSdk));
+    const failure = await failureOf(createIdentityLoader(CONFIG, RETURN, importSdk));
 
     expect(failure).toBeInstanceOf(CodedError);
     expect(failure).toMatchObject({ code: CODES.IDENTITY_SDK_START_FAILED });
@@ -246,7 +266,9 @@ describe('createIdentityLoader', () => {
       throw firebaseFailure();
     });
 
-    await expect(failureOf(createIdentityLoader(EMULATOR, importSdk))).resolves.toMatchObject({
+    await expect(
+      failureOf(createIdentityLoader(EMULATOR, RETURN, importSdk)),
+    ).resolves.toMatchObject({
       code: CODES.IDENTITY_SDK_START_FAILED,
     });
   });
@@ -257,7 +279,7 @@ describe('createIdentityLoader', () => {
 describe('the identity that the loader gives', () => {
   it('signs in with the email and the password, on its Auth, and gives the person', async () => {
     const { sdk, auth, user, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(identity.signIn(EMAIL, PASSWORD)).resolves.toBe(user);
 
@@ -268,7 +290,7 @@ describe('the identity that the loader gives', () => {
   it('turns a refused sign-in into its code, with neither the email nor the password', async () => {
     const { sdk, importSdk } = fakeSdk();
     sdk.signInWithEmailAndPassword.mockRejectedValueOnce(firebaseFailure('auth/user-disabled'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.signIn(EMAIL, PASSWORD));
 
@@ -282,7 +304,7 @@ describe('the identity that the loader gives', () => {
   it('gives the throttle of Identity Platform its own code (D-BRUTE)', async () => {
     const { sdk, importSdk } = fakeSdk();
     sdk.signInWithEmailAndPassword.mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(failureOf(() => identity.signIn(EMAIL, PASSWORD))).resolves.toMatchObject({
       code: CODES.IDENTITY_SIGN_IN_THROTTLED,
@@ -291,7 +313,7 @@ describe('the identity that the loader gives', () => {
 
   it('signs out on its Auth', async () => {
     const { auth, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await identity.signOut();
 
@@ -301,7 +323,7 @@ describe('the identity that the loader gives', () => {
   it('turns a failure to sign out into IDENTITY_SIGN_OUT_FAILED, without its cause', async () => {
     const { auth, importSdk } = fakeSdk();
     auth.signOut.mockRejectedValueOnce(firebaseFailure('auth/internal-error'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.signOut());
 
@@ -312,23 +334,95 @@ describe('the identity that the loader gives', () => {
   });
 });
 
+// The API reads `email_verified` from the ID token, and the SDK may read the person as verified while
+// it still keeps a token that says otherwise (ADR-0011): the listener hears of both.
+// `identity-sdk.test.ts` proves that the SDK does it.
+describe('whether the ID token agrees with the person, through the identity', () => {
+  async function listening() {
+    const fake = fakeSdk();
+    const identity = await createIdentityLoader(CONFIG, RETURN, fake.importSdk)();
+    const next = vi.fn();
+    const stop = identity.onIdTokenChanged(next);
+    return { ...fake, next, stop };
+  }
+
+  it('says that the token is behind when only the person is verified', async () => {
+    const { user, getIdToken, getIdTokenResult, next, tell } = await listening();
+    getIdTokenResult.mockResolvedValueOnce({ claims: { email_verified: false } });
+
+    tell(user);
+    await settle();
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(user, true);
+    // It only reads the token that the SDK keeps: the session decides when to ask for another.
+    expect(getIdToken).not.toHaveBeenCalled();
+  });
+
+  it('says that the token agrees when it says that the email is verified too', async () => {
+    const { user, next, tell } = await listening();
+
+    tell(user);
+    await settle();
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(user, false);
+  });
+
+  it('does not read the token of a person whose email is not verified', async () => {
+    const { user, getIdTokenResult, next, tell } = await listening();
+    Object.assign(user, { emailVerified: false });
+
+    tell(user);
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(user, false);
+    expect(getIdTokenResult).not.toHaveBeenCalled();
+  });
+
+  // The kept token expired and there is no connection: the next one will be new, so it cannot be
+  // behind, and a verified person without connection must not land on c7.
+  it('takes the person as they are when the token cannot be read', async () => {
+    const { user, getIdTokenResult, next, tell } = await listening();
+    getIdTokenResult.mockRejectedValueOnce(firebaseFailure('auth/network-request-failed'));
+
+    tell(user);
+    await settle();
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(user, false);
+  });
+
+  it('drops a reading that a later change left behind, and any after it stops listening', async () => {
+    const { user, next, stop, tell } = await listening();
+
+    tell(user);
+    tell(null);
+    await settle();
+    expect(next).toHaveBeenCalledExactlyOnceWith(null, false);
+
+    tell(user);
+    stop();
+    await settle();
+    expect(next).toHaveBeenCalledOnce();
+  });
+});
+
 // G2 § 15, c7: «Reenviar el correo» sends the verification email again, through the function of the
 // SDK that the build keeps by its name, and «Ya lo verifiqué» reads the person again and takes a new
 // ID token, so that the page and the API see whether the email is verified now (ADR-0011).
 describe('the verification of the email, through the identity', () => {
-  it('sends the verification email to the person signed in', async () => {
+  it('sends the verification email to the person signed in, with the way back to c7', async () => {
     const { sdk, user, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await identity.sendEmailVerification();
 
-    expect(sdk.sendEmailVerification).toHaveBeenCalledExactlyOnceWith(user);
+    expect(sdk.sendEmailVerification).toHaveBeenCalledExactlyOnceWith(user, {
+      url: RETURN.verifyUrl,
+    });
   });
 
   it('turns the throttle of the emails into its code, with no email in it', async () => {
     const { sdk, importSdk } = fakeSdk();
     sdk.sendEmailVerification.mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.sendEmailVerification());
 
@@ -343,7 +437,7 @@ describe('the verification of the email, through the identity', () => {
   // the `User`, always in the build, as `signOut` of the `Auth`.
   it('reads the person again and then takes a new ID token, and gives the person', async () => {
     const { user, reload, getIdToken, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(identity.refreshUser()).resolves.toBe(user);
 
@@ -355,7 +449,7 @@ describe('the verification of the email, through the identity', () => {
   it('turns a failure to read the person again into its code, with no email in it', async () => {
     const { reload, importSdk } = fakeSdk();
     reload.mockRejectedValueOnce(firebaseFailure('auth/network-request-failed'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.refreshUser());
 
@@ -367,7 +461,7 @@ describe('the verification of the email, through the identity', () => {
   it('turns a failure to take the new ID token into its code too', async () => {
     const { getIdToken, importSdk } = fakeSdk();
     getIdToken.mockRejectedValueOnce(firebaseFailure('auth/user-token-expired'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(failureOf(() => identity.refreshUser())).resolves.toMatchObject({
       code: CODES.IDENTITY_SESSION_ENDED,
@@ -378,7 +472,7 @@ describe('the verification of the email, through the identity', () => {
   it('fails with IDENTITY_SESSION_ENDED when no one is signed in', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
     auth.currentUser = null;
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(failureOf(() => identity.sendEmailVerification())).resolves.toMatchObject({
       code: CODES.IDENTITY_SESSION_ENDED,
@@ -393,14 +487,16 @@ describe('the verification of the email, through the identity', () => {
 // G2 § 15, c8 and c9 (D-AUTHEXTRA): the link to reset the password and the new password, through
 // the functions of the SDK that the build keeps by their names. None of them needs a session.
 describe('the password reset, through the identity', () => {
-  it('asks Identity Platform to email the link to the address written, on its Auth', async () => {
+  it('asks Identity Platform to email the link to the address written, with the way back to c1', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
     auth.currentUser = null;
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await identity.sendPasswordResetEmail(EMAIL);
 
-    expect(sdk.sendPasswordResetEmail).toHaveBeenCalledExactlyOnceWith(auth, EMAIL);
+    expect(sdk.sendPasswordResetEmail).toHaveBeenCalledExactlyOnceWith(auth, EMAIL, {
+      url: RETURN.resetUrl,
+    });
   });
 
   // AUTH-2: without the protection against email enumeration, an address without an account
@@ -410,7 +506,7 @@ describe('the password reset, through the identity', () => {
     async (code) => {
       const { sdk, importSdk } = fakeSdk();
       sdk.sendPasswordResetEmail.mockRejectedValueOnce(firebaseFailure(code));
-      const identity = await createIdentityLoader(CONFIG, importSdk)();
+      const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
       await expect(identity.sendPasswordResetEmail(EMAIL)).resolves.toBeUndefined();
     },
@@ -419,7 +515,7 @@ describe('the password reset, through the identity', () => {
   it('turns a failure to send the link into its code, with no email in it', async () => {
     const { sdk, importSdk } = fakeSdk();
     sdk.sendPasswordResetEmail.mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.sendPasswordResetEmail(EMAIL));
 
@@ -431,7 +527,7 @@ describe('the password reset, through the identity', () => {
 
   it('checks the code of a link, without using it, and gives the email of its account', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(identity.checkPasswordResetCode(OOB_CODE)).resolves.toBe(EMAIL);
 
@@ -444,7 +540,7 @@ describe('the password reset, through the identity', () => {
     sdk.verifyPasswordResetCode.mockRejectedValueOnce(
       Object.assign(firebaseFailure('auth/expired-action-code'), { oobCode: OOB_CODE }),
     );
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.checkPasswordResetCode(OOB_CODE));
 
@@ -456,7 +552,7 @@ describe('the password reset, through the identity', () => {
 
   it('sets the new password with the code of the link, on its Auth', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await identity.confirmPasswordReset(OOB_CODE, PASSWORD);
 
@@ -470,7 +566,7 @@ describe('the password reset, through the identity', () => {
         customData: { oobCode: OOB_CODE, newPassword: PASSWORD },
       }),
     );
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.confirmPasswordReset(OOB_CODE, PASSWORD));
 
@@ -487,7 +583,7 @@ describe('the link to verify the email, through the identity', () => {
   it('applies the code of the link on its Auth, with no one signed in', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
     auth.currentUser = null;
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await identity.applyVerificationCode(OOB_CODE);
 
@@ -501,7 +597,7 @@ describe('the link to verify the email, through the identity', () => {
         customData: { oobCode: OOB_CODE, email: EMAIL },
       }),
     );
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.applyVerificationCode(OOB_CODE));
 
@@ -515,7 +611,7 @@ describe('the link to verify the email, through the identity', () => {
   it('turns any other failure into the code of a failed verification link', async () => {
     const { sdk, importSdk } = fakeSdk();
     sdk.applyActionCode.mockRejectedValueOnce(firebaseFailure('auth/internal-error'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(failureOf(() => identity.applyVerificationCode(OOB_CODE))).resolves.toMatchObject({
       code: CODES.IDENTITY_VERIFICATION_CODE_FAILED,
@@ -529,7 +625,7 @@ describe('the link to verify the email, through the identity', () => {
 describe('the reauthentication, through the identity', () => {
   it('checks the email of the person signed in with the password written, and gives the person', async () => {
     const { sdk, user, credential, importSdk } = fakeSdk();
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(identity.reauthenticate(PASSWORD)).resolves.toBe(user);
 
@@ -542,7 +638,7 @@ describe('the reauthentication, through the identity', () => {
     sdk.reauthenticateWithCredential.mockRejectedValueOnce(
       Object.assign(firebaseFailure('auth/invalid-credential'), { password: PASSWORD }),
     );
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.reauthenticate(PASSWORD));
 
@@ -558,7 +654,7 @@ describe('the reauthentication, through the identity', () => {
     sdk.reauthenticateWithCredential
       .mockRejectedValueOnce(firebaseFailure('auth/too-many-requests'))
       .mockRejectedValueOnce(firebaseFailure('auth/network-request-failed'));
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(failureOf(() => identity.reauthenticate(PASSWORD))).resolves.toMatchObject({
       code: CODES.IDENTITY_SIGN_IN_THROTTLED,
@@ -571,7 +667,7 @@ describe('the reauthentication, through the identity', () => {
   it('fails with IDENTITY_SESSION_ENDED, and checks nothing, when no one is signed in', async () => {
     const { sdk, auth, importSdk } = fakeSdk();
     auth.currentUser = null;
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     await expect(failureOf(() => identity.reauthenticate(PASSWORD))).resolves.toMatchObject({
       code: CODES.IDENTITY_SESSION_ENDED,
@@ -584,7 +680,7 @@ describe('the reauthentication, through the identity', () => {
   it('fails with IDENTITY_REAUTHENTICATION_FAILED, and checks nothing, for a person without an email', async () => {
     const { sdk, user, importSdk } = fakeSdk();
     Object.assign(user, { email: null });
-    const identity = await createIdentityLoader(CONFIG, importSdk)();
+    const identity = await createIdentityLoader(CONFIG, RETURN, importSdk)();
 
     const failure = await failureOf(() => identity.reauthenticate(PASSWORD));
 

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
-import { createSession } from '../../../src/shared/session/session';
-import { FAKE_EMAIL, fakeIdentity, fakeUser, settle } from './fake-identity';
+import { createSession, type IdentityUser } from '../../../src/shared/session/session';
+import { deferred, FAKE_EMAIL, fakeIdentity, fakeUser, settle } from './fake-identity';
 
 /** A session that follows `identity` once its SDK has loaded. */
 async function following(identity = fakeIdentity()) {
@@ -435,6 +435,172 @@ describe('createSession', () => {
 
       identity.emit(null);
       expect(session.email()).toBe('');
+    });
+  });
+
+  // D-EMAILPAGE: the link of the email is followed on the page of Google, and the person comes back to
+  // a new load of the page. The SDK reads them as verified then, while the ID token that it keeps
+  // still says that they are not, and the API would refuse it (ADR-0011).
+  describe('when the ID token is behind the person', () => {
+    it('takes a new token before it says that anyone is signed in', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser();
+      const renewal = deferred<IdentityUser>();
+      identity.auth.refreshUser.mockReturnValueOnce(renewal.promise);
+
+      identity.emit(person, true);
+      // The SDK tells its listener again when it reads the person, with the same token.
+      identity.emit(person, true);
+      await settle();
+      expect(session.state()).toEqual({ status: 'unknown' });
+      expect(session.signedInUser()).toBeUndefined();
+
+      renewal.resolve(person);
+      await settle();
+      expect(session.state()).toEqual({ status: 'signed-in', emailVerified: true, expired: false });
+      expect(session.signedInUser()).toBe(person);
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+    });
+
+    // c7 is open and the SDK learns of the verification without it, as from another tab.
+    it('keeps a person signed in as not verified until the new token arrives', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      const renewal = deferred<IdentityUser>();
+      identity.auth.refreshUser.mockReturnValueOnce(renewal.promise);
+
+      person.emailVerified = true;
+      identity.emit(person, true);
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: false });
+
+      renewal.resolve(person);
+      await settle();
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: true });
+    });
+
+    it('asks for no new token when the token already agrees', async () => {
+      const { session, identity } = await following();
+
+      identity.emit(fakeUser());
+      await settle();
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: true });
+      expect(identity.auth.refreshUser).not.toHaveBeenCalled();
+    });
+
+    // As after a failed token on c9: the person keeps the old one, and c7 asks for another with «Ya
+    // lo verifiqué». None of the three is a bug.
+    it.each([
+      CODES.IDENTITY_NETWORK_FAILED,
+      CODES.IDENTITY_VERIFICATION_THROTTLED,
+      CODES.IDENTITY_SESSION_ENDED,
+    ])('leaves the person to c7, and tries once, after %s', async (code) => {
+      const { session, identity, reportError } = await following();
+      const person = fakeUser();
+      identity.auth.refreshUser.mockRejectedValueOnce(new CodedError(code));
+
+      const unverified = { status: 'signed-in', emailVerified: false, expired: false };
+
+      identity.emit(person, true);
+      await settle();
+      expect(session.state()).toEqual(unverified);
+      // The SDK tells its listener of the same old token again: that asks for no other.
+      identity.emit(person, true);
+      await settle();
+      expect(session.state()).toEqual(unverified);
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+      expect(reportError).not.toHaveBeenCalled();
+
+      // «Ya lo verifiqué».
+      await expect(session.refreshEmailVerification()).resolves.toEqual({ emailVerified: true });
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: true });
+    });
+
+    it('reports any other failure with its code alone', async () => {
+      const { session, identity, reportError } = await following();
+      identity.auth.refreshUser.mockRejectedValueOnce(new Error(`Firebase: ${FAKE_EMAIL}`));
+
+      identity.emit(fakeUser(), true);
+      await settle();
+
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: false });
+      expect(reportError).toHaveBeenCalledOnce();
+      const [reported] = reportError.mock.calls[0] ?? [];
+      expect(reported?.message).toBe(CODES.IDENTITY_VERIFICATION_FAILED);
+      expect(reported?.cause).toBeUndefined();
+    });
+
+    // The SDK signs out on its own when the session ended elsewhere (`_logoutIfInvalidated`).
+    it('is signed out when the session ends while it takes the new token', async () => {
+      const { session, identity } = await following();
+      const renewal = deferred<IdentityUser>();
+      identity.auth.refreshUser.mockReturnValueOnce(renewal.promise);
+      identity.emit(fakeUser(), true);
+
+      identity.emit(null);
+      renewal.reject(new CodedError(CODES.IDENTITY_SESSION_ENDED));
+      await settle();
+
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(session.signedInUser()).toBeUndefined();
+    });
+
+    it('stays with whoever signs in while the new token of someone else is on its way', async () => {
+      const { session, identity } = await following();
+      const before = fakeUser({ uid: 'uid-a' });
+      const renewal = deferred<IdentityUser>();
+      identity.auth.refreshUser.mockReturnValueOnce(renewal.promise);
+      identity.emit(before, true);
+
+      const now = fakeUser({ uid: 'uid-b', emailVerified: false });
+      identity.emit(now);
+      renewal.resolve(before);
+      await settle();
+
+      expect(session.accountId()).toBe('uid-b');
+      expect(session.signedInUser()).toBe(now);
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: false });
+    });
+
+    // As when React mounts the page again: the SDK tells the new listener of the person at once.
+    it('asks for one token when it stops and follows again while the token is on its way', async () => {
+      const { session, identity, stop } = await following();
+      const person = fakeUser();
+      const renewal = deferred<IdentityUser>();
+      identity.auth.refreshUser.mockReturnValueOnce(renewal.promise);
+      identity.emit(person, true);
+
+      stop();
+      session.follow();
+      await settle();
+      identity.emit(person, true);
+      await settle();
+      expect(session.state()).toEqual({ status: 'unknown' });
+
+      renewal.resolve(person);
+      await settle();
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: true });
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+    });
+
+    // «Ya lo verifiqué» reads the person and only then takes the token, and the SDK tells its
+    // listener in between: that must not ask for a second token.
+    it('leaves the new token to «Ya lo verifiqué» while it runs', async () => {
+      const { session, identity } = await following();
+      const person = fakeUser({ emailVerified: false });
+      identity.emit(person);
+      identity.auth.refreshUser.mockImplementationOnce(async () => {
+        person.emailVerified = true;
+        identity.emit(person, true);
+        await settle();
+        return person;
+      });
+
+      await expect(session.refreshEmailVerification()).resolves.toEqual({ emailVerified: true });
+
+      expect(identity.auth.refreshUser).toHaveBeenCalledOnce();
+      expect(session.state()).toMatchObject({ status: 'signed-in', emailVerified: true });
     });
   });
 

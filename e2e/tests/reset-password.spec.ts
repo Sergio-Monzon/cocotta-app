@@ -44,8 +44,11 @@ test.describe('Resetting the password', () => {
     await expect(field).toHaveValue(account.email);
     expect(await page.evaluate(() => window.history.state as unknown)).toBeNull();
 
+    const sent = page.waitForRequest(/accounts:sendOobCode/);
     await main.getByRole('button', { name: 'Enviar el enlace' }).click();
     await expect(message(page, 'si hay una cuenta')).toHaveText(SENT);
+    // The way back that the page of Google offers, to c1 (D-EMAILPAGE).
+    expect((await sent).postDataJSON()).toMatchObject({ continueUrl: `${WEB_URL}/sign-in` });
 
     // AUTH-2: an address without an account gets the same, and the emulator keeps no email for it.
     await field.fill(`nadie-${account.alias}@example.com`);

@@ -177,7 +177,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - [x] T14.1 — la CI y sus comprobaciones: el servicio con `DATABASE_URL` del secreto agrupado y `FIREBASE_PROJECT_ID`; la web con su clave y su proyecto; `check-deploy-config` exige la clave; `check-deployment` comprueba que `/me` sin token responde 401, que el servicio no lleva la variable del emulador y sí sus dos ajustes, y que la web llega con las tres cabeceras de seguridad, una vez cada una, y con la CSP de su compilación sin el emulador. Además, el idioma de los correos. Modelo: Opus;
     - [x] T14.2 — la guía y los ADR: `docs/despliegue.md` con los pasos de M2 para una demo que ya existe, el archivo de la configuración, las cuentas de demo antes que las invitaciones, los usuarios y las filas sueltos y las comprobaciones a mano; las enmiendas de ADR-0007, ADR-0011 y ADR-0002. Modelo: Opus;
     - [ ] T14.3 — el despliegue real, con el PO: sigue la guía, fusiona el PR de `develop` a `main` y se recorren las comprobaciones a mano. El tag `v0.3.0` espera a T15. Lo que solo se puede comprobar ahí:
-      - `callbackUri` por REST, sin añadir Firebase al proyecto, que no se puede deshacer;
+      - `callbackUri` por REST, sin añadir Firebase al proyecto: **Google lo rechaza** (D-EMAILPAGE, progreso del 16/12/2026);
       - las plantillas y su idioma, con un correo de verdad;
       - la política de 15 caracteres, leída de vuelta, y un alta con ella;
       - crear y borrar cuentas con los tres permisos, y con el alta y el borrado del cliente desactivados;
@@ -275,7 +275,7 @@ Respuestas del PO del 3/12/2026 a las preguntas de T10, a partir del mapeo del o
 
 | ID | Decisión | Recomendada |
 | --- | --- | --- |
-| D-ROUTES | **Las direcciones, en inglés:** `/sign-in` (c1), `/reset-password` (c8), `/verify-email` (c7) y `/auth/action` (c9), que es la dirección que el PO pone en las plantillas de correo de Identity Platform en T14. c15 tapa el contenido sin cambiar de dirección. Coinciden con el idioma del código, y la interfaz sigue en español. Se anotan en ADR-0012. Las de T11 y T12 se fijan en su tarea | No |
+| D-ROUTES | **Las direcciones, en inglés:** `/sign-in` (c1), `/reset-password` (c8), `/verify-email` (c7) y `/auth/action` (c9), que iba a ser la dirección de las plantillas de correo de Identity Platform en T14 (D-EMAILPAGE lo impide por ahora). c15 tapa el contenido sin cambiar de dirección. Coinciden con el idioma del código, y la interfaz sigue en español. Se anotan en ADR-0012. Las de T11 y T12 se fijan en su tarea | No |
 | D-HEADERLINK | **«Cocotta», en la cabecera, es un enlace a la portada,** con el mismo aspecto, y deja de ser un título. Cada pantalla tiene un solo `h1`, el suyo, y el de la portada es «Cocotta» (`app.name`), sin textos nuevos | Sí |
 | D-WEBDEPS | **Las descargas de wouter 3.13.0 y firebase 13.4.0,** con versión exacta: wouter entra con las rutas, y firebase con el SDK de la sesión | Sí |
 | D-SETTINGSMIN | **Un Ajustes mínimo en T10:** c10 en `/settings`, con su título «Ajustes», «Volver» y solo la sección «Cuenta», con «Cerrar sesión» y su ayuda. «Perfil», en la cabecera, pasa a ser un enlace de icono que la abre (punto abierto de G2 § 15), con `new-component`. T12 añade las otras cuatro secciones, y T13, «Borrar la cuenta». Sin textos nuevos. La otra opción era cerrar sesión solo desde c7 hasta T12 | Sí |
@@ -322,6 +322,7 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 | D-DELETERECENT | **Borrar la cuenta exige un inicio de sesión de hace 5 minutos como mucho,** además de una sesión sin revocar: la propuesta de ADR-0011. c14 pide la contraseña justo antes de enviar, así que en el uso normal siempre se cumple, y solo frena un token viejo o robado. Las otras opciones eran 1 minuto, que con una red lenta podía negarse sin motivo, y 15, sin ventaja práctica. Del PO, el 8/12/2026 | Sí |
 | D-DELETESCREENS | **c13 y c14 son pantallas, no un diálogo,** como dibuja G2 § 15: c14 lleva un campo, sus errores y el gestor de contraseñas. La línea de T13 decía «el diálogo en la web». Elección de Claude, el 8/12/2026, siguiendo G2, ya aprobado | — |
 | D-DELETEAPI | **El inicio de sesión reciente va en un decorador nuevo,** junto a `checkRevoked`, con su nivel propio en la matriz, porque solo borrar la cuenta lo pide y `PATCH /me/alias` no. Un inicio que no es reciente responde 403 con un código propio, y no 401, para que la web no lo tome por una sesión caducada (c15). Elección técnica de Claude, el 8/12/2026 | — |
+| D-EMAILPAGE | **M2 usa la página de Google para los enlaces de los correos,** el 16/12/2026. Google no deja cambiar su dirección (`EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`). La página está en inglés y con su aspecto, y ofrece volver a la web. **Al final del desarrollo se replantea** si seguir con ella o enviar los correos nosotros, con nuestro diseño y otro proveedor, lo que cambiaría D-INVITE. c9 queda construida y sin uso en la demo | Sí |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -374,6 +375,7 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - Tramo 14, rama `feat/m2-web-settings` (T12), desde `develop` en `0de857d`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 7 y el 8/12/2026, desde `6e454df` (empieza el tramo) hasta `a499efc` (las revisiones antes del PR). Fusionado en `develop` con el PR #65 (`30c73c1`) el 8/12/2026. Después entraron dos PR de Dependabot: #63 (`b63bc15`, la imagen de Node de la API) y #64 (`1e91793`, `actions/setup-node`).
   - Tramo 15, rama `feat/m2-delete-account` (T13), desde `develop` en `1e91793`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 8 al 14/12/2026, desde `16e14a8` (empieza el tramo) hasta `2dc4cb1` (cierra T13), más `f216a8c`, que trae `develop` con el arreglo de `fastify`. Fusionado en `develop` con el PR #68 (`5bc9513`) el 15/12/2026.
   - Fuera de los tramos, el 14 y el 15/12/2026: el PR #69 (`d8fe614`) fuerza `fastify` 5.12.9 por tres avisos altos de Snyk, con la autorización del PO, y saca Storybook del grupo `minor-and-patch` de Dependabot, que lo había vuelto a partir (#66 y #67); los de Dependabot #70 (`90ed597`, la imagen de Node de la API), #71 (`b07f45b`, Storybook 11.0.5, ya con sus dos paquetes juntos) y #72 (`6361823`, 14 versiones menores y de parche, con `5eb8302`: el rango `latin-ext` de Fraunces 5.3.2 en `fonts.css`).
+  - Tramo 16, rama `feat/m2-deployment` (T14.1 y T14.2), desde `develop` en `6361823`: 11 commits, desde `ef17586` (empieza el tramo) hasta `8cd8d88` (anota las revisiones). Fusionado en `develop` con el PR #73 (`00d9cd3`) el 16/12/2026.
 
 ## Progreso
 
@@ -2150,10 +2152,21 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **Tamaño:** unas 1.670 líneas añadidas, por encima de las 400 del presupuesto: la guía y las pruebas son la mayor parte, y la CI no sirve sin la guía.
   - **Sin comprobar hasta T14.3:** todo lo que habla con Google, Neon o Cloudflare. Los avisos de T14 siguen abiertos hasta entonces. Ninguna prueba automática mira que las migraciones usen el secreto directo.
 
+- 2026-12-16 · **T14.3, los pasos M2-1 a M2-8 de la guía, hechos por el PO** en el proyecto real:
+  - **Como dice la guía:** Identity Platform activado; la configuración, leída de vuelta con sus 14 valores; los dos roles propios; `cocotta-accounts`, sin clave; y el segundo secreto, con la conexión agrupada. M2-7, el tope de peticiones, se salta.
+  - **Las comprobaciones de M2-8:** el alta directa responde `ADMIN_ONLY_OPERATION`; la clave funciona desde la página de Google (`INVALID_OOB_CODE`) y no desde otra web (403).
+  - **M2-3 falló:** Google no deja cambiar la dirección de los enlaces. Otras personas cuentan lo mismo, también desde la consola de Firebase y sin respuesta oficial. El PO decide D-EMAILPAGE.
+  - **El cambio en la web** (rama `feat/m2-email-return`, tramo 17): cada correo dice adónde vuelve la página de Google, y la sesión pide un token nuevo si el guardado se ha quedado atrás, porque la API respondería 403 hasta una hora. **Rojo y verde:** 17 pruebas en rojo; después, `pnpm test:web`, 1.758 de 1.758, y 200 de 200 en las dos carpetas tras las correcciones; `pnpm test:e2e`, 210 de 210, con la vuelta nueva.
+  - **Verificación independiente** (Opus, puntos 2 y 4 de alto riesgo): aprobada, sin bloqueos. Se corrigieron sus notas: la guía no envía una lista vacía de dominios, una prueba más estricta, dos pruebas nuevas y dos afirmaciones de ADR-0011.
+  - **Revisión nativa** de `28ab180` a `9633008`, con las lentes de riesgo, resiliencia y fiabilidad, tras el consentimiento del PO: aprobada sin correcciones, `review-58e2e2ac0b6b8cb9`. **Sin cambio:** la contraseña restablecida sin la regla de las palabras del contexto, que el PO acepta con D-EMAILPAGE; la espera de hasta 90 s con Google callado, aceptada en ADR-0011; y los dos avisos del token, en «Avisos abiertos».
+  - **`security-review`:** ningún hallazgo. **Comprobaciones del cierre:** `pnpm test`, 3.145 de 3.145; `pnpm typecheck` y `pnpm lint`, sin errores; y `pnpm build:web` compila con una clave de ejemplo y sin el emulador.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
+- **Los correos, al final del desarrollo** (D-EMAILPAGE): decidir si se sigue con la página de Google, en inglés, o se envían los correos con nuestro diseño y otro proveedor. Mientras tanto, una contraseña restablecida no pasa por la regla de las palabras del contexto.
+- **El token que se queda atrás, dos avisos** (revisión del tramo 17): si el SDK no puede leer el token guardado, por cualquier motivo, la web da a la persona por verificada sin informar; la API lo decide de todas formas. Y «Ya lo verifiqué» no comprueba si ya hay una renovación en marcha: puede pedir un token de más, con el mismo resultado.
 - **Un borrado con la respuesta perdida** (de la verificación de T13.2): si la API borra la cuenta y su respuesta no llega, la persona ve `comun.sin_conexion` y sigue con sesión; al reintentar, la comprobación de la contraseña falla (`auth/user-mismatch` o, con la protección contra la enumeración, «la contraseña no es correcta.»), y no sabe que la cuenta ya no existe hasta que el SDK renueva el token, en menos de una hora.
 - **Una fila sin usuario tras un borrado a medias** (T14, de la verificación de T13.1): si `deleteUser` borra en Google pero su respuesta se pierde, o si la confirmación falla con el usuario ya borrado, la fila se queda sin usuario y la persona no puede volver a intentarlo. ADR-0011 lo acepta. El procedimiento de huérfanos de T14 solo busca usuarios sin fila; hace falta también el de filas sin usuario.
 - **Las fotos de M3 y la transacción del borrado** (de T13.1): `AccountPhotos` se llama dentro de la transacción, antes de Identity Platform. Si M3 borra allí archivos guardados y después falla Identity Platform, la vuelta atrás no los devuelve. M3 decide qué va antes y qué después de confirmar.
@@ -2179,4 +2192,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T13 está en `develop`. Sigue T14, el despliegue con Identity Platform, en la rama `feat/m2-deployment` (tramo 16), desde `develop` en `6361823`. T14.1 y T14.2 están hechas y revisadas: sigue el PR del tramo 16 contra `develop`, con el OK del PO, y después T14.3, con la parte 2 de [`docs/despliegue.md`](../../docs/despliegue.md#parte-2-identity-platform-y-las-cuentas-m2) (pasos M2-1 a M2-12).
+El PR del tramo 17, `feat/m2-email-return`, contra `develop`, con el OK del PO. Después, el PR de `develop` a `main`, que despliega M2, y los pasos M2-10 a M2-12 de [`docs/despliegue.md`](../../docs/despliegue.md#parte-2-identity-platform-y-las-cuentas-m2): las cuentas de demo antes que las invitaciones. El tag `v0.3.0` espera a T15.
