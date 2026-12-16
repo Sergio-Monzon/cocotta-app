@@ -306,6 +306,13 @@ Solo se podían comprobar con las cuentas reales, en el primer despliegue: la ej
 
 **Comprobado y no previsto:** justo después de subir la web, el borde de Cloudflare puede servir durante unos segundos una respuesta anterior. En el primer intento, `/index.html` respondió `public, s-maxage=604800`, y la comprobación falló. Minutos después respondía `no-cache`, y el segundo intento pasó entero. Las comprobaciones de cabeceras deben repetirse dentro de la misma ventana que la de «sirve esta compilación» (T11).
 
+**Comprobados el 16/12/2026,** al preparar el despliegue de M2 en el proyecto real con la [guía](../despliegue.md#parte-2-identity-platform-y-las-cuentas-m2):
+
+- `cocottaAuthUsers` existe con `create`, `delete` y `get`, y `cocottaDemoAccounts`, con `create`, `get` y `update`: Google admite esos permisos en roles propios.
+- La cuenta del PO tiene `roles/iam.serviceAccountTokenCreator` sobre `cocotta-accounts`.
+- El secreto `cocotta-database-url-pooled` tiene su versión 1 activa, y `cocotta-runtime` tiene permiso para leerlo.
+- Activar Identity Platform crea la clave de API de la web, y la clave limitada rechaza otras webs (ADR-0011).
+
 **Sin comprobar hasta el despliegue de M2** (T14.3):
 
 - Que `roles/run.developer` baste para desplegar el servicio con un secreto, y no solo el job.

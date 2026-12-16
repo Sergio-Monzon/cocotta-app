@@ -546,34 +546,47 @@ identity_config "$CONFIG_URL" | node -e '
 
 **Debes ver** 14 líneas, todas con `bien`. Solo enseña los ajustes del archivo. Si una dice `MAL`, para y díselo a Claude.
 
-## M2-3. La dirección de los enlaces de los correos
+## M2-3. La vuelta desde los enlaces de los correos
 
-Los correos de verificar y de restablecer la contraseña llevan un enlace. Aquí se le dice a Google que abra nuestra página, `/auth/action`, y no la suya. La dirección va **exactamente así, sin barra final:** con ella, un enlace puede no aplicarse.
+Los correos de verificar y de restablecer la contraseña llevan un enlace, que abre **una página de Google, en inglés**, y no la nuestra. El plan era cambiarlo, pero Google lo rechaza con `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED` ([ADR-0011](adr/0011-identidad-y-sesiones.md#los-enlaces-del-correo-la-página-de-google-en-m2-d-emailpage)). No añadas Firebase al proyecto para arreglarlo: no se puede deshacer.
+
+Esa página tiene un botón para volver a Cocotta. Google solo lo admite si nuestro dominio está en `authorizedDomains`, su lista de dominios permitidos. **Sin este paso, los correos no salen.**
+
+**Prepara la lista,** con los dominios que ya hay y el nuestro:
+
+```sh
+PAGES_DOMAIN=${PAGES_ORIGIN#https://}
+DOMAINS=$(identity_config "$CONFIG_URL" | node -e '
+  const live = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  if (!Array.isArray(live.authorizedDomains)) process.exit(1);
+  const all = new Set([...live.authorizedDomains, process.argv[1]]);
+  console.log(JSON.stringify({ authorizedDomains: [...all] }));
+' "$PAGES_DOMAIN") && echo "$DOMAINS" || echo 'MAL: no se pudo leer la lista. No sigas'
+```
+
+**Debes ver** una línea que empieza por `{"authorizedDomains":`, con tu dominio de Pages al final o entre los demás, sin `https://`. Con `MAL`, no sigas: repite el bloque, y si sale otra vez, díselo a Claude.
+
+**Aplícala y léela de vuelta:**
 
 ```sh
 identity_config --request PATCH --header 'Content-Type: application/json' \
-  --data "{\"notification\":{\"sendEmail\":{\"callbackUri\":\"$PAGES_ORIGIN/auth/action\"}}}" \
-  "$CONFIG_URL?updateMask=notification.sendEmail.callbackUri" |
+  --data "${DOMAINS:?MAL: la lista está vacía. No se ha enviado nada. Repite el bloque anterior}" \
+  "$CONFIG_URL?updateMask=authorizedDomains" |
   done_or_error
 
 identity_config "$CONFIG_URL" | node -e '
-  process.on("uncaughtException", ({ message }) => {
-    console.log("ERROR al leer la configuración:", message);
-    process.exit(1);
-  });
   const live = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-  if (live.error) throw new Error(live.error.message);
-  console.log(live.notification?.sendEmail?.callbackUri);
-'
+  const domains = live.authorizedDomains ?? [];
+  console.log(domains.join("\n"));
+  console.log(domains.includes(process.argv[1]) ? "Bien: está tu dominio" : "MAL: falta tu dominio");
+' "$PAGES_DOMAIN"
 ```
 
-**Debes ver** `Hecho` y después tu dirección, como `https://cocotta.pages.dev/auth/action`.
-
-**Esto está sin comprobar.** La referencia de Google tiene este ajuste, pero la guía de los enlaces solo lo explica desde la consola de Firebase, y no sabemos si funciona en un proyecto sin Firebase. La prueba es un correo de verdad, en el paso M2-12. **Si aquí sale un error, o si después el enlace del correo abre otra página, para y díselo a Claude.** No añadas Firebase al proyecto para arreglarlo: no se puede deshacer.
+**Debes ver** `Hecho`, la lista con un dominio por línea y `Bien: está tu dominio`. Si la lista del bloque anterior quedó vacía, el comando se niega y no cambia nada: repite ese bloque. Con cualquier otro `ERROR` o `MAL`, para y díselo a Claude.
 
 ## M2-4. La clave de la web
 
-La web llama a Google con una **clave de API**, que dice de qué proyecto es. Es pública: va dentro del JavaScript de la web y no da permisos. Aun así, se limita a nuestra dirección y a las dos API que usa la web.
+La web llama a Google con una **clave de API**, que dice de qué proyecto es. Es pública: va dentro del JavaScript de la web y no da permisos. Aun así, se limita a las dos API que usa la web y a dos direcciones: la nuestra y la de la página de Google que abren los correos, que llama con esta misma clave.
 
 **Búscala:**
 
@@ -581,29 +594,39 @@ La web llama a Google con una **clave de API**, que dice de qué proyecto es. Es
 gcloud services api-keys list --format='table(uid,displayName,createTime)'
 ```
 
-- **Si hay una,** es esa.
+- **Si hay una,** es esa. Identity Platform la crea al activarse, con el nombre `Browser key (auto created by Firebase)`, aunque el proyecto no tenga Firebase (comprobado el 16/12/2026).
 - **Si hay varias,** abre **Identity Platform**, **Providers** (**Proveedores**) y **Application setup details** (**Detalles de configuración de la aplicación**). Ahí está la `apiKey` que vale. Compárala con la que enseña `gcloud services api-keys get-key-string <UID>`.
-- **Si no hay ninguna,** abre primero esa misma página y vuelve a listar. Google no documenta que activar Identity Platform cree la clave. Si sigue sin haberla, créala y lista otra vez: `gcloud services api-keys create --display-name="Cocotta web"`.
+- **Si no hay ninguna,** abre primero esa misma página y vuelve a listar. Si sigue sin haberla, créala y lista otra vez: `gcloud services api-keys create --display-name="Cocotta web"`.
 
-**Limítala.** Este comando sustituye los límites que tuviera la clave:
+**Limítala.** Este comando sustituye los límites que tuviera la clave. Si ya la limitaste solo a tu dirección de Pages, repítelo, porque los enlaces de los correos no funcionarían:
 
 ```sh
 KEY_ID=00000000-0000-0000-0000-000000000000  # El UID de la lista
 gcloud services api-keys update "$KEY_ID" \
-  --allowed-referrers="$PAGES_ORIGIN,$PAGES_ORIGIN/*" \
+  --allowed-referrers="$PAGES_ORIGIN,$PAGES_ORIGIN/*,https://$PROJECT_ID.firebaseapp.com,https://$PROJECT_ID.firebaseapp.com/*" \
   --api-target=service=identitytoolkit.googleapis.com \
   --api-target=service=securetoken.googleapis.com
 ```
+
+**Espera un par de minutos antes de seguir.** Ese comando pregunta muchas veces a Google si ha terminado, y el siguiente puede responder `429`, `RATE_LIMIT_EXCEEDED`: demasiadas peticiones. No es un problema de la clave: espera y repite. Después, léela de vuelta:
+
+```sh
+gcloud services api-keys describe "$KEY_ID" --format='yaml(restrictions)'
+```
+
+**Debes ver** las dos API y cuatro direcciones: dos de Pages y dos de `firebaseapp.com`.
 
 **Guárdala en GitHub,** como variable y no como secreto. La CI compila la web con ella:
 
 ```sh
 FIREBASE_WEB_API_KEY=$(gcloud services api-keys get-key-string "$KEY_ID" --format='value(keyString)')
-gh variable set FIREBASE_WEB_API_KEY --repo "$GITHUB_REPOSITORY" --body "$FIREBASE_WEB_API_KEY"
-gh variable list --repo "$GITHUB_REPOSITORY"
+[ -n "$FIREBASE_WEB_API_KEY" ] &&
+  gh variable set FIREBASE_WEB_API_KEY --repo "$GITHUB_REPOSITORY" --body "$FIREBASE_WEB_API_KEY" ||
+  echo 'MAL: no se guardó. Espera un minuto y repite'
+gh variable list --repo "$GITHUB_REPOSITORY" --json name --jq '.[].name'
 ```
 
-**Debes ver** `FIREBASE_WEB_API_KEY` en la lista, con un valor.
+**Debes ver** `FIREBASE_WEB_API_KEY` en la lista, que solo enseña los nombres, y ningún `MAL`.
 
 ## M2-5. Los permisos sobre los usuarios
 
@@ -742,8 +765,29 @@ curl --silent --show-error \
 | --- | --- |
 | `ERROR 400: ADMIN_ONLY_OPERATION` | **Es lo correcto:** el alta directa está cerrada |
 | `Hecho` | **El alta está abierta, y acaba de crear un usuario.** No fusiones. En **Identity Platform**, **Users** (**Usuarios**), borra `nadie@example.com`, repite el paso M2-2 y vuelve a probar |
-| `ERROR 403`, con la palabra `referer` | La clave no tiene tu dirección de Pages. Revisa el paso M2-4 |
+| `ERROR 403: Permission denied on the service.` | Lo más probable es que la clave no tenga tu dirección de Pages. El mensaje no lo dice. Revisa el paso M2-4 |
 | Otro error | Para y díselo a Claude, con el mensaje |
+
+**La página de Google puede usar la clave, y otra web no.** Esta prueba envía un código inventado, que no cambia nada, primero como la página que abren los correos y después como una web cualquiera. Va en la misma terminal:
+
+```sh
+for FROM in "https://$PROJECT_ID.firebaseapp.com/" 'https://example.com/'; do
+  printf '%s  ' "$FROM"
+  curl --silent --show-error \
+    --header "Referer: $FROM" \
+    --header 'Content-Type: application/json' \
+    --data '{"oobCode":"no-existe"}' \
+    "https://identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=$FIREBASE_WEB_API_KEY" |
+    done_or_error
+done
+```
+
+| Desde | Lo correcto | Si no sale |
+| --- | --- | --- |
+| `https://<proyecto>.firebaseapp.com/` | `ERROR 400: INVALID_OOB_CODE`: la clave vale, y el código inventado no | Con un 403, los enlaces de los correos no funcionarán: repite el paso M2-4 |
+| `https://example.com/` | `ERROR 403: Permission denied on the service.` | Con `INVALID_OOB_CODE`, la clave no está limitada a tus direcciones: repite el paso M2-4 |
+
+El 16/12/2026, en el proyecto real, las tres pruebas dieron lo correcto.
 
 **El resto, de un vistazo:**
 
@@ -755,8 +799,10 @@ gcloud secrets versions list "$POOLED_SECRET" --format='table(name,state)'
 gcloud secrets get-iam-policy "$POOLED_SECRET" --format='value(bindings.members)'
 ```
 
-- [ ] El paso M2-2 dio 14 líneas con `bien`, y el M2-3, tu dirección acabada en `/auth/action`.
+- [ ] El paso M2-2 dio 14 líneas con `bien`, y el M2-3, `Bien: está tu dominio`.
+- [ ] La clave admite cuatro direcciones: dos de Pages y dos de `firebaseapp.com` (M2-4).
 - [ ] El alta directa responde `ADMIN_ONLY_OPERATION`.
+- [ ] La página de Google puede usar la clave (`INVALID_OOB_CODE`), y `example.com`, no (403).
 - [ ] `cocottaAuthUsers` tiene tres permisos: `create`, `delete` y `get`.
 - [ ] `cocottaDemoAccounts` tiene tres permisos: `create`, `get` y `update`.
 - [ ] Tu correo puede actuar como `cocotta-accounts`, y nadie más.
@@ -885,9 +931,10 @@ Lo que la CI no puede ver. Usa un correo tuyo de verdad y un **alias que no te i
 
 - [ ] En el alta, una contraseña de 14 caracteres se rechaza en su campo. La web la rechaza antes de enviar nada, y la API también lo haría. De la política de Google responde la lectura del paso M2-2.
 - [ ] El alta con tu invitación funciona, y llega el correo de verificación, **en español**. Mira también en el correo no deseado.
-- [ ] **Antes de abrir el enlace,** pide otro correo con «Reenviar el correo». Abre el enlace del **último**: lleva a tu dirección de Pages, en `/auth/action`, y dice que el correo está verificado.
-- [ ] Abre después el enlace del **primer** correo. Vale tanto «Hecho» como el error del enlace: apunta cuál sale y díselo a Claude, porque ADR-0011 lo tiene sin comprobar.
-- [ ] Al restablecer la contraseña llega un correo en español, su enlace abre la misma página y la contraseña nueva sirve para entrar.
+- [ ] **Antes de abrir el enlace,** pide otro correo con «Reenviar el correo». Abre el enlace del **último** en el mismo navegador: lleva a una página de Google, en inglés, en `https://<proyecto>.firebaseapp.com/__/auth/action`, que dice que el correo está verificado.
+- [ ] Pulsa su botón: vuelve a Cocotta y sale la pregunta «¿Cómo sueles cocinar?». Respóndela y pulsa «Continuar»: llegas a la portada, sin ningún error. Desde otro navegador, sin sesión, saldría antes «Iniciar sesión».
+- [ ] Abre después el enlace del **primer** correo. Vale tanto que lo acepte como que diga que ya no sirve: apunta cuál sale y díselo a Claude, porque ADR-0011 lo tiene sin comprobar.
+- [ ] Al restablecer la contraseña llega un correo en español, y su enlace abre la página de Google. Prueba primero una contraseña de 14 caracteres: no debe aceptarla. Apunta qué dice. Con una de 15 o más, su botón vuelve a «Iniciar sesión», y la contraseña nueva sirve para entrar.
 
 **La puerta cerrada y el borrado**
 
@@ -900,7 +947,13 @@ Lo que la CI no puede ver. Usa un correo tuyo de verdad y un **alias que no te i
 
 El tiempo de las preguntas previas de CORS ya está medido ([ADR-0002](adr/0002-frontend-react-vite-pwa.md#medida-del-15122026-sin-access-control-max-age)), así que aquí no hay que medir nada.
 
-**Si el correo no llega o su enlace abre otra página,** no repartas invitaciones: vuelve al paso M2-3.
+**Si algo de los correos falla,** no repartas invitaciones:
+
+| Qué pasa | Qué mirar |
+| --- | --- |
+| La web da un error al pedir el correo, y Sentry tiene `IDENTITY_VERIFICATION_FAILED` o `IDENTITY_RESET_EMAIL_FAILED` | Lo más probable es que falte tu dominio: repite el paso M2-3 |
+| La página de Google se abre, pero da un error también con un enlace nuevo | Lo más probable es que la clave no la admita: revisa el paso M2-4 |
+| El enlace abre otra página, o el botón no vuelve a Cocotta | Para y díselo a Claude |
 
 ## M2-13. Los usuarios y las filas sueltos
 
