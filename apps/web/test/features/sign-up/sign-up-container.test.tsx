@@ -338,7 +338,9 @@ describe('SignUpContainer', () => {
       fireEvent.click(createButton());
 
       await screen.findByText('este código ya se ha usado', { exact: false });
-      expect(document.activeElement).toBe(codeField());
+      await waitFor(() => {
+        expect(document.activeElement).toBe(codeField());
+      });
       expect(written()).toEqual([CODE, EMAIL, PASSWORD, ALIAS]);
     });
 
@@ -423,7 +425,9 @@ describe('SignUpContainer', () => {
       await screen.findByText('escribe el correo completo', { exact: false });
       screen.getByText('la contraseña necesita al menos 15 caracteres', { exact: false });
       expect(fetch).not.toHaveBeenCalled();
-      expect(document.activeElement).toBe(emailField());
+      await waitFor(() => {
+        expect(document.activeElement).toBe(emailField());
+      });
     });
 
     // D-CODEATTEMPTS: the third sign-up with an email that already has an account.
@@ -436,7 +440,9 @@ describe('SignUpContainer', () => {
 
       await screen.findByText(EMAIL_TAKEN.replace('Error: ', ''), { exact: false });
       screen.getByText(CODE_SPENT.replace('Error: ', ''), { exact: false });
-      expect(document.activeElement).toBe(codeField());
+      await waitFor(() => {
+        expect(document.activeElement).toBe(codeField());
+      });
       expect(written()).toEqual([CODE, EMAIL, PASSWORD, ALIAS]);
       expect(identity.auth.signIn).not.toHaveBeenCalled();
       expect(createButton().getAttribute('aria-disabled')).toBeNull();

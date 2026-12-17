@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -107,7 +107,9 @@ describe('ResetPasswordContainer', () => {
 
     await screen.findByText('escribe el correo completo', { exact: false });
     expect(emailField().getAttribute('aria-invalid')).toBe('true');
-    expect(document.activeElement).toBe(emailField());
+    await waitFor(() => {
+      expect(document.activeElement).toBe(emailField());
+    });
     expect(identity.auth.sendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
