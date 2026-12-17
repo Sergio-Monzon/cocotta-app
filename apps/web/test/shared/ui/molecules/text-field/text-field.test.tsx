@@ -643,6 +643,15 @@ describe('TextField', () => {
         declared('[data-contrast="more"] .reveal:focus-visible')?.getPropertyValue('outline-width'),
       ).toBe('var(--cc-focus-width-contrast-more)');
     });
+
+    // Seen by the PO in the demo, 17/12/2026. The selector stands alone: a browser that does not
+    // know it drops the whole rule, with any other selector of its list. Chromium, which runs the
+    // e2e tests, has no such button, so only the rule can be read here.
+    it('hides the button that Microsoft Edge adds on its own, so that only ours shows', () => {
+      const css = moduleCss('molecules/text-field/text-field.module.css');
+
+      expect(css).toMatch(/\n\.input::-ms-reveal \{\n {2}display: none;\n\}\n/);
+    });
   });
 
   // D-FIELDLIMIT (PO, 17/11/2026) and D-ALIASLOWER (PO, 6/12/2026), with T0-30: the alias takes 24
