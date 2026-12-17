@@ -185,8 +185,9 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
       - `roles/run.developer` con un secreto en el servicio, y no solo en el job.
 - [ ] T15 — El cierre:
   - `security-review` de M2: hecho el 17/12/2026, sin hallazgos (progreso de ese día);
-  - las medidas y los días con las horas del PO;
-  - los avisos abiertos y la nota del hito;
+  - las medidas y los días con las horas del PO: hecho el 17/12/2026 (progreso de ese día);
+  - los criterios de aceptación, uno por uno: hecho el 17/12/2026, todos salvo la versión;
+  - los avisos abiertos y la nota del hito: la nota, en la bóveda el 17/12/2026 (`9050330`, sin publicar), con la fecha de fin vacía hasta la versión;
   - la versión `v0.3.0`.
 
   Ruta: delegada, con el PO.
@@ -2246,6 +2247,8 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   | Legal | Cumplido | P-45 a P-50 en `08-Pendientes.md` de la bóveda, abiertos hasta antes de invitar. No hay ninguna persona real invitada |
 
   **El punto de control:** M2 llevó unas 51 h frente a 44-61 previstas, sin desvío, así que no se recorta nada.
+
+- 2026-12-17 · **La nota del hito de M2,** en la bóveda: `07-Desarrollo/M2/M2_Cuentas.md` y su línea en el índice de desarrollo (`9050330`, sin publicar). La escribió un redactor aparte (Sonnet), porque resume este documento entero; el padre comprobó los identificadores de las decisiones, los _overrides_ y los pendientes que cita, y corrigió el ejemplo de los alias confundibles y las pruebas intermitentes, que ya tienen causa y arreglo (PR #79). Su fecha de fin queda vacía hasta la versión. Lo que queda de T15: fusionar este documento y publicar `v0.3.0`.
 
 ## Avisos abiertos
 
