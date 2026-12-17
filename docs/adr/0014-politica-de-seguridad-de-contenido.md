@@ -105,6 +105,7 @@ Decidido en T10.7. Son elecciones técnicas que D-CSP dejaba abiertas, no decisi
 - **La `<meta>` de la página publicada:** la API de Cloud Run, Identity Platform, el origen de Sentry si hay DSN, y nunca el emulador.
 - **Iniciar sesión, verificar el correo y Ajustes con la consola abierta:** ningún mensaje de la CSP.
 - **Las dos primeras las hace la CI desde T14** (15/12/2026): `pnpm check:deployment` (`tools/check-deployment.mjs`) exige las tres cabeceras, una sola vez cada una, y que `/` lleve la `<meta>` de esa compilación, sin el emulador. La tercera sigue siendo a mano, en el [paso M2-12 de la guía](../despliegue.md#m2-12-las-comprobaciones-a-mano).
+- **Hechas el 16/12/2026,** en el despliegue de M2. La CI dio por buenas las dos primeras. El PO no vio ningún mensaje de la CSP al iniciar sesión ni en Ajustes, y verificó un correo sin errores, aunque en ese paso no se le pidió mirar la consola.
 
 ## Cómo se prueba
 

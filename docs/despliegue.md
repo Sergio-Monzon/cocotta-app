@@ -820,6 +820,8 @@ Fusiona el PR de `develop` en `main`, con la CI en verde. La CI hace esto, por o
 
 **Si algo de esta parte falta, la demo no se cae.** Sin el secreto nuevo, su versión o su permiso, o sin Identity Platform, la revisión nueva no arranca: el tráfico se queda en la anterior y la web no se publica. La base de datos sí queda migrada, y no pasa nada: `v0.2.0` no la usa, y el siguiente intento no repite lo que ya está hecho. Arregla lo que falte y pulsa **Re-run failed jobs**. La tabla del [paso 12](#12-el-primer-despliegue) dice qué mirar.
 
+**Si falla `End-to-end` o `Deploy the API` al descargar una imagen de Docker Hub,** con `unauthorized: incorrect username or password` o `toomanyrequests`, no es tu configuración: la CI no inicia sesión en Docker Hub. Pasó dos veces seguidas el 16/12/2026. Espera una hora y pulsa **Re-run failed jobs**.
+
 **Todavía no crees ninguna invitación.** Primero van las cuentas de demo.
 
 ## M2-10. Las cuentas de demo
@@ -848,7 +850,9 @@ En una terminal nueva, pega antes los dos bloques del paso M2-1.
 
    **Debes ver** la línea que empieza por `Bien`. Con un error de permisos, el del paso M2-5 falta o todavía no se aplica: espera unos minutos y repite la última línea. No uses `set-quota-project`, aunque otra guía lo pida: con esta sesión no hace falta, y `gcloud` lo rechaza.
 
-3. Copia de Neon la cadena **directa**, con **Connection pooling** desactivado. Pega esta línea sola, pulsa Intro, pega la cadena y pulsa Intro otra vez:
+   **No pulses Ctrl+C mientras el navegador está abierto:** en Git Bash no copia, sino que corta el comando, y sale `Command killed by keyboard interrupt`. Si te pasa, repite las dos últimas líneas.
+
+3. Dale a la terminal la cadena de Neon, que lleva la dirección y la contraseña de la base de datos. Pega primero esta línea sola y pulsa Intro. Después, en Neon, pulsa **Connect**, desactiva **Connection pooling** y copia la cadena **directa**. Pégala en la terminal, donde **no se ve nada**, y pulsa Intro otra vez:
 
    ```sh
    read -rsp 'Pega la cadena directa de Neon y pulsa Intro: ' DATABASE_URL; echo
@@ -888,7 +892,7 @@ Puede salir también un aviso, `SECURITY WARNING: The SSL modes…`. Es de la bi
 | `skipped. Its alias is taken or retired` | Alguien tiene o tuvo ese alias. Para y díselo a Claude |
 | `DATABASE_URL_MISSING` o `DATABASE_URL_INVALID` | La cadena no se leyó bien. Repite los puntos 3 y 4 |
 
-- **Esto no se ha probado todavía contra Google.** Sabemos por su código que el comando admite esta sesión. Si Google la rechaza, la opción siguiente es un cliente de OAuth propio ([documentación del Admin SDK](https://firebase.google.com/docs/admin/setup)), que se elige y se prepara con Claude. Mientras tanto, no crees invitaciones.
+- **Funcionó en el proyecto real** el 16/12/2026. Si un día Google rechaza esta sesión, la opción siguiente es un cliente de OAuth propio ([documentación del Admin SDK](https://firebase.google.com/docs/admin/setup)), que se elige y se prepara con Claude.
 - **Repetir el comando es seguro:** completa lo que falte, deja la cuenta del README como dice el README y no cambia las contraseñas privadas.
 - **No crees una clave de cuenta de servicio para salir del paso,** ni des más permisos a `cocotta-runtime`: la usa la API publicada.
 - **Si pierdes una contraseña privada,** repite los puntos del 1 al 6, y en el 4 usa `pnpm db:demo-accounts --reset-password pruebas_uno`.
@@ -931,21 +935,23 @@ Lo que la CI no puede ver. Usa un correo tuyo de verdad y un **alias que no te i
 
 - [ ] En el alta, una contraseña de 14 caracteres se rechaza en su campo. La web la rechaza antes de enviar nada, y la API también lo haría. De la política de Google responde la lectura del paso M2-2.
 - [ ] El alta con tu invitación funciona, y llega el correo de verificación, **en español**. Mira también en el correo no deseado.
-- [ ] **Antes de abrir el enlace,** pide otro correo con «Reenviar el correo». Abre el enlace del **último** en el mismo navegador: lleva a una página de Google, en inglés, en `https://<proyecto>.firebaseapp.com/__/auth/action`, que dice que el correo está verificado.
+- [ ] **Antes de abrir el enlace,** pide otro correo con «Reenviar el correo». Abre el enlace del **último** en el mismo navegador: lleva a una página de Google, en inglés, en `https://<proyecto>.firebaseapp.com/__/auth/action`, que dice que el correo está verificado. Puede que tu navegador la traduzca.
 - [ ] Pulsa su botón: vuelve a Cocotta y sale la pregunta «¿Cómo sueles cocinar?». Respóndela y pulsa «Continuar»: llegas a la portada, sin ningún error. Desde otro navegador, sin sesión, saldría antes «Iniciar sesión».
-- [ ] Abre después el enlace del **primer** correo. Vale tanto que lo acepte como que diga que ya no sirve: apunta cuál sale y díselo a Claude, porque ADR-0011 lo tiene sin comprobar.
-- [ ] Al restablecer la contraseña llega un correo en español, y su enlace abre la página de Google. Prueba primero una contraseña de 14 caracteres: no debe aceptarla. Apunta qué dice. Con una de 15 o más, su botón vuelve a «Iniciar sesión», y la contraseña nueva sirve para entrar.
+- [ ] Abre después el enlace del **primer** correo. Debe decir que ha caducado o que ya se ha usado.
+- [ ] Al restablecer la contraseña llega un correo en español, y su enlace abre la página de Google. Prueba primero una contraseña de 14 caracteres: no debe aceptarla, y dice que tiene que ser más larga. Con una de 15 o más, su botón vuelve a «Iniciar sesión», y la contraseña nueva sirve para entrar.
 
 **La puerta cerrada y el borrado**
 
 - [ ] La prueba del alta directa del paso M2-8 sigue respondiendo `ADMIN_ONLY_OPERATION`. En una terminal nueva, necesita los dos bloques del paso M2-1.
-- [ ] Borra tu cuenta de prueba desde Ajustes. **No se puede deshacer.** Su correo ya no está en **Identity Platform**, **Users**, y en el editor SQL de Neon esta consulta no devuelve filas:
+- [ ] Borra tu cuenta de prueba desde Ajustes. **No se puede deshacer.** Su correo ya no está en **Identity Platform**, **Users**. En Neon, abre **SQL Editor** y ejecuta esta consulta, que solo lee. Tu alias no debe salir, y `demo`, `pruebas_uno` y `pruebas_dos` sí:
 
   ```sql
-  select id, alias from accounts where alias = 'el_alias_de_prueba';
+  select alias from accounts order by alias;
   ```
 
 El tiempo de las preguntas previas de CORS ya está medido ([ADR-0002](adr/0002-frontend-react-vite-pwa.md#medida-del-15122026-sin-access-control-max-age)), así que aquí no hay que medir nada.
+
+El 16/12/2026, en la demo real, todas estas comprobaciones salieron bien.
 
 **Si algo de los correos falla,** no repartas invitaciones:
 
