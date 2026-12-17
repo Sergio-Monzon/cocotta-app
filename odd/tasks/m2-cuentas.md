@@ -2200,6 +2200,8 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 
   El cambio de correo no dice nada, como promete la protección. **El alta para vincular sí lo dice,** así que la duda pasa a ser un aviso confirmado, en «Avisos abiertos». El PO lo deja para el final del desarrollo (D-EMAILENUM). La última petición no se probó con un correo sin cuenta, porque podría cambiar el correo de la cuenta del README. No cambió nada: las dos que podían hacerlo dieron error.
 
+- 2026-12-17 · **Las horas del PO en M2** (D-MEASURE), para la nota del hito: 3 h cada día salvo los viernes y los sábados. Del 25/11 al 17/12/2026 son 23 días de calendario y 17 de trabajo, unas **51 h**, a unas 15 h por semana. El Plan del TFM preveía 2,5-3,5 semanas de 17,5 h, entre 44 y 61 h, así que M2 entra en lo previsto. Cada día más hasta la versión suma 3 h.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
