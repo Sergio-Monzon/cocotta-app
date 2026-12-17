@@ -2231,6 +2231,22 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **La web compilada,** del despliegue del 16/12/2026: el JavaScript de entrada, 434,26 kB, 133,59 kB con gzip; con los trozos que se cargan aparte (Sentry, Firebase y las pantallas), 692,45 kB, 222,87 kB con gzip. CSS, 54,67 kB, 11,57 kB con gzip. Precache, 54 entradas y 876,52 KiB. M1 cerró con 368,32 kB de JavaScript, 38,24 kB de CSS y 12 entradas y 541,10 KiB de precache.
   - **Los hooks no se han medido** en M2.
 
+- 2026-12-17 · **Los criterios de aceptación, uno por uno,** con un explorador de solo lectura (Sonnet) que buscó la prueba de cada uno y una comprobación del padre (la otra cuenta del borrado):
+
+  | Criterio | Veredicto | La prueba |
+  | --- | --- | --- |
+  | Cuentas | Cumplido | e2e: `sign-in`, `session`, `reset-password`, `sign-up`, `verify-email` y `onboarding`. Sin verificar: 403 en la API (`session-guard.test.ts` y la matriz) y `route-guard.test.tsx` en la web. Las comprobaciones del PO del 16/12/2026 |
+  | Alias | Cumplido | Las pruebas del dominio (`alias-format`, `alias-key`, `confusables` y `alias-change`), y en la API, los confundibles, el alias retirado y los 30 días (`sign-up.test.ts` y `me.test.ts`). e2e `change-alias` |
+  | Zona horaria | Cumplido | El alta la guarda (`sign-up.test.ts`), `PATCH /me` la cambia, y e2e `settings`. Ajustes ofrece la zona del dispositivo, sin elegir otra (D-TZPICK) |
+  | Borrar la cuenta | Cumplido | `me.test.ts`: la fila y el usuario se borran, la clave del alias se queda, y otra cuenta sigue intacta; la del README, 403. e2e `delete-account`. El PO lo comprobó en Identity Platform y en Neon |
+  | Autorización | Cumplido | `authorization-matrix.test.ts` recorre `openapi.json`, y `authorization-enforcement.http.test.ts` prueba cada fila sin sesión, sin verificar, revocada y antigua. Las cuatro rutas con sesión tienen su prueba con otra cuenta en `me.test.ts`. Ninguna prueba exige que una ruta nueva traiga la suya: lo pide la skill `new-endpoint` |
+  | ACC-1 | Cumplido | e2e `accessibility-sync`, también entre pestañas, y `me.test.ts`. Sus avisos aceptados siguen en esta lista |
+  | Seguridad | Cumplido, con un riesgo aceptado | `judgment-day` del _guard_ (T6): aprobado, y sus dos avisos, corregidos en `387a121`. `security-review` de M2: sin hallazgos; de sus dos dudas, una es D-EMAILENUM, que el PO acepta hasta el final del desarrollo. La API no arranca en Cloud Run con el emulador (`identity-settings.test.ts`) |
+  | La demo `v0.3.0` | Falta la versión | La cuenta del README funciona en la demo pública (16/12/2026). El tag `v0.3.0` y los PR #76 a #78 llegan con el PR de `develop` a `main` |
+  | Legal | Cumplido | P-45 a P-50 en `08-Pendientes.md` de la bóveda, abiertos hasta antes de invitar. No hay ninguna persona real invitada |
+
+  **El punto de control:** M2 llevó unas 51 h frente a 44-61 previstas, sin desvío, así que no se recorta nada.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
