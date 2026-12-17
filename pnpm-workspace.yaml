@@ -43,12 +43,14 @@ overrides:
   # SNYK-JS-FASTIFYMIDDIE-23050805 (interpretation conflict), reported by Snyk on 2026-11-30.
   # Remove it once @nestjs/platform-fastify pins 9.3.10 or later.
   '@fastify/middie': 9.3.10
-  # @nestjs/platform-fastify 12.6.3, the latest, pins fastify 5.12.8. Snyk reported three high
-  # advisories in it on 2026-12-14, all fixed in 5.12.9: SNYK-JS-FASTIFY-24357239 (uncaught
-  # exception), -24357242 (allocation without limits) and -24357245 (improper check for exceptional
-  # conditions). Authorized by the PO on 2026-12-14. Remove it once @nestjs/platform-fastify pins
-  # 5.12.9 or later.
-  '@nestjs/platform-fastify>fastify': 5.12.9
+  # @nestjs/platform-fastify 12.6.3 pins fastify 5.12.8. Snyk reported three high advisories in it on
+  # 2026-12-14, all fixed in 5.12.9: SNYK-JS-FASTIFY-24357239 (uncaught exception), -24357242
+  # (allocation without limits) and -24357245 (improper check for exceptional conditions). 5.12.10
+  # fixes a fourth high one, SNYK-JS-FASTIFY-24506677 (GHSA-7qrp-hgc9-5878, streams leaked after an
+  # HTTP/2 reset), which needs `http2: true`, and the API never sets it. Authorized by the PO on
+  # 2026-12-14 and 2026-12-17. Remove it with the upgrade to @nestjs/platform-fastify 12.7.2, which
+  # pins 5.12.10.
+  '@nestjs/platform-fastify>fastify': 5.12.10
   # node-pg-migrate 9.0.0, the latest, asks for glob ~13.0.0. Every 13.x is affected by two moderate
   # advisories: GHSA-3g3m-2fjr-6pw4 (glob, fixed in 14.0.2) and GHSA-g3hv-75wg-m249 (minimatch,
   # fixed in 11.0.1, which glob 14 uses). node-pg-migrate only calls glob with `--use-glob`, which
