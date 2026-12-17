@@ -159,12 +159,12 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
     - [x] T13.1 — `DELETE /me` en la API (D-DELETE, D-DELETERECENT, D-DELETEAPI): un decorador nuevo para «sesión sin revocar y con un inicio de sesión de hace 5 minutos como mucho», con su nivel en la matriz y su código cuando el inicio no es reciente; el caso de uso, que niega la cuenta del README con 403 `ACCOUNT_PROTECTED` y, en una transacción, borra la fila y llama a `deleteUser` antes de confirmar (ADR-0011, «Borrar la cuenta»); el alias queda retirado (ADR-0013); el puerto para borrar las fotos, sin nada que borrar hasta M3. Pruebas en tres capas, el OpenAPI, el cliente y ADR-0011. Modelo: Opus;
     - [x] T13.2 — la web vuelve a pedir la contraseña y borra: `reauthenticateWithCredential` en la identidad y en la sesión, la llamada a `DELETE /me` con el token nuevo y sus errores, y la salida a c1 con «Info: hemos borrado tu cuenta.» (`cuenta.borrada`), con la sesión cerrada. Sin pantallas todavía. Modelo: Opus;
     - [x] T13.3 — c13 y c14, pantallas y no un diálogo (D-DELETESCREENS, G2 § 15), con sus rutas en ADR-0012: «Borrar la cuenta» como enlace al final de Ajustes; c13 con los efectos, el aviso, «Volver» y «Continuar»; c14 con la contraseña, «Cancelar» y «Borrar la cuenta», y sus errores (`cuenta.borrar.error.contrasena`, `cuenta.borrar.error.demo`). Las claves `cuenta.borrar.*` y `cuenta.borrada`, historias, axe y e2e. Modelo: Opus.
-- [ ] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
+- [x] T14 — El despliegue con Identity Platform. Ruta: delegada, con el PO. **SEG**
   - la guía de lo que crea el PO;
   - la enmienda de ADR-0007;
   - las comprobaciones del despliegue: `/me` sin token responde 401, y la variable del emulador no está;
   - las cuentas de demo en la demo pública, que el PO crea con `pnpm db:demo-accounts` desde su máquina (progreso del 3/12/2026, «Para las tareas siguientes»).
-  - [ ] tramo 16, el despliegue (plan del 15/12/2026). Las propuestas de abajo son de Claude, y el PO las confirma al fusionar el PR. T14.1 y T14.2 van en paralelo, con archivos distintos, por el respaldo de contexto de la sesión:
+  - [x] tramo 16, el despliegue (plan del 15/12/2026). Las propuestas de abajo son de Claude, y el PO las confirma al fusionar el PR. T14.1 y T14.2 van en paralelo, con archivos distintos, por el respaldo de contexto de la sesión:
     - **Propuestas:**
       - **Identity Platform, en el mismo proyecto de Google Cloud que la API.** `GCP_PROJECT_ID` sirve para las dos cosas, y los permisos quedan en un solo sitio.
       - **Un rol propio para `cocotta-runtime`,** `cocottaAuthUsers`, con tres permisos: `firebaseauth.users.create`, `.get` y `.delete`. Los roles predefinidos dejan además cambiar la configuración y leer los parámetros de los _hashes_ de las contraseñas.
@@ -176,7 +176,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
       - **Los usuarios y las filas sueltos, a mano,** con un procedimiento en la guía: en una demo con invitación son pocas cuentas, y un comando nuevo no compensa.
     - [x] T14.1 — la CI y sus comprobaciones: el servicio con `DATABASE_URL` del secreto agrupado y `FIREBASE_PROJECT_ID`; la web con su clave y su proyecto; `check-deploy-config` exige la clave; `check-deployment` comprueba que `/me` sin token responde 401, que el servicio no lleva la variable del emulador y sí sus dos ajustes, y que la web llega con las tres cabeceras de seguridad, una vez cada una, y con la CSP de su compilación sin el emulador. Además, el idioma de los correos. Modelo: Opus;
     - [x] T14.2 — la guía y los ADR: `docs/despliegue.md` con los pasos de M2 para una demo que ya existe, el archivo de la configuración, las cuentas de demo antes que las invitaciones, los usuarios y las filas sueltos y las comprobaciones a mano; las enmiendas de ADR-0007, ADR-0011 y ADR-0002. Modelo: Opus;
-    - [ ] T14.3 — el despliegue real, con el PO: sigue la guía, fusiona el PR de `develop` a `main` y se recorren las comprobaciones a mano. El tag `v0.3.0` espera a T15. Lo que solo se puede comprobar ahí:
+    - [x] T14.3 — el despliegue real, con el PO, el 16/12/2026: sigue la guía, fusiona el PR de `develop` a `main` y se recorren las comprobaciones a mano. El tag `v0.3.0` espera a T15. Lo que solo se podía comprobar ahí, con el resultado en el progreso de ese día:
       - `callbackUri` por REST, sin añadir Firebase al proyecto: **Google lo rechaza** (D-EMAILPAGE, progreso del 16/12/2026);
       - las plantillas y su idioma, con un correo de verdad;
       - la política de 15 caracteres, leída de vuelta, y un alta con ella;
@@ -184,9 +184,10 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
       - `pnpm db:demo-accounts` desde la máquina del PO, suplantando a `cocotta-accounts`: Google avisa de que no acepta las credenciales normales de `gcloud`;
       - `roles/run.developer` con un secreto en el servicio, y no solo en el job.
 - [ ] T15 — El cierre:
-  - `security-review` de M2;
-  - las medidas y los días con las horas del PO;
-  - los avisos abiertos y la nota del hito;
+  - `security-review` de M2: hecho el 17/12/2026, sin hallazgos (progreso de ese día);
+  - las medidas y los días con las horas del PO: hecho el 17/12/2026 (progreso de ese día);
+  - los criterios de aceptación, uno por uno: hecho el 17/12/2026, todos salvo la versión;
+  - los avisos abiertos y la nota del hito: la nota, en la bóveda el 17/12/2026 (`9050330`, sin publicar), con la fecha de fin vacía hasta la versión;
   - la versión `v0.3.0`.
 
   Ruta: delegada, con el PO.
@@ -323,6 +324,7 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 | D-DELETESCREENS | **c13 y c14 son pantallas, no un diálogo,** como dibuja G2 § 15: c14 lleva un campo, sus errores y el gestor de contraseñas. La línea de T13 decía «el diálogo en la web». Elección de Claude, el 8/12/2026, siguiendo G2, ya aprobado | — |
 | D-DELETEAPI | **El inicio de sesión reciente va en un decorador nuevo,** junto a `checkRevoked`, con su nivel propio en la matriz, porque solo borrar la cuenta lo pide y `PATCH /me/alias` no. Un inicio que no es reciente responde 403 con un código propio, y no 401, para que la web no lo tome por una sesión caducada (c15). Elección técnica de Claude, el 8/12/2026 | — |
 | D-EMAILPAGE | **M2 usa la página de Google para los enlaces de los correos,** el 16/12/2026. Google no deja cambiar su dirección (`EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`). La página está en inglés y con su aspecto, y ofrece volver a la web. **Al final del desarrollo se replantea** si seguir con ella o enviar los correos nosotros, con nuestro diseño y otro proveedor, lo que cambiaría D-INVITE. c9 queda construida y sin uso en la demo | Sí |
+| D-EMAILENUM | **La cuenta del README sigue pública,** el 17/12/2026, aunque con su sesión se pueda saber si un correo tiene cuenta (`EMAIL_EXISTS` al vincularlo, prueba del PO del mismo día). Hoy solo hay cuentas de demo. **Se retoma al final del desarrollo,** junto a D-EMAILPAGE y la elección del proveedor. Si antes se invita a personas reales, se decide primero o se las invita sabiéndolo | Sí |
 
 **Elecciones técnicas de Claude,** que el ADR de identidad (T2) deja escritas y que el PO acepta con ADR-0011 el 25/11/2026:
 
@@ -376,6 +378,9 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - Tramo 15, rama `feat/m2-delete-account` (T13), desde `develop` en `1e91793`: 14 commits, con los de cada unidad y sus revisiones en las entradas de progreso del 8 al 14/12/2026, desde `16e14a8` (empieza el tramo) hasta `2dc4cb1` (cierra T13), más `f216a8c`, que trae `develop` con el arreglo de `fastify`. Fusionado en `develop` con el PR #68 (`5bc9513`) el 15/12/2026.
   - Fuera de los tramos, el 14 y el 15/12/2026: el PR #69 (`d8fe614`) fuerza `fastify` 5.12.9 por tres avisos altos de Snyk, con la autorización del PO, y saca Storybook del grupo `minor-and-patch` de Dependabot, que lo había vuelto a partir (#66 y #67); los de Dependabot #70 (`90ed597`, la imagen de Node de la API), #71 (`b07f45b`, Storybook 11.0.5, ya con sus dos paquetes juntos) y #72 (`6361823`, 14 versiones menores y de parche, con `5eb8302`: el rango `latin-ext` de Fraunces 5.3.2 en `fonts.css`).
   - Tramo 16, rama `feat/m2-deployment` (T14.1 y T14.2), desde `develop` en `6361823`: 11 commits, desde `ef17586` (empieza el tramo) hasta `8cd8d88` (anota las revisiones). Fusionado en `develop` con el PR #73 (`00d9cd3`) el 16/12/2026.
+  - Tramo 17, rama `feat/m2-email-return` (D-EMAILPAGE, de T14.3), desde `develop` en `00d9cd3`: `28ab180` (la vuelta desde la página de Google), `dfb6729` (la guía), `9633008` y `cf389d5` (este documento). Fusionado en `develop` con el PR #74 (`4baa050`) el 16/12/2026.
+  - El despliegue de M2, de `develop` a `main`: PR #75 (`c62eb5c`), el 16/12/2026, sin tag.
+  - Fuera de los tramos, el 17/12/2026: el PR #78 (`259fd6c`) fuerza `fastify` 5.12.10 por un aviso alto nuevo de Snyk; el #77 (`e87a2b8`) oculta el ojo que Microsoft Edge añade a las contraseñas, que el PO vio en la demo; y el #76 (`e4a3c71`) sube `cross-spawn` a la 7.1.2. Después, el #79 (`66a2cbd`) hace que cinco pruebas de la web esperen también al foco. Llegan a la demo con `v0.3.0`.
 
 ## Progreso
 
@@ -2161,35 +2166,118 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **Revisión nativa** de `28ab180` a `9633008`, con las lentes de riesgo, resiliencia y fiabilidad, tras el consentimiento del PO: aprobada sin correcciones, `review-58e2e2ac0b6b8cb9`. **Sin cambio:** la contraseña restablecida sin la regla de las palabras del contexto, que el PO acepta con D-EMAILPAGE; la espera de hasta 90 s con Google callado, aceptada en ADR-0011; y los dos avisos del token, en «Avisos abiertos».
   - **`security-review`:** ningún hallazgo. **Comprobaciones del cierre:** `pnpm test`, 3.145 de 3.145; `pnpm typecheck` y `pnpm lint`, sin errores; y `pnpm build:web` compila con una clave de ejemplo y sin el emulador.
 
+- 2026-12-16 · **T14.3 hecha: M2 está en la demo pública.** El PO fusionó el PR #75 en `main` (`c62eb5c`) y recorrió los pasos del M2-9 al M2-12.
+  - **La CI de `main`** pasó al tercer intento. Los dos primeros fallaron en `End-to-end` al descargar Postgres y MinIO de Docker Hub, antes de empezar las pruebas, y no se desplegó nada hasta el tercero (ADR-0007).
+  - **El despliegue:** la base de datos migrada; la API con el secreto agrupado, su proyecto y sin el emulador; `/me` sin token, 401 `AUTHORIZATION_MISSING`; la web con las tres cabeceras y su CSP; y los cuatro umbrales de Lighthouse, cumplidos.
+  - **Las cuentas de demo,** antes que ninguna invitación: las tres, creadas suplantando a `cocotta-accounts`.
+  - **Las comprobaciones a mano,** con una invitación y un correo de verdad:
+
+    | Qué | Resultado |
+    | --- | --- |
+    | Iniciar sesión con la cuenta del README y abrir Ajustes | Bien, sin mensajes de la CSP |
+    | El alta, con 14 caracteres y después con 15 o más | Rechazada y aceptada |
+    | El correo de verificación, la página de Google y la vuelta | En español; lleva a 17a y a la portada |
+    | El enlace del primer correo, ya verificada la cuenta | «Ha caducado o ya se ha usado» |
+    | Restablecer la contraseña | Rechaza 14 caracteres; la nueva sirve |
+    | El alta directa, sin la API | `ADMIN_ONLY_OPERATION` |
+    | Borrar la cuenta | Borrada en Identity Platform y en Neon |
+
+  - **La aplicación de Snyk** falló en el PR #75 por dos avisos nuevos en `main`, sin versión corregida, que llegan con Firebase. No es el fallo de cupo de D-SNYKAPP. El PO fusionó sabiéndolo, y están en «Avisos abiertos».
+  - **Salen de «Avisos abiertos»,** resueltos por T14: el orden del despliegue, `DATABASE_URL` y `FIREBASE_PROJECT_ID` en el servicio, las cuentas de demo antes que las invitaciones, las variables de Firebase al compilar, el procedimiento de los usuarios huérfanos y la CSP en la demo.
+
+- 2026-12-17 · **`security-review` de todo M2,** de `v0.2.0` a `4baa050`, con un revisor aparte (Opus) y solo leyendo el código: **ningún hallazgo.** Miró lo que los de cada tramo no podían ver, las uniones entre ellos:
+  - **Qué recorrió:** los permisos de cada ruta, el alta y la enumeración de cuentas, `/me` y la cuenta del README, el borrado, la sesión de la web, CORS y el arranque, el despliegue y los datos.
+  - **Qué no pudo comprobar:** lo que solo se ve en los servicios reales, para lo que se apoya en las comprobaciones del PO del 16/12/2026. No buscó secretos en el historial de Git, ni revisó las dependencias, la e2e y Storybook. Leyó solo en parte los ADR y las pruebas.
+  - **Deja dos dudas,** que pasan a «Avisos abiertos»: los correos que se pueden probar con la cuenta del README y los tres correos por código.
+
+- 2026-12-17 · **La prueba de los correos con la cuenta del README,** que dejó el `security-review`. El PO ejecutó en el proyecto real cuatro peticiones con la sesión de esa cuenta, con `pruebas.uno@example.com`, que tiene cuenta, y `nadie@example.com`, que no:
+
+  | Petición | Respuesta |
+  | --- | --- |
+  | Pedir el cambio a un correo con cuenta (`sendOobCode`, `VERIFY_AND_CHANGE_EMAIL`) | `Hecho`, con `email` y `kind` |
+  | Lo mismo, a un correo sin cuenta | Igual que la anterior |
+  | Cambiarlo sin verificar (`accounts:update`), a un correo con cuenta | `OPERATION_NOT_ALLOWED` |
+  | Vincularlo con contraseña (`accounts:signUp` con `idToken`), a un correo con cuenta | **`EMAIL_EXISTS`** |
+
+  El cambio de correo no dice nada, como promete la protección. **El alta para vincular sí lo dice,** así que la duda pasa a ser un aviso confirmado, en «Avisos abiertos». El PO lo deja para el final del desarrollo (D-EMAILENUM). La última petición no se probó con un correo sin cuenta, porque podría cambiar el correo de la cuenta del README. No cambió nada: las dos que podían hacerlo dieron error.
+
+- 2026-12-17 · **Las horas del PO en M2** (D-MEASURE), para la nota del hito: 3 h cada día salvo los viernes y los sábados. Del 25/11 al 17/12/2026 son 23 días de calendario y 17 de trabajo, unas **51 h**, a unas 15 h por semana. El Plan del TFM preveía 2,5-3,5 semanas de 17,5 h, entre 44 y 61 h, así que M2 entra en lo previsto. Cada día más hasta la versión suma 3 h.
+
+- 2026-12-17 · **Las puntuaciones de Lighthouse del despliegue de M2,** leídas del archivo `lighthouse-report` de la ejecución de `main` del 16/12/2026 (49891644087, tercer intento), con permiso del PO. Lighthouse 12.6.1, en móvil, contra `https://cocotta.pages.dev/`, tres pasadas:
+
+  | Categoría        | Umbral | M1, mediana | M2, pasadas    | M2, mediana |
+  | ---------------- | ------ | ----------- | -------------- | ----------- |
+  | Rendimiento      | 90     | 90          | 66, 95 y 94    | 94          |
+  | Accesibilidad    | 100    | 100         | 100, 100 y 100 | 100         |
+  | Buenas prácticas | 95     | 100         | 100, 100 y 100 | 100         |
+  | SEO              | 80     | 82          | 82, 82 y 82    | 82          |
+  - **La pasada de 66 vuelve a ser el ejecutor:** 2.846 ms de bloqueo, frente a 15 y 28 ms en las otras dos, con el mismo JavaScript. La mediana se lo salta, como prevé ADR-0007.
+  - **Las medianas de las métricas:** primer pintado con contenido, 2,2 s; el elemento más grande, 2,4 s; bloqueo total, 28 ms; desplazamiento del diseño, 0,002; índice de velocidad, 2,5 s.
+  - **El rendimiento sube de 90 a 94,** con el JavaScript de entrada en 434 kB. Con tres pasadas por despliegue, esa diferencia puede ser del ejecutor, así que no se atribuye a ningún cambio.
+  - SEO sigue en 82, esperando a `meta description` y a un `robots.txt` propio.
+
+- 2026-12-17 · **Las medidas de M2,** para la nota del hito, comparadas con el cierre de M1:
+  - **La CI,** con las 133 ejecuciones de `CI` del 25/11 al 17/12/2026, contando solo los trabajos que terminaron bien:
+
+    | Trabajo | M1, mediana | M2, mediana | M2, extremos | M2, mediana de las 5 últimas |
+    | --- | --- | --- | --- | --- |
+    | `Quality gates`, en cada push (70) | 3 min 1 s | 7 min 32 s | de 3 min 15 s a 9 min 56 s | 8 min 7 s |
+    | `End-to-end`, en los PR (42) | 6 min 16 s | 21 min 14 s | de 9 min 5 s a 29 min 28 s | 23 min 38 s |
+    | `Dependency vulnerabilities` (45) | 25 s | 26 s | de 21 s a 55 s | 26 s |
+    | `Deploy the API` y `Deploy the web`, en `main` (1) | — | 2 min 45 s y 2 min 8 s | — | — |
+
+  - **`End-to-end` se ha triplicado,** sobre todo por las historias: en el PR #79, `pnpm test:stories` tarda 16 min y `pnpm test:e2e`, 6 min 54 s.
+  - **Los minutos de Actions, cerca del límite gratuito:** del 1 al 17/12/2026, las ejecuciones de `CI` suman unos 1.397 minutos facturables, redondeando cada trabajo al minuto, y 1.480 con las de Dependabot, frente a 2.000 al mes. Si el ritmo sigue, diciembre puede pasarse. La API de facturación pide un permiso de `gh` que no se solicitó, así que la cifra exacta está en GitHub, en **Settings**, **Billing and licensing**.
+  - **Las pruebas,** con `pnpm test:coverage` en el equipo del PO sobre el código de `develop` en `e4a3c71`: 167 archivos y 3.374 pruebas, con 99,5 % de sentencias, 97,93 % de ramas, 100 % de funciones y 99,93 % de líneas. M1 cerró con 64 archivos y 1.011 pruebas. En la CI del PR #79, `pnpm test:e2e` pasa 210 pruebas, frente a 45, y `pnpm test:stories`, 1.071, frente a 533.
+  - **La web compilada,** del despliegue del 16/12/2026: el JavaScript de entrada, 434,26 kB, 133,59 kB con gzip; con los trozos que se cargan aparte (Sentry, Firebase y las pantallas), 692,45 kB, 222,87 kB con gzip. CSS, 54,67 kB, 11,57 kB con gzip. Precache, 54 entradas y 876,52 KiB. M1 cerró con 368,32 kB de JavaScript, 38,24 kB de CSS y 12 entradas y 541,10 KiB de precache.
+  - **Los hooks no se han medido** en M2.
+
+- 2026-12-17 · **Los criterios de aceptación, uno por uno,** con un explorador de solo lectura (Sonnet) que buscó la prueba de cada uno y una comprobación del padre (la otra cuenta del borrado):
+
+  | Criterio | Veredicto | La prueba |
+  | --- | --- | --- |
+  | Cuentas | Cumplido | e2e: `sign-in`, `session`, `reset-password`, `sign-up`, `verify-email` y `onboarding`. Sin verificar: 403 en la API (`session-guard.test.ts` y la matriz) y `route-guard.test.tsx` en la web. Las comprobaciones del PO del 16/12/2026 |
+  | Alias | Cumplido | Las pruebas del dominio (`alias-format`, `alias-key`, `confusables` y `alias-change`), y en la API, los confundibles, el alias retirado y los 30 días (`sign-up.test.ts` y `me.test.ts`). e2e `change-alias` |
+  | Zona horaria | Cumplido | El alta la guarda (`sign-up.test.ts`), `PATCH /me` la cambia, y e2e `settings`. Ajustes ofrece la zona del dispositivo, sin elegir otra (D-TZPICK) |
+  | Borrar la cuenta | Cumplido | `me.test.ts`: la fila y el usuario se borran, la clave del alias se queda, y otra cuenta sigue intacta; la del README, 403. e2e `delete-account`. El PO lo comprobó en Identity Platform y en Neon |
+  | Autorización | Cumplido | `authorization-matrix.test.ts` recorre `openapi.json`, y `authorization-enforcement.http.test.ts` prueba cada fila sin sesión, sin verificar, revocada y antigua. Las cuatro rutas con sesión tienen su prueba con otra cuenta en `me.test.ts`. Ninguna prueba exige que una ruta nueva traiga la suya: lo pide la skill `new-endpoint` |
+  | ACC-1 | Cumplido | e2e `accessibility-sync`, también entre pestañas, y `me.test.ts`. Sus avisos aceptados siguen en esta lista |
+  | Seguridad | Cumplido, con un riesgo aceptado | `judgment-day` del _guard_ (T6): aprobado, y sus dos avisos, corregidos en `387a121`. `security-review` de M2: sin hallazgos; de sus dos dudas, una es D-EMAILENUM, que el PO acepta hasta el final del desarrollo. La API no arranca en Cloud Run con el emulador (`identity-settings.test.ts`) |
+  | La demo `v0.3.0` | Falta la versión | La cuenta del README funciona en la demo pública (16/12/2026). El tag `v0.3.0` y los PR #76 a #79 llegan con el PR de `develop` a `main` |
+  | Legal | Cumplido | P-45 a P-50 en `08-Pendientes.md` de la bóveda, abiertos hasta antes de invitar. No hay ninguna persona real invitada |
+
+  **El punto de control:** M2 llevó unas 51 h frente a 44-61 previstas, sin desvío, así que no se recorta nada.
+
+- 2026-12-17 · **La nota del hito de M2,** en la bóveda: `07-Desarrollo/M2/M2_Cuentas.md` y su línea en el índice de desarrollo (`9050330`, sin publicar). La escribió un redactor aparte (Sonnet), porque resume este documento entero; el padre comprobó los identificadores de las decisiones, los _overrides_ y los pendientes que cita, y corrigió el ejemplo de los alias confundibles y las pruebas intermitentes, que ya tienen causa y arreglo (PR #79). Su fecha de fin queda vacía hasta la versión. Lo que queda de T15: fusionar este documento y publicar `v0.3.0`.
+
+- 2026-12-17 · **Fusionado el PR #79** en `develop` (`66a2cbd`), con la CI en verde: las cinco pruebas de foco esperan también al foco, con `waitFor` (`94ccbb9`). La causa, probada: el efecto que mueve el foco puede correr después de que el texto del error ya esté en la página. Con el foco retrasado 60 ms, las pruebas antiguas fallan y las nuevas pasan; sin moverlo nunca, las nuevas fallan. Sale de «Avisos abiertos» el de las pruebas que fallaban a veces.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
+- **`protobufjs` y `node-fetch`** (aplicación de Snyk en el PR #75, 16/12/2026), sin versión corregida: SNYK-JS-PROTOBUFJS-23786811, moderado, llega a la web por Firestore, que no usamos, y no está en la web compilada; SNYK-JS-NODEFETCH-23982455, bajo, llega a la API por `firebase-admin`, y solo se aprovecha si el servidor al que llama, que es Google, redirige a otro puerto suyo. Volver a mirarlos al subir Firebase.
+- **Cualquier cuenta puede saber si un correo está registrado, también la del README** (`security-review` de M2, comprobado por el PO el 17/12/2026): con el _token_ de una sesión, el alta de Google para vincular un correo (`accounts:signUp` con `idToken`) responde `EMAIL_EXISTS` para un correo con cuenta. La documentación de Google lo reconoce: el alta sigue con `EMAIL_EXISTS` aunque la protección esté activada. La contraseña del README es pública, así que lo puede hacer cualquiera, sin invitación y sin el límite de tres correos por código (D-CODEATTEMPTS). **Hoy solo hay cuentas de demo,** con correos de `example.com`. El PO decide mantenerla y retomarlo al final del desarrollo, junto a D-EMAILPAGE (D-EMAILENUM): si antes se invita a personas reales, se decide primero o se las invita sabiéndolo.
+- **Los tres correos por código, con muchas peticiones a la vez** (`security-review` de M2, 17/12/2026, sin probar): las que ya esperaban a la misma invitación podrían pasar antes de que suba el contador. Serían unos pocos intentos más, y solo para quien tenga un código.
+- **Docker Hub en la CI** (16/12/2026): si sus descargas vuelven a fallar en las máquinas de GitHub, usar una copia pública de las imágenes o reintentar la descarga (ADR-0007).
 - **Los correos, al final del desarrollo** (D-EMAILPAGE): decidir si se sigue con la página de Google, en inglés, o se envían los correos con nuestro diseño y otro proveedor. Mientras tanto, una contraseña restablecida no pasa por la regla de las palabras del contexto.
 - **El token que se queda atrás, dos avisos** (revisión del tramo 17): si el SDK no puede leer el token guardado, por cualquier motivo, la web da a la persona por verificada sin informar; la API lo decide de todas formas. Y «Ya lo verifiqué» no comprueba si ya hay una renovación en marcha: puede pedir un token de más, con el mismo resultado.
 - **Un borrado con la respuesta perdida** (de la verificación de T13.2): si la API borra la cuenta y su respuesta no llega, la persona ve `comun.sin_conexion` y sigue con sesión; al reintentar, la comprobación de la contraseña falla (`auth/user-mismatch` o, con la protección contra la enumeración, «la contraseña no es correcta.»), y no sabe que la cuenta ya no existe hasta que el SDK renueva el token, en menos de una hora.
-- **Una fila sin usuario tras un borrado a medias** (T14, de la verificación de T13.1): si `deleteUser` borra en Google pero su respuesta se pierde, o si la confirmación falla con el usuario ya borrado, la fila se queda sin usuario y la persona no puede volver a intentarlo. ADR-0011 lo acepta. El procedimiento de huérfanos de T14 solo busca usuarios sin fila; hace falta también el de filas sin usuario.
+- **Una fila sin usuario tras un borrado a medias** (T14, de la verificación de T13.1): si `deleteUser` borra en Google pero su respuesta se pierde, o si la confirmación falla con el usuario ya borrado, la fila se queda sin usuario y la persona no puede volver a intentarlo. ADR-0011 lo acepta. El paso M2-13 de la guía dice cómo encontrar y borrar a mano las filas sin usuario, y los usuarios sin fila.
 - **Las fotos de M3 y la transacción del borrado** (de T13.1): `AccountPhotos` se llama dentro de la transacción, antes de Identity Platform. Si M3 borra allí archivos guardados y después falla Identity Platform, la vuelta atrás no los devuelve. M3 decide qué va antes y qué después de confirmar.
-- **El orden del despliegue de T12** (T14, del `code-review` de T12.1): la web nueva exige `accessibility` en `GET /me`; si se publica antes que la API, el inicio de sesión falla hasta que la API está al día. Desplegar la API primero, o aceptar un campo ausente como `null` durante la transición.
 - **Los valores de ACC-1 en tres sitios** (del `code-review` de T12.1): `accessibilityChoicesSchema` del contrato, `AccessibilityChoices` del puerto y `AccessibilityPreferences` de la base de datos, más el CHECK de la columna. ADR-0004 impide que `application` importe el contrato; una prueba de tipos que los compare evitaría que se separen.
-- **Dos pruebas de la web que fallaron una vez** (T12.2, 7/12/2026): `pnpm test:web` dio 2 fallos justo después de una e2e completa, con la máquina cargada, y no se repitieron en seis pasadas seguidas. No se pudo saber cuáles eran. Si vuelve a pasar, guardar la salida entera.
 - **ACC-1 con la cuenta, los avisos A1 a A4 de la verificación de T12.2** (progreso del 7/12/2026): dos pestañas que envían a la vez, la recuperación de la respuesta perdida de c4 con una cuenta que ya existía, un `PATCH /me` sin plazo y el freno de la hoja tras un cierre de sesión en otra pestaña. Ninguno pierde la elección del dispositivo salvo A2.
 - **La cabecera se sale de la ventana a 320 px con el texto al 200 %** (visto en T11.4): mide 451 px en la portada y en c1, así que toda pantalla se desplaza a los lados (WCAG 1.4.10). No es de 17a; su arreglo está en `app.module.css`.
 
 - **«Continuar» de c9 pregunta por la cuenta de este navegador** (hallazgo de la revisión del tramo 13, sin arreglar por decisión del PO del 7/12/2026): `GET /me` lleva el token de la sesión abierta aquí, que puede no ser la cuenta del enlace. Si otra cuenta tiene la sesión, c9 la lleva a 17a o a la portada según la respuesta de esa otra cuenta. Para seguimiento.
 - **Un selector de zona horaria** (D-TZPICK): Ajustes solo ofrece la del dispositivo. Elegir cualquiera de las más de 400 zonas de `Intl` necesita un componente con buscador que G2 no tiene (G2 § 15; G2-N20 cerrado). Para después de M2, cuando se pida.
-- **`DATABASE_URL` en el servicio de Cloud Run** (T14): desde T3, la API no arranca sin ella, y el servicio no la tiene (ADR-0007, «Sin secreto de base de datos»). `develop` no puede pasar a `main` hasta que T14 se la dé.
-- **`FIREBASE_PROJECT_ID` en el servicio de Cloud Run** (T14), junto a `DATABASE_URL`: desde T5, la API tampoco arranca sin ella. Nunca `FIREBASE_AUTH_EMULATOR_HOST`, con la que la API se niega a arrancar en Cloud Run. La cuenta de servicio del servicio necesita además permiso para gestionar los usuarios de Identity Platform, sin comprobar con qué rol.
 - **`glob` con el aviso GHSA-qxr8-q827-836c** (T7): `pnpm audit --prod` da un aviso moderado en `glob` 14.0.3, la versión que fuerza el _override_ de `node-pg-migrate`. Ya estaba en `develop`. Lo corrige la 14.0.6, y subir el _override_ necesita el permiso del PO para la descarga. No hace fallar la CI, porque el umbral de Snyk es alto.
 - **La cuenta del README se puede romper desde Identity Platform** (D-READMERESTORE, riesgo aceptado): cualquiera con su contraseña puede cambiarla, o cambiar su correo. Hasta la restauración nocturna de M6, el PO la restaura a mano con `pnpm db:demo-accounts` (ADR-0011 y ADR-0007). Restaurarla no quita una verificación en dos pasos ni un proveedor vinculado que añada un visitante.
-- **Las cuentas de demo, antes que las invitaciones** (T14, de `security-review` del tramo 9): si alguien se da de alta con una invitación antes de la primera ejecución de `pnpm db:demo-accounts` en la demo pública, podría quedarse con el alias `demo` o con `demo@example.com`, y la cuenta del README no se podría crear. En T14, el PO ejecuta `pnpm db:demo-accounts` antes de repartir el primer código.
-- **Las variables de Firebase en la compilación de `main`** (T14, desde T10.4): `pnpm build:web` ya no compila sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`. El trabajo que despliega la web en `.github/workflows/ci.yml` (el paso «Build the web against the API that was just deployed», hacia la línea 480) solo pasa `VITE_API_BASE_URL` y las de Sentry, así que fallaría. Necesita la clave web y el proyecto de Identity Platform del PO, nunca `VITE_FIREBASE_AUTH_EMULATOR_HOST`, y `tools/check-deploy-config.mjs` debería exigirlas. `main` ya espera a T14.
 - **El _override_ de `@grpc/grpc-js`** (D-GRPCOVERRIDE, desde T10.4): `@firebase/firestore>@grpc/grpc-js` a la 1.14.7, por GHSA-m9gg-hp2v-232j (alto) y GHSA-f596-whhp-79r4 (bajo) de la 1.9.16. Se quita cuando `@firebase/firestore` pida una versión corregida. Con él, `pnpm audit --prod` vuelve a dar solo el aviso de `glob`, y `pnpm test` pasa, 1.840 de 1.840.
-- **El procedimiento para los usuarios huérfanos** (T14): comparar los usuarios de Identity Platform con la tabla de cuentas y borrar los que no tienen cuenta. Sentry solo avisa con al menos un evento por racha, por su integración Dedupe, y ninguno lleva el `uid` (ADR-0011, D-SIGNUPORPHAN).
 - **El _override_ de `websocket-driver`** (D-WSDRIVEROVERRIDE, desde T10.8): `faye-websocket>websocket-driver` a la 0.8.3, por GHSA-mxfr-rg9v-vp3c y GHSA-pgmr-8h6h-x8vv (altos) de la 0.8.2, que llega con `firebase` y `firebase-admin` por `@firebase/database`. Se quita cuando `faye-websocket` o `@firebase/database` resuelvan por sí solos la 0.8.3 o una posterior. Con él, `pnpm audit --prod` da los dos avisos moderados de `glob` y el bajo de `minimatch` (GHSA-3924-r96c-gp9w).
-- **La CSP en la demo publicada** (T14, desde T10.7): comprobar en Pages las tres cabeceras de seguridad, una sola vez cada una, y la `<meta>` de la política sin el emulador, con la consola sin mensajes de la CSP al iniciar sesión, verificar el correo y abrir Ajustes (ADR-0014). La política no admite reCAPTCHA Enterprise: activarlo en Identity Platform para correo y contraseña exige ampliarla con un ADR.
+- **La CSP y reCAPTCHA Enterprise** (T10.7): la política no lo admite. Activarlo en Identity Platform para correo y contraseña exige ampliarla con un ADR (ADR-0014).
 - **Las dos paradas de la herramienta en la revisión nativa del tramo 13** (T11.1, el 6 y el 7/12/2026): los revisores de legibilidad y de fiabilidad, con `nan/deepseek-v4-flash`, agotaron su presupuesto de salida de 16.384 tokens razonando y no dieron veredicto en cuatro intentos idénticos; con `nan/glm5.3-flash` respondieron. Después, con gentle-ai ya en la 5.1.0, la que el PO instaló porque la 4.0.0 no podía leer el linaje que había dejado la otra sesión, la comprobación previa del proveedor rechazó los veredictos con `managed_assets_outdated`, y el `sync --agent pi` que da como remedio contestó «no managed sync actions needed» las tres veces, mientras `gentle-ai doctor` y el registro de los recursos gestionados coincidían entre sí. La actualización es la circunstancia que coincide, no una causa probada: este repositorio no llegó a establecerla. De T11.1 no queda nada pendiente ni que recuperar: cerró aprobada, con el linaje `review-2aa18ea237e637c6` y el acuse hecho, y su autoridad ya no está porque la aprobación la consumió, que es el final normal de una revisión y no una pérdida. **La regla útil:** un modelo revisor tiene que poder responder a una petición de unos 44 kB dentro de su presupuesto de salida, y una parada que da `sync` como remedio pero sobrevive a tres `sync` es un defecto de la herramienta, no un motivo para reintentar.
 
 ## Siguiente paso
 
-El PR del tramo 17, `feat/m2-email-return`, contra `develop`, con el OK del PO. Después, el PR de `develop` a `main`, que despliega M2, y los pasos M2-10 a M2-12 de [`docs/despliegue.md`](../../docs/despliegue.md#parte-2-identity-platform-y-las-cuentas-m2): las cuentas de demo antes que las invitaciones. El tag `v0.3.0` espera a T15.
+T15, el cierre de M2, en la rama `docs/m2-close`: `security-review` de M2, las medidas con los días y las horas del PO, los criterios de aceptación uno a uno, los avisos abiertos y la nota del hito. Después, la versión `v0.3.0`, con el tag del PO.

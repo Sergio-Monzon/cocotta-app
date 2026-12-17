@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
@@ -181,7 +181,9 @@ describe('c9 with a link to reset the password', () => {
     await screen.findByText('necesita al menos 15 caracteres', { exact: false });
     expect(passwordField().getAttribute('aria-invalid')).toBe('true');
     expect(passwordField()).toHaveProperty('value', 'catorce letras');
-    expect(document.activeElement).toBe(passwordField());
+    await waitFor(() => {
+      expect(document.activeElement).toBe(passwordField());
+    });
     expect(identity.auth.confirmPasswordReset).not.toHaveBeenCalled();
   });
 

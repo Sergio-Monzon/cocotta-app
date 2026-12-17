@@ -4,11 +4,11 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hito M0 en curso.** Hoy el repositorio contiene convenciones, documentación, decisiones, `packages/domain` con su primera regla (el formato del alias), `packages/contracts` con el primer esquema, `apps/api` con un endpoint de salud, la primera migración, el ejecutor de semillas de demo, un entorno local con Docker Compose, `packages/tokens` con los tokens de diseño compilados a cuatro temas, `apps/web` con una página instalable que enseña la respuesta real de la API, pruebas de extremo a extremo con Playwright y axe contra el entorno local, las puertas de lint y cobertura, los hooks de Git que las aplican antes de cada commit y cada push, una CI en GitHub Actions que las repite, y Sentry en la API y en la web, apagado mientras no tenga DSN. La API todavía no usa la base de datos, y no hay tablas ni pantallas de producto.
+**Hitos M0 y M1 cerrados; M2, «Cuentas», desplegado y en cierre.** La demo pública está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene cuentas con invitación: alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta. También tiene cuatro temas y ajustes de accesibilidad que siguen a la persona en cada dispositivo. Las recetas llegan en M3. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
 
 ## Cuenta de prueba
 
-Una cuenta compartida para probar la demo sin invitación, en cuanto la web tenga el inicio de sesión (M2, T10):
+Una cuenta compartida para probar la [demo](https://cocotta.pages.dev/sign-in) sin invitación:
 
 - **Correo:** `demo@example.com`
 - **Contraseña:** `tomate azul lunes cuchara`
