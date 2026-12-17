@@ -2215,6 +2215,22 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **El rendimiento sube de 90 a 94,** con el JavaScript de entrada en 434 kB. Con tres pasadas por despliegue, esa diferencia puede ser del ejecutor, así que no se atribuye a ningún cambio.
   - SEO sigue en 82, esperando a `meta description` y a un `robots.txt` propio.
 
+- 2026-12-17 · **Las medidas de M2,** para la nota del hito, comparadas con el cierre de M1:
+  - **La CI,** con las 133 ejecuciones de `CI` del 25/11 al 17/12/2026, contando solo los trabajos que terminaron bien:
+
+    | Trabajo | M1, mediana | M2, mediana | M2, extremos | M2, mediana de las 5 últimas |
+    | --- | --- | --- | --- | --- |
+    | `Quality gates`, en cada push (70) | 3 min 1 s | 7 min 32 s | de 3 min 15 s a 9 min 56 s | 8 min 7 s |
+    | `End-to-end`, en los PR (42) | 6 min 16 s | 21 min 14 s | de 9 min 5 s a 29 min 28 s | 23 min 38 s |
+    | `Dependency vulnerabilities` (45) | 25 s | 26 s | de 21 s a 55 s | 26 s |
+    | `Deploy the API` y `Deploy the web`, en `main` (1) | — | 2 min 45 s y 2 min 8 s | — | — |
+
+  - **`End-to-end` se ha triplicado,** sobre todo por las historias: en el PR #79, `pnpm test:stories` tarda 16 min y `pnpm test:e2e`, 6 min 54 s.
+  - **Los minutos de Actions, cerca del límite gratuito:** del 1 al 17/12/2026, las ejecuciones de `CI` suman unos 1.397 minutos facturables, redondeando cada trabajo al minuto, y 1.480 con las de Dependabot, frente a 2.000 al mes. Si el ritmo sigue, diciembre puede pasarse. La API de facturación pide un permiso de `gh` que no se solicitó, así que la cifra exacta está en GitHub, en **Settings**, **Billing and licensing**.
+  - **Las pruebas,** con `pnpm test:coverage` en el equipo del PO sobre el código de `develop` en `e4a3c71`: 167 archivos y 3.374 pruebas, con 99,5 % de sentencias, 97,93 % de ramas, 100 % de funciones y 99,93 % de líneas. M1 cerró con 64 archivos y 1.011 pruebas. En la CI del PR #79, `pnpm test:e2e` pasa 210 pruebas, frente a 45, y `pnpm test:stories`, 1.071, frente a 533.
+  - **La web compilada,** del despliegue del 16/12/2026: el JavaScript de entrada, 434,26 kB, 133,59 kB con gzip; con los trozos que se cargan aparte (Sentry, Firebase y las pantallas), 692,45 kB, 222,87 kB con gzip. CSS, 54,67 kB, 11,57 kB con gzip. Precache, 54 entradas y 876,52 KiB. M1 cerró con 368,32 kB de JavaScript, 38,24 kB de CSS y 12 entradas y 541,10 KiB de precache.
+  - **Los hooks no se han medido** en M2.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
