@@ -2188,12 +2188,23 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **Qué no pudo comprobar:** lo que solo se ve en los servicios reales, para lo que se apoya en las comprobaciones del PO del 16/12/2026. No buscó secretos en el historial de Git, ni revisó las dependencias, la e2e y Storybook. Leyó solo en parte los ADR y las pruebas.
   - **Deja dos dudas,** que pasan a «Avisos abiertos»: los correos que se pueden probar con la cuenta del README y los tres correos por código.
 
+- 2026-12-17 · **La prueba de los correos con la cuenta del README,** que dejó el `security-review`. El PO ejecutó en el proyecto real cuatro peticiones con la sesión de esa cuenta, con `pruebas.uno@example.com`, que tiene cuenta, y `nadie@example.com`, que no:
+
+  | Petición | Respuesta |
+  | --- | --- |
+  | Pedir el cambio a un correo con cuenta (`sendOobCode`, `VERIFY_AND_CHANGE_EMAIL`) | `Hecho`, con `email` y `kind` |
+  | Lo mismo, a un correo sin cuenta | Igual que la anterior |
+  | Cambiarlo sin verificar (`accounts:update`), a un correo con cuenta | `OPERATION_NOT_ALLOWED` |
+  | Vincularlo con contraseña (`accounts:signUp` con `idToken`), a un correo con cuenta | **`EMAIL_EXISTS`** |
+
+  El cambio de correo no dice nada, como promete la protección. **El alta para vincular sí lo dice,** así que la duda pasa a ser un aviso confirmado, en «Avisos abiertos». La última petición no se probó con un correo sin cuenta, porque podría cambiar el correo de la cuenta del README. No cambió nada: las dos que podían hacerlo dieron error.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 - **`protobufjs` y `node-fetch`** (aplicación de Snyk en el PR #75, 16/12/2026), sin versión corregida: SNYK-JS-PROTOBUFJS-23786811, moderado, llega a la web por Firestore, que no usamos, y no está en la web compilada; SNYK-JS-NODEFETCH-23982455, bajo, llega a la API por `firebase-admin`, y solo se aprovecha si el servidor al que llama, que es Google, redirige a otro puerto suyo. Volver a mirarlos al subir Firebase.
-- **¿Se pueden probar correos con la cuenta del README?** (`security-review` de M2, 17/12/2026): su contraseña es pública, e Identity Platform deja pedir un cambio de correo con esa sesión. Si responde distinto para un correo que ya tiene cuenta, cualquiera sabría quién está registrado, sin invitación. El código no lo aclara: hace falta una prueba del PO en el proyecto real, con dos correos suyos, antes de invitar a nadie.
+- **Cualquier cuenta puede saber si un correo está registrado, también la del README** (`security-review` de M2, comprobado por el PO el 17/12/2026): con el _token_ de una sesión, el alta de Google para vincular un correo (`accounts:signUp` con `idToken`) responde `EMAIL_EXISTS` para un correo con cuenta. La documentación de Google lo reconoce: el alta sigue con `EMAIL_EXISTS` aunque la protección esté activada. La contraseña del README es pública, así que lo puede hacer cualquiera, sin invitación y sin el límite de tres correos por código (D-CODEATTEMPTS). **Hoy solo hay cuentas de demo,** con correos de `example.com`. Hay que decidirlo antes de invitar a nadie.
 - **Los tres correos por código, con muchas peticiones a la vez** (`security-review` de M2, 17/12/2026, sin probar): las que ya esperaban a la misma invitación podrían pasar antes de que suba el contador. Serían unos pocos intentos más, y solo para quien tenga un código.
 - **Docker Hub en la CI** (16/12/2026): si sus descargas vuelven a fallar en las máquinas de GitHub, usar una copia pública de las imágenes o reintentar la descarga (ADR-0007).
 - **Los correos, al final del desarrollo** (D-EMAILPAGE): decidir si se sigue con la página de Google, en inglés, o se envían los correos con nuestro diseño y otro proveedor. Mientras tanto, una contraseña restablecida no pasa por la regla de las palabras del contexto.
