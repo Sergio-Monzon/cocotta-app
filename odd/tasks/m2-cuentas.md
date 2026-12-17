@@ -378,6 +378,7 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - Tramo 16, rama `feat/m2-deployment` (T14.1 y T14.2), desde `develop` en `6361823`: 11 commits, desde `ef17586` (empieza el tramo) hasta `8cd8d88` (anota las revisiones). Fusionado en `develop` con el PR #73 (`00d9cd3`) el 16/12/2026.
   - Tramo 17, rama `feat/m2-email-return` (D-EMAILPAGE, de T14.3), desde `develop` en `00d9cd3`: `28ab180` (la vuelta desde la página de Google), `dfb6729` (la guía), `9633008` y `cf389d5` (este documento). Fusionado en `develop` con el PR #74 (`4baa050`) el 16/12/2026.
   - El despliegue de M2, de `develop` a `main`: PR #75 (`c62eb5c`), el 16/12/2026, sin tag.
+  - Fuera de los tramos, el 17/12/2026: el PR #78 (`259fd6c`) fuerza `fastify` 5.12.10 por un aviso alto nuevo de Snyk; el #77 (`e87a2b8`) oculta el ojo que Microsoft Edge añade a las contraseñas, que el PO vio en la demo; y el #76 (`e4a3c71`) sube `cross-spawn` a la 7.1.2. Llegan a la demo con `v0.3.0`.
 
 ## Progreso
 
@@ -2191,7 +2192,6 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
-- **`cross-spawn` 7.0.6, uno crítico y dos altos** (16/12/2026): GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f, que llegan con ESLint. Solo afectan a las herramientas de desarrollo, y la CI no los ve porque Snyk mira las dependencias de producción. Los corrige la 7.1.1. Se arreglan en un PR aparte, y la descarga necesita el permiso del PO.
 - **`protobufjs` y `node-fetch`** (aplicación de Snyk en el PR #75, 16/12/2026), sin versión corregida: SNYK-JS-PROTOBUFJS-23786811, moderado, llega a la web por Firestore, que no usamos, y no está en la web compilada; SNYK-JS-NODEFETCH-23982455, bajo, llega a la API por `firebase-admin`, y solo se aprovecha si el servidor al que llama, que es Google, redirige a otro puerto suyo. Volver a mirarlos al subir Firebase.
 - **¿Se pueden probar correos con la cuenta del README?** (`security-review` de M2, 17/12/2026): su contraseña es pública, e Identity Platform deja pedir un cambio de correo con esa sesión. Si responde distinto para un correo que ya tiene cuenta, cualquiera sabría quién está registrado, sin invitación. El código no lo aclara: hace falta una prueba del PO en el proyecto real, con dos correos suyos, antes de invitar a nadie.
 - **Los tres correos por código, con muchas peticiones a la vez** (`security-review` de M2, 17/12/2026, sin probar): las que ya esperaban a la misma invitación podrían pasar antes de que suba el contador. Serían unos pocos intentos más, y solo para quien tenga un código.
@@ -2217,4 +2217,4 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T15, el cierre de M2, en la rama `docs/m2-close`: `security-review` de M2, las medidas con los días y las horas del PO, los criterios de aceptación uno a uno, los avisos abiertos y la nota del hito. Después, la versión `v0.3.0`, con el tag del PO. Antes o después, en su propio PR, `cross-spawn`.
+T15, el cierre de M2, en la rama `docs/m2-close`: `security-review` de M2, las medidas con los días y las horas del PO, los criterios de aceptación uno a uno, los avisos abiertos y la nota del hito. Después, la versión `v0.3.0`, con el tag del PO.
