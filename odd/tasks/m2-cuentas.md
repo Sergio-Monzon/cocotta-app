@@ -184,7 +184,7 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
       - `pnpm db:demo-accounts` desde la máquina del PO, suplantando a `cocotta-accounts`: Google avisa de que no acepta las credenciales normales de `gcloud`;
       - `roles/run.developer` con un secreto en el servicio, y no solo en el job.
 - [ ] T15 — El cierre:
-  - `security-review` de M2;
+  - `security-review` de M2: hecho el 17/12/2026, sin hallazgos (progreso de ese día);
   - las medidas y los días con las horas del PO;
   - los avisos abiertos y la nota del hito;
   - la versión `v0.3.0`.
@@ -2182,12 +2182,19 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   - **La aplicación de Snyk** falló en el PR #75 por dos avisos nuevos en `main`, sin versión corregida, que llegan con Firebase. No es el fallo de cupo de D-SNYKAPP. El PO fusionó sabiéndolo, y están en «Avisos abiertos».
   - **Salen de «Avisos abiertos»,** resueltos por T14: el orden del despliegue, `DATABASE_URL` y `FIREBASE_PROJECT_ID` en el servicio, las cuentas de demo antes que las invitaciones, las variables de Firebase al compilar, el procedimiento de los usuarios huérfanos y la CSP en la demo.
 
+- 2026-12-17 · **`security-review` de todo M2,** de `v0.2.0` a `4baa050`, con un revisor aparte (Opus) y solo leyendo el código: **ningún hallazgo.** Miró lo que los de cada tramo no podían ver, las uniones entre ellos:
+  - **Qué recorrió:** los permisos de cada ruta, el alta y la enumeración de cuentas, `/me` y la cuenta del README, el borrado, la sesión de la web, CORS y el arranque, el despliegue y los datos.
+  - **Qué no pudo comprobar:** lo que solo se ve en los servicios reales, para lo que se apoya en las comprobaciones del PO del 16/12/2026. No buscó secretos en el historial de Git, ni revisó las dependencias, la e2e y Storybook. Leyó solo en parte los ADR y las pruebas.
+  - **Deja dos dudas,** que pasan a «Avisos abiertos»: los correos que se pueden probar con la cuenta del README y los tres correos por código.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 - **`cross-spawn` 7.0.6, uno crítico y dos altos** (16/12/2026): GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f, que llegan con ESLint. Solo afectan a las herramientas de desarrollo, y la CI no los ve porque Snyk mira las dependencias de producción. Los corrige la 7.1.1. Se arreglan en un PR aparte, y la descarga necesita el permiso del PO.
 - **`protobufjs` y `node-fetch`** (aplicación de Snyk en el PR #75, 16/12/2026), sin versión corregida: SNYK-JS-PROTOBUFJS-23786811, moderado, llega a la web por Firestore, que no usamos, y no está en la web compilada; SNYK-JS-NODEFETCH-23982455, bajo, llega a la API por `firebase-admin`, y solo se aprovecha si el servidor al que llama, que es Google, redirige a otro puerto suyo. Volver a mirarlos al subir Firebase.
+- **¿Se pueden probar correos con la cuenta del README?** (`security-review` de M2, 17/12/2026): su contraseña es pública, e Identity Platform deja pedir un cambio de correo con esa sesión. Si responde distinto para un correo que ya tiene cuenta, cualquiera sabría quién está registrado, sin invitación. El código no lo aclara: hace falta una prueba del PO en el proyecto real, con dos correos suyos, antes de invitar a nadie.
+- **Los tres correos por código, con muchas peticiones a la vez** (`security-review` de M2, 17/12/2026, sin probar): las que ya esperaban a la misma invitación podrían pasar antes de que suba el contador. Serían unos pocos intentos más, y solo para quien tenga un código.
 - **Docker Hub en la CI** (16/12/2026): si sus descargas vuelven a fallar en las máquinas de GitHub, usar una copia pública de las imágenes o reintentar la descarga (ADR-0007).
 - **Los correos, al final del desarrollo** (D-EMAILPAGE): decidir si se sigue con la página de Google, en inglés, o se envían los correos con nuestro diseño y otro proveedor. Mientras tanto, una contraseña restablecida no pasa por la regla de las palabras del contexto.
 - **El token que se queda atrás, dos avisos** (revisión del tramo 17): si el SDK no puede leer el token guardado, por cualquier motivo, la web da a la persona por verificada sin informar; la API lo decide de todas formas. Y «Ya lo verifiqué» no comprueba si ya hay una renovación en marcha: puede pedir un token de más, con el mismo resultado.
