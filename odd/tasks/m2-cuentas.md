@@ -2202,6 +2202,19 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 
 - 2026-12-17 · **Las horas del PO en M2** (D-MEASURE), para la nota del hito: 3 h cada día salvo los viernes y los sábados. Del 25/11 al 17/12/2026 son 23 días de calendario y 17 de trabajo, unas **51 h**, a unas 15 h por semana. El Plan del TFM preveía 2,5-3,5 semanas de 17,5 h, entre 44 y 61 h, así que M2 entra en lo previsto. Cada día más hasta la versión suma 3 h.
 
+- 2026-12-17 · **Las puntuaciones de Lighthouse del despliegue de M2,** leídas del archivo `lighthouse-report` de la ejecución de `main` del 16/12/2026 (49891644087, tercer intento), con permiso del PO. Lighthouse 12.6.1, en móvil, contra `https://cocotta.pages.dev/`, tres pasadas:
+
+  | Categoría        | Umbral | M1, mediana | M2, pasadas    | M2, mediana |
+  | ---------------- | ------ | ----------- | -------------- | ----------- |
+  | Rendimiento      | 90     | 90          | 66, 95 y 94    | 94          |
+  | Accesibilidad    | 100    | 100         | 100, 100 y 100 | 100         |
+  | Buenas prácticas | 95     | 100         | 100, 100 y 100 | 100         |
+  | SEO              | 80     | 82          | 82, 82 y 82    | 82          |
+  - **La pasada de 66 vuelve a ser el ejecutor:** 2.846 ms de bloqueo, frente a 15 y 28 ms en las otras dos, con el mismo JavaScript. La mediana se lo salta, como prevé ADR-0007.
+  - **Las medianas de las métricas:** primer pintado con contenido, 2,2 s; el elemento más grande, 2,4 s; bloqueo total, 28 ms; desplazamiento del diseño, 0,002; índice de velocidad, 2,5 s.
+  - **El rendimiento sube de 90 a 94,** con el JavaScript de entrada en 434 kB. Con tres pasadas por despliegue, esa diferencia puede ser del ejecutor, así que no se atribuye a ningún cambio.
+  - SEO sigue en 82, esperando a `meta description` y a un `robots.txt` propio.
+
 ## Avisos abiertos
 
 Para el cierre de M2 (T15), que los pasa a la nota del hito:
