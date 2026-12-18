@@ -1,0 +1,68 @@
+# ADR-0015 · Recetas: la lista curada de ingredientes y los alérgenos que se declaran solos
+
+**Estado:** propuesta · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
+
+Las fotos tendrán su propio ADR, con la tarea T6.
+
+## Contexto
+
+- M3 construye la receta **privada**: crearla, verla, cambiarla y borrarla. Publicar, explorar y buscar recetas son de M4.
+- Un error con un alérgeno puede hacer daño a una persona. Cocotta no tiene una nutricionista que valide su lista, así que nada se muestra como verificado.
+- El plan calculaba la dificultad con una fórmula, y la lista solo sugería alérgenos. El PO cambió las dos cosas al ver el boceto de las pantallas.
+
+Vocabulario:
+
+- **Ingrediente vinculado:** el que Cocotta reconoce de su lista. Los demás son texto libre.
+- **Clave de un ingrediente:** su nombre sin tildes, mayúsculas ni espacios de más. «Harina de Trigo» y «harina de trigo» tienen la misma.
+- **Clave foránea:** la columna de una tabla que apunta a una fila de otra. Postgres impide borrar la fila apuntada.
+
+## Decisión
+
+### 1. La receta
+
+- **Se guarda a medias:** solo exige un título y un ingrediente, y no hay un estado «borrador» (D-RECIPELIMITS). Al publicar, M4 exigirá también los pasos, la dificultad y la declaración de alérgenos.
+- **Los límites** están en `RECIPE_LIMITS` (`packages/domain/src/recipe/recipe.ts`), y `parseRecipe` da todos los fallos a la vez, cada uno con su sitio.
+- **Cada ingrediente** lleva nombre, cantidad, unidad y nota, por separado (D-INGLINE). Así se podrán sumar en una lista de la compra.
+- **La dificultad la elige la persona** (D-DIFFICULTYAUTHOR). «Fácil» puede no significar lo mismo para todas; una frase por nivel lo reduce.
+- **La receta de otra persona no existe** para quien la pide: la API responde el mismo 404 que con una inventada.
+
+### 2. Los alérgenos
+
+- **Los de un ingrediente vinculado se declaran solos, y nadie los quita** (D-ALLERGENLOCK). Si sobran, es que el ingrediente es otro, como harina de maíz. La persona añade los que falten.
+- **La regla está en el dominio** (`declareAllergens`), y la API la aplica. La web solo la enseña.
+- **No declarar no es «no tiene»:** son dos estados con nombre propio, sin ningún `false` que se pueda leer mal.
+- **«Según la marca» no declara nada** (D-INGLABEL): solo avisa de mirar la etiqueta.
+
+### 3. La lista curada
+
+- **Es propia,** de 299 ingredientes, y la revisa el PO ([`docs/ingredientes.md`](../ingredientes.md), D-INGLIST).
+- **Vive en la base de datos,** cargada por una migración. No es un dato de demo: sin ella, las recetas no declaran alérgenos.
+
+### 4. Las elecciones técnicas
+
+| Elección | Por qué |
+| --- | --- |
+| **La API vincula cada ingrediente al guardar,** por su clave. La web envía el nombre, nunca un identificador | Escribir «harina de trigo» a mano da lo mismo que elegirla, así que la regla de los alérgenos no se puede esquivar |
+| **La receta guarda una clave foránea** al ingrediente y el nombre que eligió la persona | Se ve «huevos» si escribió «huevos». Y nadie puede borrar de la lista un ingrediente en uso |
+| **Los alérgenos de los ingredientes no se copian en la receta:** se leen de la lista cada vez. Solo se guardan los que añadió la persona | Corregir un error de la lista corrige todas las recetas a la vez |
+| **Los ingredientes de una receta van en su tabla,** y los pasos, en una columna con una lista de textos | M4 buscará por ingrediente, y nunca por un paso suelto |
+| **Guardar sustituye la receta entera,** en una transacción | Una receta nunca queda mitad vieja y mitad nueva |
+
+## Alternativas descartadas
+
+| Alternativa | Por qué no |
+| --- | --- |
+| Sugerir los alérgenos y que la persona los marque | Un olvido deja la receta sin aviso |
+| Marcarlos y dejar que se desmarquen | El PO lo ve peligroso: quien no usa harina de trigo debe decir qué harina usa |
+| Una base pública, como CIQUAL | Es de nutrición: habría que traducirla, recortarla y asignar los alérgenos a mano igual |
+| Calcular la dificultad con pasos, tiempo y técnicas | Pide marcar técnicas, y el PO no ve que aporte |
+| La cantidad como texto libre | No se podría sumar ni multiplicar |
+| Copiar en la receta los alérgenos de sus ingredientes | Una corrección de la lista no llegaría a las recetas ya guardadas |
+
+## Consecuencias
+
+- **La lista es delicada:** una fila mal puesta afecta a todas las recetas que la usan. Por eso la revisa el PO, y un cambio en ella necesita su visto bueno.
+- **Un ingrediente de texto libre no declara nada.** La web lo dice y pide añadir sus alérgenos.
+- **Dos pestañas con la misma receta:** gana la última que guarda. Se acepta, porque solo la edita una persona.
+- **Para Legal:** la ficha dice «Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado», porque la declaración ya no sale solo de la persona.
+- **La prueba «loads no demo data»** nombra las tablas de la lista como excepción (T4).
