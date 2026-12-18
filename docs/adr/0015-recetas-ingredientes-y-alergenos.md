@@ -1,6 +1,6 @@
 # ADR-0015 · Recetas: la lista curada de ingredientes y los alérgenos que se declaran solos
 
-**Estado:** propuesta · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
+**Estado:** aceptada el 2026-12-18 · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
 
 Las fotos tendrán su propio ADR, con la tarea T6.
 

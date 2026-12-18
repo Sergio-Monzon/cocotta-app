@@ -38,7 +38,7 @@ Salen del Plan del TFM de la bóveda (§ 2, § 3 y la fila M3, 4-5,5 semanas) y 
 
 Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y su commit al empezar.
 
-- [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, propuesto. El de las fotos va con T6.
+- [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos va con T6.
 - [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
 - [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción.
@@ -85,3 +85,4 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - **L18** · 2026-12-18 · **G2 § 16, escrita,** con las once pantallas, su anatomía, su accesibilidad y 126 claves: 79 aprobadas con el boceto y 47 en borrador, las esperas, los errores y lo que oye un lector de pantalla. La prueba del catálogo da 0 fallos.
 - **L19** · 2026-12-18 · **Los 47 textos en borrador, aprobados** por el PO: «Sí, apruebo los textos y el resto de los borradores».
 - **L20** · 2026-12-18 · **T3 hecha, el dominio.** RED: tres archivos de prueba sin sus módulos. GREEN: 64 pruebas nuevas, 466 en total, con el 100 % de cobertura. `declareAllergens` se prueba con propiedades: nunca pierde un alérgeno de un ingrediente ni uno añadido, y nunca inventa ninguno. Una prueba encontró que un carácter de control dejaba un espacio de más en un paso. Revisión nativa: riesgo medio, `under_budget`. Risk: none.
+- **L21** · 2026-12-18 · **ADR-0015, aceptado, y un solo PR para el tramo 1** (los documentos, Silo y el dominio), por los minutos de Actions: «Sí, acepto el ADR-0015, súbelo y abre el PR».
