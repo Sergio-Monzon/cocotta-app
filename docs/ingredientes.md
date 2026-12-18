@@ -2,17 +2,17 @@
 
 **Estado:** borrador, pendiente de la revisión del PO. Es de M3, tarea T4 (`odd/tasks/m3-recetas.md`, S4).
 
-**Para qué sirve:** al elegir un ingrediente, la web sugiere sus alérgenos, y quien escribe la receta los confirma o los quita. La lista nunca dice que algo no tiene alérgenos. Todo se muestra como «declarado, no verificado».
+**Para qué sirve:** al elegir un ingrediente, la receta declara sola los alérgenos de «Contiene», y no se pueden quitar (D-ALLERGENLOCK). Si sobran, se cambia el ingrediente, por ejemplo a harina de maíz. Los de «Según la marca» solo avisan de mirar la etiqueta. La lista nunca dice que algo no tiene alérgenos, y todo se muestra como no verificado por Cocotta.
 
-**Qué contiene:** 287 ingredientes. De ellos, 153 tienen alguna sugerencia: 114 contienen al menos un alérgeno, y 75 pueden llevar alguno según la marca.
+**Qué contiene:** 299 ingredientes. De ellos, 164 tienen algún alérgeno en alguna de las dos columnas: 118 en «Contiene» y 83 en «Según la marca».
 
 ## Cómo revisarla
 
 | Columna | Qué mirar |
 | --- | --- |
-| **Contiene** | El alérgeno está siempre, porque el alimento es ese o se hace con él. ¿Falta alguno o sobra? |
+| **Contiene** | El alérgeno está siempre, porque el alimento es ese o se hace con él. ¿Falta alguno o sobra? **Es lo que nadie podrá quitar de su receta** |
 | **Según la marca** | No lo lleva siempre, pero muchos productos envasados sí. ¿Es razonable avisar? |
-| **—** | No se sugiere nada. **Es lo que más conviene mirar:** un olvido aquí es una sugerencia que nunca aparece |
+| **—** | No se dice nada. **Es lo que más conviene mirar:** un olvido aquí es un alérgeno del que nadie avisa |
 | **También se busca como** | Otros nombres, también de América. ¿Alguno significa otra cosa para ti? |
 
 Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: quita la leche».
@@ -22,8 +22,9 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 - **La lista es propia.** No sale de ninguna base de datos, así que no arrastra licencias. La redactó Claude y no la ha revisado ninguna nutricionista.
 - **Los 14 alérgenos** son los del anexo II del Reglamento (UE) 1169/2011, [leído en el BOE](https://www.boe.es/buscar/doc.php?id=DOUE-L-2011-82311) el 18/12/2026. Su [única modificación](https://www.boe.es/buscar/doc.php?id=DOUE-L-2024-81413), de 2024, trata de unos emulgentes y no cambia ninguna fila.
 - **La avena lleva gluten,** porque el anexo la nombra entre los cereales.
-- **Los piñones, las castañas y el coco no sugieren nada.** El anexo cierra la lista de frutos de cáscara con ocho, y ninguno de los tres está. Una persona puede ser alérgica a ellos igualmente.
+- **Los piñones, las castañas y el coco no llevan ninguno.** El anexo cierra la lista de frutos de cáscara con ocho, y ninguno de los tres está. Una persona puede ser alérgica a ellos igualmente.
 - **Los sulfitos** cuentan a partir de 10 mg/kg. Por eso el vino va en «Contiene», y casi todo lo demás, en «Según la marca».
+- **Los productos sin gluten, sin huevo o vegetales** están aparte, para no tener que quitar un alérgeno a mano. Los que son «sin gluten» siguen avisando de mirar la etiqueta, porque algunos llevan almidón de trigo. La leche sin lactosa sigue siendo leche.
 - **«Manteca» no está como sinónimo.** En España es grasa de cerdo, y en Argentina, mantequilla, que lleva leche. Al escribirla, el buscador tendrá que ofrecer las dos con su nombre completo, sin elegir ninguna. T4 lo prueba.
 
 ## La lista
@@ -38,7 +39,7 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Ajo en polvo      | ajo molido                        | —        | —              |
 | Alcachofa         | alcaucil                          | —        | —              |
 | Apio              | —                                 | apio     | —              |
-| Apionabo          | raíz de apio                      | —        | apio           |
+| Apionabo          | raíz de apio                      | apio     | —              |
 | Berenjena         | —                                 | —        | —              |
 | Boniato           | batata, camote                    | —        | —              |
 | Brócoli           | brécol                            | —        | —              |
@@ -129,7 +130,7 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Tempeh | — | soja | gluten |
 | Tofu | — | soja | sulfitos |
 
-### Cereales, harinas y pan (33)
+### Cereales, harinas y pan (37)
 
 | Ingrediente | También se busca como | Contiene | Según la marca |
 | --- | --- | --- | --- |
@@ -148,6 +149,7 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Harina de garbanzo | — | — | gluten |
 | Harina de maíz | polenta | — | gluten |
 | Harina de trigo | harina, harina común | gluten | — |
+| Harina sin gluten | mezcla de harinas sin gluten, preparado sin gluten | — | gluten |
 | Harina integral | harina de trigo integral | gluten | — |
 | Maicena | almidón de maíz, fécula de maíz | — | gluten |
 | Masa de hojaldre | hojaldre | gluten | huevo, leche |
@@ -156,9 +158,12 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Obleas de empanadilla | tapas de empanada | gluten | sulfitos |
 | Pan | pan blanco | gluten | soja, leche, sésamo |
 | Pan de molde | pan lactal | gluten | huevo, soja, leche, sésamo |
+| Pan rallado sin gluten | — | — | gluten, huevo, leche |
+| Pan sin gluten | — | — | gluten, huevo, soja, leche |
 | Pan rallado | — | gluten | soja, leche, sésamo |
 | Panko | — | gluten | soja, leche |
 | Pasta al huevo | tallarines al huevo | gluten, huevo | — |
+| Pasta sin gluten | — | — | gluten, huevo |
 | Pasta seca | pasta, espaguetis, macarrones, fideos | gluten | huevo |
 | Quinoa | quinua | — | — |
 | Seitán | gluten de trigo | gluten | soja |
@@ -224,38 +229,43 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Trucha | — | pescado | — |
 | Vieira | vieiras | moluscos | — |
 
-### Huevos, lácteos y bebidas vegetales (28)
+### Huevos, lácteos y bebidas vegetales (33)
 
-| Ingrediente        | También se busca como             | Contiene          | Según la marca |
-| ------------------ | --------------------------------- | ----------------- | -------------- |
-| Bebida de almendra | leche de almendras                | frutos de cáscara | soja           |
-| Bebida de avena    | leche de avena                    | gluten            | —              |
-| Bebida de soja     | leche de soja                     | soja              | —              |
-| Crema agria        | nata agria                        | leche             | —              |
-| Huevo              | huevos                            | huevo             | —              |
-| Kéfir              | —                                 | leche             | —              |
-| Leche              | leche entera                      | leche             | —              |
-| Leche condensada   | —                                 | leche             | —              |
-| Leche de coco      | crema de coco                     | —                 | sulfitos       |
-| Leche evaporada    | —                                 | leche             | —              |
-| Mantequilla        | —                                 | leche             | —              |
-| Margarina          | —                                 | —                 | soja, leche    |
-| Mascarpone         | —                                 | leche             | —              |
-| Mozzarella         | —                                 | leche             | —              |
-| Nata               | crema de leche, nata para cocinar | leche             | —              |
-| Queso azul         | roquefort, gorgonzola             | leche             | —              |
-| Queso crema        | queso de untar                    | leche             | —              |
-| Queso curado       | queso manchego                    | leche             | huevo          |
-| Queso de cabra     | rulo de cabra                     | leche             | —              |
-| Queso emmental     | emmental, queso suizo             | leche             | —              |
-| Queso feta         | feta                              | leche             | —              |
-| Queso fresco       | —                                 | leche             | —              |
-| Queso parmesano    | parmesano                         | leche             | huevo          |
-| Requesón           | ricotta                           | leche             | —              |
-| Yema de huevo      | yemas                             | huevo             | —              |
-| Clara de huevo     | claras                            | huevo             | —              |
-| Yogur griego       | —                                 | leche             | —              |
-| Yogur natural      | yogur                             | leche             | —              |
+| Ingrediente | También se busca como | Contiene | Según la marca |
+| --- | --- | --- | --- |
+| Bebida de almendra | leche de almendras | frutos de cáscara | soja |
+| Bebida de arroz | leche de arroz | — | — |
+| Bebida de avena | leche de avena | gluten | — |
+| Bebida de soja | leche de soja | soja | — |
+| Crema agria | nata agria | leche | — |
+| Huevo | huevos | huevo | — |
+| Kéfir | — | leche | — |
+| Leche | leche entera | leche | — |
+| Leche sin lactosa | — | leche | — |
+| Leche condensada | — | leche | — |
+| Leche de coco | crema de coco | — | sulfitos |
+| Leche evaporada | — | leche | — |
+| Mantequilla | — | leche | — |
+| Margarina | — | — | soja, leche |
+| Mascarpone | — | leche | — |
+| Mozzarella | — | leche | — |
+| Nata | crema de leche, nata para cocinar | leche | — |
+| Nata vegetal | nata vegana | — | gluten, soja, frutos de cáscara |
+| Queso vegano | queso vegetal | — | soja, frutos de cáscara |
+| Queso azul | roquefort, gorgonzola | leche | — |
+| Queso crema | queso de untar | leche | — |
+| Queso curado | queso manchego | leche | huevo |
+| Queso de cabra | rulo de cabra | leche | — |
+| Queso emmental | emmental, queso suizo | leche | — |
+| Queso feta | feta | leche | — |
+| Queso fresco | — | leche | — |
+| Queso parmesano | parmesano | leche | huevo |
+| Requesón | ricotta | leche | — |
+| Yema de huevo | yemas | huevo | — |
+| Clara de huevo | claras | huevo | — |
+| Yogur de soja | — | soja | — |
+| Yogur griego | — | leche | — |
+| Yogur natural | yogur | leche | — |
 
 ### Frutos secos y semillas (18)
 
@@ -311,7 +321,7 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Tomillo          | —                     | —        | —              |
 | Vainilla         | extracto de vainilla  | —        | —              |
 
-### Salsas, aceites, caldos y conservas (28)
+### Salsas, aceites, caldos y conservas (30)
 
 | Ingrediente | También se busca como | Contiene | Según la marca |
 | --- | --- | --- | --- |
@@ -327,6 +337,7 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Hummus | humus | sésamo | — |
 | Ketchup | — | — | apio |
 | Mayonesa | mahonesa | huevo | soja, leche, mostaza |
+| Mayonesa vegana | mayonesa sin huevo | — | soja, mostaza |
 | Miso | pasta de miso | soja | gluten |
 | Mostaza | mostaza de Dijon | mostaza | sulfitos |
 | Pastilla de caldo | cubito de caldo | — | gluten, huevo, soja, leche, apio |
@@ -334,6 +345,7 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Pesto | salsa pesto | leche | frutos de cáscara |
 | Salsa de ostras | — | moluscos | gluten, soja |
 | Salsa de pescado | nam pla | pescado | — |
+| Salsa de soja sin gluten | tamari | soja | gluten |
 | Salsa de soja | salsa de soya | gluten, soja | — |
 | Salsa teriyaki | — | gluten, soja | — |
 | Salsa Worcestershire | salsa inglesa, salsa Perrins | pescado | gluten |
@@ -362,15 +374,16 @@ Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: 
 | Mermelada | — | — | sulfitos |
 | Miel | — | — | — |
 
-### Bebidas para cocinar (8)
+### Bebidas para cocinar (9)
 
-| Ingrediente   | También se busca como | Contiene | Según la marca |
-| ------------- | --------------------- | -------- | -------------- |
-| Agua          | —                     | —        | —              |
-| Brandy        | coñac                 | —        | —              |
-| Café          | —                     | —        | —              |
-| Cerveza       | —                     | gluten   | sulfitos       |
-| Sidra         | —                     | sulfitos | —              |
-| Vino blanco   | —                     | sulfitos | —              |
-| Vino tinto    | —                     | sulfitos | —              |
-| Vino de Jerez | jerez, fino           | sulfitos | —              |
+| Ingrediente        | También se busca como | Contiene | Según la marca   |
+| ------------------ | --------------------- | -------- | ---------------- |
+| Agua               | —                     | —        | —                |
+| Brandy             | coñac                 | —        | —                |
+| Café               | —                     | —        | —                |
+| Cerveza            | —                     | gluten   | sulfitos         |
+| Cerveza sin gluten | —                     | —        | gluten, sulfitos |
+| Sidra              | —                     | sulfitos | —                |
+| Vino blanco        | —                     | sulfitos | —                |
+| Vino tinto         | —                     | sulfitos | —                |
+| Vino de Jerez      | jerez, fino           | sulfitos | —                |
