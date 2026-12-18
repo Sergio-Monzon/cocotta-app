@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { CreateRecipe } from '../../../src/recipes/application/use-cases/create-recipe.js';
 import { DeleteRecipe } from '../../../src/recipes/application/use-cases/delete-recipe.js';
+import { EmptyPhotoBin } from '../../../src/recipes/application/use-cases/empty-photo-bin.js';
 import { GetMyRecipe } from '../../../src/recipes/application/use-cases/get-my-recipe.js';
 import { ListMyRecipes } from '../../../src/recipes/application/use-cases/list-my-recipes.js';
 import type { RecipeInput } from '../../../src/recipes/application/use-cases/recipe-input.js';
+import { RecipeViews } from '../../../src/recipes/application/use-cases/recipe-view.js';
 import { ReplaceRecipe } from '../../../src/recipes/application/use-cases/replace-recipe.js';
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
+import { fakeDiscardedPhotos, fakeObjectStorage } from '../../support/photo-fakes.js';
 import { fakeRecipeRepository } from '../../support/recipe-fakes.js';
 
 const signedIn = (id: string): SignedInAccount => ({
@@ -41,13 +44,16 @@ function croquetas(changes: Partial<RecipeInput> = {}): RecipeInput {
 
 function recipes() {
   const { repository, rows } = fakeRecipeRepository();
+  const { storage } = fakeObjectStorage();
+  const views = new RecipeViews(storage);
+  const bin = new EmptyPhotoBin(fakeDiscardedPhotos().discarded, storage, () => undefined);
   return {
     rows,
-    create: new CreateRecipe(repository),
-    replace: new ReplaceRecipe(repository),
-    get: new GetMyRecipe(repository),
-    list: new ListMyRecipes(repository),
-    remove: new DeleteRecipe(repository),
+    create: new CreateRecipe(repository, views),
+    replace: new ReplaceRecipe(repository, views),
+    get: new GetMyRecipe(repository, views),
+    list: new ListMyRecipes(repository, views),
+    remove: new DeleteRecipe(repository, bin),
   };
 }
 
@@ -128,6 +134,7 @@ describe('a private recipe (UXP-1)', () => {
         totalMinutes: 270,
         difficulty: 'hard',
         hasSteps: false,
+        photo: null,
       },
     ]);
   });

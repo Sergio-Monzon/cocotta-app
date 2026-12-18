@@ -1,0 +1,46 @@
+import type { DiscardedPhotos } from '../../src/recipes/application/ports/discarded-photos.js';
+import type { ObjectStorage } from '../../src/recipes/application/ports/object-storage.js';
+import type { PhotoStorageSettings } from '../../src/recipes/adapters/storage/photo-storage-settings.js';
+import { CodedError } from '../../src/shared/errors/coded-error.js';
+import { CODES } from '../../src/shared/errors/codes.js';
+
+/** For the tests that start the whole API and never touch a photo: nothing listens there. */
+export const NO_PHOTO_STORAGE: PhotoStorageSettings = {
+  endpoint: 'http://127.0.0.1:9',
+  publicEndpoint: 'http://127.0.0.1:9',
+  bucket: 'no-photos',
+  region: 'auto',
+  accessKeyId: 'test',
+  secretKey: 'test',
+};
+
+/** A storage in memory, which can stop answering. */
+export function fakeObjectStorage() {
+  const files = new Map<string, Buffer>();
+  const state = { down: false };
+  const unlessDown = (work: () => void): Promise<void> => {
+    if (state.down) return Promise.reject(new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE));
+    work();
+    return Promise.resolve();
+  };
+  const storage: ObjectStorage = {
+    put: (name, content) => unlessDown(() => files.set(name, content)),
+    delete: (name) => unlessDown(() => files.delete(name)),
+    signedUrl: (name) => Promise.resolve(`https://storage.example/${name}?signed`),
+  };
+  return { storage, files, state };
+}
+
+/** The notes of the table, without its trigger: what a recipe discards comes with `discard`. */
+export function fakeDiscardedPhotos() {
+  const notes = new Map<string, 'arriving' | 'due'>();
+  const discarded: DiscardedPhotos = {
+    expect: (key) => Promise.resolve(void notes.set(key, 'arriving')),
+    due: (limit) =>
+      Promise.resolve(
+        [...notes].flatMap(([key, state]) => (state === 'due' ? [key] : [])).slice(0, limit),
+      ),
+    forget: (key) => Promise.resolve(void notes.delete(key)),
+  };
+  return { discarded, notes, discard: (key: string) => notes.set(key, 'due') };
+}

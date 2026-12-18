@@ -11,6 +11,7 @@ import { KyselyAccountRepository } from '../../../../src/accounts/adapters/persi
 import { AppModule } from '../../../../src/app.module.js';
 import { identityOf } from '../../../support/fakes.js';
 import { ProbeController } from '../../../support/probe.controller.js';
+import { NO_PHOTO_STORAGE } from '../../../support/photo-fakes.js';
 
 // Nothing listens on port 1, and nothing here reaches the database: the lookup is replaced below.
 const UNREACHABLE_DATABASE = 'postgres://user:password@127.0.0.1:1/unused';
@@ -70,6 +71,7 @@ describe('Shutting down with a request in flight', () => {
         AppModule.forRoot({
           databaseUrl: UNREACHABLE_DATABASE,
           identity: { projectId: 'demo-cocotta' },
+          photos: NO_PHOTO_STORAGE,
         }),
       ],
       controllers: [ProbeController],

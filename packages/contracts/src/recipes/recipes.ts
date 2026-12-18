@@ -74,6 +74,8 @@ export const recipeResponseSchema = z.object({
     }),
   ),
   allergens: allergenDeclarationSchema,
+  /** Links that work for an hour at most, and are other ones in a later answer (D-PHOTOS). */
+  photo: z.object({ large: z.string(), small: z.string() }).nullable(),
 });
 
 /** «Mis recetas» (rc1 of G2 § 16). An object, so that the API checks it whole. */
@@ -85,6 +87,8 @@ export const recipeListResponseSchema = z.object({
       totalMinutes: z.number().nullable(),
       difficulty: z.enum(DIFFICULTY_IDS).nullable(),
       hasSteps: z.boolean(),
+      /** The link to the small copy. */
+      photo: z.string().nullable(),
     }),
   ),
 });

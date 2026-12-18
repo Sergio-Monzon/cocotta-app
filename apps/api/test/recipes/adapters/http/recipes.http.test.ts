@@ -79,6 +79,7 @@ describe('/recipes, the recipes of the session', () => {
       id: expect.any(String) as string,
       ingredients: [{ ...BODY.ingredients[0], linked: true, contains: ['milk'], mayContain: [] }],
       allergens: { status: 'declared', allergens: ['milk', 'celery'] },
+      photo: null,
     });
   });
 
@@ -91,7 +92,16 @@ describe('/recipes, the recipes of the session', () => {
     expect(replaced.json()).toMatchObject({ id, title: 'Croquetas' });
     const list = await call('GET', '/recipes');
     expect(recipeListResponseSchema.parse(list.json())).toEqual({
-      recipes: [{ id, title: 'Croquetas', totalMinutes: 270, difficulty: 'hard', hasSteps: true }],
+      recipes: [
+        {
+          id,
+          title: 'Croquetas',
+          totalMinutes: 270,
+          difficulty: 'hard',
+          hasSteps: true,
+          photo: null,
+        },
+      ],
     });
     const deleted = await call('DELETE', `/recipes/${id}`);
     expect([deleted.statusCode, deleted.body]).toEqual([204, '']);

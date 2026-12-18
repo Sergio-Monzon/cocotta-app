@@ -101,6 +101,7 @@ describe('migrations, on a real Postgres', () => {
     expect(await rowCounts(connected())).toEqual({
       accounts: 0,
       alias_keys: 0,
+      discarded_photos: 0,
       ingredient_names: 0,
       ingredients: 0,
       invitations: 0,

@@ -13,7 +13,10 @@ const LIST: Record<string, Pick<StoredRecipe['ingredients'][number], 'contains' 
 };
 
 /** The recipes of each account in memory. It locks nothing: a race only shows on Postgres. */
-export function fakeRecipeRepository() {
+export function fakeRecipeRepository({
+  onDiscard = () => undefined,
+  onKeep = () => undefined,
+}: { onDiscard?: (photoKey: string) => void; onKeep?: (photoKey: string) => void } = {}) {
   const rows = new Map<string, { accountId: string; recipe: StoredRecipe }>();
   let created = 0;
 
@@ -21,6 +24,7 @@ export function fakeRecipeRepository() {
     return {
       ...recipe,
       id,
+      photoKey: rows.get(id)?.recipe.photoKey ?? null,
       steps: [...recipe.steps],
       ingredients: recipe.ingredients.map(({ key, ...line }) => ({
         ...line,
@@ -49,6 +53,15 @@ export function fakeRecipeRepository() {
       rows.set(id, row);
       return Promise.resolve(row.recipe);
     },
+    setPhoto: (accountId, id, photoKey) => {
+      const recipe = own(accountId, id);
+      if (recipe === undefined) return Promise.resolve(undefined);
+      if (recipe.photoKey !== null && recipe.photoKey !== photoKey) onDiscard(recipe.photoKey);
+      if (photoKey !== null) onKeep(photoKey);
+      const changed = { ...recipe, photoKey };
+      rows.set(id, { accountId, recipe: changed });
+      return Promise.resolve(changed);
+    },
     find: (accountId, id) => Promise.resolve(own(accountId, id)),
     list: (accountId) =>
       Promise.resolve(
@@ -60,9 +73,15 @@ export function fakeRecipeRepository() {
             totalMinutes: recipe.totalMinutes,
             difficulty: recipe.difficulty,
             hasSteps: recipe.steps.length > 0,
+            photoKey: recipe.photoKey,
           })),
       ),
-    delete: (accountId, id) => Promise.resolve(own(accountId, id) !== undefined && rows.delete(id)),
+    delete: (accountId, id) => {
+      const recipe = own(accountId, id);
+      if (recipe === undefined) return Promise.resolve(false);
+      if (recipe.photoKey !== null) onDiscard(recipe.photoKey);
+      return Promise.resolve(rows.delete(id));
+    },
   };
   return { repository, rows };
 }

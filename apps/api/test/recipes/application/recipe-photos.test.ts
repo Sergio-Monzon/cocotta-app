@@ -1,0 +1,211 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { ImageProcessor } from '../../../src/recipes/application/ports/image-processor.js';
+import { CreateRecipe } from '../../../src/recipes/application/use-cases/create-recipe.js';
+import { DeleteRecipe } from '../../../src/recipes/application/use-cases/delete-recipe.js';
+import { EmptyPhotoBin } from '../../../src/recipes/application/use-cases/empty-photo-bin.js';
+import { GetMyRecipe } from '../../../src/recipes/application/use-cases/get-my-recipe.js';
+import { RecipeViews } from '../../../src/recipes/application/use-cases/recipe-view.js';
+import { RemoveRecipePhoto } from '../../../src/recipes/application/use-cases/remove-recipe-photo.js';
+import { SetRecipePhoto } from '../../../src/recipes/application/use-cases/set-recipe-photo.js';
+import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
+import { CodedError } from '../../../src/shared/errors/coded-error.js';
+import { CODES } from '../../../src/shared/errors/codes.js';
+import { fakeDiscardedPhotos, fakeObjectStorage } from '../../support/photo-fakes.js';
+import { fakeRecipeRepository } from '../../support/recipe-fakes.js';
+
+const signedIn = (id: string): SignedInAccount => ({
+  id,
+  emailVerified: true,
+  signedInAt: new Date('2026-12-18T08:00:00Z'),
+});
+const ANA = signedIn('ana');
+const BEA = signedIn('bea');
+const MB = 1024 * 1024;
+
+/** An upload that says whether anyone has read it. */
+function upload(...chunks: (string | number)[]) {
+  const state = { read: 0 };
+  async function* bytes() {
+    for (const chunk of chunks) {
+      state.read += 1;
+      yield await Promise.resolve(
+        typeof chunk === 'number' ? new Uint8Array(chunk) : Buffer.from(chunk),
+      );
+    }
+  }
+  return { state, [Symbol.asyncIterator]: bytes };
+}
+
+async function setUp() {
+  const bin = fakeDiscardedPhotos();
+  const { repository } = fakeRecipeRepository({
+    onDiscard: bin.discard,
+    onKeep: (key) => bin.notes.delete(key),
+  });
+  const { storage, files, state } = fakeObjectStorage();
+  const images = {
+    copiesOf: vi.fn<ImageProcessor['copiesOf']>((image) =>
+      Promise.resolve({
+        large: Buffer.from(`large ${image.toString()}`),
+        small: Buffer.from(`small ${image.toString()}`),
+      }),
+    ),
+  };
+  const onFailure = vi.fn();
+  const views = new RecipeViews(storage);
+  const emptyBin = new EmptyPhotoBin(bin.discarded, storage, onFailure);
+  let keys = 0;
+  const { id } = await new CreateRecipe(repository, views).execute(ANA, {
+    title: 'Croquetas',
+    ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
+    steps: [],
+    servings: null,
+    activeMinutes: null,
+    totalMinutes: null,
+    difficulty: null,
+    photoAlt: '',
+    addedAllergens: [],
+  });
+  return {
+    id,
+    files,
+    state,
+    images,
+    onFailure,
+    notes: bin.notes,
+    storage,
+    emptyBin,
+    set: new SetRecipePhoto(repository, bin.discarded, images, storage, emptyBin, views, () => {
+      keys += 1;
+      return `key-${String(keys)}`;
+    }),
+    removePhoto: new RemoveRecipePhoto(repository, emptyBin),
+    remove: new DeleteRecipe(repository, emptyBin),
+    photoOf: async () => (await new GetMyRecipe(repository, views).execute(ANA, id)).photo,
+  };
+}
+
+describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
+  it('keeps two copies and never the original, and answers a link to each', async () => {
+    const { set, id, files, notes } = await setUp();
+
+    const recipe = await set.execute(ANA, id, upload('cro', 'quetas'));
+
+    expect([...files].map(([name, content]) => [name, content.toString()])).toEqual([
+      ['key-1/large.webp', 'large croquetas'],
+      ['key-1/small.webp', 'small croquetas'],
+    ]);
+    expect(recipe.photo).toEqual({
+      large: 'https://storage.example/key-1/large.webp?signed',
+      small: 'https://storage.example/key-1/small.webp?signed',
+    });
+    expect(notes.size).toBe(0);
+  });
+
+  it('deletes the files of the photo that it replaces', async () => {
+    const { set, id, files, notes } = await setUp();
+    await set.execute(ANA, id, upload('one'));
+
+    await set.execute(ANA, id, upload('two'));
+
+    expect([...files.keys()]).toEqual(['key-2/large.webp', 'key-2/small.webp']);
+    expect(notes.size).toBe(0);
+  });
+
+  it('deletes the files with the photo, and with the recipe', async () => {
+    const first = await setUp();
+    await first.set.execute(ANA, first.id, upload('one'));
+    await first.removePhoto.execute(ANA, first.id);
+    expect(await first.photoOf()).toBeNull();
+    expect(first.files.size).toBe(0);
+    await first.removePhoto.execute(ANA, first.id);
+
+    const second = await setUp();
+    await second.set.execute(ANA, second.id, upload('one'));
+    await second.remove.execute(ANA, second.id);
+    expect(second.files.size).toBe(0);
+  });
+
+  it('reads nothing of an upload for a recipe of someone else', async () => {
+    const { set, removePhoto, id, files } = await setUp();
+    const photo = upload('croquetas');
+
+    await expect(set.execute(BEA, id, photo)).rejects.toThrow(
+      new CodedError(CODES.RECIPE_NOT_FOUND),
+    );
+    await expect(removePhoto.execute(BEA, id)).rejects.toThrow(
+      new CodedError(CODES.RECIPE_NOT_FOUND),
+    );
+    expect(photo.state.read).toBe(0);
+    expect(files.size).toBe(0);
+  });
+
+  it('takes 10 MB, and stops reading as soon as there is more', async () => {
+    const { set, id, images } = await setUp();
+
+    await set.execute(ANA, id, upload(5 * MB, 5 * MB));
+    expect(images.copiesOf).toHaveBeenCalledTimes(1);
+
+    const tooBig = upload(5 * MB, 5 * MB, 1, 5 * MB);
+    await expect(set.execute(ANA, id, tooBig)).rejects.toThrow(
+      new CodedError(CODES.PHOTO_TOO_LARGE),
+    );
+    expect(tooBig.state.read).toBe(3);
+    expect(images.copiesOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the photo that it had when the new one cannot be stored', async () => {
+    const { set, id, state, photoOf, notes, files } = await setUp();
+    await set.execute(ANA, id, upload('one'));
+    const before = await photoOf();
+    state.down = true;
+
+    await expect(set.execute(ANA, id, upload('two'))).rejects.toThrow(
+      new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE),
+    );
+
+    expect(await photoOf()).toEqual(before);
+    expect(files.size).toBe(2);
+    // Noted before anything was stored, so whatever arrived will go.
+    expect([...notes]).toEqual([['key-2', 'arriving']]);
+  });
+
+  it('keeps the note of a photo that the storage could not delete, and tries again', async () => {
+    const { set, removePhoto, id, state, files, notes, onFailure, emptyBin } = await setUp();
+    await set.execute(ANA, id, upload('one'));
+    state.down = true;
+
+    // What the person asked for is done, so it does not fail.
+    await removePhoto.execute(ANA, id);
+
+    expect(onFailure).toHaveBeenCalledOnce();
+    expect([...notes]).toEqual([['key-1', 'due']]);
+    state.down = false;
+    await emptyBin.execute();
+    expect(files.size).toBe(0);
+    expect(notes.size).toBe(0);
+  });
+
+  it('receives eight photos at once, and answers the ninth that it is busy', async () => {
+    const { set, id } = await setUp();
+    let finish = () => {};
+    const waiting = new Promise<void>((resolve) => (finish = resolve));
+    const slow = {
+      async *[Symbol.asyncIterator]() {
+        await waiting;
+        yield Buffer.from('slow');
+      },
+    };
+    const eight = Array.from({ length: 8 }, () => set.execute(ANA, id, slow));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const ninth = upload('ninth');
+    await expect(set.execute(ANA, id, ninth)).rejects.toThrow(new CodedError(CODES.PHOTO_BUSY));
+    expect(ninth.state.read).toBe(0);
+
+    finish();
+    await Promise.all(eight);
+    await expect(set.execute(ANA, id, upload('later'))).resolves.toBeDefined();
+  });
+});

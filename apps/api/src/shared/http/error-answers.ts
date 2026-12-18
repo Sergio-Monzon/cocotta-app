@@ -22,6 +22,12 @@ const STATUS = {
   // A recipe (ADR-0015). One of someone else answers the same 404 as one that never was.
   [CODES.RECIPE_INVALID]: 400,
   [CODES.RECIPE_NOT_FOUND]: 404,
+  // The photo of a recipe (ADR-0016).
+  [CODES.PHOTO_FORMAT_UNSUPPORTED]: 415,
+  [CODES.PHOTO_TOO_LARGE]: 413,
+  [CODES.PHOTO_UNREADABLE]: 422,
+  [CODES.PHOTO_BUSY]: 503,
+  [CODES.PHOTO_STORAGE_UNAVAILABLE]: 503,
   // The sign-up (ADR-0011). A rule of the domain: the request itself is wrong.
   [CODES.INVITATION_CODE_INVALID]: 400,
   [CODES.EMAIL_INVALID]: 400,

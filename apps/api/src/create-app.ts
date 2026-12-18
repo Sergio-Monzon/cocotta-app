@@ -4,12 +4,14 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { AppModule } from './app.module.js';
+import type { PhotoStorageSettings } from './recipes/adapters/storage/photo-storage-settings.js';
 import type { corsOptions } from './shared/http/cors.js';
 
 /** What `main.ts` reads from the environment and checks before the app exists. */
 export interface ApiSettings {
   databaseUrl: string;
   identity: IdentitySettings;
+  photos: PhotoStorageSettings;
   cors: ReturnType<typeof corsOptions>;
 }
 
@@ -19,11 +21,11 @@ export interface ApiSettings {
  * `options`, to keep the logs of NestJS quiet.
  */
 export async function createApp(
-  { databaseUrl, identity, cors }: ApiSettings,
+  { databaseUrl, identity, photos, cors }: ApiSettings,
   options: NestApplicationOptions = {},
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ databaseUrl, identity }),
+    AppModule.forRoot({ databaseUrl, identity, photos }),
     new FastifyAdapter(),
     options,
   );

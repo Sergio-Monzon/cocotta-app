@@ -22,6 +22,8 @@ export interface StoredLine extends IngredientLine {
 
 export interface StoredRecipe extends Omit<RecipeToStore, 'ingredients' | 'steps'> {
   readonly id: string;
+  /** The random name of its photo, if it has one (ADR-0016). */
+  readonly photoKey: string | null;
   readonly ingredients: StoredLine[];
   readonly steps: string[];
 }
@@ -33,6 +35,7 @@ export interface RecipeSummary {
   readonly totalMinutes: number | null;
   readonly difficulty: Difficulty | null;
   readonly hasSteps: boolean;
+  readonly photoKey: string | null;
 }
 
 /**
@@ -44,6 +47,15 @@ export interface RecipeRepository {
   /** Replaces the whole recipe at once. `undefined` if the account has no such recipe. */
   replace(accountId: string, id: string, recipe: RecipeToStore): Promise<StoredRecipe | undefined>;
   find(accountId: string, id: string): Promise<StoredRecipe | undefined>;
+  /**
+   * Gives the recipe a photo whose files are already stored, or takes it out with `null`. The photo
+   * it had is discarded in the same change. `undefined` if the account has no such recipe.
+   */
+  setPhoto(
+    accountId: string,
+    id: string,
+    photoKey: string | null,
+  ): Promise<StoredRecipe | undefined>;
   /** The last one saved first. */
   list(accountId: string): Promise<RecipeSummary[]>;
   /** Whether there was such a recipe to delete. */

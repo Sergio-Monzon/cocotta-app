@@ -46,4 +46,6 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'GET', path: '/recipes/{id}', access: 'verified' },
   { method: 'PUT', path: '/recipes/{id}', access: 'verified' },
   { method: 'DELETE', path: '/recipes/{id}', access: 'verified' },
+  { method: 'PUT', path: '/recipes/{id}/photo', access: 'verified' },
+  { method: 'DELETE', path: '/recipes/{id}/photo', access: 'verified' },
 ];

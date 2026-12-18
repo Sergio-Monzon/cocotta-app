@@ -71,6 +71,21 @@ services:
       timeout: 3s
       retries: 30
 
+  # One-shot step: creates the bucket of the photos, if it is not there yet, and exits (ADR-0016). The
+  # image of the storage brings its own client. Dependabot keeps both in the same version.
+  photo-bucket:
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
+    entrypoint: ['sh', '-c']
+    command:
+      - mcli alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mcli mb --ignore-existing local/recipe-photos
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cocotta-dev-only}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-cocotta-dev-only}
+    depends_on:
+      minio:
+        condition: service_healthy
+
   # One-shot step: applies the pending migrations and exits. Same image as the API.
   migrate:
     build:
@@ -129,6 +144,14 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://127.0.0.1:${WEB_PORT:-8080},http://localhost:${WEB_PORT:-8080},http://localhost:5173}
       # The Firebase Auth emulator and its demo project (`x-firebase-emulator`, above).
       <<: *firebase-emulator
+      # The storage above, under two names: the API finds it in this network, and the browser, on
+      # this machine. Each link to a photo is signed for the second one (ADR-0016).
+      PHOTO_STORAGE_ENDPOINT: http://minio:9000
+      PHOTO_STORAGE_PUBLIC_ENDPOINT: http://127.0.0.1:${MINIO_PORT:-9000}
+      PHOTO_STORAGE_BUCKET: recipe-photos
+      PHOTO_STORAGE_REGION: auto
+      PHOTO_STORAGE_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-cocotta-dev-only}
+      PHOTO_STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-cocotta-dev-only}
       # Sentry stays off with an empty DSN, which is the default (ADR-0006). `.env.example` says how
       # to turn it on for a test.
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -143,6 +166,8 @@ services:
       seed:
         condition: service_completed_successfully
       demo-accounts:
+        condition: service_completed_successfully
+      photo-bucket:
         condition: service_completed_successfully
       firebase-auth:
         condition: service_healthy

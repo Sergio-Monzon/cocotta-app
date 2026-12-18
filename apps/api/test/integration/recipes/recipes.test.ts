@@ -124,6 +124,7 @@ describe('/recipes, on a real Postgres', () => {
         { ...BODY.ingredients[3], linked: true, contains: [], mayContain: [] },
       ],
       allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
+      photo: null,
     });
     expect(await read(recipe.id)).toEqual(recipe);
   });

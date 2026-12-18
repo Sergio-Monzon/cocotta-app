@@ -15,7 +15,7 @@ import { promisify } from 'node:util';
 
 const ROOT = join(import.meta.dirname, '..');
 /** The one-shot steps that the API waits for in `compose.yaml`, in the order they run. */
-export const SETUP_STEPS = ['migrate', 'seed', 'demo-accounts'];
+export const SETUP_STEPS = ['migrate', 'seed', 'demo-accounts', 'photo-bucket'];
 /** Docker's state for a container that was created and never started. */
 const NEVER_STARTED = 'created';
 const INJECTED_EXIT_CODE = 1;
