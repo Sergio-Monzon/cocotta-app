@@ -1,6 +1,6 @@
 # ADR-0004 · Capas del código y ubicación de los datos
 
-**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3) el 2026-11-30 (el apagado con conexiones abiertas, M2, T6) y el 2026-12-01 (la API depende del dominio, M2, T7) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
+**Estado:** aceptada; actualizada el 2026-11-25 (el ejecutor de las semillas impide un `COMMIT`, M2, T1; la conexión y el esquema, M2, T3), el 2026-11-30 (el apagado con conexiones abiertas, M2, T6), el 2026-12-01 (la API depende del dominio, M2, T7) y el 2026-12-18 (Silo en lugar de `pgsty/minio`, M3) · **Fecha:** 2026-11-04 · **Decide:** Product Owner · **Registro:** TFM-10 · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), que no fijaba dónde vive cada capa, y sustituye su punto sobre los datos de demo
 
 ## Decisión
 
@@ -127,12 +127,16 @@ Comprobado el 4/11/2026: `minio/minio` no existe en Docker Hub (`pull access den
 
 | Opción | Por qué sí o por qué no |
 | --- | --- |
-| **`pgsty/minio`, fijado por digest** | **Elegida.** Fork comunitario, AGPL como el original: es el mismo programa, con las mismas variables y la misma API de S3. Son 54 MB comprimidos, y el digest impide que cambie sin querer |
+| **`pgsty/silo`, fijado por digest** | **Elegida el 18/12/2026** (P-40, lo decide el PO). Es el nombre nuevo de `pgsty/minio`, la elegida en M0: un fork comunitario, AGPL como el original, con las mismas variables y la misma API de S3. Son 62 MB comprimidos, y el digest impide que cambie sin querer |
 | Compilar el código archivado | Funciona (comprobado: 78 s con `golang:1.24.13-trixie`) y no depende de terceros, así que es la salida si el fork desaparece. Pero nadie lo corrige, añade otro `Dockerfile` y esa espera se repite en cada clon y en cada CI sin caché |
 | AIStor Free, de MinIO | Exige una licencia, así que un clon nuevo ya no arrancaría sin pasos extra |
 | Otro almacenamiento S3 | Contradiría ADR-0001, que dice MinIO en local. Aun así, cambiarlo sería poco trabajo: está detrás del puerto `ObjectStorage` |
 
-**El riesgo:** es de terceros, y el proyecto ya publica sus versiones nuevas con otro nombre, `pgsty/silo`, así que esta imagen no cambia desde el 4/8/2026. Se acepta porque solo se ejecuta en local, en `127.0.0.1`, con contraseñas de usar y tirar, y nunca llega a producción, donde se usa R2.
+**Por qué se cambia:** con el nombre viejo, la imagen no se actualiza desde el 4/8/2026. Con el nuevo, la última es del 15/12/2026, y Dependabot propone las siguientes.
+
+**Comprobado el 18/12/2026,** en un proyecto de Compose aparte: Silo lee el volumen que escribió `pgsty/minio`, así que nadie tiene que borrar sus datos; una URL firmada responde 200, 403 al caducar, y 403 sin firma. La imagen conserva `curl`, que usa la comprobación de salud. El servicio de Compose y sus variables siguen llamándose `minio` y `MINIO_*`, los nombres que lee el programa.
+
+**El riesgo:** es de terceros, y no consta ninguna auditoría externa. Se acepta porque solo se ejecuta en local y en la CI, en `127.0.0.1`, con contraseñas de usar y tirar y fotos de prueba, y nunca llega a producción, donde se usa R2.
 
 ## Web
 

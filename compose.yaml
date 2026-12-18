@@ -40,8 +40,9 @@ services:
       retries: 30
 
   minio:
-    # MinIO no longer publishes images, so this is a community fork, pinned by digest (ADR-0004).
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    # MinIO no longer publishes images, so this is Silo, the community fork that keeps its program,
+    # its variables and its S3 API, pinned by digest (ADR-0004).
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
     command: ['server', '/data']
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cocotta-dev-only}
