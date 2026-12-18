@@ -1,6 +1,6 @@
 # ADR-0015 · Recetas: la lista curada de ingredientes y los alérgenos que se declaran solos
 
-**Estado:** aceptada el 2026-12-18 · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
+**Estado:** aceptada el 2026-12-18; actualizada ese día con las tablas de la lista y su búsqueda (M3, T4) · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
 
 Las fotos tendrán su propio ADR, con la tarea T6.
 
@@ -37,6 +37,17 @@ Vocabulario:
 
 - **Es propia,** de 299 ingredientes, y la revisa el PO ([`docs/ingredientes.md`](../ingredientes.md), D-INGLIST).
 - **Vive en la base de datos,** cargada por una migración. No es un dato de demo: sin ella, las recetas no declaran alérgenos.
+
+- **Dos tablas:** `ingredients`, con su nombre y sus alérgenos, y `ingredient_names`, con cada nombre que lo encuentra. La clave del nombre es la clave primaria, así que un nombre solo puede significar un ingrediente.
+- **La búsqueda es `GET /ingredients?q=…`,** con sesión y el correo verificado. No es pública porque solo la necesita quien escribe una receta. Da diez como mucho, en este orden:
+  1. el que se llama justo así;
+  2. los que empiezan por el texto;
+  3. los que tienen una palabra que empieza por él;
+  4. los que se le parecen, por si hay un error al escribir (`pg_trgm`, a partir de 0,3).
+- **«Manteca» ofrece la de cerdo y la mantequilla,** que lleva leche y es lo que significa en Argentina. Es la razón de ese 0,3: con 0,5 se pierde, y una prueba lo comprueba.
+- **No usa `unaccent`,** como decía el plan: la clave ya llega sin tildes desde el dominio, con la misma regla que vincula los ingredientes.
+- **Sin índice de trigramas:** con unos 600 nombres, la consulta tarda de 3 a 5 ms en local.
+- **Una consulta que no cumple el contrato** responde 400 `REQUEST_QUERY_INVALID`, con `@ContractQuery`, igual que `@ContractBody` para el cuerpo.
 
 ### 4. Las elecciones técnicas
 

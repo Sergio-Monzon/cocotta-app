@@ -17,3 +17,10 @@ export { API_ERROR_CODES, apiErrorSchema } from './errors/api-error.js';
 export type { ApiError, ApiErrorCode } from './errors/api-error.js';
 export { healthResponseSchema } from './health/health-response.js';
 export type { HealthResponse } from './health/health-response.js';
+export {
+  ALLERGEN_IDS,
+  ingredientSchema,
+  ingredientSearchQuerySchema,
+  ingredientSearchResponseSchema,
+} from './recipes/ingredients.js';
+export type { IngredientSearchQuery, IngredientSearchResponse } from './recipes/ingredients.js';

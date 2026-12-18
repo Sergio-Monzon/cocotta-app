@@ -68,6 +68,22 @@ export interface paths {
         patch: operations["MeController_changeAlias"];
         trace?: never;
     };
+    "/ingredients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["IngredientsController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -75,7 +91,7 @@ export interface components {
         ApiError: {
             statusCode: number;
             /** @enum {string} */
-            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
+            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
         };
     };
     responses: never;
@@ -466,6 +482,71 @@ export interface operations {
             };
             /** @description The alias is not available: in use, retired, or confusable with either (ALIAS_UNAVAILABLE); or the alias changed less than 30 local days ago (ALIAS_CHANGE_TOO_SOON), and `GET /me` says from which day it can. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    IngredientsController_search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ingredients of the curated list whose names fit the text, the best first and ten at most. Accents and capitals do not matter, and a typing mistake still finds its ingredient. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ingredients: {
+                            name: string;
+                            matchedName: string | null;
+                            contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        }[];
+                    };
+                };
+            };
+            /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

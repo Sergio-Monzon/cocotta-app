@@ -1,6 +1,6 @@
 # M3 · Recetas
 
-**Objetivo:** que una persona con cuenta pueda crear, ver, editar y borrar sus recetas privadas en la demo, con foto, ingredientes, alérgenos y dificultad. **Rama:** `feat/m3-foundations`, desde `develop` en `b9232f2`; después, una por tramo. **Entrega:** `ask-on-risk`, con un PR por tramo contra `develop` y la versión `v0.4.0` al cerrar. **Pruebas:** primero en rojo. `pnpm test`, `pnpm test:integration`, `pnpm test:web`, `pnpm test:stories` y `pnpm test:e2e`.
+**Objetivo:** que una persona con cuenta pueda crear, ver, editar y borrar sus recetas privadas en la demo, con foto, ingredientes, alérgenos y dificultad. **Rama:** una por tramo, desde `develop`. Tramo 1: PR #83 (`6e14841`), con las decisiones, Silo y el dominio. **Entrega:** `ask-on-risk`, con un PR por tramo contra `develop` y la versión `v0.4.0` al cerrar. **Pruebas:** primero en rojo. `pnpm test`, `pnpm test:integration`, `pnpm test:web`, `pnpm test:stories` y `pnpm test:e2e`.
 
 ## Specs
 
@@ -41,7 +41,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos va con T6.
 - [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
-- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción.
+- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
 - [ ] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9).
 - [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
 - [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
@@ -86,3 +86,5 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - **L19** · 2026-12-18 · **Los 47 textos en borrador, aprobados** por el PO: «Sí, apruebo los textos y el resto de los borradores».
 - **L20** · 2026-12-18 · **T3 hecha, el dominio.** RED: tres archivos de prueba sin sus módulos. GREEN: 64 pruebas nuevas, 466 en total, con el 100 % de cobertura. `declareAllergens` se prueba con propiedades: nunca pierde un alérgeno de un ingrediente ni uno añadido, y nunca inventa ninguno. Una prueba encontró que un carácter de control dejaba un espacio de más en un paso. Revisión nativa: riesgo medio, `under_budget`. Risk: none.
 - **L21** · 2026-12-18 · **ADR-0015, aceptado, y un solo PR para el tramo 1** (los documentos, Silo y el dominio), por los minutos de Actions: «Sí, acepto el ADR-0015, súbelo y abre el PR».
+- **L22** · 2026-12-18 · El PO fusiona el PR #83: «Ya está mergeado, prepara las tablas y el buscador».
+- **L23** · 2026-12-18 · **T4, las tablas y la búsqueda.** RED: los módulos no existían, y faltaba `REQUEST_QUERY_INVALID`. GREEN: 595 pruebas rápidas de la API, y 22 de integración de la lista, que busca en los 299 ingredientes de `docs/ingredientes.md` y encuentra cada uno por todos sus nombres. Mutaciones, cada una con la prueba que falla: el parecido en 0,5 («manteca» y «choriso»), `like` en lugar de `starts_with` («%» y «_»), la ruta pública (la matriz y la sesión) y sin el orden por sitio («trigo»). Esa última sobrevivió al principio, y una muestra de búsquedas enseñó que se prefería un sinónimo al nombre propio: los dos tienen ya su prueba. Risk: none.

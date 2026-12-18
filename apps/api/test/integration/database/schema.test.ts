@@ -26,6 +26,8 @@ const COLUMNS = {
     'updated_at',
   ],
   alias_keys: ['key'],
+  ingredient_names: ['ingredient_id', 'key', 'name'],
+  ingredients: ['contains', 'id', 'may_contain', 'name'],
   invitations: ['code_hash', 'created_at', 'expires_at', 'taken_email_attempts', 'used_at'],
 } as const satisfies { [Table in keyof Database]: readonly (keyof Database[Table])[] };
 

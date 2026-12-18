@@ -2,6 +2,7 @@ import {
   apiErrorSchema,
   changeAliasRequestSchema,
   healthResponseSchema,
+  ingredientSearchResponseSchema,
   meResponseSchema,
   signUpRequestSchema,
   signUpResponseSchema,
@@ -233,6 +234,28 @@ describe('createOpenApiDocument', () => {
   });
 
   // The guard's 503 keeps the words that the document already published for every route.
+  it('describes GET /ingredients with its query, its contract and its error', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const search = document.paths['/ingredients']?.get;
+
+    expect(search?.parameters).toEqual([
+      { name: 'q', in: 'query', required: true, schema: { type: 'string', maxLength: 80 } },
+    ]);
+    expect(search?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: ingredientSearchResponseSchema['~standard'].jsonSchema.output({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(search?.responses['400']).toMatchObject({
+      content: { 'application/json': { schema: ERROR } },
+    });
+    expect(Object.keys(search?.responses ?? {})).toEqual(['200', '400', '401', '403', '503']);
+  });
+
   it('documents the 503 of the guard with its published words', async () => {
     const document = await createOpenApiDocument(documentedApi());
 

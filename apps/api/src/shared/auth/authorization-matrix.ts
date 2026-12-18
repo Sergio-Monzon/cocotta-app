@@ -36,4 +36,7 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // Deleting the account, which nothing undoes: a session that was not revoked and a sign-in of 5
   // minutes ago at most, the password typed again just before (D-DELETERECENT, D-DELETEAPI).
   { method: 'DELETE', path: '/me', access: 'recent-sign-in' },
+  // The curated list of ingredients, the same for everyone and about no one. Only whoever writes a
+  // recipe needs it, so it is not public (ADR-0015).
+  { method: 'GET', path: '/ingredients', access: 'verified' },
 ];

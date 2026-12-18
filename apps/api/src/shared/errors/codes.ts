@@ -104,6 +104,8 @@ const codes = {
   PASSWORD_TOO_SHORT: 'PASSWORD_TOO_SHORT',
   /** The body of the request is not what the contract of its endpoint describes. */
   REQUEST_BODY_INVALID: 'REQUEST_BODY_INVALID',
+  /** The query of the request is not what the contract of its endpoint describes. */
+  REQUEST_QUERY_INVALID: 'REQUEST_QUERY_INVALID',
   /**
    * The route asks for a sign-in of 5 minutes ago at most, and the token says that the person typed
    * the password longer ago: deleting the account (D-DELETERECENT, D-DELETEAPI).

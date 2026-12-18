@@ -6,6 +6,7 @@ import { SessionGuard } from './accounts/adapters/http/session.guard.js';
 import { IdentityModule } from './accounts/adapters/identity/identity.module.js';
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { HealthModule } from './health/health.module.js';
+import { RecipesModule } from './recipes/recipes.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
 import { AnswerErrorsFilter } from './shared/http/answer-errors.filter.js';
 
@@ -21,7 +22,7 @@ export interface AppSettings {
  * document reads, without running any provider, and the tests give it stand-ins for both.
  */
 @Module({
-  imports: [HealthModule, AccountsModule],
+  imports: [HealthModule, AccountsModule, RecipesModule],
   providers: [
     // Every route of every module, also those of a test, asks for a session with a verified email
     // unless it says otherwise: it denies by default (ADR-0011).

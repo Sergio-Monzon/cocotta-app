@@ -1,3 +1,4 @@
+import type { Allergen } from '@cocotta/domain';
 import { Kysely, PostgresDialect, type Generated } from 'kysely';
 import { Pool, types, type CustomTypesConfig } from 'pg';
 
@@ -59,9 +60,30 @@ export interface InvitationsTable {
   taken_email_attempts: Generated<number>;
 }
 
+/** The curated list of ingredients (ADR-0015). */
+export interface IngredientsTable {
+  /** The key of its name with hyphens, which never changes. */
+  id: string;
+  name: string;
+  /** What it always has, and a recipe that uses it declares (D-ALLERGENLOCK). */
+  contains: Allergen[];
+  /** What some brands have: only a reason to read the label (D-INGLABEL). */
+  may_contain: Allergen[];
+}
+
+/** Every name that finds an ingredient, its own one too. */
+export interface IngredientNamesTable {
+  /** The `ingredientKey` of the name: a name means one ingredient. */
+  key: string;
+  ingredient_id: string;
+  name: string;
+}
+
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
+  ingredient_names: IngredientNamesTable;
+  ingredients: IngredientsTable;
   invitations: InvitationsTable;
 }
 
