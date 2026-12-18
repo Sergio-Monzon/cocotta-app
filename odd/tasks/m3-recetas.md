@@ -8,7 +8,23 @@ Salen del Plan del TFM de la bóveda (§ 2, § 3 y la fila M3, 4-5,5 semanas) y 
 
 - **S1 · Alcance** (D-M3SCOPE). «El servidor y las cuatro pantallas»: «Mis recetas», la ficha, el formulario para crear y editar, y la confirmación para borrar. Fuera, en M4: publicar, el perfil público, explorar, buscar recetas, las colecciones, la tarjeta sin foto y la barra de pestañas.
 - **S2 · Láminas antes que código.** G2 no tiene ninguna de las cuatro pantallas. Se redactan en G2, y el PO aprueba las pantallas y los textos antes de construirlas, como en M2.
-- **S3 · La receta es privada** (UXP-1). Solo la ve quien la escribió, tampoco con la dirección directa. Sin título o sin ingredientes no se guarda, y se dice qué falta. Campos: título, ingredientes, pasos, tiempo, raciones, foto opcional con su texto alternativo y alérgenos, opcionales mientras es privada. _Pendiente:_ los límites de cada campo y si hay borradores.
+- **S3 · La receta es privada** (UXP-1). Solo la ve quien la escribió, tampoco con la dirección directa. Sin título o sin ingredientes no se guarda, y se dice qué falta. Campos: título, ingredientes, pasos, tiempo, raciones, foto opcional con su texto alternativo y alérgenos, opcionales mientras es privada. Límites (D-RECIPELIMITS):
+
+  | Campo | ¿Obligatorio? | Límite |
+  | --- | --- | --- |
+  | Título | Sí | de 3 a 80 caracteres |
+  | Ingredientes | Sí, al menos uno | hasta 50 |
+  | Nombre de un ingrediente no vinculado | Sí, en esa línea | hasta 80 caracteres |
+  | Nota de un ingrediente | No | hasta 100 caracteres |
+  | Pasos | No, mientras sea privada | hasta 40, de 1.000 caracteres cada uno |
+  | Raciones | No | de 1 a 50 |
+  | Tiempo activo | No | hasta 24 horas |
+  | Tiempo total | No, y nunca menor que el activo | hasta 7 días |
+  | Alérgenos | No, mientras sea privada | los 14 |
+  | Texto alternativo de la foto | No; vacío, «Foto de la receta: [título]» | hasta 200 caracteres |
+
+  No hay un estado «borrador»: la receta se guarda a medias. Sin pasos o sin tiempo activo no hay dificultad, y la ficha dice qué falta. _Pendiente:_ si se recupera un formulario sin guardar.
+
 - **S4 · Los ingredientes** (TEC-1, TEC-2 y HAB-4, reducidos). «Una lista curada de 150-300 ingredientes comunes», en una migración, con sus alérgenos asignados a mano y marcados como «declarados, no verificados». Se busca con `pg_trgm` y `unaccent`. Lo que no está queda como texto libre, «no vinculado», con icono y texto, y no impide guardar. La lista es propia: la redacta Claude y el PO revisa los alérgenos (D-INGLIST, `docs/ingredientes.md`). «Manteca» ofrece la de cerdo y la mantequilla, sin elegir. Cuando la apruebe, la migración pasa a ser la fuente. **«Contiene» propone el alérgeno; «Según la marca» solo muestra un aviso para mirar la etiqueta,** como «puede llevar leche o soja», y nunca añade nada a lo declarado (D-INGLABEL). Cada línea se escribe por partes: cantidad, unidad, ingrediente y nota (D-INGLINE). Solo el ingrediente es obligatorio. Las unidades son g, kg, ml, l, cucharada, cucharadita, taza, unidad, diente, pizca y «al gusto»; lo que no encaje va en la nota.
 - **S5 · Los alérgenos** (LEG-3 y ACC-3). Los declara quien escribe la receta, con sugerencias a partir de los ingredientes. El dominio distingue «declarado» de «no declarado»: nunca un valor que signifique «no tiene». «Sin alérgenos declarados por quien publicó la receta» nunca aparece junto a «Contiene». Pruebas de propiedades con fast-check y Stryker manual al cerrar (TFM-12).
 - **S6 · La dificultad** (TEC-6). Fácil, Media o Difícil, calculada en el dominio al guardar. Los ingredientes no vinculados no la cambian. Suma los puntos de tres datos (D-DIFFICULTY): pasos (hasta 5, 0; de 6 a 10, 1; 11 o más, 2), tiempo activo (hasta 30 min, 0; de 31 a 60, 1; más de 60, 2) y técnicas marcadas (ninguna o una, 0; dos o tres, 1; cuatro o más, 2). De 0 a 1, Fácil; de 2 a 3, Media; 4 o más, Difícil. Los utensilios, que pedía el backlog, quedan fuera. Las técnicas salen de una lista cerrada y opcional de unas doce, que el PO aprueba con las láminas.
@@ -46,3 +62,4 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - **L6** · 2026-12-18 · **D-INGLABEL,** decisión del PO: «Sí, usa la columna como aviso de la etiqueta».
 - **L7** · 2026-12-18 · **D-INGLINE,** decisión del PO frente a escribir la cantidad como texto libre: «Sí, por partes, con cantidad, unidad, ingrediente y nota». La lista de la compra, que es una ampliación del plan (TEC-4), necesita sumar cantidades.
 - **L8** · 2026-12-18 · **D-DIFFICULTY,** decisión del PO: «Sí, con esos tres datos y sin utensilios». El límite que acepta: sin técnicas marcadas, una receta puede salir más fácil de lo que es. Ejemplos, para las pruebas del dominio: ensalada mixta (3 pasos, 15 min, ninguna técnica), Fácil con 0; bizcocho de yogur (7, 20 min, una), Fácil con 1; tortilla de patatas (6, 40 min, dos), Media con 3; croquetas de jamón (9, 75 min, tres), Difícil con 4.
+- **L9** · 2026-12-18 · **D-RECIPELIMITS,** decisión del PO sobre la tabla de S3: «Sí, me sirven esos campos y límites». Al publicar, en M4, se exige también lo que falte, como los pasos y la declaración de alérgenos.
