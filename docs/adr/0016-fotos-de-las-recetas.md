@@ -28,6 +28,7 @@
 | La instancia ya está recibiendo ocho fotos | 503 `PHOTO_BUSY` |
 | El almacén no responde | 503 `PHOTO_STORAGE_UNAVAILABLE`, y la receta se queda con la foto que tenía |
 
+- **Solo esa ruta acepta un archivo.** Fastify conoce los tipos de un cuerpo para todo el servidor, así que las demás lo rechazan con 415 `CONTENT_TYPE_UNSUPPORTED`.
 - **El formato se mira en el contenido,** no en lo que dice la petición ni en el nombre del archivo.
 - **Recibe ocho a la vez como mucho, y abre una.** Las demás esperan su turno. Medido el 19/12/2026 en la imagen de la API con 512 MB, los de la demo, y ocho subidas a la vez: con dos imágenes abiertas, los PNG de 50 megapíxeles llegaban al límite; con una, el pico es de 448 MB, y las ocho tardan unos 4 s.
 - **Lo que queda de una foto rechazada se descarta según llega.** Si no, la siguiente petición del navegador por la misma conexión se quedaba sin respuesta.

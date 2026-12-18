@@ -164,6 +164,25 @@ describe('/recipes/{id}/photo', () => {
     }
   });
 
+  // Fastify knows the types of a body for the whole server, and only this route takes a file.
+  it.each([
+    ['POST', '/accounts'],
+    ['POST', '/recipes'],
+    ['PUT', '/recipes/11111111-1111-4111-8111-111111111111'],
+    ['PATCH', '/me'],
+  ])('refuses a file for %s %s, as before there were photos', async (method, path) => {
+    for (const type of ['application/octet-stream', 'image/jpeg']) {
+      const response = await fetch(`${url}${path}`, {
+        method,
+        headers: { ...as('ana'), 'content-type': type },
+        body: new Uint8Array(photo),
+      });
+
+      expect(response.status).toBe(415);
+      expect(await response.json()).toEqual({ statusCode: 415, code: 'CONTENT_TYPE_UNSUPPORTED' });
+    }
+  });
+
   it('refuses whoever has no session before it reads the photo', async () => {
     const id = await newRecipe();
     let sent = 0;

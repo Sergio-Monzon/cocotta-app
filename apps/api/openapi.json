@@ -2768,6 +2768,7 @@
               "REQUEST_QUERY_INVALID",
               "RECIPE_INVALID",
               "RECIPE_NOT_FOUND",
+              "CONTENT_TYPE_UNSUPPORTED",
               "PHOTO_FORMAT_UNSUPPORTED",
               "PHOTO_TOO_LARGE",
               "PHOTO_UNREADABLE",

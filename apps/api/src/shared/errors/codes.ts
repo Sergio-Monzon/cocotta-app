@@ -48,6 +48,8 @@ const codes = {
   AUTHORIZATION_MALFORMED: 'AUTHORIZATION_MALFORMED',
   /** The request has no `Authorization` header, on a route that needs a session. */
   AUTHORIZATION_MISSING: 'AUTHORIZATION_MISSING',
+  /** The body is a file, and only the photo of a recipe takes one (ADR-0016). */
+  CONTENT_TYPE_UNSUPPORTED: 'CONTENT_TYPE_UNSUPPORTED',
   /** A route asked for the current account where the guard gave none: a public route. A bug. */
   CURRENT_ACCOUNT_MISSING: 'CURRENT_ACCOUNT_MISSING',
   /** `DATABASE_URL` is a URL that the API cannot use: not `postgres:`, or with no host or database. */

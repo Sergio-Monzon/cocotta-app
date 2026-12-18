@@ -8,17 +8,23 @@ type FastifyServer = ReturnType<
   ReturnType<NestFastifyApplication['getHttpAdapter']>['getInstance']
 >;
 
+/** The one route that takes a file, as Fastify writes it. */
+const PHOTO_ROUTE = '/recipes/:id/photo';
+
 /** What the web sends, and what another client could: the content decides the format, not this. */
 const PHOTO_TYPES = ['application/octet-stream', /^image\//] as const;
 
 /**
  * Lets a photo through without reading it. Fastify would otherwise read the whole body before the
  * guard runs, so anyone without a session could fill the memory of the instance.
+ *
+ * Fastify knows the types of a body for the whole server, so every other route refuses a file here.
  */
 export function acceptPhotoBodies(server: FastifyServer): void {
   for (const type of PHOTO_TYPES) {
-    server.addContentTypeParser(type, (_request, payload, done) => {
-      done(null, payload);
+    server.addContentTypeParser(type, (request, payload, done) => {
+      if (request.routeOptions.url === PHOTO_ROUTE) done(null, payload);
+      else done(new CodedError(CODES.CONTENT_TYPE_UNSUPPORTED));
     });
   }
 }
