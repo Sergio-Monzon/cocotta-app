@@ -43,10 +43,10 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
 - [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
 - [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
-- [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
+- [x] T6 — Las fotos en la API: almacén, `sharp`, URL firmadas y limpieza (S7 y S9). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. La CSP de la web va con sus pantallas (T8). Ruta: directa.
 - [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
 - [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
-- [ ] T9 — R2 y el despliegue, con el PO (S7).
+- [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
 
 ## Log
@@ -103,3 +103,9 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **R4-002 (aviso), aceptado:** guardar hace cinco consultas en una transacción. Son pocas filas, y la relectura da la receta tal como quedó.
   - **R3-002 (sugerencia), sin cambio:** una receta sin ingredientes no llega al adaptador, porque el dominio la rechaza antes.
 - **L28** · 2026-12-18 · **D-READMEOPEN,** decisión del PO entre permitir recetas sin fotos, permitirlo todo o solo mirar: «Todo permitido, ya que la cuenta demo es para el tfm». La cuenta del README escribe recetas y sube fotos, como cualquier otra. **Riesgo aceptado:** quien entre puede dejar ahí un texto o una foto que verá quien entre después. Se borra a mano hasta la restauración nocturna de M6.
+- **L29** · 2026-12-18 · **ADR-0016, aceptado,** con las descargas de `sharp` 0.35.6 y `aws4fetch` 1.0.20: «Sí, acepto el ADR-0016 y descarga los dos paquetes».
+- **L30** · 2026-12-19 · **T6, las fotos en la API.** `PUT` y `DELETE /recipes/{id}/photo`, con Postgres, Silo y `sharp` de verdad en las pruebas de integración.
+  - **Once mutaciones, todas detectadas:** conservar los metadatos, no girar la foto, no mirar el formato, quitar el límite de píxeles, no apuntarla antes de guardarla, no mirar primero el dueño, olvidarla antes de borrarla, leer el cuerpo antes del _guard_, el disparador sin `DELETE`, los enlaces sin redondear y no exigir la nota.
+  - **Dos fallos que las pruebas no vieron y la API en su contenedor sí:** con 512 MB, dos PNG de 50 megapíxeles a la vez llegaban al límite, así que se abre una; y una foto rechazada a medias dejaba colgada la conexión. El segundo tiene ya su prueba, primero en rojo.
+  - Risk: items 1 (un cambio que borra archivos), 2 (de quién es cada foto) y 5 (dependencias nuevas).
+  - **Pendiente:** un HEIC de un iPhone real, `security-review` en el PR y T7, que limpia también al borrar la cuenta.

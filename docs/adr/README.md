@@ -21,7 +21,7 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0013](0013-alias-uts39.md) | El alias: el esqueleto de UTS #39, sus claves y el cambio cada 30 días | aceptada | 2026-11-25 | M2, D-ALIASUTS39, D-ALIASLEN, D-ALIASCHANGE, D-ALIASFREQ, D-ALIASFIRST, P-39 |
 | [ADR-0014](0014-politica-de-seguridad-de-contenido.md) | La política de seguridad de contenido (CSP): una `<meta>` generada al compilar y tres cabeceras fijas | aceptada | 2026-12-04 | M2, D-CSP |
 | [ADR-0015](0015-recetas-ingredientes-y-alergenos.md) | Recetas: la lista curada de ingredientes y los alérgenos que se declaran solos | aceptada | 2026-12-18 | M3, D-INGLIST, D-INGLINE, D-RECIPELIMITS, D-ALLERGENLOCK, D-DIFFICULTYAUTHOR |
-| [ADR-0016](0016-fotos-de-las-recetas.md) | Las fotos: se vuelven a codificar, se guardan en un almacén S3 y se ven con un enlace que caduca | propuesta | 2026-12-18 | M3, D-PHOTOS, D-READMEOPEN |
+| [ADR-0016](0016-fotos-de-las-recetas.md) | Las fotos: se vuelven a codificar, se guardan en un almacén S3 y se ven con un enlace que caduca | aceptada | 2026-12-18 | M3, D-PHOTOS, D-READMEOPEN |
 
 ## Referencias
 
