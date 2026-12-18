@@ -102,3 +102,4 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **R4-001 (aviso), aceptado:** `GET /recipes` no tiene tope. Está en ADR-0015, y se vuelve a mirar en M6.
   - **R4-002 (aviso), aceptado:** guardar hace cinco consultas en una transacción. Son pocas filas, y la relectura da la receta tal como quedó.
   - **R3-002 (sugerencia), sin cambio:** una receta sin ingredientes no llega al adaptador, porque el dominio la rechaza antes.
+- **L28** · 2026-12-18 · **D-READMEOPEN,** decisión del PO entre permitir recetas sin fotos, permitirlo todo o solo mirar: «Todo permitido, ya que la cuenta demo es para el tfm». La cuenta del README escribe recetas y sube fotos, como cualquier otra. **Riesgo aceptado:** quien entre puede dejar ahí un texto o una foto que verá quien entre después. Se borra a mano hasta la restauración nocturna de M6.
