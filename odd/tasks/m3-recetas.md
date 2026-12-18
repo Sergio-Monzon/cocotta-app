@@ -96,3 +96,9 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Mutaciones, cada una con la prueba que falla:** leer o borrar sin mirar el dueño; escribir los ingredientes antes de bloquear la fila; guardar sin transacción; no vincular; y perder el orden de los ingredientes. Sustituir sin mirar el dueño sobrevive sola, porque la relectura no encuentra la receta y deshace todo: quitando las dos comprobaciones, la prueba falla.
   - Risk: item 2 (permisos: de quién es cada receta).
   - **Para el PO, antes de las fotos (T6):** la cuenta del README es pública, así que cualquiera puede escribir recetas en ella, y las ve quien entre después. Con fotos, el riesgo crece. Hay que decidir si esa cuenta puede crear recetas o subir fotos.
+- **L27** · 2026-12-18 · **Revisión nativa de `0550a2a`:** riesgo alto, consentida por el PO, con las miradas de riesgo, resiliencia y fiabilidad, y **aprobada** (`review-23568a7f5d6eee66`, autoridad consumida). No encontró ninguna forma de llegar a una receta ajena.
+  - **R3-001 (aviso), corregido:** ninguna prueba enviaba un `PUT` mal hecho por HTTP.
+  - **R1-001 (aviso):** la cuenta del README, ya apuntada en L26, espera la decisión del PO.
+  - **R4-001 (aviso), aceptado:** `GET /recipes` no tiene tope. Está en ADR-0015, y se vuelve a mirar en M6.
+  - **R4-002 (aviso), aceptado:** guardar hace cinco consultas en una transacción. Son pocas filas, y la relectura da la receta tal como quedó.
+  - **R3-002 (sugerencia), sin cambio:** una receta sin ingredientes no llega al adaptador, porque el dominio la rechaza antes.

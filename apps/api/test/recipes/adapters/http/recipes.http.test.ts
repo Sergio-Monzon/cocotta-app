@@ -136,6 +136,19 @@ describe('/recipes, the recipes of the session', () => {
     expect(tables.rows.size).toBe(0);
   });
 
+  it.each([
+    ['breaks a rule of the domain', { ...BODY, title: ' ' }, 'RECIPE_INVALID'],
+    ['names an account', { ...BODY, accountId: BEA }, 'REQUEST_BODY_INVALID'],
+  ])('keeps the recipe as it was when the new version %s', async (_, body, code) => {
+    const id = await newRecipe();
+
+    const response = await call('PUT', `/recipes/${id}`, body);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ statusCode: 400, code });
+    expect((await call('GET', `/recipes/${id}`)).json()).toMatchObject({ title: BODY.title });
+  });
+
   it('names the units and the levels of the contract as the domain does', () => {
     expect(UNIT_IDS).toEqual(UNITS);
     expect(DIFFICULTY_IDS).toEqual(DIFFICULTIES);
