@@ -1,0 +1,43 @@
+# M3 · Recetas
+
+**Objetivo:** que una persona con cuenta pueda crear, ver, editar y borrar sus recetas privadas en la demo, con foto, ingredientes, alérgenos y dificultad. **Rama:** `feat/m3-foundations`, desde `develop` en `b9232f2`; después, una por tramo. **Entrega:** `ask-on-risk`, con un PR por tramo contra `develop` y la versión `v0.4.0` al cerrar. **Pruebas:** primero en rojo. `pnpm test`, `pnpm test:integration`, `pnpm test:web`, `pnpm test:stories` y `pnpm test:e2e`.
+
+## Specs
+
+Salen del Plan del TFM de la bóveda (§ 2, § 3 y la fila M3, 4-5,5 semanas) y de sus historias. **Lo marcado como «pendiente» lo decide el PO antes de construirlo.**
+
+- **S1 · Alcance** (D-M3SCOPE). «El servidor y las cuatro pantallas»: «Mis recetas», la ficha, el formulario para crear y editar, y la confirmación para borrar. Fuera, en M4: publicar, el perfil público, explorar, buscar recetas, las colecciones, la tarjeta sin foto y la barra de pestañas.
+- **S2 · Láminas antes que código.** G2 no tiene ninguna de las cuatro pantallas. Se redactan en G2, y el PO aprueba las pantallas y los textos antes de construirlas, como en M2.
+- **S3 · La receta es privada** (UXP-1). Solo la ve quien la escribió, tampoco con la dirección directa. Sin título o sin ingredientes no se guarda, y se dice qué falta. Campos: título, ingredientes, pasos, tiempo, raciones, foto opcional con su texto alternativo y alérgenos, opcionales mientras es privada. _Pendiente:_ los límites de cada campo y si hay borradores.
+- **S4 · Los ingredientes** (TEC-1, TEC-2 y HAB-4, reducidos). «Una lista curada de 150-300 ingredientes comunes», en una migración, con sus alérgenos asignados a mano y marcados como «declarados, no verificados». Se busca con `pg_trgm` y `unaccent`. Lo que no está queda como texto libre, «no vinculado», con icono y texto, y no impide guardar. _Pendiente:_ de dónde sale la lista, quién la revisa y cómo se escriben las cantidades.
+- **S5 · Los alérgenos** (LEG-3 y ACC-3). Los declara quien escribe la receta, con sugerencias a partir de los ingredientes. El dominio distingue «declarado» de «no declarado»: nunca un valor que signifique «no tiene». «Sin alérgenos declarados por quien publicó la receta» nunca aparece junto a «Contiene». Pruebas de propiedades con fast-check y Stryker manual al cerrar (TFM-12).
+- **S6 · La dificultad** (TEC-6). Fácil, Media o Difícil, calculada en el dominio al guardar. Los ingredientes no vinculados no la cambian. _Pendiente:_ la fórmula.
+- **S7 · Las fotos.** La API las vuelve a codificar con `sharp` y quita los metadatos. Se guardan detrás del puerto `ObjectStorage`: R2 en la nube, con jurisdicción de la UE desde el primer cubo, y un almacén S3 en local. Se sirven con URL firmadas, lo que exige enmendar la CSP (ADR-0014). _Pendiente:_ formatos, tamaños, caducidad de las URL y la imagen de MinIO (P-40).
+- **S8 · Borrar la cuenta.** También borra sus recetas privadas y sus fotos. `AccountPhotos` se llama hoy dentro de la transacción, antes de Identity Platform: si este falla después, los archivos no vuelven. M3 decide qué va antes y qué después de confirmar.
+- **S9 · Seguridad.** Cada endpoint entra en la matriz de autorización y tiene su prueba con otra cuenta, con la skill `new-endpoint`. `security-review` en el PR de las fotos y al cerrar M3.
+- **S10 · Legal.** P-42, los nombres de los 14 alérgenos, está marcado «antes de M3» y sigue abierto. Mientras tanto se usan los del catálogo, y nadie real entra en la demo.
+
+## Tasks
+
+Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y su commit al empezar.
+
+- [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa.
+- [ ] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2).
+- [ ] T3 — El dominio: receta, ingrediente, alérgenos y dificultad (S3-S6).
+- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción.
+- [ ] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9).
+- [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
+- [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
+- [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
+- [ ] T9 — R2 y el despliegue, con el PO (S7).
+- [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
+
+## Log
+
+- **L1** · 2026-12-18 · Petición del PO: «Ya está mergeado, empezamos con M3».
+- **L2** · 2026-12-18 · **Mapeo de solo lectura** (Sonnet) del plan, las historias, G2 y el código, con una comprobación del padre sobre G2. Hallazgos:
+  - El plan dice que «casi no hace falta diseñar», pero G2 no tiene lámina de ninguna pantalla de recetas. Solo hay componentes, la etiqueta de alérgeno y `ingrediente.no_vinculado`.
+  - No existe ninguna lista de ingredientes, ni configuración del almacén, ni recetas en el dominio o en los contratos.
+  - El backlog pide quitar los metadatos de las fotos también en el navegador y comprobarlo con `exiftool` en cada compilación. El plan, más nuevo, solo lo pide en el servidor.
+  - Dos textos distintos para «sin alérgenos declarados», en ACC-3 y en LEG-3. S5 toma el de ACC-3, que ya está en el catálogo de G2.
+- **L3** · 2026-12-18 · **D-M3SCOPE,** decisión del PO entre «servidor y pantallas mínimas» y «solo el servidor»: «El servidor y las cuatro pantallas».
