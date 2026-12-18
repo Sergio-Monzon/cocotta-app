@@ -102,6 +102,18 @@ const codes = {
   PASSWORD_TOO_LONG: 'PASSWORD_TOO_LONG',
   /** The password has fewer than 15 characters (D-PASSWORD15). */
   PASSWORD_TOO_SHORT: 'PASSWORD_TOO_SHORT',
+  /** This instance was already receiving all the photos it takes at once. Later can work (ADR-0016). */
+  PHOTO_BUSY: 'PHOTO_BUSY',
+  /** The content is not a JPEG, a PNG or a WebP, whatever the request says it is (D-PHOTOS). */
+  PHOTO_FORMAT_UNSUPPORTED: 'PHOTO_FORMAT_UNSUPPORTED',
+  /** `PHOTO_STORAGE_SECRET_KEY` is not set, or has spaces or a line break around it. */
+  PHOTO_STORAGE_SECRET_KEY_INVALID: 'PHOTO_STORAGE_SECRET_KEY_INVALID',
+  /** The storage did not answer, or refused to store or delete a file (ADR-0016). */
+  PHOTO_STORAGE_UNAVAILABLE: 'PHOTO_STORAGE_UNAVAILABLE',
+  /** The photo has more than 10 MB (D-PHOTOS). */
+  PHOTO_TOO_LARGE: 'PHOTO_TOO_LARGE',
+  /** It starts as an image, and cannot be opened: it is cut, broken or has too many pixels. */
+  PHOTO_UNREADABLE: 'PHOTO_UNREADABLE',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */
   RECIPE_INVALID: 'RECIPE_INVALID',
   /** The account has no such recipe: it never was, it was deleted or it is someone else's. */
