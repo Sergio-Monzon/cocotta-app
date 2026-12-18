@@ -62,6 +62,13 @@ describe('GET /ingredients', () => {
     expect(search).toHaveBeenCalledExactlyOnceWith('mantequilla', 10);
   });
 
+  it('takes a text of 80 characters, as long as the name of an ingredient can be', async () => {
+    const { response, search } = await get(`/ingredients?q=${'a'.repeat(80)}`, 'ana');
+
+    expect(response.statusCode).toBe(200);
+    expect(search).toHaveBeenCalledExactlyOnceWith('a'.repeat(80), 10);
+  });
+
   it('asks for a session', async () => {
     const { response, search } = await get('/ingredients?q=sal');
 
