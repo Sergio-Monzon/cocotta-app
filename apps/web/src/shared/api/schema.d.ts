@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RecipesController_list"];
+        put?: never;
+        post: operations["RecipesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RecipesController_read"];
+        put: operations["RecipesController_replace"];
+        post?: never;
+        delete: operations["RecipesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -91,7 +123,7 @@ export interface components {
         ApiError: {
             statusCode: number;
             /** @enum {string} */
-            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
+            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
         };
     };
     responses: never;
@@ -547,6 +579,428 @@ export interface operations {
             };
             /** @description The account has not verified its email yet (D-PASSWORD). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every recipe of the account, the last one saved first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recipes: {
+                            id: string;
+                            title: string;
+                            totalMinutes: number | null;
+                            /** @enum {string|null} */
+                            difficulty: "easy" | "medium" | "hard" | null;
+                            hasSteps: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    steps: string[];
+                    servings: number | null;
+                    activeMinutes: number | null;
+                    totalMinutes: number | null;
+                    /** @enum {string|null} */
+                    difficulty: "easy" | "medium" | "hard" | null;
+                    photoAlt: string;
+                    addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    ingredients: {
+                        name: string;
+                        quantity: number | null;
+                        /** @enum {string|null} */
+                        unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                        note: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The recipe as it was stored, private, with the allergens that its ingredients declare and those that the author adds. It only needs a title and an ingredient. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        steps: string[];
+                        servings: number | null;
+                        activeMinutes: number | null;
+                        totalMinutes: number | null;
+                        /** @enum {string|null} */
+                        difficulty: "easy" | "medium" | "hard" | null;
+                        photoAlt: string;
+                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        ingredients: {
+                            name: string;
+                            quantity: number | null;
+                            /** @enum {string|null} */
+                            unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                            note: string;
+                            linked: boolean;
+                            contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        }[];
+                        allergens: {
+                            /** @enum {string} */
+                            status: "declared";
+                            allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        } | {
+                            /** @enum {string} */
+                            status: "not_declared";
+                        };
+                    };
+                };
+            };
+            /** @description The body is not the one of the contract (REQUEST_BODY_INVALID), or the recipe breaks a rule of the domain (RECIPE_INVALID): the web checks the same rules first, each one in its field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A recipe of the account, with the allergens that the list gives today. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        steps: string[];
+                        servings: number | null;
+                        activeMinutes: number | null;
+                        totalMinutes: number | null;
+                        /** @enum {string|null} */
+                        difficulty: "easy" | "medium" | "hard" | null;
+                        photoAlt: string;
+                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        ingredients: {
+                            name: string;
+                            quantity: number | null;
+                            /** @enum {string|null} */
+                            unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                            note: string;
+                            linked: boolean;
+                            contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        }[];
+                        allergens: {
+                            /** @enum {string} */
+                            status: "declared";
+                            allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        } | {
+                            /** @enum {string} */
+                            status: "not_declared";
+                        };
+                    };
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    steps: string[];
+                    servings: number | null;
+                    activeMinutes: number | null;
+                    totalMinutes: number | null;
+                    /** @enum {string|null} */
+                    difficulty: "easy" | "medium" | "hard" | null;
+                    photoAlt: string;
+                    addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    ingredients: {
+                        name: string;
+                        quantity: number | null;
+                        /** @enum {string|null} */
+                        unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                        note: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The recipe after replacing it whole: what the body leaves empty is empty now. If two versions arrive at once, the last one stays, never a mix of both. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        steps: string[];
+                        servings: number | null;
+                        activeMinutes: number | null;
+                        totalMinutes: number | null;
+                        /** @enum {string|null} */
+                        difficulty: "easy" | "medium" | "hard" | null;
+                        photoAlt: string;
+                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        ingredients: {
+                            name: string;
+                            quantity: number | null;
+                            /** @enum {string|null} */
+                            unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                            note: string;
+                            linked: boolean;
+                            contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        }[];
+                        allergens: {
+                            /** @enum {string} */
+                            status: "declared";
+                            allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        } | {
+                            /** @enum {string} */
+                            status: "not_declared";
+                        };
+                    };
+                };
+            };
+            /** @description The body is not the one of the contract (REQUEST_BODY_INVALID), or the recipe breaks a rule of the domain (RECIPE_INVALID): the web checks the same rules first, each one in its field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipe is deleted for good. There is no bin. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

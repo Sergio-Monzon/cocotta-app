@@ -1,5 +1,5 @@
-import type { Allergen } from '@cocotta/domain';
-import { Kysely, PostgresDialect, type Generated } from 'kysely';
+import type { Allergen, Difficulty, Unit } from '@cocotta/domain';
+import { Kysely, PostgresDialect, type ColumnType, type Generated } from 'kysely';
 import { Pool, types, type CustomTypesConfig } from 'pg';
 
 // The tables that Kysely knows about, one per migration that creates a table. A query against any
@@ -79,12 +79,47 @@ export interface IngredientNamesTable {
   name: string;
 }
 
+/** The recipes of each account, all private in M3 (ADR-0015). */
+export interface RecipesTable {
+  id: Generated<string>;
+  account_id: string;
+  title: string;
+  steps: Generated<string[]>;
+  servings: number | null;
+  active_minutes: number | null;
+  total_minutes: number | null;
+  difficulty: Difficulty | null;
+  /** Only the ones that the author adds: those of the ingredients are read from the list. */
+  added_allergens: Generated<Allergen[]>;
+  photo_alt: Generated<string>;
+  created_at: Generated<Date>;
+  /** A trigger moves it on every update. */
+  updated_at: Generated<Date>;
+}
+
+/** Each line of a recipe (D-INGLINE). */
+export interface RecipeIngredientsTable {
+  recipe_id: string;
+  /** Its place, from 0. */
+  position: number;
+  /** As the person wrote or chose it. */
+  name: string;
+  /** The ingredient of the list that the name means, if any. */
+  ingredient_id: string | null;
+  /** `numeric`, which `pg` reads as text. */
+  quantity: ColumnType<string | null, number | null | undefined, number | null>;
+  unit: Unit | null;
+  note: Generated<string>;
+}
+
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
   ingredient_names: IngredientNamesTable;
   ingredients: IngredientsTable;
   invitations: InvitationsTable;
+  recipe_ingredients: RecipeIngredientsTable;
+  recipes: RecipesTable;
 }
 
 // Neon's free plan suspends the database when nobody uses it, and it needs a few seconds to wake.

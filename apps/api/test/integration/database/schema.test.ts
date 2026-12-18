@@ -29,6 +29,29 @@ const COLUMNS = {
   ingredient_names: ['ingredient_id', 'key', 'name'],
   ingredients: ['contains', 'id', 'may_contain', 'name'],
   invitations: ['code_hash', 'created_at', 'expires_at', 'taken_email_attempts', 'used_at'],
+  recipe_ingredients: [
+    'ingredient_id',
+    'name',
+    'note',
+    'position',
+    'quantity',
+    'recipe_id',
+    'unit',
+  ],
+  recipes: [
+    'account_id',
+    'active_minutes',
+    'added_allergens',
+    'created_at',
+    'difficulty',
+    'id',
+    'photo_alt',
+    'servings',
+    'steps',
+    'title',
+    'total_minutes',
+    'updated_at',
+  ],
 } as const satisfies { [Table in keyof Database]: readonly (keyof Database[Table])[] };
 
 /** The columns of the type that the list above leaves out, which must be none. */

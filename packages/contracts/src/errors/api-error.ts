@@ -20,6 +20,10 @@ export const API_ERROR_CODES = [
   // 400: a body, or a query, that is not the one the contract of the endpoint describes.
   'REQUEST_BODY_INVALID',
   'REQUEST_QUERY_INVALID',
+  // 400: a recipe that breaks a rule of the domain, which the web checks first (ADR-0015).
+  'RECIPE_INVALID',
+  // 404: the account has no such recipe, also when it is someone else's.
+  'RECIPE_NOT_FOUND',
   // The sign-up (ADR-0011). 400: a rule of the domain, which the web shows in its field.
   'INVITATION_CODE_INVALID',
   'EMAIL_INVALID',

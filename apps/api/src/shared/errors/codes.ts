@@ -102,6 +102,10 @@ const codes = {
   PASSWORD_TOO_LONG: 'PASSWORD_TOO_LONG',
   /** The password has fewer than 15 characters (D-PASSWORD15). */
   PASSWORD_TOO_SHORT: 'PASSWORD_TOO_SHORT',
+  /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */
+  RECIPE_INVALID: 'RECIPE_INVALID',
+  /** The account has no such recipe: it never was, it was deleted or it is someone else's. */
+  RECIPE_NOT_FOUND: 'RECIPE_NOT_FOUND',
   /** The body of the request is not what the contract of its endpoint describes. */
   REQUEST_BODY_INVALID: 'REQUEST_BODY_INVALID',
   /** The query of the request is not what the contract of its endpoint describes. */

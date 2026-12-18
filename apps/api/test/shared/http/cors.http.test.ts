@@ -78,7 +78,7 @@ describe('CORS on a real HTTP server', () => {
 
   // Every request with a session carries `Authorization`, and every body is JSON, so the browser
   // asks first for both (ADR-0002, amendment of M2).
-  it.each(['GET', 'POST', 'PATCH', 'DELETE'])(
+  it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
     'lets a listed origin send %s with Authorization and Content-Type',
     async (method) => {
       const url = await start(WEB_ORIGIN);
@@ -88,7 +88,7 @@ describe('CORS on a real HTTP server', () => {
       expect(answer.status).toBe(204);
       expect(answer.headers.get('access-control-allow-origin')).toBe(WEB_ORIGIN);
       expect(answer.headers.get('access-control-allow-methods')).toBe(
-        'GET, HEAD, POST, PATCH, DELETE',
+        'GET, HEAD, POST, PUT, PATCH, DELETE',
       );
       expect(answer.headers.get('access-control-allow-headers')).toBe(
         'Authorization, Content-Type',
@@ -115,12 +115,12 @@ describe('CORS on a real HTTP server', () => {
     const url = await start(WEB_ORIGIN);
 
     const otherHeader = await preflight(url, WEB_ORIGIN, 'POST', 'authorization, x-other');
-    const put = await preflight(url, WEB_ORIGIN, 'PUT');
+    const otherMethod = await preflight(url, WEB_ORIGIN, 'PROPFIND');
 
     expect(otherHeader.headers.get('access-control-allow-headers')).toBe(
       'Authorization, Content-Type',
     );
-    expect(put.headers.get('access-control-allow-methods')).not.toContain('PUT');
+    expect(otherMethod.headers.get('access-control-allow-methods')).not.toContain('PROPFIND');
   });
 
   // The web reads the code of the refusal to know what to show (ADR-0011).

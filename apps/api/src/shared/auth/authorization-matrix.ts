@@ -39,4 +39,11 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // The curated list of ingredients, the same for everyone and about no one. Only whoever writes a
   // recipe needs it, so it is not public (ADR-0015).
   { method: 'GET', path: '/ingredients', access: 'verified' },
+  // The private recipes of the session (UXP-1). The use case asks for them by its account, so one of
+  // someone else answers 404, the same as one that never was (ADR-0015).
+  { method: 'GET', path: '/recipes', access: 'verified' },
+  { method: 'POST', path: '/recipes', access: 'verified' },
+  { method: 'GET', path: '/recipes/{id}', access: 'verified' },
+  { method: 'PUT', path: '/recipes/{id}', access: 'verified' },
+  { method: 'DELETE', path: '/recipes/{id}', access: 'verified' },
 ];

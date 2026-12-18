@@ -4,6 +4,9 @@ import {
   healthResponseSchema,
   ingredientSearchResponseSchema,
   meResponseSchema,
+  recipeListResponseSchema,
+  recipeRequestSchema,
+  recipeResponseSchema,
   signUpRequestSchema,
   signUpResponseSchema,
   updateMeRequestSchema,
@@ -254,6 +257,39 @@ describe('createOpenApiDocument', () => {
       content: { 'application/json': { schema: ERROR } },
     });
     expect(Object.keys(search?.responses ?? {})).toEqual(['200', '400', '401', '403', '503']);
+  });
+
+  it('describes the recipes of the session with their contracts and their errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const recipes = document.paths['/recipes'];
+    const recipe = document.paths['/recipes/{id}'];
+    const json = (schema: typeof recipeResponseSchema | typeof recipeListResponseSchema) => ({
+      content: {
+        'application/json': {
+          schema: schema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+
+    expect(recipes?.get?.responses['200']).toMatchObject(json(recipeListResponseSchema));
+    expect(recipes?.post?.responses['201']).toMatchObject(json(recipeResponseSchema));
+    expect(recipe?.get?.responses['200']).toMatchObject(json(recipeResponseSchema));
+    expect(recipe?.put?.responses['200']).toMatchObject(json(recipeResponseSchema));
+    for (const operation of [recipes?.post, recipe?.put]) {
+      expect(operation?.requestBody).toMatchObject({
+        content: {
+          'application/json': {
+            schema: recipeRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+          },
+        },
+      });
+      expect(operation?.responses['400']).toBeDefined();
+    }
+    for (const operation of [recipe?.get, recipe?.put, recipe?.delete]) {
+      expect(operation?.responses['404']).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
   });
 
   it('documents the 503 of the guard with its published words', async () => {

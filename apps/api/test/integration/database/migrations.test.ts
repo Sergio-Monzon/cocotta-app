@@ -104,6 +104,8 @@ describe('migrations, on a real Postgres', () => {
       ingredient_names: 0,
       ingredients: 0,
       invitations: 0,
+      recipe_ingredients: 0,
+      recipes: 0,
     });
   });
 

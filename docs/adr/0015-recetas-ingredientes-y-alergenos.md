@@ -1,6 +1,6 @@
 # ADR-0015 · Recetas: la lista curada de ingredientes y los alérgenos que se declaran solos
 
-**Estado:** aceptada el 2026-12-18; actualizada ese día con las tablas de la lista y su búsqueda (M3, T4) · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
+**Estado:** aceptada el 2026-12-18; actualizada ese día con las tablas de la lista y su búsqueda (M3, T4) y con las recetas (M3, T5) · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
 
 Las fotos tendrán su propio ADR, con la tarea T6.
 
@@ -58,6 +58,25 @@ Vocabulario:
 | **Los alérgenos de los ingredientes no se copian en la receta:** se leen de la lista cada vez. Solo se guardan los que añadió la persona | Corregir un error de la lista corrige todas las recetas a la vez |
 | **Los ingredientes de una receta van en su tabla,** y los pasos, en una columna con una lista de textos | M4 buscará por ingrediente, y nunca por un paso suelto |
 | **Guardar sustituye la receta entera,** en una transacción | Una receta nunca queda mitad vieja y mitad nueva |
+
+### 5. La API de las recetas
+
+| Ruta                   | Qué hace                                           | Estados propios |
+| ---------------------- | -------------------------------------------------- | --------------- |
+| `GET /recipes`         | Todas las de la cuenta, la última guardada primero | 200             |
+| `POST /recipes`        | Crea una                                           | 201, 400        |
+| `GET /recipes/{id}`    | La lee, con los alérgenos que da hoy la lista      | 200, 404        |
+| `PUT /recipes/{id}`    | La sustituye entera                                | 200, 400, 404   |
+| `DELETE /recipes/{id}` | La borra para siempre                              | 204, 404        |
+
+- **Todas piden sesión y el correo verificado.** La cuenta sale de la sesión, nunca de la petición.
+- **404 `RECIPE_NOT_FOUND`,** el mismo para una receta de otra persona, una que no existe y un identificador mal escrito. Así nadie averigua si existe una ajena.
+- **400 `RECIPE_INVALID`,** un solo código para cualquier regla del dominio. La web comprueba antes las mismas reglas con el mismo código y pinta cada fallo en su campo, así que aquí no hace falta más.
+- **La petición no puede decir qué alérgenos tiene un ingrediente** ni si está vinculado: un campo de más responde 400.
+- **Guardar empieza por el `UPDATE`,** que bloquea la fila. Otra versión guardada a la vez espera, y nunca se mezclan los ingredientes de las dos.
+- **`PUT` entra en CORS** (ADR-0002).
+- **La lista no tiene páginas ni tope de recetas.** Cada fila son unos 150 bytes, y en M3 las cuentas son pocas. Se vuelve a mirar en M6, con los límites de peticiones.
+- **Borrar la cuenta borra sus recetas,** que en M3 son todas privadas (`ON DELETE CASCADE`). M4 decide qué pasa con las públicas (D-DELETE).
 
 ## Alternativas descartadas
 

@@ -42,7 +42,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
 - [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
-- [ ] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9).
+- [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
 - [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
 - [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
 - [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
@@ -91,3 +91,8 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - **L24** · 2026-12-18 · **Revisión nativa de `103e865`:** riesgo alto, por la matriz de autorización; consentida por el PO, con las miradas de riesgo y fiabilidad, y **aprobada** (`review-3ab48ad945507beb`, autoridad consumida).
   - **R3-001 (aviso), no se cumple:** decía que ninguna migración activa `pg_trgm`. La activa `1793832862292_enable-search-extensions.sql`, desde M0, y las pruebas de integración buscan con ella.
   - **R3-002 (sugerencia), corregida:** faltaba probar que un texto de 80 caracteres justos se acepta.
+- **L25** · 2026-12-18 · El PO, mientras revisa la lista: «Sí, empieza con las recetas mientras reviso la lista».
+- **L26** · 2026-12-18 · **T5, las recetas en la API.** Cinco rutas, dos tablas y `PUT` en CORS. RED: 17 pruebas en rojo y un archivo sin sus módulos. GREEN: las rápidas de la API y 22 de integración de las recetas, con otra cuenta y con cuatro versiones guardadas a la vez.
+  - **Mutaciones, cada una con la prueba que falla:** leer o borrar sin mirar el dueño; escribir los ingredientes antes de bloquear la fila; guardar sin transacción; no vincular; y perder el orden de los ingredientes. Sustituir sin mirar el dueño sobrevive sola, porque la relectura no encuentra la receta y deshace todo: quitando las dos comprobaciones, la prueba falla.
+  - Risk: item 2 (permisos: de quién es cada receta).
+  - **Para el PO, antes de las fotos (T6):** la cuenta del README es pública, así que cualquiera puede escribir recetas en ella, y las ve quien entre después. Con fotos, el riesgo crece. Hay que decidir si esa cuenta puede crear recetas o subir fotos.

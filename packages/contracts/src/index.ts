@@ -24,3 +24,12 @@ export {
   ingredientSearchResponseSchema,
 } from './recipes/ingredients.js';
 export type { IngredientSearchQuery, IngredientSearchResponse } from './recipes/ingredients.js';
+export {
+  allergenDeclarationSchema,
+  DIFFICULTY_IDS,
+  recipeListResponseSchema,
+  recipeRequestSchema,
+  recipeResponseSchema,
+  UNIT_IDS,
+} from './recipes/recipes.js';
+export type { RecipeListResponse, RecipeRequest, RecipeResponse } from './recipes/recipes.js';
