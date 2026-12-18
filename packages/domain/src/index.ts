@@ -4,8 +4,17 @@ export { ALIAS_CHANGE_INTERVAL_DAYS, aliasChangeWindow } from './alias/alias-cha
 export type { AliasChangeInput, AliasChangeWindow } from './alias/alias-change.js';
 export { ALIAS_MAX_LENGTH, ALIAS_MIN_LENGTH, parseAliasFormat } from './alias/alias-format.js';
 export type { AliasFormatResult, AliasFormatViolation } from './alias/alias-format.js';
+export { allergenReasons, ALLERGENS, declareAllergens } from './allergens/allergens.js';
+export type {
+  Allergen,
+  AllergenDeclaration,
+  AllergenReason,
+  AllergenSources,
+  IngredientAllergens,
+} from './allergens/allergens.js';
 export { EMAIL_LOCAL_PART_MAX_LENGTH, EMAIL_MAX_LENGTH, parseEmail } from './email/email.js';
 export type { EmailResult, EmailViolation } from './email/email.js';
+export { ingredientKey } from './ingredient/ingredient-key.js';
 export {
   checkInvitation,
   INVITATION_VALIDITY_HOURS,
@@ -38,6 +47,15 @@ export type {
   PasswordContext,
   PasswordViolation,
 } from './password/password-policy.js';
+export { DIFFICULTIES, parseRecipe, RECIPE_LIMITS, UNITS } from './recipe/recipe.js';
+export type {
+  Difficulty,
+  IngredientLine,
+  RecipeFields,
+  RecipeResult,
+  RecipeViolation,
+  Unit,
+} from './recipe/recipe.js';
 export { addDays, localDateOf } from './time-zone/local-date.js';
 export type { LocalDate } from './time-zone/local-date.js';
 export {

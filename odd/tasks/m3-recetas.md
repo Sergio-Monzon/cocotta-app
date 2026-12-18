@@ -1,0 +1,88 @@
+# M3 · Recetas
+
+**Objetivo:** que una persona con cuenta pueda crear, ver, editar y borrar sus recetas privadas en la demo, con foto, ingredientes, alérgenos y dificultad. **Rama:** `feat/m3-foundations`, desde `develop` en `b9232f2`; después, una por tramo. **Entrega:** `ask-on-risk`, con un PR por tramo contra `develop` y la versión `v0.4.0` al cerrar. **Pruebas:** primero en rojo. `pnpm test`, `pnpm test:integration`, `pnpm test:web`, `pnpm test:stories` y `pnpm test:e2e`.
+
+## Specs
+
+Salen del Plan del TFM de la bóveda (§ 2, § 3 y la fila M3, 4-5,5 semanas) y de sus historias. **Lo marcado como «pendiente» lo decide el PO antes de construirlo.**
+
+- **S1 · Alcance** (D-M3SCOPE). «El servidor y las cuatro pantallas»: «Mis recetas», la ficha, el formulario para crear y editar, y la confirmación para borrar. Fuera, en M4: publicar, el perfil público, explorar, buscar recetas, las colecciones, la tarjeta sin foto y la barra de pestañas.
+- **S2 · Láminas antes que código.** G2 no tiene ninguna de las cuatro pantallas. Se redactan en G2, y el PO aprueba las pantallas y los textos antes de construirlas, como en M2.
+- **S3 · La receta es privada** (UXP-1). Solo la ve quien la escribió, tampoco con la dirección directa. Sin título o sin ingredientes no se guarda, y se dice qué falta. Campos: título, ingredientes, pasos, tiempo, raciones, foto opcional con su texto alternativo y alérgenos, opcionales mientras es privada. Límites (D-RECIPELIMITS):
+
+  | Campo | ¿Obligatorio? | Límite |
+  | --- | --- | --- |
+  | Título | Sí | de 3 a 80 caracteres |
+  | Ingredientes | Sí, al menos uno | hasta 50 |
+  | Nombre de un ingrediente no vinculado | Sí, en esa línea | hasta 80 caracteres |
+  | Nota de un ingrediente | No | hasta 100 caracteres |
+  | Pasos | No, mientras sea privada | hasta 40, de 1.000 caracteres cada uno |
+  | Raciones | No | de 1 a 50 |
+  | Tiempo activo | No | hasta 24 horas |
+  | Tiempo total | No, y nunca menor que el activo | hasta 7 días |
+  | Dificultad | No, mientras sea privada | Fácil, Media o Difícil |
+  | Alérgenos | No, mientras sea privada | los 14 |
+  | Texto alternativo de la foto | No; vacío, «Foto de la receta: [título]» | hasta 200 caracteres |
+
+  No hay un estado «borrador»: la receta se guarda a medias. La ficha y la lista dicen que faltan los pasos. Un formulario sin guardar se recupera en el mismo aparato, con la opción de seguir o descartarlo (D-FORMRECOVERY). La copia es de esa cuenta, y se borra al guardar, al descartar y al cerrar sesión. La foto no se recupera. Para seguir en otro aparato, la receta a medias se guarda en el servidor con «Guardar». **Un borrador automático en el servidor se valora al final del desarrollo** (D-SERVERDRAFT), junto a D-EMAILPAGE y D-EMAILENUM.
+
+- **S4 · Los ingredientes** (TEC-1, TEC-2 y HAB-4, reducidos). «Una lista curada de 150-300 ingredientes comunes», en una migración, con sus alérgenos asignados a mano y marcados como «declarados, no verificados». Se busca con `pg_trgm` y `unaccent`. Lo que no está queda como texto libre, «no vinculado», con icono y texto, y no impide guardar. La lista es propia: la redacta Claude y el PO revisa los alérgenos (D-INGLIST, `docs/ingredientes.md`). «Manteca» ofrece la de cerdo y la mantequilla, sin elegir. Cuando la apruebe, la migración pasa a ser la fuente. **«Contiene» declara el alérgeno (D-ALLERGENLOCK); «Según la marca» solo muestra un aviso para mirar la etiqueta,** como «puede llevar leche o soja», y nunca añade nada a lo declarado (D-INGLABEL). Cada línea se escribe por partes: cantidad, unidad, ingrediente y nota (D-INGLINE). Solo el ingrediente es obligatorio. Las unidades son g, kg, ml, l, cucharada, cucharadita, taza, unidad, diente, pizca y «al gusto»; lo que no encaje va en la nota.
+- **S5 · Los alérgenos** (LEG-3 y ACC-3). **Los de un ingrediente de la lista se declaran solos y no se pueden quitar** (D-ALLERGENLOCK): si sobran, se cambia el ingrediente, por ejemplo a harina de maíz. Quien escribe añade los demás, y esos sí los quita. Al quitar un ingrediente se van los suyos, salvo los que traiga otro o los que añadió la persona. La regla vive en el dominio y la aplica la API, no solo la web; un texto libre que coincide con un nombre o un sinónimo de la lista se vincula, así que escribir «harina de trigo» a mano no la esquiva. El dominio distingue «declarado» de «no declarado»: nunca un valor que signifique «no tiene». «Sin alérgenos declarados por quien publicó la receta» nunca aparece junto a «Contiene». Pruebas de propiedades con fast-check y Stryker manual al cerrar (TFM-12).
+- **S6 · La dificultad** (D-DIFFICULTYAUTHOR). La elige quien escribe la receta: Fácil, Media o Difícil, cada una con una frase que la explica, para que signifique algo parecido en todas. Es opcional mientras la receta es privada, y nada sale elegido. Al publicar, en M4, es obligatoria, como los pasos y la declaración de alérgenos. No hay cálculo ni técnicas.
+- **S7 · Las fotos.** La API las vuelve a codificar con `sharp` y quita los metadatos. Se guardan detrás del puerto `ObjectStorage`: R2 en la nube, con jurisdicción de la UE desde el primer cubo, y un almacén S3 en local. Se sirven con URL firmadas, lo que exige enmendar la CSP (ADR-0014). Una foto por receta, en JPEG, PNG o WebP y de hasta 10 MB; se guardan dos copias en WebP, de 1.600 px para la ficha y de 480 px para la lista, y la original no se guarda; la URL firmada dura 1 hora (D-PHOTOS). Una prueba sube una foto con coordenadas y comprueba que desaparecen. Un HEIC se rechaza con un texto claro; falta probar con un iPhone real si el navegador lo convierte antes. El almacén local y de la CI es Silo, el fork de MinIO con su nombre nuevo (P-40, ADR-0004).
+- **S8 · Borrar la cuenta.** También borra sus recetas privadas y sus fotos. `AccountPhotos` se llama hoy dentro de la transacción, antes de Identity Platform: si este falla después, los archivos no vuelven. M3 decide qué va antes y qué después de confirmar.
+- **S9 · Seguridad.** Cada endpoint entra en la matriz de autorización y tiene su prueba con otra cuenta, con la skill `new-endpoint`. `security-review` en el PR de las fotos y al cerrar M3.
+- **S10 · Legal.** P-42, los nombres de los 14 alérgenos, está marcado «antes de M3» y sigue abierto. Mientras tanto se usan los del catálogo, y nadie real entra en la demo.
+
+## Tasks
+
+Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y su commit al empezar.
+
+- [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos va con T6.
+- [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
+- [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
+- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción.
+- [ ] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9).
+- [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
+- [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
+- [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
+- [ ] T9 — R2 y el despliegue, con el PO (S7).
+- [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
+
+## Log
+
+- **L1** · 2026-12-18 · Petición del PO: «Ya está mergeado, empezamos con M3».
+- **L2** · 2026-12-18 · **Mapeo de solo lectura** (Sonnet) del plan, las historias, G2 y el código, con una comprobación del padre sobre G2. Hallazgos:
+  - El plan dice que «casi no hace falta diseñar», pero G2 no tiene lámina de ninguna pantalla de recetas. Solo hay componentes, la etiqueta de alérgeno y `ingrediente.no_vinculado`.
+  - No existe ninguna lista de ingredientes, ni configuración del almacén, ni recetas en el dominio o en los contratos.
+  - El backlog pide quitar los metadatos de las fotos también en el navegador y comprobarlo con `exiftool` en cada compilación. El plan, más nuevo, solo lo pide en el servidor.
+  - Dos textos distintos para «sin alérgenos declarados», en ACC-3 y en LEG-3. S5 toma el de ACC-3, que ya está en el catálogo de G2.
+- **L3** · 2026-12-18 · **D-M3SCOPE,** decisión del PO entre «servidor y pantallas mínimas» y «solo el servidor»: «El servidor y las cuatro pantallas».
+- **L4** · 2026-12-18 · **D-INGLIST,** decisión del PO entre una lista propia, una base pública como CIQUAL o esperar a una nutricionista: «Sí, redacta tú la lista propia de ingredientes».
+- **L5** · 2026-12-18 · **La lista, en borrador** (`docs/ingredientes.md`): 287 ingredientes, 114 con algún alérgeno y 153 con alguna sugerencia. Los 14 alérgenos, leídos en el texto literal del anexo II en el BOE, con su modificación de 2024. Un guion comprobó que no hay nombres repetidos, tampoco entre sinónimos y sin contar tildes, ni alérgenos desconocidos. La columna «Según la marca» es una propuesta de Claude que no está en el plan. Falta la revisión del PO.
+- **L6** · 2026-12-18 · **D-INGLABEL,** decisión del PO: «Sí, usa la columna como aviso de la etiqueta».
+- **L7** · 2026-12-18 · **D-INGLINE,** decisión del PO frente a escribir la cantidad como texto libre: «Sí, por partes, con cantidad, unidad, ingrediente y nota». La lista de la compra, que es una ampliación del plan (TEC-4), necesita sumar cantidades.
+- **L8** · 2026-12-18 · **D-DIFFICULTY,** decisión del PO: «Sí, con esos tres datos y sin utensilios». El límite que acepta: sin técnicas marcadas, una receta puede salir más fácil de lo que es. Ejemplos, para las pruebas del dominio: ensalada mixta (3 pasos, 15 min, ninguna técnica), Fácil con 0; bizcocho de yogur (7, 20 min, una), Fácil con 1; tortilla de patatas (6, 40 min, dos), Media con 3; croquetas de jamón (9, 75 min, tres), Difícil con 4.
+- **L9** · 2026-12-18 · **D-RECIPELIMITS,** decisión del PO sobre la tabla de S3: «Sí, me sirven esos campos y límites». Al publicar, en M4, se exige también lo que falte, como los pasos y la declaración de alérgenos.
+- **L10** · 2026-12-18 · **D-PHOTOS,** decisión del PO, tras explicarle el recorrido de la foto y el enlace que caduca: «Sí, 1 hora está bien, y el resto también». Comprobado ese día en la documentación:
+  - `sharp` quita todos los metadatos por defecto, así que hay que girar la foto según su orientación antes de perderla (`autoOrient`); sus binarios no anuncian HEIC, que pide una `libvips` propia.
+  - La jurisdicción de un cubo de R2 no se puede cambiar después de crearlo. Las URL firmadas duran de 1 segundo a 7 días y no funcionan con un dominio propio, así que la CSP tiene que admitir el de la API S3 de R2.
+  - R2 da gratis 10 GB al mes, un millón de escrituras y diez de lecturas, sin cobrar la descarga. Su página no dice si pide una tarjeta.
+- **L11** · 2026-12-18 · **D-FORMRECOVERY,** decisión del PO frente a solo avisar al salir: «Sí, recupera la receta sin guardar en ese aparato». Lo pide también UXP-1. Guardar texto en el dispositivo se suma a lo que Legal revisa en P-43 y P-48.
+- **L12** · 2026-12-18 · **D-FORMRECOVERY, confirmada, y D-SERVERDRAFT.** El PO pidió comparar la copia en el dispositivo con un borrador en el servidor, y decidió: «Sí, mantén la copia en el dispositivo y que se pueda pasar la receta a medias al servidor. Deja para el final al igual que el correo el valorar si guardar copia en el servidor».
+  - **A favor del servidor:** seguir en otro aparato, no perder nada con el móvil roto y poder conservar la foto.
+  - **En contra:** deja de guardar sin conexión, pide admitir recetas sin título, limpiar borradores abandonados y resolver dos ediciones a la vez, y gasta más base de datos.
+  - **Riesgo aceptado:** quien pierde el aparato, o los datos del navegador, sin haber guardado nunca, pierde lo escrito.
+- **L13** · 2026-12-18 · **P-40, cerrada.** El PO, entre Silo, la imagen actual y otro programa: «Sí, cambia a Silo y descarga la imagen». Comprobado en un proyecto de Compose aparte: lee el volumen de la versión anterior, y una URL firmada responde 200 y, al caducar, 403.
+- **L14** · 2026-12-18 · **El boceto de las pantallas,** rc1 a rc11, dibujado con los tokens de G1 para que el PO decida viéndolas. Pendiente de aprobar.
+- **L15** · 2026-12-18 · **D-ALLERGENLOCK.** El boceto proponía los alérgenos sin marcar, y Claude propuso después marcarlos y dejar desmarcarlos. Decisión del PO: «Sí, que salgan ya marcados. El dejarlos descarcar es pelibroso, en caso de usar harinas sin gluten se debe indicar el tipo de harina como de maiz o de arroz». Sustituye en S4 y S5 a la sugerencia que se confirma.
+  - **La lista gana 12 alternativas,** como la harina, el pan y la pasta sin gluten, la mayonesa vegana o la leche sin lactosa, que sigue llevando leche.
+  - **Para Legal:** «Contiene» ya no sale solo de quien escribe, así que su nota pasa a ser «Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado». TFM-5 y LEG-3 hablaban solo de lo que declara el autor.
+- **L16** · 2026-12-18 · **D-DIFFICULTYAUTHOR, en lugar de D-DIFFICULTY.** El PO preguntó qué aportaba la dificultad y decidió: «Yo no creo que aporte y la dificultad puede indicarla quien realice la receta».
+  - **Se aparta de TEC-6 y del plan,** que la calculaban en el dominio para que el filtro de M4 comparase igual todas las recetas. Se acepta que «Fácil» dependa un poco de cada persona, y la frase de cada nivel lo reduce.
+  - **El tiempo activo se queda:** ya no calcula nada, pero separa lo que se cocina de lo que se espera.
+- **L17** · 2026-12-18 · **Las once pantallas, aprobadas** (rc1 a rc11), con la dificultad opcional en privado y obligatoria al publicar. El PO: «Sí, déjala así y apruebo las once pantallas». El boceto queda en la bóveda, en `03-Marca/06_Guia_Marca_A/G2/bocetos/M3_recetas.html`.
+- **L18** · 2026-12-18 · **G2 § 16, escrita,** con las once pantallas, su anatomía, su accesibilidad y 126 claves: 79 aprobadas con el boceto y 47 en borrador, las esperas, los errores y lo que oye un lector de pantalla. La prueba del catálogo da 0 fallos.
+- **L19** · 2026-12-18 · **Los 47 textos en borrador, aprobados** por el PO: «Sí, apruebo los textos y el resto de los borradores».
+- **L20** · 2026-12-18 · **T3 hecha, el dominio.** RED: tres archivos de prueba sin sus módulos. GREEN: 64 pruebas nuevas, 466 en total, con el 100 % de cobertura. `declareAllergens` se prueba con propiedades: nunca pierde un alérgeno de un ingrediente ni uno añadido, y nunca inventa ninguno. Una prueba encontró que un carácter de control dejaba un espacio de más en un paso. Revisión nativa: riesgo medio, `under_budget`. Risk: none.
+- **L21** · 2026-12-18 · **ADR-0015, aceptado, y un solo PR para el tramo 1** (los documentos, Silo y el dominio), por los minutos de Actions: «Sí, acepto el ADR-0015, súbelo y abre el PR».
