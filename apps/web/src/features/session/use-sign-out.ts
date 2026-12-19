@@ -49,6 +49,7 @@ export function useSignOut(
     if (leaving.current) return;
     leaving.current = true;
     setState({ leaving: true, failed: false });
+    const account = session.accountId();
     try {
       await session.signOut();
     } catch {
@@ -57,7 +58,7 @@ export function useSignOut(
       if (onScreen.current) setState({ leaving: false, failed: true });
       return;
     }
-    if (!comingBack) forgetAllUnsaved();
+    if (!comingBack) forgetAllUnsaved(account);
     navigate(to.href, { replace: true, state: to.state });
   }
 

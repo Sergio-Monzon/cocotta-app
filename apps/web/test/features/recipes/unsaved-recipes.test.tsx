@@ -15,7 +15,7 @@ import { addMilk, ANA, ID, json, openForm, press, write } from './recipe-form-pa
 
 // What a person was writing and did not save (D-FORMRECOVERY; G2 § 16, rc3).
 
-const STORAGE = 'cocotta.recipes.unsaved';
+const STORAGE = `cocotta.recipes.unsaved.${ANA}`;
 const draft = (title: string) => ({ ...emptyDraft(), title });
 const unsaved = (key: string, title = key) => ({ key, recipeId: null, draft: draft(title) });
 const titles = (account = ANA) => unsavedRecipes(account).map((recipe) => recipe.draft.title);
@@ -49,8 +49,19 @@ describe('the copy in the browser', () => {
 
     keepUnsaved(undefined, unsaved('b'));
     expect(titles()).toEqual(['a']);
-    keepUnsaved('bea-uid', unsaved('c'));
-    expect(titles()).toEqual([]);
+    expect(titles('bea-uid')).toEqual([]);
+  });
+
+  // A tablet that a family shares: the session of one expires halfway, and another one writes meanwhile.
+  it('never takes the place of what another account left, nor goes with it', () => {
+    keepUnsaved(ANA, unsaved('a'));
+    keepUnsaved('bea-uid', unsaved('b'));
+    expect(titles()).toEqual(['a']);
+    expect(titles('bea-uid')).toEqual(['b']);
+
+    forgetAllUnsaved('bea-uid');
+    expect(titles()).toEqual(['a']);
+    expect(titles('bea-uid')).toEqual([]);
   });
 
   it('forgets one, and every one', () => {
@@ -62,14 +73,16 @@ describe('the copy in the browser', () => {
 
     forgetUnsaved(ANA, 'b');
     expect(titles()).toEqual(['a']);
-    forgetAllUnsaved();
+    forgetAllUnsaved(undefined);
+    expect(titles()).toEqual(['a']);
+    forgetAllUnsaved(ANA);
     expect(localStorage.length).toBe(0);
   });
 
   it('leaves nothing behind once the last one goes', () => {
     keepUnsaved(ANA, unsaved('a'));
     forgetUnsaved(ANA, 'a');
-    expect(localStorage.getItem(STORAGE)).toBeNull();
+    expect(localStorage.length).toBe(0);
   });
 
   it('keeps ten at most', () => {
@@ -77,7 +90,7 @@ describe('the copy in the browser', () => {
     expect(titles()).toEqual(['12', '11', '10', '9', '8', '7', '6', '5', '4', '3']);
   });
 
-  it.each(['no JSON', '{}', JSON.stringify({ account: ANA, recipes: [{ key: 'a' }] })])(
+  it.each(['no JSON', '{}', JSON.stringify({ recipes: [{ key: 'a' }] })])(
     'takes «%s», which it did not write, as nothing',
     (stored) => {
       localStorage.setItem(STORAGE, stored);
@@ -94,7 +107,7 @@ describe('the copy in the browser', () => {
     }
     expect(() => {
       keepUnsaved(ANA, unsaved('a'));
-      forgetAllUnsaved();
+      forgetAllUnsaved(ANA);
     }).not.toThrow();
     expect(unsavedRecipes(ANA)).toEqual([]);
   });

@@ -45,9 +45,10 @@ export function useDeleteAccount(
     if (deleting.current) return;
     deleting.current = true;
     setState({ deleting: true });
+    const account = session.accountId();
     const outcome = await deleteAccount({ session, client, reportError }, password);
     if (outcome.kind === 'deleted') {
-      forgetAllUnsaved();
+      forgetAllUnsaved(account);
       // The screen is leaving: it stays held, and deletes nothing more.
       navigate(SIGN_IN_PATH, { replace: true, state: ACCOUNT_DELETED_STATE });
       return;

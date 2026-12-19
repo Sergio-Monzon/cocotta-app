@@ -117,7 +117,7 @@ describe('SessionExpiredContainer', () => {
     expect(screen.queryByRole('heading', { level: 1, name: TITLE })).toBeNull();
     // D-FORMRECOVERY: what they were writing is what they come back for.
     expect(unsavedRecipes(FAKE_UID)).toHaveLength(1);
-    forgetAllUnsaved();
+    forgetAllUnsaved(FAKE_UID);
   });
 
   it('opens c1 alone from the home page, which is where c1 goes anyway', async () => {

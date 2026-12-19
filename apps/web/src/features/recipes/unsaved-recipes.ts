@@ -9,7 +9,8 @@ import { z } from 'zod';
 
 import { newKey, type RecipeDraft } from './recipe-draft';
 
-const KEY = 'cocotta.recipes.unsaved';
+/** Each account has a place of its own: the next one to sign in never writes over this one. */
+const placeOf = (account: string) => `cocotta.recipes.unsaved.${account}`;
 
 /** The last ones. Nobody writes more at once, and the storage of the browser is small. */
 const MOST = 10;
@@ -45,7 +46,7 @@ const unsavedSchema = z.object({
   }),
 });
 
-const storedSchema = z.object({ account: z.string(), recipes: z.array(unsavedSchema) });
+const storedSchema = z.object({ recipes: z.array(unsavedSchema) });
 
 export interface UnsavedRecipe {
   readonly key: string;
@@ -65,9 +66,12 @@ function withNewKeys(draft: z.infer<typeof unsavedSchema>['draft']): RecipeDraft
 
 /** What `account` left unsaved in this browser, the last one written first. */
 export function unsavedRecipes(account: string | undefined): UnsavedRecipe[] {
+  if (account === undefined) return [];
   try {
-    const stored = storedSchema.safeParse(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
-    if (!stored.success || stored.data.account !== account) return [];
+    const stored = storedSchema.safeParse(
+      JSON.parse(localStorage.getItem(placeOf(account)) ?? 'null'),
+    );
+    if (!stored.success) return [];
     return stored.data.recipes.map((recipe) => ({ ...recipe, draft: withNewKeys(recipe.draft) }));
   } catch {
     return [];
@@ -76,8 +80,9 @@ export function unsavedRecipes(account: string | undefined): UnsavedRecipe[] {
 
 function store(account: string, recipes: readonly UnsavedRecipe[]): void {
   try {
-    if (recipes.length === 0) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, JSON.stringify({ account, recipes: recipes.slice(0, MOST) }));
+    const place = placeOf(account);
+    if (recipes.length === 0) localStorage.removeItem(place);
+    else localStorage.setItem(place, JSON.stringify({ recipes: recipes.slice(0, MOST) }));
   } catch {
     // No storage, or no room in it.
   }
@@ -98,11 +103,7 @@ export function forgetUnsaved(account: string | undefined, key: string): void {
   if (others.length < all.length) store(account, others);
 }
 
-/** Throws away every one of this browser, when the person signs out or deletes their account. */
-export function forgetAllUnsaved(): void {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // No storage, so there is nothing in it.
-  }
+/** Throws away every one of `account`, when the person signs out or deletes their account. */
+export function forgetAllUnsaved(account: string | undefined): void {
+  if (account !== undefined) store(account, []);
 }

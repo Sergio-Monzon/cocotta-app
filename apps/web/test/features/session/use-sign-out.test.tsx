@@ -71,7 +71,7 @@ describe('useSignOut', () => {
     });
 
     expect(unsavedRecipes(FAKE_UID)).toHaveLength(left);
-    forgetAllUnsaved();
+    forgetAllUnsaved(FAKE_UID);
   });
 
   // A build without Sentry has no reporter: the failure still shows.

@@ -175,7 +175,7 @@ describe('ConfirmDeletionContainer', () => {
     expect(identity.auth.signOut).toHaveBeenCalledOnce();
     // D-FORMRECOVERY: nothing of the account stays in the browser.
     expect(unsavedRecipes(FAKE_UID)).toHaveLength(0);
-    forgetAllUnsaved();
+    forgetAllUnsaved(FAKE_UID);
   });
 
   it('keeps «Borrar la cuenta» inactive but focusable while it deletes, says so, and deletes once', async () => {

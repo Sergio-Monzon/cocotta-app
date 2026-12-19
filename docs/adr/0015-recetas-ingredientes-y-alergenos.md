@@ -85,7 +85,7 @@ Vocabulario:
 - **Cada cambio del formulario se copia en el navegador,** en `localStorage`, con la cuenta que lo escribió. «Mis recetas» ofrece seguir con la última, o descartarla (rc3).
 - **Se borra** al guardar la receta, al descartarla, al cerrar sesión y al borrar la cuenta. **Si la sesión caduca, se conserva:** es lo que la persona vuelve a buscar.
 - **«Cancelar» no la borra.** Salir sin querer no pierde nada, y «Descartarla» está a un paso.
-- **Otra cuenta en el mismo navegador no la ve.** Guarda diez como mucho, y nunca la foto.
+- **Cada cuenta tiene la suya en el mismo navegador,** y ninguna ve ni pisa la de otra, como en una tablet compartida. Guarda diez como mucho, y nunca la foto.
 - **La foto se envía después de la receta.** Si solo falla la foto, la receta ya está guardada, el formulario lo dice y volver a guardar cambia esa misma receta, sin crear otra.
 
 ## Alternativas descartadas
