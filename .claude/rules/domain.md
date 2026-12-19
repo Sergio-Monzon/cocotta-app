@@ -14,6 +14,7 @@ paths:
 - Prohibidos `Date.now()`, `new Date()` sin argumentos y `Math.random()`. El instante y la zona horaria entran como argumentos, y en la API salen del puerto `Clock`.
 - `Intl` sí se puede usar, porque es parte de JavaScript, pero siempre con un `timeZone` explícito: sin él, lee la zona de la máquina. Los días locales salen de `localDateOf` y se suman con `addDays` (`src/time-zone/local-date.ts`), nunca con horas.
 - Sin _hash_ ni azar propios, porque no hay tipos de Node ni de DOM. El _hash_ de un código de invitación lo calcula la API con un puerto suyo, y los bytes aleatorios entran como argumento (`invitationCodeFromRandom`).
+- **Un texto que viene de fuera se normaliza con `normalizeText`** (`src/text/normalize.ts`), nunca con `.normalize()`. Unicode ordena las marcas de cada letra y tarda el cuadrado de cuántas hay: una sola petición llena de marcas dejaría la instancia minutos sin contestar a nadie.
 
 ## Datos de Unicode
 

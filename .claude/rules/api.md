@@ -73,7 +73,7 @@ paths:
 
 ## Recetas (ADR-0015)
 
-- **La lista decide qué es cada ingrediente:** la petición trae el nombre, y el adaptador lo vincula al guardar por su clave (`ingredientKey`). Ninguna petición dice qué alérgenos tiene un ingrediente ni si está vinculado.
+- **La lista decide qué es cada ingrediente:** la petición trae el nombre, y el adaptador lo vincula al guardar por su clave (`ingredientKey`). Ninguna petición dice qué alérgenos tiene un ingrediente ni si está vinculado. La fila guarda también esa clave, y el _trigger_ `link_saved_recipes` vincula lo ya guardado cuando un nombre entra en la lista.
 - **Los alérgenos de los ingredientes nunca se guardan en la receta:** se leen de la lista en cada lectura y los junta `declareAllergens`. Solo se guardan los que añade la persona.
 - **Cada método de `RecipeRepository` recibe la cuenta,** y la receta de otra persona responde el mismo 404 que una que no existe.
 - **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.

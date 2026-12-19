@@ -18,10 +18,13 @@ describe('SearchIngredients', () => {
     expect(search).toHaveBeenCalledExactlyOnceWith('mantequilla', 10);
   });
 
-  it.each(['', '   ', '\u0301'])('asks nothing for a text with no letters', async (text) => {
-    const { search, useCase } = catalog();
+  it.each(['', '   ', '\u0301', '\u0000', '\u200b', '...'])(
+    'asks nothing for a text with no letters',
+    async (text) => {
+      const { search, useCase } = catalog();
 
-    expect(await useCase.execute(text)).toEqual([]);
-    expect(search).not.toHaveBeenCalled();
-  });
+      expect(await useCase.execute(text)).toEqual([]);
+      expect(search).not.toHaveBeenCalled();
+    },
+  );
 });

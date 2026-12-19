@@ -113,7 +113,9 @@ export interface RecipeIngredientsTable {
   position: number;
   /** As the person wrote or chose it. */
   name: string;
-  /** The ingredient of the list that the name means, if any. */
+  /** What `ingredientKey` makes of the name. */
+  name_key: string;
+  /** The ingredient of the list that the name means, if any. The database links it later too. */
   ingredient_id: string | null;
   /** `numeric`, which `pg` reads as text. */
   quantity: ColumnType<string | null, number | null | undefined, number | null>;

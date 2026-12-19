@@ -30,7 +30,7 @@ Vocabulario:
 
 ### 1. La forma guardada
 
-1. **NFC primero.** Una «ñ» puede llegar como un solo carácter o como «n» más la tilde que se combina, según el sistema que la escribe, y las dos se ven igual. NFC las deja en una. No toca la «ｍ» de ancho completo, que NFKC sí convertiría y T0-29 pide rechazar. Sí convierte el signo de kelvin (U+212A) en «K», porque para Unicode son el mismo carácter, así que «Karta» escrito con él se guarda como «karta» (comprobado en T4).
+1. **NFC primero.** Una «ñ» puede llegar como un solo carácter o como «n» más la tilde que se combina, según el sistema que la escribe, y las dos se ven igual. NFC las deja en una. No toca la «ｍ» de ancho completo, que NFKC sí convertiría y T0-29 pide rechazar. Sí convierte el signo de kelvin (U+212A) en «K», porque para Unicode son el mismo carácter, así que «Karta» escrito con él se guarda como «karta» (comprobado en T4). Antes, una letra conserva 30 marcas como mucho, el límite del formato _Stream-Safe_ de Unicode (UAX #15), porque ordenarlas tarda el cuadrado de cuántas hay. Un alias así sigue siendo inválido.
 2. **Solo se convierten las mayúsculas** «A» a «Z» y «Ñ», a su minúscula, sin configuración regional.
 3. **Cada carácter tiene que ser uno de los 39 permitidos:** a-z, ñ, 0-9, «_» y «.». Si no, el alias se rechaza tal como se escribió, también una «@».
 

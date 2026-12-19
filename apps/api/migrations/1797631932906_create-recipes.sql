@@ -52,6 +52,9 @@ CREATE TABLE recipe_ingredients (
   position smallint NOT NULL,
   -- As the person wrote or chose it, such as «huevos».
   name text NOT NULL,
+  -- What the domain makes of the name (`ingredientKey`), which finds it in the list. Empty if the
+  -- name has no letters.
+  name_key text NOT NULL,
   -- The ingredient of the list that the name means, if any. The list cannot lose one in use.
   ingredient_id text,
   quantity numeric(7, 2),
@@ -75,7 +78,29 @@ CREATE TABLE recipe_ingredients (
   )
 );
 
+-- Finds the lines that a new name of the list means.
+CREATE INDEX recipe_ingredients_unlinked ON recipe_ingredients (name_key)
+  WHERE ingredient_id IS NULL;
+
+-- A name that enters the list links the recipes already saved with it, so that they declare its
+-- allergens from then on (D-ALLERGENLOCK). A trigger, because every later migration of the list
+-- would have to remember it.
+CREATE FUNCTION link_saved_recipes() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE recipe_ingredients SET ingredient_id = NEW.ingredient_id
+  WHERE name_key = NEW.key AND ingredient_id IS NULL;
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER ingredient_names_link_saved_recipes
+AFTER INSERT ON ingredient_names
+FOR EACH ROW EXECUTE FUNCTION link_saved_recipes();
+
 -- Down Migration
+
+DROP TRIGGER ingredient_names_link_saved_recipes ON ingredient_names;
+DROP FUNCTION link_saved_recipes;
 
 DROP TABLE recipe_ingredients;
 DROP TABLE recipes;
