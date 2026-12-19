@@ -50,6 +50,8 @@ export type AllergenTagProps =
   | {
       /** «Sin alérgenos declarados por quien publicó la receta», as 23d, in the same neutral form. */
       kind: 'none';
+      /** Nobody published it: «Sin alérgenos declarados», as in a recipe of one's own (rc5 of § 16). */
+      unpublished?: boolean;
     }
   | {
       /** «Picante: {n}», the spice of the recipe (D-SPICE). */
@@ -87,11 +89,13 @@ const KINDS = {
       text: intl.formatMessage({ id: 'alergenos.contiene' }, { lista }),
     };
   },
-  none(intl: IntlShape): Drawing {
+  none(intl: IntlShape, { unpublished }: { unpublished?: unknown }): Drawing {
     return {
       icon: 'alergeno',
       band: styles.allergen,
-      text: intl.formatMessage({ id: 'alergenos.ninguno' }),
+      text: intl.formatMessage({
+        id: unpublished === true ? 'receta.alergenos.ninguno' : 'alergenos.ninguno',
+      }),
     };
   },
   spice(intl: IntlShape, { level }: { level?: unknown }): Drawing {
@@ -116,7 +120,12 @@ export function AllergenTag(props: AllergenTagProps) {
   const intl = useIntl();
   if (!Object.hasOwn(KINDS, props.kind)) throw new CodedError(CODES.ALLERGEN_TAG_KIND_UNKNOWN);
   // As loosely as an untyped caller can send them, so that each kind checks what it reads.
-  const loose: { kind: string; allergens?: readonly unknown[]; level?: unknown } = props;
+  const loose: {
+    kind: string;
+    allergens?: readonly unknown[];
+    level?: unknown;
+    unpublished?: unknown;
+  } = props;
   const { icon, band, text } = KINDS[props.kind](intl, loose);
   return (
     <span className={styles.tag}>

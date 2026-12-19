@@ -1,5 +1,7 @@
 /* Values from G1's tokens and G2 § 0.2. The padding and the gap are those of G2's board. */
 .button {
+  /* So that its height includes the padding also in `ButtonLink`, which is no `<button>`. */
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -14,6 +16,7 @@
   line-height: var(--cc-button-typography-line-height);
   letter-spacing: var(--cc-button-typography-letter-spacing);
   text-align: center;
+  text-decoration-line: none;
   cursor: pointer;
 }
 

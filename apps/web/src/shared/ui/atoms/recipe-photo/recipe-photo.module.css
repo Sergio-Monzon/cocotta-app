@@ -1,0 +1,43 @@
+/*
+ * The photo of a recipe, or its place while it has none (G2 § 16, «Anatomía»). The colors, the
+ * radius and the proportion are G1 tokens.
+ */
+.photo {
+  display: block;
+  border-radius: var(--cc-radius-photo);
+  background: var(--cc-color-photo-placeholder);
+  object-fit: cover;
+}
+
+/* The square of a row of «Mis recetas»: 96 px, the measure that G2 § 16 writes. */
+.thumb {
+  flex: none;
+  width: 96px;
+  height: 96px;
+}
+
+/* As wide as the column of the page of the recipe. */
+.detail {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--cc-photo-placeholder-aspect-one-column);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-stack-xs);
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+.icon {
+  display: inline-flex;
+  font-size: var(--cc-icon-size-lg);
+}
