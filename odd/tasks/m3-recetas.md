@@ -167,3 +167,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Para Legal, sin cambiar nada hoy:** acortar la nota a «Cocotta no ha verificado los alérgenos.» (diseño) o añadirle «mira las etiquetas» (E09).
   - **Pendiente:** aprobación del PO. **Sin comprobar:** lector de pantalla real, Safari y Firefox.
 - **L52** · El PO: «si», a la forma de L51, el icono único y los seis textos. Llevados a G2 (§ 0.2, § 16 y catálogo), al ADR-0015 y a las reglas de la web.
+- **L53** · **Revisión nativa `review-5c86467339cb4098`** (T9.1, la foto y los alérgenos, desde `9f6f34f`), consentida por el PO: **aprobada.** Tres avisos, ninguno bloquea.
+  - La altura de la respuesta no se medía de nuevo al girar el móvil, y podía tapar la etiqueta con el foco. Corregido, en rojo y en verde en Chromium.
+  - «Un alérgeno atribuido por error a quien escribió la receta»: no puede pasar. La API los calcula al leer, con los mismos ingredientes que envía.
+  - El almacenamiento de fotos se comprueba después de mover el tráfico, como la base de datos. Se acepta: una clave mala solo rompe las fotos.

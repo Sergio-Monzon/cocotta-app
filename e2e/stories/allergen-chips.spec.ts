@@ -81,7 +81,10 @@ for (const screen of SCREENS) {
       });
 
       test('never leaves the one with the focus under what it tells', async ({ page }) => {
+        // Also when it takes more lines than when it opened, as after turning the phone.
+        await page.setViewportSize({ width: 800, height: screen.height });
         await chips(page).first().press('Enter');
+        await page.setViewportSize({ width: screen.width, height: screen.height });
         for (let index = 1; index < story.count; index += 1) {
           await page.keyboard.press('Tab');
           await expect(chips(page).nth(index)).toBeFocused();

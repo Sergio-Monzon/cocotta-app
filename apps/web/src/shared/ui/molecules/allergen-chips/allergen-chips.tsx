@@ -33,11 +33,17 @@ export function AllergenChips({ allergens }: AllergenChipsProps) {
   // What is told covers what there is behind it at the bottom edge. The buttons know how high it is, so
   // that the browser never leaves the pressed one, or the one that the keyboard reaches, under it.
   useLayoutEffect(() => {
-    list.current?.style.setProperty(
-      '--told-height',
-      `${String(told.current?.offsetHeight ?? 0)}px`,
-    );
+    const measure = () => {
+      const height = told.current?.offsetHeight ?? 0;
+      list.current?.style.setProperty('--told-height', `${String(height)}px`);
+    };
+    measure();
     told.current?.previousElementSibling?.scrollIntoView({ block: 'nearest' });
+    // Turning the phone gives it more lines, or fewer.
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+    };
   }, [open]);
   return (
     <div className={styles.chips}>
