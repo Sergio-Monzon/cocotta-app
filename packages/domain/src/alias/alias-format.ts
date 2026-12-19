@@ -13,6 +13,8 @@
  * | `misplaced_dot`      | `alias.error.puntos`     |
  */
 
+import { normalizeText } from '../text/normalize.js';
+
 /** D-ALIASLEN. */
 export const ALIAS_MIN_LENGTH = 3;
 /** PO-15: the «@» shown in front of an alias is not part of it, so it does not count. */
@@ -43,7 +45,7 @@ const MISPLACED_DOT = /^\.|\.\.|\.$/u;
  * because Unicode holds them to be the same character.
  */
 export function parseAliasFormat(written: string): AliasFormatResult {
-  const composed = written.normalize('NFC');
+  const composed = normalizeText(written, 'NFC');
   if (!WRITABLE_ALIAS.test(composed)) {
     return { ok: false, violation: 'invalid_characters' };
   }
