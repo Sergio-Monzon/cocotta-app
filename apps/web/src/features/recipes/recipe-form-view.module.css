@@ -1,0 +1,121 @@
+/* The form of a recipe (G2 § 16, rc7 to rc9), on the template of a form page. All of its values are G1
+   tokens. */
+.heading {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
+}
+
+/* The title of a list or of a group of checkboxes, as the label of a field. */
+.label {
+  margin: 0;
+  padding: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+.help {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.list strong {
+  font-weight: var(--cc-typography-quantity-font-weight);
+}
+
+.line,
+.fixed {
+  display: flex;
+  gap: var(--cc-space-stack-sm);
+  padding-block: var(--cc-space-stack-2xs);
+  border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+.line {
+  align-items: center;
+}
+
+/* The lock, beside the first line of its text. */
+.fixed {
+  padding-block: var(--cc-space-stack-md);
+}
+
+.fixed > svg {
+  flex: none;
+  margin-block-start: var(--cc-space-stack-2xs);
+}
+
+.list + .help {
+  margin-block-start: var(--cc-space-stack-sm);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.unlinked {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-2xs);
+}
+
+.allergen {
+  margin: 0;
+  font-weight: var(--cc-typography-quantity-font-weight);
+}
+
+/* The catalog writes the names inside a sentence, in lower case. Alone, they start like any text. */
+.allergen::first-letter,
+.others > button > span:last-child::first-letter {
+  text-transform: uppercase;
+}
+
+/* A button alone in its wrapper, as wide as any other button of the page. */
+.wide {
+  display: grid;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--cc-space-stack-md);
+  align-items: start;
+}
+
+.others {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: var(--cc-space-stack-md);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}

@@ -113,6 +113,55 @@ test.describe('the recipes of an account', () => {
     await expect(title(page)).toHaveText('No encontramos esta receta');
   });
 
+  // The whole way of a person, with the keyboard inside the sheet. The curated list is empty until the PO
+  // reviews it, so the ingredient goes as it is written.
+  test('writes a recipe, saves it halfway and finishes it later', async ({ page, request }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes');
+    await page.getByRole('link', { name: 'Nueva receta' }).click();
+    await expect(title(page)).toHaveText('Nueva receta');
+
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await expect(page.getByLabel('Título')).toBeFocused();
+    await page.getByLabel('Título').fill('Sopa de mi abuela');
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    const sheet = page.getByRole('dialog');
+    const field = sheet.getByRole('combobox', { name: 'Ingrediente' });
+    await field.fill('fideos');
+    await expect(sheet.getByRole('option')).toHaveCount(1);
+    // Escape closes the list first, and only then the sheet.
+    await field.press('Escape');
+    await expect(sheet.getByRole('listbox')).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await field.press('ArrowDown');
+    await field.press('Enter');
+    await expect(sheet.getByLabel('Cantidad (opcional)')).toBeFocused();
+    await sheet.getByLabel('Cantidad (opcional)').fill('0,5');
+    await sheet.getByLabel('Unidad').selectOption({ label: 'kg' });
+    await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Añadir un ingrediente' })).toBeFocused();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    await expect(title(page)).toHaveText('Sopa de mi abuela');
+    await expect(page.getByRole('list', { name: 'Ingredientes' })).toHaveText('0,5 kg de fideos');
+    const address = page.url();
+
+    await page.getByRole('link', { name: 'Completar la receta' }).click();
+    await expect(title(page)).toHaveText('Editar la receta');
+    await page.getByLabel('Paso 1').fill('Hierve el caldo.');
+    await page.getByRole('radio', { name: 'Fácil' }).check();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+
+    await expect(page).toHaveURL(address);
+    await expect(page.getByRole('list', { name: 'Pasos' })).toContainText('Hierve el caldo.');
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    // «Atrás» goes to the list, and never to a form that is done.
+    await page.goBack();
+    await expect(title(page)).toHaveText('Mis recetas');
+  });
+
   // UXP-1: not even with its address.
   test('says nothing about the recipe of someone else', async ({ page, request }) => {
     const owner = await recipesOf(request, await signUpVerified(request));

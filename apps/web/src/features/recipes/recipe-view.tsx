@@ -11,18 +11,20 @@ import { Status } from '../../shared/ui/molecules/status/status';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import { IngredientLine } from './ingredient-line';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
-import { editRecipeHref, RECIPES_PATH } from './recipe-routes';
+import { editRecipeHref, FROM_RECIPE_STATE, RECIPES_PATH } from './recipe-routes';
 import styles from './recipe-view.module.css';
-import type { DeleteRecipeErrorId } from './recipes';
+import type { RecipeErrorId } from './recipes';
 
 interface RecipeViewProps {
   recipe: RecipeResponse;
+  /** The form just saved it, to say so. */
+  justSaved: boolean;
   /** Whether the dialog that confirms the deletion is open (rc6). */
   confirming: boolean;
   /** The recipe is being deleted: a second press does nothing. */
   deleting: boolean;
   /** Why it could not be deleted, under the button. */
-  errorId?: DeleteRecipeErrorId | undefined;
+  errorId?: RecipeErrorId | undefined;
   onAskDelete: () => void;
   onKeep: () => void;
   onDelete: () => void;
@@ -35,6 +37,7 @@ interface RecipeViewProps {
  */
 export function RecipeView({
   recipe,
+  justSaved,
   confirming,
   deleting,
   errorId,
@@ -63,6 +66,10 @@ export function RecipeView({
           size="detail"
         />
         <ScreenTitle>{title}</ScreenTitle>
+        {/* Its live region is on the page before the message goes in, so that it is announced. */}
+        <div className={justSaved ? undefined : styles.silent}>
+          <Status tone="success">{justSaved && <FormattedMessage id="receta.guardada" />}</Status>
+        </div>
         <Facts>
           <Fact icon="lock">
             <FormattedMessage id="receta.privada" />
@@ -151,6 +158,7 @@ export function RecipeView({
           icon="pencil"
           variant={unfinished ? 'primary' : 'secondary'}
           size={unfinished ? 'detail' : 'min'}
+          state={FROM_RECIPE_STATE}
         />
         <Button
           variant="neutral"

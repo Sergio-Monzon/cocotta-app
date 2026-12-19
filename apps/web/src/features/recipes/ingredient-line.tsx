@@ -6,7 +6,7 @@ import type { MessageId } from '../../shared/i18n/message-ids';
 type Line = RecipeResponse['ingredients'][number];
 type Unit = NonNullable<Line['unit']>;
 
-/** The name of each unit in the catalog, which agrees with the quantity. «Al gusto» takes none. */
+/** The name of each unit in the catalog, which agrees with the quantity. */
 const UNITS = {
   g: 'unidad.g',
   kg: 'unidad.kg',
@@ -18,7 +18,13 @@ const UNITS = {
   unit: 'unidad.unidad',
   clove: 'unidad.diente',
   pinch: 'unidad.pizca',
-} as const satisfies Record<Exclude<Unit, 'to_taste'>, MessageId>;
+  to_taste: 'unidad.al_gusto',
+} as const satisfies Record<Unit, MessageId>;
+
+/** The id in the catalog of the name of a unit, which takes the quantity in `n`. */
+export function unitNameId(unit: Unit): MessageId {
+  return UNITS[unit];
+}
 
 /**
  * An ingredient as a sentence, such as «100 g de harina de trigo», with its quantity in bold, so that

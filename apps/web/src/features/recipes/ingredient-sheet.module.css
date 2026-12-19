@@ -1,0 +1,12 @@
+/* The sheet that adds an ingredient (G2 § 16, rc10 and rc11). All of its values are G1 tokens. */
+.content {
+  display: grid;
+  gap: var(--cc-space-stack-lg);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--cc-space-stack-md);
+  align-items: start;
+}

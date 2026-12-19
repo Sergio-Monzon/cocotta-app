@@ -3,9 +3,11 @@
 // outside the contract, goes to Sentry, with its code alone. A 401 also ends the session, so c15
 // takes the place of the screen (ADR-0011).
 import {
+  ingredientSearchResponseSchema,
   recipeListResponseSchema,
   recipeResponseSchema,
   type RecipeListResponse,
+  type RecipeRequest,
   type RecipeResponse,
 } from '@cocotta/contracts';
 
@@ -15,6 +17,7 @@ import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import type { FoundIngredient } from './recipe-draft';
 
 interface Dependencies {
   /** The client of the page, which signs each request with the token of the session. */
@@ -82,8 +85,8 @@ export async function loadRecipe(
   return { kind: 'failed' };
 }
 
-/** Why a recipe could not be deleted, with the texts that any screen uses. */
-export type DeleteRecipeErrorId = Extract<MessageId, 'comun.sin_conexion' | 'comun.error_servidor'>;
+/** Why a recipe could not be saved or deleted, with the texts that any screen uses. */
+export type RecipeErrorId = Extract<MessageId, 'comun.sin_conexion' | 'comun.error_servidor'>;
 
 /**
  * Deletes a recipe for good, with its photo. Nothing comes back when it is done, also when someone
@@ -92,11 +95,59 @@ export type DeleteRecipeErrorId = Extract<MessageId, 'comun.sin_conexion' | 'com
 export async function deleteRecipe(
   { client }: Dependencies,
   id: string,
-): Promise<DeleteRecipeErrorId | undefined> {
+): Promise<RecipeErrorId | undefined> {
   // A 204 has no body, so the client reads none.
   const reply = await client
     .DELETE('/recipes/{id}', { params: { path: { id } } })
     .catch(() => undefined);
   if (reply === undefined) return 'comun.sin_conexion';
   return reply.response.ok || isMissing(reply) ? undefined : 'comun.error_servidor';
+}
+
+/** The ingredients of the curated list that fit what a person writes, or nothing if it failed. */
+export async function searchIngredients(
+  { client, reportError }: Dependencies,
+  text: string,
+): Promise<readonly FoundIngredient[] | undefined> {
+  const reply = await replyOf(client.GET('/ingredients', { params: { query: { q: text } } }));
+  if (reply === 'unanswered') return undefined;
+  if (reply !== 'unreadable' && !reply.response.ok) return undefined;
+  const found = ingredientSearchResponseSchema.safeParse(
+    reply === 'unreadable' ? undefined : reply.data,
+  );
+  if (found.success) return found.data.ingredients;
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return undefined;
+}
+
+export type SaveRecipeOutcome =
+  | { readonly kind: 'saved'; readonly recipe: RecipeResponse }
+  /** The recipe to change is no longer there, as when it was deleted in another tab. */
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'failed'; readonly errorId: RecipeErrorId };
+
+/**
+ * Saves a recipe whole: a new one without `id`, or the changes of the one that has it. The form checks
+ * it first with the same rules (ADR-0015), so an API that finds it wrong is a bug of one of the two.
+ */
+export async function saveRecipe(
+  { client, reportError }: Dependencies,
+  id: string | undefined,
+  recipe: RecipeRequest,
+): Promise<SaveRecipeOutcome> {
+  const reply = await replyOf(
+    id === undefined
+      ? client.POST('/recipes', { body: recipe })
+      : client.PUT('/recipes/{id}', { params: { path: { id } }, body: recipe }),
+  );
+  if (reply === 'unanswered') return { kind: 'failed', errorId: 'comun.sin_conexion' };
+  if (reply !== 'unreadable' && !reply.response.ok) {
+    if (isMissing(reply)) return { kind: 'missing' };
+    if (reply.response.status === 400) reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+    return { kind: 'failed', errorId: 'comun.error_servidor' };
+  }
+  const saved = recipeResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
+  if (saved.success) return { kind: 'saved', recipe: saved.data };
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return { kind: 'failed', errorId: 'comun.error_servidor' };
 }
