@@ -2,7 +2,7 @@ import type { DiscardedPhotos } from '../ports/discarded-photos.js';
 import type { ObjectStorage } from '../ports/object-storage.js';
 import { photoFiles } from './photo-files.js';
 
-/** A few at a time, because someone is waiting for the answer of another request. */
+/** The photos that are deleted at the same time. */
 const AT_ONCE = 10;
 
 /**
@@ -18,17 +18,31 @@ export class EmptyPhotoBin {
     private readonly onFailure: () => void,
   ) {}
 
-  async execute(): Promise<void> {
+  /**
+   * Ten photos at most, because someone is waiting for another answer, or `whole`, when an account
+   * goes with everything that it had. It stops at the first ten with a failure, so a storage that is
+   * down is not asked again and again.
+   */
+  async execute({ whole = false }: { whole?: boolean } = {}): Promise<void> {
     try {
-      for (const photoKey of await this.discarded.due(AT_ONCE)) {
-        const { large, small } = photoFiles(photoKey);
-        await this.storage.delete(large);
-        await this.storage.delete(small);
-        // Only now: if one of them had failed, the note would still be there.
-        await this.discarded.forget(photoKey);
-      }
+      let due: string[];
+      do {
+        due = await this.discarded.due(AT_ONCE);
+        const results = await Promise.allSettled(due.map((photoKey) => this.delete(photoKey)));
+        if (results.some(({ status }) => status === 'rejected')) {
+          this.onFailure();
+          return;
+        }
+      } while (whole && due.length === AT_ONCE);
     } catch {
       this.onFailure();
     }
+  }
+
+  private async delete(photoKey: string): Promise<void> {
+    const { large, small } = photoFiles(photoKey);
+    await Promise.all([this.storage.delete(large), this.storage.delete(small)]);
+    // Only now: if one of them had failed, the note would still be there.
+    await this.discarded.forget(photoKey);
   }
 }

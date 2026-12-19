@@ -58,8 +58,10 @@ export class SetRecipePhoto {
     const { large, small } = photoFiles(photoKey);
     // Noted first: whatever fails from here on, the files do not stay behind.
     await this.discarded.expect(photoKey);
-    await this.storage.put(large, copies.large);
-    await this.storage.put(small, copies.small);
+    await Promise.all([
+      this.storage.put(large, copies.large),
+      this.storage.put(small, copies.small),
+    ]);
     const recipe = await this.recipes.setPhoto(account.id, id, photoKey);
     // Someone deleted it meanwhile, in another tab.
     if (recipe === undefined) throw new CodedError(CODES.RECIPE_NOT_FOUND);

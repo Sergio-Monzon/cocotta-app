@@ -1,4 +1,4 @@
-import { type DynamicModule, Module } from '@nestjs/common';
+import { type DynamicModule, Logger, Module } from '@nestjs/common';
 
 import { systemClock } from '../shared/clock/clock.js';
 import type { PhotoStorageSettings } from './adapters/storage/photo-storage-settings.js';
@@ -16,7 +16,15 @@ export class PhotoStorageModule {
       module: PhotoStorageModule,
       global: true,
       providers: [
-        { provide: OBJECT_STORAGE, useFactory: () => new S3ObjectStorage(settings, systemClock) },
+        {
+          provide: OBJECT_STORAGE,
+          useFactory: () => {
+            const logger = new Logger(S3ObjectStorage.name);
+            return new S3ObjectStorage(settings, systemClock, (trace) => {
+              logger.error(trace);
+            });
+          },
+        },
       ],
       exports: [OBJECT_STORAGE],
     };

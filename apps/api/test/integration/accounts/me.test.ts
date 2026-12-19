@@ -718,6 +718,26 @@ describe('/me, against Postgres and the Auth emulator', () => {
       expect((await call('GET', '/me', ana.token)).statusCode).toBe(401);
     });
 
+    // Nothing listens where this test says that the photos are (`NO_PHOTO_STORAGE`).
+    it('deletes the account and its recipes when the storage of the photos is down, and notes them', async () => {
+      const ana = await personSignedIn('ana', MINUTE);
+      const id = await idOf(ana);
+      const photoKey = randomUUID();
+      const { db } = started();
+      await db
+        .insertInto('recipes')
+        .values({ account_id: id, title: 'Croquetas', photo_key: photoKey })
+        .execute();
+
+      expect((await call('DELETE', '/me', ana.token)).statusCode).toBe(204);
+
+      expect(await rowExists(id)).toBe(false);
+      expect(await db.selectFrom('recipes').select('id').execute()).toEqual([]);
+      const notes = await db.selectFrom('discarded_photos').select('key').execute();
+      expect(notes).toEqual([{ key: photoKey }]);
+      expect(logs.join('\n')).not.toContain(photoKey);
+    });
+
     // D-DELETERECENT: 5 minutes at most, the limit included.
     it('takes a sign-in of exactly 5 minutes ago', async () => {
       const ana = await personSignedIn('ana', 5 * MINUTE);

@@ -44,7 +44,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
 - [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
 - [x] T6 — Las fotos en la API: almacén, `sharp`, URL firmadas y limpieza (S7 y S9). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. La CSP de la web va con sus pantallas (T8). Ruta: directa.
-- [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
+- [x] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. Ruta: directa.
 - [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
 - [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
@@ -109,3 +109,8 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Dos fallos que las pruebas no vieron y la API en su contenedor sí:** con 512 MB, dos PNG de 50 megapíxeles a la vez llegaban al límite, así que se abre una; y una foto rechazada a medias dejaba colgada la conexión. El segundo tiene ya su prueba, primero en rojo.
   - Risk: items 1 (un cambio que borra archivos), 2 (de quién es cada foto) y 5 (dependencias nuevas).
   - **Pendiente:** un HEIC de un iPhone real, `security-review` en el PR y T7, que limpia también al borrar la cuenta.
+- **L31** · 2026-12-19 · **Las revisiones nativas de T6,** consentidas por el PO. El commit se partió en tres, porque entero no cabía.
+  - **Las piezas, `df093a2`:** riesgo medio, aprobada (`review-0bb0a7cabda0d549`). Los avisos de la cola sin límite los resuelve el commit siguiente, con las ocho subidas. Se toma R4-003: el registro dice qué contestó el almacén. Sin cambio: un plazo para `sharp`, porque 50 megapíxeles tardan unos 600 ms.
+  - **Las rutas, `9f14f95` y `fbd8b16`:** riesgo alto. **R4-1, marcado crítico, era cierto y menor de lo que decía:** al aceptar fotos, las demás rutas pasaban de 415 a 400 ante un archivo, sin colgarse. Corregido en `71d3c0e`, primero en rojo. El relevo, con los tres revisores otra vez, **aprobado** (`review-ea62371c33168e54`).
+  - De sus avisos, se toman guardar y borrar las dos copias a la vez, que una foto atascada no frene a las demás, y la prueba de borrar la receta mientras llega su foto.
+- **L32** · 2026-12-19 · **T7, borrar la cuenta con sus fotos.** RED: 10 pruebas. Los archivos se borran después de confirmar, todos, y con el almacén caído la cuenta se borra igual. Cierra el aviso de M2 sobre las fotos y la transacción del borrado. Risk: item 1 (borra archivos sin vuelta atrás).

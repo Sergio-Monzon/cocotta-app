@@ -5,6 +5,10 @@ import { sql, type Kysely } from 'kysely';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  ACCOUNT_PHOTOS,
+  type AccountPhotos,
+} from '../../../src/accounts/application/ports/account-photos.js';
 import { KyselyDiscardedPhotos } from '../../../src/recipes/adapters/persistence/kysely-discarded-photos.js';
 import { KyselyRecipeRepository } from '../../../src/recipes/adapters/persistence/kysely-recipe-repository.js';
 import { S3ObjectStorage } from '../../../src/recipes/adapters/storage/s3-object-storage.js';
@@ -65,7 +69,7 @@ describe('the photos of the recipes, on Postgres and the storage of Compose', ()
 
   beforeAll(async () => {
     [postgres, photos] = await Promise.all([startPostgres(), startPhotoStorage()]);
-    real = new S3ObjectStorage(photos.settings, clock);
+    real = new S3ObjectStorage(photos.settings, clock, () => undefined);
     database = await createMigratedDatabase(postgres, 'photos');
     await insertAccount(database, { id: ANA, alias: 'ana' });
     await insertAccount(database, { id: BEA, alias: 'bea' });
@@ -242,6 +246,28 @@ describe('the photos of the recipes, on Postgres and the storage of Compose', ()
     expect((await notes()).map((note) => note.key)).toEqual([key]);
   });
 
+  it('deletes every file of an account, however many it had', async () => {
+    const { db, app: api, photos: container } = started();
+    await insertAccount(db, { id: 'noa-uid', alias: 'noa' });
+    const keys = Array.from({ length: 12 }, () => crypto.randomUUID());
+    for (const key of keys) {
+      await real.put(`${key}/large.webp`, photo);
+      await real.put(`${key}/small.webp`, photo);
+    }
+    await db
+      .insertInto('recipes')
+      .values(keys.map((key) => ({ account_id: 'noa-uid', title: 'De Noa', photo_key: key })))
+      .execute();
+    expect(await container.files()).toHaveLength(24);
+
+    await db.deleteFrom('accounts').where('id', '=', 'noa-uid').execute();
+    // As `DELETE /me` does after its commit.
+    await api.get<AccountPhotos>(ACCOUNT_PHOTOS).deleteLeftFiles();
+
+    expect(await container.files()).toEqual([]);
+    expect(await notes()).toEqual([]);
+  });
+
   it('deletes later what the storage could not delete then', async () => {
     const id = await newRecipe();
     await putPhoto(id);
@@ -298,13 +324,25 @@ describe('the photos of the recipes, on Postgres and the storage of Compose', ()
 
   it('fails with its code, and nothing else, when the storage refuses or does not answer', async () => {
     const { settings } = started().photos;
-    const refused = new S3ObjectStorage({ ...settings, secretKey: 'another-secret' }, clock);
-    const nobody = new S3ObjectStorage({ ...settings, endpoint: 'http://127.0.0.1:9' }, clock);
+    const traces: string[] = [];
+    const trace = (text: string) => traces.push(text);
+    const refused = new S3ObjectStorage({ ...settings, secretKey: 'another-secret' }, clock, trace);
+    const nobody = new S3ObjectStorage(
+      { ...settings, endpoint: 'http://127.0.0.1:9' },
+      clock,
+      trace,
+    );
 
     for (const wrong of [refused, nobody]) {
       const error = await wrong.put('a/large.webp', photo).catch((reason: unknown) => reason);
       expect(error).toEqual(new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE));
       expect((error as Error).cause).toBeUndefined();
     }
+    // A wrong key and a storage that is down need different repairs, so the logs tell them apart,
+    // with neither the name of the file nor the key.
+    expect(traces).toEqual([
+      'The photo storage answered 403 to a PUT.',
+      'The photo storage did not answer a PUT.',
+    ]);
   });
 });

@@ -28,6 +28,8 @@ export class S3ObjectStorage implements ObjectStorage {
   constructor(
     private readonly settings: PhotoStorageSettings,
     private readonly clock: Clock,
+    /** Leaves a trace of a failure: what the storage answered, and nothing that names a file. */
+    private readonly onFailure: (trace: string) => void,
   ) {
     this.client = new AwsClient({
       accessKeyId: settings.accessKeyId,
@@ -67,11 +69,17 @@ export class S3ObjectStorage implements ObjectStorage {
   }
 
   /** The error is dropped, because it can carry the address and the signature of the request. */
-  private async send(name: string, request: RequestInit): Promise<void> {
+  private async send(name: string, request: RequestInit & { method: string }): Promise<void> {
     const { endpoint, bucket } = this.settings;
     const answer = await this.client
       .fetch(`${endpoint}/${bucket}/${name}`, { ...request, signal: AbortSignal.timeout(DEADLINE) })
       .catch(() => undefined);
-    if (answer?.ok !== true) throw new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE);
+    if (answer?.ok === true) return;
+    this.onFailure(
+      answer === undefined
+        ? `The photo storage did not answer a ${request.method}.`
+        : `The photo storage answered ${String(answer.status)} to a ${request.method}.`,
+    );
+    throw new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE);
   }
 }

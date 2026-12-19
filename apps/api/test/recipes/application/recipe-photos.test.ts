@@ -171,6 +171,21 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
     expect([...notes]).toEqual([['key-2', 'arriving']]);
   });
 
+  it('answers that the recipe is gone when it is deleted while its photo arrives', async () => {
+    const { set, remove, id, notes } = await setUp();
+    async function* deletedMeanwhile() {
+      yield Buffer.from('cro');
+      await remove.execute(ANA, id);
+      yield Buffer.from('quetas');
+    }
+
+    await expect(set.execute(ANA, id, deletedMeanwhile())).rejects.toThrow(
+      new CodedError(CODES.RECIPE_NOT_FOUND),
+    );
+    // Nobody will ever use the files, and the note takes them away in an hour.
+    expect([...notes]).toEqual([['key-1', 'arriving']]);
+  });
+
   it('keeps the note of a photo that the storage could not delete, and tries again', async () => {
     const { set, removePhoto, id, state, files, notes, onFailure, emptyBin } = await setUp();
     await set.execute(ANA, id, upload('one'));
@@ -185,6 +200,37 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
     await emptyBin.execute();
     expect(files.size).toBe(0);
     expect(notes.size).toBe(0);
+  });
+
+  it('empties the whole bin when it is asked to, and ten photos if not', async () => {
+    const { notes, files, emptyBin } = await setUp();
+    for (let n = 0; n < 25; n += 1) {
+      notes.set(`old-${String(n)}`, 'due');
+      files.set(`old-${String(n)}/large.webp`, Buffer.alloc(0));
+    }
+
+    await emptyBin.execute();
+    expect(notes.size).toBe(15);
+
+    await emptyBin.execute({ whole: true });
+    expect(notes.size).toBe(0);
+    expect(files.size).toBe(0);
+  });
+
+  it('deletes the rest of the bin when one photo fails, and does not go round for ever', async () => {
+    const { notes, storage, emptyBin, onFailure } = await setUp();
+    for (let n = 0; n < 12; n += 1) notes.set(`old-${String(n)}`, 'due');
+    const works = storage.delete.bind(storage);
+    storage.delete = (name) =>
+      name.startsWith('old-3/')
+        ? Promise.reject(new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE))
+        : works(name);
+
+    await emptyBin.execute({ whole: true });
+
+    expect([...notes.keys()]).toContain('old-3');
+    expect(notes.size).toBeLessThanOrEqual(3);
+    expect(onFailure).toHaveBeenCalledOnce();
   });
 
   it('receives eight photos at once, and answers the ninth that it is busy', async () => {

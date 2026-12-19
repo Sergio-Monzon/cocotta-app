@@ -133,6 +133,8 @@ import { SetRecipePhoto } from './application/use-cases/set-recipe-photo.js';
       inject: [RECIPE_REPOSITORY, EmptyPhotoBin],
     },
   ],
+  // For deleting an account, which leaves the photos of its recipes behind.
+  exports: [EmptyPhotoBin],
 })
 export class RecipesModule implements OnModuleInit {
   constructor(private readonly host: HttpAdapterHost<FastifyAdapter>) {}

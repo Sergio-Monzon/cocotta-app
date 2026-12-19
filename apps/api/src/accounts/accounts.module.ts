@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 
 import { CLOCK, type Clock, systemClock } from '../shared/clock/clock.js';
+import { EmptyPhotoBin } from '../recipes/application/use-cases/empty-photo-bin.js';
+import { RecipesModule } from '../recipes/recipes.module.js';
 import type { Database } from '../shared/database/database.js';
 import { DATABASE } from '../shared/database/database.module.js';
 import { randomAccountIds, sha256InvitationCodeHash } from './adapters/crypto/node-crypto.js';
@@ -10,7 +12,6 @@ import { MeController } from './adapters/http/me.controller.js';
 import { KyselyAccountRepository } from './adapters/persistence/kysely-account-repository.js';
 import { KyselyAccountSettingsStore } from './adapters/persistence/kysely-account-settings-store.js';
 import { KyselySignUpStore } from './adapters/persistence/kysely-sign-up-store.js';
-import { noAccountPhotos } from './adapters/photos/no-account-photos.js';
 import { ACCOUNT_IDS, type AccountIds } from './application/ports/account-ids.js';
 import { ACCOUNT_PHOTOS, type AccountPhotos } from './application/ports/account-photos.js';
 import {
@@ -40,6 +41,8 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
  * the global modules of `AppModule.forRoot`, so this module imports neither.
  */
 @Module({
+  // Deleting an account also deletes the files of its photos.
+  imports: [RecipesModule],
   controllers: [AccountsController, MeController],
   providers: [
     {
@@ -59,8 +62,13 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
     },
     { provide: INVITATION_CODE_HASH, useValue: sha256InvitationCodeHash },
     { provide: ACCOUNT_IDS, useValue: randomAccountIds },
-    // No photos until M3, which connects the port to the ones it stores (ADR-0011).
-    { provide: ACCOUNT_PHOTOS, useValue: noAccountPhotos },
+    {
+      provide: ACCOUNT_PHOTOS,
+      useFactory: (bin: EmptyPhotoBin): AccountPhotos => ({
+        deleteLeftFiles: () => bin.execute({ whole: true }),
+      }),
+      inject: [EmptyPhotoBin],
+    },
     { provide: CLOCK, useValue: systemClock },
     {
       // The use cases know nothing about NestJS, so factories build them (ADR-0004).
