@@ -152,13 +152,14 @@ export async function saveRecipe(
   return { kind: 'failed', errorId: 'comun.error_servidor' };
 }
 
-/** Why a photo was not stored: the first three are about the photo, and the last one is not. */
+/** Why a photo was not stored or taken out: the first three are about the photo itself. */
 export type PhotoErrorId = Extract<
   MessageId,
   | 'receta.form.foto.error.formato'
   | 'receta.form.foto.error.tamano'
   | 'receta.form.foto.error.abrir'
   | 'receta.form.foto.error.subir'
+  | 'receta.form.foto.error.quitar'
 >;
 
 /** The text of each refusal of the API that is about the photo itself (ADR-0016). */
@@ -193,5 +194,6 @@ export async function savePhoto(
         })
   ).catch(() => undefined);
   if (reply?.response.ok === true) return undefined;
+  if (photo === null) return 'receta.form.foto.error.quitar';
   return PHOTO_REFUSALS[apiErrorCode(reply?.error)] ?? 'receta.form.foto.error.subir';
 }

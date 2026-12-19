@@ -214,6 +214,15 @@ describe('the photo that a recipe already has', () => {
     expect(sent.map(({ key }) => key)).toEqual([`PUT /recipes/${ID}`]);
   });
 
+  it('says that it could not be taken out, and nothing of sending one', async () => {
+    openForm(`/recipes/${ID}/edit`, { ...answers, [`DELETE ${PHOTO}`]: json({}, 503) });
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+    press('Guardar la receta');
+    expect(await screen.findByText(/pero la foto no se ha podido quitar/)).toBeDefined();
+    expect(screen.queryByText(/no se ha podido subir/)).toBeNull();
+  });
+
   it('goes only once the recipe is saved', async () => {
     const { sent } = openForm(`/recipes/${ID}/edit`, answers);
     await screen.findByLabelText('Título');

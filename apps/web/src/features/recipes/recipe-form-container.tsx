@@ -197,6 +197,10 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
     if (photo.kind === 'chosen' || (photo.kind === 'none' && outcome.recipe.photo !== null)) {
       const wrong = await savePhoto({ client }, id, photo.kind === 'chosen' ? photo.file : null);
       if (wrong !== undefined) {
+        if (photo.kind === 'none') {
+          setFailureId(wrong);
+          return;
+        }
         if (wrong !== 'receta.form.foto.error.subir') setPhotoErrorId(wrong);
         setFailureId('receta.form.foto.error.subir');
         return;

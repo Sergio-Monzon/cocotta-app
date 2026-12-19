@@ -176,6 +176,12 @@ describe('the form', () => {
     expect((await screen.findByLabelText<HTMLInputElement>('Título')).value).toBe(
       'Croquetas de boletus',
     );
+    // «Mis recetas» opened it, so there is no page of the recipe to go back to: it takes its place.
+    await addMilk();
+    press('Guardar la receta');
+    expect(await screen.findByText(/receta guardada\./)).toBeDefined();
+    expect(location.history.at(-1)).toBe(`/recipes/${ID}`);
+    expect(titles()).toEqual([]);
   });
 
   // Once only the photo is missing, what the person goes on with is the saved recipe.

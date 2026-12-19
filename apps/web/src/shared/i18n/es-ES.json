@@ -239,6 +239,7 @@
   "receta.form.foto.elegir": "Elegir una foto",
   "receta.form.foto.error.abrir": "no hemos podido abrir esa foto. Prueba con otra.",
   "receta.form.foto.error.formato": "ese archivo no vale. Elige una foto en JPEG, PNG o WebP.",
+  "receta.form.foto.error.quitar": "la receta está guardada, pero la foto no se ha podido quitar. Vuelve a intentarlo.",
   "receta.form.foto.error.subir": "la receta está guardada, pero la foto no se ha podido subir. Vuelve a intentarlo.",
   "receta.form.foto.error.tamano": "esa foto pesa más de 10 MB. Elige otra más ligera.",
   "receta.form.foto.quitar": "Quitarla",
