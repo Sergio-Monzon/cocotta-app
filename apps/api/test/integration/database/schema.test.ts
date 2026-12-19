@@ -32,6 +32,7 @@ const COLUMNS = {
   recipe_ingredients: [
     'ingredient_id',
     'name',
+    'name_key',
     'note',
     'position',
     'quantity',

@@ -213,6 +213,37 @@ describe('parseRecipe, the texts', () => {
     expect(tidy.ingredients[0]).toMatchObject({ name: 'harina de trigo', note: 'tamizada' });
   });
 
+  it('drops the characters that nobody sees, such as those of a text copied from a page', () => {
+    const tidy = texts({
+      title: '\ufeffCro\u00adque\u200btas\u200e',
+      steps: ['Re\u00admueve.\u2060'],
+      ...line({ name: 'le\u00adche' }),
+    });
+    expect(tidy.title).toBe('Croquetas');
+    expect(tidy.steps).toEqual(['Remueve.']);
+    expect(tidy.ingredients[0]?.name).toBe('leche');
+  });
+
+  it('keeps the joiner of an emoji, which is made of several', () => {
+    expect(texts({ title: 'Sopa 👩\u200d🍳' }).title).toBe('Sopa 👩\u200d🍳');
+  });
+
+  it.each(['\u200b', '\u200d \u200d', '\ufe0f\u200d'])(
+    'takes a text where nothing can be seen as an empty one',
+    (nothing) => {
+      expect(violations({ title: nothing })).toEqual([{ field: 'title', violation: 'missing' }]);
+      expect(violations(line({ name: nothing }))).toMatchObject([
+        { part: 'name', violation: 'missing' },
+      ]);
+      expect(texts({ steps: [nothing] }).steps).toEqual([]);
+    },
+  );
+
+  it('tidies at once a text full of marks', { timeout: 2_000 }, () => {
+    const hostile = `a${'\u0315'.repeat(40_000)}${'\u0300'.repeat(40_000)}`;
+    expect(texts({ title: `Sopa ${hostile}` }).title).toBe(`Sopa a${'\u0315'.repeat(30)}`);
+  });
+
   it('keeps the paragraphs of a step, with one empty line between them at most', () => {
     expect(texts({ steps: [' Derrite.\r\n\r\n\r\n\r\nRemueve\u0007.  \n'] }).steps).toEqual([
       'Derrite.\n\nRemueve.',

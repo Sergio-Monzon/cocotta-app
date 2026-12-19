@@ -120,6 +120,7 @@ async function insertLines(
         recipe_id: recipeId,
         position,
         name,
+        name_key: key,
         ingredient_id: idOf.get(key) ?? null,
         quantity,
         unit,

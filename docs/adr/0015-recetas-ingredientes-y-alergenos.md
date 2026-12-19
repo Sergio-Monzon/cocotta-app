@@ -54,6 +54,8 @@ Vocabulario:
 | Elección | Por qué |
 | --- | --- |
 | **La API vincula cada ingrediente al guardar,** por su clave. La web envía el nombre, nunca un identificador | Escribir «harina de trigo» a mano da lo mismo que elegirla, así que la regla de los alérgenos no se puede esquivar |
+| **La clave no ve lo que una persona tampoco ve:** quita las tildes, los guiones invisibles que trae un texto copiado de una web y la puntuación de alrededor, y separa las ligaduras de un PDF | Dos nombres que se leen igual no pueden tener dos claves: «leche», con un guion invisible dentro, se quedaba sin declarar la leche |
+| **La receta guarda también la clave de cada nombre,** y la base de datos vincula las recetas ya guardadas cuando un nombre entra en la lista, con un _trigger_ | Una receta escrita antes que su ingrediente declara sus alérgenos desde ese día, sin que nadie tenga que acordarse |
 | **La receta guarda una clave foránea** al ingrediente y el nombre que eligió la persona | Se ve «huevos» si escribió «huevos». Y nadie puede borrar de la lista un ingrediente en uso |
 | **Los alérgenos de los ingredientes no se copian en la receta:** se leen de la lista cada vez. Solo se guardan los que añadió la persona | Corregir un error de la lista corrige todas las recetas a la vez |
 | **Los ingredientes de una receta van en su tabla,** y los pasos, en una columna con una lista de textos | M4 buscará por ingrediente, y nunca por un paso suelto |
@@ -92,6 +94,8 @@ Vocabulario:
 ## Consecuencias
 
 - **La lista es delicada:** una fila mal puesta afecta a todas las recetas que la usan. Por eso la revisa el PO, y un cambio en ella necesita su visto bueno.
+- **Cambiar `ingredientKey` pide una migración** que vuelva a calcular las claves guardadas.
+- **Letras de otro alfabeto que parecen latinas** dejan el ingrediente sin vincular. Solo ocurre a propósito, y la ficha lo enseña como texto libre.
 - **Un ingrediente de texto libre no declara nada.** La web lo dice y pide añadir sus alérgenos.
 - **Dos pestañas con la misma receta:** gana la última que guarda. Se acepta, porque solo la edita una persona.
 - **Para Legal:** la ficha dice «Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado», porque la declaración ya no sale solo de la persona.

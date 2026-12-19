@@ -165,6 +165,54 @@ describe('/recipes, on a real Postgres', () => {
     }
   });
 
+  // D-ALLERGENLOCK: a recipe cannot hide an allergen because it was written before the list grew.
+  it('links the recipes already saved when a name enters the list, and no other line', async () => {
+    const { db } = started();
+    const { id } = await newRecipe({
+      ...BODY,
+      ingredients: [
+        { ...BODY.ingredients[2], name: 'Pan  Candeal,' },
+        { ...BODY.ingredients[2], name: 'pan de hogaza' },
+        BODY.ingredients[0],
+      ],
+      addedAllergens: [],
+    });
+    expect((await read(id)).ingredients[0]).toMatchObject({ linked: false, contains: [] });
+
+    await db
+      .insertInto('ingredients')
+      .values({ id: 'pan-candeal', name: 'Pan candeal', contains: ['gluten'], may_contain: [] })
+      .execute();
+    await db
+      .insertInto('ingredient_names')
+      .values({ key: 'pan candeal', ingredient_id: 'pan-candeal', name: 'Pan candeal' })
+      .execute();
+
+    try {
+      const now = await read(id);
+      expect(now.ingredients).toMatchObject([
+        { name: 'Pan Candeal,', linked: true, contains: ['gluten'] },
+        { name: 'pan de hogaza', linked: false },
+        { name: 'leche', linked: true, contains: ['milk'] },
+      ]);
+      expect(now.allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk'] });
+    } finally {
+      await db.deleteFrom('recipes').execute();
+      await db.deleteFrom('ingredient_names').where('key', '=', 'pan candeal').execute();
+      await db.deleteFrom('ingredients').where('id', '=', 'pan-candeal').execute();
+    }
+  });
+
+  it('links a name with characters that nobody sees (D-ALLERGENLOCK)', async () => {
+    const { ingredients, allergens } = await newRecipe({
+      ...BODY,
+      ingredients: [{ ...BODY.ingredients[0], name: 'le\u00adche' }],
+      addedAllergens: [],
+    });
+    expect(ingredients[0]).toMatchObject({ name: 'leche', linked: true });
+    expect(allergens).toEqual({ status: 'declared', allergens: ['milk'] });
+  });
+
   it('cannot lose an ingredient of the list that a recipe uses', async () => {
     await newRecipe({ ...BODY, ingredients: [{ ...BODY.ingredients[0], name: 'jamón cocido' }] });
     const { db } = started();
@@ -311,7 +359,7 @@ describe('/recipes, on a real Postgres', () => {
       await expect(
         started()
           .db.insertInto('recipe_ingredients')
-          .values({ recipe_id: id, position: 40, name: 'Prueba', ...values })
+          .values({ recipe_id: id, position: 40, name: 'Prueba', name_key: 'prueba', ...values })
           .execute(),
       ).rejects.toThrow(new RegExp(constraint, 'u'));
     });
