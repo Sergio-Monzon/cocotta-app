@@ -1,0 +1,89 @@
+/* «Mis recetas» (G2 § 16, rc1 and rc2). All of its values are G1 tokens. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  padding-inline: var(--cc-space-gutter);
+}
+
+/* The title and what goes with it. Each part brings the space above it, so that the live regions,
+   which stay on the page while empty, add none. */
+.intro {
+  display: flex;
+  flex-direction: column;
+}
+
+.intro > a,
+.intro > button,
+.lead,
+.note,
+.message {
+  margin-block: var(--cc-space-stack-lg) 0;
+}
+
+.lead {
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.note {
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+.list {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A recipe: a card that is one link, wherever it is pressed. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-md);
+  padding: var(--cc-space-inset-card);
+  border-radius: var(--cc-card-radius);
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+  text-decoration-line: none;
+}
+
+.row:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.row:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .row:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+.about {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--cc-typography-card-title-font-family);
+  font-size: var(--cc-typography-card-title-font-size);
+  font-weight: var(--cc-typography-card-title-font-weight);
+  line-height: var(--cc-typography-card-title-line-height);
+  letter-spacing: var(--cc-typography-card-title-letter-spacing);
+  overflow-wrap: anywhere;
+}

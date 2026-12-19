@@ -45,8 +45,11 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
 - [x] T6 — Las fotos en la API: almacén, `sharp`, URL firmadas y limpieza (S7 y S9). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. La CSP de la web va con sus pantallas (T8). Ruta: directa.
 - [x] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. Ruta: directa.
-- [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
-- [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía.
+- [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7). Ruta: directa, en `feat/m3-web`.
+  - [x] T8.1 — «Mis recetas», la ficha y borrar (rc1, rc2, rc4, rc5 y rc6), y las fotos en la CSP.
+  - [ ] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
+  - [ ] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
+- [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía. Y la web no se compila sin `VITE_PHOTO_STORAGE_URL`, que falta en el trabajo de despliegue de `ci.yml`.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
 
 ## Log
@@ -120,3 +123,5 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **F3, media, cierto y ya publicado:** un texto lleno de marcas Unicode ocupaba la instancia minutos. Afecta a `POST /accounts`, que no pide sesión. Corregido en `fix/text-normalization`, que sale del último punto común de `main` y `develop` para poder llevarlo a los dos.
   - **F4 y F5, medias, de seguridad alimentaria:** una receta guardada antes de que su ingrediente entrara en la lista, o con un guion invisible en el nombre, no declaraba sus alérgenos. Corregido en `feat/m3-recipes`. Las letras de otro alfabeto se aceptan: solo ocurre a propósito.
   - **F6 a F9, bajas:** archivos de una cuenta borrada durante una subida, un 500 al cancelar una subida, redirecciones del almacén y nombres de archivo hacia Sentry. Risk: item 3 (claves y columnas nuevas, sin publicar), item 4 (subidas a la vez).
+- **L34** · 2026-12-19 · El PO abrió el PR 84 contra `main` con el arreglo del alta (F3) y pidió seguir mientras tanto. Auto-fix lo bloqueó el control de permisos de la sesión.
+- **L35** · 2026-12-19 · **T8.1, la lista, la ficha y borrar.** Componentes nuevos: `ButtonLink` y `RecipePhoto`; `AllergenTag` aprende «Sin alérgenos declarados» para lo que nadie ha publicado. Diferencias con el boceto, por las reglas de la web: «Borrar la receta» es un botón neutro y no un texto subrayado, porque actúa y no lleva a ningún sitio; la foto usa la proporción 3:2 de G1 en vez de los 210 px dibujados; y la nota de un ingrediente va en su propia línea, como en rc7, porque el catálogo no tiene un texto que la una con una coma.

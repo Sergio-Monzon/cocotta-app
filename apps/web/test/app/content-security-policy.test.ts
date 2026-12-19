@@ -13,6 +13,7 @@ import {
 /** A build for people: the API on its own origin, with no emulator and without Sentry. */
 const PUBLIC: PolicySources = {
   apiBaseUrl: 'https://api.cocotta.test',
+  photoStorageUrl: 'https://photos.cocotta.test',
   emulatorHost: undefined,
   sentryDsn: undefined,
 };
@@ -20,6 +21,7 @@ const PUBLIC: PolicySources = {
 /** The build of Compose and the CI: the API and the Auth emulator on this machine. */
 const LOCAL: PolicySources = {
   apiBaseUrl: 'http://127.0.0.1:3000',
+  photoStorageUrl: 'http://127.0.0.1:9000',
   emulatorHost: '127.0.0.1:9099',
   sentryDsn: undefined,
 };
@@ -59,7 +61,8 @@ function refusal(sources: PolicySources): string {
 describe('contentSecurityPolicy', () => {
   it('writes the whole policy of a build for people', () => {
     expect(contentSecurityPolicy(PUBLIC)).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+      "default-src 'self'; script-src 'self'; style-src 'self'; " +
+        "img-src 'self' https://photos.cocotta.test; " +
         "font-src 'self'; connect-src 'self' https://api.cocotta.test " +
         'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; ' +
         "manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; " +
@@ -92,13 +95,22 @@ describe('contentSecurityPolicy', () => {
     'default-src',
     'script-src',
     'style-src',
-    'img-src',
     'font-src',
     'manifest-src',
     'worker-src',
     'form-action',
   ])('takes %s only from the page itself', (directive) => {
     expect(directives(contentSecurityPolicy(LOCAL)).get(directive)).toEqual(["'self'"]);
+  });
+
+  // ADR-0016: each photo comes straight from the storage, with a signed link.
+  it('takes images from the page and the storage of the photos, by its origin alone', () => {
+    const policy = contentSecurityPolicy({
+      ...PUBLIC,
+      photoStorageUrl: 'https://photos.cocotta.test/recipe-photos?signature=x',
+    });
+
+    expect(directives(policy).get('img-src')).toEqual(["'self'", 'https://photos.cocotta.test']);
   });
 
   it.each(['object-src', 'base-uri', 'frame-src'])(
@@ -200,6 +212,7 @@ describe('contentSecurityPolicy', () => {
     ['VITE_API_BASE_URL', 'an address that is not http', { apiBaseUrl: 'ftp://api.cocotta.test' }],
     ['VITE_API_BASE_URL', 'an empty address', { apiBaseUrl: '' }],
     ['VITE_API_BASE_URL', 'an IPv6 address', { apiBaseUrl: 'http://[::1]:3000' }],
+    ['VITE_PHOTO_STORAGE_URL', 'an empty address', { photoStorageUrl: '' }],
     ['VITE_SENTRY_DSN', 'a DSN with an IPv6 address', { sentryDsn: 'https://key@[::1]/3' }],
     ['VITE_FIREBASE_AUTH_EMULATOR_HOST', 'an IPv6 emulator', { emulatorHost: '[::1]:9099' }],
   ])('stops the build when %s has %s, which a policy cannot name', (variable, _name, wrong) => {

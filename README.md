@@ -78,7 +78,7 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm storybook` | Abre el catálogo de componentes en `http://localhost:6006`, con los cuatro temas en la barra de herramientas |
 | `pnpm build:storybook` | Compila Storybook en `apps/web/storybook-static` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
-| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`, la clave web y el proyecto de Identity Platform, con `VITE_FIREBASE_AUTH_EMULATOR_HOST` en un proyecto que no empieza por `demo-`, o con un DSN de Sentry sin el resto de su configuración. Todas son públicas ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#la-configuración-pública-t104)) |
+| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, sin `VITE_PHOTO_STORAGE_URL`, el almacén de las fotos, sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`, la clave web y el proyecto de Identity Platform, con `VITE_FIREBASE_AUTH_EMULATOR_HOST` en un proyecto que no empieza por `demo-`, o con un DSN de Sentry sin el resto de su configuración. Todas son públicas ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#la-configuración-pública-t104)) |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |

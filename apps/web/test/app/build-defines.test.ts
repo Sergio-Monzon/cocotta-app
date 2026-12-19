@@ -10,8 +10,10 @@ const FIREBASE = {
   VITE_FIREBASE_PROJECT_ID: 'cocotta-test',
 };
 
+const PHOTOS = { VITE_PHOTO_STORAGE_URL: 'https://photos.cocotta.test' };
+
 /** Everything that a build needs, with no emulator and without Sentry. */
-const BUILD = { ...API, ...FIREBASE };
+const BUILD = { ...API, ...PHOTOS, ...FIREBASE };
 
 // A complete and obviously fake Sentry configuration. A DSN only lets someone send events.
 const SENTRY = {
@@ -237,6 +239,7 @@ describe('buildContentSecurityPolicy', () => {
   it('adds the emulator only when the build names it, as Compose does', () => {
     const policy = buildContentSecurityPolicy({
       VITE_API_BASE_URL: 'http://127.0.0.1:3000',
+      VITE_PHOTO_STORAGE_URL: 'http://127.0.0.1:9000',
       VITE_FIREBASE_API_KEY: 'emulator-accepts-any-key',
       VITE_FIREBASE_PROJECT_ID: 'demo-cocotta',
       VITE_FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
@@ -263,6 +266,11 @@ describe('buildContentSecurityPolicy', () => {
 
   it.each([
     ['without the address of the API', FIREBASE, /VITE_API_BASE_URL is required/],
+    [
+      'without the address of the photos',
+      { ...API, ...FIREBASE },
+      /VITE_PHOTO_STORAGE_URL is required/,
+    ],
     [
       'with the emulator for a project that is not demo-',
       { ...BUILD, VITE_FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099' },

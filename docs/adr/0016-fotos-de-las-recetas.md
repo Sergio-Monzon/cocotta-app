@@ -59,7 +59,7 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 | Recibir el archivo | El propio Fastify, con el cuerpo de la petición | No hace falta `@fastify/multipart`: solo viaja un archivo |
 
 - **La configuración** son seis variables `PHOTO_STORAGE_*`: la dirección del almacén (`ENDPOINT`), el cubo, la región, la clave, el secreto y, solo en Compose, la dirección con la que lo encuentra el navegador (`PUBLIC_ENDPOINT`). **La API no arranca sin ellas,** así que hay que crearlas antes del próximo despliegue (T9). En Cloud Run, las dos direcciones tienen que ser `https`. El secreto sigue la regla de `DATABASE_URL`: nunca sale en un error.
-- **La CSP** admite en `img-src` la dirección del almacén, y nada más (ADR-0014). También `blob:`, para enseñar la foto elegida antes de subirla.
+- **La CSP** admite en `img-src` la dirección del almacén, y nada más (ADR-0014, `VITE_PHOTO_STORAGE_URL`). El formulario añadirá `blob:`, para enseñar la foto elegida antes de subirla.
 - **El cubo de R2** se crea con jurisdicción de la UE, que no se puede cambiar después. Su clave solo puede leer y escribir en ese cubo. Lo crea el PO (T9).
 - **Una redirección del almacén se trata como un fallo:** podría llevar la foto a otro sitio. Y los avisos que salen hacia Sentry no llevan el nombre del archivo.
 - **El enlace es el mismo durante un cuarto de hora,** para que el navegador guarde la foto y no la pida cada vez que se abre la lista. Por eso dura entre 45 minutos y 1 hora.
