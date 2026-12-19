@@ -31,7 +31,11 @@ Vocabulario:
 - **Los de un ingrediente vinculado se declaran solos, y nadie los quita** (D-ALLERGENLOCK). Si sobran, es que el ingrediente es otro, como harina de maíz. La persona añade los que falten.
 - **La regla está en el dominio** (`declareAllergens`), y la API la aplica. La web solo la enseña.
 - **No declarar no es «no tiene»:** son dos estados con nombre propio, sin ningún `false` que se pueda leer mal.
-- **«Según la marca» no declara nada** (D-INGLABEL): solo avisa de mirar la etiqueta.
+- **«Según la marca» no declara nada** (D-INGLABEL) **ni penaliza la receta** (D-BRANDNOTE, decisión del PO del 19/12/2026): depende del producto que compra cada persona.
+  - Sale solo en la fila de su ingrediente, «Mira la etiqueta: puede llevar leche o soja», y entero, también si otro ingrediente ya lleva ese alérgeno. Quien cambie la mantequilla tiene que saber que el chocolate puede llevar leche.
+  - No entra en «Contiene», ni en el aviso de que puede haber más, ni ofrece casillas en el formulario.
+  - En M4, el filtro «Excluir alérgenos» no esconderá una receta por ello.
+- **La ficha enseña una etiqueta por alérgeno** (D-ALLERGENCHIPS, decisión del PO del 19/12/2026), y al pulsarla dice qué ingredientes lo llevan. Ninguna etiqueta se mueve al hacerlo, y la respuesta queda siempre a la vista. Lo evaluaron Diseño y Accesibilidad de la bóveda, en dos rondas. Las tarjetas de M4 seguirán con una sola, «Contiene: …».
 
 ### 3. La lista curada
 
@@ -104,7 +108,10 @@ Vocabulario:
 - **La lista es delicada:** una fila mal puesta afecta a todas las recetas que la usan. Por eso la revisa el PO, y un cambio en ella necesita su visto bueno.
 - **Cambiar `ingredientKey` pide una migración** que vuelva a calcular las claves guardadas.
 - **Letras de otro alfabeto que parecen latinas** dejan el ingrediente sin vincular. Solo ocurre a propósito, y la ficha lo enseña como texto libre.
-- **Un ingrediente de texto libre no declara nada.** La web lo dice y pide añadir sus alérgenos.
+- **Un ingrediente de texto libre no declara nada,** y la web lo avisa en el formulario y en la ficha: «Contiene: leche» solo, junto a un pan que nadie conoce, se leería como la lista entera (D-ALLERGENDOUBT, decisión del PO del 19/12/2026).
+  - Las casillas para marcar alérgenos solo se ofrecen con algún ingrediente fuera de la lista.
+  - El aviso no se va aunque la persona marque algo: eso suma lo que ella sabe y no confirma nada.
+  - En M4, el filtro «Excluir alérgenos» no enseñará recetas con ingredientes fuera de la lista.
 - **Dos pestañas con la misma receta:** gana la última que guarda. Se acepta, porque solo la edita una persona.
 - **Para Legal:** la ficha dice «Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado», porque la declaración ya no sale solo de la persona.
 - **La prueba «loads no demo data»** nombra las tablas de la lista como excepción (T4).

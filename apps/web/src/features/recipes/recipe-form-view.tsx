@@ -14,6 +14,7 @@ import { Status } from '../../shared/ui/molecules/status/status';
 import { TextArea } from '../../shared/ui/molecules/text-area/text-area';
 import { TextField } from '../../shared/ui/molecules/text-field/text-field';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
+import { DoubtsSummary, IngredientNote, unconfirmed } from './allergen-doubts';
 import { IngredientLine } from './ingredient-line';
 import { IngredientSheet, type SearchIngredients } from './ingredient-sheet';
 import {
@@ -363,14 +364,7 @@ function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsPro
                   unit={ingredient.unit}
                 />
                 {ingredient.note !== '' && <p className={styles.help}>{ingredient.note}</p>}
-                {!ingredient.linked && (
-                  <p className={[styles.help, styles.unlinked].join(' ')}>
-                    <Icon name="unlink" />
-                    <span>
-                      <FormattedMessage id="ingrediente.fuera_de_lista" />
-                    </span>
-                  </p>
-                )}
+                <IngredientNote linked={ingredient.linked} mayContain={ingredient.mayContain} />
               </div>
               <span data-focus={`edit-${ingredient.key}`}>
                 <IconButton
@@ -574,7 +568,8 @@ function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: Dra
 /**
  * The allergens (rc9). Those of the ingredients are a list with a lock and not checkboxes, because
  * nobody can take them out (D-ALLERGENLOCK): whoever uses another product changes the ingredient. The
- * rest are checkboxes, none of them checked in advance.
+ * rest are checkboxes, none of them checked in advance, and only while there is something that nobody
+ * can confirm.
  */
 function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
   const intl = useIntl();
@@ -590,7 +585,12 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
   const fixed = allergenReasons(ingredients);
   const isFixed = (allergen: Allergen) => fixed.some((reason) => reason.allergen === allergen);
   const nameOf = (allergen: Allergen) => intl.formatMessage({ id: allergenNameId(allergen) });
-  const unlinked = ingredients.filter(({ linked }) => !linked);
+  // Nobody is asked about allergens that the list already knows (D-ALLERGENDOUBT). What the person
+  // marked stays within reach, also the last one that they take out: it can be a mistake.
+  const [touched, setTouched] = useState(false);
+  const helpTextId = useId();
+  const offered = unconfirmed(ingredients) > 0 || addedAllergens.length > 0 || touched;
+  if (fixed.length === 0 && !offered) return null;
 
   return (
     <Section titleId="receta.form.alergenos">
@@ -620,64 +620,49 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
           </p>
         </div>
       )}
-      {ingredients.map(({ key, name, mayContain }) => {
-        // What is already declared needs no label to be read.
-        const maybe = mayContain.filter(
-          (allergen) => !isFixed(allergen) && !addedAllergens.includes(allergen),
-        );
-        return (
-          maybe.length > 0 && (
-            <Status key={key} tone="warning">
-              <FormattedMessage
-                id="receta.form.alergenos.etiqueta"
-                values={{
-                  ingrediente: name,
-                  lista: intl.formatList(maybe.map(nameOf), { type: 'disjunction' }),
-                }}
-              />
-            </Status>
-          )
-        );
-      })}
-      {unlinked.map(({ key, name }) => (
-        <p key={key} className={styles.help}>
-          <FormattedMessage
-            id="receta.form.alergenos.no_vinculado"
-            values={{ ingrediente: name }}
+      <DoubtsSummary
+        ingredients={ingredients}
+        declared={fixed.length > 0 || addedAllergens.length > 0}
+        live
+      />
+      {offered &&
+        (adding ? (
+          <div>
+            <fieldset ref={others} aria-describedby={helpTextId} className={styles.others}>
+              <legend className={styles.label}>
+                <FormattedMessage id="receta.form.alergenos.otros" />
+              </legend>
+              {ALLERGENS.filter((allergen) => !isFixed(allergen)).map((allergen) => (
+                <Checkbox
+                  key={allergen}
+                  labelId={allergenNameId(allergen)}
+                  checked={addedAllergens.includes(allergen)}
+                  onChange={(checked) => {
+                    setTouched(true);
+                    set({
+                      addedAllergens: checked
+                        ? [...addedAllergens, allergen]
+                        : addedAllergens.filter((added) => added !== allergen),
+                    });
+                  }}
+                />
+              ))}
+            </fieldset>
+            <p id={helpTextId} className={styles.help}>
+              <FormattedMessage id="receta.form.alergenos.otros.ayuda" />
+            </p>
+          </div>
+        ) : (
+          <Button
+            variant="neutral"
+            icon="plus"
+            labelId="receta.form.alergenos.otros"
+            onClick={() => {
+              pressed.current = true;
+              setAdding(true);
+            }}
           />
-        </p>
-      ))}
-      {adding ? (
-        <fieldset ref={others} className={styles.others}>
-          <legend className={styles.label}>
-            <FormattedMessage id="receta.form.alergenos.otros" />
-          </legend>
-          {ALLERGENS.filter((allergen) => !isFixed(allergen)).map((allergen) => (
-            <Checkbox
-              key={allergen}
-              labelId={allergenNameId(allergen)}
-              checked={addedAllergens.includes(allergen)}
-              onChange={(checked) => {
-                set({
-                  addedAllergens: checked
-                    ? [...addedAllergens, allergen]
-                    : addedAllergens.filter((added) => added !== allergen),
-                });
-              }}
-            />
-          ))}
-        </fieldset>
-      ) : (
-        <Button
-          variant="neutral"
-          icon="plus"
-          labelId="receta.form.alergenos.otros"
-          onClick={() => {
-            pressed.current = true;
-            setAdding(true);
-          }}
-        />
-      )}
+        ))}
     </Section>
   );
 }

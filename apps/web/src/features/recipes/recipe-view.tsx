@@ -1,4 +1,5 @@
 import type { RecipeResponse } from '@cocotta/contracts';
+import { allergenReasons } from '@cocotta/domain';
 import { useId } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -6,9 +7,11 @@ import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
+import { AllergenChips } from '../../shared/ui/molecules/allergen-chips/allergen-chips';
 import { Dialog } from '../../shared/ui/molecules/dialog/dialog';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
+import { DoubtsSummary, IngredientNote } from './allergen-doubts';
 import { IngredientLine } from './ingredient-line';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import { editRecipeHref, FROM_RECIPE_STATE, RECIPES_PATH } from './recipe-routes';
@@ -50,6 +53,7 @@ export function RecipeView({
   const { title, steps, servings, activeMinutes, totalMinutes, difficulty, allergens } = recipe;
   const unfinished = steps.length === 0;
   const declared = allergens.status === 'declared';
+  const reasons = allergenReasons(recipe.ingredients);
   const hasFacts = [servings, activeMinutes, totalMinutes, difficulty].some(
     (fact) => fact !== null,
   );
@@ -108,10 +112,17 @@ export function RecipeView({
         )}
         <div className={styles.allergens}>
           {declared ? (
-            <AllergenTag kind="contains" allergens={allergens.allergens} />
+            <AllergenChips
+              allergens={allergens.allergens.map((allergen) => ({
+                allergen,
+                ingredients:
+                  reasons.find((reason) => reason.allergen === allergen)?.ingredients ?? [],
+              }))}
+            />
           ) : (
             <AllergenTag kind="none" unpublished />
           )}
+          <DoubtsSummary ingredients={recipe.ingredients} declared={declared} />
           <p className={styles.note}>
             <FormattedMessage
               id={declared ? 'receta.alergenos.nota' : 'receta.alergenos.ninguno.nota'}
@@ -132,6 +143,7 @@ export function RecipeView({
                 <IngredientLine name={line.name} quantity={line.quantity} unit={line.unit} />
               </span>
               {line.note !== '' && <span className={styles.note}>{line.note}</span>}
+              <IngredientNote linked={line.linked} mayContain={line.mayContain} />
             </li>
           ))}
         </ul>

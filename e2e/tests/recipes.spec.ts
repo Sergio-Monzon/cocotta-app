@@ -96,7 +96,12 @@ test.describe('the recipes of an account', () => {
     await expect
       .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
       .toBeGreaterThan(0);
-    await expect(page.getByText('Contiene: leche')).toBeVisible();
+    await page
+      .getByRole('list', { name: 'Contiene' })
+      .getByRole('button', { name: 'leche' })
+      .click();
+    await expect(page.getByText('Lo añadió quien escribió la receta.')).toBeVisible();
+    await expect(page.getByText('Puede haber más alérgenos.')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Ingredientes' })).toContainText(
       '2 unidades de Pan de mi pueblo',
     );
@@ -145,7 +150,9 @@ test.describe('the recipes of an account', () => {
 
     await expect(page.getByText('receta guardada.')).toBeVisible();
     await expect(title(page)).toHaveText('Sopa de mi abuela');
-    await expect(page.getByRole('list', { name: 'Ingredientes' })).toHaveText('0,5 kg de fideos');
+    await expect(page.getByRole('list', { name: 'Ingredientes' })).toHaveText(
+      '0,5 kg de fideosNo está en la lista de Cocotta',
+    );
     const address = page.url();
 
     await page.getByRole('link', { name: 'Completar la receta' }).click();

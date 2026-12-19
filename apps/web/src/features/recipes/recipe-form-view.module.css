@@ -87,12 +87,6 @@
   overflow-wrap: anywhere;
 }
 
-.unlinked {
-  display: flex;
-  align-items: center;
-  gap: var(--cc-space-stack-2xs);
-}
-
 .allergen {
   margin: 0;
   font-weight: var(--cc-typography-quantity-font-weight);

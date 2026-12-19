@@ -22,6 +22,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Tag,
   Trash2,
   TriangleAlert,
   Unlink,
@@ -65,6 +66,8 @@ export const LUCIDE_ICONS = {
   'arrow-down': ArrowDown,
   'trash-2': Trash2,
   unlink: Unlink,
+  // An ingredient whose label has to be read, because it depends on its brand (D-ALLERGENDOUBT).
+  tag: Tag,
   'chevron-down': ChevronDown,
 } satisfies Record<string, LucideIcon>;
 

@@ -1,0 +1,120 @@
+/* One tag for each allergen (D-ALLERGENCHIPS): what `allergen-tag.module.css` does not say. All of its
+   values are G1 tokens. */
+.chips {
+  display: grid;
+  gap: var(--cc-space-stack-2xs);
+}
+
+/* A heading for who goes from one to the next, with the look of a label: it is part of the facts. */
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+/* The space between rows is the one of each button, so that the fingers find no gap. */
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cc-space-stack-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Its button and what it tells are both of the list, so that this can go after every button. */
+.item {
+  display: contents;
+}
+
+/* As high as any control, with the tag in the middle, and with space around it when the text grows. */
+.chip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--cc-size-touch-min);
+  padding-block: var(--cc-space-stack-2xs);
+  padding-inline: 0;
+  /* What is told, with its gaps, when it is at the bottom edge over the list. */
+  scroll-margin-block-end: calc(
+    var(--told-height, 0px) + 2 * var(--cc-space-stack-2xs) + env(safe-area-inset-bottom)
+  );
+  border: none;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chip:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. Around the tag,
+   and not around the button, which touches the tags of the other rows. */
+.chip:focus-visible {
+  outline: none;
+}
+
+.chip:focus-visible .tag {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .chip:focus-visible .tag {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* The open one: a stronger border, and the arrow, which does not depend on color. */
+.chip[aria-expanded='true'] .tag {
+  border-color: var(--cc-color-control-border-pressed);
+  box-shadow: inset 0 0 0 var(--cc-border-width-hairline) var(--cc-color-control-border-pressed);
+}
+
+/* The catalog writes the names inside a sentence, in lower case. Alone, they start like any text. */
+.name::first-letter {
+  text-transform: uppercase;
+}
+
+.mark {
+  display: inline-flex;
+}
+
+.chip[aria-expanded='true'] .mark {
+  transform: rotate(180deg);
+}
+
+/* In the colors of its tag, so that nobody reads it as part of the warning that comes next. After all of
+   them, which never move for it. With more than fit on the screen it stays at the bottom edge, with a band
+   of the page around it, so that it does not mix with the tags that it covers until the page goes down. */
+.told {
+  box-sizing: border-box;
+  position: sticky;
+  inset-block-end: calc(var(--cc-space-stack-2xs) + env(safe-area-inset-bottom));
+  order: 1;
+  box-shadow: 0 0 0 var(--cc-space-stack-2xs) var(--cc-color-surface-default);
+  width: 100%;
+  margin: 0;
+  margin-block-end: var(--cc-space-stack-2xs);
+  padding: var(--cc-space-stack-sm) var(--cc-space-stack-md);
+  border-radius: var(--cc-radius-badge);
+  background: var(--cc-color-allergen-bg);
+  color: var(--cc-color-allergen-fg);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  font-weight: var(--cc-typography-body-sm-font-weight);
+  line-height: var(--cc-typography-body-sm-line-height);
+  letter-spacing: var(--cc-typography-body-sm-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+.told strong {
+  font-weight: var(--cc-typography-quantity-font-weight);
+}
