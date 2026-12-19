@@ -1,4 +1,5 @@
 import { BRAND_ALIAS } from '../alias/alias-lists.js';
+import { normalizeText } from '../text/normalize.js';
 
 /**
  * The password policy (D-PASSWORD, D-PASSWORD15, D-PASSWORDWORDS and ADR-0011): from 15 to 4096
@@ -66,7 +67,7 @@ export function checkPassword(password: string, context: PasswordContext = {}): 
  * `toLowerCase` follows Unicode, with no locale.
  */
 function comparable(text: string): string {
-  return text.toLowerCase().normalize('NFC');
+  return normalizeText(text.toLowerCase(), 'NFC');
 }
 
 function localPart(email: string): string {
