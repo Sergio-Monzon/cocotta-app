@@ -5,8 +5,11 @@
 // of the PO (M1, T4); a test fails if that name stops being the warning triangle.
 import {
   Accessibility,
+  ArrowDown,
+  ArrowUp,
   Book,
   Check,
+  ChevronDown,
   CircleCheck,
   Compass,
   CookingPot,
@@ -19,7 +22,9 @@ import {
   Pencil,
   Plus,
   Search,
+  Trash2,
   TriangleAlert,
+  Unlink,
   User,
   X,
   type LucideIcon,
@@ -54,6 +59,13 @@ export const LUCIDE_ICONS = {
   pencil: Pencil,
   lock: Lock,
   'cooking-pot': CookingPot,
+  // Its form: moving a step, taking out a step or an ingredient, one that the list does not know, and
+  // the mark of a field that opens a list.
+  'arrow-up': ArrowUp,
+  'arrow-down': ArrowDown,
+  'trash-2': Trash2,
+  unlink: Unlink,
+  'chevron-down': ChevronDown,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

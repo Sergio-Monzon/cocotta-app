@@ -1,0 +1,24 @@
+/* The field of several lines (G2 § 16, rc8): what `text-field.module.css` does not say. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+}
+
+/* With buttons of 44 px beside it, the row already gives the space under the label. */
+.head:has(.actions) > .label {
+  margin-bottom: 0;
+}
+
+.actions {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+/* Two lines and its padding at least. */
+.area {
+  display: block;
+  min-height: calc(2lh + 2 * var(--cc-space-stack-md) + 2 * var(--cc-border-width-control));
+  resize: vertical;
+  field-sizing: content;
+}

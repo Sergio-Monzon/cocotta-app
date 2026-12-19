@@ -9,6 +9,8 @@ interface IconButtonProps {
   name: IconName;
   /** The id in the catalog of its accessible name: it has no visible text. */
   labelId: MessageId;
+  /** The values of its name, such as `{ n: 2 }` in `receta.form.paso.subir.a11y`. */
+  values?: Record<string, string | number>;
   onClick: () => void;
   /** Its element, for a page that gives it the focus back, such as when a sheet that it opened closes. */
   ref?: Ref<HTMLButtonElement>;
@@ -21,10 +23,10 @@ interface IconButtonProps {
  * the neutral button, it keeps its color on hover and when pressed, and sinks 1 px when pressed
  * (D-HEADERICONSTATE).
  */
-export function IconButton({ name, labelId, onClick, ref }: IconButtonProps) {
+export function IconButton({ name, labelId, values, onClick, ref }: IconButtonProps) {
   return (
     <button ref={ref} type="button" className={styles.button} onClick={onClick}>
-      <Icon name={name} labelId={labelId} />
+      <Icon name={name} labelId={labelId} values={values} />
     </button>
   );
 }
