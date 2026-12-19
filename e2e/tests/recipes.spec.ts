@@ -150,7 +150,7 @@ test.describe('the recipes of an account', () => {
 
     await page.getByRole('link', { name: 'Completar la receta' }).click();
     await expect(title(page)).toHaveText('Editar la receta');
-    await page.getByLabel('Paso 1').fill('Hierve el caldo.');
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Hierve el caldo.');
     await page.getByRole('radio', { name: 'Fácil' }).check();
     await page.getByRole('button', { name: 'Guardar la receta' }).click();
 
