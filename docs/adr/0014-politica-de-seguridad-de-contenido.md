@@ -24,7 +24,7 @@
 | `default-src` | `'self'` | Lo que ninguna otra directiva nombra solo puede venir de la propia web |
 | `script-src` | `'self'` | Los archivos de la compilación y `theme.js`. Ningún script en línea ni `eval`, que es lo que usaría un XSS, y nada de `unsafe-inline`, `unsafe-eval`, _nonces_ ni _hashes_ |
 | `style-src` | `'self'` | Las hojas de la compilación, también las de las pantallas cargadas aparte. Un estilo que pone un guion, como la prop `style` de React o el tamaño de letra de `theme.js`, no es un estilo en línea, y la política lo deja; un atributo `style` escrito en el HTML o un `<style>`, no |
-| `img-src` | `'self'` y el almacén de las fotos | El favicon y los iconos de la PWA, y las fotos de las recetas, que el navegador pide directamente al almacén con un enlace firmado (ADR-0016). Solo el origen de `VITE_PHOTO_STORAGE_URL`, y la compilación falla sin ella: sin el almacén en la política, la web se publicaría sin ninguna foto. La web no usa imágenes `data:` ni `blob:`: sus iconos son SVG dentro de la página |
+| `img-src` | `'self'`, `blob:` y el almacén de las fotos | El favicon y los iconos de la PWA, y las fotos de las recetas, que el navegador pide directamente al almacén con un enlace firmado (ADR-0016). Solo el origen de `VITE_PHOTO_STORAGE_URL`, y la compilación falla sin ella: sin el almacén en la política, la web se publicaría sin ninguna foto. `blob:` es la foto que la persona acaba de elegir, que se enseña antes de enviarla: solo puede salir de la propia página, y solo vale como imagen. La web no usa imágenes `data:`: sus iconos son SVG dentro de la página |
 | `font-src` | `'self'` | Las fuentes de `/assets`. Todas pasan de los 4 kB a partir de los que Vite las metería en el CSS como `data:` |
 | `connect-src` | `'self'`, la API, Identity Platform, Sentry con DSN y el emulador en local | En el apartado siguiente |
 | `manifest-src` | `'self'` | `manifest.webmanifest` |
@@ -44,7 +44,7 @@
 La política de una compilación para la demo pública, sin Sentry:
 
 ```text
-default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://<almacén>; font-src 'self';
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://<almacén>; font-src 'self';
 connect-src 'self' https://<API> https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;
 manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'self'
 ```

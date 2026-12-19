@@ -6,6 +6,12 @@ import { RequireSession } from '../../../src/app/route-guard';
 import { ConfirmDeletionContainer } from '../../../src/features/delete-account/confirm-deletion-container';
 import { confirmationState } from '../../../src/features/delete-account/delete-account-route';
 import { ACCOUNT_DELETED_STATE } from '../../../src/features/sign-in/return-path';
+import { emptyDraft } from '../../../src/features/recipes/recipe-draft';
+import {
+  forgetAllUnsaved,
+  keepUnsaved,
+  unsavedRecipes,
+} from '../../../src/features/recipes/unsaved-recipes';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
@@ -14,7 +20,7 @@ import type { ReportHandledError } from '../../../src/shared/observability/repor
 import { createSession } from '../../../src/shared/session/session';
 import { SessionProvider } from '../../../src/shared/session/session-provider';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
-import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
+import { FAKE_UID, fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
 const PASSWORD = 'tomate azul lunes cuchara';
 const OFFLINE = 'sin conexión. Lo que has escrito sigue aquí';
@@ -149,6 +155,7 @@ describe('ConfirmDeletionContainer', () => {
   });
 
   it('checks the password, deletes the account and opens c1 with the state of a deleted account', async () => {
+    keepUnsaved(FAKE_UID, { key: 'a', recipeId: null, draft: emptyDraft() });
     const { fetch, identity } = await openConfirmation();
     write(PASSWORD);
 
@@ -166,6 +173,9 @@ describe('ConfirmDeletionContainer', () => {
     expect(window.location.pathname).toBe('/sign-in');
     expect(window.history.state).toEqual(ACCOUNT_DELETED_STATE);
     expect(identity.auth.signOut).toHaveBeenCalledOnce();
+    // D-FORMRECOVERY: nothing of the account stays in the browser.
+    expect(unsavedRecipes(FAKE_UID)).toHaveLength(0);
+    forgetAllUnsaved();
   });
 
   it('keeps «Borrar la cuenta» inactive but focusable while it deletes, says so, and deletes once', async () => {

@@ -6,6 +6,7 @@ import { CODES } from '../../shared/errors/codes';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { forgetAllUnsaved } from '../recipes/unsaved-recipes';
 
 /** Where the person goes once signed out: an address of c1, and the state of the history for it. */
 export interface SignOutDestination {
@@ -30,8 +31,14 @@ export interface SignOut {
  * gets `IDENTITY_SIGN_OUT_FAILED`, and nothing else. The screen that asked may have closed by the
  * time it ends, as the guard of its route sends the person to c1 once the page is signed out: it
  * still goes on to `to`, which only a screen that is still there could not reach otherwise.
+ *
+ * The recipes that the person did not save go from this browser with their session (D-FORMRECOVERY),
+ * unless `comingBack`: when the session expired, what they were writing is what they come back for.
  */
-export function useSignOut(reportError?: ReportHandledError): SignOut {
+export function useSignOut(
+  reportError?: ReportHandledError,
+  { comingBack = false }: { comingBack?: boolean } = {},
+): SignOut {
   const session = useSessionActions();
   const [, navigate] = useLocation();
   const [state, setState] = useState({ leaving: false, failed: false });
@@ -50,6 +57,7 @@ export function useSignOut(reportError?: ReportHandledError): SignOut {
       if (onScreen.current) setState({ leaving: false, failed: true });
       return;
     }
+    if (!comingBack) forgetAllUnsaved();
     navigate(to.href, { replace: true, state: to.state });
   }
 

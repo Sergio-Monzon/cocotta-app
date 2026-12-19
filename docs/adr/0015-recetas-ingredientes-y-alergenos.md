@@ -80,6 +80,14 @@ Vocabulario:
 - **La lista no tiene páginas ni tope de recetas.** Cada fila son unos 150 bytes, y en M3 las cuentas son pocas. Se vuelve a mirar en M6, con los límites de peticiones.
 - **Borrar la cuenta borra sus recetas,** que en M3 son todas privadas (`ON DELETE CASCADE`). M4 decide qué pasa con las públicas (D-DELETE).
 
+### 5. Lo que no se guardó (D-FORMRECOVERY)
+
+- **Cada cambio del formulario se copia en el navegador,** en `localStorage`, con la cuenta que lo escribió. «Mis recetas» ofrece seguir con la última, o descartarla (rc3).
+- **Se borra** al guardar la receta, al descartarla, al cerrar sesión y al borrar la cuenta. **Si la sesión caduca, se conserva:** es lo que la persona vuelve a buscar.
+- **«Cancelar» no la borra.** Salir sin querer no pierde nada, y «Descartarla» está a un paso.
+- **Otra cuenta en el mismo navegador no la ve.** Guarda diez como mucho, y nunca la foto.
+- **La foto se envía después de la receta.** Si solo falla la foto, la receta ya está guardada, el formulario lo dice y volver a guardar cambia esa misma receta, sin crear otra.
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |

@@ -119,7 +119,11 @@ function open(path: string, answers: Record<string, Answer>) {
         <ScreenFocus>
           <Switch>
             <Route path="/recipes">
-              <MyRecipesContainer client={client} reportError={reportError} />
+              <MyRecipesContainer
+                client={client}
+                reportError={reportError}
+                accountId={() => undefined}
+              />
             </Route>
             <Route path="/recipes/:id">
               {({ id }) => <RecipeContainer id={id} client={client} reportError={reportError} />}

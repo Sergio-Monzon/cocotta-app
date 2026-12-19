@@ -162,6 +162,67 @@ test.describe('the recipes of an account', () => {
     await expect(title(page)).toHaveText('Mis recetas');
   });
 
+  // The preview is a `blob:` of the page and the stored one comes from the storage, so this also proves
+  // both sources of the security policy (ADR-0014).
+  test('gives a recipe its photo, seen before and after it is saved', async ({ page, request }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes/new');
+    await page.getByLabel('Título').fill('Arroz con leche');
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    await page.getByRole('dialog').getByRole('combobox').fill('arroz');
+    await page.getByRole('option').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Añadir', exact: true }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Elegir una foto' }).click();
+    await (await chooser).setFiles({ name: 'arroz.png', mimeType: 'image/png', buffer: PHOTO });
+    await page.getByLabel('Qué se ve en la foto (opcional)').fill('Un cuenco de arroz');
+    const shown = () =>
+      page
+        .getByRole('img', { name: 'Un cuenco de arroz' })
+        .evaluate((image: HTMLImageElement) => ({ src: image.src, width: image.naturalWidth }));
+    await expect.poll(shown).toMatchObject({ width: 2 });
+    expect((await shown()).src).toMatch(/^blob:/);
+
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    await expect.poll(shown).toMatchObject({ width: 2 });
+    expect((await shown()).src).toMatch(/\/large\.webp\?/);
+
+    await page.getByRole('link', { name: 'Completar la receta' }).click();
+    await page.getByRole('button', { name: 'Quitarla' }).click();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await expect(page.getByText('Sin foto')).toBeVisible();
+  });
+
+  // D-FORMRECOVERY: the phone can drop the page at any moment.
+  test('offers what was not saved after the page closes, and nothing once signed out', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpVerified(request);
+    await signIn(page, account);
+    await page.goto('/recipes/new');
+    await page.getByLabel('Título').fill('Croquetas');
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Derrite la mantequilla.');
+
+    await page.goto('/recipes');
+    await expect(page.getByText('tienes una receta sin guardar, «Croquetas».')).toBeVisible();
+    await page.getByRole('link', { name: 'Seguir' }).click();
+    await expect(page.getByLabel('Título')).toHaveValue('Croquetas');
+    await expect(page.getByRole('textbox', { name: 'Paso 1' })).toHaveValue(
+      'Derrite la mantequilla.',
+    );
+
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+    await signIn(page, account);
+    await page.goto('/recipes');
+    await expect(page.getByText('Todavía no has guardado ninguna.')).toBeVisible();
+    await expect(page.getByText('sin guardar')).toHaveCount(0);
+  });
+
   // UXP-1: not even with its address.
   test('says nothing about the recipe of someone else', async ({ page, request }) => {
     const owner = await recipesOf(request, await signUpVerified(request));

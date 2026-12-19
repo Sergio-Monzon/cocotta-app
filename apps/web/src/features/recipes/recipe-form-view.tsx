@@ -1,5 +1,5 @@
 import { ALLERGENS, allergenReasons, RECIPE_LIMITS } from '@cocotta/domain';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
@@ -8,6 +8,7 @@ import { Button } from '../../shared/ui/atoms/button/button';
 import { Checkbox } from '../../shared/ui/atoms/checkbox/checkbox';
 import { IconButton } from '../../shared/ui/atoms/icon-button/icon-button';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
+import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { RadioGroup } from '../../shared/ui/molecules/radio-group/radio-group';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { TextArea } from '../../shared/ui/molecules/text-area/text-area';
@@ -24,12 +25,22 @@ import {
   type RecipeDraft,
 } from './recipe-draft';
 import styles from './recipe-form-view.module.css';
+import type { PhotoErrorId } from './recipes';
+
+/** What the API takes (D-PHOTOS). Asked for by their names, so that an iPhone gives a JPEG. */
+export const PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface RecipeFormViewProps {
   /** Whether it changes a saved recipe or writes a new one. */
   editing: boolean;
   draft: RecipeDraft;
   onChange: (draft: RecipeDraft) => void;
+  /** The photo that the recipe will have, or `null`. */
+  photoSrc: string | null;
+  photoErrorId?: PhotoErrorId | undefined;
+  onChoosePhoto: (file: File) => void;
+  onRemovePhoto: () => void;
+  onBrokenPhoto: () => void;
   /** What is wrong, once the person tried to save it. */
   errors: DraftErrors;
   /** How many times the person tried to save it with something wrong: each one moves the focus. */
@@ -61,6 +72,11 @@ export function RecipeFormView({
   editing,
   draft,
   onChange,
+  photoSrc,
+  photoErrorId,
+  onChoosePhoto,
+  onRemovePhoto,
+  onBrokenPhoto,
   errors,
   refusals,
   saving,
@@ -79,7 +95,9 @@ export function RecipeFormView({
     if (refusals > 0 && firstWrong !== undefined) focusOn(form.current, firstWrong);
     // Only when the person tries to save it: writing in a field must not move the focus.
   }, [refusals]);
-  useEffect(() => {
+  // With the change that asked for it, and not after the paint: an effect still waiting from the paint
+  // before would find the place missing, and nobody would take the focus there.
+  useLayoutEffect(() => {
     if (nextFocus.current === undefined) return;
     focusOn(form.current, nextFocus.current);
     nextFocus.current = undefined;
@@ -114,6 +132,20 @@ export function RecipeFormView({
               {...errorOf(errors.title)}
             />
           </div>
+          <Photo
+            src={photoSrc}
+            errorId={photoErrorId}
+            alt={draft.photoAlt}
+            onAlt={(photoAlt) => {
+              set({ photoAlt });
+            }}
+            onChoose={onChoosePhoto}
+            onRemove={() => {
+              goTo('photo');
+              onRemovePhoto();
+            }}
+            onBroken={onBrokenPhoto}
+          />
         </FormPageGroup>
         <Ingredients
           draft={draft}
@@ -227,6 +259,81 @@ function Section({ titleId, children }: { titleId: MessageId; children: ReactNod
       </h2>
       {children}
     </FormPageGroup>
+  );
+}
+
+interface PhotoProps {
+  src: string | null;
+  errorId: PhotoErrorId | undefined;
+  /** What it shows, as its author writes it. */
+  alt: string;
+  onAlt: (alt: string) => void;
+  onChoose: (file: File) => void;
+  onRemove: () => void;
+  onBroken: () => void;
+}
+
+/**
+ * The photo (rc7), which is seen before it is sent. The browser's own field for a file has a text that
+ * the catalog does not write, so a button opens it and the field stays out of sight and of the way.
+ */
+function Photo({ src, errorId, alt, onAlt, onChoose, onRemove, onBroken }: PhotoProps) {
+  const labelTextId = useId();
+  const file = useRef<HTMLInputElement>(null);
+  const choose = (
+    <div data-focus="photo" className={styles.wide}>
+      <Button
+        variant="secondary"
+        labelId={src === null ? 'receta.form.foto.elegir' : 'receta.form.foto.cambiar'}
+        onClick={() => file.current?.click()}
+      />
+    </div>
+  );
+  return (
+    // The group says what «Quitarla» takes out.
+    <div role="group" aria-labelledby={labelTextId} className={styles.photo}>
+      <p id={labelTextId} className={styles.label}>
+        <FormattedMessage id="receta.form.foto" />
+      </p>
+      <input
+        ref={file}
+        type="file"
+        accept={PHOTO_TYPES.join(',')}
+        hidden
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          // So that choosing the same file again, after an error, is a change too.
+          event.target.value = '';
+          if (chosen !== undefined) onChoose(chosen);
+        }}
+      />
+      {src === null ? (
+        <>
+          {choose}
+          <p className={styles.help}>
+            <FormattedMessage id="receta.form.foto.ayuda" />
+          </p>
+        </>
+      ) : (
+        <>
+          <RecipePhoto src={src} alt={alt} size="detail" onBroken={onBroken} />
+          <div className={styles.columns}>
+            {choose}
+            <Button variant="neutral" labelId="receta.form.foto.quitar" onClick={onRemove} />
+          </div>
+        </>
+      )}
+      <Status tone="error">{errorId !== undefined && <FormattedMessage id={errorId} />}</Status>
+      {src !== null && (
+        <TextField
+          labelId="receta.form.foto.alt"
+          helpId="receta.form.foto.alt.ayuda"
+          value={alt}
+          onChange={onAlt}
+          maxLength={RECIPE_LIMITS.photoAlt}
+        />
+      )}
+    </div>
   );
 }
 
@@ -476,7 +583,7 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
   // The button that shows the checkboxes goes away, so the first of them takes its focus.
   const others = useRef<HTMLFieldSetElement>(null);
   const pressed = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pressed.current) others.current?.querySelector('button')?.focus();
     pressed.current = false;
   }, [adding]);

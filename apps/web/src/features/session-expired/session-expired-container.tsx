@@ -19,7 +19,7 @@ interface SessionExpiredContainerProps {
 export function SessionExpiredContainer({ reportError }: SessionExpiredContainerProps) {
   const [path] = useLocation();
   const search = useSearch();
-  const { leaving, failed, signOut } = useSignOut(reportError);
+  const { leaving, failed, signOut } = useSignOut(reportError, { comingBack: true });
 
   return (
     <SessionExpiredView

@@ -24,6 +24,7 @@ const meta = {
   args: {
     failed: false,
     onRetry: () => undefined,
+    onDiscard: () => undefined,
     recipes: [
       {
         id: '1',
@@ -51,7 +52,7 @@ const meta = {
       },
     ],
   },
-  argTypes: { onRetry: { control: false } },
+  argTypes: { onRetry: { control: false }, onDiscard: { control: false } },
 } satisfies Meta<typeof MyRecipesView>;
 
 export default meta;
@@ -63,6 +64,29 @@ export const List: Story = {};
 
 /** rc2: none yet. */
 export const Empty: Story = { args: { recipes: [] } };
+
+const DRAFT = {
+  photoAlt: '',
+  ingredients: [],
+  steps: [],
+  activeMinutes: '',
+  totalMinutes: '',
+  servings: '',
+  difficulty: undefined,
+  addedAllergens: [],
+};
+
+/** rc3: one that the person was writing and did not save. */
+export const Unsaved: Story = {
+  args: {
+    unsaved: { key: '1', recipeId: null, draft: { ...DRAFT, title: 'Arroz con leche' } },
+  },
+};
+
+/** The same, before it had a title. */
+export const UnsavedWithoutTitle: Story = {
+  args: { recipes: [], unsaved: { key: '1', recipeId: null, draft: { ...DRAFT, title: '' } } },
+};
 
 export const Loading: Story = { args: { recipes: undefined } };
 

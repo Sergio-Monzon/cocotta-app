@@ -45,10 +45,10 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
 - [x] T6 — Las fotos en la API: almacén, `sharp`, URL firmadas y limpieza (S7 y S9). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. La CSP de la web va con sus pantallas (T8). Ruta: directa.
 - [x] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. Ruta: directa.
-- [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7). Ruta: directa, en `feat/m3-web`.
+- [x] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7). Ruta: directa, en `feat/m3-web`.
   - [x] T8.1 — «Mis recetas», la ficha y borrar (rc1, rc2, rc4, rc5 y rc6), y las fotos en la CSP.
   - [x] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
-  - [ ] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
+  - [x] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
 - [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía. Y la web no se compila sin `VITE_PHOTO_STORAGE_URL`, que falta en el trabajo de despliegue de `ci.yml`.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
 
@@ -131,3 +131,5 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - «Usar «…» tal cual» solo sale cuando la lista ya contestó y no tiene ese nombre: nada ofrece quitar lo que contiene un ingrediente (D-ALLERGENLOCK).
   - El aviso de la etiqueta calla lo que la receta ya declara.
   - «10 080» lleva un espacio que no se parte, también en el catálogo de G2.
+- **L38** · 2026-12-19 · **T8.3, la foto y lo que no se guardó.** Las reglas de la copia están en el ADR-0015 § 5. Un cambio sobre los textos aprobados: `receta.form.foto.quitar.a11y` no se usa. Un botón que se ve «Quitarla» y se llama «Quitar la foto» no responde a quien habla al dispositivo (WCAG 2.5.3); el grupo «Foto (opcional)» dice qué quita.
+- **L39** · 2026-12-19 · **Un foco que se perdía al pulsar muy pronto,** como en un móvil lento. Lo delató una prueba que falló una vez en la batería completa; se reprodujo a propósito (`recipe-form-focus.test.tsx`) y se corrigió. El PO fusionó y desplegó el PR 84 (`14cbd93`); el tag `v0.3.1` es suyo.

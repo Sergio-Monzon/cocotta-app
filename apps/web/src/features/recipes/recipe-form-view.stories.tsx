@@ -7,6 +7,10 @@ import { RecipeFormView } from './recipe-form-view';
 // The form of a recipe (G2 § 16, rc7 to rc9) in each of its states. `pnpm test:stories` passes axe over
 // each one in the four themes.
 
+/** A drawing inside the address itself, so that the stories ask no one for a photo. */
+const DRAWING =
+  'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"%3E%3Crect width="30" height="20" fill="peru"/%3E%3C/svg%3E';
+
 const ingredient = (key: string, changes: Partial<DraftIngredient>): DraftIngredient => ({
   key,
   name: '',
@@ -66,9 +70,13 @@ const meta = {
   args: {
     editing: false,
     draft: WHOLE,
+    photoSrc: null,
     errors: {},
     refusals: 0,
     saving: false,
+    onChoosePhoto: () => undefined,
+    onRemovePhoto: () => undefined,
+    onBrokenPhoto: () => undefined,
     onChange: () => undefined,
     onSave: () => undefined,
     onCancel: () => undefined,
@@ -83,6 +91,9 @@ const meta = {
     onSave: { control: false },
     onCancel: { control: false },
     search: { control: false },
+    onChoosePhoto: { control: false },
+    onRemovePhoto: { control: false },
+    onBrokenPhoto: { control: false },
   },
 } satisfies Meta<typeof RecipeFormView>;
 
@@ -94,7 +105,16 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = { args: { draft: EMPTY } };
 
 /** rc7 to rc9: allergens that nobody can take out, a label to read and an unknown ingredient. */
-export const Whole: Story = { args: { editing: true } };
+export const Whole: Story = { args: { editing: true, photoSrc: DRAWING } };
+
+/** The recipe is saved, and its photo is not. */
+export const PhotoNotSaved: Story = {
+  args: {
+    photoSrc: DRAWING,
+    photoErrorId: 'receta.form.foto.error.abrir',
+    failureId: 'receta.form.foto.error.subir',
+  },
+};
 
 /** Everything that can be wrong at once. */
 export const Wrong: Story = {

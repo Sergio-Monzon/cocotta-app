@@ -39,6 +39,13 @@
   letter-spacing: var(--cc-typography-caption-letter-spacing);
 }
 
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--cc-space-stack-md);
+  margin-block-start: var(--cc-space-stack-md);
+}
+
 .list {
   display: grid;
   gap: var(--cc-space-stack-md);
