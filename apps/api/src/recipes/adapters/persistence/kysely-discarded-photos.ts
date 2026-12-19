@@ -14,6 +14,14 @@ export class KyselyDiscardedPhotos implements DiscardedPhotos {
       .execute();
   }
 
+  async discard(photoKey: string): Promise<void> {
+    await this.db
+      .updateTable('discarded_photos')
+      .set({ delete_after: sql`now()` })
+      .where('key', '=', photoKey)
+      .execute();
+  }
+
   async due(limit: number): Promise<string[]> {
     const rows = await this.db
       .selectFrom('discarded_photos')

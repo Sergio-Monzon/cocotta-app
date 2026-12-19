@@ -2617,6 +2617,16 @@
               }
             }
           },
+          "408": {
+            "description": "The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The photo has more than 10 MB (PHOTO_TOO_LARGE).",
             "content": {
@@ -2638,7 +2648,7 @@
             }
           },
           "422": {
-            "description": "The image is cut or broken, or has more than 50 megapixels (PHOTO_UNREADABLE).",
+            "description": "The image is cut or broken, or too much to open: more than 50 megapixels, or some 33 if it is progressive (PHOTO_UNREADABLE).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2648,7 +2658,7 @@
             }
           },
           "503": {
-            "description": "The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the eight photos it takes at once (PHOTO_BUSY). The recipe stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
+            "description": "The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2772,6 +2782,7 @@
               "PHOTO_FORMAT_UNSUPPORTED",
               "PHOTO_TOO_LARGE",
               "PHOTO_UNREADABLE",
+              "PHOTO_UPLOAD_INCOMPLETE",
               "PHOTO_BUSY",
               "PHOTO_STORAGE_UNAVAILABLE",
               "INVITATION_CODE_INVALID",

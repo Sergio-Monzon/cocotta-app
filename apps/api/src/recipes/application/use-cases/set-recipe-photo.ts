@@ -15,13 +15,19 @@ const MAX_BYTES = 10 * 1024 * 1024;
 /** The photos being received at the same time, each one up to 10 MB of memory (ADR-0016). */
 const MAX_AT_ONCE = 8;
 
+/** Of those, the ones of the same account: nobody can take the places of everyone else. */
+const MAX_AT_ONCE_FOR_ONE = 2;
+
 /**
  * Gives a recipe its photo, in place of the one it had (D-PHOTOS, ADR-0016). Nothing is read until
  * the recipe turns out to be of the account, and the original is never stored.
  */
 export class SetRecipePhoto {
-  /** The module builds a single one, so it counts every upload of the instance. */
-  private running = 0;
+  /**
+   * The account of each upload being received. The module builds a single `SetRecipePhoto`, so it has
+   * every one of the instance.
+   */
+  private readonly running: string[] = [];
 
   constructor(
     private readonly recipes: RecipeRepository,
@@ -41,14 +47,17 @@ export class SetRecipePhoto {
     if ((await this.recipes.find(account.id, id)) === undefined) {
       throw new CodedError(CODES.RECIPE_NOT_FOUND);
     }
-    if (this.running >= MAX_AT_ONCE) throw new CodedError(CODES.PHOTO_BUSY);
-    this.running += 1;
+    const own = this.running.filter((accountId) => accountId === account.id).length;
+    if (this.running.length >= MAX_AT_ONCE || own >= MAX_AT_ONCE_FOR_ONE) {
+      throw new CodedError(CODES.PHOTO_BUSY);
+    }
+    this.running.push(account.id);
     try {
       const view = await this.store(account, id, await readWhole(upload));
       await this.bin.execute();
       return view;
     } finally {
-      this.running -= 1;
+      this.running.splice(this.running.indexOf(account.id), 1);
     }
   }
 
@@ -63,8 +72,13 @@ export class SetRecipePhoto {
       this.storage.put(small, copies.small),
     ]);
     const recipe = await this.recipes.setPhoto(account.id, id, photoKey);
-    // Someone deleted it meanwhile, in another tab.
-    if (recipe === undefined) throw new CodedError(CODES.RECIPE_NOT_FOUND);
+    if (recipe === undefined) {
+      // Someone deleted it meanwhile, in another tab, perhaps with the whole account. Whatever emptied
+      // the bin then did not know about these files, so they go now.
+      await this.discarded.discard(photoKey);
+      await this.bin.execute();
+      throw new CodedError(CODES.RECIPE_NOT_FOUND);
+    }
     return this.views.recipe(recipe);
   }
 }

@@ -16,6 +16,13 @@ export interface ApiSettings {
 }
 
 /**
+ * The time for a whole request to arrive, which Fastify leaves without limit: a photo of 10 MB with a
+ * bad connection, at some 0.7 Mbps. After it, Node closes the connection. Otherwise anyone could keep
+ * a place among the uploads for ever, a byte at a time (ADR-0016).
+ */
+const REQUEST_TIMEOUT = 2 * 60 * 1000;
+
+/**
  * The API that `main.ts` runs, ready to listen. It lives here, and not in `main.ts`, so that its
  * tests build the same app: each step below fails a test if it goes away. The tests also pass
  * `options`, to keep the logs of NestJS quiet.
@@ -26,7 +33,7 @@ export async function createApp(
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot({ databaseUrl, identity, photos }),
-    new FastifyAdapter(),
+    new FastifyAdapter({ requestTimeout: REQUEST_TIMEOUT }),
     options,
   );
 

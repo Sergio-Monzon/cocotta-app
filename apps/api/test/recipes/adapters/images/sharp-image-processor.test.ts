@@ -13,6 +13,13 @@ function picture(width: number, height: number) {
   return sharp({ create: { width, height, channels: 3, background: '#b5452a' } });
 }
 
+/** With transparency and 16 bits for each colour: 8 bytes for each pixel. */
+function deep(width: number, height: number) {
+  return sharp({
+    create: { width, height, channels: 4, background: { r: 181, g: 69, b: 42, alpha: 0.5 } },
+  }).toColourspace('rgb16');
+}
+
 /** A photo as a phone takes it: lying on its side, with where and with what it was taken. */
 function phonePhoto(width: number, height: number): Promise<Buffer> {
   return picture(width, height)
@@ -101,6 +108,33 @@ describe('SharpImageProcessor (D-PHOTOS)', () => {
     expect(bomb.length).toBeLessThan(1_000_000);
 
     await expect(processor.copiesOf(bomb)).rejects.toThrow(UNREADABLE);
+  });
+
+  // `libvips` needs these whole in memory, and not line by line (measured on 19/12/2026, ADR-0016).
+  it.each([
+    ['an interlaced PNG of 16 bits', () => deep(3_000, 3_000).png({ progressive: true })],
+    ['an interlaced PNG', () => picture(6_000, 5_600).png({ progressive: true })],
+    ['a progressive JPEG', () => picture(6_000, 5_600).jpeg({ progressive: true })],
+    [
+      'a progressive JPEG with all its colour',
+      () => picture(4_200, 4_000).jpeg({ progressive: true, chromaSubsampling: '4:4:4' }),
+    ],
+  ])('refuses %s that would not fit in memory', async (_, image) => {
+    await expect(processor.copiesOf(await image().toBuffer())).rejects.toThrow(UNREADABLE);
+  });
+
+  it.each([
+    ['an interlaced PNG of 16 bits', () => deep(2_800, 2_900).png({ progressive: true })],
+    ['an interlaced PNG', () => picture(6_000, 5_500).png({ progressive: true })],
+    ['a progressive JPEG', () => picture(6_000, 5_500).jpeg({ progressive: true })],
+    [
+      'a progressive JPEG with all its colour',
+      () => picture(4_100, 4_000).jpeg({ progressive: true, chromaSubsampling: '4:4:4' }),
+    ],
+    ['a common photo of 50 megapixels', () => picture(10_000, 5_000).jpeg()],
+  ])('takes %s that fits', async (_, image) => {
+    const { small } = await processor.copiesOf(await image().toBuffer());
+    expect(small.length).toBeGreaterThan(0);
   });
 
   it('says nothing about the image in its error', async () => {

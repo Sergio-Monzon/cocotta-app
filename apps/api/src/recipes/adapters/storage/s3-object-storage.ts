@@ -72,7 +72,12 @@ export class S3ObjectStorage implements ObjectStorage {
   private async send(name: string, request: RequestInit & { method: string }): Promise<void> {
     const { endpoint, bucket } = this.settings;
     const answer = await this.client
-      .fetch(`${endpoint}/${bucket}/${name}`, { ...request, signal: AbortSignal.timeout(DEADLINE) })
+      .fetch(`${endpoint}/${bucket}/${name}`, {
+        ...request,
+        signal: AbortSignal.timeout(DEADLINE),
+        // A storage never sends a photo elsewhere, and what it answers there would not be its answer.
+        redirect: 'manual',
+      })
       .catch(() => undefined);
     if (answer?.ok === true) return;
     this.onFailure(

@@ -8,6 +8,8 @@ export interface DiscardedPhotos {
    * then, its files are deleted.
    */
   expect(photoKey: string): Promise<void>;
+  /** Nobody will use it: its files can go now, without waiting for the hour. */
+  discard(photoKey: string): Promise<void>;
   /** The ones to delete now, the oldest first. */
   due(limit: number): Promise<string[]>;
   /** Their files are gone. */

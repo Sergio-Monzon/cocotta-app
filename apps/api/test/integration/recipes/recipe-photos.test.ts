@@ -3,7 +3,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
 import sharp from 'sharp';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ACCOUNT_PHOTOS,
@@ -299,6 +299,24 @@ describe('the photos of the recipes, on Postgres and the storage of Compose', ()
       select delete_after > now() + interval '59 minutes' as arriving from discarded_photos
     `.execute(started().db);
     expect(rows).toEqual([{ arriving: true }]);
+  });
+
+  // Deleting an account can end while one of its photos still arrives: its files cannot stay.
+  it('leaves no file of a recipe that was deleted while its photo arrived', async () => {
+    const id = await newRecipe();
+    const put = real.put.bind(real);
+    const spy = vi.spyOn(real, 'put').mockImplementation(async (name, content) => {
+      await started().db.deleteFrom('recipes').where('id', '=', id).execute();
+      await put(name, content);
+    });
+
+    const response = await call('PUT', `/recipes/${id}/photo`, photo);
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+    expect(response.statusCode).toBe(404);
+    expect(await started().photos.files()).toEqual([]);
+    expect(await notes()).toEqual([]);
   });
 
   it('never gives a recipe a photo whose files may be gone', async () => {

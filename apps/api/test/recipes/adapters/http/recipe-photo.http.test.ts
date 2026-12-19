@@ -1,10 +1,14 @@
 import { Agent, request } from 'node:http';
+import { Readable } from 'node:stream';
 
 import { recipeResponseSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import sharp from 'sharp';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { photoUpload } from '../../../../src/recipes/adapters/http/photo-body.js';
+import { CodedError } from '../../../../src/shared/errors/coded-error.js';
+import { CODES } from '../../../../src/shared/errors/codes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
 import { fakeObjectStorage } from '../../../support/photo-fakes.js';
 import { testingAppModule } from '../../../support/testing-app.js';
@@ -162,6 +166,40 @@ describe('/recipes/{id}/photo', () => {
     } finally {
       agent.destroy();
     }
+  });
+
+  it('gives back the place of an upload that is cut', async () => {
+    const id = await newRecipe();
+
+    // One more than the places of an account.
+    for (let time = 0; time < 3; time += 1) {
+      const outgoing = request(`${url}/recipes/${id}/photo`, {
+        method: 'PUT',
+        headers: { ...as('ana'), 'content-type': 'image/jpeg', 'content-length': 1000 },
+      });
+      outgoing.on('error', () => undefined).write(photo.subarray(0, 100));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      outgoing.destroy();
+    }
+
+    await vi.waitFor(async () => {
+      expect((await put(id, new Uint8Array(photo))).status).toBe(200);
+    });
+  });
+
+  // Closing the page halfway is not a failure of ours: as a 500, it would go to Sentry.
+  it('says that a photo stopped arriving with its own code, and nothing of the connection', async () => {
+    const body = new Readable({ read: () => undefined });
+    body.push(photo);
+    setImmediate(() => body.destroy(new Error('aborted')));
+
+    const readAll = async () => {
+      for await (const chunk of photoUpload(body)) expect(chunk.length).toBeGreaterThan(0);
+    };
+    const error = await readAll().catch((reason: unknown) => reason);
+
+    expect(error).toEqual(new CodedError(CODES.PHOTO_UPLOAD_INCOMPLETE));
+    expect((error as Error).cause).toBeUndefined();
   });
 
   // Fastify knows the types of a body for the whole server, and only this route takes a file.

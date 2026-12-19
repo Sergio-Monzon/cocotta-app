@@ -37,6 +37,24 @@ function upload(...chunks: (string | number)[]) {
   return { state, [Symbol.asyncIterator]: bytes };
 }
 
+/** An upload that does not arrive until `finish`. */
+function slowUpload() {
+  let finish = () => {};
+  const waiting = new Promise<void>((resolve) => (finish = resolve));
+  const slow = {
+    async *[Symbol.asyncIterator]() {
+      await waiting;
+      yield Buffer.from('slow');
+    },
+  };
+  return {
+    slow,
+    finish: () => {
+      finish();
+    },
+  };
+}
+
 async function setUp() {
   const bin = fakeDiscardedPhotos();
   const { repository } = fakeRecipeRepository({
@@ -56,7 +74,7 @@ async function setUp() {
   const views = new RecipeViews(storage);
   const emptyBin = new EmptyPhotoBin(bin.discarded, storage, onFailure);
   let keys = 0;
-  const { id } = await new CreateRecipe(repository, views).execute(ANA, {
+  const recipe = {
     title: 'Croquetas',
     ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
     steps: [],
@@ -66,9 +84,13 @@ async function setUp() {
     difficulty: null,
     photoAlt: '',
     addedAllergens: [],
-  });
+  };
+  const recipeOf = async (account: SignedInAccount) =>
+    (await new CreateRecipe(repository, views).execute(account, recipe)).id;
+  const id = await recipeOf(ANA);
   return {
     id,
+    recipeOf,
     files,
     state,
     images,
@@ -172,7 +194,7 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
   });
 
   it('answers that the recipe is gone when it is deleted while its photo arrives', async () => {
-    const { set, remove, id, notes } = await setUp();
+    const { set, remove, id, notes, files } = await setUp();
     async function* deletedMeanwhile() {
       yield Buffer.from('cro');
       await remove.execute(ANA, id);
@@ -182,8 +204,10 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
     await expect(set.execute(ANA, id, deletedMeanwhile())).rejects.toThrow(
       new CodedError(CODES.RECIPE_NOT_FOUND),
     );
-    // Nobody will ever use the files, and the note takes them away in an hour.
-    expect([...notes]).toEqual([['key-1', 'arriving']]);
+    // Nobody will ever use the files. They go at once, because deleting the account also ends here,
+    // and its own cleaning was over before they arrived.
+    expect(files.size).toBe(0);
+    expect(notes.size).toBe(0);
   });
 
   it('keeps the note of a photo that the storage could not delete, and tries again', async () => {
@@ -234,16 +258,14 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
   });
 
   it('receives eight photos at once, and answers the ninth that it is busy', async () => {
-    const { set, id } = await setUp();
-    let finish = () => {};
-    const waiting = new Promise<void>((resolve) => (finish = resolve));
-    const slow = {
-      async *[Symbol.asyncIterator]() {
-        await waiting;
-        yield Buffer.from('slow');
-      },
-    };
-    const eight = Array.from({ length: 8 }, () => set.execute(ANA, id, slow));
+    const { set, id, recipeOf } = await setUp();
+    const { slow, finish } = slowUpload();
+    const others = ['b', 'c', 'd', 'e'].map(signedIn);
+    const eight = await Promise.all(
+      others.map(async (account) => ({ account, theirs: await recipeOf(account) })),
+    ).then((all) =>
+      [...all, ...all].map(({ account, theirs }) => set.execute(account, theirs, slow)),
+    );
     await new Promise((resolve) => setImmediate(resolve));
 
     const ninth = upload('ninth');
@@ -252,6 +274,24 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
 
     finish();
     await Promise.all(eight);
+    await expect(set.execute(ANA, id, upload('later'))).resolves.toBeDefined();
+  });
+
+  // The session of the README account is public: whoever uses it cannot take every place.
+  it('receives two photos at once from the same account, and leaves the places of the others', async () => {
+    const { set, id, recipeOf } = await setUp();
+    const ofBea = await recipeOf(BEA);
+    const { slow, finish } = slowUpload();
+    const two = [set.execute(ANA, id, slow), set.execute(ANA, id, slow)];
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const third = upload('third');
+    await expect(set.execute(ANA, id, third)).rejects.toThrow(new CodedError(CODES.PHOTO_BUSY));
+    expect(third.state.read).toBe(0);
+    await expect(set.execute(BEA, ofBea, upload('hers'))).resolves.toBeDefined();
+
+    finish();
+    await Promise.all(two);
     await expect(set.execute(ANA, id, upload('later'))).resolves.toBeDefined();
   });
 });

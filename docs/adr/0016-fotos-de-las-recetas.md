@@ -24,13 +24,17 @@
 | --- | --- |
 | No es JPEG, PNG ni WebP, también un HEIC | 415 `PHOTO_FORMAT_UNSUPPORTED` |
 | Pesa más de 10 MB | 413 `PHOTO_TOO_LARGE` |
-| Dice ser una imagen y no se puede abrir, o tiene más de 50 megapíxeles | 422 `PHOTO_UNREADABLE` |
-| La instancia ya está recibiendo ocho fotos | 503 `PHOTO_BUSY` |
+| Dice ser una imagen y no se puede abrir, o tiene más de 50 megapíxeles, unos 33 si es progresiva | 422 `PHOTO_UNREADABLE` |
+| Deja de llegar, o tarda más de 2 minutos | 408 `PHOTO_UPLOAD_INCOMPLETE`, o la conexión cerrada |
+| La instancia ya está recibiendo ocho fotos, o dos de esa cuenta | 503 `PHOTO_BUSY` |
 | El almacén no responde | 503 `PHOTO_STORAGE_UNAVAILABLE`, y la receta se queda con la foto que tenía |
 
 - **Solo esa ruta acepta un archivo.** Fastify conoce los tipos de un cuerpo para todo el servidor, así que las demás lo rechazan con 415 `CONTENT_TYPE_UNSUPPORTED`.
 - **El formato se mira en el contenido,** no en lo que dice la petición ni en el nombre del archivo.
-- **Recibe ocho a la vez como mucho, y abre una.** Las demás esperan su turno. Medido el 19/12/2026 en la imagen de la API con 512 MB, los de la demo, y ocho subidas a la vez: con dos imágenes abiertas, los PNG de 50 megapíxeles llegaban al límite; con una, el pico es de 448 MB, y las ocho tardan unos 4 s.
+- **Recibe ocho a la vez como mucho, y abre una.** Las demás esperan su turno. Medido el 19/12/2026 en la imagen de la API con 512 MB, los de la demo, y ocho subidas a la vez: con dos imágenes abiertas, los PNG de 50 megapíxeles llegaban al límite; con una, las ocho tardan unos 4 s.
+- **Dos por cuenta, y 2 minutos para llegar.** La sesión del README es pública: sin esto, una sola cuenta enviando un byte cada tanto dejaría a todos sin subir fotos. Los 2 minutos son una foto de 10 MB con mala conexión, y valen para cualquier petición de la API.
+- **Las imágenes progresivas o entrelazadas tienen su propio límite,** 100 MB ya abiertas, porque `libvips` las necesita enteras en memoria. Un PNG entrelazado de 2 MB ocupaba 604 MB y tumbaba la instancia. Las fotos normales de 50 megapíxeles se leen línea a línea y no pasan de unos 70.
+- **La memoria vuelve al sistema entre foto y foto,** sin la caché de `sharp` y con `MALLOC_ARENA_MAX=1` en el `Dockerfile`. Sin las dos cosas, ocho fotos progresivas seguidas llegaban a 790 MB. Con ellas, el pico medido es de 383 de los 512 MB, con la peor foto que se admite y 24 subidas.
 - **Lo que queda de una foto rechazada se descarta según llega.** Si no, la siguiente petición del navegador por la misma conexión se quedaba sin respuesta.
 
 ### 3. Que ninguna foto quede olvidada
@@ -44,6 +48,7 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 - **Si el almacén falla,** el registro dice qué contestó, sin el nombre del archivo ni la clave: una clave mal puesta y una caída se arreglan de forma distinta.
 - **Así se resuelve el aviso de M2:** nada se borra del almacén antes de que Identity Platform confirme, y una vuelta atrás no pierde ninguna foto.
 - **Al subir una nueva,** se apunta como pendiente para una hora después, antes de guardarla, y se borra la nota al enlazarla con la receta. Si la API se cae en medio, el archivo también se limpia.
+- **Si la receta se borra mientras llega su foto,** sus archivos se borran en ese momento. Así tampoco quedan los de una cuenta que se borró a la vez.
 
 ### 4. Las piezas
 
@@ -56,6 +61,7 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 - **La configuración** son seis variables `PHOTO_STORAGE_*`: la dirección del almacén (`ENDPOINT`), el cubo, la región, la clave, el secreto y, solo en Compose, la dirección con la que lo encuentra el navegador (`PUBLIC_ENDPOINT`). **La API no arranca sin ellas,** así que hay que crearlas antes del próximo despliegue (T9). En Cloud Run, las dos direcciones tienen que ser `https`. El secreto sigue la regla de `DATABASE_URL`: nunca sale en un error.
 - **La CSP** admite en `img-src` la dirección del almacén, y nada más (ADR-0014). También `blob:`, para enseñar la foto elegida antes de subirla.
 - **El cubo de R2** se crea con jurisdicción de la UE, que no se puede cambiar después. Su clave solo puede leer y escribir en ese cubo. Lo crea el PO (T9).
+- **Una redirección del almacén se trata como un fallo:** podría llevar la foto a otro sitio. Y los avisos que salen hacia Sentry no llevan el nombre del archivo.
 - **El enlace es el mismo durante un cuarto de hora,** para que el navegador guarde la foto y no la pida cada vez que se abre la lista. Por eso dura entre 45 minutos y 1 hora.
 
 ## Alternativas descartadas

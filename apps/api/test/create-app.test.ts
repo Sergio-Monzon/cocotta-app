@@ -65,6 +65,17 @@ describe('createApp', () => {
     expect(response.json()).toEqual({ status: 'ok' });
   });
 
+  // Fastify turns this limit of Node off. Without it, a photo that arrives a byte at a time would keep
+  // its place for ever (ADR-0016).
+  it('closes the connection of a request that takes more than two minutes to arrive', async () => {
+    const started = await start();
+
+    const { requestTimeout, headersTimeout } = started.getHttpServer();
+    expect(requestTimeout).toBe(120_000);
+    // Node ignores the limit of the whole request if the one of its headers is longer.
+    expect(headersTimeout).toBeLessThan(requestTimeout);
+  });
+
   it('lets the listed origins read the API', async () => {
     const started = await start();
 

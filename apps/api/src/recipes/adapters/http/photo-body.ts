@@ -43,6 +43,9 @@ export function photoUpload(body: unknown): AsyncIterable<Uint8Array> {
 async function* bytesOf(body: Readable): AsyncGenerator<Uint8Array> {
   try {
     yield* body.iterator({ destroyOnReturn: false }) as AsyncIterableIterator<Uint8Array>;
+  } catch {
+    // Whoever sent it closed the page, lost the network or took too long (`REQUEST_TIMEOUT`).
+    throw new CodedError(CODES.PHOTO_UPLOAD_INCOMPLETE);
   } finally {
     body.resume();
   }

@@ -36,6 +36,7 @@ export function fakeDiscardedPhotos() {
   const notes = new Map<string, 'arriving' | 'due'>();
   const discarded: DiscardedPhotos = {
     expect: (key) => Promise.resolve(void notes.set(key, 'arriving')),
+    discard: (key) => Promise.resolve(void notes.set(key, 'due')),
     due: (limit) =>
       Promise.resolve(
         [...notes].flatMap(([key, state]) => (state === 'due' ? [key] : [])).slice(0, limit),

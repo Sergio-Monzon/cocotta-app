@@ -26,6 +26,7 @@ const EXPECTED: Record<string, number> = {
   PHOTO_FORMAT_UNSUPPORTED: 415,
   PHOTO_TOO_LARGE: 413,
   PHOTO_UNREADABLE: 422,
+  PHOTO_UPLOAD_INCOMPLETE: 408,
   PHOTO_BUSY: 503,
   PHOTO_STORAGE_UNAVAILABLE: 503,
   // The sign-up (ADR-0011): each rule of the domain, a 400, so the web shows it in its field.

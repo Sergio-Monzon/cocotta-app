@@ -29,6 +29,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiPayloadTooLargeResponse,
+  ApiRequestTimeoutResponse,
   ApiServiceUnavailableResponse,
   ApiUnprocessableEntityResponse,
   ApiUnsupportedMediaTypeResponse,
@@ -154,20 +155,27 @@ export class RecipesController {
     description: 'The photo has more than 10 MB (PHOTO_TOO_LARGE).',
     schema: API_ERROR,
   })
+  @ApiRequestTimeoutResponse({
+    description: 'The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).',
+    schema: API_ERROR,
+  })
   @ApiUnsupportedMediaTypeResponse({
     description:
       'The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED).',
     schema: API_ERROR,
   })
   @ApiUnprocessableEntityResponse({
-    description: 'The image is cut or broken, or has more than 50 megapixels (PHOTO_UNREADABLE).',
+    description:
+      'The image is cut or broken, or too much to open: more than 50 megapixels, or some 33 if it is ' +
+      'progressive (PHOTO_UNREADABLE).',
     schema: API_ERROR,
   })
   // The guard adds its own 503, when the token could not be verified.
   @ApiServiceUnavailableResponse({
     description:
       'The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already ' +
-      'receiving the eight photos it takes at once (PHOTO_BUSY). The recipe stays as it was, and ' +
+      'receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe ' +
+      'stays as it was, and ' +
       'trying again later can work.',
     schema: API_ERROR,
   })
