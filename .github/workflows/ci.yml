@@ -281,6 +281,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
           PAGES_ORIGIN: ${{ vars.PAGES_ORIGIN }}
+          PHOTO_STORAGE_ACCESS_KEY_ID: ${{ vars.PHOTO_STORAGE_ACCESS_KEY_ID }}
           SENTRY_API_DSN: ${{ vars.SENTRY_API_DSN }}
           SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}
           # Only whether the secret exists, never its value.
@@ -316,6 +317,12 @@ jobs:
       # for the service (ADR-0007).
       DATABASE_SECRET: cocotta-database-url
       POOLED_DATABASE_SECRET: cocotta-database-url-pooled
+      # The photos of the recipes, in R2 (ADR-0016). The address of a bucket that stays in the European
+      # Union is the one of the account with `.eu`, so it needs no variable of its own.
+      PHOTO_STORAGE_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
+      PHOTO_STORAGE_BUCKET: cocotta-recipe-photos
+      PHOTO_STORAGE_ACCESS_KEY_ID: ${{ vars.PHOTO_STORAGE_ACCESS_KEY_ID }}
+      PHOTO_STORAGE_SECRET: cocotta-photo-storage-key
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
       WEB_ORIGIN: ${{ vars.PAGES_ORIGIN }}
@@ -408,6 +415,9 @@ jobs:
           SUFFIX: ${{ steps.names.outputs.suffix }}
         run: |
           env_vars="CORS_ALLOWED_ORIGINS=$WEB_ORIGIN,FIREBASE_PROJECT_ID=$PROJECT_ID"
+          env_vars="$env_vars,PHOTO_STORAGE_ENDPOINT=$PHOTO_STORAGE_ENDPOINT"
+          env_vars="$env_vars,PHOTO_STORAGE_BUCKET=$PHOTO_STORAGE_BUCKET,PHOTO_STORAGE_REGION=auto"
+          env_vars="$env_vars,PHOTO_STORAGE_ACCESS_KEY_ID=$PHOTO_STORAGE_ACCESS_KEY_ID"
           if [ -n "$SENTRY_API_DSN" ]; then
             env_vars="$env_vars,SENTRY_DSN=$SENTRY_API_DSN,SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT"
             env_vars="$env_vars,SENTRY_RELEASE=$GITHUB_SHA,SENTRY_SAMPLE_RATE=$SENTRY_SAMPLE_RATE"
@@ -422,7 +432,7 @@ jobs:
             --min=0 \
             --max=3 \
             --set-env-vars="$env_vars" \
-            --set-secrets="DATABASE_URL=$POOLED_DATABASE_SECRET:latest"
+            --set-secrets="DATABASE_URL=$POOLED_DATABASE_SECRET:latest,PHOTO_STORAGE_SECRET_KEY=$PHOTO_STORAGE_SECRET:latest"
           gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-latest
           gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
             > "$RUNNER_TEMP/service.json"
@@ -495,6 +505,8 @@ jobs:
         # SENTRY_WEB_DSN, the build leaves Sentry out (ADR-0006).
         env:
           VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.api-url }}
+          # The same address as the API has, for the security policy of the page (ADR-0014).
+          VITE_PHOTO_STORAGE_URL: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
           VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}

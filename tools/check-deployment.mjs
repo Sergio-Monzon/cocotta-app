@@ -3,8 +3,8 @@
 //
 // - Cloud Run: the revision that this run created is the latest one, it is ready and it receives
 //   all the traffic. So it replaced the previous revision. It signs people in with the project of
-//   `--project`, takes `DATABASE_URL` from the secret of the pooled connection, and has no Auth
-//   emulator (ADR-0011).
+//   `--project`, takes `DATABASE_URL` from the secret of the pooled connection, has no Auth emulator
+//   (ADR-0011), and keeps the photos in the European storage, with its key from a secret (ADR-0016).
 // - The API answers `/health` to anyone, refuses `/me` with no token, and lets the web read both
 //   answers through CORS.
 // - Pages: `/` serves the build of this run, with its content security policy, which never names
@@ -47,6 +47,10 @@ export const SECURITY_HEADERS = {
 };
 /** The secret of the pooled connection of Neon. The direct one is only for the migrations. */
 const DATABASE_SECRET = 'cocotta-database-url-pooled';
+/** The key that stores and deletes the photos in R2, in its bucket alone (ADR-0016). */
+const PHOTO_STORAGE_SECRET = 'cocotta-photo-storage-key';
+/** Where R2 serves a bucket that stays in the European Union. The other addresses do not find it. */
+const EUROPEAN_STORAGE = /^https:\/\/[0-9a-f]{32}\.eu\.r2\.cloudflarestorage\.com$/;
 const EMULATOR_VARIABLE = 'FIREBASE_AUTH_EMULATOR_HOST';
 /** What the guard of the API answers to a request with no `Authorization` header (ADR-0011). */
 const NO_TOKEN = { statusCode: 401, code: 'AUTHORIZATION_MISSING' };
@@ -134,6 +138,37 @@ export function judgeSettings(service, project) {
         `DATABASE_URL of the service comes from the secret ${JSON.stringify(secret)}, not from ${DATABASE_SECRET}`,
       );
     }
+  }
+  return problems;
+}
+
+/**
+ * What is wrong with where the service keeps the photos (ADR-0016): the European address of R2, and its
+ * key from the secret. The value of the key is never repeated.
+ */
+export function judgePhotoStorage(service) {
+  const containers = service?.spec?.template?.spec?.containers ?? [];
+  const variables = containers.flatMap(({ env }) => env ?? []);
+  const named = (name) => variables.filter((variable) => variable.name === name);
+  const problems = [];
+
+  const endpoints = named('PHOTO_STORAGE_ENDPOINT');
+  if (endpoints.length === 0) problems.push('The service has no PHOTO_STORAGE_ENDPOINT');
+  for (const { value } of endpoints) {
+    if (typeof value === 'string' && EUROPEAN_STORAGE.test(value)) continue;
+    const found = value === undefined ? 'not a plain value' : JSON.stringify(value);
+    problems.push(
+      `PHOTO_STORAGE_ENDPOINT of the service is ${found}, and it must be the European address of R2, ` +
+        'as in https://<account>.eu.r2.cloudflarestorage.com (ADR-0016)',
+    );
+  }
+
+  const keys = named('PHOTO_STORAGE_SECRET_KEY');
+  if (keys.length === 0) problems.push('The service has no PHOTO_STORAGE_SECRET_KEY');
+  if (keys.some(({ valueFrom }) => valueFrom?.secretKeyRef?.name !== PHOTO_STORAGE_SECRET)) {
+    problems.push(
+      `PHOTO_STORAGE_SECRET_KEY of the service does not come from the secret ${PHOTO_STORAGE_SECRET}`,
+    );
   }
   return problems;
 }
@@ -528,11 +563,14 @@ async function main() {
     if (found.length === 0) {
       console.log(`ok   ${values.revision} is ready and receives 100 % of the traffic`);
     }
-    const wrongSettings = judgeSettings(service, values.project);
+    const wrongSettings = [
+      ...judgeSettings(service, values.project),
+      ...judgePhotoStorage(service),
+    ];
     if (wrongSettings.length === 0) {
       console.log(
         `ok   the service signs in with ${values.project}, reads DATABASE_URL from ` +
-          `${DATABASE_SECRET} and has no emulator`,
+          `${DATABASE_SECRET}, keeps the photos in the European storage and has no emulator`,
       );
     }
     problems.push(...found, ...wrongSettings);

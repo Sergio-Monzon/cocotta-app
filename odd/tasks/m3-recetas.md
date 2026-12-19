@@ -49,7 +49,9 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - [x] T8.1 — «Mis recetas», la ficha y borrar (rc1, rc2, rc4, rc5 y rc6), y las fotos en la CSP.
   - [x] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
   - [x] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
-- [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía. Y la web no se compila sin `VITE_PHOTO_STORAGE_URL`, que falta en el trabajo de despliegue de `ci.yml`.
+- [ ] T9 — R2 y el despliegue, con el PO (S7). Ruta: directa.
+  - [x] T9.1 — La CI, sus comprobaciones y la guía: parte 3 de `docs/despliegue.md`.
+  - [ ] T9.2 — El PO crea el cubo y su clave (M3-1 a M3-4), **antes** de fusionar `develop` en `main`: la API no arranca sin ellos.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
 
 ## Log
@@ -133,3 +135,13 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - «10 080» lleva un espacio que no se parte, también en el catálogo de G2.
 - **L38** · 2026-12-19 · **T8.3, la foto y lo que no se guardó.** Las reglas de la copia están en el ADR-0015 § 5. Un cambio sobre los textos aprobados: `receta.form.foto.quitar.a11y` no se usa. Un botón que se ve «Quitarla» y se llama «Quitar la foto» no responde a quien habla al dispositivo (WCAG 2.5.3); el grupo «Foto (opcional)» dice qué quita.
 - **L39** · 2026-12-19 · **Un foco que se perdía al pulsar muy pronto,** como en un móvil lento. Lo delató una prueba que falló una vez en la batería completa; se reprodujo a propósito (`recipe-form-focus.test.tsx`) y se corrigió. El PO fusionó y desplegó el PR 84 (`14cbd93`); el tag `v0.3.1` es suyo.
+- **L40** · 2026-12-19 · **T9.1, el despliegue con las fotos.** RED: 10 pruebas. La dirección europea de R2 sale de `CLOUDFLARE_ACCOUNT_ID`, así que el PO solo crea una variable y un secreto. La comprobación posterior al despliegue falla si el almacén no es el europeo o si la clave no viene de su secreto. Datos de R2 leídos el 19/12/2026 en la documentación de Cloudflare: la jurisdicción no se puede cambiar después, 10 GB gratis al mes y ningún tope de gasto. Risk: item 5 (despliegue).
+- **L41** · 2026-12-19 · **D-ALLERGENDOUBT, los alérgenos que nadie puede confirmar.** El PO, al ver el formulario: «Lo ideal no es evitarlo? Cuando introduzca un ingrediente que no esta en la lista no es mejor indicar que hay ingredientes que no pueden ser validados y no se puede confirmar los alergenos?». Tenía razón, y destapó un fallo: la ficha decía «Contiene: leche» sin avisar de un ingrediente fuera de la lista. Entre quitar las casillas (A) y ofrecerlas solo con dudas (B): «Prefiero B».
+  - La ficha avisa siempre de los ingredientes fuera de la lista y de los que dependen de la marca, también si la persona marcó algo: marcar suma información y no confirma nada.
+  - Con todos los ingredientes en la lista y sin dudas, el formulario no ofrece casillas, salvo que la receta ya tenga alérgenos añadidos, que se tienen que poder quitar.
+  - Para M4: el filtro «Excluir alérgenos» no enseña recetas con ingredientes sin confirmar.
+  - **Textos aprobados por el PO** el 19/12/2026, con la ayuda de los alérgenos fijos redactada otra vez: «nombra harina de maiz y de arroz no se entiende bien cual es el mensaje». Salía igual en una receta sin harina. En G2 § 16 y en su catálogo.
+  - **Construido** con `AllergenDoubts`, en el formulario y en la ficha. RED: 6 pruebas.
+- **L42** · 2026-12-19 · **Revisión nativa de T8.3,** consentida por el PO. **Crítico y cierto** (`R4-unsaved-cross-account-overwrite`): en un aparato compartido, la copia de quien había perdido la sesión la pisaba la siguiente cuenta que escribiera. Corregido en `9f6f34f`: un sitio para cada cuenta, primero en rojo. El relevo `review-5541d593a1306be9` repite los tres revisores.
+- **L43** · El relevo `review-5541d593a1306be9` de T8.3, **aprobado.** De sus avisos quedan para el commit de los alérgenos: el texto cuando falla quitar una foto, que habla de subirla; una prueba de «Seguir» sobre una receta ya guardada; y no cambiar el estado de una pantalla que ya se cerró.
+- **L44** · El PO compara los avisos con la muestra de componentes de la bóveda y pregunta cuál es la forma adecuada, «sutil y limpia» o «clara y con un poco de mas ruido», y qué pasa con varios ingredientes a la vez. Con varios, lo construido saca un recuadro por cada uno. La lámina 23a de G2 marca la duda en la fila del ingrediente. **Pendiente de su decisión,** con un boceto de tres opciones; el commit de D-ALLERGENDOUBT espera.

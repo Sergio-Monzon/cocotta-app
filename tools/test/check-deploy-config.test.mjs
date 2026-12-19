@@ -21,6 +21,7 @@ const READY = {
   CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
   CLOUDFLARE_PAGES_PROJECT: 'cocotta',
   PAGES_ORIGIN: 'https://cocotta.pages.dev',
+  PHOTO_STORAGE_ACCESS_KEY_ID: 'fedcba9876543210fedcba9876543210',
   CLOUDFLARE_API_TOKEN_SET: 'true',
 };
 
@@ -38,8 +39,26 @@ describe('checkDeployConfig', () => {
       'CLOUDFLARE_ACCOUNT_ID',
       'CLOUDFLARE_PAGES_PROJECT',
       'PAGES_ORIGIN',
+      'PHOTO_STORAGE_ACCESS_KEY_ID',
       'CLOUDFLARE_API_TOKEN_SET',
     ]);
+  });
+
+  // R2 shows both together, and the secret one is twice as long (ADR-0016). Nothing here may repeat it.
+  it('refuses the secret key of the photo storage in place of its id, and never repeats it', () => {
+    const pasted = 'ab'.repeat(32);
+    const { state, problems } = checkDeployConfig({
+      ...READY,
+      PHOTO_STORAGE_ACCESS_KEY_ID: pasted,
+    });
+
+    expect(state).toBe('incomplete');
+    expect(problems).toEqual([
+      'PHOTO_STORAGE_ACCESS_KEY_ID must be the Access Key ID that R2 shows: 32 lowercase ' +
+        'hexadecimal digits. If it is the Secret Access Key, which has 64, delete this variable and ' +
+        'create another key (docs/despliegue.md)',
+    ]);
+    expect(problems.join()).not.toContain(pasted);
   });
 
   it('calls a repository with no setting unconfigured, which skips the deploy', () => {
@@ -79,6 +98,7 @@ describe('checkDeployConfig', () => {
         'The variable CLOUDFLARE_ACCOUNT_ID is not set',
         'The variable CLOUDFLARE_PAGES_PROJECT is not set',
         'The variable PAGES_ORIGIN is not set',
+        'The variable PHOTO_STORAGE_ACCESS_KEY_ID is not set',
         'The secret CLOUDFLARE_API_TOKEN is not set',
       ],
     });
@@ -88,7 +108,7 @@ describe('checkDeployConfig', () => {
     const { state, problems } = checkDeployConfig({ CLOUDFLARE_API_TOKEN_SET: 'true' });
 
     expect(state).toBe('incomplete');
-    expect(problems).toHaveLength(8);
+    expect(problems).toHaveLength(9);
     expect(problems).not.toContain('The secret CLOUDFLARE_API_TOKEN is not set');
   });
 
