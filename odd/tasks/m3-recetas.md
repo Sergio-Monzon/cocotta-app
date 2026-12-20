@@ -41,7 +41,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos va con T6.
 - [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
-- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
+- [x] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads the curated list, and no demo data» nombra su tabla como excepción. La preparó el equipo de D-INGTEAM, con 905 ingredientes en lugar de 150-300, y la aprobó el PO el 20/12/2026. Commits `103e865`, `8eb598a`, `0a55643` y `47fe2ab`.
 - [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
 - [x] T6 — Las fotos en la API: almacén, `sharp`, URL firmadas y limpieza (S7 y S9). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. La CSP de la web va con sus pantallas (T8). Ruta: directa.
 - [x] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. Ruta: directa.
@@ -178,3 +178,18 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Fase 1:** siete expertos en cocina proponen nombres y de qué está hecho cada uno, sin opinar de alérgenos. **Fase 2:** dos nutricionistas asignan los 14 por separado. **Fase 3:** un árbitro de seguridad alimentaria resuelve las diferencias con fuentes oficiales. Ante la duda, «Según la marca», nunca callarlo.
   - Son agentes de IA: la lista sigue como «declarada, no verificada».
   - Fusionados los PR #88 y #89.
+- **L58** · 2026-12-20 · **Fase 1 de la lista, hecha.** Siete expertos en cocina: 619 propuestas, 333 mejoras sobre los 299 actuales y 168 palabras con más de un significado. Unidas sin repetidos, 905 ingredientes y 3.399 nombres.
+  - **Regla de la unión:** un nombre lleva a un solo ingrediente, y una palabra que significa dos cosas con alérgenos distintos no lleva a ninguno por sí sola («tocineta», «suero de leche», «cebolla frita»). Sin marcas comerciales.
+  - **Fallos encontrados en la lista anterior:** «Nata vegetal» no avisaba de la leche, «pechuga de pavo» llevaba a la carne fresca, «tamari» salía como soja sin gluten, al pesto le faltaba el huevo del queso, y «cacahuate» no existía.
+  - **Fase 2, en marcha:** dos nutricionistas por separado, sin ver los alérgenos que ya había. Trabajan en cuatro lotes, guardando cada uno.
+- **L59** · 2026-12-20 · **La lista madura, hecha: 905 ingredientes y 3.376 nombres.** 358 con algún alérgeno siempre, 417 según la marca y 313 sin ninguno.
+  - **Fase 2:** las dos nutricionistas coinciden en 1.348 de 1.476 asignaciones (91 %), y en ninguna fila una dice «siempre» y la otra «nada».
+  - **Fase 3, el árbitro:** 128 diferencias resueltas, 54 cambios en lo que las dos acordaban y 39 cambios de nombres. Errores que compartían: faltaban los sulfitos de la tortilla de trigo, el huevo del queso de cabra o el pescado de la salsa de ostras, y sobraban el huevo y la leche de seis vinos.
+  - **El buscador, con la lista real:** los 3.376 nombres encuentran su ingrediente el primero. RED: «chorizo» daba antes la salchicha china, por «chorizo chino». Corregido: el nombre propio va antes.
+  - **Para el PO:** nueve preguntas del árbitro. Casi todas son frases generales para una página de alérgenos: solo los 14 de la ley, qué quiere decir «puede llevar gluten» en algo «sin gluten», el vino, y que vegano no es libre de alérgenos.
+  - **Falta:** su visto bueno, la migración que la carga y la prueba de que la base de datos es igual al documento.
+- **L60** · 2026-12-20 · El PO aprueba la lista: «si», con las cinco decisiones que más se notan (la avena y el pan sin gluten avisan, el vino no, el beicon avisa de apio y «Salchicha» de seis).
+  - **La carga, `load-ingredients`.** RED: 23 pruebas con las tablas vacías. GREEN: 301 de integración. La base de datos es idéntica al documento, y deshacer la carga conserva las recetas guardadas, que se vuelven a enlazar al cargarla.
+  - Los recorridos del navegador eligen ya «Harina de trigo» de la lista, y la ficha declara el gluten sola.
+  - Los 3.376 nombres se buscaron una vez todos, y cada uno dio el suyo el primero. La prueba que queda busca uno por ingrediente: todos tardaban más de un minuto con la máquina cargada.
+  - Risk: item 1 (datos que declaran alérgenos, en una migración), item 3 (el orden del buscador).

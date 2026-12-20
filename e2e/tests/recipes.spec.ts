@@ -118,8 +118,8 @@ test.describe('the recipes of an account', () => {
     await expect(title(page)).toHaveText('No encontramos esta receta');
   });
 
-  // The whole way of a person, with the keyboard inside the sheet. The curated list is empty until the PO
-  // reviews it, so the ingredient goes as it is written.
+  // The whole way of a person, with the keyboard inside the sheet, and with the list that the PO approved:
+  // choosing an ingredient of it is all it takes for the recipe to declare its allergens.
   test('writes a recipe, saves it halfway and finishes it later', async ({ page, request }) => {
     await signIn(page, await signUpVerified(request));
     await page.goto('/recipes');
@@ -132,8 +132,8 @@ test.describe('the recipes of an account', () => {
     await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
     const sheet = page.getByRole('dialog');
     const field = sheet.getByRole('combobox', { name: 'Ingrediente' });
-    await field.fill('fideos');
-    await expect(sheet.getByRole('option')).toHaveCount(1);
+    await field.fill('harina de trigo');
+    await expect(sheet.getByRole('option').first()).toHaveText(/^Harina de trigo/);
     // Escape closes the list first, and only then the sheet.
     await field.press('Escape');
     await expect(sheet.getByRole('listbox')).toHaveCount(0);
@@ -151,8 +151,14 @@ test.describe('the recipes of an account', () => {
     await expect(page.getByText('receta guardada.')).toBeVisible();
     await expect(title(page)).toHaveText('Sopa de mi abuela');
     await expect(page.getByRole('list', { name: 'Ingredientes' })).toHaveText(
-      '0,5 kg de fideosNo está en la lista de Cocotta',
+      '0,5 kg de harina de trigo',
     );
+    await page
+      .getByRole('list', { name: 'Contiene' })
+      .getByRole('button', { name: 'gluten' })
+      .click();
+    await expect(page.getByText('Ingredientes con gluten: harina de trigo.')).toBeVisible();
+    await expect(page.getByText('Puede haber')).toHaveCount(0);
     const address = page.url();
 
     await page.getByRole('link', { name: 'Completar la receta' }).click();
@@ -177,7 +183,7 @@ test.describe('the recipes of an account', () => {
     await page.getByLabel('Título').fill('Arroz con leche');
     await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
     await page.getByRole('dialog').getByRole('combobox').fill('arroz');
-    await page.getByRole('option').click();
+    await page.getByRole('option').first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Añadir', exact: true }).click();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Elegir una foto' }).click();

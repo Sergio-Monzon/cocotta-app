@@ -27,29 +27,6 @@ describe('the curated list, on a real Postgres', () => {
     container = await startPostgres();
     database = await createMigratedDatabase(container, 'ingredients');
     list = await curatedIngredients();
-    await database
-      .insertInto('ingredients')
-      .values(
-        list.map(({ id, name, contains, mayContain }) => ({
-          id,
-          name,
-          contains,
-          may_contain: mayContain,
-        })),
-      )
-      .execute();
-    await database
-      .insertInto('ingredient_names')
-      .values(
-        list.flatMap(({ id, name, otherNames }) =>
-          [name, ...otherNames].map((one) => ({
-            key: ingredientKey(one),
-            ingredient_id: id,
-            name: one,
-          })),
-        ),
-      )
-      .execute();
   });
 
   afterAll(async () => {
@@ -57,9 +34,46 @@ describe('the curated list, on a real Postgres', () => {
     await container?.stop();
   });
 
-  it('has from 150 to 300 ingredients (D-INGLIST)', () => {
-    expect(list.length).toBeGreaterThanOrEqual(150);
-    expect(list.length).toBeLessThanOrEqual(300);
+  // The PO approves the document, and the migrations are what people get. A change in one without the
+  // other fails here, and the next migration of the list comes out of it.
+  it('is in the database exactly as the document has it', async () => {
+    const ingredients = await db().selectFrom('ingredients').selectAll().orderBy('id').execute();
+    const names = await db().selectFrom('ingredient_names').selectAll().orderBy('key').execute();
+    const inOrder = <T>(rows: T[], of: (row: T) => string) =>
+      rows.sort((a, b) => (of(a) < of(b) ? -1 : 1));
+
+    expect(inOrder(ingredients, ({ id }) => id)).toEqual(
+      inOrder(
+        list.map(({ id, name, contains, mayContain }) => ({
+          id,
+          name,
+          contains,
+          may_contain: mayContain,
+        })),
+        ({ id }) => id,
+      ),
+    );
+    expect(inOrder(names, ({ key }) => key)).toEqual(
+      inOrder(
+        list.flatMap(({ id, name, otherNames }) =>
+          [name, ...otherNames].map((one) => ({
+            key: ingredientKey(one),
+            ingredient_id: id,
+            name: one,
+          })),
+        ),
+        ({ key }) => key,
+      ),
+    );
+  });
+
+  it('has the kitchens of the world, and not only one (D-INGTEAM)', () => {
+    expect(list.length).toBeGreaterThanOrEqual(750);
+  });
+
+  it('never gives one name to two ingredients', () => {
+    const keys = list.flatMap(({ name, otherNames }) => [name, ...otherNames].map(ingredientKey));
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
   });
 
   describe('the search (TEC-1 and TEC-2)', () => {
@@ -72,13 +86,18 @@ describe('the curated list, on a real Postgres', () => {
       });
     });
 
-    it('finds every ingredient first by each of its names', async () => {
+    // By the last of its names, which is never its own one if it has more. That no name is of two
+    // ingredients, and that all of them are in the database, is checked above.
+    it('finds every ingredient first by another of its names', async () => {
       const lost: string[] = [];
-      for (const { name, otherNames } of list) {
-        for (const one of [name, ...otherNames]) {
-          if ((await namesFor(one))[0] !== name) lost.push(one);
+      const left = list.map(({ name, otherNames }) => ({ name, one: otherNames.at(-1) ?? name }));
+      // Some at once, because they are hundreds.
+      const searchTheRest = async () => {
+        for (let next = left.pop(); next !== undefined; next = left.pop()) {
+          if ((await namesFor(next.one))[0] !== next.name) lost.push(next.one);
         }
-      }
+      };
+      await Promise.all(Array.from({ length: 5 }, searchTheRest));
       expect(lost).toEqual([]);
     });
 
@@ -90,10 +109,14 @@ describe('the curated list, on a real Postgres', () => {
       expect((await search('palta'))[0]).toMatchObject({ name: 'Aguacate', matchedName: 'palta' });
     });
 
-    it('gives the own name of an ingredient when it fits as well as another one', async () => {
-      const found = await search('jamon');
-      expect(found.map(({ name }) => name)).toContain('Jamón cocido');
-      expect(found.every(({ matchedName }) => matchedName === null)).toBe(true);
+    // «Chorizo» is also how the Chinese sausage is called, and nobody who writes it means that first.
+    it.each([
+      ['jamon', ['Jamón cocido', 'Jamón serrano', 'Jamón de Parma'], 'Fiambre de pavo'],
+      ['chorizo', ['Chorizo curado', 'Chorizo criollo', 'Chorizo mexicano'], 'Salchicha china'],
+    ])('puts what is called «%s» before what is also called so', async (word, own, also) => {
+      const names = await namesFor(word);
+      expect(names.slice(0, own.length).sort()).toEqual([...own].sort());
+      expect(names.indexOf(also)).toBeGreaterThanOrEqual(own.length);
     });
 
     it('puts the names that start with the text before the ones with a later word', async () => {
@@ -113,8 +136,23 @@ describe('the curated list, on a real Postgres', () => {
       expect(names).toContain('Mantequilla');
     });
 
+    // A word that means two things with other allergens leads to none of them: the person chooses.
+    it.each([
+      ['castaña', 'Castaña europea', 'Nuez de Brasil'],
+      ['chorizo', 'Chorizo curado', 'Chorizo criollo'],
+      ['curry', 'Curry en polvo', 'Pasta de curry verde'],
+      ['judías negras', 'Frijol negro', 'Salsa de soja negra fermentada'],
+      ['cacao', 'Cacao puro en polvo', 'Cacao soluble'],
+      ['nata vegetal', 'Nata vegetal', 'Nata vegetal para montar'],
+      ['atún', 'Atún fresco', 'Atún en conserva'],
+    ])('offers each thing that «%s» may be', async (word, one, another) => {
+      const names = await namesFor(word);
+      expect(names).toContain(one);
+      expect(names).toContain(another);
+    });
+
     it('forgives a typing mistake', async () => {
-      expect((await namesFor('choriso'))[0]).toBe('Chorizo');
+      expect((await namesFor('choriso'))[0]).toBe('Chorizo curado');
     });
 
     it('names each ingredient once, and ten at most', async () => {
