@@ -187,6 +187,52 @@ describe('/recipes, on a real Postgres', () => {
     }
   });
 
+  // A correction of the list can be that a name meant another thing.
+  it.each([
+    [
+      'is moved',
+      async (db: Kysely<Database>) => {
+        await db
+          .updateTable('ingredient_names')
+          .set({ ingredient_id: 'bacalao' })
+          .where('key', '=', 'prueba de nombre')
+          .execute();
+      },
+    ],
+    [
+      'goes and comes back',
+      async (db: Kysely<Database>) => {
+        await db.deleteFrom('ingredient_names').where('key', '=', 'prueba de nombre').execute();
+        await db
+          .insertInto('ingredient_names')
+          .values({ key: 'prueba de nombre', ingredient_id: 'bacalao', name: 'prueba de nombre' })
+          .execute();
+      },
+    ],
+  ])('corrects the saved recipes when a name of the list %s (D-ALLERGENLOCK)', async (_, move) => {
+    const { db } = started();
+    await db
+      .insertInto('ingredient_names')
+      .values({ key: 'prueba de nombre', ingredient_id: 'pan', name: 'prueba de nombre' })
+      .execute();
+    try {
+      const { id, allergens } = await newRecipe({
+        ...BODY,
+        ingredients: [{ ...BODY.ingredients[0], name: 'Prueba de nombre' }],
+        addedAllergens: [],
+      });
+      expect(allergens).toEqual({ status: 'declared', allergens: ['gluten'] });
+
+      await move(db);
+
+      const now = await read(id);
+      expect(now.allergens).toEqual({ status: 'declared', allergens: ['fish'] });
+    } finally {
+      await db.deleteFrom('recipes').execute();
+      await db.deleteFrom('ingredient_names').where('key', '=', 'prueba de nombre').execute();
+    }
+  });
+
   it('links a name with characters that nobody sees (D-ALLERGENLOCK)', async () => {
     const { ingredients, allergens } = await newRecipe({
       ...BODY,
