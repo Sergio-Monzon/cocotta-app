@@ -39,7 +39,9 @@ Vocabulario:
 
 ### 3. La lista curada
 
-- **Es propia,** de 299 ingredientes, y la revisa el PO ([`docs/ingredientes.md`](../ingredientes.md), D-INGLIST).
+- **Es propia,** de 905 ingredientes que se encuentran por 3.376 nombres, y la aprueba el PO ([`docs/ingredientes.md`](../ingredientes.md), D-INGLIST y D-INGTEAM). La preparó un equipo de diez agentes de IA, con dos asignaciones de alérgenos independientes y un árbitro. Sigue siendo «declarada, no verificada».
+- **Un nombre lleva a un solo ingrediente,** y una palabra que significa dos cosas con alérgenos distintos no lleva sola a ninguno. El buscador enseña las opciones y elige la persona. Sale antes lo que se llama así que lo que también se llama así: «chorizo» da el chorizo antes que la salchicha china.
+- **Sin índice de trigramas, también con 3.376 nombres:** cada búsqueda tarda unos 18 ms en local, leyéndolos todos.
 - **Vive en la base de datos,** cargada por una migración. No es un dato de demo: sin ella, las recetas no declaran alérgenos.
 
 - **Dos tablas:** `ingredients`, con su nombre y sus alérgenos, y `ingredient_names`, con cada nombre que lo encuentra. La clave del nombre es la clave primaria, así que un nombre solo puede significar un ingrediente.

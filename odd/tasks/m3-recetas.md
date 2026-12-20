@@ -182,3 +182,9 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Regla de la unión:** un nombre lleva a un solo ingrediente, y una palabra que significa dos cosas con alérgenos distintos no lleva a ninguno por sí sola («tocineta», «suero de leche», «cebolla frita»). Sin marcas comerciales.
   - **Fallos encontrados en la lista anterior:** «Nata vegetal» no avisaba de la leche, «pechuga de pavo» llevaba a la carne fresca, «tamari» salía como soja sin gluten, al pesto le faltaba el huevo del queso, y «cacahuate» no existía.
   - **Fase 2, en marcha:** dos nutricionistas por separado, sin ver los alérgenos que ya había. Trabajan en cuatro lotes, guardando cada uno.
+- **L59** · 2026-12-20 · **La lista madura, hecha: 905 ingredientes y 3.376 nombres.** 358 con algún alérgeno siempre, 417 según la marca y 313 sin ninguno.
+  - **Fase 2:** las dos nutricionistas coinciden en 1.348 de 1.476 asignaciones (91 %), y en ninguna fila una dice «siempre» y la otra «nada».
+  - **Fase 3, el árbitro:** 128 diferencias resueltas, 54 cambios en lo que las dos acordaban y 39 cambios de nombres. Errores que compartían: faltaban los sulfitos de la tortilla de trigo, el huevo del queso de cabra o el pescado de la salsa de ostras, y sobraban el huevo y la leche de seis vinos.
+  - **El buscador, con la lista real:** los 3.376 nombres encuentran su ingrediente el primero. RED: «chorizo» daba antes la salchicha china, por «chorizo chino». Corregido: el nombre propio va antes.
+  - **Para el PO:** nueve preguntas del árbitro. Casi todas son frases generales para una página de alérgenos: solo los 14 de la ley, qué quiere decir «puede llevar gluten» en algo «sin gluten», el vino, y que vegano no es libre de alérgenos.
+  - **Falta:** su visto bueno, la migración que la carga y la prueba de que la base de datos es igual al documento.
