@@ -7,7 +7,7 @@
 - **Cobertura:** dominio al 100 % en una ejecución propia; conjunto al 80 % en líneas, sentencias y funciones, y al 70 % en ramas. Solo con Vitest.
 - **Lo que bloquea son herramientas:** hooks de Git y CI. Una instrucción a la IA orienta, pero no impide nada.
 - **Revisión de IA:** una sola por tramo de código. Informa, no bloquea.
-- **Fusión:** nunca con la CI en rojo. Es una regla de disciplina, porque GitHub Free no la impone en un repositorio privado.
+- **Fusión:** nunca con la CI en rojo. Desde el 20/12/2026 lo impone GitHub, porque el repositorio es público. Antes era una regla de disciplina.
 - **Ramas:** Git Flow reducido, siempre con commit de fusión.
 
 Bajar un umbral requiere un ADR nuevo.
@@ -290,16 +290,24 @@ Para evitar el bucle:
 - no se repite una revisión sobre código sin cambios;
 - la revisión de IA informa, solo la CI bloquea.
 
-## Fusión en un repositorio privado (TFM-11)
+## La fusión y el repositorio público (TFM-11, D-PUBLICREPO)
 
-El repositorio es privado en GitHub Free hasta publicarlo. La página de planes de GitHub lista las ramas protegidas en Pro y Team, no en Free, para repositorios privados. Por tanto, nada técnico impide fusionar en rojo y la regla es de disciplina del PO: **no se fusiona**.
+**Público desde el 20/12/2026,** por decisión del PO: el TFM lo pide, y quita el límite de minutos de la CI. Hasta entonces era privado, y GitHub Free no protege ramas en un repositorio privado, así que no fusionar en rojo dependía de la disciplina del PO.
 
-**Se hará público durante M3** (D-PUBLICREPO, decisión del PO del 20/12/2026), porque el TFM lo pide y para quitar el límite de minutos de la CI. Lo cambia el PO.
+Un _ruleset_ protege `main` y `develop`, sin excepciones para nadie, tampoco para el PO:
 
-- **Comprobado el 20/12/2026 en los 532 commits de todas las ramas:** _gitleaks_ no encuentra ningún secreto, los correos son de ejemplo y no hay rutas de una máquina. El correo del PO está en los commits, como autor.
-- **No se deshace del todo:** al volver a privado, las copias que otros hayan hecho siguen siendo públicas. Los registros de Actions también se ven, desde el primero.
-- **Un PR desde un _fork_** recibe un _token_ de solo lectura y ningún secreto, y no puede desplegar: Google solo acepta la identidad de `main` en este repositorio ([ADR-0007](0007-despliegue.md)).
-- **Al publicarlo,** el PO protege `main` y `develop` con los trabajos de la CI como obligatorios, y exige su aprobación para ejecutar la CI de cualquier persona de fuera.
+- solo cambian con un PR, y solo con commit de fusión. No pide la aprobación de otra persona, porque no la hay;
+- no se fusiona si `Quality gates`, `End-to-end` o `Dependency vulnerabilities` no han pasado. `Component catalog` se añade al fusionar el PR que lo crea, porque antes ningún PR lo tendría;
+- no se pueden borrar ni reescribir.
+
+Los _actions_ de cualquier persona de fuera esperan la aprobación del PO. Un PR desde un _fork_ recibe además un _token_ de solo lectura y ningún secreto, y no puede desplegar: Google solo acepta la identidad de `main` en este repositorio ([ADR-0007](0007-despliegue.md)).
+
+**Antes de publicarlo** se buscaron secretos en todo lo que quedaba a la vista:
+
+- los 535 commits de todas las ramas, los textos de los PR y los registros de las seis ejecuciones de `main`, que son las que despliegan. Ningún secreto: las coincidencias eran identificadores de commits y la clave web de Identity Platform, que es pública ([ADR-0011](0011-identidad-y-sesiones.md));
+- los correos son de ejemplo y no hay rutas de una máquina. El del PO está en los commits, como autor.
+
+**No se deshace del todo:** al volver a privado, las copias que otros hayan hecho siguen siendo públicas.
 
 ## Ramas (TFM-13)
 

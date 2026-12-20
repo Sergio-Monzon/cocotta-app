@@ -143,7 +143,7 @@ Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook,
 
 ## Integración continua
 
-GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. El despliegue usa otro, `CLOUDFLARE_API_TOKEN`, y se omite igual mientras no exista ninguna de sus variables. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. El despliegue usa otro, `CLOUDFLARE_API_TOKEN`, y se omite igual mientras no exista ninguna de sus variables. Con un trabajo en rojo, GitHub no deja fusionar en `main` ni en `develop` ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
 
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
