@@ -317,7 +317,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
           PAGES_ORIGIN: ${{ vars.PAGES_ORIGIN }}
-          PHOTO_STORAGE_ACCESS_KEY_ID: ${{ vars.PHOTO_STORAGE_ACCESS_KEY_ID }}
+          # A secret only so that GitHub hides it: the logs are public, they show the `env` of each
+          # step, and R2 shows the real secret right beside it, so someone can paste the wrong one.
+          PHOTO_STORAGE_ACCESS_KEY_ID: ${{ secrets.PHOTO_STORAGE_ACCESS_KEY_ID }}
           SENTRY_API_DSN: ${{ vars.SENTRY_API_DSN }}
           SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}
           # Only whether the secret exists, never its value.
@@ -357,7 +359,7 @@ jobs:
       # Union is the one of the account with `.eu`, so it needs no variable of its own.
       PHOTO_STORAGE_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
       PHOTO_STORAGE_BUCKET: cocotta-recipe-photos
-      PHOTO_STORAGE_ACCESS_KEY_ID: ${{ vars.PHOTO_STORAGE_ACCESS_KEY_ID }}
+      PHOTO_STORAGE_ACCESS_KEY_ID: ${{ secrets.PHOTO_STORAGE_ACCESS_KEY_ID }}
       PHOTO_STORAGE_SECRET: cocotta-photo-storage-key
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}

@@ -98,7 +98,7 @@ describe('checkDeployConfig', () => {
         'The variable CLOUDFLARE_ACCOUNT_ID is not set',
         'The variable CLOUDFLARE_PAGES_PROJECT is not set',
         'The variable PAGES_ORIGIN is not set',
-        'The variable PHOTO_STORAGE_ACCESS_KEY_ID is not set',
+        'The secret PHOTO_STORAGE_ACCESS_KEY_ID is not set',
         'The secret CLOUDFLARE_API_TOKEN is not set',
       ],
     });
