@@ -148,9 +148,10 @@ GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TO
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
-| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `Component catalog` | `pnpm test:stories` en Chromium sobre Linux: cada componente, con axe en los cuatro temas. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
-| Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
+| Cada push a `main`, si pasan los cuatro anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
 Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de las acciones y las imágenes de Docker (`.github/dependabot.yml`).
 
