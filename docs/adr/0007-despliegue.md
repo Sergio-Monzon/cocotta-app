@@ -23,7 +23,7 @@ Vocabulario:
 | --- | --- |
 | Región | Cloud Run y Artifact Registry en `europe-west1` (Bélgica, tarifa 1 de Cloud Run); Neon en `aws-eu-central-1` (Fráncfort). Decidido en D-REG |
 | Entornos | Uno solo, la demo cerrada, con variables y secretos del repositorio |
-| Cuándo | En cada push a `main`, solo si pasan `Quality gates`, `End-to-end` y `Dependency vulnerabilities` |
+| Cuándo | En cada push a `main`, solo si pasan `Quality gates`, `Component catalog`, `End-to-end` y `Dependency vulnerabilities` |
 | Identidad de la CI | WIF sin claves, limitado a la rama `main` de este repositorio por sus identificadores numéricos, y dos cuentas de servicio: la de la CI y la de la API |
 | Imagen | La etapa `api` de `apps/api/Dockerfile`, con el commit como etiqueta, en Artifact Registry con una política de limpieza |
 | Identidad de las personas | Identity Platform, en el mismo proyecto que la API (enmienda del 15/12/2026) |
@@ -61,6 +61,7 @@ M2 trae cuentas, así que la API necesita la base de datos e Identity Platform p
 
 ```text
 push a main ─┬─ Quality gates ──────────────┐
+             ├─ Component catalog ──────────┤
              ├─ End-to-end ─────────────────┤
              ├─ Dependency vulnerabilities ─┼─> Deploy the API ─> Deploy the web
              └─ Deploy settings ────────────┘    (Google, WIF)     (Cloudflare, Lighthouse)

@@ -159,22 +159,16 @@ jobs:
         run: pnpm test:e2e:install --with-deps
 
       - name: The ports of the tests are free
-        # Compose publishes 3000, 5432, 8080, 9000 and 9099, `e2e/tests/cors.spec.ts` serves a page
-        # on 8081, fixed so that the test can name that origin, and the stories are served on 6007.
-        # A taken port would fail far from its cause.
+        # Compose publishes 3000, 5432, 8080, 9000 and 9099, and `e2e/tests/cors.spec.ts` serves a
+        # page on 8081, fixed so that the test can name that origin. A taken port would fail far from
+        # its cause.
         run: |
-          taken=$(ss -Hltn '( sport = :3000 or sport = :5432 or sport = :6007 or sport = :8080 or sport = :8081 or sport = :9000 or sport = :9099 )')
+          taken=$(ss -Hltn '( sport = :3000 or sport = :5432 or sport = :8080 or sport = :8081 or sport = :9000 or sport = :9099 )')
           if [ -n "$taken" ]; then
             echo "::error::A port that the end-to-end tests need is taken."
             echo "$taken"
             exit 1
           fi
-
-      - name: Storybook builds, and axe passes on every story in the four themes
-        # Here, and not in `Quality gates`, because this job already installs Chromium, and every
-        # change reaches `develop` through a pull request. A story that does not build fails here
-        # too. No Compose: the stories are static files (ADR-0009).
-        run: pnpm test:stories
 
       - name: Playwright and axe against the Compose environment
         run: pnpm test:e2e
@@ -197,6 +191,48 @@ jobs:
       - name: Show the Compose logs of a failed run
         if: failure()
         run: docker compose logs --no-color --timestamps
+
+  stories:
+    name: Component catalog
+    # Apart from `End-to-end`, and at the same time: together they went near the limit of 30 minutes
+    # (ADR-0005). Not in `Quality gates`, which runs on every push and has no Chromium.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm, from `packageManager` in package.json
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js, from .node-version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium, with the system libraries that it needs on Linux
+        run: pnpm test:e2e:install --with-deps
+
+      - name: Storybook builds, and axe passes on every story in the four themes
+        # Every change reaches `develop` through a pull request, so it passes here. A story that does
+        # not build fails here too. No Compose: the stories are static files (ADR-0009).
+        run: pnpm test:stories
+
+      - name: Keep the Playwright traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stories-test-results
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   dependencies:
     name: Dependency vulnerabilities
@@ -289,7 +325,7 @@ jobs:
 
   deploy-api:
     name: Deploy the API
-    needs: [checks, e2e, dependencies, deploy-settings]
+    needs: [checks, e2e, stories, dependencies, deploy-settings]
     # A failed or skipped need skips this job too.
     if: needs.deploy-settings.outputs.ready == 'true'
     runs-on: ubuntu-24.04

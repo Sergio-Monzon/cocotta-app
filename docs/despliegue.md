@@ -333,7 +333,7 @@ En **Actions**, la ejecución de `main` pasa por estos trabajos:
 
 | Trabajo | Qué hace |
 | --- | --- |
-| `Quality gates`, `End-to-end` y `Dependency vulnerabilities` | Las puertas de siempre ([ADR-0005](adr/0005-puertas-de-calidad.md)) |
+| `Quality gates`, `Component catalog`, `End-to-end` y `Dependency vulnerabilities` | Las puertas de siempre ([ADR-0005](adr/0005-puertas-de-calidad.md)) |
 | `Deploy settings` | Comprueba las variables del paso 11 |
 | `Deploy the API` | Sube la imagen, migra, despliega el servicio y comprueba sus ajustes, `/health` y que `/me` sin sesión responde 401 |
 | `Deploy the web` | Compila la web, la sube a Pages, comprueba la caché, las cabeceras de seguridad y la CSP, y pasa Lighthouse |
