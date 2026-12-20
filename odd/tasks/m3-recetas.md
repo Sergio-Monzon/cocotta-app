@@ -178,3 +178,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Fase 1:** siete expertos en cocina proponen nombres y de qué está hecho cada uno, sin opinar de alérgenos. **Fase 2:** dos nutricionistas asignan los 14 por separado. **Fase 3:** un árbitro de seguridad alimentaria resuelve las diferencias con fuentes oficiales. Ante la duda, «Según la marca», nunca callarlo.
   - Son agentes de IA: la lista sigue como «declarada, no verificada».
   - Fusionados los PR #88 y #89.
+- **L58** · 2026-12-20 · **Fase 1 de la lista, hecha.** Siete expertos en cocina: 619 propuestas, 333 mejoras sobre los 299 actuales y 168 palabras con más de un significado. Unidas sin repetidos, 905 ingredientes y 3.399 nombres.
+  - **Regla de la unión:** un nombre lleva a un solo ingrediente, y una palabra que significa dos cosas con alérgenos distintos no lleva a ninguno por sí sola («tocineta», «suero de leche», «cebolla frita»). Sin marcas comerciales.
+  - **Fallos encontrados en la lista anterior:** «Nata vegetal» no avisaba de la leche, «pechuga de pavo» llevaba a la carne fresca, «tamari» salía como soja sin gluten, al pesto le faltaba el huevo del queso, y «cacahuate» no existía.
+  - **Fase 2, en marcha:** dos nutricionistas por separado, sin ver los alérgenos que ya había. Trabajan en cuatro lotes, guardando cada uno.
