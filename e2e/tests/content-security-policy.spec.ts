@@ -81,7 +81,10 @@ test.describe('The policy in the page', () => {
         EMULATOR_URL,
       ]),
     );
-    expect(policy).not.toMatch(/unsafe-|\*|data:|blob:/);
+    expect(policy).not.toMatch(/unsafe-|\*|data:/);
+    // Only for the photo that a person has just chosen, seen before it is sent (ADR-0016).
+    const withBlobs = [...sources].filter(([, values]) => values.includes('blob:'));
+    expect(withBlobs.map(([name]) => name)).toEqual(['img-src']);
 
     // A <meta> only applies to what comes after it, so it goes before every script and style.
     const order = await page.evaluate(() => {

@@ -314,13 +314,21 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             never was. */}
                         <Route path={RECIPES_PATH}>
                           <RequireSession>
-                            <MyRecipesContainer client={apiClient} reportError={reportError} />
+                            <MyRecipesContainer
+                              client={apiClient}
+                              reportError={reportError}
+                              accountId={session.accountId}
+                            />
                           </RequireSession>
                         </Route>
                         {/* Before the page of a recipe, whose pattern would take it for an id. */}
                         <Route path={NEW_RECIPE_PATH}>
                           <RequireSession>
-                            <NewRecipeContainer client={apiClient} reportError={reportError} />
+                            <NewRecipeContainer
+                              client={apiClient}
+                              reportError={reportError}
+                              accountId={session.accountId}
+                            />
                           </RequireSession>
                         </Route>
                         <Route path={EDIT_RECIPE_PATH}>
@@ -331,6 +339,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                                 id={id}
                                 client={apiClient}
                                 reportError={reportError}
+                                accountId={session.accountId}
                               />
                             </RequireSession>
                           )}

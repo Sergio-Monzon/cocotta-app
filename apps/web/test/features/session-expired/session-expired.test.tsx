@@ -9,10 +9,16 @@ import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
+import { emptyDraft } from '../../../src/features/recipes/recipe-draft';
+import {
+  forgetAllUnsaved,
+  keepUnsaved,
+  unsavedRecipes,
+} from '../../../src/features/recipes/unsaved-recipes';
 import { createSession } from '../../../src/shared/session/session';
 import { SessionProvider } from '../../../src/shared/session/session-provider';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
-import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
+import { FAKE_UID, fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
 const TITLE = 'Tu sesión ha caducado';
 const TEXT =
@@ -99,6 +105,7 @@ describe('SessionExpiredContainer', () => {
   // «Iniciar sesión otra vez» leads to c1 and, afterwards, back to the screen (G2 § 15, «El
   // recorrido»). It signs out first: c1 sends whoever is signed in home.
   it('signs out, and then opens c1 with the way back to the screen', async () => {
+    keepUnsaved(FAKE_UID, { key: 'a', recipeId: null, draft: emptyDraft() });
     const { identity, session, location } = await openRefused('/settings?section=cuenta');
 
     fireEvent.click(signInAgainButton());
@@ -108,6 +115,9 @@ describe('SessionExpiredContainer', () => {
     expect(session.state()).toEqual({ status: 'signed-out' });
     expect(location.history.at(-1)).toBe('/sign-in?next=%2Fsettings%3Fsection%3Dcuenta');
     expect(screen.queryByRole('heading', { level: 1, name: TITLE })).toBeNull();
+    // D-FORMRECOVERY: what they were writing is what they come back for.
+    expect(unsavedRecipes(FAKE_UID)).toHaveLength(1);
+    forgetAllUnsaved(FAKE_UID);
   });
 
   it('opens c1 alone from the home page, which is where c1 goes anyway', async () => {

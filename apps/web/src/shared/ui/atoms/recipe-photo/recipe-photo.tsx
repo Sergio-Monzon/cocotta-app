@@ -11,6 +11,8 @@ interface RecipePhotoProps {
   alt: string;
   /** The square of a row of «Mis recetas», or the whole width of the page of the recipe. */
   size: 'thumb' | 'detail';
+  /** It could not be shown, for a page that has to do something about it. */
+  onBroken?: () => void;
 }
 
 /**
@@ -20,7 +22,7 @@ interface RecipePhotoProps {
  * is not needed is a request less to the storage (ADR-0016). That link lasts an hour at most, so a
  * page left open can find it expired: its place then says what the photo shows, and never «Sin foto».
  */
-export function RecipePhoto({ src, alt, size }: RecipePhotoProps) {
+export function RecipePhoto({ src, alt, size, onBroken }: RecipePhotoProps) {
   // By its address, so that a new link is tried again.
   const [broken, setBroken] = useState<string>();
   if (src !== null && src !== broken) {
@@ -33,6 +35,7 @@ export function RecipePhoto({ src, alt, size }: RecipePhotoProps) {
         decoding="async"
         onError={() => {
           setBroken(src);
+          onBroken?.();
         }}
       />
     );

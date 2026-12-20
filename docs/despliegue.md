@@ -4,8 +4,9 @@ Esta guía crea, una sola vez y en orden, todo lo que necesita el despliegue aut
 
 | Tu caso | Qué seguir |
 | --- | --- |
-| **La demo ya funciona con `v0.2.0`** | Solo la [parte 2](#parte-2-identity-platform-y-las-cuentas-m2), que empieza antes de fusionar `develop` en `main` |
-| **Una demo nueva, desde cero** | Los pasos del 1 al 11; del M2-1 al M2-8; los pasos 12 y 13; y del M2-10 en adelante |
+| **La demo ya funciona con `v0.3.0` o `v0.3.1`** | Solo la [parte 3](#parte-3-las-fotos-de-las-recetas-m3), antes de fusionar `develop` en `main` |
+| **La demo ya funciona con `v0.2.0`** | La [parte 2](#parte-2-identity-platform-y-las-cuentas-m2) y la [parte 3](#parte-3-las-fotos-de-las-recetas-m3), las dos empiezan antes de fusionar `develop` en `main` |
+| **Una demo nueva, desde cero** | Los pasos del 1 al 11; del M2-1 al M2-8; del M3-1 al M3-4; los pasos 12 y 13; y del M2-10 en adelante |
 
 Mientras no exista ninguna variable de las del paso 11, la CI omite el despliegue con un aviso. Si existen solo algunas, falla y dice cuáles faltan. Así que, en una demo nueva, se puede seguir la guía con calma: nada se despliega hasta el paso 12.
 
@@ -308,6 +309,7 @@ En el repositorio: **Settings**, **Secrets and variables**, **Actions**. Las var
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | El identificador de la cuenta de Cloudflare | `0123456789abcdef0123456789abcdef` |
 | `CLOUDFLARE_PAGES_PROJECT` | Variable | El nombre del proyecto de Pages | `cocotta` |
 | `PAGES_ORIGIN` | Variable | La dirección de Pages, sin ruta ni barra final. Es también el único origen que CORS deja leer la API | `https://cocotta.pages.dev` |
+| `PHOTO_STORAGE_ACCESS_KEY_ID` | Variable | El identificador de la clave de las fotos, del paso M3-3. No es un secreto: la otra mitad, sí, y va en Secret Manager | `0123456789abcdef0123456789abcdef` |
 | `SENTRY_API_DSN` | Variable, opcional | El DSN del proyecto de la API | `https://<clave pública>@o<número>.ingest.de.sentry.io/<proyecto>` |
 | `SENTRY_WEB_DSN` | Variable, opcional | El DSN del proyecto de la web, distinto del anterior | La misma forma |
 | `CLOUDFLARE_API_TOKEN` | Secreto | El _token_ del paso 9 | Lo que copiaste |
@@ -1021,3 +1023,115 @@ Por eso, **primero la web y después la API.** Muchas veces basta con la web.
 - **La revisión antigua solo arranca mientras exista su imagen,** una de las 5 más recientes.
 - **No borres nada de Identity Platform ni de Neon.** Las cuentas se quedan donde están y vuelven con el siguiente despliegue.
 - **Volver atrás no cambia los secretos:** si el problema es una cadena de Neon, sigue [«Si cambias la contraseña en Neon»](#si-cambias-la-contraseña-en-neon).
+
+# Parte 3. Las fotos de las recetas (M3)
+
+**Va antes de fusionar `develop` en `main`.** Desde M3, la API no arranca sin el almacén de las fotos. Si falta algo, la demo no se cae: el despliegue se detiene y la versión anterior sigue atendiendo. Los motivos están en [ADR-0016](adr/0016-fotos-de-las-recetas.md).
+
+| Paso | Dónde | Cuánto |
+| --- | --- | --- |
+| [M3-1. Activar R2](#m3-1-activar-r2) | Cloudflare | 5 min |
+| [M3-2. El cubo](#m3-2-el-cubo-en-la-unión-europea) | Cloudflare | 2 min |
+| [M3-3. La clave](#m3-3-la-clave-de-ese-cubo) | Cloudflare y la terminal | 10 min |
+| [M3-4. Revisar antes de fusionar](#m3-4-revisar-antes-de-fusionar) | La terminal | 2 min |
+| [M3-5. Comprobar que funciona](#m3-5-comprobar-que-funciona) | La web | 5 min |
+
+Un **cubo** (_bucket_) es una carpeta en la nube donde una aplicación guarda archivos. **R2** es el servicio de cubos de Cloudflare.
+
+## M3-1. Activar R2
+
+En el [panel de Cloudflare](https://dash.cloudflare.com), con la misma cuenta de Pages: **Storage & databases**, **R2** y **Overview**. Completa la suscripción de R2.
+
+**Es una suscripción de pago por uso, con una parte gratis.** Comprobado el 19/12/2026 en la [página de precios](https://developers.cloudflare.com/r2/pricing/): cada mes son gratis 10 GB guardados, 1 millón de escrituras y 10 millones de lecturas. No encontramos ningún tope de gasto que se pueda fijar. Una receta con foto ocupa menos de 1 MB, así que 10 GB son más de 10.000 recetas.
+
+Crea un aviso de facturación en **Manage account**, **Billing**, si tu cuenta lo ofrece.
+
+## M3-2. El cubo, en la Unión Europea
+
+En R2, pulsa **Create bucket**:
+
+1. **Nombre:** `cocotta-recipe-photos`, exactamente así. Es el que usa el despliegue.
+2. **Location:** elige **Specify jurisdiction** y **European Union**. **No se puede cambiar después:** con otra opción, hay que borrar el cubo y crearlo otra vez.
+3. Deja el resto como está y pulsa **Create bucket**.
+
+**Debes ver** el cubo vacío, con la Unión Europea como ubicación. **No actives** el acceso público ni un dominio propio: las fotos solo se ven con enlaces que caducan en una hora.
+
+## M3-3. La clave de ese cubo
+
+En la página de R2, dentro de **Account Details**, pulsa **Manage** junto a **API Tokens** y después **Create Account API token**:
+
+1. **Nombre:** `cocotta-api`.
+2. **Permisos:** **Object Read & Write**. No los de «Admin», que también pueden borrar cubos.
+3. **Cubos:** solo `cocotta-recipe-photos`.
+4. Créala y **deja la página abierta:** enseña dos valores, y el secreto no se vuelve a ver nunca.
+
+| Valor | Qué es | Dónde va |
+| --- | --- | --- |
+| **Access Key ID**, 32 caracteres | El nombre de la clave. No es un secreto | Una variable de GitHub |
+| **Secret Access Key**, 64 caracteres | **El secreto** | Secret Manager, sin pasar por ningún chat, archivo ni comando |
+
+En Git Bash, en la raíz del repositorio, pega antes los dos bloques del [paso M2-1](#m2-1-las-variables-e-identity-platform). Después, el identificador, con tu valor:
+
+```sh
+gh variable set PHOTO_STORAGE_ACCESS_KEY_ID --repo "$GITHUB_REPOSITORY" --body "tu Access Key ID"
+```
+
+Y el secreto, que **nunca se escribe dentro de un comando:**
+
+1. Crea el sitio donde se guarda:
+
+   ```sh
+   PHOTO_SECRET=cocotta-photo-storage-key
+   gcloud secrets create "$PHOTO_SECRET" --replication-policy=user-managed --locations="$REGION"
+   ```
+
+2. Pega esta línea sola y pulsa Intro. La terminal se queda esperando:
+
+   ```sh
+   read -rsp 'Pega el Secret Access Key y pulsa Intro: ' PHOTO_KEY_VALUE; echo
+   ```
+
+3. Pega el valor y pulsa Intro. No se ve nada: es lo esperado. Comprueba su forma, sin enseñarlo:
+
+   ```sh
+   [[ "$PHOTO_KEY_VALUE" =~ ^[0-9a-f]{64}$ ]] && echo 'Bien' || echo 'MAL: vuelve al punto 2'
+   ```
+
+4. Con `Bien`, guárdalo, bórralo de la terminal y deja que la API lo lea:
+
+   ```sh
+   printf '%s' "$PHOTO_KEY_VALUE" | gcloud secrets versions add "$PHOTO_SECRET" --data-file=-
+   unset PHOTO_KEY_VALUE
+   gcloud secrets add-iam-policy-binding "$PHOTO_SECRET" \
+     --member="serviceAccount:$RUNTIME_SA" --role=roles/secretmanager.secretAccessor
+   ```
+
+**Debes ver** que se crea la versión 1, y la política con `cocotta-runtime`. Ya puedes cerrar la página de Cloudflare.
+
+**Si el secreto acaba en un chat, un archivo o un comando,** borra esa clave en la página de **API Tokens**, crea otra y repite este paso. El secreto se guarda como una versión nueva, sin crear el sitio otra vez.
+
+## M3-4. Revisar antes de fusionar
+
+En la misma terminal:
+
+```sh
+gh variable get PHOTO_STORAGE_ACCESS_KEY_ID --repo "$GITHUB_REPOSITORY" | grep -cE '^[0-9a-f]{32}$'
+gcloud secrets versions list "$PHOTO_SECRET" --filter='state=ENABLED' --format='value(name)'
+gcloud secrets get-iam-policy "$PHOTO_SECRET" --format='value(bindings.members)'
+```
+
+**Debes ver** un `1`, una versión y tu cuenta `cocotta-runtime`. Con eso, `develop` ya se puede llevar a `main` como en el [paso M2-9](#m2-9-fusionar-y-desplegar).
+
+## M3-5. Comprobar que funciona
+
+1. En la web, crea una receta con una foto y guárdala.
+2. **Debes ver** la foto en la ficha. Si sale el texto en su lugar, mira la tabla.
+3. En Cloudflare, el cubo tiene **dos** archivos: la foto grande y la pequeña. La original no está.
+4. Borra la receta. El cubo vuelve a quedar vacío.
+
+| Qué ves | Qué pasa |
+| --- | --- |
+| El despliegue falla con `PHOTO_STORAGE_SECRET_KEY_INVALID` en los registros | El secreto se guardó vacío o con un espacio: repite el paso M3-3 con una versión nueva y pulsa **Re-run failed jobs** |
+| «la receta está guardada, pero la foto no se ha podido subir», y en los registros `The photo storage answered 403` | La clave no es de ese cubo, o se guardó otra: repite el paso M3-3 |
+| Lo mismo, con `answered 404` | El cubo tiene otro nombre, o no es de la Unión Europea: repite el paso M3-2 |
+| La receta se guarda y en el sitio de la foto sale un texto | El navegador no puede verla. Díselo a Claude, con lo que diga la consola |

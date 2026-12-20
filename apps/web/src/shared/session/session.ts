@@ -84,6 +84,8 @@ export interface ApiSession {
  * deleting the account (c14).
  */
 export interface SessionActions {
+  /** The uid of the account signed in, or `undefined` while no one is (D-ACCSYNCFAIL). */
+  readonly accountId: () => string | undefined;
   /**
    * Signs in with an email and a password. Once it resolves, the page and the API client have the
    * person, even before the SDK tells its listener. Rejects with the `CodedError` of the identity,
@@ -150,8 +152,6 @@ export interface Session extends ApiSession, SessionActions {
   readonly subscribe: (listener: () => void) => () => void;
   /** Loads the SDK and follows the session, until the returned function is called. */
   readonly follow: () => () => void;
-  /** The uid of the account signed in, or `undefined` while no one is (D-ACCSYNCFAIL). */
-  readonly accountId: () => string | undefined;
 }
 
 const UNKNOWN: SessionState = Object.freeze({ status: 'unknown' });

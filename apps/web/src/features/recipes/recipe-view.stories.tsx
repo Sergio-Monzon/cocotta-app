@@ -44,9 +44,16 @@ const meta = {
       photoAlt: 'Un plato con croquetas doradas',
       addedAllergens: [],
       ingredients: [
-        { ...line, name: 'leche', quantity: 1, unit: 'l' },
-        { ...line, name: 'harina de trigo', quantity: 100, unit: 'g', note: 'Tamizada' },
-        { ...line, name: 'huevos', quantity: 2, unit: null },
+        { ...line, name: 'leche', quantity: 1, unit: 'l', contains: ['milk'] },
+        {
+          ...line,
+          name: 'harina de trigo',
+          quantity: 100,
+          unit: 'g',
+          note: 'Tamizada',
+          contains: ['gluten'],
+        },
+        { ...line, name: 'huevos', quantity: 2, unit: null, contains: ['eggs'] },
         { ...line, name: 'sal', quantity: null, unit: 'to_taste' },
       ],
       allergens: { status: 'declared', allergens: ['gluten', 'eggs', 'milk'] },
@@ -87,6 +94,35 @@ export const Unfinished: Story = {
       allergens: { status: 'not_declared' },
       photo: null,
     },
+  },
+};
+
+/** Four allergens, one of them pressed, and what nobody can confirm in two of the ingredients. */
+export const Doubtful: Story = {
+  args: {
+    recipe: {
+      ...meta.args.recipe,
+      title: 'Tarta de nueces',
+      ingredients: [
+        { ...line, name: 'harina de trigo', quantity: 200, unit: 'g', contains: ['gluten'] },
+        { ...line, name: 'huevos', quantity: 3, unit: null, contains: ['eggs'] },
+        { ...line, name: 'mantequilla', quantity: 120, unit: 'g', contains: ['milk'] },
+        { ...line, name: 'nata', quantity: 200, unit: 'ml', contains: ['milk'] },
+        { ...line, name: 'nueces', quantity: 80, unit: 'g', contains: ['nuts'] },
+        {
+          ...line,
+          name: 'chocolate negro',
+          quantity: 100,
+          unit: 'g',
+          mayContain: ['milk', 'soybeans'],
+        },
+        { ...line, name: 'mermelada de mi tía', quantity: null, unit: null, linked: false },
+      ],
+      allergens: { status: 'declared', allergens: ['gluten', 'eggs', 'milk', 'nuts'] },
+    },
+  },
+  play: ({ canvasElement }) => {
+    canvasElement.querySelectorAll<HTMLButtonElement>('[aria-expanded]')[2]?.click();
   },
 };
 

@@ -22,6 +22,12 @@
   letter-spacing: var(--cc-typography-label-letter-spacing);
 }
 
+/* The photo and what goes with it, as close as the parts of a field. */
+.photo {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+}
+
 .help {
   margin: 0;
   color: var(--cc-color-text-secondary);
@@ -79,12 +85,6 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.unlinked {
-  display: flex;
-  align-items: center;
-  gap: var(--cc-space-stack-2xs);
 }
 
 .allergen {

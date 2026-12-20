@@ -151,3 +151,49 @@ export async function saveRecipe(
   reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
   return { kind: 'failed', errorId: 'comun.error_servidor' };
 }
+
+/** Why a photo was not stored or taken out: the first three are about the photo itself. */
+export type PhotoErrorId = Extract<
+  MessageId,
+  | 'receta.form.foto.error.formato'
+  | 'receta.form.foto.error.tamano'
+  | 'receta.form.foto.error.abrir'
+  | 'receta.form.foto.error.subir'
+  | 'receta.form.foto.error.quitar'
+>;
+
+/** The text of each refusal of the API that is about the photo itself (ADR-0016). */
+const PHOTO_REFUSALS: Partial<Record<string, PhotoErrorId>> = {
+  PHOTO_FORMAT_UNSUPPORTED: 'receta.form.foto.error.formato',
+  PHOTO_TOO_LARGE: 'receta.form.foto.error.tamano',
+  PHOTO_UNREADABLE: 'receta.form.foto.error.abrir',
+};
+
+/**
+ * Gives a saved recipe its photo, or takes out the one it has with `null`. Gives back why not, or
+ * nothing. The file goes as it is, as the whole body: the API makes its own copies of it, without what
+ * it hides (D-PHOTOS).
+ */
+export async function savePhoto(
+  { client }: Dependencies,
+  id: string,
+  photo: File | null,
+): Promise<PhotoErrorId | undefined> {
+  const params = { path: { id } };
+  const reply = await (
+    photo === null
+      ? client.DELETE('/recipes/{id}/photo', { params })
+      : client.PUT('/recipes/{id}/photo', {
+          params,
+          // The contract can only say that it is binary, which the types read as a text.
+          body: photo as unknown as string,
+          bodySerializer: (body) => body as unknown as File,
+          headers: { 'content-type': 'application/octet-stream' },
+          // What matters is that it was stored: the page of the recipe asks for its links.
+          parseAs: 'stream',
+        })
+  ).catch(() => undefined);
+  if (reply?.response.ok === true) return undefined;
+  if (photo === null) return 'receta.form.foto.error.quitar';
+  return PHOTO_REFUSALS[apiErrorCode(reply?.error)] ?? 'receta.form.foto.error.subir';
+}

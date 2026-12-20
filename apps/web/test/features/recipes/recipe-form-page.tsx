@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { MyRecipesContainer } from '../../../src/features/recipes/my-recipes-container';
 import { RecipeContainer } from '../../../src/features/recipes/recipe-container';
 import {
   EditRecipeContainer,
@@ -20,6 +21,9 @@ import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
 export const ID = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
 
 const none = { contains: [], mayContain: [] };
+
+/** The account signed in, whose unsaved recipes stay in the browser. */
+export const ANA = 'ana-uid';
 
 export const LIST: IngredientSearchResponse['ingredients'] = [
   { ...none, name: 'Leche', matchedName: null, contains: ['milk'] },
@@ -60,11 +64,19 @@ const search: Answer = (request) => {
   return Promise.resolve(Response.json({ ingredients }));
 };
 
+/** What a request carries: the recipe as JSON, or the photo as its type and its bytes. */
+async function bodyOf(request: Request): Promise<unknown> {
+  const type = request.headers.get('content-type');
+  if (type === 'application/json') return request.json();
+  return type === null ? null : { type, text: await request.text() };
+}
+
 /** Opens the form at `path`. Every answer that a test does not give is the one that goes well. */
-export function openForm(path: string, answers: Record<string, Answer> = {}) {
+export function openForm(path: string, answers: Record<string, Answer> = {}, account = ANA) {
   const sent: { key: string; body: unknown }[] = [];
   const all: Record<string, Answer> = {
     'GET /ingredients': search,
+    'GET /recipes': json({ recipes: [] }),
     [`GET /recipes/${ID}`]: json(SAVED),
     'POST /recipes': json(SAVED, 201),
     [`PUT /recipes/${ID}`]: json(SAVED),
@@ -74,7 +86,7 @@ export function openForm(path: string, answers: Record<string, Answer> = {}) {
     'fetch',
     vi.fn(async (request: Request) => {
       const key = `${request.method} ${new URL(request.url).pathname}`;
-      if (request.method !== 'GET') sent.push({ key, body: await request.clone().json() });
+      if (request.method !== 'GET') sent.push({ key, body: await bodyOf(request.clone()) });
       const answer = all[key];
       if (answer === undefined) throw new Error(`No answer for ${key}`);
       return answer(request);
@@ -83,24 +95,30 @@ export function openForm(path: string, answers: Record<string, Answer> = {}) {
   const client = createApiClient('http://api.test');
   const reportError = vi.fn<ReportHandledError>();
   const location = memoryLocation({ path, record: true });
+  const accountId = () => account;
   render(
     <AppIntlProvider>
       <Router hook={location.hook}>
         <ScreenFocus>
           <Switch>
             <Route path="/recipes/new">
-              <NewRecipeContainer client={client} reportError={reportError} />
+              <NewRecipeContainer client={client} reportError={reportError} accountId={accountId} />
             </Route>
             <Route path="/recipes/:id/edit">
               {({ id }) => (
-                <EditRecipeContainer id={id} client={client} reportError={reportError} />
+                <EditRecipeContainer
+                  id={id}
+                  client={client}
+                  reportError={reportError}
+                  accountId={accountId}
+                />
               )}
             </Route>
             <Route path="/recipes/:id">
               {({ id }) => <RecipeContainer id={id} client={client} reportError={reportError} />}
             </Route>
             <Route path="/recipes">
-              <p>The list</p>
+              <MyRecipesContainer client={client} reportError={reportError} accountId={accountId} />
             </Route>
           </Switch>
         </ScreenFocus>

@@ -62,7 +62,7 @@ describe('contentSecurityPolicy', () => {
   it('writes the whole policy of a build for people', () => {
     expect(contentSecurityPolicy(PUBLIC)).toBe(
       "default-src 'self'; script-src 'self'; style-src 'self'; " +
-        "img-src 'self' https://photos.cocotta.test; " +
+        "img-src 'self' blob: https://photos.cocotta.test; " +
         "font-src 'self'; connect-src 'self' https://api.cocotta.test " +
         'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; ' +
         "manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; " +
@@ -110,7 +110,12 @@ describe('contentSecurityPolicy', () => {
       photoStorageUrl: 'https://photos.cocotta.test/recipe-photos?signature=x',
     });
 
-    expect(directives(policy).get('img-src')).toEqual(["'self'", 'https://photos.cocotta.test']);
+    expect(directives(policy).get('img-src')).toEqual([
+      "'self'",
+      // The photo that a person has just chosen, which the page shows before it is sent.
+      'blob:',
+      'https://photos.cocotta.test',
+    ]);
   });
 
   it.each(['object-src', 'base-uri', 'frame-src'])(
@@ -125,13 +130,18 @@ describe('contentSecurityPolicy', () => {
     ['the build of Compose', LOCAL],
     ['a build with Sentry', { ...PUBLIC, sentryDsn: DSN }],
     ['the build of Compose with Sentry', { ...LOCAL, sentryDsn: DSN }],
-  ])('never allows inline code, eval, data, blobs or any host in %s', (_name, sources) => {
-    const policy = contentSecurityPolicy(sources);
+  ])(
+    'never allows inline code, eval, data or any host in %s, and blobs only as images',
+    (_name, sources) => {
+      const policy = contentSecurityPolicy(sources);
 
-    expect(policy).not.toMatch(/unsafe-|strict-dynamic|nonce-|sha\d+-|\*|data:|blob:/);
-    // A <meta> cannot carry them: the browser ignores them there and says so in the console.
-    expect(policy).not.toMatch(/frame-ancestors|report-uri|report-to|sandbox/);
-  });
+      expect(policy).not.toMatch(/unsafe-|strict-dynamic|nonce-|sha\d+-|\*|data:/);
+      const withBlobs = [...directives(policy)].filter(([, values]) => values.includes('blob:'));
+      expect(withBlobs.map(([name]) => name)).toEqual(['img-src']);
+      // A <meta> cannot carry them: the browser ignores them there and says so in the console.
+      expect(policy).not.toMatch(/frame-ancestors|report-uri|report-to|sandbox/);
+    },
+  );
 
   it('lets the page connect only to itself, the API and Identity Platform', () => {
     expect(connectSources(PUBLIC)).toEqual([

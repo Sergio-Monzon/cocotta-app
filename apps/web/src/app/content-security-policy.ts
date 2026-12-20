@@ -79,7 +79,8 @@ export function contentSecurityPolicy(sources: PolicySources): string {
     // is not an inline style, and the policy lets it be.
     ['style-src', [SELF]],
     // The photos of the recipes come straight from their storage, with a signed link (ADR-0016).
-    ['img-src', [SELF, originOf('VITE_PHOTO_STORAGE_URL', sources.photoStorageUrl)]],
+    // `blob:` is the photo that a person has just chosen, shown before it is sent.
+    ['img-src', [SELF, 'blob:', originOf('VITE_PHOTO_STORAGE_URL', sources.photoStorageUrl)]],
     ['font-src', [SELF]],
     ['connect-src', connect],
     ['manifest-src', [SELF]],

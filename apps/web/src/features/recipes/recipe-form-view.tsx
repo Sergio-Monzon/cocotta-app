@@ -1,5 +1,5 @@
 import { ALLERGENS, allergenReasons, RECIPE_LIMITS } from '@cocotta/domain';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
@@ -8,11 +8,13 @@ import { Button } from '../../shared/ui/atoms/button/button';
 import { Checkbox } from '../../shared/ui/atoms/checkbox/checkbox';
 import { IconButton } from '../../shared/ui/atoms/icon-button/icon-button';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
+import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { RadioGroup } from '../../shared/ui/molecules/radio-group/radio-group';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { TextArea } from '../../shared/ui/molecules/text-area/text-area';
 import { TextField } from '../../shared/ui/molecules/text-field/text-field';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
+import { DoubtsSummary, IngredientNote, unconfirmed } from './allergen-doubts';
 import { IngredientLine } from './ingredient-line';
 import { IngredientSheet, type SearchIngredients } from './ingredient-sheet';
 import {
@@ -24,12 +26,22 @@ import {
   type RecipeDraft,
 } from './recipe-draft';
 import styles from './recipe-form-view.module.css';
+import type { PhotoErrorId } from './recipes';
+
+/** What the API takes (D-PHOTOS). Asked for by their names, so that an iPhone gives a JPEG. */
+export const PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface RecipeFormViewProps {
   /** Whether it changes a saved recipe or writes a new one. */
   editing: boolean;
   draft: RecipeDraft;
   onChange: (draft: RecipeDraft) => void;
+  /** The photo that the recipe will have, or `null`. */
+  photoSrc: string | null;
+  photoErrorId?: PhotoErrorId | undefined;
+  onChoosePhoto: (file: File) => void;
+  onRemovePhoto: () => void;
+  onBrokenPhoto: () => void;
   /** What is wrong, once the person tried to save it. */
   errors: DraftErrors;
   /** How many times the person tried to save it with something wrong: each one moves the focus. */
@@ -61,6 +73,11 @@ export function RecipeFormView({
   editing,
   draft,
   onChange,
+  photoSrc,
+  photoErrorId,
+  onChoosePhoto,
+  onRemovePhoto,
+  onBrokenPhoto,
   errors,
   refusals,
   saving,
@@ -79,7 +96,9 @@ export function RecipeFormView({
     if (refusals > 0 && firstWrong !== undefined) focusOn(form.current, firstWrong);
     // Only when the person tries to save it: writing in a field must not move the focus.
   }, [refusals]);
-  useEffect(() => {
+  // With the change that asked for it, and not after the paint: an effect still waiting from the paint
+  // before would find the place missing, and nobody would take the focus there.
+  useLayoutEffect(() => {
     if (nextFocus.current === undefined) return;
     focusOn(form.current, nextFocus.current);
     nextFocus.current = undefined;
@@ -114,6 +133,20 @@ export function RecipeFormView({
               {...errorOf(errors.title)}
             />
           </div>
+          <Photo
+            src={photoSrc}
+            errorId={photoErrorId}
+            alt={draft.photoAlt}
+            onAlt={(photoAlt) => {
+              set({ photoAlt });
+            }}
+            onChoose={onChoosePhoto}
+            onRemove={() => {
+              goTo('photo');
+              onRemovePhoto();
+            }}
+            onBroken={onBrokenPhoto}
+          />
         </FormPageGroup>
         <Ingredients
           draft={draft}
@@ -230,6 +263,81 @@ function Section({ titleId, children }: { titleId: MessageId; children: ReactNod
   );
 }
 
+interface PhotoProps {
+  src: string | null;
+  errorId: PhotoErrorId | undefined;
+  /** What it shows, as its author writes it. */
+  alt: string;
+  onAlt: (alt: string) => void;
+  onChoose: (file: File) => void;
+  onRemove: () => void;
+  onBroken: () => void;
+}
+
+/**
+ * The photo (rc7), which is seen before it is sent. The browser's own field for a file has a text that
+ * the catalog does not write, so a button opens it and the field stays out of sight and of the way.
+ */
+function Photo({ src, errorId, alt, onAlt, onChoose, onRemove, onBroken }: PhotoProps) {
+  const labelTextId = useId();
+  const file = useRef<HTMLInputElement>(null);
+  const choose = (
+    <div data-focus="photo" className={styles.wide}>
+      <Button
+        variant="secondary"
+        labelId={src === null ? 'receta.form.foto.elegir' : 'receta.form.foto.cambiar'}
+        onClick={() => file.current?.click()}
+      />
+    </div>
+  );
+  return (
+    // The group says what «Quitarla» takes out.
+    <div role="group" aria-labelledby={labelTextId} className={styles.photo}>
+      <p id={labelTextId} className={styles.label}>
+        <FormattedMessage id="receta.form.foto" />
+      </p>
+      <input
+        ref={file}
+        type="file"
+        accept={PHOTO_TYPES.join(',')}
+        hidden
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          // So that choosing the same file again, after an error, is a change too.
+          event.target.value = '';
+          if (chosen !== undefined) onChoose(chosen);
+        }}
+      />
+      {src === null ? (
+        <>
+          {choose}
+          <p className={styles.help}>
+            <FormattedMessage id="receta.form.foto.ayuda" />
+          </p>
+        </>
+      ) : (
+        <>
+          <RecipePhoto src={src} alt={alt} size="detail" onBroken={onBroken} />
+          <div className={styles.columns}>
+            {choose}
+            <Button variant="neutral" labelId="receta.form.foto.quitar" onClick={onRemove} />
+          </div>
+        </>
+      )}
+      <Status tone="error">{errorId !== undefined && <FormattedMessage id={errorId} />}</Status>
+      {src !== null && (
+        <TextField
+          labelId="receta.form.foto.alt"
+          helpId="receta.form.foto.alt.ayuda"
+          value={alt}
+          onChange={onAlt}
+          maxLength={RECIPE_LIMITS.photoAlt}
+        />
+      )}
+    </div>
+  );
+}
+
 interface IngredientsProps {
   draft: RecipeDraft;
   errorId: MessageId | undefined;
@@ -256,14 +364,7 @@ function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsPro
                   unit={ingredient.unit}
                 />
                 {ingredient.note !== '' && <p className={styles.help}>{ingredient.note}</p>}
-                {!ingredient.linked && (
-                  <p className={[styles.help, styles.unlinked].join(' ')}>
-                    <Icon name="unlink" />
-                    <span>
-                      <FormattedMessage id="ingrediente.fuera_de_lista" />
-                    </span>
-                  </p>
-                )}
+                <IngredientNote linked={ingredient.linked} mayContain={ingredient.mayContain} />
               </div>
               <span data-focus={`edit-${ingredient.key}`}>
                 <IconButton
@@ -467,7 +568,8 @@ function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: Dra
 /**
  * The allergens (rc9). Those of the ingredients are a list with a lock and not checkboxes, because
  * nobody can take them out (D-ALLERGENLOCK): whoever uses another product changes the ingredient. The
- * rest are checkboxes, none of them checked in advance.
+ * rest are checkboxes, none of them checked in advance, and only while there is something that nobody
+ * can confirm.
  */
 function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
   const intl = useIntl();
@@ -476,14 +578,19 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
   // The button that shows the checkboxes goes away, so the first of them takes its focus.
   const others = useRef<HTMLFieldSetElement>(null);
   const pressed = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pressed.current) others.current?.querySelector('button')?.focus();
     pressed.current = false;
   }, [adding]);
   const fixed = allergenReasons(ingredients);
   const isFixed = (allergen: Allergen) => fixed.some((reason) => reason.allergen === allergen);
   const nameOf = (allergen: Allergen) => intl.formatMessage({ id: allergenNameId(allergen) });
-  const unlinked = ingredients.filter(({ linked }) => !linked);
+  // Nobody is asked about allergens that the list already knows (D-ALLERGENDOUBT). What the person
+  // marked stays within reach, also the last one that they take out: it can be a mistake.
+  const [touched, setTouched] = useState(false);
+  const helpTextId = useId();
+  const offered = unconfirmed(ingredients) > 0 || addedAllergens.length > 0 || touched;
+  if (fixed.length === 0 && !offered) return null;
 
   return (
     <Section titleId="receta.form.alergenos">
@@ -513,64 +620,49 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
           </p>
         </div>
       )}
-      {ingredients.map(({ key, name, mayContain }) => {
-        // What is already declared needs no label to be read.
-        const maybe = mayContain.filter(
-          (allergen) => !isFixed(allergen) && !addedAllergens.includes(allergen),
-        );
-        return (
-          maybe.length > 0 && (
-            <Status key={key} tone="warning">
-              <FormattedMessage
-                id="receta.form.alergenos.etiqueta"
-                values={{
-                  ingrediente: name,
-                  lista: intl.formatList(maybe.map(nameOf), { type: 'disjunction' }),
-                }}
-              />
-            </Status>
-          )
-        );
-      })}
-      {unlinked.map(({ key, name }) => (
-        <p key={key} className={styles.help}>
-          <FormattedMessage
-            id="receta.form.alergenos.no_vinculado"
-            values={{ ingrediente: name }}
+      <DoubtsSummary
+        ingredients={ingredients}
+        declared={fixed.length > 0 || addedAllergens.length > 0}
+        live
+      />
+      {offered &&
+        (adding ? (
+          <div>
+            <fieldset ref={others} aria-describedby={helpTextId} className={styles.others}>
+              <legend className={styles.label}>
+                <FormattedMessage id="receta.form.alergenos.otros" />
+              </legend>
+              {ALLERGENS.filter((allergen) => !isFixed(allergen)).map((allergen) => (
+                <Checkbox
+                  key={allergen}
+                  labelId={allergenNameId(allergen)}
+                  checked={addedAllergens.includes(allergen)}
+                  onChange={(checked) => {
+                    setTouched(true);
+                    set({
+                      addedAllergens: checked
+                        ? [...addedAllergens, allergen]
+                        : addedAllergens.filter((added) => added !== allergen),
+                    });
+                  }}
+                />
+              ))}
+            </fieldset>
+            <p id={helpTextId} className={styles.help}>
+              <FormattedMessage id="receta.form.alergenos.otros.ayuda" />
+            </p>
+          </div>
+        ) : (
+          <Button
+            variant="neutral"
+            icon="plus"
+            labelId="receta.form.alergenos.otros"
+            onClick={() => {
+              pressed.current = true;
+              setAdding(true);
+            }}
           />
-        </p>
-      ))}
-      {adding ? (
-        <fieldset ref={others} className={styles.others}>
-          <legend className={styles.label}>
-            <FormattedMessage id="receta.form.alergenos.otros" />
-          </legend>
-          {ALLERGENS.filter((allergen) => !isFixed(allergen)).map((allergen) => (
-            <Checkbox
-              key={allergen}
-              labelId={allergenNameId(allergen)}
-              checked={addedAllergens.includes(allergen)}
-              onChange={(checked) => {
-                set({
-                  addedAllergens: checked
-                    ? [...addedAllergens, allergen]
-                    : addedAllergens.filter((added) => added !== allergen),
-                });
-              }}
-            />
-          ))}
-        </fieldset>
-      ) : (
-        <Button
-          variant="neutral"
-          icon="plus"
-          labelId="receta.form.alergenos.otros"
-          onClick={() => {
-            pressed.current = true;
-            setAdding(true);
-          }}
-        />
-      )}
+        ))}
     </Section>
   );
 }

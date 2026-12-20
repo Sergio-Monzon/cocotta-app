@@ -31,10 +31,17 @@ const CROQUETAS: RecipeResponse = {
   addedAllergens: ['celery'],
   ingredients: [
     line({ name: 'leche', quantity: 1, unit: 'l', linked: true, contains: ['milk'] }),
-    line({ name: 'harina de trigo', quantity: 0.5, unit: 'cup', note: 'tamizada' }),
-    line({ name: 'ajo', quantity: 2, unit: 'clove' }),
-    line({ name: 'huevos', quantity: 1000 }),
-    line({ name: 'sal', unit: 'to_taste' }),
+    line({
+      name: 'harina de trigo',
+      quantity: 0.5,
+      unit: 'cup',
+      note: 'tamizada',
+      linked: true,
+      contains: ['gluten'],
+    }),
+    line({ name: 'ajo', quantity: 2, unit: 'clove', linked: true }),
+    line({ name: 'huevos', quantity: 1000, linked: true }),
+    line({ name: 'sal', unit: 'to_taste', linked: true }),
     line({ name: 'Pan de mi pueblo' }),
   ],
   allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
@@ -119,7 +126,11 @@ function open(path: string, answers: Record<string, Answer>) {
         <ScreenFocus>
           <Switch>
             <Route path="/recipes">
-              <MyRecipesContainer client={client} reportError={reportError} />
+              <MyRecipesContainer
+                client={client}
+                reportError={reportError}
+                accountId={() => undefined}
+              />
             </Route>
             <Route path="/recipes/:id">
               {({ id }) => <RecipeContainer id={id} client={client} reportError={reportError} />}
@@ -213,11 +224,12 @@ describe('the page of a recipe (rc4 and rc5)', () => {
       '4 h 30 min en total',
       '1 h 15 min activo',
       '6 raciones',
-      'Contiene: gluten, leche y apio',
       'Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado.',
     ]) {
       expect(screen.getByText(text)).toBeDefined();
     }
+    const chips = within(screen.getByRole('list', { name: 'Contiene' })).getAllByRole('button');
+    expect(chips.map(({ textContent }) => textContent)).toEqual(['gluten', 'leche', 'apio']);
     // Nobody described the photo, so it is named after the recipe.
     const photo = screen.getByRole('img', { name: 'Foto de la receta: Croquetas de jamón' });
     expect(photo.getAttribute('src')).toBe('https://photos.test/large.webp');
@@ -239,7 +251,7 @@ describe('the page of a recipe (rc4 and rc5)', () => {
       '2 dientes de ajo',
       '1000 huevos',
       'sal al gusto',
-      'Pan de mi pueblo',
+      'Pan de mi puebloNo está en la lista de Cocotta',
     ]);
     expect([...list.querySelectorAll('strong')].map((bold) => bold.textContent)).toEqual([
       '1 l',
@@ -282,6 +294,86 @@ describe('the page of a recipe (rc4 and rc5)', () => {
     expect(screen.getByRole('link', { name: 'Completar la receta' }).getAttribute('href')).toBe(
       `/recipes/${ID}/edit`,
     );
+  });
+
+  /** The line that goes with the allergens, whole: its number is in an element of its own. */
+  const summary = () => screen.queryByText(/^Puede haber/)?.textContent;
+
+  // D-ALLERGENDOUBT: «Contiene: leche» alone would read as the whole list.
+  it('says beside what it declares that there can be more, and why in each ingredient', async () => {
+    const recipe: RecipeResponse = {
+      ...CROQUETAS,
+      ingredients: [
+        line({ name: 'leche', linked: true, contains: ['milk'] }),
+        line({ name: 'jamón cocido', linked: true, mayContain: ['milk', 'soybeans'] }),
+        line({ name: 'pan de mi pueblo' }),
+      ],
+    };
+    open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(recipe) });
+
+    const list = await screen.findByRole('list', { name: 'Ingredientes' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'leche',
+      'jamón cocidoMira la etiqueta: puede llevar leche o soja',
+      'pan de mi puebloNo está en la lista de Cocotta',
+    ]);
+    expect(summary()).toBe(
+      'Puede haber más alérgenos. 1 ingrediente no está en la lista de Cocotta.',
+    );
+  });
+
+  it('says «alérgenos», and not «más alérgenos», when nothing is declared', async () => {
+    open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(LENTEJAS) });
+    await screen.findByText('Sin alérgenos declarados');
+    expect(summary()).toBe('Puede haber alérgenos. 1 ingrediente no está en la lista de Cocotta.');
+  });
+
+  it('warns of nothing when the list knows every ingredient', async () => {
+    const ingredients = [line({ name: 'leche', linked: true, contains: ['milk'] })];
+    open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json({ ...CROQUETAS, ingredients }) });
+    await screen.findByRole('list', { name: 'Contiene' });
+    expect(screen.queryByText(/Puede haber|Mira la etiqueta|No está en la lista/)).toBeNull();
+  });
+
+  // D-ALLERGENCHIPS: the question that each one answers.
+  it('tells which ingredients have the allergen that is pressed, and which its author added', async () => {
+    open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(CROQUETAS) });
+    const chips = within(await screen.findByRole('list', { name: 'Contiene' }));
+
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(chips.getByRole('button', { name: 'leche' }));
+    expect(screen.getByText(/^Ingredientes con leche:/).textContent).toBe(
+      'Ingredientes con leche: leche.',
+    );
+    fireEvent.click(chips.getByRole('button', { name: 'apio' }));
+    expect(screen.getByText(/^Lo añadió quien escribió la receta\./)).toBeDefined();
+  });
+
+  // What depends on the brand is of the product that each person buys, and never counts against the
+  // recipe. But its row always says it, also when another ingredient surely has that allergen: whoever
+  // changes the butter has to know that the chocolate may have milk too.
+  it('asks to read a label in the row of its ingredient, and nowhere else', async () => {
+    const recipe: RecipeResponse = {
+      ...CROQUETAS,
+      ingredients: [
+        line({ name: 'mantequilla', linked: true, contains: ['milk'] }),
+        line({ name: 'chocolate negro', linked: true, mayContain: ['milk', 'soybeans'] }),
+      ],
+      allergens: { status: 'declared', allergens: ['milk'] },
+    };
+    open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(recipe) });
+
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(await screen.findByRole('button', { name: 'leche' }));
+    expect(screen.getByText(/^Ingredientes con leche:/).textContent).toBe(
+      'Ingredientes con leche: mantequilla.',
+    );
+    expect(screen.getByText('Mira la etiqueta: puede llevar leche o soja')).toBeDefined();
+    expect(summary()).toBeUndefined();
   });
 
   it('says the same of a recipe that never was and of someone else’s', async () => {
