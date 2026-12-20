@@ -294,7 +294,12 @@ Para evitar el bucle:
 
 El repositorio es privado en GitHub Free hasta publicarlo. La página de planes de GitHub lista las ramas protegidas en Pro y Team, no en Free, para repositorios privados. Por tanto, nada técnico impide fusionar en rojo y la regla es de disciplina del PO: **no se fusiona**.
 
-Antes de hacerlo público, se escanea todo el historial en busca de secretos.
+**Se hará público durante M3** (D-PUBLICREPO, decisión del PO del 20/12/2026), porque el TFM lo pide y para quitar el límite de minutos de la CI. Lo cambia el PO.
+
+- **Comprobado el 20/12/2026 en los 532 commits de todas las ramas:** _gitleaks_ no encuentra ningún secreto, los correos son de ejemplo y no hay rutas de una máquina. El correo del PO está en los commits, como autor.
+- **No se deshace del todo:** al volver a privado, las copias que otros hayan hecho siguen siendo públicas. Los registros de Actions también se ven, desde el primero.
+- **Un PR desde un _fork_** recibe un _token_ de solo lectura y ningún secreto, y no puede desplegar: Google solo acepta la identidad de `main` en este repositorio ([ADR-0007](0007-despliegue.md)).
+- **Al publicarlo,** el PO protege `main` y `develop` con los trabajos de la CI como obligatorios, y exige su aprobación para ejecutar la CI de cualquier persona de fuera.
 
 ## Ramas (TFM-13)
 

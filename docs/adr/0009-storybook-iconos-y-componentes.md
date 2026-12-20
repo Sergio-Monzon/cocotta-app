@@ -53,7 +53,7 @@
   Ningún color ni trazo dibujado cambia. Los dos valores de la máscara, `#fff` y `#000`, dicen qué se recorta y no son colores que nadie vea.
 
 - **Son marca reservada.** No los cubre la licencia MIT del código, y el README lo dice.
-- **Consecuencia de D-ICON en el historial.** Entran ahora, mientras el repositorio es privado. Si al publicarlo no pueden ser públicos, hay que sacarlos de todo el historial de Git, no solo del último commit (P-41).
+- **Se publican con el repositorio** (D-PUBLICREPO, decisión del PO del 20/12/2026, que cierra P-41), sin esperar el informe de color y silueta ([ADR-0002](0002-frontend-react-vite-pwa.md)). Entraron mientras era privado, con la condición de decidirlo antes de publicarlo.
 
 ## Los componentes
 

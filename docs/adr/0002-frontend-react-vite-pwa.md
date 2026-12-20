@@ -98,4 +98,4 @@ Decidido en T5.
 - **Solo mientras dure el TFM** sustituye a la web de Next.js; el roadmap del producto no cambia.
 - **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, que el navegador recuerda 5 segundos. Medida el 15/12/2026, no compensa dejar que la recuerde más.
 - La lista de CORS compara orígenes exactos, así que cada URL de vista previa de Pages tiene un origen propio y no puede llamar a la API si no se añade.
-- **Los iconos no se pueden hacer públicos todavía.** G3 los da por terminados, pero solo permite publicarlos cuando llegue el informe de color y silueta, salvo en la prueba cerrada. Hay que resolverlo antes de publicar el repositorio, o retirarlos de su historial.
+- **Los iconos se publican antes del informe de color y silueta** (D-PUBLICREPO, decisión del PO del 20/12/2026). G3 pedía esperarlo, salvo en la prueba cerrada. La demo ya los enseña desde `v0.1.0`, y siguen fuera de la licencia MIT ([`TRADEMARKS.md`](../../TRADEMARKS.md)). **Riesgo que se asume:** si el informe pide cambiarlos, los antiguos quedarán en el historial.
