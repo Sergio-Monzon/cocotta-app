@@ -21,6 +21,14 @@ export function documentedApi(): DynamicModule {
   return AppModule.forRoot({
     databaseUrl: 'postgres://preview.invalid/unused',
     identity: { projectId: 'demo-preview' },
+    photos: {
+      endpoint: 'https://preview.invalid',
+      publicEndpoint: 'https://preview.invalid',
+      bucket: 'unused',
+      region: 'unused',
+      accessKeyId: 'unused',
+      secretKey: 'unused',
+    },
   });
 }
 

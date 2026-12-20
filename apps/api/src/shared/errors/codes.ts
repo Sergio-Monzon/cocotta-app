@@ -48,6 +48,8 @@ const codes = {
   AUTHORIZATION_MALFORMED: 'AUTHORIZATION_MALFORMED',
   /** The request has no `Authorization` header, on a route that needs a session. */
   AUTHORIZATION_MISSING: 'AUTHORIZATION_MISSING',
+  /** The body is a file, and only the photo of a recipe takes one (ADR-0016). */
+  CONTENT_TYPE_UNSUPPORTED: 'CONTENT_TYPE_UNSUPPORTED',
   /** A route asked for the current account where the guard gave none: a public route. A bug. */
   CURRENT_ACCOUNT_MISSING: 'CURRENT_ACCOUNT_MISSING',
   /** `DATABASE_URL` is a URL that the API cannot use: not `postgres:`, or with no host or database. */
@@ -102,6 +104,20 @@ const codes = {
   PASSWORD_TOO_LONG: 'PASSWORD_TOO_LONG',
   /** The password has fewer than 15 characters (D-PASSWORD15). */
   PASSWORD_TOO_SHORT: 'PASSWORD_TOO_SHORT',
+  /** This instance was already receiving all the photos it takes at once. Later can work (ADR-0016). */
+  PHOTO_BUSY: 'PHOTO_BUSY',
+  /** The content is not a JPEG, a PNG or a WebP, whatever the request says it is (D-PHOTOS). */
+  PHOTO_FORMAT_UNSUPPORTED: 'PHOTO_FORMAT_UNSUPPORTED',
+  /** `PHOTO_STORAGE_SECRET_KEY` is not set, or has spaces or a line break around it. */
+  PHOTO_STORAGE_SECRET_KEY_INVALID: 'PHOTO_STORAGE_SECRET_KEY_INVALID',
+  /** The storage did not answer, or refused to store or delete a file (ADR-0016). */
+  PHOTO_STORAGE_UNAVAILABLE: 'PHOTO_STORAGE_UNAVAILABLE',
+  /** The photo has more than 10 MB (D-PHOTOS). */
+  PHOTO_TOO_LARGE: 'PHOTO_TOO_LARGE',
+  /** It starts as an image, and cannot be opened: it is cut, broken or too much to open. */
+  PHOTO_UNREADABLE: 'PHOTO_UNREADABLE',
+  /** The photo stopped arriving: the page was closed, the network failed or it took too long. */
+  PHOTO_UPLOAD_INCOMPLETE: 'PHOTO_UPLOAD_INCOMPLETE',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */
   RECIPE_INVALID: 'RECIPE_INVALID',
   /** The account has no such recipe: it never was, it was deleted or it is someone else's. */

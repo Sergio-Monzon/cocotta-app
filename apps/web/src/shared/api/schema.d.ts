@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RecipesController_setPhoto"];
+        post?: never;
+        delete: operations["RecipesController_removePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -123,7 +139,7 @@ export interface components {
         ApiError: {
             statusCode: number;
             /** @enum {string} */
-            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
+            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "CONTENT_TYPE_UNSUPPORTED" | "PHOTO_FORMAT_UNSUPPORTED" | "PHOTO_TOO_LARGE" | "PHOTO_UNREADABLE" | "PHOTO_UPLOAD_INCOMPLETE" | "PHOTO_BUSY" | "PHOTO_STORAGE_UNAVAILABLE" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
         };
     };
     responses: never;
@@ -620,6 +636,7 @@ export interface operations {
                             /** @enum {string|null} */
                             difficulty: "easy" | "medium" | "hard" | null;
                             hasSteps: boolean;
+                            photo: string | null;
                         }[];
                     };
                 };
@@ -718,6 +735,10 @@ export interface operations {
                             /** @enum {string} */
                             status: "not_declared";
                         };
+                        photo: {
+                            large: string;
+                            small: string;
+                        } | null;
                     };
                 };
             };
@@ -805,6 +826,10 @@ export interface operations {
                             /** @enum {string} */
                             status: "not_declared";
                         };
+                        photo: {
+                            large: string;
+                            small: string;
+                        } | null;
                     };
                 };
             };
@@ -913,6 +938,10 @@ export interface operations {
                             /** @enum {string} */
                             status: "not_declared";
                         };
+                        photo: {
+                            large: string;
+                            small: string;
+                        } | null;
                     };
                 };
             };
@@ -974,7 +1003,194 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The recipe is deleted for good. There is no bin. */
+            /** @description The recipe is deleted for good, with its photo. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_setPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The recipe with its new photo, in place of the one it had. Only two copies are kept, with no metadata, and each link to them works for an hour at most (D-PHOTOS). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        steps: string[];
+                        servings: number | null;
+                        activeMinutes: number | null;
+                        totalMinutes: number | null;
+                        /** @enum {string|null} */
+                        difficulty: "easy" | "medium" | "hard" | null;
+                        photoAlt: string;
+                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        ingredients: {
+                            name: string;
+                            quantity: number | null;
+                            /** @enum {string|null} */
+                            unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                            note: string;
+                            linked: boolean;
+                            contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        }[];
+                        allergens: {
+                            /** @enum {string} */
+                            status: "declared";
+                            allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        } | {
+                            /** @enum {string} */
+                            status: "not_declared";
+                        };
+                        photo: {
+                            large: string;
+                            small: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE). */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The photo has more than 10 MB (PHOTO_TOO_LARGE). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The image is cut or broken, or too much to open: more than 50 megapixels, or some 33 if it is progressive (PHOTO_UNREADABLE). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    RecipesController_removePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipe has no photo, whether it had one or not. */
             204: {
                 headers: {
                     [name: string]: unknown;

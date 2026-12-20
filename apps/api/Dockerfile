@@ -32,6 +32,9 @@ RUN pnpm --config.injectWorkspacePackages=true --filter @cocotta/api deploy --pr
 FROM node AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+# One pool of memory for every thread. With one for each, what a photo took did not go back to the
+# system, and some photos in a row filled the 512 MB of the demo (ADR-0016).
+ENV MALLOC_ARENA_MAX=1
 # The files stay owned by root, and the process cannot change its own code.
 COPY --from=build /deployed ./
 USER node

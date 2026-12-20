@@ -21,6 +21,14 @@ const EXPECTED: Record<string, number> = {
   // A recipe (ADR-0015): one that breaks a rule, and one that is not there, or is not yours.
   RECIPE_INVALID: 400,
   RECIPE_NOT_FOUND: 404,
+  // A file for a route that takes none, and the photo of a recipe (ADR-0016).
+  CONTENT_TYPE_UNSUPPORTED: 415,
+  PHOTO_FORMAT_UNSUPPORTED: 415,
+  PHOTO_TOO_LARGE: 413,
+  PHOTO_UNREADABLE: 422,
+  PHOTO_UPLOAD_INCOMPLETE: 408,
+  PHOTO_BUSY: 503,
+  PHOTO_STORAGE_UNAVAILABLE: 503,
   // The sign-up (ADR-0011): each rule of the domain, a 400, so the web shows it in its field.
   INVITATION_CODE_INVALID: 400,
   EMAIL_INVALID: 400,

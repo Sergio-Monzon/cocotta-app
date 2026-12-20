@@ -1,6 +1,6 @@
 # ADR-0016 · Las fotos: se vuelven a codificar, se guardan en un almacén S3 y se ven con un enlace que caduca
 
-**Estado:** propuesta · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1 y T6), con las decisiones del PO del 18/12/2026 D-PHOTOS y D-READMEOPEN, y las elecciones técnicas de Claude que siguen · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), [ADR-0007](0007-despliegue.md), [ADR-0014](0014-politica-de-seguridad-de-contenido.md) y [ADR-0015](0015-recetas-ingredientes-y-alergenos.md)
+**Estado:** aceptada el 2026-12-18; actualizada el 2026-12-19 con lo comprobado al construirla (M3, T6) · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1 y T6), con las decisiones del PO del 18/12/2026 D-PHOTOS y D-READMEOPEN, y las elecciones técnicas de Claude que siguen · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md), [ADR-0007](0007-despliegue.md), [ADR-0014](0014-politica-de-seguridad-de-contenido.md) y [ADR-0015](0015-recetas-ingredientes-y-alergenos.md)
 
 ## Contexto
 
@@ -13,7 +13,7 @@
 ### 1. El recorrido
 
 1. La web envía la imagen a `PUT /recipes/{id}/photo`, tal cual, como cuerpo de la petición. `DELETE` la quita.
-2. La API comprueba la sesión y que la receta es suya, **antes** de abrir la imagen.
+2. La API comprueba la sesión y que la receta es suya, **antes de leer** la imagen. Fastify leería el cuerpo entero antes del _guard_, y cualquiera sin cuenta podría llenar la memoria; por eso la foto pasa sin leer (`photo-body.ts`).
 3. `sharp` la abre, la gira según su orientación y hace dos copias en WebP: de 1.600 px y de 480 px como mucho, sin ampliar las pequeñas. Ninguna lleva metadatos.
 4. Se guardan las dos con un nombre al azar, que no dice nada de la receta ni de la cuenta. **La original no se guarda nunca.**
 5. La receta responde con dos enlaces firmados que duran 1 hora (D-PHOTOS).
@@ -24,20 +24,31 @@
 | --- | --- |
 | No es JPEG, PNG ni WebP, también un HEIC | 415 `PHOTO_FORMAT_UNSUPPORTED` |
 | Pesa más de 10 MB | 413 `PHOTO_TOO_LARGE` |
-| Dice ser una imagen y no se puede abrir, o tiene más de 50 megapíxeles | 422 `PHOTO_UNREADABLE` |
-| Ya hay dos fotos en proceso en esa instancia | 503 `PHOTO_BUSY` |
+| Dice ser una imagen y no se puede abrir, o tiene más de 50 megapíxeles, unos 33 si es progresiva | 422 `PHOTO_UNREADABLE` |
+| Deja de llegar, o tarda más de 2 minutos | 408 `PHOTO_UPLOAD_INCOMPLETE`, o la conexión cerrada |
+| La instancia ya está recibiendo ocho fotos, o dos de esa cuenta | 503 `PHOTO_BUSY` |
+| El almacén no responde | 503 `PHOTO_STORAGE_UNAVAILABLE`, y la receta se queda con la foto que tenía |
 
+- **Solo esa ruta acepta un archivo.** Fastify conoce los tipos de un cuerpo para todo el servidor, así que las demás lo rechazan con 415 `CONTENT_TYPE_UNSUPPORTED`.
 - **El formato se mira en el contenido,** no en lo que dice la petición ni en el nombre del archivo.
-- **Dos a la vez como mucho,** porque abrir una foto grande ocupa mucha memoria, y la instancia tiene poca.
+- **Recibe ocho a la vez como mucho, y abre una.** Las demás esperan su turno. Medido el 19/12/2026 en la imagen de la API con 512 MB, los de la demo, y ocho subidas a la vez: con dos imágenes abiertas, los PNG de 50 megapíxeles llegaban al límite; con una, las ocho tardan unos 4 s.
+- **Dos por cuenta, y 2 minutos para llegar.** La sesión del README es pública: sin esto, una sola cuenta enviando un byte cada tanto dejaría a todos sin subir fotos. Los 2 minutos son una foto de 10 MB con mala conexión, y valen para cualquier petición de la API.
+- **Las imágenes progresivas o entrelazadas tienen su propio límite,** 100 MB ya abiertas, porque `libvips` las necesita enteras en memoria. Un PNG entrelazado de 2 MB ocupaba 604 MB y tumbaba la instancia. Las fotos normales de 50 megapíxeles se leen línea a línea y no pasan de unos 70.
+- **La memoria vuelve al sistema entre foto y foto,** sin la caché de `sharp` y con `MALLOC_ARENA_MAX=1` en el `Dockerfile`. Sin las dos cosas, ocho fotos progresivas seguidas llegaban a 790 MB. Con ellas, el pico medido es de 383 de los 512 MB, con la peor foto que se admite y 24 subidas.
+- **Lo que queda de una foto rechazada se descarta según llega.** Si no, la siguiente petición del navegador por la misma conexión se quedaba sin respuesta.
 
 ### 3. Que ninguna foto quede olvidada
 
 Borrar en la base de datos y en el almacén no puede ser una sola operación: son dos sistemas. Si uno falla, una foto podría quedar guardada después de borrar la cuenta.
 
+- **Lo apunta la propia base de datos,** con un disparador (_trigger_), así que ninguna consulta se lo puede olvidar, tampoco la que borra una cuenta.
 - **Una tabla de pendientes,** `discarded_photos`. Al cambiar o borrar una foto, una receta o una cuenta, el nombre del archivo entra en ella **en la misma transacción**.
-- **Después de confirmar,** la API borra el archivo y lo quita de la tabla. Si falla, se queda apuntado, y se reintenta la próxima vez que alguien guarde o borre una foto, y al arrancar.
+- **Después de confirmar,** la API borra el archivo y lo quita de la tabla. Si falla, se queda apuntado, y se reintenta la próxima vez que alguien guarde o borre una foto o borre una receta. No al arrancar: despertaría la base de datos de Neon en cada arranque en frío. La limpieza nocturna de M6 cubrirá el resto.
+- **Al borrar una cuenta,** se borran todas sus fotos antes de responder, y no solo diez, como en los demás cambios.
+- **Si el almacén falla,** el registro dice qué contestó, sin el nombre del archivo ni la clave: una clave mal puesta y una caída se arreglan de forma distinta.
 - **Así se resuelve el aviso de M2:** nada se borra del almacén antes de que Identity Platform confirme, y una vuelta atrás no pierde ninguna foto.
-- **Al subir una nueva,** se apunta como pendiente antes de guardarla y se borra la nota al enlazarla con la receta. Si la API se cae en medio, el archivo también se limpia.
+- **Al subir una nueva,** se apunta como pendiente para una hora después, antes de guardarla, y se borra la nota al enlazarla con la receta. Si la API se cae en medio, el archivo también se limpia.
+- **Si la receta se borra mientras llega su foto,** sus archivos se borran en ese momento. Así tampoco quedan los de una cuenta que se borró a la vez.
 
 ### 4. Las piezas
 
@@ -47,9 +58,11 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 | Hablar con el almacén | `aws4fetch` 1.0.20, detrás del puerto `ObjectStorage` | Firma peticiones S3 con `fetch`, sin dependencias, y Cloudflare la usa en sus ejemplos de R2. Licencia MIT. No cambia desde 2024, pero son pocas líneas y la firma de S3 tampoco cambia |
 | Recibir el archivo | El propio Fastify, con el cuerpo de la petición | No hace falta `@fastify/multipart`: solo viaja un archivo |
 
-- **La configuración** son cinco variables: la dirección del almacén, el cubo, la región, la clave y el secreto. El secreto sigue la regla de `DATABASE_URL`: nunca sale en un error.
+- **La configuración** son seis variables `PHOTO_STORAGE_*`: la dirección del almacén (`ENDPOINT`), el cubo, la región, la clave, el secreto y, solo en Compose, la dirección con la que lo encuentra el navegador (`PUBLIC_ENDPOINT`). **La API no arranca sin ellas,** así que hay que crearlas antes del próximo despliegue (T9). En Cloud Run, las dos direcciones tienen que ser `https`. El secreto sigue la regla de `DATABASE_URL`: nunca sale en un error.
 - **La CSP** admite en `img-src` la dirección del almacén, y nada más (ADR-0014). También `blob:`, para enseñar la foto elegida antes de subirla.
 - **El cubo de R2** se crea con jurisdicción de la UE, que no se puede cambiar después. Su clave solo puede leer y escribir en ese cubo. Lo crea el PO (T9).
+- **Una redirección del almacén se trata como un fallo:** podría llevar la foto a otro sitio. Y los avisos que salen hacia Sentry no llevan el nombre del archivo.
+- **El enlace es el mismo durante un cuarto de hora,** para que el navegador guarde la foto y no la pida cada vez que se abre la lista. Por eso dura entre 45 minutos y 1 hora.
 
 ## Alternativas descartadas
 

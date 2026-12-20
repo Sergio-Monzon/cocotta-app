@@ -201,6 +201,13 @@ describe('scrubEvent', () => {
     ]);
   });
 
+  it('hides the name of the file that a request asked the storage for (ADR-0016)', () => {
+    const url = 'https://r2.example/photos/6F1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f/large.webp';
+    const kept = scrubBreadcrumb({ category: 'http', data: { url, method: 'PUT' } });
+
+    expect(kept?.data?.url).toBe('https://r2.example/photos/…/large.webp');
+  });
+
   it('copes with an event that has no exception, no breadcrumbs and no SDK', () => {
     expect(sent(scrubEvent({ type: undefined, event_id: 'a1', level: 'error' }, {}))).toEqual({
       event_id: 'a1',

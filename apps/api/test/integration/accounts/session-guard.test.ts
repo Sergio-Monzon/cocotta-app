@@ -18,6 +18,7 @@ import { recordingLogger } from '../../support/recording-logger.js';
 import { insertAccount } from '../support/accounts.js';
 import { startFirebaseAuthEmulator, type FirebaseAuthEmulator } from '../support/firebase-auth.js';
 import { createEmptyDatabase, migrateUp, startPostgres } from '../support/postgres.js';
+import { NO_PHOTO_STORAGE } from '../../support/photo-fakes.js';
 
 // Only test values, for an emulator that keeps them in memory, with addresses of a domain that is
 // reserved for examples (RFC 2606).
@@ -60,7 +61,13 @@ describe('The global guard, against Postgres and the Auth emulator', () => {
     // The Admin SDK reads it when the Auth service is created, as `main.ts` lets it in Compose.
     vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', emulator.host);
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule.forRoot({ databaseUrl, identity: { projectId: emulator.projectId } })],
+      imports: [
+        AppModule.forRoot({
+          databaseUrl,
+          identity: { projectId: emulator.projectId },
+          photos: NO_PHOTO_STORAGE,
+        }),
+      ],
       controllers: [ProbeController],
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {

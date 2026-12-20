@@ -57,10 +57,31 @@ export class KyselyRecipeRepository implements RecipeRepository {
     return UUID.test(id) ? read(this.db, accountId, id) : undefined;
   }
 
+  async setPhoto(
+    accountId: string,
+    id: string,
+    photoKey: string | null,
+  ): Promise<StoredRecipe | undefined> {
+    if (!UUID.test(id)) return undefined;
+    return this.db.transaction().execute(async (trx) => {
+      // The trigger of the table discards the photo that the recipe had.
+      const updated = await trx
+        .updateTable('recipes')
+        .set({ photo_key: photoKey })
+        .where('id', '=', id)
+        .where('account_id', '=', accountId)
+        .returning('id')
+        .executeTakeFirst();
+      if (updated === undefined) return undefined;
+      if (photoKey !== null) await keepPhoto(trx, photoKey);
+      return readAgain(trx, accountId, id);
+    });
+  }
+
   async list(accountId: string): Promise<RecipeSummary[]> {
     const rows = await this.db
       .selectFrom('recipes')
-      .select(['id', 'title', 'total_minutes', 'difficulty'])
+      .select(['id', 'title', 'total_minutes', 'difficulty', 'photo_key'])
       .select(sql<boolean>`cardinality(steps) > 0`.as('has_steps'))
       .where('account_id', '=', accountId)
       .orderBy('updated_at', 'desc')
@@ -72,6 +93,7 @@ export class KyselyRecipeRepository implements RecipeRepository {
       totalMinutes: row.total_minutes,
       difficulty: row.difficulty,
       hasSteps: row.has_steps,
+      photoKey: row.photo_key,
     }));
   }
 
@@ -159,6 +181,7 @@ async function read(
     totalMinutes: recipe.total_minutes,
     difficulty: recipe.difficulty,
     photoAlt: recipe.photo_alt,
+    photoKey: recipe.photo_key,
     addedAllergens: recipe.added_allergens,
     ingredients: lines.map((line) => ({
       name: line.name,
@@ -172,6 +195,19 @@ async function read(
       mayContain: line.may_contain ?? [],
     })),
   };
+}
+
+/**
+ * Takes the note that `DiscardedPhotos.expect` left, now that a recipe uses the photo. If the note is
+ * gone, the files are gone too: the upload took more than its hour, and the recipe stays as it was.
+ */
+async function keepPhoto(trx: Kysely<Database>, photoKey: string): Promise<void> {
+  const note = await trx
+    .deleteFrom('discarded_photos')
+    .where('key', '=', photoKey)
+    .returning('key')
+    .executeTakeFirst();
+  if (note === undefined) throw new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE);
 }
 
 /** The recipe that this same transaction has just written. */

@@ -15,6 +15,7 @@ import { DATABASE } from '../src/shared/database/database.module.js';
 import { CodedError } from '../src/shared/errors/coded-error.js';
 import { CODES } from '../src/shared/errors/codes.js';
 import { corsOptions } from '../src/shared/http/cors.js';
+import { NO_PHOTO_STORAGE } from './support/photo-fakes.js';
 
 // Nothing listens on port 1: a request that needed the database would fail.
 const UNREACHABLE_DATABASE = 'postgres://user:password@127.0.0.1:1/unused';
@@ -34,7 +35,12 @@ describe('createApp', () => {
 
   async function start(): Promise<NestFastifyApplication> {
     app = await createApp(
-      { databaseUrl: UNREACHABLE_DATABASE, identity: IDENTITY, cors: corsOptions(WEB_ORIGIN) },
+      {
+        databaseUrl: UNREACHABLE_DATABASE,
+        identity: IDENTITY,
+        photos: NO_PHOTO_STORAGE,
+        cors: corsOptions(WEB_ORIGIN),
+      },
       { logger: false },
     );
     await app.init();
@@ -57,6 +63,17 @@ describe('createApp', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
+  });
+
+  // Fastify turns this limit of Node off. Without it, a photo that arrives a byte at a time would keep
+  // its place for ever (ADR-0016).
+  it('closes the connection of a request that takes more than two minutes to arrive', async () => {
+    const started = await start();
+
+    const { requestTimeout, headersTimeout } = started.getHttpServer();
+    expect(requestTimeout).toBe(120_000);
+    // Node ignores the limit of the whole request if the one of its headers is longer.
+    expect(headersTimeout).toBeLessThan(requestTimeout);
   });
 
   it('lets the listed origins read the API', async () => {
@@ -141,7 +158,12 @@ describe('createApp', () => {
       return later as unknown as HealthResponse;
     });
     const started = await createApp(
-      { databaseUrl: UNREACHABLE_DATABASE, identity: IDENTITY, cors: corsOptions(WEB_ORIGIN) },
+      {
+        databaseUrl: UNREACHABLE_DATABASE,
+        identity: IDENTITY,
+        photos: NO_PHOTO_STORAGE,
+        cors: corsOptions(WEB_ORIGIN),
+      },
       { logger: false },
     );
     app = started;

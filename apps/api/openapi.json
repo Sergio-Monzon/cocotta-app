@@ -991,6 +991,10 @@
                           },
                           "hasSteps": {
                             "type": "boolean"
+                          },
+                          "photo": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -998,7 +1002,8 @@
                           "title",
                           "totalMinutes",
                           "difficulty",
-                          "hasSteps"
+                          "hasSteps",
+                          "photo"
                         ],
                         "additionalProperties": false
                       }
@@ -1390,6 +1395,23 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "photo": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "large": {
+                          "type": "string"
+                        },
+                        "small": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "large",
+                        "small"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -1403,7 +1425,8 @@
                     "photoAlt",
                     "addedAllergens",
                     "ingredients",
-                    "allergens"
+                    "allergens",
+                    "photo"
                   ],
                   "additionalProperties": false
                 }
@@ -1688,6 +1711,23 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "photo": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "large": {
+                          "type": "string"
+                        },
+                        "small": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "large",
+                        "small"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -1701,7 +1741,8 @@
                     "photoAlt",
                     "addedAllergens",
                     "ingredients",
-                    "allergens"
+                    "allergens",
+                    "photo"
                   ],
                   "additionalProperties": false
                 }
@@ -2105,6 +2146,23 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "photo": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "large": {
+                          "type": "string"
+                        },
+                        "small": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "large",
+                        "small"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -2118,7 +2176,8 @@
                     "photoAlt",
                     "addedAllergens",
                     "ingredients",
-                    "allergens"
+                    "allergens",
+                    "photo"
                   ],
                   "additionalProperties": false
                 }
@@ -2199,7 +2258,440 @@
         ],
         "responses": {
           "204": {
-            "description": "The recipe is deleted for good. There is no bin."
+            "description": "The recipe is deleted for good, with its photo."
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Recipes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/recipes/{id}/photo": {
+      "put": {
+        "operationId": "RecipesController_setPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recipe with its new photo, in place of the one it had. Only two copies are kept, with no metadata, and each link to them works for an hour at most (D-PHOTOS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "servings": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "activeMinutes": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "totalMinutes": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "difficulty": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "easy",
+                        "medium",
+                        "hard"
+                      ]
+                    },
+                    "photoAlt": {
+                      "type": "string"
+                    },
+                    "addedAllergens": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "gluten",
+                          "crustaceans",
+                          "eggs",
+                          "fish",
+                          "peanuts",
+                          "soybeans",
+                          "milk",
+                          "nuts",
+                          "celery",
+                          "mustard",
+                          "sesame",
+                          "sulphites",
+                          "lupin",
+                          "molluscs"
+                        ]
+                      }
+                    },
+                    "ingredients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "unit": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "g",
+                              "kg",
+                              "ml",
+                              "l",
+                              "tablespoon",
+                              "teaspoon",
+                              "cup",
+                              "unit",
+                              "clove",
+                              "pinch",
+                              "to_taste"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "linked": {
+                            "type": "boolean"
+                          },
+                          "contains": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "gluten",
+                                "crustaceans",
+                                "eggs",
+                                "fish",
+                                "peanuts",
+                                "soybeans",
+                                "milk",
+                                "nuts",
+                                "celery",
+                                "mustard",
+                                "sesame",
+                                "sulphites",
+                                "lupin",
+                                "molluscs"
+                              ]
+                            }
+                          },
+                          "mayContain": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "gluten",
+                                "crustaceans",
+                                "eggs",
+                                "fish",
+                                "peanuts",
+                                "soybeans",
+                                "milk",
+                                "nuts",
+                                "celery",
+                                "mustard",
+                                "sesame",
+                                "sulphites",
+                                "lupin",
+                                "molluscs"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "quantity",
+                          "unit",
+                          "note",
+                          "linked",
+                          "contains",
+                          "mayContain"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "allergens": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "declared"
+                              ]
+                            },
+                            "allergens": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "gluten",
+                                  "crustaceans",
+                                  "eggs",
+                                  "fish",
+                                  "peanuts",
+                                  "soybeans",
+                                  "milk",
+                                  "nuts",
+                                  "celery",
+                                  "mustard",
+                                  "sesame",
+                                  "sulphites",
+                                  "lupin",
+                                  "molluscs"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "allergens"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_declared"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "photo": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "large": {
+                          "type": "string"
+                        },
+                        "small": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "large",
+                        "small"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "steps",
+                    "servings",
+                    "activeMinutes",
+                    "totalMinutes",
+                    "difficulty",
+                    "photoAlt",
+                    "addedAllergens",
+                    "ingredients",
+                    "allergens",
+                    "photo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The photo has more than 10 MB (PHOTO_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The image is cut or broken, or too much to open: more than 50 megapixels, or some 33 if it is progressive (PHOTO_UNREADABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Recipes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "RecipesController_removePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The recipe has no photo, whether it had one or not."
           },
           "401": {
             "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
@@ -2286,6 +2778,13 @@
               "REQUEST_QUERY_INVALID",
               "RECIPE_INVALID",
               "RECIPE_NOT_FOUND",
+              "CONTENT_TYPE_UNSUPPORTED",
+              "PHOTO_FORMAT_UNSUPPORTED",
+              "PHOTO_TOO_LARGE",
+              "PHOTO_UNREADABLE",
+              "PHOTO_UPLOAD_INCOMPLETE",
+              "PHOTO_BUSY",
+              "PHOTO_STORAGE_UNAVAILABLE",
               "INVITATION_CODE_INVALID",
               "EMAIL_INVALID",
               "PASSWORD_TOO_SHORT",

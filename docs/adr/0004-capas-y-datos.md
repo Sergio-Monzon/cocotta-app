@@ -134,7 +134,7 @@ Comprobado el 4/11/2026: `minio/minio` no existe en Docker Hub (`pull access den
 
 **Por qué se cambia:** con el nombre viejo, la imagen no se actualiza desde el 4/8/2026. Con el nuevo, la última es del 15/12/2026, y Dependabot propone las siguientes.
 
-**Comprobado el 18/12/2026,** en un proyecto de Compose aparte: Silo lee el volumen que escribió `pgsty/minio`, así que nadie tiene que borrar sus datos; una URL firmada responde 200, 403 al caducar, y 403 sin firma. La imagen conserva `curl`, que usa la comprobación de salud. El servicio de Compose y sus variables siguen llamándose `minio` y `MINIO_*`, los nombres que lee el programa.
+**Comprobado el 18/12/2026,** en un proyecto de Compose aparte: Silo lee el volumen que escribió `pgsty/minio`, así que nadie tiene que borrar sus datos; una URL firmada responde 200, 403 al caducar, y 403 sin firma. La imagen conserva `curl`, que usa la comprobación de salud. El servicio de Compose y sus variables siguen llamándose `minio` y `MINIO_*`, los nombres que lee el programa. El paso `photo-bucket` crea el cubo de las fotos con la misma imagen (ADR-0016).
 
 **El riesgo:** es de terceros, y no consta ninguna auditoría externa. Se acepta porque solo se ejecuta en local y en la CI, en `127.0.0.1`, con contraseñas de usar y tirar y fotos de prueba, y nunca llega a producción, donde se usa R2.
 

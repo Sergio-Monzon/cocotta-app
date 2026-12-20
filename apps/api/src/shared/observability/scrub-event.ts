@@ -17,6 +17,9 @@ function withoutQuery(url: unknown): string | undefined {
   return typeof url === 'string' ? url.split(/[?#]/, 1)[0] : undefined;
 }
 
+/** The random name of a photo in the storage (ADR-0016). */
+const UUID = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/giu;
+
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
@@ -87,7 +90,7 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
     level,
     timestamp,
     data: {
-      url: withoutQuery(data.url),
+      url: withoutQuery(data.url)?.replace(UUID, '…'),
       // `fetch` calls it `method`, and Node's `http` module `http.request.method`.
       method: text(data.method) ?? text(data['http.request.method']),
       status_code: typeof data.status_code === 'number' ? data.status_code : undefined,

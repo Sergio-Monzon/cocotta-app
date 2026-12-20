@@ -4,14 +4,23 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { AppModule } from './app.module.js';
+import type { PhotoStorageSettings } from './recipes/adapters/storage/photo-storage-settings.js';
 import type { corsOptions } from './shared/http/cors.js';
 
 /** What `main.ts` reads from the environment and checks before the app exists. */
 export interface ApiSettings {
   databaseUrl: string;
   identity: IdentitySettings;
+  photos: PhotoStorageSettings;
   cors: ReturnType<typeof corsOptions>;
 }
+
+/**
+ * The time for a whole request to arrive, which Fastify leaves without limit: a photo of 10 MB with a
+ * bad connection, at some 0.7 Mbps. After it, Node closes the connection. Otherwise anyone could keep
+ * a place among the uploads for ever, a byte at a time (ADR-0016).
+ */
+const REQUEST_TIMEOUT = 2 * 60 * 1000;
 
 /**
  * The API that `main.ts` runs, ready to listen. It lives here, and not in `main.ts`, so that its
@@ -19,12 +28,12 @@ export interface ApiSettings {
  * `options`, to keep the logs of NestJS quiet.
  */
 export async function createApp(
-  { databaseUrl, identity, cors }: ApiSettings,
+  { databaseUrl, identity, photos, cors }: ApiSettings,
   options: NestApplicationOptions = {},
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ databaseUrl, identity }),
-    new FastifyAdapter(),
+    AppModule.forRoot({ databaseUrl, identity, photos }),
+    new FastifyAdapter({ requestTimeout: REQUEST_TIMEOUT }),
     options,
   );
 

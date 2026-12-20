@@ -92,9 +92,18 @@ export interface RecipesTable {
   /** Only the ones that the author adds: those of the ingredients are read from the list. */
   added_allergens: Generated<Allergen[]>;
   photo_alt: Generated<string>;
+  /** The random name of the two files of its photo, if it has one (ADR-0016). */
+  photo_key: string | null;
   created_at: Generated<Date>;
   /** A trigger moves it on every update. */
   updated_at: Generated<Date>;
+}
+
+/** The files that nobody uses any more, until the storage has deleted them (ADR-0016). */
+export interface DiscardedPhotosTable {
+  key: string;
+  /** An hour later for an upload that is still arriving. */
+  delete_after: Generated<Date>;
 }
 
 /** Each line of a recipe (D-INGLINE). */
@@ -117,6 +126,7 @@ export interface RecipeIngredientsTable {
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
+  discarded_photos: DiscardedPhotosTable;
   ingredient_names: IngredientNamesTable;
   ingredients: IngredientsTable;
   invitations: InvitationsTable;

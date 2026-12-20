@@ -102,7 +102,12 @@ paths:
 - Toda foto se recodifica con `sharp` antes de guardarse, para quitar el EXIF, que puede incluir la ubicación.
 - No uses `keepMetadata()`, `keepExif()` ni `withMetadata()`, porque conservan metadatos.
 - `sharp` también elimina por defecto la orientación del EXIF: aplícala antes de escribir o la foto saldrá girada.
-- Se guardan detrás de `ObjectStorage` y se sirven con URL firmadas.
+- Se guardan detrás de `ObjectStorage` y se sirven con URL firmadas, que nunca se guardan ni se registran: quien tiene una ve la foto.
+- **La foto llega como un flujo sin leer** (`photo-body.ts`), porque Fastify leería el cuerpo antes del _guard_. Se lee solo después de comprobar de quién es la receta, con su límite, y lo que sobra de una rechazada se descarta.
+- **Un cambio en cómo se abre una imagen se mide** en la imagen de la API con 512 MB, con fotos progresivas y varias seguidas: el tamaño del archivo no dice cuánta memoria ocupa (ADR-0016).
+- **El formato lo decide el contenido,** con la lista de `SharpImageProcessor`, antes de que `libvips` vea la imagen. Ni la extensión ni el tipo de la petición cuentan.
+- **Ningún código borra del almacén por su cuenta:** la base de datos apunta en `discarded_photos` la foto que se queda sin dueño, en la misma transacción, y `EmptyPhotoBin` la borra después, sin fallar nunca (ADR-0016).
+- Una imagen abierta a la vez, por la memoria de la instancia. Subirlo pide medir otra vez.
 
 ## Antipatrones vistos
 

@@ -24,6 +24,17 @@ export const API_ERROR_CODES = [
   'RECIPE_INVALID',
   // 404: the account has no such recipe, also when it is someone else's.
   'RECIPE_NOT_FOUND',
+  // 415: a file for a route that takes none (ADR-0016).
+  'CONTENT_TYPE_UNSUPPORTED',
+  // The photo of a recipe (ADR-0016). 415: not a JPEG, a PNG or a WebP, such as a HEIC. 413: more
+  // than 10 MB. 422: an image that cannot be opened. 408: it stopped arriving. 503: the instance is already receiving all it
+  // can, or the storage does not answer; later can work.
+  'PHOTO_FORMAT_UNSUPPORTED',
+  'PHOTO_TOO_LARGE',
+  'PHOTO_UNREADABLE',
+  'PHOTO_UPLOAD_INCOMPLETE',
+  'PHOTO_BUSY',
+  'PHOTO_STORAGE_UNAVAILABLE',
   // The sign-up (ADR-0011). 400: a rule of the domain, which the web shows in its field.
   'INVITATION_CODE_INVALID',
   'EMAIL_INVALID',

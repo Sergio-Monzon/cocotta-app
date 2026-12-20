@@ -43,10 +43,10 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
 - [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
 - [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
-- [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
-- [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
+- [x] T6 — Las fotos en la API: almacén, `sharp`, URL firmadas y limpieza (S7 y S9). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. La CSP de la web va con sus pantallas (T8). Ruta: directa.
+- [x] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. Ruta: directa.
 - [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
-- [ ] T9 — R2 y el despliegue, con el PO (S7).
+- [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
 
 ## Log
@@ -103,3 +103,20 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **R4-002 (aviso), aceptado:** guardar hace cinco consultas en una transacción. Son pocas filas, y la relectura da la receta tal como quedó.
   - **R3-002 (sugerencia), sin cambio:** una receta sin ingredientes no llega al adaptador, porque el dominio la rechaza antes.
 - **L28** · 2026-12-18 · **D-READMEOPEN,** decisión del PO entre permitir recetas sin fotos, permitirlo todo o solo mirar: «Todo permitido, ya que la cuenta demo es para el tfm». La cuenta del README escribe recetas y sube fotos, como cualquier otra. **Riesgo aceptado:** quien entre puede dejar ahí un texto o una foto que verá quien entre después. Se borra a mano hasta la restauración nocturna de M6.
+- **L29** · 2026-12-18 · **ADR-0016, aceptado,** con las descargas de `sharp` 0.35.6 y `aws4fetch` 1.0.20: «Sí, acepto el ADR-0016 y descarga los dos paquetes».
+- **L30** · 2026-12-19 · **T6, las fotos en la API.** `PUT` y `DELETE /recipes/{id}/photo`, con Postgres, Silo y `sharp` de verdad en las pruebas de integración.
+  - **Once mutaciones, todas detectadas:** conservar los metadatos, no girar la foto, no mirar el formato, quitar el límite de píxeles, no apuntarla antes de guardarla, no mirar primero el dueño, olvidarla antes de borrarla, leer el cuerpo antes del _guard_, el disparador sin `DELETE`, los enlaces sin redondear y no exigir la nota.
+  - **Dos fallos que las pruebas no vieron y la API en su contenedor sí:** con 512 MB, dos PNG de 50 megapíxeles a la vez llegaban al límite, así que se abre una; y una foto rechazada a medias dejaba colgada la conexión. El segundo tiene ya su prueba, primero en rojo.
+  - Risk: items 1 (un cambio que borra archivos), 2 (de quién es cada foto) y 5 (dependencias nuevas).
+  - **Pendiente:** un HEIC de un iPhone real, `security-review` en el PR y T7, que limpia también al borrar la cuenta.
+- **L31** · 2026-12-19 · **Las revisiones nativas de T6,** consentidas por el PO. El commit se partió en tres, porque entero no cabía.
+  - **Las piezas, `df093a2`:** riesgo medio, aprobada (`review-0bb0a7cabda0d549`). Los avisos de la cola sin límite los resuelve el commit siguiente, con las ocho subidas. Se toma R4-003: el registro dice qué contestó el almacén. Sin cambio: un plazo para `sharp`, porque 50 megapíxeles tardan unos 600 ms.
+  - **Las rutas, `9f14f95` y `fbd8b16`:** riesgo alto. **R4-1, marcado crítico, era cierto y menor de lo que decía:** al aceptar fotos, las demás rutas pasaban de 415 a 400 ante un archivo, sin colgarse. Corregido en `71d3c0e`, primero en rojo. El relevo, con los tres revisores otra vez, **aprobado** (`review-ea62371c33168e54`).
+  - De sus avisos, se toman guardar y borrar las dos copias a la vez, que una foto atascada no frene a las demás, y la prueba de borrar la receta mientras llega su foto.
+- **L32** · 2026-12-19 · **T7, borrar la cuenta con sus fotos.** RED: 10 pruebas. Los archivos se borran después de confirmar, todos, y con el almacén caído la cuenta se borra igual. Cierra el aviso de M2 sobre las fotos y la transacción del borrado. Risk: item 1 (borra archivos sin vuelta atrás).
+- **L33** · 2026-12-19 · **`security-review` del servidor de M3,** con un revisor independiente (Opus) sobre `6e14841..2d303c5`. Ninguna forma de llegar a recetas o fotos ajenas, ni fuga de metadatos, ni inyección de SQL. Nueve hallazgos, comprobados uno a uno y corregidos, primero en rojo:
+  - **F1, alta, cierto:** un PNG de 2 MB ocupaba 604 MB. Límite propio para las progresivas. **Al medir el arreglo apareció otro fallo que nadie había visto:** ocho fotos progresivas seguidas llegaban a 790 MB, porque la memoria no volvía al sistema. Ahora, 383 MB de pico.
+  - **F2, media:** ocho subidas lentas bloqueaban a todos. Dos por cuenta y 2 minutos por petición.
+  - **F3, media, cierto y ya publicado:** un texto lleno de marcas Unicode ocupaba la instancia minutos. Afecta a `POST /accounts`, que no pide sesión. Corregido en `fix/text-normalization`, que sale del último punto común de `main` y `develop` para poder llevarlo a los dos.
+  - **F4 y F5, medias, de seguridad alimentaria:** una receta guardada antes de que su ingrediente entrara en la lista, o con un guion invisible en el nombre, no declaraba sus alérgenos. Corregido en `feat/m3-recipes`. Las letras de otro alfabeto se aceptan: solo ocurre a propósito.
+  - **F6 a F9, bajas:** archivos de una cuenta borrada durante una subida, un 500 al cancelar una subida, redirecciones del almacén y nombres de archivo hacia Sentry. Risk: item 3 (claves y columnas nuevas, sin publicar), item 4 (subidas a la vez).

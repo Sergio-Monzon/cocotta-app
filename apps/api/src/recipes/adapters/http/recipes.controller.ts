@@ -7,6 +7,7 @@ import {
   type RecipeResponse,
 } from '@cocotta/contracts';
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -21,10 +22,17 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiPayloadTooLargeResponse,
+  ApiRequestTimeoutResponse,
+  ApiServiceUnavailableResponse,
+  ApiUnprocessableEntityResponse,
+  ApiUnsupportedMediaTypeResponse,
 } from '@nestjs/swagger';
 
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
@@ -35,7 +43,10 @@ import { CreateRecipe } from '../../application/use-cases/create-recipe.js';
 import { DeleteRecipe } from '../../application/use-cases/delete-recipe.js';
 import { GetMyRecipe } from '../../application/use-cases/get-my-recipe.js';
 import { ListMyRecipes } from '../../application/use-cases/list-my-recipes.js';
+import { RemoveRecipePhoto } from '../../application/use-cases/remove-recipe-photo.js';
 import { ReplaceRecipe } from '../../application/use-cases/replace-recipe.js';
+import { SetRecipePhoto } from '../../application/use-cases/set-recipe-photo.js';
+import { photoUpload } from './photo-body.js';
 
 const INVALID = {
   description:
@@ -62,6 +73,8 @@ export class RecipesController {
     private readonly getMyRecipe: GetMyRecipe,
     private readonly listMyRecipes: ListMyRecipes,
     private readonly deleteRecipe: DeleteRecipe,
+    private readonly setRecipePhoto: SetRecipePhoto,
+    private readonly removeRecipePhoto: RemoveRecipePhoto,
   ) {}
 
   @Get()
@@ -121,9 +134,67 @@ export class RecipesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'The recipe is deleted for good. There is no bin.' })
+  @ApiNoContentResponse({ description: 'The recipe is deleted for good, with its photo.' })
   @ApiNotFoundResponse(NOT_FOUND)
   async remove(@CurrentAccount() account: SignedInAccount, @Param('id') id: string): Promise<void> {
     await this.deleteRecipe.execute(account, id);
+  }
+
+  // The image is the whole body, with no form around it (ADR-0016).
+  @Put(':id/photo')
+  @ApiConsumes('application/octet-stream')
+  @ApiBody({ required: true, schema: { type: 'string', format: 'binary' } })
+  @ApiOkResponse({
+    description:
+      'The recipe with its new photo, in place of the one it had. Only two copies are kept, with no ' +
+      'metadata, and each link to them works for an hour at most (D-PHOTOS).',
+    standardSchema: recipeResponseSchema,
+  })
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiPayloadTooLargeResponse({
+    description: 'The photo has more than 10 MB (PHOTO_TOO_LARGE).',
+    schema: API_ERROR,
+  })
+  @ApiRequestTimeoutResponse({
+    description: 'The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).',
+    schema: API_ERROR,
+  })
+  @ApiUnsupportedMediaTypeResponse({
+    description:
+      'The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED).',
+    schema: API_ERROR,
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'The image is cut or broken, or too much to open: more than 50 megapixels, or some 33 if it is ' +
+      'progressive (PHOTO_UNREADABLE).',
+    schema: API_ERROR,
+  })
+  // The guard adds its own 503, when the token could not be verified.
+  @ApiServiceUnavailableResponse({
+    description:
+      'The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already ' +
+      'receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe ' +
+      'stays as it was, and ' +
+      'trying again later can work.',
+    schema: API_ERROR,
+  })
+  setPhoto(
+    @CurrentAccount() account: SignedInAccount,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<RecipeResponse> {
+    return this.setRecipePhoto.execute(account, id, photoUpload(body));
+  }
+
+  @Delete(':id/photo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The recipe has no photo, whether it had one or not.' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  async removePhoto(
+    @CurrentAccount() account: SignedInAccount,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.removeRecipePhoto.execute(account, id);
   }
 }

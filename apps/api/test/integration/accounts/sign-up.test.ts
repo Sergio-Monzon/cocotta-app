@@ -20,6 +20,7 @@ import { startFirebaseAuthEmulator, type FirebaseAuthEmulator } from '../support
 import { startIdentityProxy, type IdentityProxy } from '../support/identity-proxy.js';
 import { insertInvitation, invitationOf, newInvitationCode } from '../support/invitations.js';
 import { createEmptyDatabase, migrateUp, startPostgres } from '../support/postgres.js';
+import { NO_PHOTO_STORAGE } from '../../support/photo-fakes.js';
 
 // The sign-up of ADR-0011 as it runs: `AppModule.forRoot`, its pool on a real Postgres with every
 // migration, its Firebase app on the Auth emulator of Compose, and Sentry pointed at a local fake.
@@ -129,7 +130,13 @@ describe('The sign-up with an invitation, against Postgres and the Auth emulator
     proxy = await startIdentityProxy(emulator.host);
     vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', proxy.host);
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule.forRoot({ databaseUrl, identity: { projectId: emulator.projectId } })],
+      imports: [
+        AppModule.forRoot({
+          databaseUrl,
+          identity: { projectId: emulator.projectId },
+          photos: NO_PHOTO_STORAGE,
+        }),
+      ],
       controllers: [ProbeController],
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {

@@ -25,6 +25,7 @@ import { recordingLogger } from '../../support/recording-logger.js';
 import { startFirebaseAuthEmulator, type FirebaseAuthEmulator } from '../support/firebase-auth.js';
 import { insertInvitation, newInvitationCode } from '../support/invitations.js';
 import { createEmptyDatabase, migrateUp, startPostgres } from '../support/postgres.js';
+import { NO_PHOTO_STORAGE } from '../../support/photo-fakes.js';
 
 // `/me` as it runs: `AppModule.forRoot`, its pool on a real Postgres with every migration, and its
 // Firebase app on the Auth emulator of Compose. Each account is created as a person creates it, with
@@ -76,7 +77,13 @@ describe('/me, against Postgres and the Auth emulator', () => {
     // The Admin SDK reads it when the Auth service is created, as `main.ts` lets it in Compose.
     vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', emulator.host);
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule.forRoot({ databaseUrl, identity: { projectId: emulator.projectId } })],
+      imports: [
+        AppModule.forRoot({
+          databaseUrl,
+          identity: { projectId: emulator.projectId },
+          photos: NO_PHOTO_STORAGE,
+        }),
+      ],
     })
       .overrideProvider(CLOCK)
       .useValue(clock)
@@ -709,6 +716,26 @@ describe('/me, against Postgres and the Auth emulator', () => {
       expectNothingOf(ana, response.body);
       // Its token no longer opens a session: the row is gone (ADR-0011).
       expect((await call('GET', '/me', ana.token)).statusCode).toBe(401);
+    });
+
+    // Nothing listens where this test says that the photos are (`NO_PHOTO_STORAGE`).
+    it('deletes the account and its recipes when the storage of the photos is down, and notes them', async () => {
+      const ana = await personSignedIn('ana', MINUTE);
+      const id = await idOf(ana);
+      const photoKey = randomUUID();
+      const { db } = started();
+      await db
+        .insertInto('recipes')
+        .values({ account_id: id, title: 'Croquetas', photo_key: photoKey })
+        .execute();
+
+      expect((await call('DELETE', '/me', ana.token)).statusCode).toBe(204);
+
+      expect(await rowExists(id)).toBe(false);
+      expect(await db.selectFrom('recipes').select('id').execute()).toEqual([]);
+      const notes = await db.selectFrom('discarded_photos').select('key').execute();
+      expect(notes).toEqual([{ key: photoKey }]);
+      expect(logs.join('\n')).not.toContain(photoKey);
     });
 
     // D-DELETERECENT: 5 minutes at most, the limit included.
