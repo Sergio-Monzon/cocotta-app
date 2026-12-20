@@ -1,6 +1,6 @@
 # La lista curada de ingredientes
 
-**Estado:** preparada por un equipo de agentes de IA (D-INGTEAM), pendiente del visto bueno del PO. Es de M3, tarea T4 (`odd/tasks/m3-recetas.md`, S4).
+**Estado:** preparada por un equipo de agentes de IA (D-INGTEAM) y aprobada por el PO el 20/12/2026. La carga la migración `load-ingredients`, y una prueba comprueba que la base de datos es igual a este documento. Es de M3, tarea T4 (`odd/tasks/m3-recetas.md`, S4).
 
 **Para qué sirve:** al elegir un ingrediente, la receta declara sola los alérgenos de «Contiene», y no se pueden quitar (D-ALLERGENLOCK). Si sobran, se cambia el ingrediente, por ejemplo a harina de maíz. Los de «Según la marca» solo avisan de mirar la etiqueta, en la fila de ese ingrediente, y no penalizan la receta (D-BRANDNOTE). La lista nunca dice que algo no tiene alérgenos, y todo se muestra como no verificado por Cocotta.
 
@@ -15,7 +15,7 @@
 | **—** | No se dice nada |
 | **También se busca como** | Otros nombres, también de América. Cada nombre lleva a un solo ingrediente |
 
-Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: quita la leche».
+Para cambiar algo basta con decir la fila y el cambio, por ejemplo: «Morcilla: quita la leche». El cambio va en este documento y en una migración nueva, nunca en la que ya se aplicó, y las recetas guardadas lo recogen solas.
 
 ## Cómo se hizo
 

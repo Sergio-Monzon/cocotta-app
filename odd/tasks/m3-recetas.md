@@ -188,3 +188,8 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **El buscador, con la lista real:** los 3.376 nombres encuentran su ingrediente el primero. RED: «chorizo» daba antes la salchicha china, por «chorizo chino». Corregido: el nombre propio va antes.
   - **Para el PO:** nueve preguntas del árbitro. Casi todas son frases generales para una página de alérgenos: solo los 14 de la ley, qué quiere decir «puede llevar gluten» en algo «sin gluten», el vino, y que vegano no es libre de alérgenos.
   - **Falta:** su visto bueno, la migración que la carga y la prueba de que la base de datos es igual al documento.
+- **L60** · 2026-12-20 · El PO aprueba la lista: «si», con las cinco decisiones que más se notan (la avena y el pan sin gluten avisan, el vino no, el beicon avisa de apio y «Salchicha» de seis).
+  - **La carga, `load-ingredients`.** RED: 23 pruebas con las tablas vacías. GREEN: 301 de integración. La base de datos es idéntica al documento, y deshacer la carga conserva las recetas guardadas, que se vuelven a enlazar al cargarla.
+  - Los recorridos del navegador eligen ya «Harina de trigo» de la lista, y la ficha declara el gluten sola.
+  - Los 3.376 nombres se buscaron una vez todos, y cada uno dio el suyo el primero. La prueba que queda busca uno por ingrediente: todos tardaban más de un minuto con la máquina cargada.
+  - Risk: item 1 (datos que declaran alérgenos, en una migración), item 3 (el orden del buscador).

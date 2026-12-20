@@ -1,5 +1,4 @@
 import { recipeResponseSchema } from '@cocotta/contracts';
-import { ingredientKey } from '@cocotta/domain';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
@@ -52,22 +51,6 @@ describe('/recipes, on a real Postgres', () => {
     database = await createMigratedDatabase(container, 'recipes');
     await insertAccount(database, { id: ANA, alias: 'ana' });
     await insertAccount(database, { id: BEA, alias: 'bea' });
-    const list = [
-      { id: 'leche', name: 'Leche', contains: ['milk' as const], may_contain: [] },
-      {
-        id: 'harina-de-trigo',
-        name: 'Harina de trigo',
-        contains: ['gluten' as const],
-        may_contain: [],
-      },
-      { id: 'sal', name: 'Sal', contains: [], may_contain: [] },
-      { id: 'jamon-cocido', name: 'Jamón cocido', contains: [], may_contain: ['milk' as const] },
-    ];
-    await database.insertInto('ingredients').values(list).execute();
-    await database
-      .insertInto('ingredient_names')
-      .values(list.map(({ id, name }) => ({ key: ingredientKey(name), ingredient_id: id, name })))
-      .execute();
     const moduleRef = await testingAppModule({
       identity: fakeIdentity({ ana: identityOf(ANA, true), bea: identityOf(BEA, true) }),
       accounts: fakeAccounts([ANA, BEA]),
