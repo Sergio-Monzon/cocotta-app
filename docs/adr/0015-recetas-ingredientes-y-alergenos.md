@@ -41,7 +41,9 @@ Vocabulario:
 
 - **Es propia,** de 905 ingredientes que se encuentran por 3.376 nombres, y la aprueba el PO ([`docs/ingredientes.md`](../ingredientes.md), D-INGLIST y D-INGTEAM). La preparó un equipo de diez agentes de IA, con dos asignaciones de alérgenos independientes y un árbitro. Sigue siendo «declarada, no verificada».
 - **Un nombre lleva a un solo ingrediente,** y una palabra que significa dos cosas con alérgenos distintos no lleva sola a ninguno. El buscador enseña las opciones y elige la persona. Sale antes lo que se llama así que lo que también se llama así: «chorizo» da el chorizo antes que la salchicha china.
-- **Sin índice de trigramas, también con 3.376 nombres:** cada búsqueda tarda unos 18 ms en local, leyéndolos todos.
+- **La API busca en memoria** (revisión de seguridad de M3, 20/12/2026). Lee la lista una vez, al primer uso, y cada búsqueda tarda menos de 2 ms sin tocar la base de datos. Antes calculaba el parecido con los 3.376 nombres en Postgres: 50 búsquedas a la vez dejaban esperando 9 segundos a todo lo demás, y la cuenta del README es pública.
+  - **No se queda vieja:** solo una migración cambia la lista, y cada despliegue arranca la API después de migrar.
+  - **El parecido es el de `pg_trgm`,** y una prueba compara los dos con errores al escribir.
 - **Vive en la base de datos,** cargada por una migración. No es un dato de demo: sin ella, las recetas no declaran alérgenos.
 
 - **Dos tablas:** `ingredients`, con su nombre y sus alérgenos, y `ingredient_names`, con cada nombre que lo encuentra. La clave del nombre es la clave primaria, así que un nombre solo puede significar un ingrediente.
@@ -52,7 +54,7 @@ Vocabulario:
   4. los que se le parecen, por si hay un error al escribir (`pg_trgm`, a partir de 0,3).
 - **«Manteca» ofrece la de cerdo y la mantequilla,** que lleva leche y es lo que significa en Argentina. Es la razón de ese 0,3: con 0,5 se pierde, y una prueba lo comprueba.
 - **No usa `unaccent`,** como decía el plan: la clave ya llega sin tildes desde el dominio, con la misma regla que vincula los ingredientes.
-- **Sin índice de trigramas:** con unos 600 nombres, la consulta tarda de 3 a 5 ms en local.
+- **Corregir la lista corrige también las recetas guardadas.** Un disparador vuelve a enlazar sus líneas cuando un nombre entra en la lista o pasa a otro ingrediente. Si un nombre se quita, sus líneas conservan el ingrediente y sus alérgenos.
 - **Una consulta que no cumple el contrato** responde 400 `REQUEST_QUERY_INVALID`, con `@ContractQuery`, igual que `@ContractBody` para el cuerpo.
 
 ### 4. Las elecciones técnicas
@@ -83,13 +85,16 @@ Vocabulario:
 - **La petición no puede decir qué alérgenos tiene un ingrediente** ni si está vinculado: un campo de más responde 400.
 - **Guardar empieza por el `UPDATE`,** que bloquea la fila. Otra versión guardada a la vez espera, y nunca se mezclan los ingredientes de las dos.
 - **`PUT` entra en CORS** (ADR-0002).
-- **La lista no tiene páginas ni tope de recetas.** Cada fila son unos 150 bytes, y en M3 las cuentas son pocas. Se vuelve a mirar en M6, con los límites de peticiones.
+- **Sin tope de recetas por cuenta** (D-NORECIPECAP, decisión del PO del 20/12/2026). La revisión de seguridad de M3 propuso 500, porque la cuenta del README es pública y un guion podría llenar el gigabyte de Neon. El PO lo rechaza: el remedio va por límites de peticiones y avisos de gasto, no por un tope que también notaría una persona. La lista no tiene páginas: con 500 recetas tarda unos 100 ms.
 - **Borrar la cuenta borra sus recetas,** que en M3 son todas privadas (`ON DELETE CASCADE`). M4 decide qué pasa con las públicas (D-DELETE).
 
-### 5. Lo que no se guardó (D-FORMRECOVERY)
+### 6. Lo que no se guardó (D-FORMRECOVERY)
 
 - **Cada cambio del formulario se copia en el navegador,** en `localStorage`, con la cuenta que lo escribió. «Mis recetas» ofrece seguir con la última, o descartarla (rc3).
 - **Se borra** al guardar la receta, al descartarla, al cerrar sesión y al borrar la cuenta. **Si la sesión caduca, se conserva:** es lo que la persona vuelve a buscar.
+- **Al editar una receta guardada, el formulario sigue solo con su copia** y lo dice, con un botón para volver a la guardada. Pasa al recargar la página o al volver tras caducar la sesión. Sin esto, la primera tecla pisaba la copia.
+- **Al borrar la receta se va su copia.** Si se borró en otro aparato, lo escrito se ofrece como una receta nueva.
+- **Lo que se escribe mientras guarda** se guarda a continuación.
 - **«Cancelar» no la borra.** Salir sin querer no pierde nada, y «Descartarla» está a un paso.
 - **Cada cuenta tiene la suya en el mismo navegador,** y ninguna ve ni pisa la de otra, como en una tablet compartida. Guarda diez como mucho, y nunca la foto.
 - **La foto se envía después de la receta.** Si solo falla la foto, la receta ya está guardada, el formulario lo dice y volver a guardar cambia esa misma receta, sin crear otra.
