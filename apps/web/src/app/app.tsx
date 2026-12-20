@@ -15,6 +15,7 @@ import {
   DELETE_ACCOUNT_PATH,
 } from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
+import { RECIPE_PATH, RECIPES_PATH } from '../features/recipes/recipe-routes';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
   AUTH_ACTION_PATH,
@@ -30,6 +31,7 @@ import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
 import type { Session } from '../shared/session/session';
 import { SessionProvider, useSession } from '../shared/session/session-provider';
+import { ButtonLink } from '../shared/ui/atoms/button-link/button-link';
 import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
 import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
@@ -72,6 +74,16 @@ const DeleteAccountContainer = lazy(() =>
 const ConfirmDeletionContainer = lazy(() =>
   import('../features/delete-account/confirm-deletion-container').then((module) => ({
     default: module.ConfirmDeletionContainer,
+  })),
+);
+const MyRecipesContainer = lazy(() =>
+  import('../features/recipes/my-recipes-container').then((module) => ({
+    default: module.MyRecipesContainer,
+  })),
+);
+const RecipeContainer = lazy(() =>
+  import('../features/recipes/recipe-container').then((module) => ({
+    default: module.RecipeContainer,
   })),
 );
 const OnboardingContainer = lazy(() =>
@@ -126,6 +138,12 @@ function HeaderAccessibility(props: Omit<AccessibilitySettingsContainerProps, 'w
   return <AccessibilitySettingsContainer {...props} withAccount={signedIn} />;
 }
 
+/** The way to «Mis recetas» from the home page, with a session, until M4 brings the tab bar (§ 16). */
+function HomeRecipes() {
+  if (useSession().status !== 'signed-in') return null;
+  return <ButtonLink href={RECIPES_PATH} labelId="recetas.titulo" icon="book" size="detail" />;
+}
+
 export function App({ apiClient, session, reportError }: AppProps) {
   const [accessibilitySync] = useState(() =>
     createAccessibilitySync({ session, client: apiClient, reportError }),
@@ -146,6 +164,10 @@ export function App({ apiClient, session, reportError }: AppProps) {
               <header className={styles.header}>
                 <Route path={SETTINGS_PATH}>
                   <IconLink href="/" name="atras" labelId="comun.volver" />
+                </Route>
+                {/* And on the page of a recipe, which goes to «Mis recetas» (G2 § 16, rc4). */}
+                <Route path={RECIPE_PATH}>
+                  <IconLink href={RECIPES_PATH} name="atras" labelId="comun.volver" />
                 </Route>
                 <RouteLink href="/" className={styles.home}>
                   <FormattedMessage id="app.name" />
@@ -174,6 +196,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             <ScreenTitle home>
                               <FormattedMessage id="app.name" />
                             </ScreenTitle>
+                            <HomeRecipes />
                             <ApiStatusContainer client={apiClient} reportError={reportError} />
                           </div>
                         </Route>
@@ -263,6 +286,27 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               reportError={reportError}
                             />
                           </RequireSession>
+                        </Route>
+                        {/* «Mis recetas» and the page of a recipe (G2 § 16), which only their author
+                            sees: the API answers the same to a recipe of someone else as to one that
+                            never was. */}
+                        <Route path={RECIPES_PATH}>
+                          <RequireSession>
+                            <MyRecipesContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        <Route path={RECIPE_PATH}>
+                          {({ id }) => (
+                            <RequireSession>
+                              {/* By its id, so that another recipe starts from nothing. */}
+                              <RecipeContainer
+                                key={id}
+                                id={id}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
+                            </RequireSession>
+                          )}
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account
                             whose email is verified gets past `UnverifiedEmailGate`. */}

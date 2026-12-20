@@ -9,11 +9,15 @@ import {
   Check,
   CircleCheck,
   Compass,
+  CookingPot,
   ExternalLink,
   Eye,
   EyeOff,
   Info,
+  Lock,
   OctagonX,
+  Pencil,
+  Plus,
   Search,
   TriangleAlert,
   User,
@@ -44,6 +48,12 @@ export const LUCIDE_ICONS = {
   // written (D-PASSWORDEYE).
   eye: Eye,
   'eye-off': EyeOff,
+  // The recipes (G2 § 16): a new one, one to change or to finish, one that only its author sees, and
+  // the place of a photo that it does not have.
+  plus: Plus,
+  pencil: Pencil,
+  lock: Lock,
+  'cooking-pot': CookingPot,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

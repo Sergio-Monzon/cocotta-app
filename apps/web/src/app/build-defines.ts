@@ -23,6 +23,8 @@ const LOCAL_IDENTITY = {
 /** The public variables that the build reads, from the environment or a `.env` file. */
 export interface BuildEnv extends SentryEnv, IdentityEnv {
   readonly VITE_API_BASE_URL?: string;
+  /** Where the browser finds the photos of the recipes, for the security policy (ADR-0016). */
+  readonly VITE_PHOTO_STORAGE_URL?: string;
 }
 
 /** In development, each setting of Firebase that the environment leaves out is the one of Compose. */
@@ -81,8 +83,16 @@ export function buildDefines(command: 'build' | 'serve', env: BuildEnv): Record<
  */
 export function buildContentSecurityPolicy(env: BuildEnv): string {
   const apiBaseUrl = apiBaseUrlFor('build', env);
+  const photoStorageUrl = env.VITE_PHOTO_STORAGE_URL;
+  // Without it, the page would be published and the browser would refuse every photo.
+  if (photoStorageUrl === undefined) {
+    throw new Error(
+      'VITE_PHOTO_STORAGE_URL is required to build the web, as in http://127.0.0.1:9000.',
+    );
+  }
   return contentSecurityPolicy({
     apiBaseUrl,
+    photoStorageUrl,
     emulatorHost: readIdentityConfig(env).emulatorHost,
     sentryDsn: readSentryConfig(env)?.dsn,
   });

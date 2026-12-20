@@ -189,6 +189,8 @@ services:
         # Where the browser finds the API: this machine, not the name of a service in this network.
         # It ends up inside the public JavaScript, so it is never a secret.
         VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-3000}
+        # The storage of the photos, where the browser finds it on this machine (ADR-0016).
+        VITE_PHOTO_STORAGE_URL: http://127.0.0.1:${MINIO_PORT:-9000}
         # The Auth emulator above, where the browser finds it on this machine, with the same demo
         # project as the API. The emulator takes any web key. All three are public (ADR-0011).
         VITE_FIREBASE_API_KEY: emulator-accepts-any-key

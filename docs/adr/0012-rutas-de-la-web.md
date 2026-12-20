@@ -1,6 +1,6 @@
 # ADR-0012 · Las rutas de la web: wouter
 
-**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 (T10.1 y T10.6a), el 2026-12-04 (T10.6b y T10.6c), el 2026-12-06 (T10.8) y el 2026-12-07 (T11.4) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026; M2 (T10.6a), D-T10TEXTS, del 3/12/2026; M2 (T10.6b), D-SETTINGSMIN, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
+**Estado:** aceptada el 2026-11-25, ampliada el 2026-12-03 (T10.1 y T10.6a), el 2026-12-04 (T10.6b y T10.6c), el 2026-12-06 (T10.8), el 2026-12-07 (T11.4) y el 2026-12-19 (M3, T8) · **Fecha:** 2026-11-25 · **Decide:** Product Owner · **Registro:** M2 (T2), D-ROUTER, decisión del PO del 25/11/2026; M2 (T10.1), D-ROUTES y D-HEADERLINK, del 3/12/2026; M2 (T10.6a), D-T10TEXTS, del 3/12/2026; M2 (T10.6b), D-SETTINGSMIN, del 3/12/2026 · **Completa:** [ADR-0002](0002-frontend-react-vite-pwa.md) (una SPA sin SSR) y [ADR-0004](0004-capas-y-datos.md) (la web por funcionalidad)
 
 ## Contexto
 
@@ -82,6 +82,8 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 | `/reset-password` | c8, restablecer la contraseña | T10.8 |
 | `/auth/action` | c9, la página del enlace del correo. Construida y probada, pero en la demo de M2 ningún correo lleva a ella: los enlaces abren la página de Google, que vuelve a `/verify-email` o a `/sign-in` (D-EMAILPAGE, ADR-0011) | T10.8 y T10.9 |
 | `/sign-up` | c4, crear la cuenta (D-SIGNUPROUTE). La confirma T11.2, que la añade a esta tabla | T11.2 |
+| `/recipes` | rc1 a rc3, «Mis recetas» (G2 § 16). Con sesión y el correo verificado, como `/settings`. Se llega desde un botón de la portada, hasta que M4 traiga la barra de pestañas | M3, T8 |
+| `/recipes/:id` | rc4 a rc6, la ficha de una receta, con «Volver» a «Mis recetas» en la cabecera. Una receta ajena y una que no existe dan la misma pantalla. Al borrarla, «Mis recetas» ocupa su lugar en el historial y lo dice una vez; el título pasa en memoria, nunca en la dirección ni en el historial | M3, T8 |
 | `/onboarding` | 17a, la pregunta del onboarding, con 17b como su estado con una opción elegida (D-ONBOARDINGROUTE) | T11.4 |
 
 - **c15, la sesión caducada, no tiene dirección:** tapa el contenido de la pantalla en la que está, sin cambiar de dirección.
