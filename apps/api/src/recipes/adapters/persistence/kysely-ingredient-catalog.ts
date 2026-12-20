@@ -21,7 +21,8 @@ export class KyselyIngredientCatalog implements IngredientCatalog {
   async search(key: string, limit: number): Promise<FoundIngredient[]> {
     // `starts_with` and `strpos` take the text as it is, so a «%» is a character and not a pattern.
     // Each ingredient comes by its best name, its own one if both fit as well, and only then do the
-    // ingredients go in order.
+    // ingredients go in order. What is called so goes before what is also called so, but for a typing
+    // mistake, where the closest name goes first and being its own one only breaks a tie.
     const { rows } = await sql<{
       name: string;
       matched_name: string;
@@ -56,7 +57,13 @@ export class KyselyIngredientCatalog implements IngredientCatalog {
       )
       select name, matched_name, contains, may_contain
       from best
-      order by place, likeness desc, length(key), key
+      order by
+        place,
+        (place < 3 and is_own_name) desc,
+        likeness desc,
+        is_own_name desc,
+        length(key),
+        key
       limit ${limit}
     `.execute(this.db);
     return rows.map((row) => ({
