@@ -1,6 +1,6 @@
 # ADR-0015 · Recetas: la lista curada de ingredientes y los alérgenos que se declaran solos
 
-**Estado:** aceptada el 2026-12-18 · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
+**Estado:** aceptada el 2026-12-18; actualizada ese día con las tablas de la lista y su búsqueda (M3, T4) y con las recetas (M3, T5) · **Fecha:** 2026-12-18 · **Decide:** Product Owner · **Registro:** M3 (T1), con las decisiones del PO del 18/12/2026 D-M3SCOPE, D-INGLIST, D-INGLABEL, D-INGLINE, D-RECIPELIMITS, D-FORMRECOVERY, D-ALLERGENLOCK y D-DIFFICULTYAUTHOR, y las elecciones técnicas de Claude de la tabla de abajo · **Completa:** [ADR-0001](0001-backend-propio-nestjs-postgresql.md) y [ADR-0004](0004-capas-y-datos.md)
 
 Las fotos tendrán su propio ADR, con la tarea T6.
 
@@ -38,15 +38,47 @@ Vocabulario:
 - **Es propia,** de 299 ingredientes, y la revisa el PO ([`docs/ingredientes.md`](../ingredientes.md), D-INGLIST).
 - **Vive en la base de datos,** cargada por una migración. No es un dato de demo: sin ella, las recetas no declaran alérgenos.
 
+- **Dos tablas:** `ingredients`, con su nombre y sus alérgenos, y `ingredient_names`, con cada nombre que lo encuentra. La clave del nombre es la clave primaria, así que un nombre solo puede significar un ingrediente.
+- **La búsqueda es `GET /ingredients?q=…`,** con sesión y el correo verificado. No es pública porque solo la necesita quien escribe una receta. Da diez como mucho, en este orden:
+  1. el que se llama justo así;
+  2. los que empiezan por el texto;
+  3. los que tienen una palabra que empieza por él;
+  4. los que se le parecen, por si hay un error al escribir (`pg_trgm`, a partir de 0,3).
+- **«Manteca» ofrece la de cerdo y la mantequilla,** que lleva leche y es lo que significa en Argentina. Es la razón de ese 0,3: con 0,5 se pierde, y una prueba lo comprueba.
+- **No usa `unaccent`,** como decía el plan: la clave ya llega sin tildes desde el dominio, con la misma regla que vincula los ingredientes.
+- **Sin índice de trigramas:** con unos 600 nombres, la consulta tarda de 3 a 5 ms en local.
+- **Una consulta que no cumple el contrato** responde 400 `REQUEST_QUERY_INVALID`, con `@ContractQuery`, igual que `@ContractBody` para el cuerpo.
+
 ### 4. Las elecciones técnicas
 
 | Elección | Por qué |
 | --- | --- |
 | **La API vincula cada ingrediente al guardar,** por su clave. La web envía el nombre, nunca un identificador | Escribir «harina de trigo» a mano da lo mismo que elegirla, así que la regla de los alérgenos no se puede esquivar |
+| **La clave no ve lo que una persona tampoco ve:** quita las tildes, los guiones invisibles que trae un texto copiado de una web y la puntuación de alrededor, y separa las ligaduras de un PDF | Dos nombres que se leen igual no pueden tener dos claves: «leche», con un guion invisible dentro, se quedaba sin declarar la leche |
+| **La receta guarda también la clave de cada nombre,** y la base de datos vincula las recetas ya guardadas cuando un nombre entra en la lista, con un _trigger_ | Una receta escrita antes que su ingrediente declara sus alérgenos desde ese día, sin que nadie tenga que acordarse |
 | **La receta guarda una clave foránea** al ingrediente y el nombre que eligió la persona | Se ve «huevos» si escribió «huevos». Y nadie puede borrar de la lista un ingrediente en uso |
 | **Los alérgenos de los ingredientes no se copian en la receta:** se leen de la lista cada vez. Solo se guardan los que añadió la persona | Corregir un error de la lista corrige todas las recetas a la vez |
 | **Los ingredientes de una receta van en su tabla,** y los pasos, en una columna con una lista de textos | M4 buscará por ingrediente, y nunca por un paso suelto |
 | **Guardar sustituye la receta entera,** en una transacción | Una receta nunca queda mitad vieja y mitad nueva |
+
+### 5. La API de las recetas
+
+| Ruta                   | Qué hace                                           | Estados propios |
+| ---------------------- | -------------------------------------------------- | --------------- |
+| `GET /recipes`         | Todas las de la cuenta, la última guardada primero | 200             |
+| `POST /recipes`        | Crea una                                           | 201, 400        |
+| `GET /recipes/{id}`    | La lee, con los alérgenos que da hoy la lista      | 200, 404        |
+| `PUT /recipes/{id}`    | La sustituye entera                                | 200, 400, 404   |
+| `DELETE /recipes/{id}` | La borra para siempre                              | 204, 404        |
+
+- **Todas piden sesión y el correo verificado.** La cuenta sale de la sesión, nunca de la petición.
+- **404 `RECIPE_NOT_FOUND`,** el mismo para una receta de otra persona, una que no existe y un identificador mal escrito. Así nadie averigua si existe una ajena.
+- **400 `RECIPE_INVALID`,** un solo código para cualquier regla del dominio. La web comprueba antes las mismas reglas con el mismo código y pinta cada fallo en su campo, así que aquí no hace falta más.
+- **La petición no puede decir qué alérgenos tiene un ingrediente** ni si está vinculado: un campo de más responde 400.
+- **Guardar empieza por el `UPDATE`,** que bloquea la fila. Otra versión guardada a la vez espera, y nunca se mezclan los ingredientes de las dos.
+- **`PUT` entra en CORS** (ADR-0002).
+- **La lista no tiene páginas ni tope de recetas.** Cada fila son unos 150 bytes, y en M3 las cuentas son pocas. Se vuelve a mirar en M6, con los límites de peticiones.
+- **Borrar la cuenta borra sus recetas,** que en M3 son todas privadas (`ON DELETE CASCADE`). M4 decide qué pasa con las públicas (D-DELETE).
 
 ## Alternativas descartadas
 
@@ -62,6 +94,8 @@ Vocabulario:
 ## Consecuencias
 
 - **La lista es delicada:** una fila mal puesta afecta a todas las recetas que la usan. Por eso la revisa el PO, y un cambio en ella necesita su visto bueno.
+- **Cambiar `ingredientKey` pide una migración** que vuelva a calcular las claves guardadas.
+- **Letras de otro alfabeto que parecen latinas** dejan el ingrediente sin vincular. Solo ocurre a propósito, y la ficha lo enseña como texto libre.
 - **Un ingrediente de texto libre no declara nada.** La web lo dice y pide añadir sus alérgenos.
 - **Dos pestañas con la misma receta:** gana la última que guarda. Se acepta, porque solo la edita una persona.
 - **Para Legal:** la ficha dice «Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado», porque la declaración ya no sale solo de la persona.

@@ -98,7 +98,15 @@ describe('migrations, on a real Postgres', () => {
   it('loads no demo data', async () => {
     await migrateUp(databaseUrl);
 
-    expect(await rowCounts(connected())).toEqual({ accounts: 0, alias_keys: 0, invitations: 0 });
+    expect(await rowCounts(connected())).toEqual({
+      accounts: 0,
+      alias_keys: 0,
+      ingredient_names: 0,
+      ingredients: 0,
+      invitations: 0,
+      recipe_ingredients: 0,
+      recipes: 0,
+    });
   });
 
   it('does nothing when applied a second time', async () => {

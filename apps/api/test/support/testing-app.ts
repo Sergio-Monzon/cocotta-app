@@ -19,8 +19,17 @@ import {
   type SignUpStore,
 } from '../../src/accounts/application/ports/sign-up-store.js';
 import { AppModule } from '../../src/app.module.js';
+import {
+  INGREDIENT_CATALOG,
+  type IngredientCatalog,
+} from '../../src/recipes/application/ports/ingredient-catalog.js';
+import {
+  RECIPE_REPOSITORY,
+  type RecipeRepository,
+} from '../../src/recipes/application/ports/recipe-repository.js';
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
+import { fakeRecipeRepository } from './recipe-fakes.js';
 import { fakeCodeHash, fakeSignUpStore } from './sign-up-fakes.js';
 
 /** Stands where `IdentityModule.forRoot` would, as a global module. */
@@ -29,8 +38,8 @@ class IdentityStandInModule {}
 
 /**
  * Every route of the API behind its guard and its filter, as `AppModule` has them, without Docker:
- * the identity provider, the accounts table, the tables of the sign-up and those of `/me` are
- * stand-ins, and no pool or Firebase app is ever created. Each test can add its own controllers,
+ * the identity provider, the accounts table, the tables of the sign-up, those of `/me`, the list of
+ * ingredients and the recipes are stand-ins, and no pool or Firebase app is ever created. Each test can add its own controllers,
  * which also go through the guard, and override more providers before `compile()`.
  */
 export function testingAppModule({
@@ -38,12 +47,16 @@ export function testingAppModule({
   accounts = fakeAccounts(),
   signUpStore = fakeSignUpStore([]).store,
   accountSettings = fakeAccountSettingsStore().store,
+  ingredients = { search: () => Promise.resolve([]) },
+  recipes = fakeRecipeRepository().repository,
   controllers = [],
 }: {
   identity?: IdentityProvider;
   accounts?: AccountRepository;
   signUpStore?: SignUpStore;
   accountSettings?: AccountSettingsStore;
+  ingredients?: IngredientCatalog;
+  recipes?: RecipeRepository;
   controllers?: Type<unknown>[];
 } = {}): TestingModuleBuilder {
   return (
@@ -68,5 +81,9 @@ export function testingAppModule({
       .useValue(fakeCodeHash)
       .overrideProvider(ACCOUNT_SETTINGS_STORE)
       .useValue(accountSettings)
+      .overrideProvider(INGREDIENT_CATALOG)
+      .useValue(ingredients)
+      .overrideProvider(RECIPE_REPOSITORY)
+      .useValue(recipes)
   );
 }

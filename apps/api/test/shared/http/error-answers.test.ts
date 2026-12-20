@@ -17,6 +17,10 @@ const EXPECTED: Record<string, number> = {
   IDENTITY_TOKEN_INVALID: 401,
   IDENTITY_TOKEN_REVOKED: 401,
   REQUEST_BODY_INVALID: 400,
+  REQUEST_QUERY_INVALID: 400,
+  // A recipe (ADR-0015): one that breaks a rule, and one that is not there, or is not yours.
+  RECIPE_INVALID: 400,
+  RECIPE_NOT_FOUND: 404,
   // The sign-up (ADR-0011): each rule of the domain, a 400, so the web shows it in its field.
   INVITATION_CODE_INVALID: 400,
   EMAIL_INVALID: 400,

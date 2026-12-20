@@ -19,12 +19,13 @@ paths:
 - **Cómo se crea uno:** con la skill [`new-endpoint`](../skills/new-endpoint/SKILL.md), que lleva de la ruta, el nivel de acceso y los códigos al contrato, el caso de uso, el adaptador, la matriz y las pruebas en tres capas, con las comprobaciones de este repositorio.
 - **La cuenta propia es `/me`:** ninguna ruta con sesión toma de la dirección ni del cuerpo el id de una cuenta. El caso de uso recibe la de `@CurrentAccount()`, y el contrato del cuerpo es un `z.strictObject`, así que un campo como `id` responde 400 (ADR-0011).
 - **El cuerpo de una petición** llega con `@ContractBody(schema)` (`shared/http/contract-body.ts`), que lo comprueba contra el contrato y rechaza el que no encaja con 400 `REQUEST_BODY_INVALID`, nunca con los mensajes de Zod. El contrato solo comprueba la forma; las reglas son del dominio, y cada una responde con su código.
+- **Los parámetros de una consulta** llegan con `@ContractQuery(schema)` (`shared/http/contract-query.ts`), con la misma regla y el código `REQUEST_QUERY_INVALID`.
 - Cada respuesta se valida contra el contrato con `StandardSchemaSerializerInterceptor` y `@SerializeOptions({ schema })`.
 - Cada respuesta se documenta desde el mismo esquema, con `@ApiOkResponse({ standardSchema })`. Si cambia una ruta o un contrato, ejecuta `pnpm openapi:generate` y sube `apps/api/openapi.json`.
 - Ese interceptor solo valida objetos: un texto o `null` pasan sin validar. En una lista valida cada elemento, así que el esquema es el del elemento, no el de la lista.
 - Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`. Sin Docker, `testingAppModule` (`test/support/testing-app.ts`) monta `AppModule` con su _guard_ y su filtro, y sustitutos del proveedor de identidad, de la tabla de cuentas y de las tablas del alta (`test/support/sign-up-fakes.ts`); las de integración usan `AppModule.forRoot`, con Postgres y el emulador.
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
-- CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`. Permite `GET`, `HEAD`, `POST`, `PATCH` y `DELETE`, con las cabeceras `Authorization` y `Content-Type` y sin credenciales; un endpoint con otro método u otra cabecera lo añade en `shared/http/cors.ts` (ADR-0002).
+- CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`. Permite `GET`, `HEAD`, `POST`, `PUT`, `PATCH` y `DELETE`, con las cabeceras `Authorization` y `Content-Type` y sin credenciales; un endpoint con otro método u otra cabecera lo añade en `shared/http/cors.ts` (ADR-0002).
 
 ## Configuración
 
@@ -69,6 +70,13 @@ paths:
 - **`checkRevoked` lo pide el _guard_, nunca un caso de uso** (D-FRESHSESSION): la ruta lleva `@RequireFreshSession()`, y el token no sale del _guard_. El caso de uso recibe la cuenta, como en cualquier otra ruta (ADR-0011).
 - En cada caso de uso se comprueba quién es el dueño y qué es público. No se usan políticas por fila en la base de datos.
 - Cada endpoint se prueba en integración según se crea, también con otra cuenta que intenta acceder a lo ajeno. `test/support/probe.controller.ts` tiene una ruta de prueba para cada clase de acceso, y el proveedor sustituto de `test/support/fakes.ts` sabe de una sesión revocada (`revokedSession`), que solo rechaza con `checkRevoked`, como Identity Platform.
+
+## Recetas (ADR-0015)
+
+- **La lista decide qué es cada ingrediente:** la petición trae el nombre, y el adaptador lo vincula al guardar por su clave (`ingredientKey`). Ninguna petición dice qué alérgenos tiene un ingrediente ni si está vinculado. La fila guarda también esa clave, y el _trigger_ `link_saved_recipes` vincula lo ya guardado cuando un nombre entra en la lista.
+- **Los alérgenos de los ingredientes nunca se guardan en la receta:** se leen de la lista en cada lectura y los junta `declareAllergens`. Solo se guardan los que añade la persona.
+- **Cada método de `RecipeRepository` recibe la cuenta,** y la receta de otra persona responde el mismo 404 que una que no existe.
+- **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.
 
 ## Migraciones y semillas
 

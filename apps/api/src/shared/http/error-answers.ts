@@ -18,6 +18,10 @@ const STATUS = {
   [CODES.EMAIL_NOT_VERIFIED]: 403,
   [CODES.IDENTITY_PROVIDER_UNAVAILABLE]: 503,
   [CODES.REQUEST_BODY_INVALID]: 400,
+  [CODES.REQUEST_QUERY_INVALID]: 400,
+  // A recipe (ADR-0015). One of someone else answers the same 404 as one that never was.
+  [CODES.RECIPE_INVALID]: 400,
+  [CODES.RECIPE_NOT_FOUND]: 404,
   // The sign-up (ADR-0011). A rule of the domain: the request itself is wrong.
   [CODES.INVITATION_CODE_INVALID]: 400,
   [CODES.EMAIL_INVALID]: 400,

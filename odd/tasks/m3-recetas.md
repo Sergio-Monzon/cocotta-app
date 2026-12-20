@@ -1,6 +1,6 @@
 # M3 · Recetas
 
-**Objetivo:** que una persona con cuenta pueda crear, ver, editar y borrar sus recetas privadas en la demo, con foto, ingredientes, alérgenos y dificultad. **Rama:** `feat/m3-foundations`, desde `develop` en `b9232f2`; después, una por tramo. **Entrega:** `ask-on-risk`, con un PR por tramo contra `develop` y la versión `v0.4.0` al cerrar. **Pruebas:** primero en rojo. `pnpm test`, `pnpm test:integration`, `pnpm test:web`, `pnpm test:stories` y `pnpm test:e2e`.
+**Objetivo:** que una persona con cuenta pueda crear, ver, editar y borrar sus recetas privadas en la demo, con foto, ingredientes, alérgenos y dificultad. **Rama:** una por tramo, desde `develop`. Tramo 1: PR #83 (`6e14841`), con las decisiones, Silo y el dominio. **Entrega:** `ask-on-risk`, con un PR por tramo contra `develop` y la versión `v0.4.0` al cerrar. **Pruebas:** primero en rojo. `pnpm test`, `pnpm test:integration`, `pnpm test:web`, `pnpm test:stories` y `pnpm test:e2e`.
 
 ## Specs
 
@@ -41,8 +41,8 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos va con T6.
 - [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
-- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción.
-- [ ] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9).
+- [ ] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads no demo data» nombra su tabla como excepción. **Hecho:** las tablas y la búsqueda, en `feat/m3-ingredients`. **Falta** la migración que carga la lista, que espera la revisión del PO. Ruta: directa.
+- [x] T5 — Las tablas y los endpoints de las recetas (S3, S5, S6 y S9). Hecha el 18/12/2026, en `feat/m3-recipes`. Ruta: directa.
 - [ ] T6 — Las fotos: almacén, `sharp`, URL firmadas y CSP (S7 y S9). **SEG**
 - [ ] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG**
 - [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7).
@@ -86,3 +86,20 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - **L19** · 2026-12-18 · **Los 47 textos en borrador, aprobados** por el PO: «Sí, apruebo los textos y el resto de los borradores».
 - **L20** · 2026-12-18 · **T3 hecha, el dominio.** RED: tres archivos de prueba sin sus módulos. GREEN: 64 pruebas nuevas, 466 en total, con el 100 % de cobertura. `declareAllergens` se prueba con propiedades: nunca pierde un alérgeno de un ingrediente ni uno añadido, y nunca inventa ninguno. Una prueba encontró que un carácter de control dejaba un espacio de más en un paso. Revisión nativa: riesgo medio, `under_budget`. Risk: none.
 - **L21** · 2026-12-18 · **ADR-0015, aceptado, y un solo PR para el tramo 1** (los documentos, Silo y el dominio), por los minutos de Actions: «Sí, acepto el ADR-0015, súbelo y abre el PR».
+- **L22** · 2026-12-18 · El PO fusiona el PR #83: «Ya está mergeado, prepara las tablas y el buscador».
+- **L23** · 2026-12-18 · **T4, las tablas y la búsqueda.** RED: los módulos no existían, y faltaba `REQUEST_QUERY_INVALID`. GREEN: 595 pruebas rápidas de la API, y 22 de integración de la lista, que busca en los 299 ingredientes de `docs/ingredientes.md` y encuentra cada uno por todos sus nombres. Mutaciones, cada una con la prueba que falla: el parecido en 0,5 («manteca» y «choriso»), `like` en lugar de `starts_with` («%» y «_»), la ruta pública (la matriz y la sesión) y sin el orden por sitio («trigo»). Esa última sobrevivió al principio, y una muestra de búsquedas enseñó que se prefería un sinónimo al nombre propio: los dos tienen ya su prueba. Risk: none.
+- **L24** · 2026-12-18 · **Revisión nativa de `103e865`:** riesgo alto, por la matriz de autorización; consentida por el PO, con las miradas de riesgo y fiabilidad, y **aprobada** (`review-3ab48ad945507beb`, autoridad consumida).
+  - **R3-001 (aviso), no se cumple:** decía que ninguna migración activa `pg_trgm`. La activa `1793832862292_enable-search-extensions.sql`, desde M0, y las pruebas de integración buscan con ella.
+  - **R3-002 (sugerencia), corregida:** faltaba probar que un texto de 80 caracteres justos se acepta.
+- **L25** · 2026-12-18 · El PO, mientras revisa la lista: «Sí, empieza con las recetas mientras reviso la lista».
+- **L26** · 2026-12-18 · **T5, las recetas en la API.** Cinco rutas, dos tablas y `PUT` en CORS. RED: 17 pruebas en rojo y un archivo sin sus módulos. GREEN: las rápidas de la API y 22 de integración de las recetas, con otra cuenta y con cuatro versiones guardadas a la vez.
+  - **Mutaciones, cada una con la prueba que falla:** leer o borrar sin mirar el dueño; escribir los ingredientes antes de bloquear la fila; guardar sin transacción; no vincular; y perder el orden de los ingredientes. Sustituir sin mirar el dueño sobrevive sola, porque la relectura no encuentra la receta y deshace todo: quitando las dos comprobaciones, la prueba falla.
+  - Risk: item 2 (permisos: de quién es cada receta).
+  - **Para el PO, antes de las fotos (T6):** la cuenta del README es pública, así que cualquiera puede escribir recetas en ella, y las ve quien entre después. Con fotos, el riesgo crece. Hay que decidir si esa cuenta puede crear recetas o subir fotos.
+- **L27** · 2026-12-18 · **Revisión nativa de `0550a2a`:** riesgo alto, consentida por el PO, con las miradas de riesgo, resiliencia y fiabilidad, y **aprobada** (`review-23568a7f5d6eee66`, autoridad consumida). No encontró ninguna forma de llegar a una receta ajena.
+  - **R3-001 (aviso), corregido:** ninguna prueba enviaba un `PUT` mal hecho por HTTP.
+  - **R1-001 (aviso):** la cuenta del README, ya apuntada en L26, espera la decisión del PO.
+  - **R4-001 (aviso), aceptado:** `GET /recipes` no tiene tope. Está en ADR-0015, y se vuelve a mirar en M6.
+  - **R4-002 (aviso), aceptado:** guardar hace cinco consultas en una transacción. Son pocas filas, y la relectura da la receta tal como quedó.
+  - **R3-002 (sugerencia), sin cambio:** una receta sin ingredientes no llega al adaptador, porque el dominio la rechaza antes.
+- **L28** · 2026-12-18 · **D-READMEOPEN,** decisión del PO entre permitir recetas sin fotos, permitirlo todo o solo mirar: «Todo permitido, ya que la cuenta demo es para el tfm». La cuenta del README escribe recetas y sube fotos, como cualquier otra. **Riesgo aceptado:** quien entre puede dejar ahí un texto o una foto que verá quien entre después. Se borra a mano hasta la restauración nocturna de M6.
