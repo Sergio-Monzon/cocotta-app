@@ -20,6 +20,12 @@ FOR EACH ROW EXECUTE FUNCTION link_saved_recipes();
 DROP INDEX recipe_ingredients_unlinked;
 CREATE INDEX recipe_ingredients_by_name ON recipe_ingredients (name_key);
 
+-- And it puts right, once, any line that a name already moved before this migration left behind.
+UPDATE recipe_ingredients SET ingredient_id = names.ingredient_id
+FROM ingredient_names AS names
+WHERE recipe_ingredients.name_key = names.key
+  AND recipe_ingredients.ingredient_id IS DISTINCT FROM names.ingredient_id;
+
 -- Down Migration
 
 DROP INDEX recipe_ingredients_by_name;
