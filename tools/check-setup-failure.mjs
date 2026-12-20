@@ -2,7 +2,7 @@
 //
 // `compose.yaml` makes the API wait until every one-shot step ends with 0. If that wiring were lost,
 // a broken migration would leave an API running against a database without its schema, and every
-// other test could still pass. For each step, this replaces its command with one that fails, brings
+// other test could still pass. For each step, this replaces what it runs with a failure, brings
 // the API up, and expects Compose to fail and the API never to have started.
 //
 // It reuses the images that are already built, and builds them if they are missing. It refuses to
@@ -61,12 +61,18 @@ async function compose(files, ...args) {
   }
 }
 
+/**
+ * The Compose file that makes a step fail. It replaces its entrypoint, and not only its command, which
+ * some images pass to a program of theirs, and it only needs `sh`: not every image has Node.
+ */
+export function failingStep(step) {
+  const exit = `exit ${String(INJECTED_EXIT_CODE)}`;
+  return `services:\n  ${step}:\n    entrypoint: ['sh', '-c', '${exit}']\n    command: []\n`;
+}
+
 async function control(step, folder) {
   const override = join(folder, `${step}-fails.yaml`);
-  await writeFile(
-    override,
-    `services:\n  ${step}:\n    command: ['node', '--eval', 'process.exit(${String(INJECTED_EXIT_CODE)})']\n`,
-  );
+  await writeFile(override, failingStep(step));
   const files = ['compose.yaml', override];
   try {
     const up = await compose(files, 'up', '--detach', '--wait', 'api');
