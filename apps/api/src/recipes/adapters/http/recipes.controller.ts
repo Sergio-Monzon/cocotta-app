@@ -22,6 +22,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiTooManyRequestsResponse,
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
@@ -95,6 +96,12 @@ export class RecipesController {
     standardSchema: recipeResponseSchema,
   })
   @ApiBadRequestResponse(INVALID)
+  @ApiTooManyRequestsResponse({
+    description:
+      'The account already created 50 recipes in the last 24 hours (RECIPES_DAILY_FULL, ' +
+      'D-RATELIMIT). Deleting one gives its place back.',
+    schema: API_ERROR,
+  })
   create(
     @CurrentAccount() account: SignedInAccount,
     @ContractBody(recipeRequestSchema) recipe: RecipeRequest,
@@ -157,6 +164,12 @@ export class RecipesController {
   })
   @ApiRequestTimeoutResponse({
     description: 'The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).',
+    schema: API_ERROR,
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      'The account already stored 30 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). ' +
+      'Taking one out does not give its place back.',
     schema: API_ERROR,
   })
   @ApiUnsupportedMediaTypeResponse({

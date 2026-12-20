@@ -86,7 +86,19 @@ export async function loadRecipe(
 }
 
 /** Why a recipe could not be saved or deleted, with the texts that any screen uses. */
-export type RecipeErrorId = Extract<MessageId, 'comun.sin_conexion' | 'comun.error_servidor'>;
+export type RecipeErrorId = Extract<
+  MessageId,
+  | 'comun.sin_conexion'
+  | 'comun.error_servidor'
+  | 'comun.demasiado_rapido'
+  | 'receta.form.error.cuota'
+>;
+
+/** The refusals that waiting puts right (D-RATELIMIT, ADR-0017): nothing is wrong with the recipe. */
+const WAIT_REFUSALS: Partial<Record<string, RecipeErrorId>> = {
+  REQUESTS_TOO_FAST: 'comun.demasiado_rapido',
+  RECIPES_DAILY_FULL: 'receta.form.error.cuota',
+};
 
 /**
  * Deletes a recipe for good, with its photo. Nothing comes back when it is done, also when someone
@@ -101,7 +113,8 @@ export async function deleteRecipe(
     .DELETE('/recipes/{id}', { params: { path: { id } } })
     .catch(() => undefined);
   if (reply === undefined) return 'comun.sin_conexion';
-  return reply.response.ok || isMissing(reply) ? undefined : 'comun.error_servidor';
+  if (reply.response.ok || isMissing(reply)) return undefined;
+  return WAIT_REFUSALS[apiErrorCode(reply.error)] ?? 'comun.error_servidor';
 }
 
 /** The ingredients of the curated list that fit what a person writes, or nothing if it failed. */
@@ -143,6 +156,8 @@ export async function saveRecipe(
   if (reply === 'unanswered') return { kind: 'failed', errorId: 'comun.sin_conexion' };
   if (reply !== 'unreadable' && !reply.response.ok) {
     if (isMissing(reply)) return { kind: 'missing' };
+    const wait = WAIT_REFUSALS[apiErrorCode(reply.error)];
+    if (wait !== undefined) return { kind: 'failed', errorId: wait };
     if (reply.response.status === 400) reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
     return { kind: 'failed', errorId: 'comun.error_servidor' };
   }
@@ -158,6 +173,7 @@ export type PhotoErrorId = Extract<
   | 'receta.form.foto.error.formato'
   | 'receta.form.foto.error.tamano'
   | 'receta.form.foto.error.abrir'
+  | 'receta.form.foto.error.cuota'
   | 'receta.form.foto.error.subir'
   | 'receta.form.foto.error.quitar'
 >;
@@ -167,6 +183,8 @@ const PHOTO_REFUSALS: Partial<Record<string, PhotoErrorId>> = {
   PHOTO_FORMAT_UNSUPPORTED: 'receta.form.foto.error.formato',
   PHOTO_TOO_LARGE: 'receta.form.foto.error.tamano',
   PHOTO_UNREADABLE: 'receta.form.foto.error.abrir',
+  // Not about the photo, but the photo field is where the person sees it (D-RATELIMIT).
+  PHOTOS_DAILY_FULL: 'receta.form.foto.error.cuota',
 };
 
 /**

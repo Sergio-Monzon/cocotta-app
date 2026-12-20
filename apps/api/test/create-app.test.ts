@@ -54,6 +54,24 @@ describe('createApp', () => {
     app = undefined;
   });
 
+  // D-RATELIMIT: whoever sends too much is refused before any guard, also without a session.
+  it('refuses an address that sends more requests in a minute than it may', async () => {
+    const started = await start();
+    const from = { 'x-forwarded-for': '203.0.113.7' };
+    const statuses: number[] = [];
+    // A few more than 600, because the bucket fills again a little while they go.
+    for (let n = 0; n < 620; n += 1) {
+      statuses.push(
+        (await started.inject({ method: 'GET', url: '/me', headers: from })).statusCode,
+      );
+    }
+    expect(statuses.slice(0, 600)).toEqual(Array.from({ length: 600 }, () => 401));
+    expect(statuses.at(-1)).toBe(429);
+    expect(
+      (await started.inject({ method: 'GET', url: '/health', headers: from })).statusCode,
+    ).toBe(200);
+  });
+
   // The pool connects on the first query, and `/health` sends none: the API starts, and says it is
   // up, while Neon is still waking up or before the database answers at all.
   it('starts and answers /health without reaching the database', async () => {

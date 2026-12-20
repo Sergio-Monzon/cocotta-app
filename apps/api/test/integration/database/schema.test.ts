@@ -40,6 +40,7 @@ const COLUMNS = {
     'recipe_id',
     'unit',
   ],
+  photo_uploads: ['account_id', 'uploaded_at'],
   recipes: [
     'account_id',
     'active_minutes',

@@ -26,6 +26,7 @@ paths:
 - Las pruebas HTTP pasan por el adaptador real de Fastify, con `app.inject`. Sin Docker, `testingAppModule` (`test/support/testing-app.ts`) monta `AppModule` con su _guard_ y su filtro, y sustitutos del proveedor de identidad, de la tabla de cuentas y de las tablas del alta (`test/support/sign-up-fakes.ts`); las de integración usan `AppModule.forRoot`, con Postgres y el emulador.
 - Las dependencias de un controlador van en el constructor con su tipo, sin `@Inject()`, salvo los puertos, que necesitan su _token_.
 - CORS deniega por defecto. Los orígenes salen de `CORS_ALLOWED_ORIGINS`, nunca `*`. Permite `GET`, `HEAD`, `POST`, `PUT`, `PATCH` y `DELETE`, con las cabeceras `Authorization` y `Content-Type` y sin credenciales; un endpoint con otro método u otra cabecera lo añade en `shared/http/cors.ts` (ADR-0002).
+- **Los límites de peticiones** (ADR-0017): cada cuenta y cada dirección tienen su cubo por minuto, y una ruta nueva entra en los dos sin hacer nada. Una escritura que llena Neon o R2 lleva además su cuota de 24 horas, comprobada en el caso de uso antes de leer nada caro, como la de recetas y la de fotos. El límite por minuto nunca se cuenta en la base de datos.
 
 ## Configuración
 

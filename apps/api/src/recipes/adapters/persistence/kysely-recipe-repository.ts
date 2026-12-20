@@ -30,6 +30,16 @@ export class KyselyRecipeRepository implements RecipeRepository {
     });
   }
 
+  async createdInLastDay(accountId: string): Promise<number> {
+    const { count } = await this.db
+      .selectFrom('recipes')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('account_id', '=', accountId)
+      .where('created_at', '>', sql<Date>`now() - interval '1 day'`)
+      .executeTakeFirstOrThrow();
+    return Number(count);
+  }
+
   async replace(
     accountId: string,
     id: string,

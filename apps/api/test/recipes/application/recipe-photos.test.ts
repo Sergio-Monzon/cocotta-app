@@ -11,7 +11,11 @@ import { SetRecipePhoto } from '../../../src/recipes/application/use-cases/set-r
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
-import { fakeDiscardedPhotos, fakeObjectStorage } from '../../support/photo-fakes.js';
+import {
+  fakeDiscardedPhotos,
+  fakeObjectStorage,
+  fakePhotoUploads,
+} from '../../support/photo-fakes.js';
 import { fakeRecipeRepository } from '../../support/recipe-fakes.js';
 
 const signedIn = (id: string): SignedInAccount => ({
@@ -87,6 +91,7 @@ async function setUp() {
   };
   const recipeOf = async (account: SignedInAccount) =>
     (await new CreateRecipe(repository, views).execute(account, recipe)).id;
+  const { uploads, counts } = fakePhotoUploads();
   const id = await recipeOf(ANA);
   return {
     id,
@@ -98,10 +103,21 @@ async function setUp() {
     notes: bin.notes,
     storage,
     emptyBin,
-    set: new SetRecipePhoto(repository, bin.discarded, images, storage, emptyBin, views, () => {
-      keys += 1;
-      return `key-${String(keys)}`;
-    }),
+    set: new SetRecipePhoto(
+      repository,
+      bin.discarded,
+      images,
+      storage,
+      emptyBin,
+      views,
+      () => {
+        keys += 1;
+        return `key-${String(keys)}`;
+      },
+      uploads,
+    ),
+    uploadsOf: (account: SignedInAccount) => counts.get(account.id) ?? 0,
+    fillUploads: (account: SignedInAccount, n: number) => counts.set(account.id, n),
     removePhoto: new RemoveRecipePhoto(repository, emptyBin),
     remove: new DeleteRecipe(repository, emptyBin),
     photoOf: async () => (await new GetMyRecipe(repository, views).execute(ANA, id)).photo,
@@ -293,5 +309,29 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
     finish();
     await Promise.all(two);
     await expect(set.execute(ANA, id, upload('later'))).resolves.toBeDefined();
+  });
+});
+
+// R2 has no spending cap, and the account of the README is public (D-RATELIMIT).
+describe('how many photos an account stores in a day', () => {
+  it('counts each one stored, and refuses the 31st before reading it', async () => {
+    const { set, id, files, uploadsOf, fillUploads } = await setUp();
+    await set.execute(ANA, id, upload('one'));
+    expect(uploadsOf(ANA)).toBe(1);
+
+    fillUploads(ANA, 30);
+    const unread = upload('two');
+    await expect(set.execute(ANA, id, unread)).rejects.toEqual(
+      new CodedError(CODES.PHOTOS_DAILY_FULL),
+    );
+    expect([...files.keys()]).toEqual(['key-1/large.webp', 'key-1/small.webp']);
+    expect(uploadsOf(ANA)).toBe(30);
+  });
+
+  it('counts nothing for a photo that could not be stored', async () => {
+    const { set, id, state, uploadsOf } = await setUp();
+    state.down = true;
+    await expect(set.execute(ANA, id, upload('one'))).rejects.toBeDefined();
+    expect(uploadsOf(ANA)).toBe(0);
   });
 });

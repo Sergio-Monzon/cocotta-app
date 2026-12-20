@@ -4,6 +4,7 @@ import { CODES } from '../../../shared/errors/codes.js';
 import type { DiscardedPhotos } from '../ports/discarded-photos.js';
 import type { ImageProcessor } from '../ports/image-processor.js';
 import type { ObjectStorage } from '../ports/object-storage.js';
+import type { PhotoUploads } from '../ports/photo-uploads.js';
 import type { RecipeRepository } from '../ports/recipe-repository.js';
 import type { EmptyPhotoBin } from './empty-photo-bin.js';
 import { photoFiles } from './photo-files.js';
@@ -17,6 +18,12 @@ const MAX_AT_ONCE = 8;
 
 /** Of those, the ones of the same account: nobody can take the places of everyone else. */
 const MAX_AT_ONCE_FOR_ONE = 2;
+
+/**
+ * Photos that an account stores in 24 hours (D-RATELIMIT, ADR-0017). R2 has no spending cap, and the
+ * account of the README is public. Taking one out does not give its place back: each one was paid.
+ */
+export const PHOTOS_PER_DAY = 30;
 
 /**
  * Gives a recipe its photo, in place of the one it had (D-PHOTOS, ADR-0016). Nothing is read until
@@ -37,6 +44,7 @@ export class SetRecipePhoto {
     private readonly bin: EmptyPhotoBin,
     private readonly views: RecipeViews,
     private readonly newPhotoKey: () => string,
+    private readonly uploads: PhotoUploads,
   ) {}
 
   async execute(
@@ -46,6 +54,9 @@ export class SetRecipePhoto {
   ): Promise<RecipeView> {
     if ((await this.recipes.find(account.id, id)) === undefined) {
       throw new CodedError(CODES.RECIPE_NOT_FOUND);
+    }
+    if ((await this.uploads.inLastDay(account.id)) >= PHOTOS_PER_DAY) {
+      throw new CodedError(CODES.PHOTOS_DAILY_FULL);
     }
     const own = this.running.filter((accountId) => accountId === account.id).length;
     if (this.running.length >= MAX_AT_ONCE || own >= MAX_AT_ONCE_FOR_ONE) {
@@ -79,6 +90,7 @@ export class SetRecipePhoto {
       await this.bin.execute();
       throw new CodedError(CODES.RECIPE_NOT_FOUND);
     }
+    await this.uploads.record(account.id);
     return this.views.recipe(recipe);
   }
 }

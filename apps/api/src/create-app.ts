@@ -5,7 +5,13 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { AppModule } from './app.module.js';
 import type { PhotoStorageSettings } from './recipes/adapters/storage/photo-storage-settings.js';
+import { CODES } from './shared/errors/codes.js';
 import type { corsOptions } from './shared/http/cors.js';
+import {
+  clientAddressOf,
+  PER_ADDRESS_PER_MINUTE,
+  RequestLimiter,
+} from './shared/http/request-limiter.js';
 
 /** What `main.ts` reads from the environment and checks before the app exists. */
 export interface ApiSettings {
@@ -38,6 +44,7 @@ export async function createApp(
   );
 
   app.enableCors(cors);
+  limitEachAddress(app, new RequestLimiter(PER_ADDRESS_PER_MINUTE));
 
   // Cloud Run and Docker stop a container with SIGTERM, and kill it if it is still running 10
   // seconds later. With this, the signal closes the server and runs the shutdown hooks of NestJS,
@@ -47,6 +54,31 @@ export async function createApp(
   closeKeptAliveConnectionsOnShutdown(app);
 
   return app;
+}
+
+/**
+ * Refuses the requests of an address that sends more in a minute than it may (D-RATELIMIT, ADR-0017),
+ * before anything else reads them, also those with no session. After CORS, so that the web can read
+ * the refusal. `/health` is never refused: Google asks it to know whether the API is up.
+ */
+export function limitEachAddress(app: NestFastifyApplication, limiter: RequestLimiter): void {
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRequest', (request, reply, done) => {
+      const source = clientAddressOf(
+        request.headers['x-forwarded-for'],
+        request.socket.remoteAddress,
+      );
+      if (request.url === '/health' || limiter.take(source)) {
+        done();
+        return;
+      }
+      void reply
+        .code(429)
+        .header('retry-after', '60')
+        .send({ statusCode: 429, code: CODES.REQUESTS_TOO_FAST });
+    });
 }
 
 /**

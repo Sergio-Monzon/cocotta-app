@@ -149,6 +149,18 @@ describe('a new recipe', () => {
       true,
     ],
     ['the answer is outside the contract', json({}), /algo ha fallado/, true],
+    [
+      'the account sends too many requests',
+      json({ statusCode: 429, code: 'REQUESTS_TOO_FAST' }, 429),
+      /vas muy rápido/,
+      false,
+    ],
+    [
+      'the account created 50 recipes in a day',
+      json({ statusCode: 429, code: 'RECIPES_DAILY_FULL' }, 429),
+      /ya has creado 50 recetas en las últimas 24 horas/,
+      false,
+    ],
   ] as const)('says it when %s', async (_, answer, text, isBug) => {
     const { reportError } = openForm('/recipes/new', { 'POST /recipes': answer });
     write('Título', 'Croquetas');

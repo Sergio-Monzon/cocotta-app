@@ -22,6 +22,10 @@ const STATUS = {
   // A recipe (ADR-0015). One of someone else answers the same 404 as one that never was.
   [CODES.RECIPE_INVALID]: 400,
   [CODES.RECIPE_NOT_FOUND]: 404,
+  // Too many, at once or in a day (D-RATELIMIT): the same request works later.
+  [CODES.REQUESTS_TOO_FAST]: 429,
+  [CODES.RECIPES_DAILY_FULL]: 429,
+  [CODES.PHOTOS_DAILY_FULL]: 429,
   // A file for a route that takes none, and the photo of a recipe (ADR-0016).
   [CODES.CONTENT_TYPE_UNSUPPORTED]: 415,
   [CODES.PHOTO_FORMAT_UNSUPPORTED]: 415,

@@ -3,6 +3,11 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 
 import { AccountsModule } from './accounts/accounts.module.js';
 import { SessionGuard } from './accounts/adapters/http/session.guard.js';
+import {
+  ACCOUNT_REQUEST_LIMITER,
+  PER_ACCOUNT_PER_MINUTE,
+  RequestLimiter,
+} from './shared/http/request-limiter.js';
 import { IdentityModule } from './accounts/adapters/identity/identity.module.js';
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { HealthModule } from './health/health.module.js';
@@ -29,6 +34,10 @@ export interface AppSettings {
   providers: [
     // Every route of every module, also those of a test, asks for a session with a verified email
     // unless it says otherwise: it denies by default (ADR-0011).
+    {
+      provide: ACCOUNT_REQUEST_LIMITER,
+      useFactory: () => new RequestLimiter(PER_ACCOUNT_PER_MINUTE),
+    },
     { provide: APP_GUARD, useClass: SessionGuard },
     // Answers a coded error with its status and body, and sends to Sentry, when it is on, every
     // error that ends in a 5xx (ADR-0006, ADR-0011).

@@ -174,6 +174,7 @@ describe('saving a recipe with its photo', () => {
     ['PHOTO_FORMAT_UNSUPPORTED', 415, /ese archivo no vale/],
     ['PHOTO_TOO_LARGE', 413, /pesa más de 10 MB/],
     ['PHOTO_UNREADABLE', 422, /no hemos podido abrir esa foto/],
+    ['PHOTOS_DAILY_FULL', 429, /ya has subido 30 fotos en las últimas 24 horas/],
   ])('says what is wrong with the photo when the API answers %s', async (code, status, text) => {
     await newRecipe({ [`PUT ${PHOTO}`]: json({ statusCode: status, code }, status) });
     choose(jpeg());

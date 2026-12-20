@@ -177,3 +177,21 @@ describe('the allergens of a recipe (D-ALLERGENLOCK)', () => {
     expect(recipe.addedAllergens).toEqual(['eggs', 'celery']);
   });
 });
+
+// The account of the README is public: it must not fill the database of everyone (D-RATELIMIT).
+describe('how many recipes an account creates in a day', () => {
+  it('takes 50, refuses one more without saving it, and gives a place back for one deleted', async () => {
+    const { create, list, remove } = recipes();
+    const ids: string[] = [];
+    for (let n = 0; n < 50; n += 1) ids.push((await create.execute(ANA, croquetas())).id);
+
+    await expect(create.execute(ANA, croquetas())).rejects.toEqual(
+      new CodedError(CODES.RECIPES_DAILY_FULL),
+    );
+    expect(await list.execute(ANA)).toHaveLength(50);
+    await expect(create.execute(BEA, croquetas())).resolves.toBeDefined();
+
+    await remove.execute(ANA, ids[0] ?? '');
+    await expect(create.execute(ANA, croquetas())).resolves.toBeDefined();
+  });
+});

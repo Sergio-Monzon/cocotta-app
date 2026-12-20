@@ -22,6 +22,13 @@ export class AnswerErrorsFilter extends ReportServerErrorsFilter {
     // A 4xx is the expected answer to a wrong request, so it is neither reported nor logged: NestJS
     // sends an `HttpException` exactly that way, with its object as the body.
     if (answer !== undefined && answer.statusCode < 500) {
+      // When to try again, as HTTP says for a 429 (D-RATELIMIT): a minute fills the bucket again.
+      if (answer.code === 'REQUESTS_TOO_FAST') {
+        host
+          .switchToHttp()
+          .getResponse<{ header: (name: string, value: string) => void }>()
+          .header('retry-after', '60');
+      }
       super.catch(new HttpException(answer, answer.statusCode), host);
       return;
     }
