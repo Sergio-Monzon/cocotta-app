@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Redirect, Route, Router, Switch } from 'wouter';
@@ -137,6 +137,25 @@ function shows(text: string): boolean {
 // sends whoever has none to sign in. Where an account without its email verified goes (D-PASSWORD)
 // is the gate's, below, which the app puts around every route.
 describe('RequireSession', () => {
+  // A tab that the phone froze sees the next person without ever seeing the sign-out of the first one.
+  // What the first one had on the screen must not stay for the second.
+  it('starts the screen again for another person, and not for a new token of the same one', async () => {
+    const { tell } = await openAt(
+      '/private',
+      <RequireSession>
+        <input aria-label="Draft" />
+      </RequireSession>,
+    );
+    const ana = fakeUser({ uid: 'ana' });
+    tell(ana);
+    fireEvent.change(screen.getByLabelText('Draft'), { target: { value: 'of Ana' } });
+    tell(ana);
+    expect(screen.getByLabelText<HTMLInputElement>('Draft').value).toBe('of Ana');
+
+    tell(fakeUser({ uid: 'berta' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Draft').value).toBe('');
+  });
+
   it('shows nothing, and goes nowhere, while the page does not know the session', async () => {
     const { location } = await openAt('/private');
 

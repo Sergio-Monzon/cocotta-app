@@ -353,6 +353,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                                 id={id}
                                 client={apiClient}
                                 reportError={reportError}
+                                accountId={session.accountId}
                               />
                             </RequireSession>
                           )}

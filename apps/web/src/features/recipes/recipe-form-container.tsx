@@ -26,7 +26,7 @@ import {
   type PhotoErrorId,
   type RecipeOutcome,
 } from './recipes';
-import { forgetUnsaved, keepUnsaved, unsavedRecipes } from './unsaved-recipes';
+import { detachUnsaved, forgetUnsaved, keepUnsaved, unsavedRecipes } from './unsaved-recipes';
 
 interface Props {
   /** The API client of the page, which signs its requests with the token of the session. */
@@ -44,7 +44,7 @@ export function NewRecipeContainer(props: Props) {
 
 /** «Editar la receta» at `/recipes/:id/edit`, behind `RequireSession`: it asks for the recipe first. */
 export function EditRecipeContainer({ id, ...props }: Props & { id: string }) {
-  const { client, reportError } = props;
+  const { client, reportError, accountId } = props;
   const [load, setLoad] = useState<RecipeOutcome | { readonly kind: 'loading' }>({
     kind: 'loading',
   });
@@ -53,12 +53,14 @@ export function EditRecipeContainer({ id, ...props }: Props & { id: string }) {
   useEffect(() => {
     let current = true;
     void loadRecipe({ client, reportError }, id).then((outcome) => {
-      if (current) setLoad(outcome);
+      if (!current) return;
+      if (outcome.kind === 'missing') detachUnsaved(accountId(), id);
+      setLoad(outcome);
     });
     return () => {
       current = false;
     };
-  }, [client, reportError, id, attempt]);
+  }, [client, reportError, accountId, id, attempt]);
 
   if (load.kind === 'loaded') {
     return (
@@ -66,6 +68,7 @@ export function EditRecipeContainer({ id, ...props }: Props & { id: string }) {
         recipe={load.recipe}
         {...props}
         onMissing={() => {
+          detachUnsaved(accountId(), id);
           setLoad({ kind: 'missing' });
         }}
       />
@@ -105,15 +108,20 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
  * form that is done (ADR-0012).
  *
  * Every change stays in this browser until the recipe is saved, so that «Mis recetas» can offer to go
- * on with it (D-FORMRECOVERY), also after «Cancelar». The photo goes after the recipe: if only the
+ * on with it (D-FORMRECOVERY), also after «Cancelar». The form of a saved recipe goes on with them by
+ * itself, as when the page is loaded again or the session expired, and says so: the first key pressed
+ * would write over them otherwise. What the person writes while it saves is saved right after.
+ *
+ * The photo goes after the recipe: if only the
  * photo fails, the recipe is saved, the form says so, and saving again only changes that recipe.
  */
 function RecipeForm({ recipe, client, reportError, accountId, onMissing }: RecipeFormProps) {
   const [, navigate] = useLocation();
   const history = useHistoryState<unknown>();
   const origin = formOrigin(history);
+  const [asked] = useState(() => unsavedKeyFrom(history));
   const [unsaved] = useState(() => {
-    const key = unsavedKeyFrom(history);
+    const key = asked ?? recipe?.id;
     return unsavedRecipes(accountId()).find((copy) => copy.key === key);
   });
   // A new recipe gets a key of its own, so that two of them never take the place of each other.
@@ -121,7 +129,10 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
   const [draft, setDraft] = useState(
     () => unsaved?.draft ?? (recipe === undefined ? emptyDraft() : draftOf(recipe)),
   );
-  const [savedId, setSavedId] = useState(recipe?.id);
+  const [resumed, setResumed] = useState(unsaved !== undefined && asked === undefined);
+  // What the form has now, for whoever waits for the API meanwhile.
+  const latest = useRef(draft);
+  const savedId = useRef(recipe?.id);
   const stored: Photo =
     recipe?.photo == null ? { kind: 'none' } : { kind: 'stored', src: recipe.photo.large };
   const [photo, setPhoto] = useState<Photo>(stored);
@@ -149,9 +160,18 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
   const checked = checkDraft(draft);
   const errors: DraftErrors = refusals === 0 || checked.ok ? {} : checked.errors;
 
+  function keep() {
+    keepUnsaved(accountId(), {
+      key: unsavedKey,
+      recipeId: savedId.current ?? null,
+      draft: latest.current,
+    });
+  }
+
   function change(next: RecipeDraft) {
+    latest.current = next;
     setDraft(next);
-    keepUnsaved(accountId(), { key: unsavedKey, recipeId: savedId ?? null, draft: next });
+    keep();
   }
 
   function choosePhoto(file: File) {
@@ -169,47 +189,59 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
   async function save() {
     if (busy.current) return;
     setFailureId(undefined);
-    if (!checked.ok) {
-      setRefusals((count) => count + 1);
-      return;
-    }
     busy.current = true;
     setSaving(true);
-    await send(checked.request);
+    let again = true;
+    while (again) {
+      const sent = latest.current;
+      const ready = checkDraft(sent);
+      if (!ready.ok) {
+        setRefusals((count) => count + 1);
+        break;
+      }
+      again = await send(ready.request, sent);
+    }
     busy.current = false;
     if (onScreen.current) setSaving(false);
   }
 
-  async function send(request: RecipeRequest) {
-    const outcome = await saveRecipe({ client, reportError }, savedId, request);
+  /** Saves `sent`, and says whether the person wrote more meanwhile, which has to be saved too. */
+  async function send(request: RecipeRequest, sent: RecipeDraft): Promise<boolean> {
+    const outcome = await saveRecipe({ client, reportError }, savedId.current, request);
     if (outcome.kind === 'failed') {
       setFailureId(outcome.errorId);
-      return;
+      return false;
     }
     if (outcome.kind === 'missing') {
       onMissing?.();
-      return;
+      return false;
+    }
+    const { id } = outcome.recipe;
+    savedId.current = id;
+    if (latest.current !== sent) {
+      // If it fails now, what is kept changes this recipe, and is not a new one.
+      keep();
+      return true;
     }
     forgetUnsaved(accountId(), unsavedKey);
-    const { id } = outcome.recipe;
-    setSavedId(id);
     // Also if the person left meanwhile: they asked for both to be saved.
     if (photo.kind === 'chosen' || (photo.kind === 'none' && outcome.recipe.photo !== null)) {
       const wrong = await savePhoto({ client }, id, photo.kind === 'chosen' ? photo.file : null);
       if (wrong !== undefined) {
         if (photo.kind === 'none') {
           setFailureId(wrong);
-          return;
+          return false;
         }
         if (wrong !== 'receta.form.foto.error.subir') setPhotoErrorId(wrong);
         setFailureId('receta.form.foto.error.subir');
-        return;
+        return false;
       }
     }
-    if (!onScreen.current) return;
+    if (!onScreen.current) return false;
     handOverSavedRecipe();
     if (origin === 'recipe') window.history.back();
     else navigate(recipeHref(id), { replace: true });
+    return false;
   }
 
   return (
@@ -217,6 +249,17 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
       editing={recipe !== undefined}
       draft={draft}
       onChange={change}
+      onDiscardChanges={
+        resumed && recipe !== undefined
+          ? () => {
+              const saved = draftOf(recipe);
+              latest.current = saved;
+              setDraft(saved);
+              setResumed(false);
+              forgetUnsaved(accountId(), unsavedKey);
+            }
+          : undefined
+      }
       photoSrc={photo.kind === 'none' ? null : photo.src}
       photoErrorId={photoErrorId}
       onChoosePhoto={choosePhoto}
@@ -241,7 +284,9 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
       onCancel={() => {
         if (origin !== undefined) window.history.back();
         else
-          navigate(savedId === undefined ? RECIPES_PATH : recipeHref(savedId), { replace: true });
+          navigate(savedId.current === undefined ? RECIPES_PATH : recipeHref(savedId.current), {
+            replace: true,
+          });
       }}
     />
   );

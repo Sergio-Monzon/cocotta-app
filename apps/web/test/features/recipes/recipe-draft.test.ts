@@ -169,6 +169,10 @@ describe('the quantity of an ingredient (D-INGLINE)', () => {
     ['0,5', 0.5],
     ['0.5', 0.5],
     [' 2 ', 2],
+    // A point before three digits is of thousands in Spanish. After a 0 it can only be a decimal one.
+    ['1.500', 1500],
+    ['1.234,5', 1234.5],
+    ['0.500', 0.5],
   ])('reads «%s»', (text, quantity) => {
     expect(quantityOf(text)).toBe(quantity);
   });

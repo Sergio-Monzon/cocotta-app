@@ -259,6 +259,8 @@
   "receta.form.paso.subir.a11y": "Subir el paso {n}",
   "receta.form.raciones": "Raciones",
   "receta.form.raciones.error": "escribe un número entre 1 y 50.",
+  "receta.form.recuperada": "seguimos por donde lo dejaste: estos cambios todavía no están guardados.",
+  "receta.form.recuperada.descartar": "Descartar los cambios",
   "receta.form.tiempo": "Tiempo y raciones",
   "receta.form.tiempo.activo": "Activo, en minutos",
   "receta.form.tiempo.activo.error": "escribe un número entre 1 y 1440, que son 24 horas.",

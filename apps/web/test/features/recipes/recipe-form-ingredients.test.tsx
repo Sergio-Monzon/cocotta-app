@@ -21,6 +21,7 @@ import {
 // The ingredients of the form and their sheet (G2 § 16, rc10 and rc11), as a person uses them.
 
 beforeEach(() => {
+  localStorage.clear();
   vi.stubGlobal('scrollTo', vi.fn());
 });
 

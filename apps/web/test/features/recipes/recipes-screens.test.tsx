@@ -133,7 +133,14 @@ function open(path: string, answers: Record<string, Answer>) {
               />
             </Route>
             <Route path="/recipes/:id">
-              {({ id }) => <RecipeContainer id={id} client={client} reportError={reportError} />}
+              {({ id }) => (
+                <RecipeContainer
+                  id={id}
+                  client={client}
+                  reportError={reportError}
+                  accountId={() => undefined}
+                />
+              )}
             </Route>
           </Switch>
         </ScreenFocus>
