@@ -28,4 +28,7 @@ export const Thumb: Story = { args: { size: 'thumb', alt: '' } };
 /** rc5: «Sin foto». */
 export const DetailWithoutPhoto: Story = { args: { src: null } };
 
+/** Its link expired, or the storage does not answer: what it shows takes its place. */
+export const Broken: Story = { args: { src: 'data:image/webp;base64,', alt: 'Un plato hondo' } };
+
 export const ThumbWithoutPhoto: Story = { args: { src: null, size: 'thumb', alt: '' } };

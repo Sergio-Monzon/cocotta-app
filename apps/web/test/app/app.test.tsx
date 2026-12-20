@@ -1182,8 +1182,26 @@ describe('App', () => {
       expect(window.location.pathname).toBe('/recipes');
     });
 
+    it('opens the form of a new recipe, and not the page of one called «new»', async () => {
+      await renderSignedInAt('/recipes/new', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Nueva receta' });
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/recipes');
+    });
+
+    it('opens the form that changes a recipe, whose «Volver» goes to its page', async () => {
+      await renderSignedInAt('/recipes/one/edit', true);
+
+      await screen.findByText(/cargando la receta/);
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/recipes/one');
+    });
+
     it.each([
       ['/recipes', '/sign-in?next=%2Frecipes'],
+      ['/recipes/new', '/sign-in?next=%2Frecipes%2Fnew'],
+      ['/recipes/one/edit', '/sign-in?next=%2Frecipes%2Fone%2Fedit'],
       ['/recipes/one', '/sign-in?next=%2Frecipes%2Fone'],
     ])('sends whoever is signed out from %s to c1, with the way back to it', async (path, to) => {
       await renderSignedOutAt(path);

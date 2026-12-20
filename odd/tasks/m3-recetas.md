@@ -47,7 +47,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [x] T7 — Borrar la cuenta con recetas y fotos (S8). **SEG** Hecha el 19/12/2026, en `feat/m3-photos`. Ruta: directa.
 - [ ] T8 — La web: componentes nuevos y las cuatro pantallas, con axe en los cuatro temas (S1-S7). Ruta: directa, en `feat/m3-web`.
   - [x] T8.1 — «Mis recetas», la ficha y borrar (rc1, rc2, rc4, rc5 y rc6), y las fotos en la CSP.
-  - [ ] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
+  - [x] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
   - [ ] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
 - [ ] T9 — R2 y el despliegue, con el PO (S7). **La API ya no arranca sin las variables `PHOTO_STORAGE_*`:** van antes del próximo despliegue, también en `check:deploy-config` y en la guía. Y la web no se compila sin `VITE_PHOTO_STORAGE_URL`, que falta en el trabajo de despliegue de `ci.yml`.
 - [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
@@ -125,3 +125,9 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **F6 a F9, bajas:** archivos de una cuenta borrada durante una subida, un 500 al cancelar una subida, redirecciones del almacén y nombres de archivo hacia Sentry. Risk: item 3 (claves y columnas nuevas, sin publicar), item 4 (subidas a la vez).
 - **L34** · 2026-12-19 · El PO abrió el PR 84 contra `main` con el arreglo del alta (F3) y pidió seguir mientras tanto. Auto-fix lo bloqueó el control de permisos de la sesión.
 - **L35** · 2026-12-19 · **T8.1, la lista, la ficha y borrar.** Componentes nuevos: `ButtonLink` y `RecipePhoto`; `AllergenTag` aprende «Sin alérgenos declarados» para lo que nadie ha publicado. Diferencias con el boceto, por las reglas de la web: «Borrar la receta» es un botón neutro y no un texto subrayado, porque actúa y no lleva a ningún sitio; la foto usa la proporción 3:2 de G1 en vez de los 210 px dibujados; y la nota de un ingrediente va en su propia línea, como en rc7, porque el catálogo no tiene un texto que la una con una coma.
+- **L36** · 2026-12-19 · **Revisión nativa de T8.1,** consentida por el PO: aprobada (`review-31e9fadbb36f75af`), sin nada grave. Se toma un aviso: si el enlace de una foto caduca con la página abierta, `RecipePhoto` dice qué mostraba en vez de una imagen rota. Las rutas del formulario que faltaban llegan con T8.2, y la variable del despliegue, con T9.
+- **L37** · 2026-12-19 · **T8.2, el formulario y la hoja de ingredientes.** Componentes nuevos: `TextArea`, `SelectField` y `Combobox`. Elecciones de Claude dentro de G2 § 16:
+  - «Sin indicar» es una cuarta opción de la dificultad, que nunca sale elegida, para que se llegue a ella como a las demás.
+  - «Usar «…» tal cual» solo sale cuando la lista ya contestó y no tiene ese nombre: nada ofrece quitar lo que contiene un ingrediente (D-ALLERGENLOCK).
+  - El aviso de la etiqueta calla lo que la receta ya declara.
+  - «10 080» lleva un espacio que no se parte, también en el catálogo de G2.

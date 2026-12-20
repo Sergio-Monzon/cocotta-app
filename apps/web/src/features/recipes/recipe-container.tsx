@@ -4,10 +4,10 @@ import { useLocation } from 'wouter';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
-import { handOverDeletedRecipe } from './recipe-handover';
+import { clearSavedRecipe, handOverDeletedRecipe, peekSavedRecipe } from './recipe-handover';
 import { RECIPES_PATH } from './recipe-routes';
 import { RecipeNoticeView, RecipeView } from './recipe-view';
-import { deleteRecipe, loadRecipe, type DeleteRecipeErrorId, type RecipeOutcome } from './recipes';
+import { deleteRecipe, loadRecipe, type RecipeErrorId, type RecipeOutcome } from './recipes';
 
 interface RecipeContainerProps {
   /** The id of the recipe, from the address. */
@@ -20,7 +20,7 @@ interface RecipeContainerProps {
 
 interface Deletion {
   readonly step: 'idle' | 'confirming' | 'deleting';
-  readonly errorId?: DeleteRecipeErrorId | undefined;
+  readonly errorId?: RecipeErrorId | undefined;
 }
 
 /**
@@ -38,6 +38,15 @@ export function RecipeContainer({ id, client, reportError }: RecipeContainerProp
   // A ref, and not the state, so that two presses before React renders again delete once.
   const deleting = useRef(false);
   const onScreen = useOnScreen();
+  const [saved] = useState(peekSavedRecipe);
+  // One render after the recipe, so that its live region is there before the message goes in.
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    clearSavedRecipe();
+  }, []);
+  useEffect(() => {
+    if (load.kind === 'loaded') setJustSaved(saved);
+  }, [load.kind, saved]);
 
   useEffect(() => {
     let current = true;
@@ -79,6 +88,7 @@ export function RecipeContainer({ id, client, reportError }: RecipeContainerProp
   return (
     <RecipeView
       recipe={recipe}
+      justSaved={justSaved}
       confirming={deletion.step === 'confirming'}
       deleting={deletion.step === 'deleting'}
       errorId={deletion.errorId}

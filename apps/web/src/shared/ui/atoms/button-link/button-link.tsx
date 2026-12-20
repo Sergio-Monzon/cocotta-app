@@ -16,6 +16,8 @@ interface ButtonLinkProps {
   /** Primary for the way forward of the screen, and secondary for any other (G2 § 0.2). */
   variant?: 'primary' | 'secondary';
   size?: ButtonSize;
+  /** What its entry of the history carries, such as which screen opened it. Never about a person. */
+  state?: object;
 }
 
 /**
@@ -30,10 +32,15 @@ export function ButtonLink({
   icon,
   variant = 'primary',
   size = 'min',
+  state,
 }: ButtonLinkProps) {
   const intl = useIntl();
   return (
-    <RouteLink href={href} className={[styles.button, styles[variant], styles[size]].join(' ')}>
+    <RouteLink
+      href={href}
+      state={state}
+      className={[styles.button, styles[variant], styles[size]].join(' ')}
+    >
       {icon !== undefined && <Icon name={icon} />}
       {intl.formatMessage({ id: labelId })}
     </RouteLink>

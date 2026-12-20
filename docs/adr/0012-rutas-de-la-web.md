@@ -84,6 +84,7 @@ Medidas el 25/11/2026 con bundlejs (esbuild, minificado), con React fuera del c�
 | `/sign-up` | c4, crear la cuenta (D-SIGNUPROUTE). La confirma T11.2, que la añade a esta tabla | T11.2 |
 | `/recipes` | rc1 a rc3, «Mis recetas» (G2 § 16). Con sesión y el correo verificado, como `/settings`. Se llega desde un botón de la portada, hasta que M4 traiga la barra de pestañas | M3, T8 |
 | `/recipes/:id` | rc4 a rc6, la ficha de una receta, con «Volver» a «Mis recetas» en la cabecera. Una receta ajena y una que no existe dan la misma pantalla. Al borrarla, «Mis recetas» ocupa su lugar en el historial y lo dice una vez; el título pasa en memoria, nunca en la dirección ni en el historial | M3, T8 |
+| `/recipes/new` y `/recipes/:id/edit` | rc7 a rc11, el formulario, para una receta nueva o para cambiarla. «Volver» de la cabecera va a «Mis recetas» o a la ficha. Al guardar, la ficha ocupa su lugar en el historial o, si el formulario se abrió desde ella, se vuelve a la suya, así que «Atrás» nunca lleva a un formulario terminado. Esa marca va en el estado del historial y solo dice qué pantalla lo abrió | M3, T8 |
 | `/onboarding` | 17a, la pregunta del onboarding, con 17b como su estado con una opción elegida (D-ONBOARDINGROUTE) | T11.4 |
 
 - **c15, la sesión caducada, no tiene dirección:** tapa el contenido de la pantalla en la que está, sin cambiar de dirección.

@@ -1,0 +1,5 @@
+/* The surface and the padding of the sheet that holds the field. */
+.sheet {
+  padding: var(--cc-space-gutter);
+  background: var(--cc-color-surface-raised);
+}

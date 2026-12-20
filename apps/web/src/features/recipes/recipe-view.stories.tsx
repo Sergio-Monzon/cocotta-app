@@ -24,6 +24,7 @@ const meta = {
     ),
   ],
   args: {
+    justSaved: false,
     confirming: false,
     deleting: false,
     onAskDelete: () => undefined,
@@ -91,6 +92,9 @@ export const Unfinished: Story = {
 
 /** rc6: it asks before it deletes. */
 export const Confirming: Story = { args: { confirming: true } };
+
+/** After saving it in the form. */
+export const JustSaved: Story = { args: { justSaved: true } };
 
 export const Deleting: Story = { args: { deleting: true } };
 

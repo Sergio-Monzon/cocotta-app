@@ -30,6 +30,11 @@ const ALLERGENS = {
 
 export type Allergen = keyof typeof ALLERGENS;
 
+/** The id in the catalog of the name of an allergen, for a screen that names one outside the tag. */
+export function allergenNameId(allergen: Allergen): MessageId {
+  return ALLERGENS[allergen];
+}
+
 /** The three levels of spice, each with its own icon of G1 and its band of the board (D-SPICE). */
 const SPICE_LEVELS = {
   1: { icon: 'calor-1', band: styles.spice1 },

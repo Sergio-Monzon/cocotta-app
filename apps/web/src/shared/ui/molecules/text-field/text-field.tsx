@@ -38,6 +38,9 @@ const AS_WRITTEN = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: fal
  *   will never be reused»; `one-time-code` is «for verifying the identity», from a message, and this
  *   one verifies nothing. It carries letters, so its keyboard is the plain one: no `inputmode`.
  * - `alias`: the public name of the account (c4 and c11), so `nickname`: «screen name, handle».
+ * - `count` and `decimal`: a number of a recipe (rc8 and rc11 of § 16), with the keyboard of digits,
+ *   the second one with a comma. Plain text, and not `type="number"`, which changes with the wheel
+ *   and gives an empty text for what it cannot read, so the page could not say what is wrong.
  */
 const KINDS = {
   text: { type: 'text' },
@@ -46,6 +49,8 @@ const KINDS = {
   'new-password': { type: 'password', autoComplete: 'new-password', ...AS_WRITTEN },
   code: { type: 'text', autoComplete: 'off', ...AS_WRITTEN },
   alias: { type: 'text', autoComplete: 'nickname', ...AS_WRITTEN },
+  count: { type: 'text', inputMode: 'numeric', autoComplete: 'off' },
+  decimal: { type: 'text', inputMode: 'decimal', autoComplete: 'off' },
 } as const satisfies Record<string, KindAttributes>;
 
 /** What a field asks for: plain text, the address, a password, the code or the alias. */
@@ -68,6 +73,8 @@ const LIMITS: Record<TextFieldKind, number | undefined> = {
   'new-password': PASSWORD_MAX_LENGTH,
   code: undefined,
   alias: ALIAS_MAX_LENGTH,
+  count: undefined,
+  decimal: undefined,
 };
 
 /**

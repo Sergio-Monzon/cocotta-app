@@ -15,7 +15,13 @@ import {
   DELETE_ACCOUNT_PATH,
 } from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
-import { RECIPE_PATH, RECIPES_PATH } from '../features/recipes/recipe-routes';
+import {
+  EDIT_RECIPE_PATH,
+  NEW_RECIPE_PATH,
+  RECIPE_PATH,
+  recipeHref,
+  RECIPES_PATH,
+} from '../features/recipes/recipe-routes';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
   AUTH_ACTION_PATH,
@@ -84,6 +90,16 @@ const MyRecipesContainer = lazy(() =>
 const RecipeContainer = lazy(() =>
   import('../features/recipes/recipe-container').then((module) => ({
     default: module.RecipeContainer,
+  })),
+);
+const NewRecipeContainer = lazy(() =>
+  import('../features/recipes/recipe-form-container').then((module) => ({
+    default: module.NewRecipeContainer,
+  })),
+);
+const EditRecipeContainer = lazy(() =>
+  import('../features/recipes/recipe-form-container').then((module) => ({
+    default: module.EditRecipeContainer,
   })),
 );
 const OnboardingContainer = lazy(() =>
@@ -165,9 +181,15 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 <Route path={SETTINGS_PATH}>
                   <IconLink href="/" name="atras" labelId="comun.volver" />
                 </Route>
-                {/* And on the page of a recipe, which goes to «Mis recetas» (G2 § 16, rc4). */}
+                {/* And on the page of a recipe and on a new one, which goes to «Mis recetas» (G2
+                    § 16, rc4 and rc7), and on the form that changes one, which goes to its page. */}
                 <Route path={RECIPE_PATH}>
                   <IconLink href={RECIPES_PATH} name="atras" labelId="comun.volver" />
+                </Route>
+                <Route path={EDIT_RECIPE_PATH}>
+                  {({ id }) => (
+                    <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
+                  )}
                 </Route>
                 <RouteLink href="/" className={styles.home}>
                   <FormattedMessage id="app.name" />
@@ -294,6 +316,24 @@ export function App({ apiClient, session, reportError }: AppProps) {
                           <RequireSession>
                             <MyRecipesContainer client={apiClient} reportError={reportError} />
                           </RequireSession>
+                        </Route>
+                        {/* Before the page of a recipe, whose pattern would take it for an id. */}
+                        <Route path={NEW_RECIPE_PATH}>
+                          <RequireSession>
+                            <NewRecipeContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        <Route path={EDIT_RECIPE_PATH}>
+                          {({ id }) => (
+                            <RequireSession>
+                              <EditRecipeContainer
+                                key={id}
+                                id={id}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
+                            </RequireSession>
+                          )}
                         </Route>
                         <Route path={RECIPE_PATH}>
                           {({ id }) => (

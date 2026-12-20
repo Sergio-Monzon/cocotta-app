@@ -8,7 +8,7 @@ import { Status } from '../../shared/ui/molecules/status/status';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import styles from './my-recipes-view.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
-import { NEW_RECIPE_PATH, recipeHref } from './recipe-routes';
+import { FROM_RECIPES_STATE, NEW_RECIPE_PATH, recipeHref } from './recipe-routes';
 import type { RecipeSummary } from './recipes';
 
 interface MyRecipesViewProps {
@@ -47,7 +47,13 @@ export function MyRecipesView({ recipes, failed, onRetry, deletedTitle }: MyReci
             <FormattedMessage id="recetas.vacia" />
           </p>
         )}
-        <ButtonLink href={NEW_RECIPE_PATH} labelId="recetas.nueva" icon="plus" size="detail" />
+        <ButtonLink
+          href={NEW_RECIPE_PATH}
+          labelId="recetas.nueva"
+          icon="plus"
+          size="detail"
+          state={FROM_RECIPES_STATE}
+        />
         {empty && (
           <p className={styles.note}>
             <FormattedMessage id="recetas.vacia.nota" />

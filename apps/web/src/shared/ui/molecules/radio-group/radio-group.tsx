@@ -14,6 +14,8 @@ export interface RadioOption<Value extends string | number> {
   labelId: MessageId;
   /** The values of its ICU message, such as `{ o: 'mas' }` or `{ escala: 1.5 }`. */
   labelValues?: Record<string, string | number>;
+  /** The id of a line under its text that explains it, such as what «Fácil» means (rc8 of § 16). */
+  helpId?: MessageId;
 }
 
 interface RadioGroupProps<Value extends string | number> {
@@ -23,8 +25,8 @@ interface RadioGroupProps<Value extends string | number> {
   helpId?: MessageId | undefined;
   /** The options, in the order in which G2 gives them. */
   options: readonly RadioOption<Value>[];
-  /** The value of the chosen option, which the page keeps. */
-  value: Value;
+  /** The value of the chosen option, which the page keeps; `undefined` while there is none. */
+  value: Value | undefined;
   /** Receives the value of the option that a press or an arrow key chooses. */
   onChange: (value: Value) => void;
 }
@@ -76,11 +78,22 @@ export function RadioGroup<Value extends string | number>({
               value={String(option.value)}
               checked={option.value === value}
               className={styles.radio}
+              aria-labelledby={`${id}-${String(index)}`}
+              aria-describedby={
+                option.helpId === undefined ? undefined : `${id}-${String(index)}-help`
+              }
               onChange={() => {
                 onChange(option.value);
               }}
             />
-            <span>{texts[index]}</span>
+            <span>
+              <span id={`${id}-${String(index)}`}>{texts[index]}</span>
+              {option.helpId !== undefined && (
+                <span id={`${id}-${String(index)}-help`} className={styles.optionHelp}>
+                  {intl.formatMessage({ id: option.helpId })}
+                </span>
+              )}
+            </span>
           </label>
         ))}
       </div>

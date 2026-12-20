@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { AppIntlProvider } from '../../../../../src/shared/i18n/app-intl-provider';
@@ -29,6 +29,24 @@ describe('RecipePhoto (G2 § 16)', () => {
     renderPhoto({ src: 'https://photos.test/small.webp', alt: '', size: 'thumb' });
 
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  // A signed link lasts an hour at most, and the page can stay open for longer (ADR-0016).
+  it('says what the photo shows when it cannot load, and tries again with another link', () => {
+    const page = (src: string) => (
+      <AppIntlProvider>
+        <RecipePhoto src={src} alt="Croquetas doradas" size="detail" />
+      </AppIntlProvider>
+    );
+    const { rerender } = render(page('https://photos.test/expired.webp'));
+    fireEvent.error(screen.getByRole('img'));
+
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('Croquetas doradas')).toBeDefined();
+    expect(screen.queryByText('Sin foto')).toBeNull();
+
+    rerender(page('https://photos.test/new.webp'));
+    expect(screen.getByRole('img').getAttribute('src')).toBe('https://photos.test/new.webp');
   });
 
   // rc5: not only a drawing on the page of the recipe, which has the room to say it.

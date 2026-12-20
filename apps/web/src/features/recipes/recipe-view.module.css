@@ -14,6 +14,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The live region while it says nothing: it adds no gap of its own. */
+.silent {
+  margin-block-end: calc(-1 * var(--cc-space-stack-lg));
+}
+
 .allergens {
   display: flex;
   flex-direction: column;

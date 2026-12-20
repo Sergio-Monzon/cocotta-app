@@ -17,6 +17,8 @@ interface IconProps {
    * icon is decorative and hidden, because the text beside it already says what it means (E4 § 6.1).
    */
   labelId?: MessageId;
+  /** The values of that name. */
+  values?: Record<string, string | number> | undefined;
 }
 
 function isLucideName(name: IconName): name is LucideIconName {
@@ -33,12 +35,12 @@ function isOwnName(name: IconName): name is OwnIconName {
  * its class sets: Lucide writes a stroke of its own as an attribute, and the class wins over it. A
  * name that it does not know, which can only arrive untyped, throws `ICON_NAME_UNKNOWN`.
  */
-export function Icon({ name, labelId }: IconProps) {
+export function Icon({ name, labelId, values }: IconProps) {
   const intl = useIntl();
   const a11y =
     labelId === undefined
       ? { 'aria-hidden': true }
-      : { role: 'img', 'aria-label': intl.formatMessage({ id: labelId }) };
+      : { role: 'img', 'aria-label': intl.formatMessage({ id: labelId }, values) };
 
   if (isLucideName(name)) {
     const Drawing = LUCIDE_ICONS[name];
