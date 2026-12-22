@@ -38,7 +38,7 @@ Salen del Plan del TFM de la bóveda (§ 2, § 3 y la fila M3, 4-5,5 semanas) y 
 
 Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y su commit al empezar.
 
-- [ ] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos va con T6.
+- [x] T1 — Decisiones del PO y ADR de las recetas, los ingredientes y las fotos (S1-S8). Ruta: directa. Decisiones tomadas el 18/12/2026; ADR-0015, aceptado ese día. El de las fotos es ADR-0016, con T6.
 - [x] T2 — Láminas y textos de las cuatro pantallas en G2, con la aprobación del PO (S2). Hecha el 18/12/2026: § 16 de G2, con sus 126 textos aprobados (bóveda, `b6c2803` y `26c50e0`, sin publicar). Ruta: directa.
 - [x] T3 — El dominio: receta, ingrediente y alérgenos (S3-S5). Hecha el 18/12/2026: `f1e65dc`, en `feat/m3-recipe-domain`. Ruta: directa.
 - [x] T4 — La lista curada, su migración y su búsqueda (S4). La prueba «loads the curated list, and no demo data» nombra su tabla como excepción. La preparó el equipo de D-INGTEAM, con 905 ingredientes en lugar de 150-300, y la aprobó el PO el 20/12/2026. Commits `103e865`, `8eb598a`, `0a55643` y `47fe2ab`.
@@ -52,7 +52,10 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
 - [ ] T9 — R2 y el despliegue, con el PO (S7). Ruta: directa.
   - [x] T9.1 — La CI, sus comprobaciones y la guía: parte 3 de `docs/despliegue.md`.
   - [ ] T9.2 — El PO crea el cubo y su clave (M3-1 a M3-4), **antes** de fusionar `develop` en `main`: la API no arranca sin ellos.
-- [ ] T10 — El cierre: `security-review`, Stryker sobre alérgenos, medidas, criterios, nota del hito y `v0.4.0`.
+- [ ] T10 — El cierre. Ruta: directa.
+  - [x] T10.1 — `security-review`, verificación y Stryker sobre alérgenos (L61), con sus arreglos (PR #95) y los límites (PR #98).
+  - [x] T10.2 — Medidas, criterios, avisos abiertos y nota del hito (L68 a L70).
+  - [ ] T10.3 — Tras T9.2: el PR de `develop` a `main`, Lighthouse y el tag `v0.4.0`, del PO.
 
 ## Log
 
@@ -215,3 +218,54 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Pendiente del PO:** los textos finales y el ADR.
   - Risk: item 3 (CORS expone una cabecera más; el puerto de las cuotas cambia de forma), item 4 (las cuotas siguen sin bloqueo).
 - **L67** · 2026-12-22 · **El PO aprueba los textos y el ADR-0017:** «si, apruebo los textos y el ADR». El ADR pasa a _aceptada_ y los tres textos entran en la lámina G2.
+- **L68** · 2026-12-22 · **Fusionados los PR #95 (los arreglos del cierre) y #98 (D-RATELIMIT)** en `develop` (`215cc87`), con la CI en verde. Fuera de los tramos, los PR de Dependabot #92 a #97. Dos fallaban y se arreglaron en su rama: #94, porque fast-check 5 no tiene exportación por defecto y `fc.assert` devuelve siempre una promesa, que ahora se espera en las 48 llamadas; y #93, porque Vitest 5.1.2 no sabe leer un `File` de jsdom 31.3, que se queda en 31.2.0.
+- **L69** · 2026-12-22 · **Las medidas de M3,** comparadas con el cierre de M2:
+  - **La CI,** con las 59 ejecuciones de `CI` del 18 al 22/12/2026, contando solo los trabajos que terminaron bien:
+
+    | Trabajo | M2, mediana | M3, mediana | M3, extremos | M3, mediana de las 5 últimas |
+    | --- | --- | --- | --- | --- |
+    | `Quality gates` (31) | 7 min 32 s | 5 min 54 s | de 4 min 2 s a 10 min 41 s | 6 min 33 s |
+    | `End-to-end` (20) | 21 min 14 s | 9 min 41 s | de 8 min 20 s a 26 min 35 s | 9 min 24 s |
+    | `Component catalog` (15) | — | 8 min 15 s | de 7 min 4 s a 11 min 51 s | 7 min 42 s |
+    | `Dependency vulnerabilities` (23) | 26 s | 22 s | de 15 s a 28 s | 23 s |
+
+  - **`End-to-end` baja a menos de la mitad** porque el catálogo tiene su propio trabajo desde el PR #87 y corre a la vez.
+  - **Las pruebas,** con `pnpm test:coverage` en el equipo del PO sobre `215cc87`: 203 archivos y 3.931 pruebas, con 99,33 % de sentencias, 97,59 % de ramas, 100 % de funciones y 99,9 % de líneas. M2 cerró con 167 y 3.374. En la CI del PR #98, 232 recorridos (210 en M2) y 1.279 pruebas del catálogo (1.071).
+  - **La web compilada en local,** sin Sentry: el JavaScript de entrada, 447,49 kB, 136,21 kB con gzip (434,26 y 133,59 en M2, desplegada); CSS, 75,81 kB (54,67); precache, 63 entradas y 863,63 KiB. El total de JavaScript no se compara, porque el de M2 llevaba Sentry.
+  - **El tamaño:** 253 archivos, con 25.935 líneas añadidas y 1.085 quitadas desde `v0.3.0`, contando pruebas, la lista de ingredientes y lo generado.
+  - **Las horas del PO** (D-MEASURE), calculadas con su regla de 3 h al día salvo viernes y sábados: del 18 al 22/12/2026 son 5 días de calendario y 3 de trabajo, unas **9 h**, frente a 4-5,5 semanas previstas. El PO trabajó también el viernes 18 y el sábado 19, así que la cifra real es mayor y la confirma él.
+  - **Sin medir:** Lighthouse, que espera al despliegue, y los hooks.
+- **L70** · 2026-12-22 · **Los criterios, uno por uno.** Parten de la verificación independiente de L61, con la prueba de cada uno localizada de nuevo en `develop`:
+
+  | Spec | Veredicto | La prueba |
+  | --- | --- | --- |
+  | S1 · Alcance | Cumplido | Las cuatro pantallas y su API; `e2e/tests/recipes.spec.ts` las recorre |
+  | S2 · Láminas antes que código | Cumplido | § 16 de G2 y las once pantallas, aprobadas el 18/12/2026 (L17). Los textos posteriores, también aprobados |
+  | S3 · Receta privada | Cumplido, con un aviso | «can neither read, change nor delete a recipe» (`recipes.test.ts`), «says nothing about the recipe of someone else» (e2e), los límites en `recipe.test.ts` y la copia de cada cuenta en `unsaved-recipes.test.tsx`. Aviso: F6 |
+  | S4 · Ingredientes | Cumplido, con cambios aprobados | `ingredient-catalog.test.ts`: la base de datos es igual al documento y cada nombre encuentra el suyo. Son 905 en vez de 150-300 (D-INGTEAM), y la búsqueda va en memoria, con los resultados de `pg_trgm` (ADR-0015) |
+  | S5 · Alérgenos | Cumplido | `allergens.test.ts`, con propiedades, y Stryker: 56 de 58 mutantes, y los otros dos, equivalentes. «changes the allergens of every recipe when the list is corrected» |
+  | S6 · Dificultad | Cumplido | «has no difficulty chosen when the recipe has none» y «can leave out the difficulty that it had» |
+  | S7 · Fotos | Cumplido en local y en la CI | `recipe-photos.test.ts`: sin metadatos, nunca la original, y ningún archivo olvidado. Falta verlo en R2 (T9.2) |
+  | S8 · Borrar la cuenta | Cumplido | «deletes the row and then the user, and the files of the photos only after the commit» (`delete-my-account.test.ts`) y «deletes every file of an account, however many it had» |
+  | S9 · Seguridad | Cumplido | La matriz y su prueba recorren todos los endpoints. `security-review` al cerrar: S1, S2 y S4 corregidos; S3, sin tope por decisión del PO y con cuotas (ADR-0017) |
+  | S10 · Legal | Abierto, como estaba previsto | P-42 sigue sin respuesta, y no hay ninguna persona real invitada |
+  | La demo `v0.4.0` | Pendiente | Espera a T9.2 |
+
+## Avisos abiertos
+
+Siguen además los de `odd/tasks/m2-cuentas.md`, salvo el de las fotos y la transacción del borrado, que S8 resuelve.
+
+- **Una receta duplicada si se pierde la respuesta** (F6): si la API guarda una receta nueva y la respuesta no llega, volver a guardar crea otra.
+- **Un texto pegado demasiado largo se recorta sin aviso** (F7).
+- **El título de una receta queda en el historial del navegador,** como el de cualquier página.
+- **Una foto HEIC de un iPhone real,** sin probar. La API rechaza ese formato con su mensaje.
+- **La lista de ingredientes está declarada, no verificada:** la prepararon agentes de IA y la aprobó el PO. Ninguna persona experta en alergias la ha revisado.
+- **Las frases generales sobre alérgenos** (L59): solo los 14 de la ley, «sin gluten», el vino y que vegano no es libre de alérgenos. Pendientes de decidir si llevan una página.
+- **Un lector de pantalla real, Safari y Firefox,** sin comprobar en las etiquetas de alérgeno.
+- **El límite por dirección** (ADR-0017): comprobar tras el despliegue que dos redes distintas no lo comparten.
+- **La regla de Cloudflare contra el abuso,** cuando la API use el dominio de Cocotta.
+- **jsdom, parado en 31.2.0:** quitar la excepción de `.github/dependabot.yml` cuando una versión estable de Vitest lea sus archivos.
+- **El _override_ de `fastify`:** su comentario en `pnpm-workspace.yaml` pide quitarlo con `@nestjs/platform-fastify` 12.7.2 o posterior, y ya está instalada la 12.7.3.
+- **La aplicación de Snyk** falla en los PR por el cupo de pruebas privadas, aunque el repositorio es público. No es obligatoria. El PO puede volver a importar el proyecto.
+- **P-42:** los nombres de los 14 alérgenos, en Legal.
+- **Al final del desarrollo:** D-EMAILPAGE, D-EMAILENUM y D-SERVERDRAFT.
