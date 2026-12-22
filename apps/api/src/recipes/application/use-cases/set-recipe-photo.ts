@@ -21,7 +21,8 @@ const MAX_AT_ONCE_FOR_ONE = 2;
 
 /**
  * Photos that an account stores in 24 hours (D-RATELIMIT, ADR-0017). R2 has no spending cap, and the
- * account of the README is public. Taking one out does not give its place back: each one was paid.
+ * account of the README is public. Taking one out does not give its place back: each one was paid,
+ * also one that was opened and then could not be stored.
  */
 export const PHOTOS_PER_DAY = 30;
 
@@ -74,6 +75,9 @@ export class SetRecipePhoto {
 
   private async store(account: SignedInAccount, id: string, image: Buffer): Promise<RecipeView> {
     const copies = await this.images.copiesOf(image);
+    // Counted once the costly work is done and before anything is stored: if noting it fails, nothing
+    // was kept, and the error tells the truth. A photo that cannot be opened does not count.
+    await this.uploads.record(account.id);
     const photoKey = this.newPhotoKey();
     const { large, small } = photoFiles(photoKey);
     // Noted first: whatever fails from here on, the files do not stay behind.
@@ -90,7 +94,6 @@ export class SetRecipePhoto {
       await this.bin.execute();
       throw new CodedError(CODES.RECIPE_NOT_FOUND);
     }
-    await this.uploads.record(account.id);
     return this.views.recipe(recipe);
   }
 }

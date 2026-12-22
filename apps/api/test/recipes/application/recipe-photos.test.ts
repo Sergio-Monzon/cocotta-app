@@ -116,6 +116,7 @@ async function setUp() {
       },
       uploads,
     ),
+    uploads,
     uploadsOf: (account: SignedInAccount) => counts.get(account.id) ?? 0,
     fillUploads: (account: SignedInAccount, n: number) => counts.set(account.id, n),
     removePhoto: new RemoveRecipePhoto(repository, emptyBin),
@@ -324,14 +325,32 @@ describe('how many photos an account stores in a day', () => {
     await expect(set.execute(ANA, id, unread)).rejects.toEqual(
       new CodedError(CODES.PHOTOS_DAILY_FULL),
     );
+    expect(unread.state.read).toBe(0);
     expect([...files.keys()]).toEqual(['key-1/large.webp', 'key-1/small.webp']);
     expect(uploadsOf(ANA)).toBe(30);
   });
 
-  it('counts nothing for a photo that could not be stored', async () => {
+  it('counts nothing for a photo that cannot be opened', async () => {
+    const { set, id, images, uploadsOf } = await setUp();
+    images.copiesOf.mockRejectedValueOnce(new CodedError(CODES.PHOTO_UNREADABLE));
+    await expect(set.execute(ANA, id, upload('one'))).rejects.toEqual(
+      new CodedError(CODES.PHOTO_UNREADABLE),
+    );
+    expect(uploadsOf(ANA)).toBe(0);
+  });
+
+  // Noted before anything is stored, so that a failure to note it never follows a stored photo.
+  it('counts a photo that was opened and then could not be stored', async () => {
     const { set, id, state, uploadsOf } = await setUp();
     state.down = true;
     await expect(set.execute(ANA, id, upload('one'))).rejects.toBeDefined();
-    expect(uploadsOf(ANA)).toBe(0);
+    expect(uploadsOf(ANA)).toBe(1);
+  });
+
+  it('stores nothing when the count cannot be noted', async () => {
+    const { set, id, files, uploads } = await setUp();
+    vi.spyOn(uploads, 'record').mockRejectedValueOnce(new Error('down'));
+    await expect(set.execute(ANA, id, upload('one'))).rejects.toThrow('down');
+    expect(files.size).toBe(0);
   });
 });

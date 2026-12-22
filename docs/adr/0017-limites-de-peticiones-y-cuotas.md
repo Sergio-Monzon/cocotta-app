@@ -31,7 +31,7 @@
 | Fotos guardadas | 30 | Una fila por foto en la tabla `photo_uploads` | 429 `PHOTOS_DAILY_FULL` |
 
 - **Borrar una receta devuelve su sitio,** y quitar una foto no. Lo que llena Neon es lo que se queda, así que una receta borrada ya no cuenta. Cada foto, en cambio, ya costó su trabajo y sus escrituras en R2.
-- La foto se comprueba **antes de leerla**, y solo se cuenta si se guardó.
+- La foto se comprueba **antes de leerla**, y se cuenta en cuanto se ha podido abrir, antes de guardar nada: si anotarla falla, no se ha guardado nada. Una que se abrió y luego no se pudo guardar también cuenta, porque el trabajo ya se hizo; una que no se puede abrir, no.
 - `photo_uploads` guarda la cuenta y el instante, nada más. Al anotar una foto se borran las filas de esa cuenta con más de un día, y la cuenta se lleva las suyas al borrarse (`ON DELETE CASCADE`).
 
 ### 3. Lo que ve la persona
