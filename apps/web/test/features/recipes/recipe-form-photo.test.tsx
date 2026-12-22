@@ -174,6 +174,7 @@ describe('saving a recipe with its photo', () => {
     ['PHOTO_FORMAT_UNSUPPORTED', 415, /ese archivo no vale/],
     ['PHOTO_TOO_LARGE', 413, /pesa más de 10 MB/],
     ['PHOTO_UNREADABLE', 422, /no hemos podido abrir esa foto/],
+    ['PHOTOS_DAILY_FULL', 429, /ya has subido 100 fotos en las últimas 24 horas/],
   ])('says what is wrong with the photo when the API answers %s', async (code, status, text) => {
     await newRecipe({ [`PUT ${PHOTO}`]: json({ statusCode: status, code }, status) });
     choose(jpeg());
@@ -182,6 +183,23 @@ describe('saving a recipe with its photo', () => {
 
     expect(await screen.findByText(text)).toBeDefined();
     expect(screen.getByText(/la receta está guardada/)).toBeDefined();
+  });
+
+  // D-RATELIMIT: the time on the clock of the device at which one more place frees.
+  it('says at what time one more photo can be stored', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    await newRecipe({
+      [`PUT ${PHOTO}`]: json({ statusCode: 429, code: 'PHOTOS_DAILY_FULL' }, 429, {
+        'retry-after': '3570',
+      }),
+    });
+    choose(jpeg());
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(/Podrás subir otra a partir de las 11:00\./)).toBeDefined();
+    vi.useRealTimers();
   });
 
   it('says it when there is no network for the photo', async () => {

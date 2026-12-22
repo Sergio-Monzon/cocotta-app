@@ -11,7 +11,12 @@ import { SetRecipePhoto } from '../../../src/recipes/application/use-cases/set-r
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
-import { fakeDiscardedPhotos, fakeObjectStorage } from '../../support/photo-fakes.js';
+import { RetryLaterError } from '../../../src/shared/errors/retry-later-error.js';
+import {
+  fakeDiscardedPhotos,
+  fakeObjectStorage,
+  fakePhotoUploads,
+} from '../../support/photo-fakes.js';
 import { fakeRecipeRepository } from '../../support/recipe-fakes.js';
 
 const signedIn = (id: string): SignedInAccount => ({
@@ -87,6 +92,7 @@ async function setUp() {
   };
   const recipeOf = async (account: SignedInAccount) =>
     (await new CreateRecipe(repository, views).execute(account, recipe)).id;
+  const { uploads, counts } = fakePhotoUploads();
   const id = await recipeOf(ANA);
   return {
     id,
@@ -98,10 +104,22 @@ async function setUp() {
     notes: bin.notes,
     storage,
     emptyBin,
-    set: new SetRecipePhoto(repository, bin.discarded, images, storage, emptyBin, views, () => {
-      keys += 1;
-      return `key-${String(keys)}`;
-    }),
+    set: new SetRecipePhoto(
+      repository,
+      bin.discarded,
+      images,
+      storage,
+      emptyBin,
+      views,
+      () => {
+        keys += 1;
+        return `key-${String(keys)}`;
+      },
+      uploads,
+    ),
+    uploads,
+    uploadsOf: (account: SignedInAccount) => counts.get(account.id)?.length ?? 0,
+    fillUploads: (account: SignedInAccount, left: number[]) => counts.set(account.id, left),
     removePhoto: new RemoveRecipePhoto(repository, emptyBin),
     remove: new DeleteRecipe(repository, emptyBin),
     photoOf: async () => (await new GetMyRecipe(repository, views).execute(ANA, id)).photo,
@@ -293,5 +311,48 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
     finish();
     await Promise.all(two);
     await expect(set.execute(ANA, id, upload('later'))).resolves.toBeDefined();
+  });
+});
+
+// R2 has no spending cap, and the account of the README is public (D-RATELIMIT).
+describe('how many photos an account stores in a day', () => {
+  it('counts each one stored, and refuses the 101st before reading it, saying when one frees', async () => {
+    const { set, id, files, uploadsOf, fillUploads } = await setUp();
+    await set.execute(ANA, id, upload('one'));
+    expect(uploadsOf(ANA)).toBe(1);
+
+    // The oldest leaves first: in 90.2 seconds, which `Retry-After` writes as 91.
+    fillUploads(ANA, [90.2, ...Array.from({ length: 99 }, () => 3_600)]);
+    const unread = upload('two');
+    const refused = set.execute(ANA, id, unread);
+    await expect(refused).rejects.toBeInstanceOf(RetryLaterError);
+    await expect(refused).rejects.toMatchObject({ code: CODES.PHOTOS_DAILY_FULL, seconds: 91 });
+    expect(unread.state.read).toBe(0);
+    expect([...files.keys()]).toEqual(['key-1/large.webp', 'key-1/small.webp']);
+    expect(uploadsOf(ANA)).toBe(100);
+  });
+
+  it('counts nothing for a photo that cannot be opened', async () => {
+    const { set, id, images, uploadsOf } = await setUp();
+    images.copiesOf.mockRejectedValueOnce(new CodedError(CODES.PHOTO_UNREADABLE));
+    await expect(set.execute(ANA, id, upload('one'))).rejects.toEqual(
+      new CodedError(CODES.PHOTO_UNREADABLE),
+    );
+    expect(uploadsOf(ANA)).toBe(0);
+  });
+
+  // Noted before anything is stored, so that a failure to note it never follows a stored photo.
+  it('counts a photo that was opened and then could not be stored', async () => {
+    const { set, id, state, uploadsOf } = await setUp();
+    state.down = true;
+    await expect(set.execute(ANA, id, upload('one'))).rejects.toBeDefined();
+    expect(uploadsOf(ANA)).toBe(1);
+  });
+
+  it('stores nothing when the count cannot be noted', async () => {
+    const { set, id, files, uploads } = await setUp();
+    vi.spyOn(uploads, 'record').mockRejectedValueOnce(new Error('down'));
+    await expect(set.execute(ANA, id, upload('one'))).rejects.toThrow('down');
+    expect(files.size).toBe(0);
   });
 });

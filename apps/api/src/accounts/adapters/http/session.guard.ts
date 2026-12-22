@@ -8,6 +8,12 @@ import { rememberAccount } from '../../../shared/auth/signed-in-account.js';
 import { CLOCK, type Clock } from '../../../shared/clock/clock.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
+import { RetryLaterError } from '../../../shared/errors/retry-later-error.js';
+import {
+  ACCOUNT_REQUEST_LIMITER,
+  type RequestLimiter,
+  RETRY_AFTER_SECONDS,
+} from '../../../shared/http/request-limiter.js';
 import { AuthenticateAccount } from '../../application/use-cases/authenticate-account.js';
 
 /** What the guard reads of a request of Fastify. Node keeps only the first `Authorization` header. */
@@ -25,6 +31,7 @@ interface GuardedRequest {
  *    marked `@RequireFreshSession()` or `@RequireRecentSignIn()`, it is also asked whether the
  *    session was revoked (`checkRevoked`), and a revoked one is a 401 too (D-FRESHSESSION);
  * 4. no account here with its uid: 401;
+ * 4b. an account that sent more requests in a minute than it may: 429 (D-RATELIMIT);
  * 5. an email that is not verified: 403, unless the route is marked `@AllowUnverifiedEmail()`;
  * 6. on a route marked `@RequireRecentSignIn()`, a sign-in of more than 5 minutes ago by the clock
  *    of the API: 403 (D-DELETERECENT, D-DELETEAPI);
@@ -39,6 +46,7 @@ export class SessionGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly authenticate: AuthenticateAccount,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ACCOUNT_REQUEST_LIMITER) private readonly limiter: RequestLimiter,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -49,6 +57,9 @@ export class SessionGuard implements CanActivate {
     const account = await this.authenticate.execute(bearerTokenOf(request.headers.authorization), {
       checkRevoked: access === 'fresh-session' || access === 'recent-sign-in',
     });
+    if (!this.limiter.take(account.id)) {
+      throw new RetryLaterError(CODES.REQUESTS_TOO_FAST, RETRY_AFTER_SECONDS);
+    }
     if (access !== 'signed-in' && !account.emailVerified) {
       throw new CodedError(CODES.EMAIL_NOT_VERIFIED);
     }

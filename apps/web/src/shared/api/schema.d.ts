@@ -139,7 +139,7 @@ export interface components {
         ApiError: {
             statusCode: number;
             /** @enum {string} */
-            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "CONTENT_TYPE_UNSUPPORTED" | "PHOTO_FORMAT_UNSUPPORTED" | "PHOTO_TOO_LARGE" | "PHOTO_UNREADABLE" | "PHOTO_UPLOAD_INCOMPLETE" | "PHOTO_BUSY" | "PHOTO_STORAGE_UNAVAILABLE" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
+            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "REQUESTS_TOO_FAST" | "RECIPES_DAILY_FULL" | "PHOTOS_DAILY_FULL" | "CONTENT_TYPE_UNSUPPORTED" | "PHOTO_FORMAT_UNSUPPORTED" | "PHOTO_TOO_LARGE" | "PHOTO_UNREADABLE" | "PHOTO_UPLOAD_INCOMPLETE" | "PHOTO_BUSY" | "PHOTO_STORAGE_UNAVAILABLE" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
         };
     };
     responses: never;
@@ -231,6 +231,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, or this instance was already running the two sign-ups it takes at once (SIGNUP_BUSY). Nothing was kept, and the code was not spent. */
             503: {
                 headers: {
@@ -295,6 +304,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -333,6 +351,15 @@ export interface operations {
             };
             /** @description The README account, which anyone may use, is never deleted (ACCOUNT_PROTECTED, D-DELETE). Or the account has not verified its email yet (D-PASSWORD), or its last sign-in was more than 5 minutes ago (SIGN_IN_NOT_RECENT, D-DELETERECENT). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -440,6 +467,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -537,6 +573,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -602,6 +647,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -652,6 +706,15 @@ export interface operations {
             };
             /** @description The account has not verified its email yet (D-PASSWORD). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -769,6 +832,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The account already created 50 recipes in the last 24 hours (RECIPES_DAILY_FULL, D-RATELIMIT). Deleting one gives its place back. `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -853,6 +925,15 @@ export interface operations {
             };
             /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -981,6 +1062,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -1030,6 +1120,15 @@ export interface operations {
             };
             /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1168,6 +1267,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The account already stored 100 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). Taking one out does not give its place back. `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
@@ -1217,6 +1325,15 @@ export interface operations {
             };
             /** @description The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -489,6 +489,11 @@ describe('deleting a recipe (rc6)', () => {
   it.each([
     ['the API fails', json({ statusCode: 503 }, 503), /algo ha fallado por nuestra parte/],
     ['there is no network', () => Promise.reject(new TypeError('x')), /sin conexión/],
+    [
+      'the account sends too many requests',
+      json({ statusCode: 429, code: 'REQUESTS_TOO_FAST' }, 429),
+      /vas muy rápido/,
+    ],
   ])('keeps the recipe on the page when %s, and says it', async (_, answer, text) => {
     open(`/recipes/${ID}`, { [read]: json(CROQUETAS), [remove]: answer });
 

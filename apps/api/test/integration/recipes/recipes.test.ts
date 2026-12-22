@@ -233,6 +233,29 @@ describe('/recipes, on a real Postgres', () => {
     }
   });
 
+  // D-RATELIMIT: what the account created in the last 24 hours and still has.
+  it('counts the recipes created in the last day, and not the older ones nor those of others', async () => {
+    const { db } = started();
+    const repository = new KyselyRecipeRepository(db);
+    try {
+      const { id } = await newRecipe();
+      await newRecipe();
+      await db
+        .updateTable('recipes')
+        .set({ created_at: sql<Date>`now() - interval '25 hours'` })
+        .where('id', '=', id)
+        .execute();
+
+      const [left, ...others] = await repository.createdInLastDay(ANA);
+      expect(others).toEqual([]);
+      expect(left).toBeGreaterThan(86_300);
+      expect(left).toBeLessThanOrEqual(86_400);
+      expect(await repository.createdInLastDay(BEA)).toEqual([]);
+    } finally {
+      await db.deleteFrom('recipes').execute();
+    }
+  });
+
   it('links a name with characters that nobody sees (D-ALLERGENLOCK)', async () => {
     const { ingredients, allergens } = await newRecipe({
       ...BODY,

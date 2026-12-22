@@ -13,6 +13,7 @@ import { RecipesController } from './adapters/http/recipes.controller.js';
 import { SharpImageProcessor } from './adapters/images/sharp-image-processor.js';
 import { KyselyDiscardedPhotos } from './adapters/persistence/kysely-discarded-photos.js';
 import { KyselyIngredientCatalog } from './adapters/persistence/kysely-ingredient-catalog.js';
+import { KyselyPhotoUploads } from './adapters/persistence/kysely-photo-uploads.js';
 import { KyselyRecipeRepository } from './adapters/persistence/kysely-recipe-repository.js';
 import { DISCARDED_PHOTOS, type DiscardedPhotos } from './application/ports/discarded-photos.js';
 import { IMAGE_PROCESSOR, type ImageProcessor } from './application/ports/image-processor.js';
@@ -21,6 +22,7 @@ import {
   type IngredientCatalog,
 } from './application/ports/ingredient-catalog.js';
 import { OBJECT_STORAGE, type ObjectStorage } from './application/ports/object-storage.js';
+import { PHOTO_UPLOADS, type PhotoUploads } from './application/ports/photo-uploads.js';
 import { RECIPE_REPOSITORY, type RecipeRepository } from './application/ports/recipe-repository.js';
 import { CreateRecipe } from './application/use-cases/create-recipe.js';
 import { DeleteRecipe } from './application/use-cases/delete-recipe.js';
@@ -53,6 +55,11 @@ import { SetRecipePhoto } from './application/use-cases/set-recipe-photo.js';
     {
       provide: DISCARDED_PHOTOS,
       useFactory: (db: Kysely<Database>) => new KyselyDiscardedPhotos(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: PHOTO_UPLOADS,
+      useFactory: (db: Kysely<Database>) => new KyselyPhotoUploads(db),
       inject: [DATABASE],
     },
     { provide: IMAGE_PROCESSOR, useFactory: () => new SharpImageProcessor() },
@@ -116,7 +123,8 @@ import { SetRecipePhoto } from './application/use-cases/set-recipe-photo.js';
         storage: ObjectStorage,
         bin: EmptyPhotoBin,
         views: RecipeViews,
-      ) => new SetRecipePhoto(recipes, discarded, images, storage, bin, views, randomUUID),
+        uploads: PhotoUploads,
+      ) => new SetRecipePhoto(recipes, discarded, images, storage, bin, views, randomUUID, uploads),
       inject: [
         RECIPE_REPOSITORY,
         DISCARDED_PHOTOS,
@@ -124,6 +132,7 @@ import { SetRecipePhoto } from './application/use-cases/set-recipe-photo.js';
         OBJECT_STORAGE,
         EmptyPhotoBin,
         RecipeViews,
+        PHOTO_UPLOADS,
       ],
     },
     {

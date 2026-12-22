@@ -106,6 +106,12 @@ export interface DiscardedPhotosTable {
   delete_after: Generated<Date>;
 }
 
+/** Each photo that an account stored, for its quota in a day (ADR-0017). */
+export interface PhotoUploadsTable {
+  account_id: string;
+  uploaded_at: Generated<Date>;
+}
+
 /** Each line of a recipe (D-INGLINE). */
 export interface RecipeIngredientsTable {
   recipe_id: string;
@@ -130,6 +136,7 @@ export interface Database {
   ingredient_names: IngredientNamesTable;
   ingredients: IngredientsTable;
   invitations: InvitationsTable;
+  photo_uploads: PhotoUploadsTable;
   recipe_ingredients: RecipeIngredientsTable;
   recipes: RecipesTable;
 }

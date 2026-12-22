@@ -17,6 +17,7 @@ import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { retryAfterOf } from './wait-values';
 import type { FoundIngredient } from './recipe-draft';
 
 interface Dependencies {
@@ -86,7 +87,19 @@ export async function loadRecipe(
 }
 
 /** Why a recipe could not be saved or deleted, with the texts that any screen uses. */
-export type RecipeErrorId = Extract<MessageId, 'comun.sin_conexion' | 'comun.error_servidor'>;
+export type RecipeErrorId = Extract<
+  MessageId,
+  | 'comun.sin_conexion'
+  | 'comun.error_servidor'
+  | 'comun.demasiado_rapido'
+  | 'receta.form.error.cuota'
+>;
+
+/** The refusals that waiting puts right (D-RATELIMIT, ADR-0017): nothing is wrong with the recipe. */
+const WAIT_REFUSALS: Partial<Record<string, RecipeErrorId>> = {
+  REQUESTS_TOO_FAST: 'comun.demasiado_rapido',
+  RECIPES_DAILY_FULL: 'receta.form.error.cuota',
+};
 
 /**
  * Deletes a recipe for good, with its photo. Nothing comes back when it is done, also when someone
@@ -101,7 +114,8 @@ export async function deleteRecipe(
     .DELETE('/recipes/{id}', { params: { path: { id } } })
     .catch(() => undefined);
   if (reply === undefined) return 'comun.sin_conexion';
-  return reply.response.ok || isMissing(reply) ? undefined : 'comun.error_servidor';
+  if (reply.response.ok || isMissing(reply)) return undefined;
+  return WAIT_REFUSALS[apiErrorCode(reply.error)] ?? 'comun.error_servidor';
 }
 
 /** The ingredients of the curated list that fit what a person writes, or nothing if it failed. */
@@ -124,7 +138,12 @@ export type SaveRecipeOutcome =
   | { readonly kind: 'saved'; readonly recipe: RecipeResponse }
   /** The recipe to change is no longer there, as when it was deleted in another tab. */
   | { readonly kind: 'missing' }
-  | { readonly kind: 'failed'; readonly errorId: RecipeErrorId };
+  /** With the seconds of `Retry-After`, when the API says when to try again. */
+  | {
+      readonly kind: 'failed';
+      readonly errorId: RecipeErrorId;
+      readonly retryAfter?: number | undefined;
+    };
 
 /**
  * Saves a recipe whole: a new one without `id`, or the changes of the one that has it. The form checks
@@ -143,6 +162,10 @@ export async function saveRecipe(
   if (reply === 'unanswered') return { kind: 'failed', errorId: 'comun.sin_conexion' };
   if (reply !== 'unreadable' && !reply.response.ok) {
     if (isMissing(reply)) return { kind: 'missing' };
+    const wait = WAIT_REFUSALS[apiErrorCode(reply.error)];
+    if (wait !== undefined) {
+      return { kind: 'failed', errorId: wait, retryAfter: retryAfterOf(reply.response) };
+    }
     if (reply.response.status === 400) reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
     return { kind: 'failed', errorId: 'comun.error_servidor' };
   }
@@ -158,15 +181,24 @@ export type PhotoErrorId = Extract<
   | 'receta.form.foto.error.formato'
   | 'receta.form.foto.error.tamano'
   | 'receta.form.foto.error.abrir'
+  | 'receta.form.foto.error.cuota'
   | 'receta.form.foto.error.subir'
   | 'receta.form.foto.error.quitar'
 >;
+
+/** Why a photo was not stored or taken out, with the seconds of `Retry-After` if the API said them. */
+export interface PhotoRefusal {
+  readonly errorId: PhotoErrorId;
+  readonly retryAfter?: number | undefined;
+}
 
 /** The text of each refusal of the API that is about the photo itself (ADR-0016). */
 const PHOTO_REFUSALS: Partial<Record<string, PhotoErrorId>> = {
   PHOTO_FORMAT_UNSUPPORTED: 'receta.form.foto.error.formato',
   PHOTO_TOO_LARGE: 'receta.form.foto.error.tamano',
   PHOTO_UNREADABLE: 'receta.form.foto.error.abrir',
+  // Not about the photo, but the photo field is where the person sees it (D-RATELIMIT).
+  PHOTOS_DAILY_FULL: 'receta.form.foto.error.cuota',
 };
 
 /**
@@ -178,7 +210,7 @@ export async function savePhoto(
   { client }: Dependencies,
   id: string,
   photo: File | null,
-): Promise<PhotoErrorId | undefined> {
+): Promise<PhotoRefusal | undefined> {
   const params = { path: { id } };
   const reply = await (
     photo === null
@@ -194,6 +226,9 @@ export async function savePhoto(
         })
   ).catch(() => undefined);
   if (reply?.response.ok === true) return undefined;
-  if (photo === null) return 'receta.form.foto.error.quitar';
-  return PHOTO_REFUSALS[apiErrorCode(reply?.error)] ?? 'receta.form.foto.error.subir';
+  if (photo === null) return { errorId: 'receta.form.foto.error.quitar' };
+  return {
+    errorId: PHOTO_REFUSALS[apiErrorCode(reply?.error)] ?? 'receta.form.foto.error.subir',
+    retryAfter: reply === undefined ? undefined : retryAfterOf(reply.response),
+  };
 }

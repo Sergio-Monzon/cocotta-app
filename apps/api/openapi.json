@@ -128,6 +128,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, or this instance was already running the two sign-ups it takes at once (SIGNUP_BUSY). Nothing was kept, and the code was not spent.",
             "content": {
@@ -275,6 +285,16 @@
           },
           "401": {
             "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -529,6 +549,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -568,6 +598,16 @@
           },
           "403": {
             "description": "The README account, which anyone may use, is never deleted (ACCOUNT_PROTECTED, D-DELETE). Or the account has not verified its email yet (D-PASSWORD), or its last sign-in was more than 5 minutes ago (SIGN_IN_NOT_RECENT, D-DELETERECENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -784,6 +824,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -932,6 +982,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -1029,6 +1089,16 @@
           },
           "403": {
             "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1463,6 +1533,16 @@
               }
             }
           },
+          "429": {
+            "description": "The account already created 50 recipes in the last 24 hours (RECIPES_DAILY_FULL, D-RATELIMIT). Deleting one gives its place back. `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -1771,6 +1851,16 @@
           },
           "404": {
             "description": "The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2224,6 +2314,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -2282,6 +2382,16 @@
           },
           "404": {
             "description": "The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2657,6 +2767,16 @@
               }
             }
           },
+          "429": {
+            "description": "The account already stored 100 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). Taking one out does not give its place back. `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the eight photos it takes at once, or two of this account (PHOTO_BUSY). The recipe stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -2723,6 +2843,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity Platform did not answer, so the token could not be verified.",
             "content": {
@@ -2778,6 +2908,9 @@
               "REQUEST_QUERY_INVALID",
               "RECIPE_INVALID",
               "RECIPE_NOT_FOUND",
+              "REQUESTS_TOO_FAST",
+              "RECIPES_DAILY_FULL",
+              "PHOTOS_DAILY_FULL",
               "CONTENT_TYPE_UNSUPPORTED",
               "PHOTO_FORMAT_UNSUPPORTED",
               "PHOTO_TOO_LARGE",

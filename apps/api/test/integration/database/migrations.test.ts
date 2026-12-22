@@ -110,6 +110,7 @@ describe('migrations, on a real Postgres', () => {
       ingredient_names: list.flatMap(({ name, otherNames }) => [name, ...otherNames]).length,
       ingredients: list.length,
       invitations: 0,
+      photo_uploads: 0,
       recipe_ingredients: 0,
       recipes: 0,
     });

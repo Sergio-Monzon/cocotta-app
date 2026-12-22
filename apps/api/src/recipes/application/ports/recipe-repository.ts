@@ -44,6 +44,11 @@ export interface RecipeSummary {
  */
 export interface RecipeRepository {
   create(accountId: string, recipe: RecipeToStore): Promise<StoredRecipe>;
+  /**
+   * The recipes that the account has and created in the last 24 hours: for each, how many seconds it
+   * still counts, soonest first (ADR-0017).
+   */
+  createdInLastDay(accountId: string): Promise<readonly number[]>;
   /** Replaces the whole recipe at once. `undefined` if the account has no such recipe. */
   replace(accountId: string, id: string, recipe: RecipeToStore): Promise<StoredRecipe | undefined>;
   find(accountId: string, id: string): Promise<StoredRecipe | undefined>;

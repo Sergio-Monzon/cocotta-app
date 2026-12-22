@@ -27,6 +27,7 @@ import {
 } from './recipe-draft';
 import styles from './recipe-form-view.module.css';
 import type { PhotoErrorId } from './recipes';
+import type { WaitValues } from './wait-values';
 
 /** What the API takes (D-PHOTOS). Asked for by their names, so that an iPhone gives a JPEG. */
 export const PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
@@ -51,6 +52,8 @@ interface RecipeFormViewProps {
   saving: boolean;
   /** Why it could not be saved, although nothing in it was wrong. */
   failureId?: MessageId | undefined;
+  /** When a quota of a day has a place again, for the texts that say it (ADR-0017). */
+  waitValues?: WaitValues | undefined;
   search: SearchIngredients;
   onSave: () => void;
   onCancel: () => void;
@@ -85,6 +88,7 @@ export function RecipeFormView({
   refusals,
   saving,
   failureId,
+  waitValues,
   search,
   onSave,
   onCancel,
@@ -155,6 +159,7 @@ export function RecipeFormView({
           <Photo
             src={photoSrc}
             errorId={photoErrorId}
+            waitValues={waitValues}
             alt={draft.photoAlt}
             onAlt={(photoAlt) => {
               set({ photoAlt });
@@ -219,7 +224,7 @@ export function RecipeFormView({
             {saving ? (
               <FormattedMessage id="receta.form.guardando" />
             ) : failureId !== undefined ? (
-              <FormattedMessage id={failureId} />
+              <FormattedMessage id={failureId} values={{ ...waitValues }} />
             ) : (
               firstWrong !== undefined && (
                 // One thing wrong is said again here, beside the button that the person pressed.
@@ -285,6 +290,7 @@ function Section({ titleId, children }: { titleId: MessageId; children: ReactNod
 interface PhotoProps {
   src: string | null;
   errorId: PhotoErrorId | undefined;
+  waitValues: WaitValues | undefined;
   /** What it shows, as its author writes it. */
   alt: string;
   onAlt: (alt: string) => void;
@@ -297,7 +303,7 @@ interface PhotoProps {
  * The photo (rc7), which is seen before it is sent. The browser's own field for a file has a text that
  * the catalog does not write, so a button opens it and the field stays out of sight and of the way.
  */
-function Photo({ src, errorId, alt, onAlt, onChoose, onRemove, onBroken }: PhotoProps) {
+function Photo({ src, errorId, waitValues, alt, onAlt, onChoose, onRemove, onBroken }: PhotoProps) {
   const labelTextId = useId();
   const file = useRef<HTMLInputElement>(null);
   const choose = (
@@ -343,7 +349,9 @@ function Photo({ src, errorId, alt, onAlt, onChoose, onRemove, onBroken }: Photo
           </div>
         </>
       )}
-      <Status tone="error">{errorId !== undefined && <FormattedMessage id={errorId} />}</Status>
+      <Status tone="error">
+        {errorId !== undefined && <FormattedMessage id={errorId} values={{ ...waitValues }} />}
+      </Status>
       {src !== null && (
         <TextField
           labelId="receta.form.foto.alt"

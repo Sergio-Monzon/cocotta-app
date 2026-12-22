@@ -118,10 +118,16 @@ const codes = {
   PHOTO_UNREADABLE: 'PHOTO_UNREADABLE',
   /** The photo stopped arriving: the page was closed, the network failed or it took too long. */
   PHOTO_UPLOAD_INCOMPLETE: 'PHOTO_UPLOAD_INCOMPLETE',
+  /** The account already stored 100 photos in the last 24 hours (D-RATELIMIT). */
+  PHOTOS_DAILY_FULL: 'PHOTOS_DAILY_FULL',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */
   RECIPE_INVALID: 'RECIPE_INVALID',
   /** The account has no such recipe: it never was, it was deleted or it is someone else's. */
   RECIPE_NOT_FOUND: 'RECIPE_NOT_FOUND',
+  /** The account already created 50 recipes in the last 24 hours (D-RATELIMIT). */
+  RECIPES_DAILY_FULL: 'RECIPES_DAILY_FULL',
+  /** The account or the address sent more requests in a minute than it may (D-RATELIMIT). */
+  REQUESTS_TOO_FAST: 'REQUESTS_TOO_FAST',
   /** The body of the request is not what the contract of its endpoint describes. */
   REQUEST_BODY_INVALID: 'REQUEST_BODY_INVALID',
   /** The query of the request is not what the contract of its endpoint describes. */

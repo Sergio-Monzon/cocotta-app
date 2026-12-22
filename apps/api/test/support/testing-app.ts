@@ -32,12 +32,21 @@ import {
   type IngredientCatalog,
 } from '../../src/recipes/application/ports/ingredient-catalog.js';
 import {
+  PHOTO_UPLOADS,
+  type PhotoUploads,
+} from '../../src/recipes/application/ports/photo-uploads.js';
+import {
+  ACCOUNT_REQUEST_LIMITER,
+  PER_ACCOUNT_PER_MINUTE,
+  RequestLimiter,
+} from '../../src/shared/http/request-limiter.js';
+import {
   RECIPE_REPOSITORY,
   type RecipeRepository,
 } from '../../src/recipes/application/ports/recipe-repository.js';
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
-import { fakeDiscardedPhotos, fakeObjectStorage } from './photo-fakes.js';
+import { fakeDiscardedPhotos, fakeObjectStorage, fakePhotoUploads } from './photo-fakes.js';
 import { fakeRecipeRepository } from './recipe-fakes.js';
 import { fakeCodeHash, fakeSignUpStore } from './sign-up-fakes.js';
 
@@ -60,6 +69,8 @@ export function testingAppModule({
   recipes = fakeRecipeRepository().repository,
   storage = fakeObjectStorage().storage,
   discarded = fakeDiscardedPhotos().discarded,
+  uploads = fakePhotoUploads().uploads,
+  limiter = new RequestLimiter(PER_ACCOUNT_PER_MINUTE),
   controllers = [],
 }: {
   identity?: IdentityProvider;
@@ -70,6 +81,8 @@ export function testingAppModule({
   recipes?: RecipeRepository;
   storage?: ObjectStorage;
   discarded?: DiscardedPhotos;
+  uploads?: PhotoUploads;
+  limiter?: RequestLimiter;
   controllers?: Type<unknown>[];
 } = {}): TestingModuleBuilder {
   return (
@@ -103,5 +116,9 @@ export function testingAppModule({
       .useValue(recipes)
       .overrideProvider(DISCARDED_PHOTOS)
       .useValue(discarded)
+      .overrideProvider(PHOTO_UPLOADS)
+      .useValue(uploads)
+      .overrideProvider(ACCOUNT_REQUEST_LIMITER)
+      .useValue(limiter)
   );
 }

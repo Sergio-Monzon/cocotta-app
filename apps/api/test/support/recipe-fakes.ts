@@ -47,6 +47,11 @@ export function fakeRecipeRepository({
       rows.set(id, row);
       return Promise.resolve(row.recipe);
     },
+    // As if each was created just now: it counts a whole day.
+    createdInLastDay: (accountId) =>
+      Promise.resolve(
+        [...rows.values()].filter((row) => row.accountId === accountId).map(() => 86_400),
+      ),
     replace: (accountId, id, recipe) => {
       if (own(accountId, id) === undefined) return Promise.resolve(undefined);
       const row = { accountId, recipe: stored(id, recipe) };

@@ -11,6 +11,7 @@ import { ReplaceRecipe } from '../../../src/recipes/application/use-cases/replac
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
+import { RetryLaterError } from '../../../src/shared/errors/retry-later-error.js';
 import { fakeDiscardedPhotos, fakeObjectStorage } from '../../support/photo-fakes.js';
 import { fakeRecipeRepository } from '../../support/recipe-fakes.js';
 
@@ -175,5 +176,26 @@ describe('the allergens of a recipe (D-ALLERGENLOCK)', () => {
     );
 
     expect(recipe.addedAllergens).toEqual(['eggs', 'celery']);
+  });
+});
+
+// The account of the README is public: it must not fill the database of everyone (D-RATELIMIT).
+describe('how many recipes an account creates in a day', () => {
+  it('takes 50, refuses one more without saving it, and gives a place back for one deleted', async () => {
+    const { create, list, remove } = recipes();
+    const ids: string[] = [];
+    for (let n = 0; n < 50; n += 1) ids.push((await create.execute(ANA, croquetas())).id);
+
+    const refused = create.execute(ANA, croquetas());
+    await expect(refused).rejects.toBeInstanceOf(RetryLaterError);
+    await expect(refused).rejects.toMatchObject({
+      code: CODES.RECIPES_DAILY_FULL,
+      seconds: 86_400,
+    });
+    expect(await list.execute(ANA)).toHaveLength(50);
+    await expect(create.execute(BEA, croquetas())).resolves.toBeDefined();
+
+    await remove.execute(ANA, ids[0] ?? '');
+    await expect(create.execute(ANA, croquetas())).resolves.toBeDefined();
   });
 });

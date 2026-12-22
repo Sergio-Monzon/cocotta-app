@@ -27,6 +27,7 @@ import {
   type RecipeOutcome,
 } from './recipes';
 import { detachUnsaved, forgetUnsaved, keepUnsaved, unsavedRecipes } from './unsaved-recipes';
+import { type WaitValues, waitValues } from './wait-values';
 
 interface Props {
   /** The API client of the page, which signs its requests with the token of the session. */
@@ -140,6 +141,8 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
   const [refusals, setRefusals] = useState(0);
   const [saving, setSaving] = useState(false);
   const [failureId, setFailureId] = useState<MessageId>();
+  // When a quota of a day has a place again, for the text that says it (ADR-0017).
+  const [wait, setWait] = useState<WaitValues>();
   // A ref, and not the state, so that two presses before React renders again save once.
   const busy = useRef(false);
   const onScreen = useOnScreen();
@@ -209,6 +212,7 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
   async function send(request: RecipeRequest, sent: RecipeDraft): Promise<boolean> {
     const outcome = await saveRecipe({ client, reportError }, savedId.current, request);
     if (outcome.kind === 'failed') {
+      setWait(waitValues(outcome.retryAfter));
       setFailureId(outcome.errorId);
       return false;
     }
@@ -226,8 +230,10 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
     forgetUnsaved(accountId(), unsavedKey);
     // Also if the person left meanwhile: they asked for both to be saved.
     if (photo.kind === 'chosen' || (photo.kind === 'none' && outcome.recipe.photo !== null)) {
-      const wrong = await savePhoto({ client }, id, photo.kind === 'chosen' ? photo.file : null);
-      if (wrong !== undefined) {
+      const refused = await savePhoto({ client }, id, photo.kind === 'chosen' ? photo.file : null);
+      if (refused !== undefined) {
+        const wrong = refused.errorId;
+        setWait(waitValues(refused.retryAfter));
         if (photo.kind === 'none') {
           setFailureId(wrong);
           return false;
@@ -277,6 +283,7 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
       refusals={refusals}
       saving={saving}
       failureId={failureId}
+      waitValues={wait}
       search={search}
       onSave={() => {
         void save();

@@ -210,7 +210,13 @@ describe('createOpenApiDocument', () => {
     const document = await createOpenApiDocument(documentedApi());
     const remove = document.paths['/me']?.delete;
 
-    expect(Object.keys(remove?.responses ?? {}).sort()).toEqual(['204', '401', '403', '503']);
+    expect(Object.keys(remove?.responses ?? {}).sort()).toEqual([
+      '204',
+      '401',
+      '403',
+      '429',
+      '503',
+    ]);
     expect(remove?.responses['204']).not.toHaveProperty('content');
     expect(remove?.requestBody).toBeUndefined();
     for (const status of ['401', '403', '503']) {
@@ -256,7 +262,14 @@ describe('createOpenApiDocument', () => {
     expect(search?.responses['400']).toMatchObject({
       content: { 'application/json': { schema: ERROR } },
     });
-    expect(Object.keys(search?.responses ?? {})).toEqual(['200', '400', '401', '403', '503']);
+    expect(Object.keys(search?.responses ?? {}).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '403',
+      '429',
+      '503',
+    ]);
   });
 
   it('describes the recipes of the session with their contracts and their errors', async () => {
@@ -290,6 +303,26 @@ describe('createOpenApiDocument', () => {
         content: { 'application/json': { schema: ERROR } },
       });
     }
+  });
+
+  // D-RATELIMIT: any route but /health refuses whoever sends too much, with or without a session.
+  it('documents the 429 of the limits on every route but /health', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    for (const [path, item] of Object.entries(document.paths)) {
+      for (const operation of Object.values(item)) {
+        if (typeof operation !== 'object' || operation === null || !('responses' in operation)) {
+          continue;
+        }
+        const responses = (operation as { responses: Record<string, unknown> }).responses;
+        expect(Object.hasOwn(responses, '429'), path).toBe(path !== '/health');
+      }
+    }
+    expect(document.paths['/recipes']?.post?.responses['429']).toMatchObject({
+      description: expect.stringContaining('RECIPES_DAILY_FULL') as string,
+    });
+    expect(document.paths['/recipes']?.post?.responses['429']).toMatchObject({
+      description: expect.stringContaining('REQUESTS_TOO_FAST') as string,
+    });
   });
 
   it('documents the 503 of the guard with its published words', async () => {

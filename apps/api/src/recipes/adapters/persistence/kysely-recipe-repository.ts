@@ -30,6 +30,18 @@ export class KyselyRecipeRepository implements RecipeRepository {
     });
   }
 
+  async createdInLastDay(accountId: string): Promise<readonly number[]> {
+    // Counted by the clock of the database, which also wrote `created_at`.
+    const rows = await this.db
+      .selectFrom('recipes')
+      .select(sql<string>`extract(epoch from created_at + interval '1 day' - now())`.as('left'))
+      .where('account_id', '=', accountId)
+      .where('created_at', '>', sql<Date>`now() - interval '1 day'`)
+      .orderBy('created_at')
+      .execute();
+    return rows.map(({ left }) => Number(left));
+  }
+
   async replace(
     accountId: string,
     id: string,

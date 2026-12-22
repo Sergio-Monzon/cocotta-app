@@ -24,6 +24,11 @@ export const API_ERROR_CODES = [
   'RECIPE_INVALID',
   // 404: the account has no such recipe, also when it is someone else's.
   'RECIPE_NOT_FOUND',
+  // 429: too many at once, or in a day (D-RATELIMIT, ADR-0017). Waiting works: a minute for the first,
+  // some hours for the other two.
+  'REQUESTS_TOO_FAST',
+  'RECIPES_DAILY_FULL',
+  'PHOTOS_DAILY_FULL',
   // 415: a file for a route that takes none (ADR-0016).
   'CONTENT_TYPE_UNSUPPORTED',
   // The photo of a recipe (ADR-0016). 415: not a JPEG, a PNG or a WebP, such as a HEIC. 413: more

@@ -149,6 +149,18 @@ describe('a new recipe', () => {
       true,
     ],
     ['the answer is outside the contract', json({}), /algo ha fallado/, true],
+    [
+      'the account sends too many requests',
+      json({ statusCode: 429, code: 'REQUESTS_TOO_FAST' }, 429),
+      /vas muy rápido/,
+      false,
+    ],
+    [
+      'the account created 50 recipes in a day',
+      json({ statusCode: 429, code: 'RECIPES_DAILY_FULL' }, 429),
+      /ya has creado 50 recetas en las últimas 24 horas/,
+      false,
+    ],
   ] as const)('says it when %s', async (_, answer, text, isBug) => {
     const { reportError } = openForm('/recipes/new', { 'POST /recipes': answer });
     write('Título', 'Croquetas');
@@ -160,6 +172,30 @@ describe('a new recipe', () => {
     expect(reportError.mock.calls).toEqual(
       isBug ? [[new CodedError(CODES.API_CONTRACT_MISMATCH)]] : [],
     );
+  });
+
+  // D-RATELIMIT: the time on the clock of the device at which one more place frees, up to the minute.
+  it.each([
+    ['later today', '3570', /Podrás crear otra a partir de las 11:00\./],
+    ['tomorrow', '83000', /Podrás crear otra mañana a partir de las 9:04\./],
+    ['when the API does not say', undefined, /Podrás crear otra dentro de 24 horas como mucho\./],
+  ] as const)('says when one more recipe can be created: %s', async (_, seconds, text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    openForm('/recipes/new', {
+      'POST /recipes': json(
+        { statusCode: 429, code: 'RECIPES_DAILY_FULL' },
+        429,
+        seconds === undefined ? {} : { 'retry-after': seconds },
+      ),
+    });
+    write('Título', 'Croquetas');
+    await addMilk();
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(text)).toBeDefined();
+    vi.useRealTimers();
   });
 
   it('goes to «Mis recetas» without saving', () => {
