@@ -8,7 +8,7 @@
 import { ALLERGEN_IDS, DIFFICULTY_IDS, UNIT_IDS } from '@cocotta/contracts';
 import { z } from 'zod';
 
-import { newKey, type RecipeDraft } from './recipe-draft';
+import { newKey, type RecipeDraft, timeOfMinutes } from './recipe-draft';
 
 /** Each account has a place of its own: the next one to sign in never writes over this one. */
 const placeOf = (account: string) => `cocotta.recipes.unsaved.${account}`;
@@ -17,6 +17,8 @@ const placeOf = (account: string) => `cocotta.recipes.unsaved.${account}`;
 const MOST = 10;
 
 const allergens = z.array(z.enum(ALLERGEN_IDS));
+
+const time = z.object({ hours: z.string(), minutes: z.string() });
 
 const unsavedSchema = z.object({
   /** Tells it apart: the id of the recipe that it changes, or a random one for a new recipe. */
@@ -39,8 +41,12 @@ const unsavedSchema = z.object({
       }),
     ),
     steps: z.array(z.object({ key: z.string(), text: z.string() })),
-    activeMinutes: z.string(),
-    totalMinutes: z.string(),
+    totalTime: time.optional(),
+    activeTime: time.optional(),
+    // Until v0.4.0, the times were the text of their minutes. One copy that did not fit would lose all
+    // the others of the account.
+    totalMinutes: z.string().optional(),
+    activeMinutes: z.string().optional(),
     servings: z.string(),
     difficulty: z.enum(DIFFICULTY_IDS).nullish(),
     addedAllergens: allergens,
@@ -57,8 +63,11 @@ export interface UnsavedRecipe {
 
 /** The keys of another visit could repeat the ones of this one. */
 function withNewKeys(draft: z.infer<typeof unsavedSchema>['draft']): RecipeDraft {
+  const { totalTime, activeTime, totalMinutes = '', activeMinutes = '', ...rest } = draft;
   return {
-    ...draft,
+    ...rest,
+    totalTime: totalTime ?? timeOfMinutes(totalMinutes),
+    activeTime: activeTime ?? timeOfMinutes(activeMinutes),
     difficulty: draft.difficulty,
     ingredients: draft.ingredients.map((line) => ({ ...line, key: newKey() })),
     steps: draft.steps.map((step) => ({ ...step, key: newKey() })),

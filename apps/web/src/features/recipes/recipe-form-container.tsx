@@ -137,6 +137,8 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
   const stored: Photo =
     recipe?.photo == null ? { kind: 'none' } : { kind: 'stored', src: recipe.photo.large };
   const [photo, setPhoto] = useState<Photo>(stored);
+  // Whether the person took out a photo. Until that is saved, its description stays, as the photo does.
+  const removed = useRef(false);
   const [photoErrorId, setPhotoErrorId] = useState<PhotoErrorId>();
   const [refusals, setRefusals] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -185,6 +187,10 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
       setPhotoErrorId('receta.form.foto.error.tamano');
     } else {
       setPhotoErrorId(undefined);
+      // What was said of the one that the person took out is not said of this one.
+      if (photo.kind === 'none' && removed.current && latest.current.photoAlt !== '') {
+        change({ ...latest.current, photoAlt: '' });
+      }
       setPhoto({ kind: 'chosen', src: URL.createObjectURL(file), file });
     }
   }
@@ -202,7 +208,9 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
         setRefusals((count) => count + 1);
         break;
       }
-      again = await send(ready.request, sent);
+      // Nothing is said of a photo that the recipe will not have.
+      const photoAlt = photo.kind === 'none' && removed.current ? '' : ready.request.photoAlt;
+      again = await send({ ...ready.request, photoAlt }, sent);
     }
     busy.current = false;
     if (onScreen.current) setSaving(false);
@@ -261,6 +269,9 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
               const saved = draftOf(recipe);
               latest.current = saved;
               setDraft(saved);
+              removed.current = false;
+              setPhotoErrorId(undefined);
+              setPhoto(stored);
               setResumed(false);
               forgetUnsaved(accountId(), unsavedKey);
             }
@@ -272,12 +283,13 @@ function RecipeForm({ recipe, client, reportError, accountId, onMissing }: Recip
       onRemovePhoto={() => {
         setPhotoErrorId(undefined);
         setPhoto({ kind: 'none' });
+        removed.current = true;
       }}
       onBrokenPhoto={() => {
         // The stored one only lost its link, and stays as it is.
         if (photo.kind !== 'chosen') return;
         setPhotoErrorId('receta.form.foto.error.abrir');
-        setPhoto(stored);
+        setPhoto(removed.current ? { kind: 'none' } : stored);
       }}
       errors={errors}
       refusals={refusals}

@@ -229,7 +229,7 @@ describe('the page of a recipe (rc4 and rc5)', () => {
       'Solo la ves tú',
       'Dificultad: Difícil',
       '4 h 30 min en total',
-      '1 h 15 min activo',
+      '1 h 15 min cocinando',
       '6 raciones',
       'Según los ingredientes y lo que declara quien escribió la receta. Cocotta no lo ha verificado.',
     ]) {
@@ -278,6 +278,17 @@ describe('the page of a recipe (rc4 and rc5)', () => {
       '1Derrite la mantequilla.\n\nRemueve.',
       '2Añade la harina.',
     ]);
+  });
+
+  it.each([
+    ['says one time once when both are the same', 45, 45, ['45 min en total']],
+    ['says only the whole one', null, 45, ['45 min en total']],
+    ['says only the one spent cooking', 20, null, ['20 min cocinando']],
+  ])('%s', async (_, activeMinutes, totalMinutes, times) => {
+    const recipe = { ...CROQUETAS, activeMinutes, totalMinutes };
+    open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(recipe) });
+    await screen.findByRole('list', { name: 'Pasos' });
+    expect(screen.queryAllByText(/ min /).map((time) => time.textContent)).toEqual(times);
   });
 
   it('uses what the author wrote about the photo', async () => {
