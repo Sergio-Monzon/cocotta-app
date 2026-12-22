@@ -90,7 +90,8 @@ export function RecipeView({
                 />
               </Fact>
             )}
-            {activeMinutes !== null && (
+            {/* The same time twice would only make one wonder what tells them apart. */}
+            {activeMinutes !== null && activeMinutes !== totalMinutes && (
               <Fact icon="tiempo">
                 <FormattedMessage
                   id="receta.tiempo.activo"

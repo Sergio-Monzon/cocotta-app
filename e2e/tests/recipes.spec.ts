@@ -169,11 +169,20 @@ test.describe('the recipes of an account', () => {
     await expect(page.getByRole('textbox', { name: 'Paso 1' })).toHaveValue('Calienta');
     await expect(page.getByText('estos cambios todavía no están guardados')).toBeVisible();
     await page.getByRole('textbox', { name: 'Paso 1' }).fill('Hierve el caldo.');
+    const total = page.getByRole('group', { name: '¿En cuánto tiempo está lista? (opcional)' });
+    await total.getByLabel('Horas').fill('1');
+    await total.getByLabel('Minutos').fill('30');
+    await page.getByRole('button', { name: 'Añadir cuánto pasas cocinando' }).click();
+    await expect(page.locator(':focus')).toHaveAccessibleName('Horas');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('20');
     await page.getByRole('radio', { name: 'Fácil' }).check();
     await page.getByRole('button', { name: 'Guardar la receta' }).click();
 
     await expect(page).toHaveURL(address);
     await expect(page.getByRole('list', { name: 'Pasos' })).toContainText('Hierve el caldo.');
+    await expect(page.getByText('1 h 30 min en total')).toBeVisible();
+    await expect(page.getByText('20 min cocinando')).toBeVisible();
     await expect(page.getByText('receta guardada.')).toBeVisible();
     // «Atrás» goes to the list, and never to a form that is done.
     await page.goBack();
@@ -193,6 +202,12 @@ test.describe('the recipes of an account', () => {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Elegir una foto' }).click();
     await (await chooser).setFiles({ name: 'arroz.png', mimeType: 'image/png', buffer: PHOTO });
+    // Without a word about it, the photo has the name of its recipe.
+    await expect(
+      page.getByRole('img', { name: 'Foto de la receta: Arroz con leche' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Describir la foto' }).click();
+    await expect(page.getByLabel('Qué se ve en la foto (opcional)')).toBeFocused();
     await page.getByLabel('Qué se ve en la foto (opcional)').fill('Un cuenco de arroz');
     const shown = () =>
       page

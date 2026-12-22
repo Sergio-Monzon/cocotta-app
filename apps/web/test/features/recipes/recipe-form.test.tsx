@@ -32,6 +32,69 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+const TOTAL = '¿En cuánto tiempo está lista? (opcional)';
+const COOKING = '¿Cuánto tiempo pasas cocinando? (opcional)';
+
+/** The two fields of a time, by the question that they answer together. */
+const timeFields = (question: string) => {
+  const group = within(screen.getByRole('group', { name: question }));
+  return {
+    hours: group.getByLabelText<HTMLInputElement>('Horas'),
+    minutes: group.getByLabelText<HTMLInputElement>('Minutos'),
+  };
+};
+
+function writeTime(question: string, hours: string, minutes: string) {
+  const fields = timeFields(question);
+  fireEvent.change(fields.hours, { target: { value: hours } });
+  fireEvent.change(fields.minutes, { target: { value: minutes } });
+}
+
+// The PO's words of 2026-12-22: filling the times in minutes is hard.
+describe('the time of a recipe', () => {
+  it('asks only for the whole time, and for the rest to whoever wants to say it', () => {
+    openForm('/recipes/new');
+    expect(timeFields(TOTAL).hours.value).toBe('');
+    expect(screen.queryByRole('group', { name: COOKING })).toBeNull();
+
+    press('Añadir cuánto pasas cocinando');
+
+    expect(document.activeElement).toBe(timeFields(COOKING).hours);
+    expect(screen.queryByRole('button', { name: 'Añadir cuánto pasas cocinando' })).toBeNull();
+  });
+
+  it('shows both of a recipe that has them, and keeps the second one while it is rewritten', async () => {
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+    expect(timeFields(TOTAL)).toMatchObject({ hours: { value: '4' }, minutes: { value: '30' } });
+    expect(timeFields(COOKING)).toMatchObject({ hours: { value: '1' }, minutes: { value: '15' } });
+
+    writeTime(COOKING, '', '');
+
+    expect(timeFields(COOKING).hours.value).toBe('');
+  });
+
+  it('says once what does not fit, and goes to the first time that is wrong', async () => {
+    const { sent } = openForm('/recipes/new');
+    write('Título', 'Croquetas');
+    await addMilk();
+    writeTime(TOTAL, '1', '');
+    press('Añadir cuánto pasas cocinando');
+    writeTime(COOKING, '2', '30');
+
+    press('Guardar la receta');
+
+    const group = within(screen.getByRole('group', { name: COOKING }));
+    expect(group.getAllByText(/no puedes pasar más tiempo cocinando/)).toHaveLength(1);
+    expect(document.activeElement).toBe(timeFields(COOKING).hours);
+    expect(sent).toEqual([]);
+
+    writeTime(TOTAL, 'x', '');
+    press('Guardar la receta');
+    expect(document.activeElement).toBe(timeFields(TOTAL).hours);
+  });
+});
+
 describe('a new recipe', () => {
   it('saves what is written and goes to its page, which says it', async () => {
     const { sent, location } = openForm('/recipes/new');
@@ -47,8 +110,9 @@ describe('a new recipe', () => {
     write('Paso 1', 'Derrite.');
     press('Añadir un paso');
     write('Paso 2', 'Remueve.');
-    write('Activo, en minutos', '75');
-    write('Total, en minutos', '270');
+    writeTime(TOTAL, '4', '30');
+    press('Añadir cuánto pasas cocinando');
+    writeTime(COOKING, '', '75');
     write('Raciones', '6');
     fireEvent.click(screen.getByRole('radio', { name: 'Difícil' }));
 

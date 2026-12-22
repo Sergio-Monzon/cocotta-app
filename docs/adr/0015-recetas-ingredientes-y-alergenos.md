@@ -95,6 +95,7 @@ Vocabulario:
 - **Al editar una receta guardada, el formulario sigue solo con su copia** y lo dice, con un botón para volver a la guardada. Pasa al recargar la página o al volver tras caducar la sesión. Sin esto, la primera tecla pisaba la copia.
 - **Al borrar la receta se va su copia.** Si se borró en otro aparato, lo escrito se ofrece como una receta nueva.
 - **Lo que se escribe mientras guarda** se guarda a continuación.
+- **Una versión nueva lee las copias de la anterior.** El formato es una lista: si una copia no encaja, se pierden todas las de la cuenta. Por eso un campo nuevo es opcional al leer, como los tiempos en horas y minutos, que hasta `v0.4.0` se guardaban en minutos (D-SIMPLEFORM).
 - **«Cancelar» no la borra.** Salir sin querer no pierde nada, y «Descartarla» está a un paso.
 - **Cada cuenta tiene la suya en el mismo navegador,** y ninguna ve ni pisa la de otra, como en una tablet compartida. Guarda diez como mucho, y nunca la foto.
 - **La foto se envía después de la receta.** Si solo falla la foto, la receta ya está guardada, el formulario lo dice y volver a guardar cambia esa misma receta, sin crear otra.

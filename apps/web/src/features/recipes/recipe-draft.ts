@@ -6,6 +6,7 @@ import type { IngredientSearchResponse, RecipeRequest, RecipeResponse } from '@c
 import { ingredientKey, parseRecipe, type RecipeViolation } from '@cocotta/domain';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
+import type { WrittenTime } from '../../shared/ui/molecules/duration-field/duration-field';
 
 export type Allergen = RecipeRequest['addedAllergens'][number];
 export type Unit = NonNullable<RecipeRequest['ingredients'][number]['unit']>;
@@ -35,9 +36,10 @@ export interface RecipeDraft {
   readonly photoAlt: string;
   readonly ingredients: readonly DraftIngredient[];
   readonly steps: readonly DraftStep[];
-  /** As they are written. */
-  readonly activeMinutes: string;
-  readonly totalMinutes: string;
+  /** As they are written: in hours and minutes, which the recipe keeps as minutes. */
+  readonly totalTime: WrittenTime;
+  /** The part of it that the person spends cooking. */
+  readonly activeTime: WrittenTime;
   readonly servings: string;
   /** `undefined` until the person chooses, and `null` once they choose to leave it out. */
   readonly difficulty: Difficulty | null | undefined;
@@ -48,8 +50,8 @@ export interface RecipeDraft {
 export interface DraftErrors {
   readonly title?: MessageId;
   readonly ingredients?: MessageId;
-  readonly activeMinutes?: MessageId;
-  readonly totalMinutes?: MessageId;
+  readonly totalTime?: MessageId;
+  readonly activeTime?: MessageId;
   readonly servings?: MessageId;
 }
 
@@ -59,8 +61,8 @@ export type DraftField = keyof DraftErrors;
 export const DRAFT_FIELDS: readonly DraftField[] = [
   'title',
   'ingredients',
-  'activeMinutes',
-  'totalMinutes',
+  'totalTime',
+  'activeTime',
   'servings',
 ];
 
@@ -72,6 +74,12 @@ export function newKey(): string {
   return String(keys);
 }
 
+/** A time that nobody has written. */
+const NO_TIME: WrittenTime = { hours: '', minutes: '' };
+
+/** Whether something is written in any of the fields of a time. */
+export const isWritten = ({ hours, minutes }: WrittenTime) => hours !== '' || minutes !== '';
+
 /** A new recipe, with a first step to write in. */
 export function emptyDraft(): RecipeDraft {
   return {
@@ -79,8 +87,8 @@ export function emptyDraft(): RecipeDraft {
     photoAlt: '',
     ingredients: [],
     steps: [{ key: newKey(), text: '' }],
-    activeMinutes: '',
-    totalMinutes: '',
+    totalTime: NO_TIME,
+    activeTime: NO_TIME,
     servings: '',
     difficulty: undefined,
     addedAllergens: [],
@@ -88,6 +96,19 @@ export function emptyDraft(): RecipeDraft {
 }
 
 const textOf = (value: number | null) => (value === null ? '' : String(value));
+
+/** 75 minutes as «1» and «15», and 45 with no hours to write: nothing is rounded. */
+function timeOf(minutes: number | null): WrittenTime {
+  if (minutes === null) return NO_TIME;
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return { hours: textOf(hours || null), minutes: textOf(rest || null) };
+}
+
+/** A time that an earlier version kept as the text of its minutes. What is no number stays as it is. */
+export function timeOfMinutes(text: string): WrittenTime {
+  const minutes = countOf(text);
+  return Number.isNaN(minutes) || minutes === 0 ? { hours: '', minutes: text } : timeOf(minutes);
+}
 
 /** A saved recipe, to change it. */
 export function draftOf(recipe: RecipeResponse): RecipeDraft {
@@ -100,8 +121,8 @@ export function draftOf(recipe: RecipeResponse): RecipeDraft {
       key: newKey(),
       text,
     })),
-    activeMinutes: textOf(activeMinutes),
-    totalMinutes: textOf(totalMinutes),
+    totalTime: timeOf(totalMinutes),
+    activeTime: timeOf(activeMinutes),
     servings: textOf(servings),
     difficulty: recipe.difficulty ?? undefined,
     addedAllergens: recipe.addedAllergens,
@@ -113,6 +134,12 @@ function countOf(text: string): number | null {
   const digits = text.replace(/\s/gu, '');
   if (digits === '') return null;
   return /^\d+$/u.test(digits) ? Number(digits) : Number.NaN;
+}
+
+/** The minutes of a time, with any of its fields empty; `null` if both are, `NaN` if one is no number. */
+function minutesOf(time: WrittenTime): number | null {
+  const [hours, minutes] = [countOf(time.hours), countOf(time.minutes)];
+  return hours === null && minutes === null ? null : (hours ?? 0) * 60 + (minutes ?? 0);
 }
 
 /** «1.500» or «1.234,5»: in Spanish, a point before three digits is of thousands, and not a decimal one. */
@@ -139,14 +166,12 @@ function errorOf(violation: RecipeViolation): DraftErrors {
             : 'receta.form.error.titulo.corto',
       };
     case 'activeMinutes':
-      return { activeMinutes: 'receta.form.tiempo.activo.error' };
+      return { activeTime: 'receta.form.tiempo.activo.error' };
     case 'totalMinutes':
-      return {
-        totalMinutes:
-          violation.violation === 'less_than_active'
-            ? 'receta.form.tiempo.total.error.menor'
-            : 'receta.form.tiempo.total.error',
-      };
+      // Said under the second time, which is the one that the person added.
+      return violation.violation === 'less_than_active'
+        ? { activeTime: 'receta.form.tiempo.activo.error.mayor' }
+        : { totalTime: 'receta.form.tiempo.total.error' };
     case 'servings':
       return { servings: 'receta.form.raciones.error' };
     // The sheet refuses an ingredient that is wrong, and the form more than 50 of them or 40 steps.
@@ -173,8 +198,8 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
       note,
     })),
     steps: draft.steps.map(({ text }) => text),
-    activeMinutes: countOf(draft.activeMinutes),
-    totalMinutes: countOf(draft.totalMinutes),
+    activeMinutes: minutesOf(draft.activeTime),
+    totalMinutes: minutesOf(draft.totalTime),
     servings: countOf(draft.servings),
     difficulty: draft.difficulty ?? null,
   });
