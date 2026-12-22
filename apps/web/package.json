@@ -27,7 +27,7 @@
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-intl": "12.2.3",
+    "react-intl": "13.0.0",
     "wouter": "3.13.0",
     "zod": "4.6.7"
   },
