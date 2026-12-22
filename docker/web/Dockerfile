@@ -26,6 +26,7 @@ COPY packages/tokens packages/tokens
 # The build refuses to run without the web key and the project of Firebase (ADR-0011), and
 # without a Sentry DSN, it leaves Sentry out (ADR-0006).
 ARG VITE_API_BASE_URL
+ARG VITE_PHOTO_STORAGE_URL
 ARG VITE_FIREBASE_API_KEY
 ARG VITE_FIREBASE_PROJECT_ID
 ARG VITE_FIREBASE_AUTH_EMULATOR_HOST

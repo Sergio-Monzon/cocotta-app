@@ -23,7 +23,7 @@ Vocabulario:
 | --- | --- |
 | Región | Cloud Run y Artifact Registry en `europe-west1` (Bélgica, tarifa 1 de Cloud Run); Neon en `aws-eu-central-1` (Fráncfort). Decidido en D-REG |
 | Entornos | Uno solo, la demo cerrada, con variables y secretos del repositorio |
-| Cuándo | En cada push a `main`, solo si pasan `Quality gates`, `End-to-end` y `Dependency vulnerabilities` |
+| Cuándo | En cada push a `main`, solo si pasan `Quality gates`, `Component catalog`, `End-to-end` y `Dependency vulnerabilities` |
 | Identidad de la CI | WIF sin claves, limitado a la rama `main` de este repositorio por sus identificadores numéricos, y dos cuentas de servicio: la de la CI y la de la API |
 | Imagen | La etapa `api` de `apps/api/Dockerfile`, con el commit como etiqueta, en Artifact Registry con una política de limpieza |
 | Identidad de las personas | Identity Platform, en el mismo proyecto que la API (enmienda del 15/12/2026) |
@@ -61,6 +61,7 @@ M2 trae cuentas, así que la API necesita la base de datos e Identity Platform p
 
 ```text
 push a main ─┬─ Quality gates ──────────────┐
+             ├─ Component catalog ──────────┤
              ├─ End-to-end ─────────────────┤
              ├─ Dependency vulnerabilities ─┼─> Deploy the API ─> Deploy the web
              └─ Deploy settings ────────────┘    (Google, WIF)     (Cloudflare, Lighthouse)
@@ -95,6 +96,7 @@ Usa los identificadores numéricos y no los nombres, como recomienda Google: un 
 |  | `roles/iam.serviceAccountUser` | La cuenta `cocotta-runtime` | Desplegar con esa identidad. Equivale a poder usar sus permisos: leer los dos secretos y, desde M2, gestionar los usuarios |
 | `cocotta-runtime`, la del servicio y el job | `roles/secretmanager.secretAccessor` | El secreto `cocotta-database-url` | Que el job lea `DATABASE_URL`, con la conexión directa |
 |  | `roles/secretmanager.secretAccessor` | El secreto `cocotta-database-url-pooled` | Que el servicio lea `DATABASE_URL`, con la conexión agrupada (M2) |
+|  | `roles/secretmanager.secretAccessor` | El secreto `cocotta-photo-storage-key` | Que el servicio guarde y borre las fotos en R2 (M3, ADR-0016) |
 |  | `cocottaAuthUsers`, propio: `firebaseauth.users.create`, `firebaseauth.users.get` y `firebaseauth.users.delete` | El proyecto | Dar de alta, comprobar una sesión revocada, la pregunta del arranque y borrar la cuenta (M2, ADR-0011) |
 | `cocotta-accounts`, la del script de las cuentas de demo (M2) | `cocottaDemoAccounts`, propio: `firebaseauth.users.create`, `firebaseauth.users.get` y `firebaseauth.users.update` | El proyecto | Crear y restaurar las cuentas de demo desde la máquina del PO (ADR-0011) |
 | La cuenta de Google del PO | `roles/iam.serviceAccountTokenCreator` | La cuenta `cocotta-accounts` | Actuar como ella con credenciales temporales. Ser propietario del proyecto no lo incluye |
@@ -154,6 +156,7 @@ El servicio lee `cocotta-database-url-pooled:latest`. Cloud Run resuelve la vers
 - **`CORS_ALLOWED_ORIGINS`** es exactamente el origen de Pages.
 - **Sentry solo con `SENTRY_API_DSN`:** entonces se definen `SENTRY_DSN`, `SENTRY_ENVIRONMENT=demo`, `SENTRY_RELEASE` con el commit y `SENTRY_SAMPLE_RATE=1`. `--set-env-vars` sustituye todas las variables, así que quitar el DSN apaga Sentry en el siguiente despliegue.
 - **`DATABASE_URL`, del secreto `cocotta-database-url-pooled`** (desde M2, `--set-secrets`). Es la conexión agrupada de Neon: PgBouncer reparte las conexiones de las instancias, que aparecen y desaparecen. La API no abre bloqueos de sesión, que son lo que la agrupada no conserva. En M0 y M1 no había ninguno, porque la API no usaba la base de datos.
+- **El almacén de las fotos** (desde M3, ADR-0016): `PHOTO_STORAGE_ENDPOINT`, que es la dirección europea de R2 y sale de `CLOUDFLARE_ACCOUNT_ID`; el cubo `cocotta-recipe-photos`; la región `auto`; `PHOTO_STORAGE_ACCESS_KEY_ID`, un secreto del repositorio solo para que los registros públicos lo oculten, y `PHOTO_STORAGE_SECRET_KEY`, del secreto `cocotta-photo-storage-key`. La web se compila con la misma dirección para su política de seguridad (ADR-0014).
 - **`FIREBASE_PROJECT_ID`** (desde M2) es `GCP_PROJECT_ID`. La API no arranca sin él ni sin respuesta de Identity Platform (ADR-0011). **`FIREBASE_AUTH_EMULATOR_HOST` no está nunca:** con ella, la API se niega a arrancar en Cloud Run.
 - **La base de datos no se prueba al arrancar** (ADR-0004), así que una cadena con buena forma pero equivocada pasa el despliegue y falla en el primer inicio de sesión. Por eso la guía empieza por ahí sus comprobaciones a mano.
 - **El nombre de la revisión** lleva el commit, el número de la ejecución y el intento (`cocotta-api-1a2b3c4-57-1`), para que la comprobación busque exactamente esa.
@@ -176,6 +179,7 @@ El servicio lee `cocotta-database-url-pooled:latest`. Cloud Run resuelve la vers
 | La revisión de esta ejecución es la última, está lista y recibe el 100 % del tráfico | `Deploy the API` | El del apagado, en parte: demuestra que la revisión nueva sustituyó a la anterior. No observa la señal que recibe la instancia antigua, que con 0 instancias mínimas puede estar ya parada |
 | `/health` responde 200 con `{"status":"ok"}` sin autenticación, y CORS deja leerlo al origen de Pages | `Deploy the API` | — |
 | El servicio no tiene `FIREBASE_AUTH_EMULATOR_HOST`, su `FIREBASE_PROJECT_ID` es el proyecto (`--project`) y su `DATABASE_URL` es una referencia al secreto `cocotta-database-url-pooled` (M2) | `Deploy the API` | — |
+| El servicio guarda las fotos en la dirección europea de R2, con la clave del secreto `cocotta-photo-storage-key` (M3) | `Deploy the API` | — |
 | `GET /me` sin token responde 401 con nuestro cuerpo, `AUTHORIZATION_MISSING`, y CORS deja leerlo al origen de Pages (M2). El cuerpo distingue nuestro _guard_ de un 401 de Cloud Run | `Deploy the API` | — |
 | `/` carga los archivos con _hash_ de esta compilación | `Deploy the web` | — |
 | `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest` y una ruta de la aplicación (`/recetas`) llegan con `Cache-Control: no-cache`, y el _script_ de entrada de `/assets/` con `public, max-age=31536000, immutable` | `Deploy the web` | El de `_headers`: se comprueba el sitio real, no un modelo. `/index.html` redirige a `/`, y se comprueba la respuesta final |

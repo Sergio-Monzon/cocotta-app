@@ -1,14 +1,15 @@
 // Decides whether a push to `main` can deploy the demo (ADR-0007), before anything reaches a cloud.
 //
-// The deploy reads repository variables and one secret, which the PO creates once by following
+// The deploy reads repository variables and two secrets, which the PO creates once by following
 // `docs/despliegue.md`. With none of them, this repository is not set up for a deploy yet: the job
 // is skipped, with a notice on the run and in its summary, as Snyk is without its token. With only
 // some, someone started the setup and missed a step: it fails and names each missing one. A value
 // with another shape fails too, here, and not halfway through the deploy.
 //
-// The workflow passes the variables as they are, and for the secret only whether it exists, never
-// its value. None of the variables is a secret, so a message repeats the value, except a DSN and
-// the web key, which this script never repeats.
+// The workflow passes the variables as they are, and for the token of Cloudflare only whether it exists,
+// never its value. None of the variables is a secret, so a message repeats the value, except a DSN, the web
+// key and the id of the key of the photos, which this script never repeats: R2 shows that one beside
+// the secret one, and someone can paste the wrong one.
 import { appendFileSync } from 'node:fs';
 
 /** The settings that every deploy needs, in the order of the guide. The last one is the secret. */
@@ -21,10 +22,13 @@ export const SETTINGS = [
   'CLOUDFLARE_ACCOUNT_ID',
   'CLOUDFLARE_PAGES_PROJECT',
   'PAGES_ORIGIN',
+  'PHOTO_STORAGE_ACCESS_KEY_ID',
   'CLOUDFLARE_API_TOKEN_SET',
 ];
 const SECRET_FLAG = 'CLOUDFLARE_API_TOKEN_SET';
 const SECRET = 'CLOUDFLARE_API_TOKEN';
+/** Kept as a secret so that the public logs hide it, although it is only the id of the key. */
+const PHOTO_KEY = 'PHOTO_STORAGE_ACCESS_KEY_ID';
 /** Optional: without them, the API and the web run with Sentry off (ADR-0006). */
 const DSNS = ['SENTRY_API_DSN', 'SENTRY_WEB_DSN'];
 
@@ -71,6 +75,9 @@ const DSN = /^https:\/\/[0-9a-f]+@[a-z0-9.-]+\/\d+$/;
 const WEB_API_KEY = /^[A-Za-z0-9_-]+$/;
 /** What Compose and `pnpm dev:web` use as the web key: it has the shape of one, and is none. */
 const EMULATOR_WEB_API_KEY = 'emulator-accepts-any-key';
+
+/** The Access Key ID of R2 (ADR-0016). Its Secret Access Key has 64 digits. */
+const PHOTO_ACCESS_KEY_ID = /^[0-9a-f]{32}$/;
 
 const isSet = (value) => typeof value === 'string' && value.trim() !== '';
 const secretIsSet = (env) => env[SECRET_FLAG] === 'true';
@@ -123,6 +130,17 @@ function invalid(env) {
     }
   }
 
+  if (
+    present('PHOTO_STORAGE_ACCESS_KEY_ID') &&
+    !PHOTO_ACCESS_KEY_ID.test(env.PHOTO_STORAGE_ACCESS_KEY_ID)
+  ) {
+    problems.push(
+      'PHOTO_STORAGE_ACCESS_KEY_ID must be the Access Key ID that R2 shows: 32 lowercase ' +
+        'hexadecimal digits. If it is the Secret Access Key, which has 64, delete this variable and ' +
+        'create another key (docs/despliegue.md)',
+    );
+  }
+
   // A DSN is not a secret, but logs keep whatever they are given, so it is never repeated here.
   for (const name of DSNS) {
     if (present(name) && !DSN.test(env[name])) {
@@ -150,7 +168,9 @@ export function checkDeployConfig(env) {
 
   const problems = [
     ...absent.map((name) =>
-      name === SECRET_FLAG ? `The secret ${SECRET} is not set` : `The variable ${name} is not set`,
+      name === SECRET_FLAG
+        ? `The secret ${SECRET} is not set`
+        : `The ${name === PHOTO_KEY ? 'secret' : 'variable'} ${name} is not set`,
     ),
     ...invalid(env),
   ];

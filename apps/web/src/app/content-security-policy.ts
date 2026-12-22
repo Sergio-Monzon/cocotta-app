@@ -11,6 +11,8 @@ import type { Plugin } from 'vite';
 export interface PolicySources {
   /** `VITE_API_BASE_URL`, as the build reads it. Only its origin goes in the policy. */
   readonly apiBaseUrl: string;
+  /** `VITE_PHOTO_STORAGE_URL`, where the browser finds the photos (ADR-0016). Only its origin goes. */
+  readonly photoStorageUrl: string;
   /** `host:port` of the Auth emulator, only in local and in the CI (ADR-0011). */
   readonly emulatorHost: string | undefined;
   /** The DSN of Sentry, only in a build that reports errors (ADR-0006). */
@@ -55,9 +57,9 @@ function originOf(variable: string, address: string): string {
 }
 
 /**
- * The policy of the built page, each directive with its sources, always in the same order. Only
- * `connect-src` changes from one build to another: the API, Identity Platform, Sentry with a DSN,
- * and the emulator when the build names it.
+ * The policy of the built page, each directive with its sources, always in the same order. Two
+ * change from one build to another: `connect-src`, with the API, Identity Platform, Sentry with a
+ * DSN and the emulator when the build names it; and `img-src`, with the storage of the photos.
  */
 export function contentSecurityPolicy(sources: PolicySources): string {
   const connect = [SELF, originOf('VITE_API_BASE_URL', sources.apiBaseUrl), ...IDENTITY_PLATFORM];
@@ -76,7 +78,9 @@ export function contentSecurityPolicy(sources: PolicySources): string {
     // Only the stylesheets of the build. A `style` set from a script, as React and `theme.js` do,
     // is not an inline style, and the policy lets it be.
     ['style-src', [SELF]],
-    ['img-src', [SELF]],
+    // The photos of the recipes come straight from their storage, with a signed link (ADR-0016).
+    // `blob:` is the photo that a person has just chosen, shown before it is sent.
+    ['img-src', [SELF, 'blob:', originOf('VITE_PHOTO_STORAGE_URL', sources.photoStorageUrl)]],
     ['font-src', [SELF]],
     ['connect-src', connect],
     ['manifest-src', [SELF]],

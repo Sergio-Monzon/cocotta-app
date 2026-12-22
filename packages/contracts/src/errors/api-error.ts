@@ -17,8 +17,29 @@ export const API_ERROR_CODES = [
   'EMAIL_NOT_VERIFIED',
   // 503: Identity Platform did not answer. Trying again later can work.
   'IDENTITY_PROVIDER_UNAVAILABLE',
-  // 400: a body that is not the one the contract of the endpoint describes.
+  // 400: a body, or a query, that is not the one the contract of the endpoint describes.
   'REQUEST_BODY_INVALID',
+  'REQUEST_QUERY_INVALID',
+  // 400: a recipe that breaks a rule of the domain, which the web checks first (ADR-0015).
+  'RECIPE_INVALID',
+  // 404: the account has no such recipe, also when it is someone else's.
+  'RECIPE_NOT_FOUND',
+  // 429: too many at once, or in a day (D-RATELIMIT, ADR-0017). Waiting works: a minute for the first,
+  // some hours for the other two.
+  'REQUESTS_TOO_FAST',
+  'RECIPES_DAILY_FULL',
+  'PHOTOS_DAILY_FULL',
+  // 415: a file for a route that takes none (ADR-0016).
+  'CONTENT_TYPE_UNSUPPORTED',
+  // The photo of a recipe (ADR-0016). 415: not a JPEG, a PNG or a WebP, such as a HEIC. 413: more
+  // than 10 MB. 422: an image that cannot be opened. 408: it stopped arriving. 503: the instance is already receiving all it
+  // can, or the storage does not answer; later can work.
+  'PHOTO_FORMAT_UNSUPPORTED',
+  'PHOTO_TOO_LARGE',
+  'PHOTO_UNREADABLE',
+  'PHOTO_UPLOAD_INCOMPLETE',
+  'PHOTO_BUSY',
+  'PHOTO_STORAGE_UNAVAILABLE',
   // The sign-up (ADR-0011). 400: a rule of the domain, which the web shows in its field.
   'INVITATION_CODE_INVALID',
   'EMAIL_INVALID',

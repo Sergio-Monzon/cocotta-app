@@ -1,0 +1,40 @@
+/* What nobody can confirm (D-ALLERGENDOUBT), without a box of its own: a line that is read with the
+   allergens, and a note under each ingredient. All of its values are G1 tokens. */
+.summary,
+.doubt {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  gap: var(--cc-space-stack-sm);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  font-weight: var(--cc-typography-body-sm-font-weight);
+  line-height: var(--cc-typography-body-sm-line-height);
+  letter-spacing: var(--cc-typography-body-sm-letter-spacing);
+}
+
+.doubt {
+  gap: var(--cc-space-stack-2xs);
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+/* In the middle of the first line of its text. */
+.summary > svg,
+.doubt > svg {
+  flex: none;
+  height: 1lh;
+}
+
+.summary strong {
+  font-weight: var(--cc-typography-quantity-font-weight);
+}

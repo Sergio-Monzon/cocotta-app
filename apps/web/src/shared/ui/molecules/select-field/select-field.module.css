@@ -1,0 +1,21 @@
+/* A field with a list of its own (G2 § 16, rc11): what `text-field.module.css` does not say. */
+.control {
+  align-items: center;
+}
+
+.select {
+  padding-inline-end: calc(2 * var(--cc-space-stack-md) + var(--cc-icon-size-sm));
+  cursor: pointer;
+  appearance: none;
+}
+
+/* Over the field, which takes every press. */
+.mark {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  justify-self: end;
+  margin-inline-end: var(--cc-space-stack-md);
+  color: var(--cc-color-text-primary);
+  font-size: var(--cc-icon-size-sm);
+  pointer-events: none;
+}

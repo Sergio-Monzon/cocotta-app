@@ -19,6 +19,14 @@ const BEARER = 'bearer';
  */
 export const API_ERROR = { $ref: '#/components/schemas/ApiError' };
 
+/** What any route but `/health` can answer to whoever sends too much (D-RATELIMIT, ADR-0017). */
+const TOO_FAST: GuardAnswer = {
+  description:
+    'Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). ' +
+    '`Retry-After` says in how many seconds to try again.',
+  content: { 'application/json': { schema: API_ERROR } },
+};
+
 /** An error answer of the guard, with the body of the contract. */
 interface GuardAnswer {
   description: string;
@@ -110,6 +118,8 @@ export function withAuthorization(
         operation.security = [{ [BEARER]: [] }];
         addGuardAnswers(operation.responses, guardAnswers(access));
       }
+      // Google asks `/health` to know whether the API is up, so it is never refused (ADR-0017).
+      if (path !== '/health') addGuardAnswers(operation.responses, { 429: TOO_FAST });
     }
   }
 

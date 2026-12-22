@@ -36,6 +36,7 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 **Estado:** aceptada el 2026-11-25; construida el 2026-11-30 en T6, con el _guard_ (`corsOptions`, en `apps/api/src/shared/http/cors.ts`) · **Registro:** M2 (T2), con [ADR-0011](0011-identidad-y-sesiones.md).
 
 - **Los métodos: `GET`, `HEAD`, `POST`, `PATCH` y `DELETE`.** Son los de los endpoints de M2: el alta (`POST`), `GET /me`, `PATCH /me` y `DELETE /me`. Entran todos con el _guard_, en T6, y no uno por endpoint: llegan en el mismo hito, y permitir un método no crea ninguna ruta. Una petición sin endpoint responde 404, y una sin sesión, 401. Un método que no esté aquí, como `PUT`, se añade con su endpoint, como hasta ahora.
+- **`PUT`, desde el 18/12/2026** (M3, T5): sustituye una receta entera (ADR-0015).
 - **Las cabeceras: `Authorization` y `Content-Type`, y ninguna más.** `Authorization` lleva el token de ID (ADR-0011). `Content-Type` hace falta porque el cuerpo de `POST` y `PATCH` es JSON, y `application/json` no es uno de los tipos que el navegador envía a otro origen sin preguntar antes.
 - **La lista se escribe entera.** Sin `allowedHeaders`, `@fastify/cors` devuelve las cabeceras que el navegador pida en `Access-Control-Request-Headers`, así que autorizaría cualquiera. Escrita, la API niega por defecto también las cabeceras, como ya hace con los orígenes.
 - **Sigue sin credenciales.** El token va en una cabecera y no en una cookie, así que `Access-Control-Allow-Credentials` sigue sin enviarse: `@fastify/cors` solo lo envía con `credentials: true`. Por eso no hay CSRF (ADR-0011).
@@ -45,6 +46,12 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 - **CORS sigue sin ser control de acceso,** como dice este apartado. Quien decide es el _guard_ (ADR-0011).
 
 Fuentes: el [README de `@fastify/cors`](https://github.com/fastify/fastify-cors) (`methods`, `allowedHeaders`, `credentials`, `exposedHeaders` y `maxAge`), consultado el 25/11/2026, y la [norma Fetch](https://fetch.spec.whatwg.org/#cors-safelisted-request-header) (las cabeceras que no necesitan pregunta previa).
+
+### Medida del 22/12/2026: la web lee `Retry-After`
+
+**Estado:** aceptada por el PO el 2026-12-22 · **Registro:** M3 (cierre), con [ADR-0017](0017-limites-de-peticiones-y-cuotas.md).
+
+- La API expone una sola cabecera, `Retry-After` (`exposedHeaders` en `corsOptions`), para que la web diga a qué hora vuelve a haber hueco en una cuota del día. Es un número de segundos y no dice nada de la persona. La prueba de CORS comprueba que la respuesta la expone y que siguen sin enviarse `Access-Control-Allow-Credentials` y `Access-Control-Max-Age`.
 
 ### Medida del 15/12/2026: sin `Access-Control-Max-Age`
 
@@ -97,4 +104,4 @@ Decidido en T5.
 - **Solo mientras dure el TFM** sustituye a la web de Next.js; el roadmap del producto no cambia.
 - **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, que el navegador recuerda 5 segundos. Medida el 15/12/2026, no compensa dejar que la recuerde más.
 - La lista de CORS compara orígenes exactos, así que cada URL de vista previa de Pages tiene un origen propio y no puede llamar a la API si no se añade.
-- **Los iconos no se pueden hacer públicos todavía.** G3 los da por terminados, pero solo permite publicarlos cuando llegue el informe de color y silueta, salvo en la prueba cerrada. Hay que resolverlo antes de publicar el repositorio, o retirarlos de su historial.
+- **Los iconos se publican antes del informe de color y silueta** (D-PUBLICREPO, decisión del PO del 20/12/2026). G3 pedía esperarlo, salvo en la prueba cerrada. La demo ya los enseña desde `v0.1.0`, y siguen fuera de la licencia MIT ([`TRADEMARKS.md`](../../TRADEMARKS.md)). **Riesgo que se asume:** si el informe pide cambiarlos, los antiguos quedarán en el historial.

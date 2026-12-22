@@ -55,9 +55,9 @@ const FIREBASE_IMPORT_ONLY_IN_LOADER = {
  */
 const CODE_FROM_CODES = {
   selector:
-    "NewExpression[callee.name='CodedError']:not([arguments.0.type='MemberExpression'][arguments.0.computed=false][arguments.0.object.type='Identifier'][arguments.0.object.name='CODES'])",
+    "NewExpression[callee.name=/^(CodedError|RetryLaterError)$/]:not([arguments.0.type='MemberExpression'][arguments.0.computed=false][arguments.0.object.type='Identifier'][arguments.0.object.name='CODES'])",
   message:
-    'Take the code of a CodedError from CODES, as in new CodedError(CODES.RECIPE_NOT_FOUND) (ADR-0008).',
+    'Take the code of a CodedError or a RetryLaterError from CODES, as in new CodedError(CODES.RECIPE_NOT_FOUND) (ADR-0008).',
 };
 
 /** An atom shows what it receives by props, and its feature's container asks for it (ADR-0004). */

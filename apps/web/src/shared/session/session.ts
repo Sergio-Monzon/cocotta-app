@@ -84,6 +84,8 @@ export interface ApiSession {
  * deleting the account (c14).
  */
 export interface SessionActions {
+  /** The uid of the account signed in, or `undefined` while no one is (D-ACCSYNCFAIL). */
+  readonly accountId: () => string | undefined;
   /**
    * Signs in with an email and a password. Once it resolves, the page and the API client have the
    * person, even before the SDK tells its listener. Rejects with the `CodedError` of the identity,
@@ -150,8 +152,6 @@ export interface Session extends ApiSession, SessionActions {
   readonly subscribe: (listener: () => void) => () => void;
   /** Loads the SDK and follows the session, until the returned function is called. */
   readonly follow: () => () => void;
-  /** The uid of the account signed in, or `undefined` while no one is (D-ACCSYNCFAIL). */
-  readonly accountId: () => string | undefined;
 }
 
 const UNKNOWN: SessionState = Object.freeze({ status: 'unknown' });
@@ -181,6 +181,8 @@ export function createSession(
   let state = UNKNOWN;
   /** The `User` of the SDK while someone is signed in. The same object for the whole session. */
   let user: IdentityUser | undefined;
+  /** The account of the state that the page has, which the state itself does not say. */
+  let shown: string | undefined;
   /** Who the SDK last said is signed in, also while the page waits for their new ID token. */
   let latest: IdentityUser | null = null;
   /** The person whose ID token was behind, so that the page asks for a new one only once. */
@@ -190,8 +192,11 @@ export function createSession(
   const listeners = new Set<() => void>();
 
   function show(next: SessionState): void {
-    if (sameState(state, next)) return;
+    // Another person is a change even with nothing else different: a tab that was asleep can go from one
+    // to the next without seeing anyone sign out.
+    if (sameState(state, next) && shown === user?.uid) return;
     state = next;
+    shown = user?.uid;
     for (const listener of listeners) listener();
   }
 

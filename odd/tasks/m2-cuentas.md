@@ -183,12 +183,12 @@ Rutas según «Mandatory Delegation Triggers»: delegada con 2 o más archivos n
       - crear y borrar cuentas con los tres permisos, y con el alta y el borrado del cliente desactivados;
       - `pnpm db:demo-accounts` desde la máquina del PO, suplantando a `cocotta-accounts`: Google avisa de que no acepta las credenciales normales de `gcloud`;
       - `roles/run.developer` con un secreto en el servicio, y no solo en el job.
-- [ ] T15 — El cierre:
+- [x] T15 — El cierre, terminado el 18/12/2026 con la versión:
   - `security-review` de M2: hecho el 17/12/2026, sin hallazgos (progreso de ese día);
   - las medidas y los días con las horas del PO: hecho el 17/12/2026 (progreso de ese día);
-  - los criterios de aceptación, uno por uno: hecho el 17/12/2026, todos salvo la versión;
-  - los avisos abiertos y la nota del hito: la nota, en la bóveda el 17/12/2026 (`9050330`, sin publicar), con la fecha de fin vacía hasta la versión;
-  - la versión `v0.3.0`.
+  - los criterios de aceptación, uno por uno: hecho el 17/12/2026, y el de la versión, el 18/12/2026;
+  - los avisos abiertos y la nota del hito: la nota, en la bóveda el 17/12/2026 (`9050330`, sin publicar), y su fecha de fin, el 18/12/2026;
+  - la versión `v0.3.0`: el 18/12/2026, con el tag del PO (progreso de ese día).
 
   Ruta: delegada, con el PO.
 
@@ -2243,7 +2243,7 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
   | Autorización | Cumplido | `authorization-matrix.test.ts` recorre `openapi.json`, y `authorization-enforcement.http.test.ts` prueba cada fila sin sesión, sin verificar, revocada y antigua. Las cuatro rutas con sesión tienen su prueba con otra cuenta en `me.test.ts`. Ninguna prueba exige que una ruta nueva traiga la suya: lo pide la skill `new-endpoint` |
   | ACC-1 | Cumplido | e2e `accessibility-sync`, también entre pestañas, y `me.test.ts`. Sus avisos aceptados siguen en esta lista |
   | Seguridad | Cumplido, con un riesgo aceptado | `judgment-day` del _guard_ (T6): aprobado, y sus dos avisos, corregidos en `387a121`. `security-review` de M2: sin hallazgos; de sus dos dudas, una es D-EMAILENUM, que el PO acepta hasta el final del desarrollo. La API no arranca en Cloud Run con el emulador (`identity-settings.test.ts`) |
-  | La demo `v0.3.0` | Falta la versión | La cuenta del README funciona en la demo pública (16/12/2026). El tag `v0.3.0` y los PR #76 a #79 llegan con el PR de `develop` a `main` |
+  | La demo `v0.3.0` | Cumplido el 18/12/2026, con la versión | La cuenta del README funciona en la demo pública (16/12/2026). El tag `v0.3.0` y los PR #76 a #79 llegan con el PR de `develop` a `main` |
   | Legal | Cumplido | P-45 a P-50 en `08-Pendientes.md` de la bóveda, abiertos hasta antes de invitar. No hay ninguna persona real invitada |
 
   **El punto de control:** M2 llevó unas 51 h frente a 44-61 previstas, sin desvío, así que no se recorta nada.
@@ -2251,6 +2251,11 @@ Respuesta del PO del 7/12/2026 a los hallazgos de la revisión del tramo 13 («S
 - 2026-12-17 · **La nota del hito de M2,** en la bóveda: `07-Desarrollo/M2/M2_Cuentas.md` y su línea en el índice de desarrollo (`9050330`, sin publicar). La escribió un redactor aparte (Sonnet), porque resume este documento entero; el padre comprobó los identificadores de las decisiones, los _overrides_ y los pendientes que cita, y corrigió el ejemplo de los alias confundibles y las pruebas intermitentes, que ya tienen causa y arreglo (PR #79). Su fecha de fin queda vacía hasta la versión. Lo que queda de T15: fusionar este documento y publicar `v0.3.0`.
 
 - 2026-12-17 · **Fusionado el PR #79** en `develop` (`66a2cbd`), con la CI en verde: las cinco pruebas de foco esperan también al foco, con `waitFor` (`94ccbb9`). La causa, probada: el efecto que mueve el foco puede correr después de que el texto del error ya esté en la página. Con el foco retrasado 60 ms, las pruebas antiguas fallan y las nuevas pasan; sin moverlo nunca, las nuevas fallan. Sale de «Avisos abiertos» el de las pruebas que fallaban a veces.
+
+- 2026-12-18 · **La versión `v0.3.0`, y M2 cerrado.** El PO fusionó el PR #80 (`b325df8`), con el cierre por escrito, y el #81, de `develop` a `main` (`bf523c9`). El tag anotado `v0.3.0`, del PO, está sobre ese commit.
+  - **El despliegue** (ejecución 50182209358), en verde al primer intento: `End-to-end`, 21 min 22 s; `Quality gates`, 6 min 36 s; la API, 2 min 36 s; y la web, 1 min 59 s. Con ella pasan las comprobaciones de la demo y los umbrales de Lighthouse; sus puntuaciones no se han leído, así que las de M2 son las del 16/12/2026.
+  - **En la demo pública,** la web responde y el CSS del campo de texto trae la regla que oculta el ojo de Edge (#77).
+  - **El calendario:** del 25/11 al 18/12/2026, 24 días. Las horas se quedan en unas 51: el 18 es viernes, y el PO no trabaja los viernes.
 
 ## Avisos abiertos
 
@@ -2280,4 +2285,10 @@ Para el cierre de M2 (T15), que los pasa a la nota del hito:
 
 ## Siguiente paso
 
-T15, el cierre de M2, en la rama `docs/m2-close`: `security-review` de M2, las medidas con los días y las horas del PO, los criterios de aceptación uno a uno, los avisos abiertos y la nota del hito. Después, la versión `v0.3.0`, con el tag del PO.
+**M2 está cerrado** con la versión `v0.3.0` (18/12/2026). Queda:
+
+1. El PR de `docs/m2-release` contra `develop`, que anota la versión.
+2. Legal: P-45 a P-50 de la bóveda, antes de invitar a la primera persona real.
+3. M3, que empieza por los avisos que le tocan en «Avisos abiertos».
+
+D-EMAILPAGE y D-EMAILENUM se retoman al final del desarrollo.

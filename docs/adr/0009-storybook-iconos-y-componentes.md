@@ -53,7 +53,7 @@
   Ningún color ni trazo dibujado cambia. Los dos valores de la máscara, `#fff` y `#000`, dicen qué se recorta y no son colores que nadie vea.
 
 - **Son marca reservada.** No los cubre la licencia MIT del código, y el README lo dice.
-- **Consecuencia de D-ICON en el historial.** Entran ahora, mientras el repositorio es privado. Si al publicarlo no pueden ser públicos, hay que sacarlos de todo el historial de Git, no solo del último commit (P-41).
+- **Se publican con el repositorio** (D-PUBLICREPO, decisión del PO del 20/12/2026, que cierra P-41), sin esperar el informe de color y silueta ([ADR-0002](0002-frontend-react-vite-pwa.md)). Entraron mientras era privado, con la condición de decidirlo antes de publicarlo.
 
 ## Los componentes
 
@@ -161,7 +161,7 @@
 - **Las mismas reglas que en la página,** con `color-contrast-enhanced` en los dos temas a 7:1 y la comprobación de que esa regla se ejecutó. Solo se apagan las tres reglas que hablan de la página entera: `region`, `landmark-one-main` y `page-has-heading-one`. Esas siguen en las e2e de la página real.
 - **El control negativo** es una historia de `.storybook/` con el texto en el color de un borde decorativo, a unos 1,3:1. axe tiene que encontrarlo en los cuatro temas. Si deja de encontrarlo, la prueba falla.
 - **axe no mide el contraste de un control inactivo** (T6, tramo 8): su regla `color-contrast` salta los elementos con `aria-disabled` y el texto que los nombra con `aria-labelledby`, porque WCAG exime a los componentes inactivos. Se vio al pintar con `border.subtle` el texto de la casilla, del interruptor y de la opción: fallan las historias activas en los cuatro temas, y las inactivas pasan. G2 sí pide contraste a todo control inactivo enfocable (D-INACTIVE), así que ese texto lo comprueban `tools/check-contrast.mjs`, con `text.secondary` sobre `surface.alt`, y los estilos calculados en Chromium.
-- **Dónde corre:** en el trabajo `End-to-end` de la CI, en cada PR y en cada push a `main`. Ese trabajo ya instala Chromium, y todo cambio llega a `develop` por un PR, así que es el sitio más barato que es correcto. En `Quality gates`, que corre en cada push, habría que instalar Chromium y sus bibliotecas en cada ejecución. Una historia que no compila también falla ahí.
+- **Dónde corre:** en el trabajo `Component catalog` de la CI, en cada PR y en cada push a `main`. Hasta el 20/12/2026 iba dentro de `End-to-end` ([ADR-0005](0005-puertas-de-calidad.md#la-ci)). Todo cambio llega a `develop` por un PR, así que no hace falta en cada push. En `Quality gates`, que corre en cada push, habría que instalar Chromium y sus bibliotecas en cada ejecución. Una historia que no compila también falla ahí.
 - **Coste medido en local:** unos 6 s de compilación, con los tokens, y 65 pruebas en unos 17 s (T4). En el tramo 7 de T6 son 141 pruebas en unos 32 s, en el tramo 8, 289 en unos 56 s, en el tramo 9, 370 en unos 2,2 min, y en el tramo 10, 445 en unos 2,0 min y, con las respuestas del PO al tramo, 456 en unos 1,9 min.
 - **El modo compacto de la barra de pestañas** no tiene texto a la vista, así que axe no mide ahí ningún contraste: al pintar con `border.subtle` el texto de la barra, fallan sus 5 historias activas en los cuatro temas y la compacta pasa. El color de sus iconos lo comprueban los estilos calculados de las otras historias.
 

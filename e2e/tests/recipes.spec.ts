@@ -1,0 +1,255 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+import { signInWith, signUpVerified, type TestAccount } from '../support/accounts';
+import { API_URL, EMULATOR_SIGN_IN_URL, WEB_URL } from '../support/environment';
+
+// «Mis recetas», the page of a recipe and deleting it (G2 § 16), against the API, the storage and the
+// Auth emulator of Compose, with accounts made for each test.
+test.use({ serviceWorkers: 'block' });
+
+/** A PNG of 2 × 2 px, which the API turns into its own copies (ADR-0016). */
+const PHOTO = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWM422p/ttWeAUIBAC4iBkV//c8lAAAAAElFTkSuQmCC',
+  'base64',
+);
+
+/** The recipes of `account` through the API, as the form will save them. */
+async function recipesOf(request: APIRequestContext, { email, password }: TestAccount) {
+  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
+    data: { email, password, returnSecureToken: true },
+  });
+  const { idToken } = (await signedIn.json()) as { idToken: string };
+  const headers = { authorization: `Bearer ${idToken}` };
+  return {
+    async create(changes: object = {}): Promise<string> {
+      const response = await request.post(`${API_URL}/recipes`, {
+        headers,
+        data: {
+          title: 'Croquetas de jamón',
+          ingredients: [{ name: 'Pan de mi pueblo', quantity: 2, unit: 'unit', note: '' }],
+          steps: ['Derrite la mantequilla.', 'Remueve.'],
+          servings: 6,
+          activeMinutes: 75,
+          totalMinutes: 270,
+          difficulty: 'hard',
+          photoAlt: '',
+          addedAllergens: ['milk'],
+          ...changes,
+        },
+      });
+      expect(response.status()).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    },
+    async setPhoto(id: string): Promise<void> {
+      const response = await request.put(`${API_URL}/recipes/${id}/photo`, {
+        headers: { ...headers, 'content-type': 'image/png' },
+        data: PHOTO,
+      });
+      expect(response.status()).toBe(200);
+    },
+  };
+}
+
+async function signIn(page: Page, account: TestAccount): Promise<void> {
+  await page.goto('/sign-in');
+  await signInWith(page, account);
+  await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
+}
+
+const title = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 });
+
+test.describe('the recipes of an account', () => {
+  test('opens from home with none, and says that only their author sees them', async ({
+    page,
+    request,
+  }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/');
+
+    await page.getByRole('link', { name: 'Mis recetas' }).click();
+
+    await expect(title(page)).toHaveText('Mis recetas');
+    await expect(title(page)).toBeFocused();
+    await expect(page.getByText('Todavía no has guardado ninguna.')).toBeVisible();
+    await expect(page.getByText('Solo tú ves tus recetas.')).toBeVisible();
+  });
+
+  // The browser asks the storage for the photo: the security policy and the signed link at once.
+  test('shows the list and a recipe with its photo, and deletes it', async ({ page, request }) => {
+    const account = await signUpVerified(request);
+    const api = await recipesOf(request, account);
+    const id = await api.create();
+    await api.setPhoto(id);
+    await api.create({ title: 'Lentejas de mi abuela', steps: [], addedAllergens: [] });
+    await signIn(page, account);
+    await page.goto('/recipes');
+
+    const rows = page.getByRole('main').getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('Lentejas de mi abuela');
+    await expect(rows.first()).toContainText('Faltan los pasos');
+    await rows.last().getByRole('link').click();
+
+    await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+    await expect(title(page)).toHaveText('Croquetas de jamón');
+    const photo = page.getByRole('img', { name: 'Foto de la receta: Croquetas de jamón' });
+    await expect
+      .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
+    await page
+      .getByRole('list', { name: 'Contiene' })
+      .getByRole('button', { name: 'leche' })
+      .click();
+    await expect(page.getByText('Lo añadió quien escribió la receta.')).toBeVisible();
+    await expect(page.getByText('Puede haber más alérgenos.')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Ingredientes' })).toContainText(
+      '2 unidades de Pan de mi pueblo',
+    );
+
+    await page.getByRole('button', { name: 'Borrar la receta' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog.getByRole('button', { name: 'Conservarla' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Borrar la receta' }).click();
+
+    await expect(page.getByText('hemos borrado «Croquetas de jamón».')).toBeVisible();
+    await expect(page).toHaveURL(`${WEB_URL}/recipes`);
+    await expect(rows).toHaveCount(1);
+    await page.goto(`/recipes/${id}`);
+    await expect(title(page)).toHaveText('No encontramos esta receta');
+  });
+
+  // The whole way of a person, with the keyboard inside the sheet, and with the list that the PO approved:
+  // choosing an ingredient of it is all it takes for the recipe to declare its allergens.
+  test('writes a recipe, saves it halfway and finishes it later', async ({ page, request }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes');
+    await page.getByRole('link', { name: 'Nueva receta' }).click();
+    await expect(title(page)).toHaveText('Nueva receta');
+
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await expect(page.getByLabel('Título')).toBeFocused();
+    await page.getByLabel('Título').fill('Sopa de mi abuela');
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    const sheet = page.getByRole('dialog');
+    const field = sheet.getByRole('combobox', { name: 'Ingrediente' });
+    await field.fill('harina de trigo');
+    await expect(sheet.getByRole('option').first()).toHaveText(/^Harina de trigo/);
+    // Escape closes the list first, and only then the sheet.
+    await field.press('Escape');
+    await expect(sheet.getByRole('listbox')).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await field.press('ArrowDown');
+    await field.press('Enter');
+    await expect(sheet.getByLabel('Cantidad (opcional)')).toBeFocused();
+    await sheet.getByLabel('Cantidad (opcional)').fill('0,5');
+    await sheet.getByLabel('Unidad').selectOption({ label: 'kg' });
+    await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Añadir un ingrediente' })).toBeFocused();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    await expect(title(page)).toHaveText('Sopa de mi abuela');
+    await expect(page.getByRole('list', { name: 'Ingredientes' })).toHaveText(
+      '0,5 kg de harina de trigo',
+    );
+    await page
+      .getByRole('list', { name: 'Contiene' })
+      .getByRole('button', { name: 'gluten' })
+      .click();
+    await expect(page.getByText('Ingredientes con gluten: harina de trigo.')).toBeVisible();
+    await expect(page.getByText('Puede haber')).toHaveCount(0);
+    const address = page.url();
+
+    await page.getByRole('link', { name: 'Completar la receta' }).click();
+    await expect(title(page)).toHaveText('Editar la receta');
+    // The phone drops the page halfway: what was written is there, and the next key does not lose it.
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Calienta');
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: 'Paso 1' })).toHaveValue('Calienta');
+    await expect(page.getByText('estos cambios todavía no están guardados')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Hierve el caldo.');
+    await page.getByRole('radio', { name: 'Fácil' }).check();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+
+    await expect(page).toHaveURL(address);
+    await expect(page.getByRole('list', { name: 'Pasos' })).toContainText('Hierve el caldo.');
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    // «Atrás» goes to the list, and never to a form that is done.
+    await page.goBack();
+    await expect(title(page)).toHaveText('Mis recetas');
+  });
+
+  // The preview is a `blob:` of the page and the stored one comes from the storage, so this also proves
+  // both sources of the security policy (ADR-0014).
+  test('gives a recipe its photo, seen before and after it is saved', async ({ page, request }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes/new');
+    await page.getByLabel('Título').fill('Arroz con leche');
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    await page.getByRole('dialog').getByRole('combobox').fill('arroz');
+    await page.getByRole('option').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Añadir', exact: true }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Elegir una foto' }).click();
+    await (await chooser).setFiles({ name: 'arroz.png', mimeType: 'image/png', buffer: PHOTO });
+    await page.getByLabel('Qué se ve en la foto (opcional)').fill('Un cuenco de arroz');
+    const shown = () =>
+      page
+        .getByRole('img', { name: 'Un cuenco de arroz' })
+        .evaluate((image: HTMLImageElement) => ({ src: image.src, width: image.naturalWidth }));
+    await expect.poll(shown).toMatchObject({ width: 2 });
+    expect((await shown()).src).toMatch(/^blob:/);
+
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    await expect.poll(shown).toMatchObject({ width: 2 });
+    expect((await shown()).src).toMatch(/\/large\.webp\?/);
+
+    await page.getByRole('link', { name: 'Completar la receta' }).click();
+    await page.getByRole('button', { name: 'Quitarla' }).click();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await expect(page.getByText('Sin foto')).toBeVisible();
+  });
+
+  // D-FORMRECOVERY: the phone can drop the page at any moment.
+  test('offers what was not saved after the page closes, and nothing once signed out', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpVerified(request);
+    await signIn(page, account);
+    await page.goto('/recipes/new');
+    await page.getByLabel('Título').fill('Croquetas');
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Derrite la mantequilla.');
+
+    await page.goto('/recipes');
+    await expect(page.getByText('tienes una receta sin guardar, «Croquetas».')).toBeVisible();
+    await page.getByRole('link', { name: 'Seguir' }).click();
+    await expect(page.getByLabel('Título')).toHaveValue('Croquetas');
+    await expect(page.getByRole('textbox', { name: 'Paso 1' })).toHaveValue(
+      'Derrite la mantequilla.',
+    );
+
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+    await signIn(page, account);
+    await page.goto('/recipes');
+    await expect(page.getByText('Todavía no has guardado ninguna.')).toBeVisible();
+    await expect(page.getByText('sin guardar')).toHaveCount(0);
+  });
+
+  // UXP-1: not even with its address.
+  test('says nothing about the recipe of someone else', async ({ page, request }) => {
+    const owner = await recipesOf(request, await signUpVerified(request));
+    const id = await owner.create();
+    await signIn(page, await signUpVerified(request));
+
+    await page.goto(`/recipes/${id}`);
+
+    await expect(title(page)).toHaveText('No encontramos esta receta');
+    await expect(page.getByText('Croquetas')).toHaveCount(0);
+  });
+});

@@ -3,11 +3,14 @@ import { sql, type Kysely } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createDatabase, type Database } from '../../../src/shared/database/database.js';
+import { curatedIngredients } from '../../support/curated-ingredients.js';
+import { insertAccount } from '../support/accounts.js';
 import {
   composePostgresImage,
   createEmptyDatabase,
   extensionNames,
   migrateAllTheWayDown,
+  migrateDownBefore,
   migrateUp,
   rowCounts,
   startPostgres,
@@ -95,10 +98,22 @@ describe('migrations, on a real Postgres', () => {
     expect(rows[0]?.unrelated).toBe(0);
   });
 
-  it('loads no demo data', async () => {
+  // The curated list is not demo data: without it, no recipe declares an allergen (D-INGLIST).
+  it('loads the curated list, and no demo data', async () => {
     await migrateUp(databaseUrl);
+    const list = await curatedIngredients();
 
-    expect(await rowCounts(connected())).toEqual({ accounts: 0, alias_keys: 0, invitations: 0 });
+    expect(await rowCounts(connected())).toEqual({
+      accounts: 0,
+      alias_keys: 0,
+      discarded_photos: 0,
+      ingredient_names: list.flatMap(({ name, otherNames }) => [name, ...otherNames]).length,
+      ingredients: list.length,
+      invitations: 0,
+      photo_uploads: 0,
+      recipe_ingredients: 0,
+      recipes: 0,
+    });
   });
 
   it('does nothing when applied a second time', async () => {
@@ -139,6 +154,35 @@ describe('migrations, on a real Postgres', () => {
       select proname from pg_proc where pronamespace = 'public'::regnamespace
     `.execute(connected());
     expect(rows).toEqual([]);
+  });
+
+  // Taking the list out must not touch what people wrote, and loading it links it all again.
+  it('keeps the saved recipes when the list goes and comes back', async () => {
+    await migrateUp(databaseUrl);
+    await insertAccount(connected(), { id: 'ana', alias: 'ana' });
+    const { id } = await connected()
+      .insertInto('recipes')
+      .values({ account_id: 'ana', title: 'Sopa' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await connected()
+      .insertInto('recipe_ingredients')
+      .values({
+        recipe_id: id,
+        position: 0,
+        name: 'leche',
+        name_key: 'leche',
+        ingredient_id: 'leche',
+      })
+      .execute();
+    const saved = () =>
+      connected().selectFrom('recipe_ingredients').select(['name', 'ingredient_id']).execute();
+
+    await migrateDownBefore('load-ingredients', databaseUrl);
+    expect(await saved()).toEqual([{ name: 'leche', ingredient_id: null }]);
+
+    await migrateUp(databaseUrl);
+    expect(await saved()).toEqual([{ name: 'leche', ingredient_id: 'leche' }]);
   });
 
   it('applies again after going down', async () => {

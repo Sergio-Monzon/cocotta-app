@@ -22,12 +22,12 @@ const ANA_SESSION: SignedInAccount = {
   signedInAt: new Date('2026-12-08T10:00:00Z'),
 };
 
-/** The photos of an account, which write their step, or fail with `fails`. */
-function fakePhotos(steps: string[], { fails }: { fails?: string } = {}) {
+/** The files that the account leaves behind, which write their step. */
+function fakePhotos(steps: string[]) {
   return {
-    deleteAllOf: vi.fn((): Promise<void> => {
-      steps.push('photos');
-      return fails === undefined ? Promise.resolve() : Promise.reject(new CodedError(fails));
+    deleteLeftFiles: vi.fn((): Promise<void> => {
+      steps.push('files');
+      return Promise.resolve();
     }),
   } satisfies AccountPhotos;
 }
@@ -35,8 +35,7 @@ function fakePhotos(steps: string[], { fails }: { fails?: string } = {}) {
 function start({
   protectedAccount = false,
   deleteUser,
-  photosFail,
-}: { protectedAccount?: boolean; deleteUser?: string; photosFail?: string } = {}) {
+}: { protectedAccount?: boolean; deleteUser?: string } = {}) {
   const steps: string[] = [];
   const tables = fakeAccountSettingsStore(
     {
@@ -46,7 +45,7 @@ function start({
     steps,
   );
   const identity = fakeSignUpIdentity(steps, deleteUser === undefined ? {} : { deleteUser });
-  const photos = fakePhotos(steps, photosFail === undefined ? {} : { fails: photosFail });
+  const photos = fakePhotos(steps);
   return {
     steps,
     tables,
@@ -60,15 +59,16 @@ function start({
 // `DELETE /me` (ADR-0011, «Borrar la cuenta», D-DELETE). The guard already asked for a session that
 // was not revoked and a recent sign-in (D-DELETERECENT), so the use case only receives the account.
 describe('DeleteMyAccount', () => {
-  it('deletes the photos, the row and then the user, all before the commit', async () => {
+  // The storage cannot roll back, so nothing goes from it until everything else is done.
+  it('deletes the row and then the user, and the files of the photos only after the commit', async () => {
     const { steps, tables, identity, photos, deleteMyAccount } = start();
 
     await deleteMyAccount().execute(ANA_SESSION);
 
-    expect(steps).toEqual(['begin', 'lock', 'photos', 'delete', 'deleteUser', 'commit']);
+    expect(steps).toEqual(['begin', 'lock', 'delete', 'deleteUser', 'commit', 'files']);
     expect(tables.account(ANA)).toBeUndefined();
     expect(identity.deleteUser).toHaveBeenCalledExactlyOnceWith(ANA);
-    expect(photos.deleteAllOf).toHaveBeenCalledExactlyOnceWith(ANA);
+    expect(photos.deleteLeftFiles).toHaveBeenCalledOnce();
   });
 
   // ADR-0013 § 6: the alias of a deleted account is never freed.
@@ -93,7 +93,7 @@ describe('DeleteMyAccount', () => {
     expect(steps).toEqual(['begin', 'lock', 'rollback']);
     expect(tables.account(ANA)).toBeDefined();
     expect(identity.deleteUser).not.toHaveBeenCalled();
-    expect(photos.deleteAllOf).not.toHaveBeenCalled();
+    expect(photos.deleteLeftFiles).not.toHaveBeenCalled();
   });
 
   // Two deletions at once: the second waits for the lock, and finds no row (ADR-0011).
@@ -118,7 +118,7 @@ describe('DeleteMyAccount', () => {
       const { steps, tables, deleteMyAccount } = start({ deleteUser: code });
 
       await expect(deleteMyAccount().execute(ANA_SESSION)).rejects.toThrow(new CodedError(code));
-      expect(steps).toEqual(['begin', 'lock', 'photos', 'delete', 'deleteUser', 'rollback']);
+      expect(steps).toEqual(['begin', 'lock', 'delete', 'deleteUser', 'rollback']);
       expect(tables.account(ANA)).toEqual(settingsOf('ana_cocina'));
     },
   );
@@ -132,21 +132,8 @@ describe('DeleteMyAccount', () => {
 
     await deleteMyAccount().execute(ANA_SESSION);
 
-    expect(steps).toEqual(['begin', 'lock', 'photos', 'delete', 'deleteUser', 'commit']);
+    expect(steps).toEqual(['begin', 'lock', 'delete', 'deleteUser', 'commit', 'files']);
     expect(tables.account(ANA)).toBeUndefined();
-  });
-
-  it('asks nothing of Identity Platform when the photos fail, and rolls back', async () => {
-    const { steps, tables, identity, deleteMyAccount } = start({
-      photosFail: CODES.IDENTITY_PROVIDER_FAILED,
-    });
-
-    await expect(deleteMyAccount().execute(ANA_SESSION)).rejects.toThrow(
-      new CodedError(CODES.IDENTITY_PROVIDER_FAILED),
-    );
-    expect(steps).toEqual(['begin', 'lock', 'photos', 'rollback']);
-    expect(tables.account(ANA)).toBeDefined();
-    expect(identity.deleteUser).not.toHaveBeenCalled();
   });
 
   // ADR-0011: the user is gone and the row stays, so there is nothing to try again with. A coded

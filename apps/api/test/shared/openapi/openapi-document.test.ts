@@ -2,7 +2,11 @@ import {
   apiErrorSchema,
   changeAliasRequestSchema,
   healthResponseSchema,
+  ingredientSearchResponseSchema,
   meResponseSchema,
+  recipeListResponseSchema,
+  recipeRequestSchema,
+  recipeResponseSchema,
   signUpRequestSchema,
   signUpResponseSchema,
   updateMeRequestSchema,
@@ -206,7 +210,13 @@ describe('createOpenApiDocument', () => {
     const document = await createOpenApiDocument(documentedApi());
     const remove = document.paths['/me']?.delete;
 
-    expect(Object.keys(remove?.responses ?? {}).sort()).toEqual(['204', '401', '403', '503']);
+    expect(Object.keys(remove?.responses ?? {}).sort()).toEqual([
+      '204',
+      '401',
+      '403',
+      '429',
+      '503',
+    ]);
     expect(remove?.responses['204']).not.toHaveProperty('content');
     expect(remove?.requestBody).toBeUndefined();
     for (const status of ['401', '403', '503']) {
@@ -233,6 +243,88 @@ describe('createOpenApiDocument', () => {
   });
 
   // The guard's 503 keeps the words that the document already published for every route.
+  it('describes GET /ingredients with its query, its contract and its error', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const search = document.paths['/ingredients']?.get;
+
+    expect(search?.parameters).toEqual([
+      { name: 'q', in: 'query', required: true, schema: { type: 'string', maxLength: 80 } },
+    ]);
+    expect(search?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: ingredientSearchResponseSchema['~standard'].jsonSchema.output({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(search?.responses['400']).toMatchObject({
+      content: { 'application/json': { schema: ERROR } },
+    });
+    expect(Object.keys(search?.responses ?? {}).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '403',
+      '429',
+      '503',
+    ]);
+  });
+
+  it('describes the recipes of the session with their contracts and their errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const recipes = document.paths['/recipes'];
+    const recipe = document.paths['/recipes/{id}'];
+    const json = (schema: typeof recipeResponseSchema | typeof recipeListResponseSchema) => ({
+      content: {
+        'application/json': {
+          schema: schema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+
+    expect(recipes?.get?.responses['200']).toMatchObject(json(recipeListResponseSchema));
+    expect(recipes?.post?.responses['201']).toMatchObject(json(recipeResponseSchema));
+    expect(recipe?.get?.responses['200']).toMatchObject(json(recipeResponseSchema));
+    expect(recipe?.put?.responses['200']).toMatchObject(json(recipeResponseSchema));
+    for (const operation of [recipes?.post, recipe?.put]) {
+      expect(operation?.requestBody).toMatchObject({
+        content: {
+          'application/json': {
+            schema: recipeRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+          },
+        },
+      });
+      expect(operation?.responses['400']).toBeDefined();
+    }
+    for (const operation of [recipe?.get, recipe?.put, recipe?.delete]) {
+      expect(operation?.responses['404']).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+  });
+
+  // D-RATELIMIT: any route but /health refuses whoever sends too much, with or without a session.
+  it('documents the 429 of the limits on every route but /health', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    for (const [path, item] of Object.entries(document.paths)) {
+      for (const operation of Object.values(item)) {
+        if (typeof operation !== 'object' || operation === null || !('responses' in operation)) {
+          continue;
+        }
+        const responses = (operation as { responses: Record<string, unknown> }).responses;
+        expect(Object.hasOwn(responses, '429'), path).toBe(path !== '/health');
+      }
+    }
+    expect(document.paths['/recipes']?.post?.responses['429']).toMatchObject({
+      description: expect.stringContaining('RECIPES_DAILY_FULL') as string,
+    });
+    expect(document.paths['/recipes']?.post?.responses['429']).toMatchObject({
+      description: expect.stringContaining('REQUESTS_TOO_FAST') as string,
+    });
+  });
+
   it('documents the 503 of the guard with its published words', async () => {
     const document = await createOpenApiDocument(documentedApi());
 

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { ALIAS_CHARACTERS } from '../../src/alias/alias-lists.js';
@@ -67,8 +67,8 @@ describe('D-PASSWORD15: each code point is one character, as NIST SP 800-63B-4 r
     expect(checkPassword('e\u0301'.repeat(8))).toEqual({ ok: true });
   });
 
-  it('property: without «cocotta», a password is accepted exactly when it has 15 to 4096 code points', () => {
-    fc.assert(
+  it('property: without «cocotta», a password is accepted exactly when it has 15 to 4096 code points', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 40 }), (password) => {
         fc.pre(!password.toLowerCase().normalize('NFC').includes('cocotta'));
         const codePoints = Array.from(password).length;
@@ -89,7 +89,7 @@ describe('D-PASSWORD: no composition rules', () => {
     expect(checkPassword(password)).toEqual({ ok: true });
   });
 
-  it('property: the answer is one of four fixed values, so it never carries the password', () => {
+  it('property: the answer is one of four fixed values, so it never carries the password', async () => {
     const ANSWERS = [
       { ok: true },
       { ok: false, violation: 'too_short' },
@@ -106,7 +106,7 @@ describe('D-PASSWORD: no composition rules', () => {
       { requiredKeys: [] },
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(password, context, (written, known) => {
         expect(ANSWERS).toContainEqual(checkPassword(written, known));
       }),
@@ -202,7 +202,7 @@ describe('D-PASSWORDWORDS: no «cocotta», alias or email inside the password', 
   // Printable ASCII around the word: a combining mark right after it would change it in NFC.
   const around = fc.string({ unit: 'grapheme-ascii', maxLength: 20 });
 
-  it('property: a password that holds a context word of 4 or more, in any case, is rejected', () => {
+  it('property: a password that holds a context word of 4 or more, in any case, is rejected', async () => {
     const casing = fc.constantFrom(
       (text: string) => text,
       (text: string) => text.toUpperCase(),
@@ -213,7 +213,7 @@ describe('D-PASSWORDWORDS: no «cocotta», alias or email inside the password', 
       (text: string): PasswordContext => ({ email: `${text}@example.com` }),
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(word(4, 24), around, around, casing, known, (held, before, after, cased, as) => {
         const password = `${before}${cased(held)}${after}${'x'.repeat(15)}`;
 
@@ -222,13 +222,13 @@ describe('D-PASSWORDWORDS: no «cocotta», alias or email inside the password', 
     );
   });
 
-  it('property: a context word shorter than 4 never changes the answer', () => {
+  it('property: a context word shorter than 4 never changes the answer', async () => {
     const password = fc.oneof(
       fc.string({ unit: 'binary', maxLength: 40 }),
       fc.tuple(word(0, 3), around).map(([held, text]) => `${text}${held}${text}xxxxxxxxxxxxxxx`),
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(password, word(0, 3), (written, short) => {
         expect(checkPassword(written, { alias: short, email: `${short}@example.com` })).toEqual(
           checkPassword(written),
@@ -237,7 +237,7 @@ describe('D-PASSWORDWORDS: no «cocotta», alias or email inside the password', 
     );
   });
 
-  it('property: a context only ever adds the rejection `contains_context`', () => {
+  it('property: a context only ever adds the rejection `contains_context`', async () => {
     const password = fc.oneof(
       fc.string({ unit: 'binary', maxLength: 40 }),
       fc.tuple(word(0, 24), around).map(([held, text]) => `${text}${held}${text}`),
@@ -247,7 +247,7 @@ describe('D-PASSWORDWORDS: no «cocotta», alias or email inside the password', 
       { requiredKeys: [] },
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(password, context, (written, known) => {
         const plain = checkPassword(written);
         const withContext = checkPassword(written, known);

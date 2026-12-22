@@ -1,0 +1,234 @@
+// What the screens of the recipes ask of the API (G2 § 16, ADR-0015). Every function resolves and
+// never rejects: the screen says what failed with the texts of the catalog, and only a bug, an answer
+// outside the contract, goes to Sentry, with its code alone. A 401 also ends the session, so c15
+// takes the place of the screen (ADR-0011).
+import {
+  ingredientSearchResponseSchema,
+  recipeListResponseSchema,
+  recipeResponseSchema,
+  type RecipeListResponse,
+  type RecipeRequest,
+  type RecipeResponse,
+} from '@cocotta/contracts';
+
+import { apiErrorCode } from '../../shared/api/api-error-code';
+import type { ApiClient } from '../../shared/api/client';
+import { CodedError } from '../../shared/errors/coded-error';
+import { CODES } from '../../shared/errors/codes';
+import type { MessageId } from '../../shared/i18n/message-ids';
+import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { retryAfterOf } from './wait-values';
+import type { FoundIngredient } from './recipe-draft';
+
+interface Dependencies {
+  /** The client of the page, which signs each request with the token of the session. */
+  readonly client: ApiClient;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  readonly reportError?: ReportHandledError | undefined;
+}
+
+/** A recipe of the list. */
+export type RecipeSummary = RecipeListResponse['recipes'][number];
+
+/** What a request of the client gives, whether it succeeded or not. */
+interface Reply {
+  readonly response: Response;
+  readonly data?: unknown;
+  readonly error?: unknown;
+}
+
+/**
+ * The reply of a request; `unanswered` if it never got one, the network; or `unreadable` if it was a
+ * success whose body is no JSON, which is a bug.
+ */
+async function replyOf(call: Promise<Reply>): Promise<Reply | 'unanswered' | 'unreadable'> {
+  return call.catch((failure: unknown) =>
+    failure instanceof SyntaxError ? 'unreadable' : 'unanswered',
+  );
+}
+
+/** The recipes of whoever is signed in, the last one saved first, or nothing if it failed. */
+export async function loadRecipes({
+  client,
+  reportError,
+}: Dependencies): Promise<readonly RecipeSummary[] | undefined> {
+  const reply = await replyOf(client.GET('/recipes'));
+  if (reply === 'unanswered') return undefined;
+  if (reply !== 'unreadable' && !reply.response.ok) return undefined;
+  const list = recipeListResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
+  if (list.success) return list.data.recipes;
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return undefined;
+}
+
+export type RecipeOutcome =
+  | { readonly kind: 'loaded'; readonly recipe: RecipeResponse }
+  /** The account has no such recipe: it never was, it was deleted, or it is someone else's. */
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'failed' };
+
+/** Whether the API says that the account has no such recipe. */
+const isMissing = ({ error }: Reply) => apiErrorCode(error) === 'RECIPE_NOT_FOUND';
+
+/** A recipe of whoever is signed in. */
+export async function loadRecipe(
+  { client, reportError }: Dependencies,
+  id: string,
+): Promise<RecipeOutcome> {
+  const reply = await replyOf(client.GET('/recipes/{id}', { params: { path: { id } } }));
+  if (reply === 'unanswered') return { kind: 'failed' };
+  if (reply !== 'unreadable' && !reply.response.ok) {
+    return { kind: isMissing(reply) ? 'missing' : 'failed' };
+  }
+  const recipe = recipeResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
+  if (recipe.success) return { kind: 'loaded', recipe: recipe.data };
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return { kind: 'failed' };
+}
+
+/** Why a recipe could not be saved or deleted, with the texts that any screen uses. */
+export type RecipeErrorId = Extract<
+  MessageId,
+  | 'comun.sin_conexion'
+  | 'comun.error_servidor'
+  | 'comun.demasiado_rapido'
+  | 'receta.form.error.cuota'
+>;
+
+/** The refusals that waiting puts right (D-RATELIMIT, ADR-0017): nothing is wrong with the recipe. */
+const WAIT_REFUSALS: Partial<Record<string, RecipeErrorId>> = {
+  REQUESTS_TOO_FAST: 'comun.demasiado_rapido',
+  RECIPES_DAILY_FULL: 'receta.form.error.cuota',
+};
+
+/**
+ * Deletes a recipe for good, with its photo. Nothing comes back when it is done, also when someone
+ * did it first in another tab: what the person asked for is done.
+ */
+export async function deleteRecipe(
+  { client }: Dependencies,
+  id: string,
+): Promise<RecipeErrorId | undefined> {
+  // A 204 has no body, so the client reads none.
+  const reply = await client
+    .DELETE('/recipes/{id}', { params: { path: { id } } })
+    .catch(() => undefined);
+  if (reply === undefined) return 'comun.sin_conexion';
+  if (reply.response.ok || isMissing(reply)) return undefined;
+  return WAIT_REFUSALS[apiErrorCode(reply.error)] ?? 'comun.error_servidor';
+}
+
+/** The ingredients of the curated list that fit what a person writes, or nothing if it failed. */
+export async function searchIngredients(
+  { client, reportError }: Dependencies,
+  text: string,
+): Promise<readonly FoundIngredient[] | undefined> {
+  const reply = await replyOf(client.GET('/ingredients', { params: { query: { q: text } } }));
+  if (reply === 'unanswered') return undefined;
+  if (reply !== 'unreadable' && !reply.response.ok) return undefined;
+  const found = ingredientSearchResponseSchema.safeParse(
+    reply === 'unreadable' ? undefined : reply.data,
+  );
+  if (found.success) return found.data.ingredients;
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return undefined;
+}
+
+export type SaveRecipeOutcome =
+  | { readonly kind: 'saved'; readonly recipe: RecipeResponse }
+  /** The recipe to change is no longer there, as when it was deleted in another tab. */
+  | { readonly kind: 'missing' }
+  /** With the seconds of `Retry-After`, when the API says when to try again. */
+  | {
+      readonly kind: 'failed';
+      readonly errorId: RecipeErrorId;
+      readonly retryAfter?: number | undefined;
+    };
+
+/**
+ * Saves a recipe whole: a new one without `id`, or the changes of the one that has it. The form checks
+ * it first with the same rules (ADR-0015), so an API that finds it wrong is a bug of one of the two.
+ */
+export async function saveRecipe(
+  { client, reportError }: Dependencies,
+  id: string | undefined,
+  recipe: RecipeRequest,
+): Promise<SaveRecipeOutcome> {
+  const reply = await replyOf(
+    id === undefined
+      ? client.POST('/recipes', { body: recipe })
+      : client.PUT('/recipes/{id}', { params: { path: { id } }, body: recipe }),
+  );
+  if (reply === 'unanswered') return { kind: 'failed', errorId: 'comun.sin_conexion' };
+  if (reply !== 'unreadable' && !reply.response.ok) {
+    if (isMissing(reply)) return { kind: 'missing' };
+    const wait = WAIT_REFUSALS[apiErrorCode(reply.error)];
+    if (wait !== undefined) {
+      return { kind: 'failed', errorId: wait, retryAfter: retryAfterOf(reply.response) };
+    }
+    if (reply.response.status === 400) reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+    return { kind: 'failed', errorId: 'comun.error_servidor' };
+  }
+  const saved = recipeResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
+  if (saved.success) return { kind: 'saved', recipe: saved.data };
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return { kind: 'failed', errorId: 'comun.error_servidor' };
+}
+
+/** Why a photo was not stored or taken out: the first three are about the photo itself. */
+export type PhotoErrorId = Extract<
+  MessageId,
+  | 'receta.form.foto.error.formato'
+  | 'receta.form.foto.error.tamano'
+  | 'receta.form.foto.error.abrir'
+  | 'receta.form.foto.error.cuota'
+  | 'receta.form.foto.error.subir'
+  | 'receta.form.foto.error.quitar'
+>;
+
+/** Why a photo was not stored or taken out, with the seconds of `Retry-After` if the API said them. */
+export interface PhotoRefusal {
+  readonly errorId: PhotoErrorId;
+  readonly retryAfter?: number | undefined;
+}
+
+/** The text of each refusal of the API that is about the photo itself (ADR-0016). */
+const PHOTO_REFUSALS: Partial<Record<string, PhotoErrorId>> = {
+  PHOTO_FORMAT_UNSUPPORTED: 'receta.form.foto.error.formato',
+  PHOTO_TOO_LARGE: 'receta.form.foto.error.tamano',
+  PHOTO_UNREADABLE: 'receta.form.foto.error.abrir',
+  // Not about the photo, but the photo field is where the person sees it (D-RATELIMIT).
+  PHOTOS_DAILY_FULL: 'receta.form.foto.error.cuota',
+};
+
+/**
+ * Gives a saved recipe its photo, or takes out the one it has with `null`. Gives back why not, or
+ * nothing. The file goes as it is, as the whole body: the API makes its own copies of it, without what
+ * it hides (D-PHOTOS).
+ */
+export async function savePhoto(
+  { client }: Dependencies,
+  id: string,
+  photo: File | null,
+): Promise<PhotoRefusal | undefined> {
+  const params = { path: { id } };
+  const reply = await (
+    photo === null
+      ? client.DELETE('/recipes/{id}/photo', { params })
+      : client.PUT('/recipes/{id}/photo', {
+          params,
+          // The contract can only say that it is binary, which the types read as a text.
+          body: photo as unknown as string,
+          bodySerializer: (body) => body as unknown as File,
+          headers: { 'content-type': 'application/octet-stream' },
+          // What matters is that it was stored: the page of the recipe asks for its links.
+          parseAs: 'stream',
+        })
+  ).catch(() => undefined);
+  if (reply?.response.ok === true) return undefined;
+  if (photo === null) return { errorId: 'receta.form.foto.error.quitar' };
+  return {
+    errorId: PHOTO_REFUSALS[apiErrorCode(reply?.error)] ?? 'receta.form.foto.error.subir',
+    retryAfter: reply === undefined ? undefined : retryAfterOf(reply.response),
+  };
+}

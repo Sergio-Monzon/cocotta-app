@@ -60,6 +60,17 @@
   cursor: pointer;
 }
 
+/* What an option means, under its text, as the help line of the group (rc8 of G2 § 16). */
+.optionHelp {
+  display: block;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
 /*
  * The native radio, drawn as G2's: `radio.size`, with a ring of `radio.border-width` in
  * `border.strong`. It is in rem, so it grows with the text (D-CONTROLSCALE).

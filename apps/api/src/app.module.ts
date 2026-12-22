@@ -3,9 +3,17 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 
 import { AccountsModule } from './accounts/accounts.module.js';
 import { SessionGuard } from './accounts/adapters/http/session.guard.js';
+import {
+  ACCOUNT_REQUEST_LIMITER,
+  PER_ACCOUNT_PER_MINUTE,
+  RequestLimiter,
+} from './shared/http/request-limiter.js';
 import { IdentityModule } from './accounts/adapters/identity/identity.module.js';
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { HealthModule } from './health/health.module.js';
+import type { PhotoStorageSettings } from './recipes/adapters/storage/photo-storage-settings.js';
+import { PhotoStorageModule } from './recipes/photo-storage.module.js';
+import { RecipesModule } from './recipes/recipes.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
 import { AnswerErrorsFilter } from './shared/http/answer-errors.filter.js';
 
@@ -13,18 +21,23 @@ import { AnswerErrorsFilter } from './shared/http/answer-errors.filter.js';
 export interface AppSettings {
   databaseUrl: string;
   identity: IdentitySettings;
+  photos: PhotoStorageSettings;
 }
 
 /**
  * Every route of the API, behind the guard and the filter. The guard needs the pool and the Firebase
- * app, which only `forRoot` adds, the API that runs: on its own, this module is what the OpenAPI
+ * app, and the photos need their storage, which only `forRoot` adds, the API that runs: on its own, this module is what the OpenAPI
  * document reads, without running any provider, and the tests give it stand-ins for both.
  */
 @Module({
-  imports: [HealthModule, AccountsModule],
+  imports: [HealthModule, AccountsModule, RecipesModule],
   providers: [
     // Every route of every module, also those of a test, asks for a session with a verified email
     // unless it says otherwise: it denies by default (ADR-0011).
+    {
+      provide: ACCOUNT_REQUEST_LIMITER,
+      useFactory: () => new RequestLimiter(PER_ACCOUNT_PER_MINUTE),
+    },
     { provide: APP_GUARD, useClass: SessionGuard },
     // Answers a coded error with its status and body, and sends to Sentry, when it is on, every
     // error that ends in a 5xx (ADR-0006, ADR-0011).
@@ -32,10 +45,14 @@ export interface AppSettings {
   ],
 })
 export class AppModule {
-  static forRoot({ databaseUrl, identity }: AppSettings): DynamicModule {
+  static forRoot({ databaseUrl, identity, photos }: AppSettings): DynamicModule {
     return {
       module: AppModule,
-      imports: [DatabaseModule.forRoot(databaseUrl), IdentityModule.forRoot(identity)],
+      imports: [
+        DatabaseModule.forRoot(databaseUrl),
+        IdentityModule.forRoot(identity),
+        PhotoStorageModule.forRoot(photos),
+      ],
     };
   }
 }

@@ -18,6 +18,22 @@ const STATUS = {
   [CODES.EMAIL_NOT_VERIFIED]: 403,
   [CODES.IDENTITY_PROVIDER_UNAVAILABLE]: 503,
   [CODES.REQUEST_BODY_INVALID]: 400,
+  [CODES.REQUEST_QUERY_INVALID]: 400,
+  // A recipe (ADR-0015). One of someone else answers the same 404 as one that never was.
+  [CODES.RECIPE_INVALID]: 400,
+  [CODES.RECIPE_NOT_FOUND]: 404,
+  // Too many, at once or in a day (D-RATELIMIT): the same request works later.
+  [CODES.REQUESTS_TOO_FAST]: 429,
+  [CODES.RECIPES_DAILY_FULL]: 429,
+  [CODES.PHOTOS_DAILY_FULL]: 429,
+  // A file for a route that takes none, and the photo of a recipe (ADR-0016).
+  [CODES.CONTENT_TYPE_UNSUPPORTED]: 415,
+  [CODES.PHOTO_FORMAT_UNSUPPORTED]: 415,
+  [CODES.PHOTO_TOO_LARGE]: 413,
+  [CODES.PHOTO_UNREADABLE]: 422,
+  [CODES.PHOTO_UPLOAD_INCOMPLETE]: 408,
+  [CODES.PHOTO_BUSY]: 503,
+  [CODES.PHOTO_STORAGE_UNAVAILABLE]: 503,
   // The sign-up (ADR-0011). A rule of the domain: the request itself is wrong.
   [CODES.INVITATION_CODE_INVALID]: 400,
   [CODES.EMAIL_INVALID]: 400,

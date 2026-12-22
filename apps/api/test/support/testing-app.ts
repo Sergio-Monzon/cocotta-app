@@ -19,18 +19,45 @@ import {
   type SignUpStore,
 } from '../../src/accounts/application/ports/sign-up-store.js';
 import { AppModule } from '../../src/app.module.js';
+import {
+  DISCARDED_PHOTOS,
+  type DiscardedPhotos,
+} from '../../src/recipes/application/ports/discarded-photos.js';
+import {
+  OBJECT_STORAGE,
+  type ObjectStorage,
+} from '../../src/recipes/application/ports/object-storage.js';
+import {
+  INGREDIENT_CATALOG,
+  type IngredientCatalog,
+} from '../../src/recipes/application/ports/ingredient-catalog.js';
+import {
+  PHOTO_UPLOADS,
+  type PhotoUploads,
+} from '../../src/recipes/application/ports/photo-uploads.js';
+import {
+  ACCOUNT_REQUEST_LIMITER,
+  PER_ACCOUNT_PER_MINUTE,
+  RequestLimiter,
+} from '../../src/shared/http/request-limiter.js';
+import {
+  RECIPE_REPOSITORY,
+  type RecipeRepository,
+} from '../../src/recipes/application/ports/recipe-repository.js';
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
+import { fakeDiscardedPhotos, fakeObjectStorage, fakePhotoUploads } from './photo-fakes.js';
+import { fakeRecipeRepository } from './recipe-fakes.js';
 import { fakeCodeHash, fakeSignUpStore } from './sign-up-fakes.js';
 
-/** Stands where `IdentityModule.forRoot` would, as a global module. */
+/** Stands where `IdentityModule.forRoot` and `PhotoStorageModule.forRoot` would, as a global module. */
 @Module({})
-class IdentityStandInModule {}
+class OutsideStandInModule {}
 
 /**
  * Every route of the API behind its guard and its filter, as `AppModule` has them, without Docker:
- * the identity provider, the accounts table, the tables of the sign-up and those of `/me` are
- * stand-ins, and no pool or Firebase app is ever created. Each test can add its own controllers,
+ * the identity provider, the accounts table, the tables of the sign-up, those of `/me`, the list of
+ * ingredients, the recipes and the storage of their photos are stand-ins, and no pool or Firebase app is ever created. Each test can add its own controllers,
  * which also go through the guard, and override more providers before `compile()`.
  */
 export function testingAppModule({
@@ -38,12 +65,24 @@ export function testingAppModule({
   accounts = fakeAccounts(),
   signUpStore = fakeSignUpStore([]).store,
   accountSettings = fakeAccountSettingsStore().store,
+  ingredients = { search: () => Promise.resolve([]) },
+  recipes = fakeRecipeRepository().repository,
+  storage = fakeObjectStorage().storage,
+  discarded = fakeDiscardedPhotos().discarded,
+  uploads = fakePhotoUploads().uploads,
+  limiter = new RequestLimiter(PER_ACCOUNT_PER_MINUTE),
   controllers = [],
 }: {
   identity?: IdentityProvider;
   accounts?: AccountRepository;
   signUpStore?: SignUpStore;
   accountSettings?: AccountSettingsStore;
+  ingredients?: IngredientCatalog;
+  recipes?: RecipeRepository;
+  storage?: ObjectStorage;
+  discarded?: DiscardedPhotos;
+  uploads?: PhotoUploads;
+  limiter?: RequestLimiter;
   controllers?: Type<unknown>[];
 } = {}): TestingModuleBuilder {
   return (
@@ -51,10 +90,13 @@ export function testingAppModule({
       imports: [
         AppModule,
         {
-          module: IdentityStandInModule,
+          module: OutsideStandInModule,
           global: true,
-          providers: [{ provide: IDENTITY_PROVIDER, useValue: identity }],
-          exports: [IDENTITY_PROVIDER],
+          providers: [
+            { provide: IDENTITY_PROVIDER, useValue: identity },
+            { provide: OBJECT_STORAGE, useValue: storage },
+          ],
+          exports: [IDENTITY_PROVIDER, OBJECT_STORAGE],
         },
       ],
       controllers,
@@ -68,5 +110,15 @@ export function testingAppModule({
       .useValue(fakeCodeHash)
       .overrideProvider(ACCOUNT_SETTINGS_STORE)
       .useValue(accountSettings)
+      .overrideProvider(INGREDIENT_CATALOG)
+      .useValue(ingredients)
+      .overrideProvider(RECIPE_REPOSITORY)
+      .useValue(recipes)
+      .overrideProvider(DISCARDED_PHOTOS)
+      .useValue(discarded)
+      .overrideProvider(PHOTO_UPLOADS)
+      .useValue(uploads)
+      .overrideProvider(ACCOUNT_REQUEST_LIMITER)
+      .useValue(limiter)
   );
 }

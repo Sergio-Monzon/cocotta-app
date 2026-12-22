@@ -44,19 +44,23 @@ export interface CorsOptions {
   methods: string[];
   allowedHeaders: string[];
   credentials: false;
+  exposedHeaders: string[];
 }
 
 export function corsOptions(value: string | undefined): CorsOptions {
   return {
     origin: parseAllowedOrigins(value),
-    // The methods of the endpoints of M2, all at once (ADR-0002, amendment of M2): allowing one
-    // creates no route. Another one, such as PUT, is added here along with its endpoint.
-    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+    // The methods of the endpoints of M2, all at once, and PUT, which replaces a recipe (ADR-0002):
+    // allowing one creates no route. Another one is added here along with its endpoint.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     // The ID token, and the JSON of a body. Without this list, `@fastify/cors` would allow whatever
     // headers the browser asked for.
     allowedHeaders: ['Authorization', 'Content-Type'],
     // The token travels in a header, never in a cookie, so the browser never sends credentials and
-    // `Access-Control-Allow-Credentials` is never sent (ADR-0011). No header is exposed either.
+    // `Access-Control-Allow-Credentials` is never sent (ADR-0011).
     credentials: false,
+    // Only when to try again after a 429, so that the web can say at what time (ADR-0017). A number
+    // of seconds, which says nothing about the person.
+    exposedHeaders: ['Retry-After'],
   };
 }

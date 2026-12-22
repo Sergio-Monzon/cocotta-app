@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { ALIAS_CHARACTERS } from '../../src/alias/alias-lists.js';
@@ -73,8 +73,8 @@ describe('PO-15 and D-ALIASLEN: from 3 to 24 characters, not counting «@»', ()
     expect(parseAliasFormat(written)).toEqual({ ok: true, alias: `${'a'.repeat(23)}\u00F1` });
   });
 
-  it('property: an alias without dots is accepted exactly when it has 3 to 24 characters', () => {
-    fc.assert(
+  it('property: an alias without dots is accepted exactly when it has 3 to 24 characters', async () => {
+    await fc.assert(
       fc.property(aliasWithoutDots({ maxLength: 40 }), (written) => {
         const accepted = written.length >= 3 && written.length <= 24;
 
@@ -102,8 +102,8 @@ describe('D-ALIASLEN: no dot at the start, none at the end and never two in a ro
     },
   );
 
-  it('property: an alias of a fitting length is accepted exactly when its dots are in place', () => {
-    fc.assert(
+  it('property: an alias of a fitting length is accepted exactly when its dots are in place', async () => {
+    await fc.assert(
       fc.property(writtenAlias({ minLength: 3, maxLength: 24 }), (written) => {
         const misplaced =
           written.startsWith('.') || written.endsWith('.') || written.includes('..');
@@ -155,8 +155,8 @@ describe('PO-21.2 and ADR-0013 § 1: NFC, then only uppercase letters are conver
     expect(parseAliasFormat('\u212Aarta')).toEqual({ ok: true, alias: 'karta' });
   });
 
-  it('property: normalizing is idempotent', () => {
-    fc.assert(
+  it('property: normalizing is idempotent', async () => {
+    await fc.assert(
       fc.property(aliasWithoutDots({ minLength: 3, maxLength: 24 }), (written) => {
         const first = parseAliasFormat(written);
         if (!first.ok) throw new Error(`«${written}» should have been accepted`);
@@ -166,8 +166,8 @@ describe('PO-21.2 and ADR-0013 § 1: NFC, then only uppercase letters are conver
     );
   });
 
-  it('property: upper and lower case spellings are the same alias', () => {
-    fc.assert(
+  it('property: upper and lower case spellings are the same alias', async () => {
+    await fc.assert(
       fc.property(writtenAlias({ maxLength: 30 }), (written) => {
         expect(parseAliasFormat(written.toUpperCase())).toEqual(
           parseAliasFormat(written.toLowerCase()),
@@ -176,8 +176,8 @@ describe('PO-21.2 and ADR-0013 § 1: NFC, then only uppercase letters are conver
     );
   });
 
-  it('property: texts that Unicode holds equal, composed or not, give the same result', () => {
-    fc.assert(
+  it('property: texts that Unicode holds equal, composed or not, give the same result', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.string({ unit: 'binary', maxLength: 30 }), writtenAlias({ maxLength: 30 })),
         (written) => {
@@ -225,7 +225,7 @@ describe('PO-21.2: only a-z, ñ, 0-9, «_» and «.»', () => {
     expect(parseAliasFormat(written)).toEqual({ ok: false, violation: 'invalid_characters' });
   });
 
-  it('property: one character outside the allowed set rejects the whole alias', () => {
+  it('property: one character outside the allowed set rejects the whole alias', async () => {
     // A combining mark could join the letter before it, and a character that NFC changes could
     // become an allowed one, as the tilde and the Kelvin sign do above. Any other character stays.
     const outsider = fc
@@ -237,7 +237,7 @@ describe('PO-21.2: only a-z, ñ, 0-9, «_» and «.»', () => {
           character.normalize('NFC') === character,
       );
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         writtenAlias({ maxLength: 10 }),
         outsider,
@@ -252,8 +252,8 @@ describe('PO-21.2: only a-z, ñ, 0-9, «_» and «.»', () => {
     );
   });
 
-  it('property: whatever is written, an accepted alias fits the check of the accounts table', () => {
-    fc.assert(
+  it('property: whatever is written, an accepted alias fits the check of the accounts table', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.string({ unit: 'binary' }), writtenAlias({ maxLength: 40 })),
         (written) => {

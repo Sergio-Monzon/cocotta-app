@@ -52,6 +52,11 @@ export const None: Story = {
   args: { kind: 'none' },
 };
 
+/** «Sin alérgenos declarados», in a recipe that nobody has published (rc5 of G2 § 16). */
+export const NoneUnpublished: Story = {
+  args: { kind: 'none', unpublished: true },
+};
+
 /** «Picante: bajo», with `calor-1` and the band of dots (D-SPICE). */
 export const SpiceLow: Story = {
   args: { kind: 'spice', level: 1 },

@@ -30,6 +30,11 @@ const ALLERGENS = {
 
 export type Allergen = keyof typeof ALLERGENS;
 
+/** The id in the catalog of the name of an allergen, for a screen that names one outside the tag. */
+export function allergenNameId(allergen: Allergen): MessageId {
+  return ALLERGENS[allergen];
+}
+
 /** The three levels of spice, each with its own icon of G1 and its band of the board (D-SPICE). */
 const SPICE_LEVELS = {
   1: { icon: 'calor-1', band: styles.spice1 },
@@ -50,6 +55,8 @@ export type AllergenTagProps =
   | {
       /** «Sin alérgenos declarados por quien publicó la receta», as 23d, in the same neutral form. */
       kind: 'none';
+      /** Nobody published it: «Sin alérgenos declarados», as in a recipe of one's own (rc5 of § 16). */
+      unpublished?: boolean;
     }
   | {
       /** «Picante: {n}», the spice of the recipe (D-SPICE). */
@@ -87,11 +94,13 @@ const KINDS = {
       text: intl.formatMessage({ id: 'alergenos.contiene' }, { lista }),
     };
   },
-  none(intl: IntlShape): Drawing {
+  none(intl: IntlShape, { unpublished }: { unpublished?: unknown }): Drawing {
     return {
       icon: 'alergeno',
       band: styles.allergen,
-      text: intl.formatMessage({ id: 'alergenos.ninguno' }),
+      text: intl.formatMessage({
+        id: unpublished === true ? 'receta.alergenos.ninguno' : 'alergenos.ninguno',
+      }),
     };
   },
   spice(intl: IntlShape, { level }: { level?: unknown }): Drawing {
@@ -116,7 +125,12 @@ export function AllergenTag(props: AllergenTagProps) {
   const intl = useIntl();
   if (!Object.hasOwn(KINDS, props.kind)) throw new CodedError(CODES.ALLERGEN_TAG_KIND_UNKNOWN);
   // As loosely as an untyped caller can send them, so that each kind checks what it reads.
-  const loose: { kind: string; allergens?: readonly unknown[]; level?: unknown } = props;
+  const loose: {
+    kind: string;
+    allergens?: readonly unknown[];
+    level?: unknown;
+    unpublished?: unknown;
+  } = props;
   const { icon, band, text } = KINDS[props.kind](intl, loose);
   return (
     <span className={styles.tag}>

@@ -1,0 +1,134 @@
+/* The page of a recipe (G2 § 16, rc4 and rc5). All of its values are G1 tokens, less the circle of a
+   step. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  padding-inline: var(--cc-space-gutter);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-lg);
+  overflow-wrap: anywhere;
+}
+
+/* The live region while it says nothing: it adds no gap of its own. */
+.silent {
+  margin-block-end: calc(-1 * var(--cc-space-stack-lg));
+}
+
+.allergens {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cc-space-stack-sm);
+}
+
+.lead {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.note {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+.rule {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+.section {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+}
+
+.heading {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+.list strong {
+  font-weight: var(--cc-typography-quantity-font-weight);
+}
+
+.list > li {
+  border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+.ingredient {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--cc-size-touch-min);
+  padding-block: var(--cc-space-stack-2xs);
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cc-space-stack-sm);
+  padding-block: var(--cc-space-stack-md);
+}
+
+/* The circle of the board, 28 px, which is no token. It grows with the text. */
+.number {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+  border-radius: var(--cc-radius-chip);
+  background: var(--cc-color-surface-alt);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+}
+
+/* The paragraphs of a step are the ones that its author wrote. */
+.text {
+  min-width: 0;
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+}

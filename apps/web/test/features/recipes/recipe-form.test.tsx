@@ -1,0 +1,480 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
+import { FROM_RECIPE_STATE, FROM_RECIPES_STATE } from '../../../src/features/recipes/recipe-routes';
+import { CodedError } from '../../../src/shared/errors/coded-error';
+import { CODES } from '../../../src/shared/errors/codes';
+import {
+  addMilk,
+  button,
+  choose,
+  ID,
+  inSheet,
+  json,
+  openForm,
+  press,
+  SAVED,
+  write,
+  writeInSheet,
+} from './recipe-form-page';
+
+// The form of a recipe (G2 § 16, rc7 to rc9), as a person uses it.
+
+beforeEach(() => {
+  localStorage.clear();
+  clearSavedRecipe();
+  vi.stubGlobal('scrollTo', vi.fn());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+describe('a new recipe', () => {
+  it('saves what is written and goes to its page, which says it', async () => {
+    const { sent, location } = openForm('/recipes/new');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nueva receta');
+    write('Título', 'Croquetas');
+    press('Añadir un ingrediente');
+    await choose('leche', /^Leche/);
+    writeInSheet('Cantidad (opcional)', '0,5');
+    writeInSheet('Unidad', 'l');
+    writeInSheet('Nota (opcional)', 'tibia');
+    fireEvent.click(inSheet('Añadir'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    write('Paso 1', 'Derrite.');
+    press('Añadir un paso');
+    write('Paso 2', 'Remueve.');
+    write('Activo, en minutos', '75');
+    write('Total, en minutos', '270');
+    write('Raciones', '6');
+    fireEvent.click(screen.getByRole('radio', { name: 'Difícil' }));
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(/receta guardada\./)).toBeDefined();
+    expect(location.history).toEqual([`/recipes/${ID}`]);
+    expect(sent).toEqual([
+      {
+        key: 'POST /recipes',
+        body: {
+          title: 'Croquetas',
+          photoAlt: '',
+          ingredients: [{ name: 'leche', quantity: 0.5, unit: 'l', note: 'tibia' }],
+          steps: ['Derrite.', 'Remueve.'],
+          activeMinutes: 75,
+          totalMinutes: 270,
+          servings: 6,
+          difficulty: 'hard',
+          addedAllergens: [],
+        },
+      },
+    ]);
+  });
+
+  it('starts with nothing chosen, and says nothing is wrong before saving it', () => {
+    openForm('/recipes/new');
+
+    for (const radio of screen.getAllByRole<HTMLInputElement>('radio')) {
+      expect(radio.checked).toBe(false);
+    }
+    expect(screen.queryByText(/Error:/)).toBeNull();
+    expect(screen.queryByText('Los llevan tus ingredientes')).toBeNull();
+  });
+
+  it('says everything that is missing, goes to the first of it and sends nothing', () => {
+    const { sent } = openForm('/recipes/new');
+    write('Raciones', '0');
+
+    press('Guardar la receta');
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Título'));
+    for (const text of [
+      /escribe un título para guardar la receta/,
+      /añade al menos un ingrediente para guardar la receta/,
+      /escribe un número entre 1 y 50/,
+      /revisa los campos marcados para guardar la receta/,
+    ]) {
+      expect(screen.getByText(text)).toBeDefined();
+    }
+    expect(sent).toEqual([]);
+
+    // Each one goes as soon as it is right, and the focus stays where the person writes.
+    screen.getByLabelText('Raciones').focus();
+    write('Raciones', '4');
+    expect(screen.queryByText(/escribe un número entre 1 y 50/)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Raciones'));
+  });
+
+  it('says one thing wrong also beside the button, and goes to the ingredients', () => {
+    openForm('/recipes/new');
+    write('Título', 'Croquetas');
+
+    press('Guardar la receta');
+
+    expect(screen.getAllByText(/añade al menos un ingrediente/)).toHaveLength(2);
+    expect(document.activeElement).toBe(button('Añadir un ingrediente'));
+  });
+
+  it('saves once, says that it is doing it and keeps everything if it fails', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const { sent } = openForm('/recipes/new', {
+      'POST /recipes': () => new Promise((resolve) => (finish = resolve)),
+    });
+    write('Título', 'Croquetas');
+    await addMilk();
+    press('Guardar la receta');
+
+    expect(await screen.findByText(/guardando la receta…/)).toBeDefined();
+    press('Guardar la receta');
+    fireEvent.submit(screen.getByLabelText('Título'));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    finish(Response.json({ statusCode: 503 }, { status: 503 }));
+
+    expect(await screen.findByText(/algo ha fallado por nuestra parte/)).toBeDefined();
+    expect(screen.getByLabelText<HTMLInputElement>('Título').value).toBe('Croquetas');
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    ['there is no network', () => Promise.reject(new TypeError('x')), /sin conexión/, false],
+    [
+      'the API finds wrong what the form found right',
+      json({ statusCode: 400, code: 'RECIPE_INVALID' }, 400),
+      /algo ha fallado/,
+      true,
+    ],
+    ['the answer is outside the contract', json({}), /algo ha fallado/, true],
+    [
+      'the account sends too many requests',
+      json({ statusCode: 429, code: 'REQUESTS_TOO_FAST' }, 429),
+      /vas muy rápido/,
+      false,
+    ],
+    [
+      'the account created 50 recipes in a day',
+      json({ statusCode: 429, code: 'RECIPES_DAILY_FULL' }, 429),
+      /ya has creado 50 recetas en las últimas 24 horas/,
+      false,
+    ],
+  ] as const)('says it when %s', async (_, answer, text, isBug) => {
+    const { reportError } = openForm('/recipes/new', { 'POST /recipes': answer });
+    write('Título', 'Croquetas');
+    await addMilk();
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(text)).toBeDefined();
+    expect(reportError.mock.calls).toEqual(
+      isBug ? [[new CodedError(CODES.API_CONTRACT_MISMATCH)]] : [],
+    );
+  });
+
+  // D-RATELIMIT: the time on the clock of the device at which one more place frees, up to the minute.
+  it.each([
+    ['later today', '3570', /Podrás crear otra a partir de las 11:00\./],
+    ['tomorrow', '83000', /Podrás crear otra mañana a partir de las 9:04\./],
+    ['when the API does not say', undefined, /Podrás crear otra dentro de 24 horas como mucho\./],
+  ] as const)('says when one more recipe can be created: %s', async (_, seconds, text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    openForm('/recipes/new', {
+      'POST /recipes': json(
+        { statusCode: 429, code: 'RECIPES_DAILY_FULL' },
+        429,
+        seconds === undefined ? {} : { 'retry-after': seconds },
+      ),
+    });
+    write('Título', 'Croquetas');
+    await addMilk();
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(text)).toBeDefined();
+    vi.useRealTimers();
+  });
+
+  it('goes to «Mis recetas» without saving', () => {
+    const { location, sent } = openForm('/recipes/new');
+    press('Cancelar');
+    expect(location.history).toEqual(['/recipes']);
+    expect(sent).toEqual([]);
+  });
+
+  // ADR-0012: the history already has the screen that opened it.
+  it('goes back in the history when «Mis recetas» opened it', () => {
+    window.history.replaceState(FROM_RECIPES_STATE, '');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    const { location } = openForm('/recipes/new');
+
+    press('Cancelar');
+
+    expect(back).toHaveBeenCalledOnce();
+    expect(location.history).toEqual(['/recipes/new']);
+    back.mockRestore();
+  });
+});
+
+describe('changing a recipe', () => {
+  it('opens with what was saved, and saves the same if nothing changes', async () => {
+    const { sent, location } = openForm(`/recipes/${ID}/edit`);
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Editar la receta');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Difícil' }).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'apio' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+
+    press('Guardar la receta');
+
+    await screen.findByText(/receta guardada\./);
+    expect(location.history).toEqual([`/recipes/${ID}`]);
+    expect(sent).toEqual([
+      {
+        key: `PUT /recipes/${ID}`,
+        body: {
+          title: SAVED.title,
+          steps: SAVED.steps,
+          servings: SAVED.servings,
+          activeMinutes: SAVED.activeMinutes,
+          totalMinutes: SAVED.totalMinutes,
+          difficulty: SAVED.difficulty,
+          // The form does not show it yet, and must not lose it.
+          photoAlt: SAVED.photoAlt,
+          addedAllergens: SAVED.addedAllergens,
+          ingredients: SAVED.ingredients.map(({ name, quantity, unit, note }) => ({
+            name,
+            quantity,
+            unit,
+            note,
+          })),
+        },
+      },
+    ]);
+  });
+
+  it('goes back to the page that opened it once it is saved', async () => {
+    window.history.replaceState(FROM_RECIPE_STATE, '');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByRole('heading', { level: 1 });
+
+    press('Guardar la receta');
+
+    await waitFor(() => {
+      expect(back).toHaveBeenCalledOnce();
+    });
+    back.mockRestore();
+  });
+
+  it('can leave out the difficulty that it had', async () => {
+    const { sent } = openForm(`/recipes/${ID}/edit`);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Sin indicar' }));
+    press('Guardar la receta');
+
+    await waitFor(() => {
+      expect(sent[0]?.body).toMatchObject({ difficulty: null });
+    });
+  });
+
+  it('says that the recipe is not there when someone deleted it meanwhile', async () => {
+    openForm(`/recipes/${ID}/edit`, {
+      [`PUT /recipes/${ID}`]: json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404),
+    });
+    await screen.findByLabelText('Título');
+    press('Guardar la receta');
+    expect(await screen.findByText('No encontramos esta receta')).toBeDefined();
+  });
+
+  it('tries again when the recipe could not load', async () => {
+    let fails = true;
+    openForm(`/recipes/${ID}/edit`, {
+      [`GET /recipes/${ID}`]: (request) => (fails ? json({}, 500) : json(SAVED))(request),
+    });
+    await screen.findByText(/no hemos podido cargar la receta/);
+    fails = false;
+    press('Reintentar');
+    expect(await screen.findByLabelText('Título')).toBeDefined();
+  });
+
+  it('goes to the recipe without saving', async () => {
+    const { location, sent } = openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+    press('Cancelar');
+    expect(location.history).toEqual([`/recipes/${ID}`]);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
+  const MARK = 'Marcar los que sepas que lleva';
+  const known = () => within(screen.getByRole('group', { name: MARK }));
+  const add = async (text: string, option: RegExp) => {
+    press('Añadir un ingrediente');
+    await choose(text, option);
+    fireEvent.click(inSheet('Añadir'));
+  };
+  /** The line that goes with the allergens, whole: its number is in bold, in an element of its own. */
+  const summary = () =>
+    screen
+      .getAllByRole('status')
+      .map(({ textContent }) => textContent)
+      .find((text) => text.startsWith('Puede haber'));
+
+  it('shows those of the ingredients with their reason, and asks nothing when all are known', async () => {
+    openForm('/recipes/new');
+    expect(screen.queryByRole('heading', { name: 'Alérgenos' })).toBeNull();
+    await addMilk();
+
+    expect(screen.getByText('Los llevan tus ingredientes')).toBeDefined();
+    expect(screen.getByText('Por leche')).toBeDefined();
+    expect(screen.getByText(/^Salen solos, según tus ingredientes\./)).toBeDefined();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: MARK })).toBeNull();
+    expect(summary()).toBeUndefined();
+
+    press('Quitar leche');
+    expect(screen.queryByText('Los llevan tus ingredientes')).toBeNull();
+  });
+
+  it('says what nobody can confirm, and lets the person tell what they know', async () => {
+    const { sent } = openForm('/recipes/new');
+    write('Título', 'Sopa');
+    await addMilk();
+    await add('pan candeal', /^Usar «pan candeal»/);
+    expect(summary()).toBe(
+      'Puede haber más alérgenos. 1 ingrediente no está en la lista de Cocotta.',
+    );
+    expect(screen.getByText('No está en la lista de Cocotta')).toBeDefined();
+
+    press(MARK);
+    // The one of the milk is not there: it is declared already, and nobody takes it out.
+    expect(known().getAllByRole('checkbox')).toHaveLength(13);
+    expect(known().queryByRole('checkbox', { name: 'leche' })).toBeNull();
+    expect(document.activeElement).toBe(known().getAllByRole('checkbox')[0]);
+    expect(screen.getByText(/^Es opcional\. El aviso seguirá en la receta/)).toBeDefined();
+    fireEvent.click(known().getByRole('checkbox', { name: 'gluten' }));
+
+    // What they know adds to the recipe, and confirms nothing.
+    expect(summary()).toContain('1 ingrediente');
+    press('Guardar la receta');
+    await waitFor(() => {
+      expect(sent[0]?.body).toMatchObject({ addedAllergens: ['gluten'] });
+    });
+  });
+
+  // However many they are, one line: each ingredient says why in its own row.
+  it('stays in one line with several, and says no «más» while none is declared', async () => {
+    openForm('/recipes/new');
+    await add('pan candeal', /^Usar/);
+    expect(summary()).toBe('Puede haber alérgenos. 1 ingrediente no está en la lista de Cocotta.');
+    await add('salsa', /^Usar/);
+    await add('jamón', /^Jamón cocido/);
+
+    expect(summary()).toBe(
+      'Puede haber alérgenos. 2 ingredientes no están en la lista de Cocotta.',
+    );
+    expect(screen.getAllByText('No está en la lista de Cocotta')).toHaveLength(2);
+    expect(screen.getByText('Mira la etiqueta: puede llevar leche o soja')).toBeDefined();
+  });
+
+  it('asks to read the label of what some brands have, and declares nothing for it', async () => {
+    const { sent } = openForm('/recipes/new');
+    write('Título', 'Croquetas');
+    await add('jamón', /^Jamón cocido/);
+    const label = 'Mira la etiqueta: puede llevar leche o soja';
+    expect(screen.getByText(label)).toBeDefined();
+
+    // It is of the brand that each person buys, so there is nothing to warn of or to mark.
+    expect(summary()).toBeUndefined();
+    expect(screen.queryByRole('button', { name: MARK })).toBeNull();
+    press('Guardar la receta');
+
+    await waitFor(() => {
+      expect(sent[0]?.body).toMatchObject({ addedAllergens: [] });
+    });
+  });
+
+  // Whoever changes the milk has to know that the ham may have it too.
+  it('asks to read the label also for what another ingredient surely has', async () => {
+    openForm('/recipes/new');
+    await addMilk();
+    await add('jamón', /^Jamón cocido/);
+    expect(screen.getByText('Mira la etiqueta: puede llevar leche o soja')).toBeDefined();
+  });
+
+  // Otherwise the recipe would declare something that nobody sees in its form.
+  it('keeps the ones that the person marked within reach once there is no doubt', async () => {
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+    press('Quitar pan');
+    expect(summary()).toBeUndefined();
+
+    const celery = known().getByRole('checkbox', { name: 'apio' });
+    expect(celery.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(celery);
+
+    // It stays, so that a mistake can be put right.
+    fireEvent.click(known().getByRole('checkbox', { name: 'apio' }));
+    expect(known().getByRole('checkbox', { name: 'apio' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+});
+
+describe('the steps (rc8)', () => {
+  const steps = () =>
+    screen.getAllByLabelText<HTMLTextAreaElement>(/^Paso \d+$/).map(({ value }) => value);
+
+  it('moves one, says where it is and keeps the focus on it', async () => {
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+    expect(screen.queryByRole('button', { name: 'Subir el paso 1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bajar el paso 3' })).toBeNull();
+
+    press('Bajar el paso 1');
+    expect(steps()).toEqual(['Dos', 'Uno', 'Tres']);
+    expect(screen.getByText(/el paso ahora es el 2\./)).toBeDefined();
+    expect(document.activeElement).toBe(button('Bajar el paso 2'));
+
+    // At the end there is nothing to go down to: the focus takes the other button of the same step.
+    press('Bajar el paso 2');
+    expect(steps()).toEqual(['Dos', 'Tres', 'Uno']);
+    expect(document.activeElement).toBe(button('Subir el paso 3'));
+
+    press('Subir el paso 3');
+    expect(document.activeElement).toBe(button('Subir el paso 2'));
+    press('Subir el paso 2');
+    expect(steps()).toEqual(['Uno', 'Dos', 'Tres']);
+    expect(document.activeElement).toBe(button('Bajar el paso 1'));
+  });
+
+  it('adds one to write in, and goes to the next one when one goes', async () => {
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+
+    press('Añadir un paso');
+    expect(document.activeElement).toBe(screen.getByLabelText('Paso 4'));
+
+    press('Quitar el paso 2');
+    expect(steps()).toEqual(['Uno', 'Tres', '']);
+    expect(document.activeElement).toBe(screen.getByLabelText('Paso 2'));
+    press('Quitar el paso 3');
+    expect(document.activeElement).toBe(button('Añadir un paso'));
+  });
+
+  it('takes 40, and says why not one more', async () => {
+    openForm(`/recipes/${ID}/edit`, {
+      [`GET /recipes/${ID}`]: json({ ...SAVED, steps: Array.from({ length: 40 }, () => 'x') }),
+    });
+    await screen.findByLabelText('Título');
+
+    press('Añadir un paso');
+
+    expect(screen.getByText(/una receta admite 40 pasos como mucho/)).toBeDefined();
+    expect(steps()).toHaveLength(40);
+  });
+});

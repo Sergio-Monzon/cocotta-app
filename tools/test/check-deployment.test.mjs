@@ -15,6 +15,7 @@ import {
   contentPolicy,
   entryModule,
   IMMUTABLE,
+  judgePhotoStorage,
   judgeService,
   judgeSettings,
   NO_CACHE,
@@ -79,6 +80,14 @@ const SETTINGS = {
   database: {
     name: 'DATABASE_URL',
     valueFrom: { secretKeyRef: { key: 'latest', name: 'cocotta-database-url-pooled' } },
+  },
+  storage: {
+    name: 'PHOTO_STORAGE_ENDPOINT',
+    value: 'https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com',
+  },
+  storageKey: {
+    name: 'PHOTO_STORAGE_SECRET_KEY',
+    valueFrom: { secretKeyRef: { key: 'latest', name: 'cocotta-photo-storage-key' } },
   },
 };
 
@@ -215,6 +224,50 @@ describe('judgeService', () => {
       `Revision ${REVISION} receives 0 % of the traffic, not 100 %`,
       'The service has no URL',
     ]);
+  });
+});
+
+// ADR-0016: the photos stay in the European Union, and the key that writes them is never in the open.
+describe('judgePhotoStorage', () => {
+  const { storage, storageKey } = SETTINGS;
+  const judge = (...env) => judgePhotoStorage(service({ env }));
+
+  it('passes with the European storage and its key from the secret', () => {
+    expect(judgePhotoStorage(service())).toEqual([]);
+  });
+
+  it.each([
+    ['of no jurisdiction', 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com'],
+    ['of another one', 'https://0123456789abcdef0123456789abcdef.us.r2.cloudflarestorage.com'],
+    ['in the open', 'http://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com'],
+    ['with no account', 'https://.eu.r2.cloudflarestorage.com'],
+  ])('fails with a storage %s', (_, value) => {
+    expect(judge({ ...storage, value }, storageKey)).toEqual([
+      `PHOTO_STORAGE_ENDPOINT of the service is ${JSON.stringify(value)}, and it must be the European ` +
+        'address of R2, as in https://<account>.eu.r2.cloudflarestorage.com (ADR-0016)',
+    ]);
+  });
+
+  it('fails when the key is written as it is, and never repeats it', () => {
+    const problems = judge(storage, { name: 'PHOTO_STORAGE_SECRET_KEY', value: 'a-secret-key' });
+
+    expect(problems).toEqual([
+      'PHOTO_STORAGE_SECRET_KEY of the service does not come from the secret cocotta-photo-storage-key',
+    ]);
+    expect(problems.join()).not.toContain('a-secret-key');
+  });
+
+  it('fails when the key comes from another secret', () => {
+    const valueFrom = { secretKeyRef: { key: 'latest', name: 'cocotta-database-url' } };
+    expect(judge(storage, { ...storageKey, valueFrom })).toHaveLength(1);
+  });
+
+  it('names both when the service has neither', () => {
+    expect(judge()).toEqual([
+      'The service has no PHOTO_STORAGE_ENDPOINT',
+      'The service has no PHOTO_STORAGE_SECRET_KEY',
+    ]);
+    expect(judgePhotoStorage(null)).toHaveLength(2);
   });
 });
 

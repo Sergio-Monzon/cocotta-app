@@ -330,7 +330,110 @@ const STATES = [
       );
     },
   },
+  // The recipes (G2 § 16). Their behavior is tested in `recipes.spec.ts`; here, only what each screen
+  // looks like inside the page.
+  {
+    name: 'in «Mis recetas» (rc1)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/recipes');
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2);
+    },
+  },
+  {
+    name: 'on the page of a recipe (rc4)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE.title);
+    },
+  },
+  {
+    name: 'in the form of a recipe, with what is missing (rc7 to rc9)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/recipes/new');
+      await page.getByRole('button', { name: 'Guardar la receta' }).click();
+      await expect(page.getByLabel('Título')).toBeFocused();
+    },
+  },
+  {
+    name: 'looking for an ingredient (rc10)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/recipes/new');
+      await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+      const field = page.getByRole('dialog').getByRole('combobox');
+      await field.fill('manteca');
+      await expect(page.getByRole('option')).toHaveCount(3);
+      await field.press('ArrowDown');
+      // The sheet moves in, and axe measures the contrast once it rests.
+      await page
+        .getByRole('dialog')
+        .evaluate((sheet) =>
+          Promise.all(sheet.getAnimations({ subtree: true }).map((move) => move.finished)),
+        );
+    },
+  },
 ] as const;
+
+/** A recipe as the API gives it, made up, with a declared allergen and an ingredient to look at. */
+const RECIPE = {
+  id: '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f',
+  title: 'Croquetas de jamón',
+  steps: ['Derrite la mantequilla.'],
+  servings: 6,
+  activeMinutes: 75,
+  totalMinutes: 270,
+  difficulty: 'hard',
+  photoAlt: '',
+  addedAllergens: [],
+  ingredients: [
+    {
+      name: 'leche',
+      quantity: 1,
+      unit: 'l',
+      note: 'Entera',
+      linked: true,
+      contains: ['milk'],
+      mayContain: [],
+    },
+  ],
+  allergens: { status: 'declared', allergens: ['milk'] },
+  photo: null,
+};
+
+/**
+ * Opens `path` with the account of the README, and an API that answers with made up recipes, only to
+ * show the state: the real ones are tested in `recipes.spec.ts`.
+ */
+async function reachRecipes(page: Page, path: string): Promise<void> {
+  const { id, title, totalMinutes, difficulty } = RECIPE;
+  const row = { id, title, totalMinutes, difficulty, hasSteps: true, photo: null };
+  const found = { matchedName: null, contains: [], mayContain: [] };
+  const answers: Record<string, object> = {
+    '/recipes': { recipes: [row, { ...row, id: 'other', hasSteps: false }] },
+    [`/recipes/${id}`]: RECIPE,
+    '/ingredients': {
+      ingredients: [
+        { ...found, name: 'Manteca de cerdo' },
+        { ...found, name: 'Mantequilla', matchedName: 'Manteca dulce' },
+      ],
+    },
+  };
+  await page.route(
+    (url) => url.origin === API_URL && Object.hasOwn(answers, url.pathname),
+    (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.continue()
+        : route.fulfill({
+            headers: { 'access-control-allow-origin': WEB_URL },
+            json: answers[new URL(route.request().url()).pathname],
+          }),
+  );
+  await answerReadmeOnboarding();
+  await page.goto('/sign-in');
+  await signInWith(page, await readmeCredentials());
+  await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
+  await page.goto(path);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+}
 
 /** Reaches c13 with the account of the README: Ajustes from «Perfil», and «Borrar la cuenta». */
 async function reachDeletion(page: Page): Promise<void> {

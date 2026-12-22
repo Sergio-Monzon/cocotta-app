@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hitos M0 y M1 cerrados; M2, «Cuentas», desplegado y en cierre.** La demo pública está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene cuentas con invitación: alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta. También tiene cuatro temas y ajustes de accesibilidad que siguen a la persona en cada dispositivo. Las recetas llegan en M3. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
+**Hitos M0, M1 y M2 cerrados.** La demo pública, con la versión `v0.3.0`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene cuentas con invitación: alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta. También tiene cuatro temas y ajustes de accesibilidad que siguen a la persona en cada dispositivo. Las recetas llegan en M3. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
 
 ## Cuenta de prueba
 
@@ -78,7 +78,7 @@ Además de instalar las dependencias, instala los hooks de Git.
 | `pnpm storybook` | Abre el catálogo de componentes en `http://localhost:6006`, con los cuatro temas en la barra de herramientas |
 | `pnpm build:storybook` | Compila Storybook en `apps/web/storybook-static` |
 | `pnpm build:api` | Compila para producción la API y los paquetes de los que depende |
-| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`, la clave web y el proyecto de Identity Platform, con `VITE_FIREBASE_AUTH_EMULATOR_HOST` en un proyecto que no empieza por `demo-`, o con un DSN de Sentry sin el resto de su configuración. Todas son públicas ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#la-configuración-pública-t104)) |
+| `pnpm build:web` | Compila la web para producción. Falla sin `VITE_API_BASE_URL`, que indica dónde está la API, sin `VITE_PHOTO_STORAGE_URL`, el almacén de las fotos, sin `VITE_FIREBASE_API_KEY` y `VITE_FIREBASE_PROJECT_ID`, la clave web y el proyecto de Identity Platform, con `VITE_FIREBASE_AUTH_EMULATOR_HOST` en un proyecto que no empieza por `demo-`, o con un DSN de Sentry sin el resto de su configuración. Todas son públicas ([ADR-0011](docs/adr/0011-identidad-y-sesiones.md#la-configuración-pública-t104)) |
 | `pnpm tokens:build` | Compila los tokens de diseño a variables CSS, en `packages/tokens/dist` |
 | `pnpm openapi:generate` | Compila la API y escribe `apps/api/openapi.json` desde el código |
 | `pnpm openapi:check` | Compila la API y falla si ese archivo no coincide con el código |
@@ -143,14 +143,15 @@ Si el pre-commit rechaza el formato, `pnpm format` lo arregla. Saltarse un hook,
 
 ## Integración continua
 
-GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. El despliegue usa otro, `CLOUDFLARE_API_TOKEN`, y se omite igual mientras no exista ninguna de sus variables. Un trabajo que falla bloquea la fusión por disciplina: GitHub Free no lo impone en un repositorio privado ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
+GitHub Actions ejecuta `.github/workflows/ci.yml`. Snyk usa un secreto, `SNYK_TOKEN`, y sin él se omite con un aviso, sin fallar ni pasar en silencio. El despliegue usa otro, `CLOUDFLARE_API_TOKEN`, y se omite igual mientras no exista ninguna de sus variables. Con un trabajo en rojo, GitHub no deja fusionar en `main` ni en `develop` ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#la-ci)).
 
 | Cuándo | Trabajo | Qué comprueba |
 | --- | --- | --- |
 | Cada push, a cualquier rama | `Quality gates` | _commitlint_ sobre los commits del push, _gitleaks_ sobre todo el historial, formato, lint y su control negativo, tipos, comentarios que ignoran cobertura, skills de terceros, OpenAPI y cliente generado, dominio al 100 % y, con Docker, pruebas unitarias y de integración con la cobertura global |
-| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:stories` y `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `Component catalog` | `pnpm test:stories` en Chromium sobre Linux: cada componente, con axe en los cuatro temas. Si falla, guarda las trazas de Playwright 7 días |
+| Cada PR y cada push a `main` | `End-to-end` | `pnpm test:e2e` en Chromium sobre Linux y, después, que la API no arranca si fallan las migraciones, las semillas o las cuentas de demo. Si falla, guarda las trazas de Playwright 7 días |
 | Cada PR, cada push a `main` y cada lunes | `Dependency vulnerabilities` | Snyk sobre las dependencias de producción de la API y de la web, leídas del lockfile. Falla con una vulnerabilidad alta o crítica ([ADR-0005](docs/adr/0005-puertas-de-calidad.md#snyk)) |
-| Cada push a `main`, si pasan los tres anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
+| Cada push a `main`, si pasan los cuatro anteriores | `Deploy settings`, `Deploy the API` y `Deploy the web` | Despliega la demo, comprueba lo publicado y lo mide con Lighthouse. Sin ninguna variable del despliegue, se omite con un aviso ([ADR-0007](docs/adr/0007-despliegue.md)) |
 
 Dependabot propone cada semana las versiones nuevas de npm, y cada mes las de las acciones y las imágenes de Docker (`.github/dependabot.yml`).
 
@@ -173,6 +174,7 @@ docker compose up -d --build --wait
 | `postgres`      | PostgreSQL 18                                             | `127.0.0.1:5432` |
 | `minio`         | Almacenamiento compatible con S3                          | `127.0.0.1:9000` |
 | `firebase-auth` | Emulador de Firebase Auth, con el proyecto `demo-cocotta` | `127.0.0.1:9099` |
+| `photo-bucket`  | Crea el cubo de las fotos y termina                       | —                |
 | `migrate`       | Aplica las migraciones pendientes y termina               | —                |
 | `seed`          | Aplica las semillas de demo y termina                     | —                |
 | `demo-accounts` | Crea o restaura las cuentas de demo y termina             | —                |
@@ -198,9 +200,11 @@ Para ejecutar los comandos `db:*` desde esta máquina contra ese Postgres, defin
 
 El código es [MIT](LICENSE). El nombre «Cocotta», el logotipo, la mascota y la identidad visual están reservados: véase [`TRADEMARKS.md`](TRADEMARKS.md).
 
-Los 19 iconos propios de la guía de marca también son identidad visual reservada, fuera de la licencia MIT: los archivos de `apps/web/src/shared/ui/atoms/icon/own/` y su dibujo en `own-icons.tsx`. Los iconos de Lucide conservan su licencia ISC, con la parte que hereda de Feather bajo MIT.
+Los 19 iconos propios de la guía de marca también son identidad visual reservada, fuera de la licencia MIT: los archivos de `apps/web/src/shared/ui/atoms/icon/own/` y su dibujo en `own-icons.tsx`. También los de la aplicación, con el símbolo de Cocotta: `apps/web/public/icons/`, `favicon.ico` y `apple-touch-icon.png`. Los iconos de Lucide conservan su licencia ISC, con la parte que hereda de Feather bajo MIT.
 
 Los datos de Unicode de [`packages/domain/vendor/unicode-18.0.0/`](packages/domain/vendor/unicode-18.0.0/README.md), el cuadro de confusables de UTS #39, y el módulo que el dominio genera con ellos, `packages/domain/src/alias/confusables.generated.ts`, están bajo la [Unicode License v3](packages/domain/vendor/unicode-18.0.0/LICENSE.txt): Copyright © 1991-2026 Unicode, Inc. Su aviso de copyright y de permiso va con cada copia, como pide la licencia ([ADR-0013](docs/adr/0013-alias-uts39.md) § 5).
+
+Las fotos se tratan con [`sharp`](https://sharp.pixelplumbing.com), con licencia Apache-2.0. Su motor, `libvips`, es LGPL-3.0: se instala como biblioteca aparte, sin modificar, dentro de la imagen de la API.
 
 ## Uso de IA
 

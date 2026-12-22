@@ -1141,6 +1141,76 @@ describe('App', () => {
     });
   });
 
+  // G2 § 16: the recipes of whoever is signed in, which the home page opens until M4 brings the tab bar.
+  describe('at the recipes', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+
+    it('offers «Mis recetas» at home only with a session', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        '/',
+        createSession(() => Promise.resolve(identity.auth)),
+      );
+      await act(settle);
+      const link = () => screen.queryByRole('link', { name: 'Mis recetas' });
+      expect(link()).toBeNull();
+      act(() => {
+        identity.emit(null);
+      });
+      expect(link()).toBeNull();
+
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      fireEvent.click(link() as HTMLElement);
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Mis recetas' });
+      expect(window.location.pathname).toBe('/recipes');
+      expect(document.activeElement).toBe(title);
+      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+    });
+
+    it('opens the page of a recipe, whose «Volver» goes to «Mis recetas»', async () => {
+      await renderSignedInAt('/recipes/one', true);
+
+      await screen.findByText(/cargando la receta/);
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Mis recetas' });
+      expect(window.location.pathname).toBe('/recipes');
+    });
+
+    it('opens the form of a new recipe, and not the page of one called «new»', async () => {
+      await renderSignedInAt('/recipes/new', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Nueva receta' });
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/recipes');
+    });
+
+    it('opens the form that changes a recipe, whose «Volver» goes to its page', async () => {
+      await renderSignedInAt('/recipes/one/edit', true);
+
+      await screen.findByText(/cargando la receta/);
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/recipes/one');
+    });
+
+    it.each([
+      ['/recipes', '/sign-in?next=%2Frecipes'],
+      ['/recipes/new', '/sign-in?next=%2Frecipes%2Fnew'],
+      ['/recipes/one/edit', '/sign-in?next=%2Frecipes%2Fone%2Fedit'],
+      ['/recipes/one', '/sign-in?next=%2Frecipes%2Fone'],
+    ])('sends whoever is signed out from %s to c1, with the way back to it', async (path, to) => {
+      await renderSignedOutAt(path);
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(to);
+    });
+  });
+
   // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
   // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
   // verified.

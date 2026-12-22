@@ -1,4 +1,5 @@
-import { Kysely, PostgresDialect, type Generated } from 'kysely';
+import type { Allergen, Difficulty, Unit } from '@cocotta/domain';
+import { Kysely, PostgresDialect, type ColumnType, type Generated } from 'kysely';
 import { Pool, types, type CustomTypesConfig } from 'pg';
 
 // The tables that Kysely knows about, one per migration that creates a table. A query against any
@@ -59,10 +60,85 @@ export interface InvitationsTable {
   taken_email_attempts: Generated<number>;
 }
 
+/** The curated list of ingredients (ADR-0015). */
+export interface IngredientsTable {
+  /** The key of its name with hyphens, which never changes. */
+  id: string;
+  name: string;
+  /** What it always has, and a recipe that uses it declares (D-ALLERGENLOCK). */
+  contains: Allergen[];
+  /** What some brands have: only a reason to read the label (D-INGLABEL). */
+  may_contain: Allergen[];
+}
+
+/** Every name that finds an ingredient, its own one too. */
+export interface IngredientNamesTable {
+  /** The `ingredientKey` of the name: a name means one ingredient. */
+  key: string;
+  ingredient_id: string;
+  name: string;
+}
+
+/** The recipes of each account, all private in M3 (ADR-0015). */
+export interface RecipesTable {
+  id: Generated<string>;
+  account_id: string;
+  title: string;
+  steps: Generated<string[]>;
+  servings: number | null;
+  active_minutes: number | null;
+  total_minutes: number | null;
+  difficulty: Difficulty | null;
+  /** Only the ones that the author adds: those of the ingredients are read from the list. */
+  added_allergens: Generated<Allergen[]>;
+  photo_alt: Generated<string>;
+  /** The random name of the two files of its photo, if it has one (ADR-0016). */
+  photo_key: string | null;
+  created_at: Generated<Date>;
+  /** A trigger moves it on every update. */
+  updated_at: Generated<Date>;
+}
+
+/** The files that nobody uses any more, until the storage has deleted them (ADR-0016). */
+export interface DiscardedPhotosTable {
+  key: string;
+  /** An hour later for an upload that is still arriving. */
+  delete_after: Generated<Date>;
+}
+
+/** Each photo that an account stored, for its quota in a day (ADR-0017). */
+export interface PhotoUploadsTable {
+  account_id: string;
+  uploaded_at: Generated<Date>;
+}
+
+/** Each line of a recipe (D-INGLINE). */
+export interface RecipeIngredientsTable {
+  recipe_id: string;
+  /** Its place, from 0. */
+  position: number;
+  /** As the person wrote or chose it. */
+  name: string;
+  /** What `ingredientKey` makes of the name. */
+  name_key: string;
+  /** The ingredient of the list that the name means, if any. The database links it later too. */
+  ingredient_id: string | null;
+  /** `numeric`, which `pg` reads as text. */
+  quantity: ColumnType<string | null, number | null | undefined, number | null>;
+  unit: Unit | null;
+  note: Generated<string>;
+}
+
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
+  discarded_photos: DiscardedPhotosTable;
+  ingredient_names: IngredientNamesTable;
+  ingredients: IngredientsTable;
   invitations: InvitationsTable;
+  photo_uploads: PhotoUploadsTable;
+  recipe_ingredients: RecipeIngredientsTable;
+  recipes: RecipesTable;
 }
 
 // Neon's free plan suspends the database when nobody uses it, and it needs a few seconds to wake.

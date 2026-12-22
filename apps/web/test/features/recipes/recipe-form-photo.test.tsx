@@ -1,0 +1,256 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
+import { addMilk, button, ID, json, openForm, press, SAVED, write } from './recipe-form-page';
+
+// The photo in the form of a recipe (G2 § 16, rc7; D-PHOTOS), as a person chooses it and sends it.
+
+const PREVIEW = 'blob:http://localhost/preview';
+const STORED = { large: 'https://photos.test/large.webp', small: 'https://photos.test/small.webp' };
+const PHOTO = `/recipes/${ID}/photo`;
+
+const revoke = vi.fn();
+
+beforeEach(() => {
+  localStorage.clear();
+  revoke.mockClear();
+  clearSavedRecipe();
+  localStorage.clear();
+  vi.stubGlobal('scrollTo', vi.fn());
+  // jsdom has neither.
+  URL.createObjectURL = vi.fn(() => PREVIEW);
+  URL.revokeObjectURL = revoke;
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const jpeg = (bytes = 'a photo', type = 'image/jpeg') =>
+  new File([bytes], 'croquetas.jpg', { type });
+
+/** Chooses a file as the dialog of the device does, which the page cannot open by itself. */
+function choose(file: File) {
+  const field = document.querySelector<HTMLInputElement>('input[type="file"]');
+  fireEvent.change(field as HTMLInputElement, { target: { files: [file] } });
+}
+
+/** The photo of the form, which has an empty name until its author describes it. */
+const photo = () => document.querySelector('form img')?.getAttribute('src');
+
+async function newRecipe(answers = {}) {
+  const page = openForm('/recipes/new', { [`PUT ${PHOTO}`]: json(SAVED), ...answers });
+  write('Título', 'Croquetas');
+  await addMilk();
+  return page;
+}
+
+describe('choosing a photo', () => {
+  it('opens the files of the device with the only three formats that the API takes', () => {
+    openForm('/recipes/new');
+    const field = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const opened = vi.spyOn(field as HTMLInputElement, 'click');
+
+    press('Elegir una foto');
+
+    expect(opened).toHaveBeenCalledOnce();
+    expect(field?.accept).toBe('image/jpeg,image/png,image/webp');
+  });
+
+  it('shows it before it is sent, with a field to say what it shows', () => {
+    const { sent } = openForm('/recipes/new');
+    expect(screen.queryByLabelText('Qué se ve en la foto (opcional)')).toBeNull();
+
+    choose(jpeg());
+
+    expect(photo()).toBe(PREVIEW);
+    expect(button('Cambiar la foto')).toBeDefined();
+    write('Qué se ve en la foto (opcional)', 'Un plato');
+    expect(screen.getByRole('img', { name: 'Un plato' })).toBeDefined();
+    expect(sent).toEqual([]);
+  });
+
+  it('takes it out, and gives the focus to the button that chooses another', () => {
+    openForm('/recipes/new');
+    choose(jpeg());
+
+    press('Quitarla');
+
+    expect(photo()).toBeUndefined();
+    expect(document.activeElement).toBe(button('Elegir una foto'));
+    expect(revoke).toHaveBeenCalledWith(PREVIEW);
+  });
+
+  it.each([
+    ['a file of another type', jpeg('x', 'image/heic'), /ese archivo no vale/],
+    ['one of more than 10 MB', jpeg('x'.repeat(10 * 1024 * 1024 + 1)), /pesa más de 10 MB/],
+  ])('refuses %s before it is sent, and keeps none', (_, file, text) => {
+    openForm('/recipes/new');
+
+    choose(file);
+
+    expect(screen.getByText(text)).toBeDefined();
+    expect(photo()).toBeUndefined();
+    choose(jpeg());
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('lets the API decide about a file whose type the device does not know', () => {
+    openForm('/recipes/new');
+    choose(jpeg('x', ''));
+    expect(photo()).toBe(PREVIEW);
+  });
+
+  it('says that it cannot be opened when the browser cannot show it', () => {
+    openForm('/recipes/new');
+    choose(jpeg());
+
+    fireEvent.error(document.querySelector('form img') as HTMLImageElement);
+
+    expect(screen.getByText(/no hemos podido abrir esa foto/)).toBeDefined();
+    expect(photo()).toBeUndefined();
+  });
+});
+
+describe('saving a recipe with its photo', () => {
+  it('sends the recipe and then the photo, as the file that it is', async () => {
+    const { sent, location } = await newRecipe();
+    choose(jpeg('the bytes'));
+
+    press('Guardar la receta');
+
+    await screen.findByText(/receta guardada\./);
+    expect(sent.map(({ key }) => key)).toEqual(['POST /recipes', `PUT ${PHOTO}`]);
+    expect(sent[1]?.body).toEqual({ type: 'application/octet-stream', text: 'the bytes' });
+    expect(location.history).toEqual([`/recipes/${ID}`]);
+  });
+
+  it('sends no photo when there is none to change', async () => {
+    const { sent } = await newRecipe();
+    press('Guardar la receta');
+    await screen.findByText(/receta guardada\./);
+    expect(sent).toHaveLength(1);
+  });
+
+  // The recipe must not be saved twice, nor the person think that it is lost.
+  it('says that only the photo failed, and then changes the recipe that it already saved', async () => {
+    let fails = true;
+    const { sent } = await newRecipe({
+      [`PUT ${PHOTO}`]: (request: Request) =>
+        (fails ? json({ statusCode: 503, code: 'PHOTO_BUSY' }, 503) : json(SAVED))(request),
+    });
+    choose(jpeg());
+    press('Guardar la receta');
+    expect(
+      await screen.findByText(/la receta está guardada, pero la foto no se ha podido subir/),
+    ).toBeDefined();
+    expect(photo()).toBe(PREVIEW);
+
+    fails = false;
+    press('Guardar la receta');
+
+    await screen.findByText(/receta guardada\./);
+    expect(sent.map(({ key }) => key)).toEqual([
+      'POST /recipes',
+      `PUT ${PHOTO}`,
+      `PUT /recipes/${ID}`,
+      `PUT ${PHOTO}`,
+    ]);
+  });
+
+  it('goes to the recipe, and not to the list, when the person gives up the photo', async () => {
+    const { location } = await newRecipe({ [`PUT ${PHOTO}`]: json({}, 503) });
+    choose(jpeg());
+    press('Guardar la receta');
+    await screen.findByText(/la foto no se ha podido subir/);
+
+    press('Cancelar');
+
+    expect(location.history).toEqual([`/recipes/${ID}`]);
+  });
+
+  it.each([
+    ['PHOTO_FORMAT_UNSUPPORTED', 415, /ese archivo no vale/],
+    ['PHOTO_TOO_LARGE', 413, /pesa más de 10 MB/],
+    ['PHOTO_UNREADABLE', 422, /no hemos podido abrir esa foto/],
+    ['PHOTOS_DAILY_FULL', 429, /ya has subido 100 fotos en las últimas 24 horas/],
+  ])('says what is wrong with the photo when the API answers %s', async (code, status, text) => {
+    await newRecipe({ [`PUT ${PHOTO}`]: json({ statusCode: status, code }, status) });
+    choose(jpeg());
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(text)).toBeDefined();
+    expect(screen.getByText(/la receta está guardada/)).toBeDefined();
+  });
+
+  // D-RATELIMIT: the time on the clock of the device at which one more place frees.
+  it('says at what time one more photo can be stored', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    await newRecipe({
+      [`PUT ${PHOTO}`]: json({ statusCode: 429, code: 'PHOTOS_DAILY_FULL' }, 429, {
+        'retry-after': '3570',
+      }),
+    });
+    choose(jpeg());
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(/Podrás subir otra a partir de las 11:00\./)).toBeDefined();
+    vi.useRealTimers();
+  });
+
+  it('says it when there is no network for the photo', async () => {
+    await newRecipe({ [`PUT ${PHOTO}`]: () => Promise.reject(new TypeError('x')) });
+    choose(jpeg());
+    press('Guardar la receta');
+    expect(await screen.findByText(/la foto no se ha podido subir/)).toBeDefined();
+  });
+});
+
+describe('the photo that a recipe already has', () => {
+  const withPhoto = { ...SAVED, photo: STORED };
+  const answers = {
+    [`GET /recipes/${ID}`]: json(withPhoto),
+    [`PUT /recipes/${ID}`]: json(withPhoto),
+    [`DELETE ${PHOTO}`]: () => Promise.resolve(new Response(null, { status: 204 })),
+  };
+
+  it('stays when nobody touches it, also if its link has expired', async () => {
+    const { sent } = openForm(`/recipes/${ID}/edit`, answers);
+    await waitFor(() => {
+      expect(photo()).toBe(STORED.large);
+    });
+    fireEvent.error(document.querySelector('form img') as HTMLImageElement);
+    expect(screen.queryByText(/no hemos podido abrir/)).toBeNull();
+    expect(button('Cambiar la foto')).toBeDefined();
+
+    press('Guardar la receta');
+
+    await screen.findByText(/receta guardada\./);
+    expect(sent.map(({ key }) => key)).toEqual([`PUT /recipes/${ID}`]);
+  });
+
+  it('says that it could not be taken out, and nothing of sending one', async () => {
+    openForm(`/recipes/${ID}/edit`, { ...answers, [`DELETE ${PHOTO}`]: json({}, 503) });
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+    press('Guardar la receta');
+    expect(await screen.findByText(/pero la foto no se ha podido quitar/)).toBeDefined();
+    expect(screen.queryByText(/no se ha podido subir/)).toBeNull();
+  });
+
+  it('goes only once the recipe is saved', async () => {
+    const { sent } = openForm(`/recipes/${ID}/edit`, answers);
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+    expect(sent).toEqual([]);
+
+    press('Guardar la receta');
+
+    await screen.findByText(/receta guardada\./);
+    expect(sent.map(({ key }) => key)).toEqual([`PUT /recipes/${ID}`, `DELETE ${PHOTO}`]);
+  });
+});

@@ -75,6 +75,14 @@ export async function createMigratedDatabase(
   return createDatabase(url);
 }
 
+/** Reverts the migrations from this one on, by a part of its name. */
+export async function migrateDownBefore(name: string, databaseUrl: string): Promise<string> {
+  const files = (await readdir(MIGRATIONS_FOLDER)).sort();
+  const from = files.findIndex((file) => file.includes(name));
+  if (from === -1) throw new Error(`No migration is called ${name}`);
+  return runApiScript(`migrate:down ${String(files.length - from)}`, databaseUrl);
+}
+
 /** Reverts every migration, not just the last one, so this keeps meaning the same as more arrive. */
 export async function migrateAllTheWayDown(databaseUrl: string): Promise<string> {
   const { length } = await readdir(MIGRATIONS_FOLDER);

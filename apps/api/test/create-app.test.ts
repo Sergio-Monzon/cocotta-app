@@ -15,6 +15,7 @@ import { DATABASE } from '../src/shared/database/database.module.js';
 import { CodedError } from '../src/shared/errors/coded-error.js';
 import { CODES } from '../src/shared/errors/codes.js';
 import { corsOptions } from '../src/shared/http/cors.js';
+import { NO_PHOTO_STORAGE } from './support/photo-fakes.js';
 
 // Nothing listens on port 1: a request that needed the database would fail.
 const UNREACHABLE_DATABASE = 'postgres://user:password@127.0.0.1:1/unused';
@@ -34,7 +35,12 @@ describe('createApp', () => {
 
   async function start(): Promise<NestFastifyApplication> {
     app = await createApp(
-      { databaseUrl: UNREACHABLE_DATABASE, identity: IDENTITY, cors: corsOptions(WEB_ORIGIN) },
+      {
+        databaseUrl: UNREACHABLE_DATABASE,
+        identity: IDENTITY,
+        photos: NO_PHOTO_STORAGE,
+        cors: corsOptions(WEB_ORIGIN),
+      },
       { logger: false },
     );
     await app.init();
@@ -48,6 +54,25 @@ describe('createApp', () => {
     app = undefined;
   });
 
+  // D-RATELIMIT: whoever sends too much is refused before any guard, also without a session.
+  it('refuses an address that sends more requests in a minute than it may', async () => {
+    const started = await start();
+    const from = { 'x-forwarded-for': '203.0.113.7' };
+    const statuses: number[] = [];
+    // Until the first refusal: the bucket fills again a little while they go, more on a slow machine.
+    // Twice the limit is far more than a minute of refills could ever add.
+    while (statuses.at(-1) !== 429 && statuses.length < 1_200) {
+      statuses.push(
+        (await started.inject({ method: 'GET', url: '/me', headers: from })).statusCode,
+      );
+    }
+    expect(statuses.slice(0, 600)).toEqual(Array.from({ length: 600 }, () => 401));
+    expect(statuses.at(-1)).toBe(429);
+    expect(
+      (await started.inject({ method: 'GET', url: '/health', headers: from })).statusCode,
+    ).toBe(200);
+  });
+
   // The pool connects on the first query, and `/health` sends none: the API starts, and says it is
   // up, while Neon is still waking up or before the database answers at all.
   it('starts and answers /health without reaching the database', async () => {
@@ -57,6 +82,17 @@ describe('createApp', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
+  });
+
+  // Fastify turns this limit of Node off. Without it, a photo that arrives a byte at a time would keep
+  // its place for ever (ADR-0016).
+  it('closes the connection of a request that takes more than two minutes to arrive', async () => {
+    const started = await start();
+
+    const { requestTimeout, headersTimeout } = started.getHttpServer();
+    expect(requestTimeout).toBe(120_000);
+    // Node ignores the limit of the whole request if the one of its headers is longer.
+    expect(headersTimeout).toBeLessThan(requestTimeout);
   });
 
   it('lets the listed origins read the API', async () => {
@@ -141,7 +177,12 @@ describe('createApp', () => {
       return later as unknown as HealthResponse;
     });
     const started = await createApp(
-      { databaseUrl: UNREACHABLE_DATABASE, identity: IDENTITY, cors: corsOptions(WEB_ORIGIN) },
+      {
+        databaseUrl: UNREACHABLE_DATABASE,
+        identity: IDENTITY,
+        photos: NO_PHOTO_STORAGE,
+        cors: corsOptions(WEB_ORIGIN),
+      },
       { logger: false },
     );
     app = started;

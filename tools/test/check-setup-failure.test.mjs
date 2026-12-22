@@ -3,7 +3,12 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { judgeSetupFailure, parseComposePs, SETUP_STEPS } from '../check-setup-failure.mjs';
+import {
+  failingStep,
+  judgeSetupFailure,
+  parseComposePs,
+  SETUP_STEPS,
+} from '../check-setup-failure.mjs';
 
 const COMPOSE_FILE = join(import.meta.dirname, '..', '..', 'compose.yaml');
 
@@ -119,5 +124,15 @@ describe('parseComposePs', () => {
 
   it('reads no output as no containers', () => {
     expect(parseComposePs('')).toEqual([]);
+  });
+});
+
+// The step that creates the bucket runs in the image of the storage, which has no Node. Told to run
+// `node`, it ended with 127, «not found», which says nothing of a step that fails.
+describe('failingStep', () => {
+  it.each(SETUP_STEPS)('makes %s end with 1, with nothing that its image may not have', (step) => {
+    expect(failingStep(step)).toBe(
+      `services:\n  ${step}:\n    entrypoint: ['sh', '-c', 'exit 1']\n    command: []\n`,
+    );
   });
 });

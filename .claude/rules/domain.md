@@ -5,7 +5,7 @@ paths:
 
 # Reglas del dominio
 
-`packages/domain` contiene las reglas de negocio: alias, zona horaria, invitaciones, contraseña, dificultad, alérgenos, marcas y celebración, y temporizadores. Las capas están en `docs/adr/0004-capas-y-datos.md`.
+`packages/domain` contiene las reglas de negocio: alias, zona horaria, invitaciones, contraseña, recetas, alérgenos, marcas y celebración, y temporizadores. Las capas están en `docs/adr/0004-capas-y-datos.md`.
 
 ## Pureza
 
@@ -36,7 +36,13 @@ type AllergenDeclaration =
 - El filtro «Excluir alérgenos» solo se basa en lo que declara cada autor. Cocotta no lo verifica, y la interfaz lo avisa junto a los resultados.
 - Una receta sin declaración no se presenta como libre de alérgenos.
 - Un alérgeno declarado por el autor nunca se quita.
+- **Los de los ingredientes de la lista se declaran solos y nadie los quita** (D-ALLERGENLOCK, `declareAllergens`): si sobran, se cambia el ingrediente. Un nombre escrito a mano con la clave de uno de la lista (`ingredientKey`) es ese ingrediente, con los suyos.
 - Propiedades que deben cumplirse siempre: quien declara el alérgeno excluido nunca aparece en los resultados; añadir un alérgeno nunca hace pasar el filtro.
+
+## Recetas
+
+- `parseRecipe` ordena los textos, comprueba los límites de D-RECIPELIMITS y da todos los fallos a la vez, cada uno con su sitio. Una receta privada se guarda a medias: solo pide el título y un ingrediente.
+- La dificultad la elige la persona (D-DIFFICULTYAUTHOR). Nada la calcula.
 
 ## Pruebas
 

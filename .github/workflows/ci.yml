@@ -159,22 +159,16 @@ jobs:
         run: pnpm test:e2e:install --with-deps
 
       - name: The ports of the tests are free
-        # Compose publishes 3000, 5432, 8080, 9000 and 9099, `e2e/tests/cors.spec.ts` serves a page
-        # on 8081, fixed so that the test can name that origin, and the stories are served on 6007.
-        # A taken port would fail far from its cause.
+        # Compose publishes 3000, 5432, 8080, 9000 and 9099, and `e2e/tests/cors.spec.ts` serves a
+        # page on 8081, fixed so that the test can name that origin. A taken port would fail far from
+        # its cause.
         run: |
-          taken=$(ss -Hltn '( sport = :3000 or sport = :5432 or sport = :6007 or sport = :8080 or sport = :8081 or sport = :9000 or sport = :9099 )')
+          taken=$(ss -Hltn '( sport = :3000 or sport = :5432 or sport = :8080 or sport = :8081 or sport = :9000 or sport = :9099 )')
           if [ -n "$taken" ]; then
             echo "::error::A port that the end-to-end tests need is taken."
             echo "$taken"
             exit 1
           fi
-
-      - name: Storybook builds, and axe passes on every story in the four themes
-        # Here, and not in `Quality gates`, because this job already installs Chromium, and every
-        # change reaches `develop` through a pull request. A story that does not build fails here
-        # too. No Compose: the stories are static files (ADR-0009).
-        run: pnpm test:stories
 
       - name: Playwright and axe against the Compose environment
         run: pnpm test:e2e
@@ -197,6 +191,48 @@ jobs:
       - name: Show the Compose logs of a failed run
         if: failure()
         run: docker compose logs --no-color --timestamps
+
+  stories:
+    name: Component catalog
+    # Apart from `End-to-end`, and at the same time: together they went near the limit of 30 minutes
+    # (ADR-0005). Not in `Quality gates`, which runs on every push and has no Chromium.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm, from `packageManager` in package.json
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js, from .node-version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium, with the system libraries that it needs on Linux
+        run: pnpm test:e2e:install --with-deps
+
+      - name: Storybook builds, and axe passes on every story in the four themes
+        # Every change reaches `develop` through a pull request, so it passes here. A story that does
+        # not build fails here too. No Compose: the stories are static files (ADR-0009).
+        run: pnpm test:stories
+
+      - name: Keep the Playwright traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stories-test-results
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   dependencies:
     name: Dependency vulnerabilities
@@ -281,6 +317,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
           PAGES_ORIGIN: ${{ vars.PAGES_ORIGIN }}
+          # A secret only so that GitHub hides it: the logs are public, they show the `env` of each
+          # step, and R2 shows the real secret right beside it, so someone can paste the wrong one.
+          PHOTO_STORAGE_ACCESS_KEY_ID: ${{ secrets.PHOTO_STORAGE_ACCESS_KEY_ID }}
           SENTRY_API_DSN: ${{ vars.SENTRY_API_DSN }}
           SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}
           # Only whether the secret exists, never its value.
@@ -289,7 +328,7 @@ jobs:
 
   deploy-api:
     name: Deploy the API
-    needs: [checks, e2e, dependencies, deploy-settings]
+    needs: [checks, e2e, stories, dependencies, deploy-settings]
     # A failed or skipped need skips this job too.
     if: needs.deploy-settings.outputs.ready == 'true'
     runs-on: ubuntu-24.04
@@ -316,6 +355,12 @@ jobs:
       # for the service (ADR-0007).
       DATABASE_SECRET: cocotta-database-url
       POOLED_DATABASE_SECRET: cocotta-database-url-pooled
+      # The photos of the recipes, in R2 (ADR-0016). The address of a bucket that stays in the European
+      # Union is the one of the account with `.eu`, so it needs no variable of its own.
+      PHOTO_STORAGE_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
+      PHOTO_STORAGE_BUCKET: cocotta-recipe-photos
+      PHOTO_STORAGE_ACCESS_KEY_ID: ${{ secrets.PHOTO_STORAGE_ACCESS_KEY_ID }}
+      PHOTO_STORAGE_SECRET: cocotta-photo-storage-key
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
       WEB_ORIGIN: ${{ vars.PAGES_ORIGIN }}
@@ -353,7 +398,7 @@ jobs:
         run: docker build --file apps/api/Dockerfile --target api --tag "$IMAGE" .
 
       - name: Sign in to Google Cloud as the deploy account, with no key
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
@@ -408,6 +453,9 @@ jobs:
           SUFFIX: ${{ steps.names.outputs.suffix }}
         run: |
           env_vars="CORS_ALLOWED_ORIGINS=$WEB_ORIGIN,FIREBASE_PROJECT_ID=$PROJECT_ID"
+          env_vars="$env_vars,PHOTO_STORAGE_ENDPOINT=$PHOTO_STORAGE_ENDPOINT"
+          env_vars="$env_vars,PHOTO_STORAGE_BUCKET=$PHOTO_STORAGE_BUCKET,PHOTO_STORAGE_REGION=auto"
+          env_vars="$env_vars,PHOTO_STORAGE_ACCESS_KEY_ID=$PHOTO_STORAGE_ACCESS_KEY_ID"
           if [ -n "$SENTRY_API_DSN" ]; then
             env_vars="$env_vars,SENTRY_DSN=$SENTRY_API_DSN,SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT"
             env_vars="$env_vars,SENTRY_RELEASE=$GITHUB_SHA,SENTRY_SAMPLE_RATE=$SENTRY_SAMPLE_RATE"
@@ -422,7 +470,7 @@ jobs:
             --min=0 \
             --max=3 \
             --set-env-vars="$env_vars" \
-            --set-secrets="DATABASE_URL=$POOLED_DATABASE_SECRET:latest"
+            --set-secrets="DATABASE_URL=$POOLED_DATABASE_SECRET:latest,PHOTO_STORAGE_SECRET_KEY=$PHOTO_STORAGE_SECRET:latest"
           gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-latest
           gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
             > "$RUNNER_TEMP/service.json"
@@ -495,6 +543,8 @@ jobs:
         # SENTRY_WEB_DSN, the build leaves Sentry out (ADR-0006).
         env:
           VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.api-url }}
+          # The same address as the API has, for the security policy of the page (ADR-0014).
+          VITE_PHOTO_STORAGE_URL: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
           VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           SENTRY_WEB_DSN: ${{ vars.SENTRY_WEB_DSN }}

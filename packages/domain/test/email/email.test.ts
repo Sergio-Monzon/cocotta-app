@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -51,8 +51,8 @@ describe('An email with the shape of an address', () => {
     expect(parseEmail(written)).toEqual({ ok: true, email: written });
   });
 
-  it('accepts any address made of dot-separated atoms, an «@» and two labels or more', () => {
-    fc.assert(
+  it('accepts any address made of dot-separated atoms, an «@» and two labels or more', async () => {
+    await fc.assert(
       fc.property(email, (written) => {
         expect(parseEmail(written)).toEqual({ ok: true, email: written });
       }),
@@ -118,8 +118,8 @@ describe('An email that Identity Platform could refuse, refused first', () => {
     expect(parseEmail(`${'a'.repeat(100_000)}@example.com`)).toEqual(INVALID);
   });
 
-  it('never accepts a text with whitespace or without exactly one «@»', () => {
-    fc.assert(
+  it('never accepts a text with whitespace or without exactly one «@»', async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 40 }), (written) => {
         const atSigns = written.split('@').length - 1;
         fc.pre(atSigns !== 1 || /\s/u.test(written));
@@ -128,8 +128,8 @@ describe('An email that Identity Platform could refuse, refused first', () => {
     );
   });
 
-  it('only answers with one of two fixed shapes, so the email never travels in a refusal', () => {
-    fc.assert(
+  it('only answers with one of two fixed shapes, so the email never travels in a refusal', async () => {
+    await fc.assert(
       fc.property(fc.string(), (written) => {
         const result = parseEmail(written);
         expect(result.ok ? result.email : result).toEqual(result.ok ? written : INVALID);

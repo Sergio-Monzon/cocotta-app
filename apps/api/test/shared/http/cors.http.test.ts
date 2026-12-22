@@ -9,11 +9,7 @@ const WEB_ORIGIN = 'https://web.cocotta.test';
 const OTHER_ORIGIN = 'https://other.cocotta.test';
 
 // The headers that only a credentialed or a wider CORS would send (ADR-0002, amendment of M2).
-const NEVER_SENT = [
-  'access-control-allow-credentials',
-  'access-control-expose-headers',
-  'access-control-max-age',
-];
+const NEVER_SENT = ['access-control-allow-credentials', 'access-control-max-age'];
 
 // Over a real socket: CORS is about the headers that really leave the server, and `inject` would
 // skip part of that path. `fetch` in Node lets a test set `Origin`, which a browser never would.
@@ -57,6 +53,8 @@ describe('CORS on a real HTTP server', () => {
     // A cache in between must not hand this answer to another origin.
     expect(response.headers.get('vary')).toContain('Origin');
     for (const header of NEVER_SENT) expect(response.headers.get(header)).toBeNull();
+    // Only when to try again after a 429, so that the web can say at what time (ADR-0017).
+    expect(response.headers.get('access-control-expose-headers')).toBe('Retry-After');
     expect(await response.json()).toEqual({ status: 'ok' });
   });
 
@@ -78,7 +76,7 @@ describe('CORS on a real HTTP server', () => {
 
   // Every request with a session carries `Authorization`, and every body is JSON, so the browser
   // asks first for both (ADR-0002, amendment of M2).
-  it.each(['GET', 'POST', 'PATCH', 'DELETE'])(
+  it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
     'lets a listed origin send %s with Authorization and Content-Type',
     async (method) => {
       const url = await start(WEB_ORIGIN);
@@ -88,7 +86,7 @@ describe('CORS on a real HTTP server', () => {
       expect(answer.status).toBe(204);
       expect(answer.headers.get('access-control-allow-origin')).toBe(WEB_ORIGIN);
       expect(answer.headers.get('access-control-allow-methods')).toBe(
-        'GET, HEAD, POST, PATCH, DELETE',
+        'GET, HEAD, POST, PUT, PATCH, DELETE',
       );
       expect(answer.headers.get('access-control-allow-headers')).toBe(
         'Authorization, Content-Type',
@@ -115,12 +113,12 @@ describe('CORS on a real HTTP server', () => {
     const url = await start(WEB_ORIGIN);
 
     const otherHeader = await preflight(url, WEB_ORIGIN, 'POST', 'authorization, x-other');
-    const put = await preflight(url, WEB_ORIGIN, 'PUT');
+    const otherMethod = await preflight(url, WEB_ORIGIN, 'PROPFIND');
 
     expect(otherHeader.headers.get('access-control-allow-headers')).toBe(
       'Authorization, Content-Type',
     );
-    expect(put.headers.get('access-control-allow-methods')).not.toContain('PUT');
+    expect(otherMethod.headers.get('access-control-allow-methods')).not.toContain('PROPFIND');
   });
 
   // The web reads the code of the refusal to know what to show (ADR-0011).
