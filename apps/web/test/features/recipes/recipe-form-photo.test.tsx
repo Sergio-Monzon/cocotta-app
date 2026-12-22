@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
-import { unsavedRecipes } from '../../../src/features/recipes/unsaved-recipes';
+import { draftOf } from '../../../src/features/recipes/recipe-draft';
+import { keepUnsaved, unsavedRecipes } from '../../../src/features/recipes/unsaved-recipes';
 import { addMilk, ANA, button, ID, json, openForm, press, SAVED, write } from './recipe-form-page';
 
 // The photo in the form of a recipe (G2 § 16, rc7; D-PHOTOS), as a person chooses it and sends it.
@@ -321,6 +322,36 @@ describe('the photo that a recipe already has', () => {
     press('Quitarla');
 
     expect(unsavedRecipes(ANA)).toEqual([]);
+  });
+
+  it('does not come back when the one chosen in its place cannot be opened', async () => {
+    openForm(`/recipes/${ID}/edit`, answers);
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+    choose(jpeg());
+
+    fireEvent.error(document.querySelector('form img') as HTMLImageElement);
+
+    expect(screen.getByText(/no hemos podido abrir esa foto/)).toBeDefined();
+    expect(photo()).toBeUndefined();
+  });
+
+  it('comes back, with its description, when the person discards the changes', async () => {
+    keepUnsaved(ANA, {
+      key: ID,
+      recipeId: ID,
+      draft: { ...draftOf(SAVED), title: 'Otra' },
+    });
+    const { sent } = openForm(`/recipes/${ID}/edit`, answers);
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+
+    press('Descartar los cambios');
+
+    expect(photo()).toBe(STORED.large);
+    press('Guardar la receta');
+    await screen.findByText(/receta guardada\./);
+    expect(sent).toMatchObject([{ key: `PUT /recipes/${ID}`, body: { photoAlt: 'Un plato' } }]);
   });
 
   it('goes only once the recipe is saved', async () => {

@@ -265,6 +265,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **RED:** 32 pruebas y el componente sin escribir. **GREEN:** 2.015 de la web, 1.299 del catálogo y 232 recorridos, estos dos con Edge en local. Componente nuevo, `DurationField`, sin ningún valor nuevo: la pregunta usa `typography.body` con el peso de `quantity`.
   - **Visto en Edge** en los cuatro temas, a 320 px y con el texto al 200 %: nada se sale, y los campos y botones miden 44 px como mínimo.
   - **Al releer el cambio:** «Quitarla» borraba la descripción en el acto, y cancelar después la perdía. Ahora se va al guardar o al elegir otra foto.
+  - **`code-review` antes del PR,** nivel medio: si la foto elegida tras «Quitarla» no se podía abrir, volvía la guardada y perdía su descripción. Corregido, primero en rojo. «Descartar los cambios» devuelve también la foto.
   - **Se acepta:** tras un intento fallido, el error entre los dos tiempos se recalcula con cada tecla, como en el resto del formulario, así que puede cambiar antes de terminar de escribir.
   - **Sin probar:** lectores de pantalla reales, control por voz y personas.
   - Risk: item 3 (el formato de las copias sin guardar del navegador; una prueba lee las de `v0.4.0`).
