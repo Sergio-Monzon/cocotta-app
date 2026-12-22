@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { aliasKey, OWN_CONFUSABLES, skeleton } from '../../src/alias/alias-key.js';
@@ -77,8 +77,8 @@ describe('ADR-0013: what the key keeps apart', () => {
     expect(aliasKey(one)).not.toBe(aliasKey(other));
   });
 
-  it('property: two stored aliases share a key exactly when a reader could take one for the other', () => {
-    fc.assert(
+  it('property: two stored aliases share a key exactly when a reader could take one for the other', async () => {
+    await fc.assert(
       fc.property(confusableAlias, confusableAlias, (one, other) => {
         expect(aliasKey(one) === aliasKey(other)).toBe(
           sameAsTheReader(one) === sameAsTheReader(other),
@@ -87,16 +87,16 @@ describe('ADR-0013: what the key keeps apart', () => {
     );
   });
 
-  it('property: writing some characters as a reader takes them keeps the key', () => {
-    fc.assert(
+  it('property: writing some characters as a reader takes them keeps the key', async () => {
+    await fc.assert(
       fc.property(aliasAndLookalike, ([alias, lookalike]) => {
         expect(aliasKey(lookalike)).toBe(aliasKey(alias));
       }),
     );
   });
 
-  it('property: the key of a key is the same key', () => {
-    fc.assert(
+  it('property: the key of a key is the same key', async () => {
+    await fc.assert(
       fc.property(confusableAlias, (alias) => {
         expect(aliasKey(aliasKey(alias))).toBe(aliasKey(alias));
       }),

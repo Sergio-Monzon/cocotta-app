@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -61,8 +61,8 @@ describe('A code from random bytes, for the script of T9', () => {
     expect(new Set(counts.values())).toEqual(new Set([8]));
   });
 
-  it('property: every code it makes is a valid code, also once shown in groups', () => {
-    fc.assert(
+  it('property: every code it makes is a valid code, also once shown in groups', async () => {
+    await fc.assert(
       fc.property(code, (made) => {
         expect(parseInvitationCode(made)).toEqual({ ok: true, code: made });
         expect(parseInvitationCode(formatInvitationCode(made))).toEqual({ ok: true, code: made });
@@ -110,8 +110,8 @@ describe('ADR-0011: the form of the code the person writes', () => {
     expect(parseInvitationCode(written)).toEqual({ ok: false, violation: 'invalid_code' });
   });
 
-  it('property: reading a code twice gives the same code', () => {
-    fc.assert(
+  it('property: reading a code twice gives the same code', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 40 }), (written) => {
         const once = parseInvitationCode(written);
         if (!once.ok) return;
@@ -121,8 +121,8 @@ describe('ADR-0011: the form of the code the person writes', () => {
     );
   });
 
-  it('property: an accepted code holds only the 24 symbols of the alphabet', () => {
-    fc.assert(
+  it('property: an accepted code holds only the 24 symbols of the alphabet', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string({ unit: 'binary', maxLength: 40 }),

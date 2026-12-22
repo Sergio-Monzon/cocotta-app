@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { parseAlias } from '../../src/alias/alias.js';
@@ -77,8 +77,8 @@ describe('PO-21.2 and T0-29: the reserved aliases', () => {
     },
   );
 
-  it('property: every way of writing a reserved alias that a reader takes for it is rejected', () => {
-    fc.assert(
+  it('property: every way of writing a reserved alias that a reader takes for it is rejected', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...WRITABLE_RESERVED).chain(lookalikeOf), (written) => {
         expect(parseAlias(written)).toEqual({ ok: false, violation: 'reserved' });
       }),
@@ -114,15 +114,15 @@ describe('D-ALIASBRAND: no alias holds the brand, whatever else it holds', () =>
     },
   );
 
-  it('property: any alias built around a form of «cocotta» that a reader takes for it is rejected', () => {
-    fc.assert(
+  it('property: any alias built around a form of «cocotta» that a reader takes for it is rejected', async () => {
+    await fc.assert(
       fc.property(around(8), lookalikeOf(BRAND_ALIAS), around(8), (before, brand, after) => {
         expect(parseAlias(before + brand + after)).toEqual({ ok: false, violation: 'reserved' });
       }),
     );
   });
 
-  it('property: an alias whose key does not hold «cocotta» is judged as if the rule did not exist', () => {
+  it('property: an alias whose key does not hold «cocotta» is judged as if the rule did not exist', async () => {
     const exactKeys = new Set(RESERVED.map((alias) => aliasKey(alias)));
     const nearMiss = fc.string({
       minLength: 1,
@@ -130,7 +130,7 @@ describe('D-ALIASBRAND: no alias holds the brand, whatever else it holds', () =>
       unit: fc.constantFrom(...Array.from('cot0a_.xm')),
     });
 
-    fc.assert(
+    await fc.assert(
       fc.property(nearMiss, (written) => {
         const format = parseAliasFormat(written);
         if (format.ok && aliasKey(format.alias).includes('cocotta')) return;
@@ -163,8 +163,8 @@ describe('ADR-0013 § 2: the rules, in this order', () => {
     });
   });
 
-  it('property: the key of an accepted alias is the key of its stored form', () => {
-    fc.assert(
+  it('property: the key of an accepted alias is the key of its stored form', async () => {
+    await fc.assert(
       fc.property(
         fc.string({
           minLength: 3,

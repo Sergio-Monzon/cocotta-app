@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -35,8 +35,8 @@ describe('D-INVITECODE: 14 days, as 336 hours', () => {
     expect(invitationExpiresAt(at('2026-10-20T10:00:00Z'))).toEqual(at('2026-11-03T10:00:00Z'));
   });
 
-  it('property: the expiry is exactly 336 hours later, as the check of the table allows', () => {
-    fc.assert(
+  it('property: the expiry is exactly 336 hours later, as the check of the table allows', async () => {
+    await fc.assert(
       fc.property(
         fc.date({ min: new Date(0), max: new Date(Date.UTC(9999, 0, 1)), noInvalidDate: true }),
         (createdAt) => {
@@ -108,7 +108,7 @@ describe('ADR-0011: used, spent, expired, in that order', () => {
     expect(checkInvitation({ ...fresh, ...state }, now)).toEqual({ ok: false, refusal });
   });
 
-  it('property: the refusal is the first rule that fails, and the code works only if none does', () => {
+  it('property: the refusal is the first rule that fails, and the code works only if none does', async () => {
     const state = fc.record({
       expiresAt: fc.integer({ min: 0, max: 10 }).map((days) => new Date(Date.UTC(2026, 11, days))),
       usedAt: fc.option(fc.constant(at('2026-11-01T00:00:00Z')), { nil: null }),
@@ -118,7 +118,7 @@ describe('ADR-0011: used, spent, expired, in that order', () => {
       .integer({ min: 0, max: 10 })
       .map((days) => new Date(Date.UTC(2026, 11, days)));
 
-    fc.assert(
+    await fc.assert(
       fc.property(state, instant, (invitation, moment) => {
         const expected =
           invitation.usedAt !== null

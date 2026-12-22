@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -52,8 +52,8 @@ describe('declareAllergens (D-ALLERGENLOCK)', () => {
     });
   });
 
-  it('never loses an allergen of an ingredient, whatever the author adds', () => {
-    fc.assert(
+  it('never loses an allergen of an ingredient, whatever the author adds', async () => {
+    await fc.assert(
       fc.property(ingredients, some, (fromIngredients, added) => {
         const all = declared(fromIngredients, added);
         expect(fromIngredients.flat().every((one) => all.has(one))).toBe(true);
@@ -61,8 +61,8 @@ describe('declareAllergens (D-ALLERGENLOCK)', () => {
     );
   });
 
-  it('never loses an allergen that the author adds, whatever the ingredients', () => {
-    fc.assert(
+  it('never loses an allergen that the author adds, whatever the ingredients', async () => {
+    await fc.assert(
       fc.property(ingredients, some, (fromIngredients, added) => {
         const all = declared(fromIngredients, added);
         expect(added.every((one) => all.has(one))).toBe(true);
@@ -70,8 +70,8 @@ describe('declareAllergens (D-ALLERGENLOCK)', () => {
     );
   });
 
-  it('never makes one up', () => {
-    fc.assert(
+  it('never makes one up', async () => {
+    await fc.assert(
       fc.property(ingredients, some, (fromIngredients, added) => {
         const known = new Set([...fromIngredients.flat(), ...added]);
         expect([...declared(fromIngredients, added)].every((one) => known.has(one))).toBe(true);
@@ -79,8 +79,8 @@ describe('declareAllergens (D-ALLERGENLOCK)', () => {
     );
   });
 
-  it('only grows when an ingredient comes in', () => {
-    fc.assert(
+  it('only grows when an ingredient comes in', async () => {
+    await fc.assert(
       fc.property(ingredients, some, some, (fromIngredients, one, added) => {
         const before = declared(fromIngredients, added);
         const after = declared([...fromIngredients, one], added);
@@ -95,8 +95,8 @@ describe('declareAllergens (D-ALLERGENLOCK)', () => {
     expect([...declared([milkAndWheat[0]], ['gluten'])]).toEqual(['gluten', 'milk']);
   });
 
-  it('names each allergen once, whatever the order and the repetitions', () => {
-    fc.assert(
+  it('names each allergen once, whatever the order and the repetitions', async () => {
+    await fc.assert(
       fc.property(ingredients, some, (fromIngredients, added) => {
         const declaration = declareAllergens({ fromIngredients, added });
         const reversed = declareAllergens({
