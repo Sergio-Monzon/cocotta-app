@@ -7,6 +7,9 @@ export const PER_ACCOUNT_PER_MINUTE = 300;
 /** Twice as many, because people can share an address, as in a house or an office. */
 export const PER_ADDRESS_PER_MINUTE = 600;
 
+/** What a refused source waits, as `Retry-After`: in a minute its bucket is full again. */
+export const RETRY_AFTER_SECONDS = 60;
+
 /** The sources that it remembers at once, so that thousands of addresses do not fill the memory. */
 const MOST_SOURCES = 10_000;
 

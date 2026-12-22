@@ -83,6 +83,18 @@ describe('/recipes, the recipes of the session', () => {
     });
   });
 
+  // D-RATELIMIT: the 51st of a day, with when the next place frees, which the web shows as a time.
+  it('refuses a recipe past the quota of a day, saying in how many seconds it may', async () => {
+    tables.repository.createdInLastDay = () =>
+      Promise.resolve([3_599.4, ...Array.from({ length: 49 }, () => 80_000)]);
+
+    const response = await call('POST', '/recipes', BODY);
+
+    expect(response.statusCode).toBe(429);
+    expect(response.json()).toEqual({ statusCode: 429, code: 'RECIPES_DAILY_FULL' });
+    expect(response.headers['retry-after']).toBe('3600');
+  });
+
   it('reads, replaces, lists and deletes it', async () => {
     const id = await newRecipe();
 

@@ -11,6 +11,7 @@ import { SetRecipePhoto } from '../../../src/recipes/application/use-cases/set-r
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
+import { RetryLaterError } from '../../../src/shared/errors/retry-later-error.js';
 import {
   fakeDiscardedPhotos,
   fakeObjectStorage,
@@ -117,8 +118,8 @@ async function setUp() {
       uploads,
     ),
     uploads,
-    uploadsOf: (account: SignedInAccount) => counts.get(account.id) ?? 0,
-    fillUploads: (account: SignedInAccount, n: number) => counts.set(account.id, n),
+    uploadsOf: (account: SignedInAccount) => counts.get(account.id)?.length ?? 0,
+    fillUploads: (account: SignedInAccount, left: number[]) => counts.set(account.id, left),
     removePhoto: new RemoveRecipePhoto(repository, emptyBin),
     remove: new DeleteRecipe(repository, emptyBin),
     photoOf: async () => (await new GetMyRecipe(repository, views).execute(ANA, id)).photo,
@@ -315,19 +316,20 @@ describe('the photo of a recipe (D-PHOTOS, ADR-0016)', () => {
 
 // R2 has no spending cap, and the account of the README is public (D-RATELIMIT).
 describe('how many photos an account stores in a day', () => {
-  it('counts each one stored, and refuses the 31st before reading it', async () => {
+  it('counts each one stored, and refuses the 101st before reading it, saying when one frees', async () => {
     const { set, id, files, uploadsOf, fillUploads } = await setUp();
     await set.execute(ANA, id, upload('one'));
     expect(uploadsOf(ANA)).toBe(1);
 
-    fillUploads(ANA, 30);
+    // The oldest leaves first: in 90.2 seconds, which `Retry-After` writes as 91.
+    fillUploads(ANA, [90.2, ...Array.from({ length: 99 }, () => 3_600)]);
     const unread = upload('two');
-    await expect(set.execute(ANA, id, unread)).rejects.toEqual(
-      new CodedError(CODES.PHOTOS_DAILY_FULL),
-    );
+    const refused = set.execute(ANA, id, unread);
+    await expect(refused).rejects.toBeInstanceOf(RetryLaterError);
+    await expect(refused).rejects.toMatchObject({ code: CODES.PHOTOS_DAILY_FULL, seconds: 91 });
     expect(unread.state.read).toBe(0);
     expect([...files.keys()]).toEqual(['key-1/large.webp', 'key-1/small.webp']);
-    expect(uploadsOf(ANA)).toBe(30);
+    expect(uploadsOf(ANA)).toBe(100);
   });
 
   it('counts nothing for a photo that cannot be opened', async () => {

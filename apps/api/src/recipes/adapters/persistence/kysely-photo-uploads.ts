@@ -9,14 +9,16 @@ const A_DAY_AGO = sql<Date>`now() - interval '1 day'`;
 export class KyselyPhotoUploads implements PhotoUploads {
   constructor(private readonly db: Kysely<Database>) {}
 
-  async inLastDay(accountId: string): Promise<number> {
-    const { count } = await this.db
+  async inLastDay(accountId: string): Promise<readonly number[]> {
+    // Counted by the clock of the database, which also wrote `uploaded_at`.
+    const rows = await this.db
       .selectFrom('photo_uploads')
-      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .select(sql<string>`extract(epoch from uploaded_at + interval '1 day' - now())`.as('left'))
       .where('account_id', '=', accountId)
       .where('uploaded_at', '>', A_DAY_AGO)
-      .executeTakeFirstOrThrow();
-    return Number(count);
+      .orderBy('uploaded_at')
+      .execute();
+    return rows.map(({ left }) => Number(left));
   }
 
   async record(accountId: string): Promise<void> {

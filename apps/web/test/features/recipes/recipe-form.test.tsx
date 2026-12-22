@@ -174,6 +174,30 @@ describe('a new recipe', () => {
     );
   });
 
+  // D-RATELIMIT: the time on the clock of the device at which one more place frees, up to the minute.
+  it.each([
+    ['later today', '3570', /Podrás crear otra a partir de las 11:00\./],
+    ['tomorrow', '83000', /Podrás crear otra mañana a partir de las 9:04\./],
+    ['when the API does not say', undefined, /Podrás crear otra dentro de 24 horas como mucho\./],
+  ] as const)('says when one more recipe can be created: %s', async (_, seconds, text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    openForm('/recipes/new', {
+      'POST /recipes': json(
+        { statusCode: 429, code: 'RECIPES_DAILY_FULL' },
+        429,
+        seconds === undefined ? {} : { 'retry-after': seconds },
+      ),
+    });
+    write('Título', 'Croquetas');
+    await addMilk();
+
+    press('Guardar la receta');
+
+    expect(await screen.findByText(text)).toBeDefined();
+    vi.useRealTimers();
+  });
+
   it('goes to «Mis recetas» without saving', () => {
     const { location, sent } = openForm('/recipes/new');
     press('Cancelar');

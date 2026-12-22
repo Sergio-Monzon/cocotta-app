@@ -832,7 +832,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The account already created 50 recipes in the last 24 hours (RECIPES_DAILY_FULL, D-RATELIMIT). Deleting one gives its place back. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            /** @description The account already created 50 recipes in the last 24 hours (RECIPES_DAILY_FULL, D-RATELIMIT). Deleting one gives its place back. `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1267,7 +1267,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The account already stored 30 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). Taking one out does not give its place back. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            /** @description The account already stored 100 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). Taking one out does not give its place back. `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
             429: {
                 headers: {
                     [name: string]: unknown;

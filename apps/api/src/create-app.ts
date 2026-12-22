@@ -11,6 +11,7 @@ import {
   clientAddressOf,
   PER_ADDRESS_PER_MINUTE,
   RequestLimiter,
+  RETRY_AFTER_SECONDS,
 } from './shared/http/request-limiter.js';
 
 /** What `main.ts` reads from the environment and checks before the app exists. */
@@ -76,7 +77,7 @@ export function limitEachAddress(app: NestFastifyApplication, limiter: RequestLi
       }
       void reply
         .code(429)
-        .header('retry-after', '60')
+        .header('retry-after', String(RETRY_AFTER_SECONDS))
         .send({ statusCode: 429, code: CODES.REQUESTS_TOO_FAST });
     });
 }

@@ -9,11 +9,7 @@ const WEB_ORIGIN = 'https://web.cocotta.test';
 const OTHER_ORIGIN = 'https://other.cocotta.test';
 
 // The headers that only a credentialed or a wider CORS would send (ADR-0002, amendment of M2).
-const NEVER_SENT = [
-  'access-control-allow-credentials',
-  'access-control-expose-headers',
-  'access-control-max-age',
-];
+const NEVER_SENT = ['access-control-allow-credentials', 'access-control-max-age'];
 
 // Over a real socket: CORS is about the headers that really leave the server, and `inject` would
 // skip part of that path. `fetch` in Node lets a test set `Origin`, which a browser never would.
@@ -57,6 +53,8 @@ describe('CORS on a real HTTP server', () => {
     // A cache in between must not hand this answer to another origin.
     expect(response.headers.get('vary')).toContain('Origin');
     for (const header of NEVER_SENT) expect(response.headers.get(header)).toBeNull();
+    // Only when to try again after a 429, so that the web can say at what time (ADR-0017).
+    expect(response.headers.get('access-control-expose-headers')).toBe('Retry-After');
     expect(await response.json()).toEqual({ status: 'ok' });
   });
 

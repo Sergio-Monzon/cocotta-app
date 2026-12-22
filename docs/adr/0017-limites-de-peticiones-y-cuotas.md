@@ -28,8 +28,10 @@
 | Qué | Cuántas por cuenta | Cómo se cuenta | Respuesta |
 | --- | --- | --- | --- |
 | Recetas nuevas | 50 | Las que la cuenta tiene y creó en las últimas 24 horas (`created_at`) | 429 `RECIPES_DAILY_FULL` |
-| Fotos guardadas | 30 | Una fila por foto en la tabla `photo_uploads` | 429 `PHOTOS_DAILY_FULL` |
+| Fotos guardadas | 100 | Una fila por foto en la tabla `photo_uploads` | 429 `PHOTOS_DAILY_FULL` |
 
+- **Por qué 100 fotos:** dan para una foto en cada una de las 50 recetas del día y un cambio de cada una (el PO, el 22/12/2026: «Sí, súbela a 100 y usa la hora exacta»). Lo que guarda R2 no crece con las fotos sino con las recetas, porque cada receta tiene una sola y la que se sustituye se borra (ADR-0016). Este tope frena el trabajo de cambiarla sin fin.
+- **La ventana se desliza:** cada receta o foto deja de contar 24 horas después de crearse. La respuesta lleva en `Retry-After` los segundos que faltan para el siguiente hueco, cuando la más antigua de las que cuentan cumple su día. Los cuenta el reloj de la base de datos, el mismo que escribió el instante.
 - **Borrar una receta devuelve su sitio,** y quitar una foto no. Lo que llena Neon es lo que se queda, así que una receta borrada ya no cuenta. Cada foto, en cambio, ya costó su trabajo y sus escrituras en R2.
 - La foto se comprueba **antes de leerla**, y se cuenta en cuanto se ha podido abrir, antes de guardar nada: si anotarla falla, no se ha guardado nada. Una que se abrió y luego no se pudo guardar también cuenta, porque el trabajo ya se hizo; una que no se puede abrir, no.
 - `photo_uploads` guarda la cuenta y el instante, nada más. Al anotar una foto se borran las filas de esa cuenta con más de un día, y la cuenta se lleva las suyas al borrarse (`ON DELETE CASCADE`).
@@ -37,8 +39,11 @@
 ### 3. Lo que ve la persona
 
 - «vas muy rápido. Espera un minuto y vuelve a intentarlo.» al guardar o borrar una receta.
-- «ya has creado 50 recetas en las últimas 24 horas. Podrás crear más dentro de unas horas.» al guardar una receta nueva.
-- «ya has subido 30 fotos en las últimas 24 horas. Podrás subir más dentro de unas horas.» en el campo de la foto, con la receta ya guardada.
+- «ya has creado 50 recetas en las últimas 24 horas. Podrás crear otra a partir de las 14:30.» al guardar una receta nueva, o «… mañana a partir de las 9:15.» si es al día siguiente.
+- «ya has subido 100 fotos en las últimas 24 horas. Podrás subir otra a partir de las 14:30.» en el campo de la foto, con la receta ya guardada, y la misma forma para el día siguiente.
+- La hora es la del reloj del dispositivo, redondeada al minuto siguiente para no anunciar un hueco antes de tiempo. Si la respuesta no trae `Retry-After`, el texto dice «dentro de 24 horas como mucho», que siempre es cierto.
+- **La web puede leer `Retry-After`** porque la API la expone en CORS (`exposedHeaders`), y es la única cabecera expuesta: un número de segundos, que no dice nada de la persona ([ADR-0002](0002-frontend-react-vite-pwa.md)).
+- **El error lleva la espera:** `RetryLaterError` (`shared/errors/retry-later-error.ts`) es un `CodedError` con sus segundos, y `AnswerErrorsFilter` los escribe en `Retry-After`. ESLint le exige el código de `CODES`, como a `CodedError`.
 
 ## Alternativas descartadas
 
@@ -52,5 +57,6 @@
 - **El límite por minuto es de cada instancia.** Cloud Run levanta 3 como mucho (ADR-0007), así que el peor caso es el triple: 900 por cuenta y 1.800 por dirección. Sigue siendo un techo, que es lo que se busca.
 - **La memoria tiene tope:** cada limitador recuerda 10.000 cuentas o direcciones, y olvida primero la más antigua. Quien llega con miles de direcciones nuevas solo olvida las viejas.
 - **La dirección es lo menos fiable.** Se toma la última entrada de `X-Forwarded-For`, la que añade Google; lo que el cliente escribe antes no cuenta. La documentación de Cloud Run no fija ese formato, así que el límite por cuenta es el que de verdad protege. Tras el despliegue conviene comprobar que dos redes distintas no comparten límite.
-- **Dos peticiones a la vez pueden pasar la última plaza del día.** La cuota se lee y luego se escribe sin bloqueo: con 49 recetas, dos guardados simultáneos dejan 51. Se acepta, porque el exceso está acotado y no abre nada.
+- **Dos peticiones a la vez pueden pasar la última plaza del día.** La cuota se lee y luego se escribe sin bloqueo: con 49 recetas, dos guardados simultáneos dejan 51. Se acepta, porque el exceso está acotado y no abre nada. Entonces el siguiente hueco espera a que salgan las que sobran (`secondsUntilFree`).
+- **El límite por cuenta llega después de comprobar la sesión,** así que una cuenta que se pasa sigue costando esa comprobación en cada intento. Lo acota el límite por dirección, que va antes que nada.
 - El 429 está en el OpenAPI de cada ruta menos `/health`, con los códigos que responde cada una.

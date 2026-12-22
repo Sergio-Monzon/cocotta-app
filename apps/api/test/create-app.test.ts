@@ -59,8 +59,9 @@ describe('createApp', () => {
     const started = await start();
     const from = { 'x-forwarded-for': '203.0.113.7' };
     const statuses: number[] = [];
-    // A few more than 600, because the bucket fills again a little while they go.
-    for (let n = 0; n < 620; n += 1) {
+    // Until the first refusal: the bucket fills again a little while they go, more on a slow machine.
+    // Twice the limit is far more than a minute of refills could ever add.
+    while (statuses.at(-1) !== 429 && statuses.length < 1_200) {
       statuses.push(
         (await started.inject({ method: 'GET', url: '/me', headers: from })).statusCode,
       );

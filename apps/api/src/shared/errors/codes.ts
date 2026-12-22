@@ -118,7 +118,7 @@ const codes = {
   PHOTO_UNREADABLE: 'PHOTO_UNREADABLE',
   /** The photo stopped arriving: the page was closed, the network failed or it took too long. */
   PHOTO_UPLOAD_INCOMPLETE: 'PHOTO_UPLOAD_INCOMPLETE',
-  /** The account already stored 30 photos in the last 24 hours (D-RATELIMIT). */
+  /** The account already stored 100 photos in the last 24 hours (D-RATELIMIT). */
   PHOTOS_DAILY_FULL: 'PHOTOS_DAILY_FULL',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */
   RECIPE_INVALID: 'RECIPE_INVALID',

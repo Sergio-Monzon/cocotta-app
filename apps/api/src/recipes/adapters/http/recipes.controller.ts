@@ -99,7 +99,8 @@ export class RecipesController {
   @ApiTooManyRequestsResponse({
     description:
       'The account already created 50 recipes in the last 24 hours (RECIPES_DAILY_FULL, ' +
-      'D-RATELIMIT). Deleting one gives its place back.',
+      'D-RATELIMIT). Deleting one gives its place back. `Retry-After` says in how many seconds the ' +
+      'next place frees.',
     schema: API_ERROR,
   })
   create(
@@ -168,8 +169,9 @@ export class RecipesController {
   })
   @ApiTooManyRequestsResponse({
     description:
-      'The account already stored 30 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). ' +
-      'Taking one out does not give its place back.',
+      'The account already stored 100 photos in the last 24 hours (PHOTOS_DAILY_FULL, D-RATELIMIT). ' +
+      'Taking one out does not give its place back. `Retry-After` says in how many seconds the ' +
+      'next place frees.',
     schema: API_ERROR,
   })
   @ApiUnsupportedMediaTypeResponse({

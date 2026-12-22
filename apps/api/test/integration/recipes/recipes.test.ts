@@ -246,8 +246,11 @@ describe('/recipes, on a real Postgres', () => {
         .where('id', '=', id)
         .execute();
 
-      expect(await repository.createdInLastDay(ANA)).toBe(1);
-      expect(await repository.createdInLastDay(BEA)).toBe(0);
+      const [left, ...others] = await repository.createdInLastDay(ANA);
+      expect(others).toEqual([]);
+      expect(left).toBeGreaterThan(86_300);
+      expect(left).toBeLessThanOrEqual(86_400);
+      expect(await repository.createdInLastDay(BEA)).toEqual([]);
     } finally {
       await db.deleteFrom('recipes').execute();
     }

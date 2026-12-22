@@ -47,6 +47,12 @@ Decidido en T5. En producción, la web está en Cloudflare Pages y la API en Clo
 
 Fuentes: el [README de `@fastify/cors`](https://github.com/fastify/fastify-cors) (`methods`, `allowedHeaders`, `credentials`, `exposedHeaders` y `maxAge`), consultado el 25/11/2026, y la [norma Fetch](https://fetch.spec.whatwg.org/#cors-safelisted-request-header) (las cabeceras que no necesitan pregunta previa).
 
+### Medida del 22/12/2026: la web lee `Retry-After`
+
+**Estado:** aceptada por el PO el 2026-12-22 · **Registro:** M3 (cierre), con [ADR-0017](0017-limites-de-peticiones-y-cuotas.md).
+
+- La API expone una sola cabecera, `Retry-After` (`exposedHeaders` en `corsOptions`), para que la web diga a qué hora vuelve a haber hueco en una cuota del día. Es un número de segundos y no dice nada de la persona. La prueba de CORS comprueba que la respuesta la expone y que siguen sin enviarse `Access-Control-Allow-Credentials` y `Access-Control-Max-Age`.
+
 ### Medida del 15/12/2026: sin `Access-Control-Max-Age`
 
 **Estado:** propuesta de Claude del 2026-12-15 (M2, T14); la confirma el PO al fusionar el PR · **Registro:** M2 (T14).

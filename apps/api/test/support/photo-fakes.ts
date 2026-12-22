@@ -1,6 +1,8 @@
 import type { DiscardedPhotos } from '../../src/recipes/application/ports/discarded-photos.js';
 import type { ObjectStorage } from '../../src/recipes/application/ports/object-storage.js';
 import type { PhotoUploads } from '../../src/recipes/application/ports/photo-uploads.js';
+
+const A_DAY = 86_400;
 import type { PhotoStorageSettings } from '../../src/recipes/adapters/storage/photo-storage-settings.js';
 import { CodedError } from '../../src/shared/errors/coded-error.js';
 import { CODES } from '../../src/shared/errors/codes.js';
@@ -47,13 +49,16 @@ export function fakeDiscardedPhotos() {
   return { discarded, notes, discard: (key: string) => notes.set(key, 'due') };
 }
 
-/** The uploads of each account, all of them within the last day. */
+/**
+ * The uploads of each account: for each, how many seconds it still counts. One just noted counts a
+ * whole day.
+ */
 export function fakePhotoUploads() {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, number[]>();
   const uploads: PhotoUploads = {
-    inLastDay: (accountId) => Promise.resolve(counts.get(accountId) ?? 0),
+    inLastDay: (accountId) => Promise.resolve([...(counts.get(accountId) ?? [])]),
     record: (accountId) =>
-      Promise.resolve(void counts.set(accountId, (counts.get(accountId) ?? 0) + 1)),
+      Promise.resolve(void counts.set(accountId, [...(counts.get(accountId) ?? []), A_DAY])),
   };
   return { uploads, counts };
 }

@@ -1,8 +1,9 @@
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
-import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
+import { RetryLaterError } from '../../../shared/errors/retry-later-error.js';
 import type { RecipeRepository } from '../ports/recipe-repository.js';
 import { recipeToStore, type RecipeInput } from './recipe-input.js';
+import { secondsUntilFree } from './daily-quota.js';
 import type { RecipeView, RecipeViews } from './recipe-view.js';
 
 /**
@@ -22,9 +23,8 @@ export class CreateRecipe {
 
   async execute(account: SignedInAccount, input: RecipeInput): Promise<RecipeView> {
     const recipe = recipeToStore(input);
-    if ((await this.recipes.createdInLastDay(account.id)) >= RECIPES_PER_DAY) {
-      throw new CodedError(CODES.RECIPES_DAILY_FULL);
-    }
+    const wait = secondsUntilFree(await this.recipes.createdInLastDay(account.id), RECIPES_PER_DAY);
+    if (wait !== undefined) throw new RetryLaterError(CODES.RECIPES_DAILY_FULL, wait);
     return this.views.recipe(await this.recipes.create(account.id, recipe));
   }
 }

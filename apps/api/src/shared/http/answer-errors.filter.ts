@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, HttpException, type HttpServer, Logger } from '@nestjs/common';
 import type { AbstractHttpAdapter } from '@nestjs/core';
 
+import { RetryLaterError } from '../errors/retry-later-error.js';
 import { ReportServerErrorsFilter } from '../observability/report-server-errors.filter.js';
 import { errorAnswerOf } from './error-answers.js';
 
@@ -22,12 +23,12 @@ export class AnswerErrorsFilter extends ReportServerErrorsFilter {
     // A 4xx is the expected answer to a wrong request, so it is neither reported nor logged: NestJS
     // sends an `HttpException` exactly that way, with its object as the body.
     if (answer !== undefined && answer.statusCode < 500) {
-      // When to try again, as HTTP says for a 429 (D-RATELIMIT): a minute fills the bucket again.
-      if (answer.code === 'REQUESTS_TOO_FAST') {
+      // When to try again, as HTTP says for a 429 (D-RATELIMIT, ADR-0017): only a number of seconds.
+      if (exception instanceof RetryLaterError) {
         host
           .switchToHttp()
           .getResponse<{ header: (name: string, value: string) => void }>()
-          .header('retry-after', '60');
+          .header('retry-after', String(exception.seconds));
       }
       super.catch(new HttpException(answer, answer.statusCode), host);
       return;

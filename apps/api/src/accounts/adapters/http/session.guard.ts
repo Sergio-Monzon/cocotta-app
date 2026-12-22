@@ -8,9 +8,11 @@ import { rememberAccount } from '../../../shared/auth/signed-in-account.js';
 import { CLOCK, type Clock } from '../../../shared/clock/clock.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
+import { RetryLaterError } from '../../../shared/errors/retry-later-error.js';
 import {
   ACCOUNT_REQUEST_LIMITER,
   type RequestLimiter,
+  RETRY_AFTER_SECONDS,
 } from '../../../shared/http/request-limiter.js';
 import { AuthenticateAccount } from '../../application/use-cases/authenticate-account.js';
 
@@ -55,7 +57,9 @@ export class SessionGuard implements CanActivate {
     const account = await this.authenticate.execute(bearerTokenOf(request.headers.authorization), {
       checkRevoked: access === 'fresh-session' || access === 'recent-sign-in',
     });
-    if (!this.limiter.take(account.id)) throw new CodedError(CODES.REQUESTS_TOO_FAST);
+    if (!this.limiter.take(account.id)) {
+      throw new RetryLaterError(CODES.REQUESTS_TOO_FAST, RETRY_AFTER_SECONDS);
+    }
     if (access !== 'signed-in' && !account.emailVerified) {
       throw new CodedError(CODES.EMAIL_NOT_VERIFIED);
     }

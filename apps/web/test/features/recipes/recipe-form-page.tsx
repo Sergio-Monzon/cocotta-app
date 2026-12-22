@@ -52,9 +52,9 @@ export const SAVED: RecipeResponse = {
 export type Answer = (request: Request) => Promise<Response>;
 
 export const json =
-  (body: unknown, status = 200): Answer =>
+  (body: unknown, status = 200, headers: Record<string, string> = {}): Answer =>
   () =>
-    Promise.resolve(Response.json(body, { status }));
+    Promise.resolve(Response.json(body, { status, headers }));
 
 const search: Answer = (request) => {
   const text = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();

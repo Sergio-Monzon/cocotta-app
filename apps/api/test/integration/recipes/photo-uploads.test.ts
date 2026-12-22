@@ -38,19 +38,22 @@ describe('the photo uploads, on a real Postgres', () => {
         { account_id: 'bea', uploaded_at: sql<Date>`now() - interval '25 hours'` },
       ])
       .execute();
-    expect(await uploads.inLastDay('ana')).toBe(0);
+    expect(await uploads.inLastDay('ana')).toEqual([]);
 
     await uploads.record('ana');
     await uploads.record('ana');
 
-    expect(await uploads.inLastDay('ana')).toBe(2);
-    expect(await uploads.inLastDay('bea')).toBe(0);
+    const counting = await uploads.inLastDay('ana');
+    expect(counting).toHaveLength(2);
+    for (const seconds of counting) expect(seconds).toBeGreaterThan(86_300);
+    expect(counting[0]).toBeLessThanOrEqual(counting[1] ?? 0);
+    expect(await uploads.inLastDay('bea')).toEqual([]);
     const left = await db().selectFrom('photo_uploads').select('account_id').execute();
     expect(left.map(({ account_id: account }) => account).sort()).toEqual(['ana', 'ana', 'bea']);
   });
 
   it('goes with its account', async () => {
     await db().deleteFrom('accounts').where('id', '=', 'ana').execute();
-    expect(await new KyselyPhotoUploads(db()).inLastDay('ana')).toBe(0);
+    expect(await new KyselyPhotoUploads(db()).inLastDay('ana')).toEqual([]);
   });
 });

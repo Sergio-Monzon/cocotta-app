@@ -1,6 +1,7 @@
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
+import { RetryLaterError } from '../../../shared/errors/retry-later-error.js';
 import type { DiscardedPhotos } from '../ports/discarded-photos.js';
 import type { ImageProcessor } from '../ports/image-processor.js';
 import type { ObjectStorage } from '../ports/object-storage.js';
@@ -8,6 +9,7 @@ import type { PhotoUploads } from '../ports/photo-uploads.js';
 import type { RecipeRepository } from '../ports/recipe-repository.js';
 import type { EmptyPhotoBin } from './empty-photo-bin.js';
 import { photoFiles } from './photo-files.js';
+import { secondsUntilFree } from './daily-quota.js';
 import type { RecipeView, RecipeViews } from './recipe-view.js';
 
 /** D-PHOTOS. */
@@ -20,11 +22,14 @@ const MAX_AT_ONCE = 8;
 const MAX_AT_ONCE_FOR_ONE = 2;
 
 /**
- * Photos that an account stores in 24 hours (D-RATELIMIT, ADR-0017). R2 has no spending cap, and the
+ * Photos that an account stores in 24 hours (D-RATELIMIT, ADR-0017): one for each of the 50 recipes of
+ * a day, and a change of each. What R2 keeps never grows past the recipes, since each keeps one photo
+ * and the one it replaces is deleted; this stops the work of changing it without end. R2 has no
+ * spending cap, and the
  * account of the README is public. Taking one out does not give its place back: each one was paid,
  * also one that was opened and then could not be stored.
  */
-export const PHOTOS_PER_DAY = 30;
+export const PHOTOS_PER_DAY = 100;
 
 /**
  * Gives a recipe its photo, in place of the one it had (D-PHOTOS, ADR-0016). Nothing is read until
@@ -56,9 +61,8 @@ export class SetRecipePhoto {
     if ((await this.recipes.find(account.id, id)) === undefined) {
       throw new CodedError(CODES.RECIPE_NOT_FOUND);
     }
-    if ((await this.uploads.inLastDay(account.id)) >= PHOTOS_PER_DAY) {
-      throw new CodedError(CODES.PHOTOS_DAILY_FULL);
-    }
+    const wait = secondsUntilFree(await this.uploads.inLastDay(account.id), PHOTOS_PER_DAY);
+    if (wait !== undefined) throw new RetryLaterError(CODES.PHOTOS_DAILY_FULL, wait);
     const own = this.running.filter((accountId) => accountId === account.id).length;
     if (this.running.length >= MAX_AT_ONCE || own >= MAX_AT_ONCE_FOR_ONE) {
       throw new CodedError(CODES.PHOTO_BUSY);
