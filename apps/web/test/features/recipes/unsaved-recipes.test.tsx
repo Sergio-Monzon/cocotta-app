@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import {
   keepUnsaved,
   unsavedRecipes,
 } from '../../../src/features/recipes/unsaved-recipes';
-import { addMilk, ANA, ID, json, openForm, press, write } from './recipe-form-page';
+import { addMilk, ANA, ID, json, openForm, press, SAVED, write } from './recipe-form-page';
 
 // What a person was writing and did not save (D-FORMRECOVERY; G2 § 16, rc3).
 
@@ -19,6 +19,8 @@ const STORAGE = `cocotta.recipes.unsaved.${ANA}`;
 const draft = (title: string) => ({ ...emptyDraft(), title });
 const unsaved = (key: string, title = key) => ({ key, recipeId: null, draft: draft(title) });
 const titles = (account = ANA) => unsavedRecipes(account).map((recipe) => recipe.draft.title);
+
+const GONE = json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404);
 
 beforeEach(() => {
   localStorage.clear();
@@ -182,6 +184,120 @@ describe('the form', () => {
     expect(await screen.findByText(/receta guardada\./)).toBeDefined();
     expect(location.history.at(-1)).toBe(`/recipes/${ID}`);
     expect(titles()).toEqual([]);
+  });
+
+  // The page was loaded again, or the session expired and the person came back to the same address: no
+  // «Seguir» brought them here, and the next key that they press must not write over what they had.
+  it('goes on by itself with the changes of a saved recipe, and says so', async () => {
+    keepUnsaved(ANA, { key: ID, recipeId: ID, draft: draft('Croquetas de boletus') });
+    openForm(`/recipes/${ID}/edit`);
+    expect((await screen.findByLabelText<HTMLInputElement>('Título')).value).toBe(
+      'Croquetas de boletus',
+    );
+    expect(screen.getByText(/estos cambios todavía no están guardados/)).toBeDefined();
+
+    write('Título', 'Croquetas de boletus y jamón');
+    expect(titles()).toEqual(['Croquetas de boletus y jamón']);
+  });
+
+  it('goes back to the saved one when the person does not want those changes', async () => {
+    keepUnsaved(ANA, { key: ID, recipeId: ID, draft: draft('Croquetas de boletus') });
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+
+    press('Descartar los cambios');
+
+    expect(screen.getByLabelText<HTMLInputElement>('Título').value).toBe('Croquetas');
+    expect(screen.queryByText(/todavía no están guardados/)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(titles()).toEqual([]);
+  });
+
+  it('says nothing of it when there is nothing to go on with', async () => {
+    openForm(`/recipes/${ID}/edit`);
+    await screen.findByLabelText('Título');
+    expect(screen.queryByText(/todavía no están guardados/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Descartar los cambios' })).toBeNull();
+  });
+
+  // Deleted from another device: what the person was writing is all that is left of it.
+  it.each([
+    ['opens', { [`GET /recipes/${ID}`]: GONE }],
+    ['is saved', { [`PUT /recipes/${ID}`]: GONE }],
+  ])('offers it as a new one when the recipe is gone as it %s', async (when, answers) => {
+    keepUnsaved(ANA, { key: ID, recipeId: ID, draft: draft('Croquetas de boletus') });
+    openForm(`/recipes/${ID}/edit`, answers);
+    if (when === 'is saved') {
+      await screen.findByLabelText('Título');
+      await addMilk();
+      press('Guardar la receta');
+    }
+    await screen.findByText('No encontramos esta receta');
+
+    expect(unsavedRecipes(ANA)).toMatchObject([
+      { recipeId: null, draft: { title: 'Croquetas de boletus' } },
+    ]);
+    expect(unsavedRecipes(ANA)[0]?.key).not.toBe(ID);
+  });
+
+  // Deleted here: the person does not want it, nor what they left halfway.
+  it('goes with its recipe when the person deletes it', async () => {
+    keepUnsaved(ANA, { key: ID, recipeId: ID, draft: draft('Croquetas de boletus') });
+    keepUnsaved(ANA, unsaved('b', 'Pan'));
+    openForm(`/recipes/${ID}`, {
+      [`DELETE /recipes/${ID}`]: () => Promise.resolve(new Response(null, { status: 204 })),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar la receta' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Borrar la receta',
+      }),
+    );
+
+    await screen.findByText(/sin guardar, «Pan»/);
+    expect(titles()).toEqual(['Pan']);
+  });
+
+  // The API can take seconds to wake up, and the form stays open meanwhile.
+  it('saves also what the person writes while it saves', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const { sent } = openForm('/recipes/new', {
+      'POST /recipes': () => new Promise((resolve) => answers.push(resolve)),
+    });
+    write('Título', 'Croquetas');
+    await addMilk();
+    press('Guardar la receta');
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    write('Título', 'Croquetas de jamón');
+    answers[0]?.(Response.json(SAVED, { status: 201 }));
+
+    await screen.findByText(/receta guardada\./);
+    expect(sent.map(({ key }) => key)).toEqual(['POST /recipes', `PUT /recipes/${ID}`]);
+    expect(sent[1]?.body).toMatchObject({ title: 'Croquetas de jamón' });
+    expect(titles()).toEqual([]);
+  });
+
+  it('keeps it as a change of the recipe when saving that fails', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    openForm('/recipes/new', {
+      'POST /recipes': () => new Promise((resolve) => answers.push(resolve)),
+      [`PUT /recipes/${ID}`]: json({}, 503),
+    });
+    write('Título', 'Croquetas');
+    await addMilk();
+    press('Guardar la receta');
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    write('Título', 'Croquetas de jamón');
+    answers[0]?.(Response.json(SAVED, { status: 201 }));
+
+    await screen.findByText(/algo ha fallado/);
+    expect(unsavedRecipes(ANA)).toMatchObject([
+      { recipeId: ID, draft: { title: 'Croquetas de jamón' } },
+    ]);
   });
 
   // Once only the photo is missing, what the person goes on with is the saved recipe.

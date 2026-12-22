@@ -1,7 +1,8 @@
 // The recipes that a person was writing and did not save (D-FORMRECOVERY; G2 § 16, rc3). They stay only
 // in this browser, for the account that wrote them, because a form can close by accident: the phone
 // drops the page, the battery goes or the session expires. They go when the recipe is saved, when the
-// person throws them away, and when they sign out or delete their account. A photo is never kept.
+// person throws them away, with the recipe that they change, and when they sign out or delete their
+// account. A photo is never kept.
 //
 // A browser without storage, or with it full, only loses the recovery: nothing here ever fails.
 import { ALLERGEN_IDS, DIFFICULTY_IDS, UNIT_IDS } from '@cocotta/contracts';
@@ -101,6 +102,24 @@ export function forgetUnsaved(account: string | undefined, key: string): void {
   const all = unsavedRecipes(account);
   const others = all.filter((recipe) => recipe.key !== key);
   if (others.length < all.length) store(account, others);
+}
+
+/**
+ * The recipe that a copy changes is gone, as when it was deleted on another device: what the person was
+ * writing is all that is left of it, so it goes on as a new one.
+ */
+export function detachUnsaved(account: string | undefined, recipeId: string): void {
+  if (account === undefined) return;
+  const all = unsavedRecipes(account);
+  if (!all.some((recipe) => recipe.recipeId === recipeId)) return;
+  store(
+    account,
+    all.map((recipe) =>
+      recipe.recipeId === recipeId
+        ? { ...recipe, key: crypto.randomUUID(), recipeId: null }
+        : recipe,
+    ),
+  );
 }
 
 /** Throws away every one of `account`, when the person signs out or deletes their account. */

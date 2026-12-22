@@ -36,6 +36,8 @@ interface RecipeFormViewProps {
   editing: boolean;
   draft: RecipeDraft;
   onChange: (draft: RecipeDraft) => void;
+  /** Goes back to the saved recipe, while the form goes on by itself with changes that are not saved. */
+  onDiscardChanges?: (() => void) | undefined;
   /** The photo that the recipe will have, or `null`. */
   photoSrc: string | null;
   photoErrorId?: PhotoErrorId | undefined;
@@ -73,6 +75,7 @@ export function RecipeFormView({
   editing,
   draft,
   onChange,
+  onDiscardChanges,
   photoSrc,
   photoErrorId,
   onChoosePhoto,
@@ -121,6 +124,22 @@ export function RecipeFormView({
       }}
     >
       <FormPage titleId={editing ? 'receta.form.editar' : 'recetas.nueva'}>
+        {onDiscardChanges !== undefined && (
+          <FormPageGroup>
+            <Status tone="info">
+              <FormattedMessage id="receta.form.recuperada" />
+            </Status>
+            <Button
+              variant="secondary"
+              labelId="receta.form.recuperada.descartar"
+              onClick={() => {
+                // It goes away with its message, and the title is what always stays.
+                form.current?.querySelector('h1')?.focus();
+                onDiscardChanges();
+              }}
+            />
+          </FormPageGroup>
+        )}
         <FormPageGroup>
           <div data-focus="title">
             <TextField

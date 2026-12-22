@@ -1,6 +1,6 @@
 import { ALLERGENS, ingredientKey } from '@cocotta/domain';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { KyselyIngredientCatalog } from '../../../src/recipes/adapters/persistence/kysely-ingredient-catalog.js';
@@ -19,8 +19,9 @@ describe('the curated list, on a real Postgres', () => {
     return database;
   }
 
-  const search = (text: string) =>
-    new SearchIngredients(new KyselyIngredientCatalog(db())).execute(text);
+  let inMemory: KyselyIngredientCatalog | undefined;
+  const catalog = () => (inMemory ??= new KyselyIngredientCatalog(db()));
+  const search = (text: string) => new SearchIngredients(catalog()).execute(text);
   const namesFor = async (text: string) => (await search(text)).map(({ name }) => name);
 
   beforeAll(async () => {
@@ -86,18 +87,13 @@ describe('the curated list, on a real Postgres', () => {
       });
     });
 
-    // By the last of its names, which is never its own one if it has more. That no name is of two
-    // ingredients, and that all of them are in the database, is checked above.
-    it('finds every ingredient first by another of its names', async () => {
+    it('finds every ingredient first by each of its names', async () => {
       const lost: string[] = [];
-      const left = list.map(({ name, otherNames }) => ({ name, one: otherNames.at(-1) ?? name }));
-      // Some at once, because they are hundreds.
-      const searchTheRest = async () => {
-        for (let next = left.pop(); next !== undefined; next = left.pop()) {
-          if ((await namesFor(next.one))[0] !== next.name) lost.push(next.one);
+      for (const { name, otherNames } of list) {
+        for (const one of [name, ...otherNames]) {
+          if ((await namesFor(one))[0] !== name) lost.push(one);
         }
-      };
-      await Promise.all(Array.from({ length: 5 }, searchTheRest));
+      }
       expect(lost).toEqual([]);
     });
 
@@ -173,6 +169,43 @@ describe('the curated list, on a real Postgres', () => {
         expect(await namesFor('sal')).toContain('Sal');
       },
     );
+  });
+
+  // The search is ours, so that the database does not work for each letter that someone writes, and it
+  // orders by the same likeness: each pair of texts looks as much alike here as there.
+  it('finds what pg_trgm would find for a typing mistake', async () => {
+    for (const text of ['choriso', 'mantequila', 'arina de trigo', 'berenjenas', 'pimenton duce']) {
+      const { rows } = await sql<{ name: string }>`
+        select distinct ingredients.name
+        from ingredient_names as names
+        join ingredients on ingredients.id = names.ingredient_id
+        where names.key like ${`${text}%`} or names.key like ${`% ${text}%`}
+          or greatest(similarity(names.key, ${text}), strict_word_similarity(${text}, names.key)) >= 0.3
+      `.execute(db());
+      const found = await catalog().search(text, 1000);
+      expect(found.map(({ name }) => name).sort()).toEqual(rows.map(({ name }) => name).sort());
+    }
+  });
+
+  it('reads the list once, and asks again if the database did not answer', async () => {
+    let reads = 0;
+    const real = db();
+    const counting = new Proxy(real, {
+      get(target, property, receiver) {
+        if (property === 'selectFrom') {
+          reads += 1;
+          if (reads === 1) throw new Error('out of reach');
+        }
+        const value: unknown = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
+      },
+    });
+    const list = new KyselyIngredientCatalog(counting);
+
+    await expect(list.search('sal', 10)).rejects.toThrow('out of reach');
+    await Promise.all([list.search('sal', 10), list.search('pan', 10)]);
+    expect(await list.search('sal', 10)).not.toEqual([]);
+    expect(reads).toBe(2);
   });
 
   describe('the tables', () => {

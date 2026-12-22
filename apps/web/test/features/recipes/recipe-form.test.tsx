@@ -22,6 +22,7 @@ import {
 // The form of a recipe (G2 § 16, rc7 to rc9), as a person uses it.
 
 beforeEach(() => {
+  localStorage.clear();
   clearSavedRecipe();
   vi.stubGlobal('scrollTo', vi.fn());
 });

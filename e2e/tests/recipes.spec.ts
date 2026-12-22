@@ -163,6 +163,11 @@ test.describe('the recipes of an account', () => {
 
     await page.getByRole('link', { name: 'Completar la receta' }).click();
     await expect(title(page)).toHaveText('Editar la receta');
+    // The phone drops the page halfway: what was written is there, and the next key does not lose it.
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Calienta');
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: 'Paso 1' })).toHaveValue('Calienta');
+    await expect(page.getByText('estos cambios todavía no están guardados')).toBeVisible();
     await page.getByRole('textbox', { name: 'Paso 1' }).fill('Hierve el caldo.');
     await page.getByRole('radio', { name: 'Fácil' }).check();
     await page.getByRole('button', { name: 'Guardar la receta' }).click();

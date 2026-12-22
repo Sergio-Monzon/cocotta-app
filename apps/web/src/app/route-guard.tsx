@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Redirect, useLocation, useSearch } from 'wouter';
 
 import {
@@ -8,7 +8,7 @@ import {
   signInHref,
   VERIFY_EMAIL_PATH,
 } from '../features/sign-in/return-path';
-import { useSession } from '../shared/session/session-provider';
+import { useSession, useSessionActions } from '../shared/session/session-provider';
 
 // The guard of the routes (ADR-0011 and ADR-0012). It decides from the session of the page alone,
 // never from the API: the API guards its own endpoints, and this only chooses what the page shows.
@@ -21,9 +21,13 @@ import { useSession } from '../shared/session/session-provider';
  * sends the person to c1, with the way back; with one, it shows the screen. Where an account without
  * its email verified goes (D-PASSWORD) is not decided here, but once for every route, by
  * `UnverifiedEmailGate`.
+ *
+ * Another person gets the screen from its start, so that nobody sees, or saves as their own, what the
+ * one before them was writing.
  */
 export function RequireSession({ children }: { children: ReactNode }) {
   const session = useSession();
+  const { accountId } = useSessionActions();
   const [path] = useLocation();
   const search = useSearch();
 
@@ -31,7 +35,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
   if (session.status === 'signed-out') {
     return <Redirect to={signInHref(search === '' ? path : `${path}?${search}`)} replace />;
   }
-  return children;
+  return <Fragment key={accountId()}>{children}</Fragment>;
 }
 
 /** Keeps the screen of a `GuestRoute` while `held` is true, also once someone is signed in. */

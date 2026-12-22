@@ -181,6 +181,8 @@ export function createSession(
   let state = UNKNOWN;
   /** The `User` of the SDK while someone is signed in. The same object for the whole session. */
   let user: IdentityUser | undefined;
+  /** The account of the state that the page has, which the state itself does not say. */
+  let shown: string | undefined;
   /** Who the SDK last said is signed in, also while the page waits for their new ID token. */
   let latest: IdentityUser | null = null;
   /** The person whose ID token was behind, so that the page asks for a new one only once. */
@@ -190,8 +192,11 @@ export function createSession(
   const listeners = new Set<() => void>();
 
   function show(next: SessionState): void {
-    if (sameState(state, next)) return;
+    // Another person is a change even with nothing else different: a tab that was asleep can go from one
+    // to the next without seeing anyone sign out.
+    if (sameState(state, next) && shown === user?.uid) return;
     state = next;
+    shown = user?.uid;
     for (const listener of listeners) listener();
   }
 

@@ -107,6 +107,11 @@ export const Empty: Story = { args: { draft: EMPTY } };
 /** rc7 to rc9: allergens that nobody can take out, a label to read and an unknown ingredient. */
 export const Whole: Story = { args: { editing: true, photoSrc: DRAWING } };
 
+/** It goes on by itself with what was not saved, as after loading the page again. */
+export const Resumed: Story = {
+  args: { editing: true, photoSrc: DRAWING, onDiscardChanges: () => undefined },
+};
+
 /** The recipe is saved, and its photo is not. */
 export const PhotoNotSaved: Story = {
   args: {

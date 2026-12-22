@@ -115,7 +115,14 @@ export function openForm(path: string, answers: Record<string, Answer> = {}, acc
               )}
             </Route>
             <Route path="/recipes/:id">
-              {({ id }) => <RecipeContainer id={id} client={client} reportError={reportError} />}
+              {({ id }) => (
+                <RecipeContainer
+                  id={id}
+                  client={client}
+                  reportError={reportError}
+                  accountId={accountId}
+                />
+              )}
             </Route>
             <Route path="/recipes">
               <MyRecipesContainer client={client} reportError={reportError} accountId={accountId} />

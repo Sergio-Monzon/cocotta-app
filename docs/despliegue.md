@@ -309,7 +309,7 @@ En el repositorio: **Settings**, **Secrets and variables**, **Actions**. Las var
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | El identificador de la cuenta de Cloudflare | `0123456789abcdef0123456789abcdef` |
 | `CLOUDFLARE_PAGES_PROJECT` | Variable | El nombre del proyecto de Pages | `cocotta` |
 | `PAGES_ORIGIN` | Variable | La dirección de Pages, sin ruta ni barra final. Es también el único origen que CORS deja leer la API | `https://cocotta.pages.dev` |
-| `PHOTO_STORAGE_ACCESS_KEY_ID` | Variable | El identificador de la clave de las fotos, del paso M3-3. No es un secreto: la otra mitad, sí, y va en Secret Manager | `0123456789abcdef0123456789abcdef` |
+| `PHOTO_STORAGE_ACCESS_KEY_ID` | Secreto | El identificador de la clave de las fotos, del paso M3-3. Se guarda como secreto para que GitHub lo oculte en los registros, que son públicos. La otra mitad va en Secret Manager | `0123456789abcdef0123456789abcdef` |
 | `SENTRY_API_DSN` | Variable, opcional | El DSN del proyecto de la API | `https://<clave pública>@o<número>.ingest.de.sentry.io/<proyecto>` |
 | `SENTRY_WEB_DSN` | Variable, opcional | El DSN del proyecto de la web, distinto del anterior | La misma forma |
 | `CLOUDFLARE_API_TOKEN` | Secreto | El _token_ del paso 9 | Lo que copiaste |
@@ -1044,7 +1044,13 @@ En el [panel de Cloudflare](https://dash.cloudflare.com), con la misma cuenta de
 
 **Es una suscripción de pago por uso, con una parte gratis.** Comprobado el 19/12/2026 en la [página de precios](https://developers.cloudflare.com/r2/pricing/): cada mes son gratis 10 GB guardados, 1 millón de escrituras y 10 millones de lecturas. No encontramos ningún tope de gasto que se pueda fijar. Una receta con foto ocupa menos de 1 MB, así que 10 GB son más de 10.000 recetas.
 
-Crea un aviso de facturación en **Manage account**, **Billing**, si tu cuenta lo ofrece.
+**Crea un aviso de gasto antes de seguir.** R2 no tiene tope de gasto, y la cuenta del README es pública, así que el aviso es lo único que te dirá a tiempo que algo crece (D-NORECIPECAP). Comprobado el 20/12/2026 en la [guía de avisos de Cloudflare](https://developers.cloudflare.com/billing/manage/budget-alerts/):
+
+1. En **Manage Account**, **Billing**, **Billable Usage**, pulsa **Create budget alert**.
+2. **Nombre:** `cocotta-r2`. **Cantidad:** 1 USD. **Destinatarios:** tu correo.
+3. Pulsa **Save**. Crea otro igual de 5 USD, para saber si sigue creciendo.
+
+**Debes ver** los dos avisos en la lista. Llegan por correo cuando el gasto del mes pasa de esa cantidad, y se reinician cada mes. **No cortan el gasto:** si llega uno, borra lo que sobre, o dímelo. Solo las cuentas de pago por uso tienen estos avisos, que es lo que activa R2.
 
 ## M3-2. El cubo, en la Unión Europea
 
@@ -1067,13 +1073,13 @@ En la página de R2, dentro de **Account Details**, pulsa **Manage** junto a **A
 
 | Valor | Qué es | Dónde va |
 | --- | --- | --- |
-| **Access Key ID**, 32 caracteres | El nombre de la clave. No es un secreto | Una variable de GitHub |
+| **Access Key ID**, 32 caracteres | El nombre de la clave | Un secreto de GitHub, para que sus registros públicos no lo enseñen |
 | **Secret Access Key**, 64 caracteres | **El secreto** | Secret Manager, sin pasar por ningún chat, archivo ni comando |
 
-En Git Bash, en la raíz del repositorio, pega antes los dos bloques del [paso M2-1](#m2-1-las-variables-e-identity-platform). Después, el identificador, con tu valor:
+En Git Bash, en la raíz del repositorio, pega antes los dos bloques del [paso M2-1](#m2-1-las-variables-e-identity-platform). Después, el identificador. El comando lo pide sin enseñarlo: pégalo y pulsa Intro.
 
 ```sh
-gh variable set PHOTO_STORAGE_ACCESS_KEY_ID --repo "$GITHUB_REPOSITORY" --body "tu Access Key ID"
+gh secret set PHOTO_STORAGE_ACCESS_KEY_ID --repo "$GITHUB_REPOSITORY"
 ```
 
 Y el secreto, que **nunca se escribe dentro de un comando:**
@@ -1115,7 +1121,7 @@ Y el secreto, que **nunca se escribe dentro de un comando:**
 En la misma terminal:
 
 ```sh
-gh variable get PHOTO_STORAGE_ACCESS_KEY_ID --repo "$GITHUB_REPOSITORY" | grep -cE '^[0-9a-f]{32}$'
+gh secret list --repo "$GITHUB_REPOSITORY" | grep -c PHOTO_STORAGE_ACCESS_KEY_ID
 gcloud secrets versions list "$PHOTO_SECRET" --filter='state=ENABLED' --format='value(name)'
 gcloud secrets get-iam-policy "$PHOTO_SECRET" --format='value(bindings.members)'
 ```

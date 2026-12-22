@@ -115,10 +115,16 @@ function countOf(text: string): number | null {
   return /^\d+$/u.test(digits) ? Number(digits) : Number.NaN;
 }
 
+/** «1.500» or «1.234,5»: in Spanish, a point before three digits is of thousands, and not a decimal one. */
+const WITH_THOUSANDS = /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/u;
+
 /** A quantity as it is written, with a comma or a point; `null` if empty, `NaN` if it is no number. */
 export function quantityOf(text: string): number | null {
   const written = text.trim();
   if (written === '') return null;
+  if (WITH_THOUSANDS.test(written)) {
+    return Number(written.replaceAll('.', '').replace(',', '.'));
+  }
   return /^\d+(?:[.,]\d+)?$/u.test(written) ? Number(written.replace(',', '.')) : Number.NaN;
 }
 

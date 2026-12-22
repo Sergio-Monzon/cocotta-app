@@ -8,6 +8,7 @@ import { clearSavedRecipe, handOverDeletedRecipe, peekSavedRecipe } from './reci
 import { RECIPES_PATH } from './recipe-routes';
 import { RecipeNoticeView, RecipeView } from './recipe-view';
 import { deleteRecipe, loadRecipe, type RecipeErrorId, type RecipeOutcome } from './recipes';
+import { forgetUnsaved } from './unsaved-recipes';
 
 interface RecipeContainerProps {
   /** The id of the recipe, from the address. */
@@ -16,6 +17,8 @@ interface RecipeContainerProps {
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
+  /** The account signed in, whose unsaved recipes stay in this browser (D-FORMRECOVERY). */
+  accountId: () => string | undefined;
 }
 
 interface Deletion {
@@ -28,7 +31,7 @@ interface Deletion {
  * to «Mis recetas», in its place in the history, so that «Atrás» never comes back to a recipe that is
  * no longer there.
  */
-export function RecipeContainer({ id, client, reportError }: RecipeContainerProps) {
+export function RecipeContainer({ id, client, reportError, accountId }: RecipeContainerProps) {
   const [, navigate] = useLocation();
   const [load, setLoad] = useState<RecipeOutcome | { readonly kind: 'loading' }>({
     kind: 'loading',
@@ -64,6 +67,8 @@ export function RecipeContainer({ id, client, reportError }: RecipeContainerProp
     setDeletion({ step: 'deleting' });
     const errorId = await deleteRecipe({ client }, id);
     deleting.current = false;
+    // What the person left halfway in it goes too: they do not want the recipe.
+    if (errorId === undefined) forgetUnsaved(accountId(), id);
     if (!onScreen.current) return;
     if (errorId !== undefined) {
       setDeletion({ step: 'idle', errorId });

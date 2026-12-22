@@ -13,6 +13,7 @@ const PHOTO = `/recipes/${ID}/photo`;
 const revoke = vi.fn();
 
 beforeEach(() => {
+  localStorage.clear();
   revoke.mockClear();
   clearSavedRecipe();
   localStorage.clear();
