@@ -214,3 +214,4 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **RED y GREEN:** `secondsUntilFree` (3), `RetryLaterError` (2), la cuota de fotos con su espera, la de recetas por HTTP con `Retry-After`, CORS, y en la web `waitValues` (5) y los textos (4).
   - **Pendiente del PO:** los textos finales y el ADR.
   - Risk: item 3 (CORS expone una cabecera más; el puerto de las cuotas cambia de forma), item 4 (las cuotas siguen sin bloqueo).
+- **L67** · 2026-12-22 · **El PO aprueba los textos y el ADR-0017:** «si, apruebo los textos y el ADR». El ADR pasa a _aceptada_ y los tres textos entran en la lámina G2.

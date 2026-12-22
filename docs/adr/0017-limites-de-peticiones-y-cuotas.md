@@ -1,6 +1,6 @@
 # ADR-0017 · Los límites de peticiones y las cuotas diarias: en la API, en memoria y en la base de datos
 
-**Estado:** propuesta · **Fecha:** 2026-12-21 · **Decide:** Product Owner · **Registro:** M3 (cierre), con la decisión del PO del 21/12/2026 D-RATELIMIT; las cifras y la forma de contarlas son elecciones técnicas de Claude · **Completa:** [ADR-0007](0007-despliegue.md), [ADR-0015](0015-recetas-ingredientes-y-alergenos.md) y [ADR-0016](0016-fotos-de-las-recetas.md)
+**Estado:** aceptada el 2026-12-22, con la hora exacta y las 100 fotos · **Fecha:** 2026-12-21 · **Decide:** Product Owner · **Registro:** M3 (cierre), con la decisión del PO del 21/12/2026 D-RATELIMIT; las cifras y la forma de contarlas son elecciones técnicas de Claude · **Completa:** [ADR-0007](0007-despliegue.md), [ADR-0015](0015-recetas-ingredientes-y-alergenos.md) y [ADR-0016](0016-fotos-de-las-recetas.md)
 
 ## Contexto
 
