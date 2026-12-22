@@ -33,6 +33,8 @@ const draft = (changes: Partial<RecipeDraft> = {}): RecipeDraft => ({
   ...changes,
 });
 
+const time = (hours: string, minutes: string) => ({ hours, minutes });
+
 function errorsOf(changes: Partial<RecipeDraft>) {
   const checked = checkDraft(draft(changes));
   return checked.ok ? {} : checked.errors;
@@ -63,9 +65,9 @@ describe('checkDraft (UXP-1 and D-RECIPELIMITS)', () => {
           { key: 'a', text: 'Remueve.' },
           { key: 'b', text: ' ' },
         ],
-        activeMinutes: '75',
-        // As G2 writes it in the error of the field.
-        totalMinutes: '10 080',
+        activeTime: { hours: '1', minutes: '15' },
+        // Seven days, all of them in one field and with the space of its thousands.
+        totalTime: { hours: '', minutes: '10 080' },
         servings: ' 6 ',
         difficulty: 'hard',
         addedAllergens: ['celery'],
@@ -89,16 +91,36 @@ describe('checkDraft (UXP-1 and D-RECIPELIMITS)', () => {
     [{ title: '' }, { title: 'receta.form.error.titulo' }],
     [{ title: 'ab' }, { title: 'receta.form.error.titulo.corto' }],
     [{ ingredients: [] }, { ingredients: 'receta.form.error.ingredientes' }],
-    [{ activeMinutes: '0' }, { activeMinutes: 'receta.form.tiempo.activo.error' }],
-    [{ activeMinutes: 'una hora' }, { activeMinutes: 'receta.form.tiempo.activo.error' }],
-    [{ totalMinutes: '10081' }, { totalMinutes: 'receta.form.tiempo.total.error' }],
+    [{ activeTime: time('0', '0') }, { activeTime: 'receta.form.tiempo.activo.error' }],
+    [{ activeTime: time('una', '') }, { activeTime: 'receta.form.tiempo.activo.error' }],
+    [{ activeTime: time('24', '1') }, { activeTime: 'receta.form.tiempo.activo.error' }],
+    [{ totalTime: time('1,5', '') }, { totalTime: 'receta.form.tiempo.total.error' }],
+    [{ totalTime: time('1', 'x') }, { totalTime: 'receta.form.tiempo.total.error' }],
+    [{ totalTime: time('168', '1') }, { totalTime: 'receta.form.tiempo.total.error' }],
+    // Said under the second one, which is the last that the person wrote.
     [
-      { activeMinutes: '30', totalMinutes: '20' },
-      { totalMinutes: 'receta.form.tiempo.total.error.menor' },
+      { activeTime: time('2', '30'), totalTime: time('1', '') },
+      { activeTime: 'receta.form.tiempo.activo.error.mayor' },
     ],
     [{ servings: '2,5' }, { servings: 'receta.form.raciones.error' }],
   ] as const)('says what is wrong with %o', (changes, errors) => {
     expect(errorsOf(changes)).toEqual(errors);
+  });
+
+  // Nobody has to turn hours into minutes: any of the two fields will do.
+  it.each([
+    [time('', ''), null],
+    [time('', '45'), 45],
+    [time('', '90'), 90],
+    [time('1', ''), 60],
+    [time('1', '30'), 90],
+    [time('0', '5'), 5],
+    [time(' 4 ', ' 30 '), 270],
+    [time('24', ''), 1_440],
+    [time('168', '0'), 10_080],
+  ])('reads %o as %s minutes', (totalTime, minutes) => {
+    const checked = checkDraft(draft({ totalTime }));
+    expect(checked).toMatchObject({ ok: true, request: { totalMinutes: minutes } });
   });
 
   it('says everything at once', () => {
@@ -149,6 +171,20 @@ describe('draftOf', () => {
       },
     });
   });
+
+  it.each([
+    [75, 270, time('1', '15'), time('4', '30')],
+    [null, 45, time('', ''), time('', '45')],
+    [60, null, time('1', ''), time('', '')],
+    [1_440, 10_080, time('24', ''), time('168', '')],
+  ])(
+    'writes %s and %s minutes in hours and minutes, and saves the same',
+    (activeMinutes, totalMinutes, activeTime, totalTime) => {
+      const written = draftOf({ ...saved, activeMinutes, totalMinutes });
+      expect(written).toMatchObject({ activeTime, totalTime });
+      expect(checkDraft(written)).toMatchObject({ request: { activeMinutes, totalMinutes } });
+    },
+  );
 
   it('gives each step a key of its own, and a first one to write in if there is none', () => {
     const { steps } = draftOf(saved);

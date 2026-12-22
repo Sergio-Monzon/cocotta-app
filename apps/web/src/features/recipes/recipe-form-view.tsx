@@ -9,6 +9,7 @@ import { Checkbox } from '../../shared/ui/atoms/checkbox/checkbox';
 import { IconButton } from '../../shared/ui/atoms/icon-button/icon-button';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
+import { DurationField } from '../../shared/ui/molecules/duration-field/duration-field';
 import { RadioGroup } from '../../shared/ui/molecules/radio-group/radio-group';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { TextArea } from '../../shared/ui/molecules/text-area/text-area';
@@ -19,6 +20,7 @@ import { IngredientLine } from './ingredient-line';
 import { IngredientSheet, type SearchIngredients } from './ingredient-sheet';
 import {
   DRAFT_FIELDS,
+  isWritten,
   newKey,
   type Allergen,
   type DraftErrors,
@@ -160,6 +162,7 @@ export function RecipeFormView({
             src={photoSrc}
             errorId={photoErrorId}
             waitValues={waitValues}
+            title={draft.title}
             alt={draft.photoAlt}
             onAlt={(photoAlt) => {
               set({ photoAlt });
@@ -272,6 +275,30 @@ function focusOn(form: HTMLFormElement | null, place: string): void {
   (at?.querySelector<HTMLElement>('input, textarea') ?? at?.querySelector('button'))?.focus();
 }
 
+/**
+ * Something of the form that shows only to whoever asks for it, with a button that then goes away: the
+ * focus goes to the first field of what it showed. `initially`, it shows what is already written.
+ */
+function useRevealed<Place extends HTMLElement>(initially: boolean) {
+  const [revealed, setRevealed] = useState(initially);
+  const place = useRef<Place>(null);
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    if (pressed.current) place.current?.querySelector<HTMLElement>('input, button')?.focus();
+    pressed.current = false;
+  }, [revealed]);
+  return {
+    revealed,
+    setRevealed,
+    place,
+    /** What its button does. */
+    reveal: () => {
+      pressed.current = true;
+      setRevealed(true);
+    },
+  };
+}
+
 /** The prop of a field with an error, or none: the field tells both apart. */
 const errorOf = (errorId: MessageId | undefined) => (errorId === undefined ? {} : { errorId });
 
@@ -291,6 +318,8 @@ interface PhotoProps {
   src: string | null;
   errorId: PhotoErrorId | undefined;
   waitValues: WaitValues | undefined;
+  /** The title of the recipe, which names the photo until its author says what it shows. */
+  title: string;
   /** What it shows, as its author writes it. */
   alt: string;
   onAlt: (alt: string) => void;
@@ -302,19 +331,34 @@ interface PhotoProps {
 /**
  * The photo (rc7), which is seen before it is sent. The browser's own field for a file has a text that
  * the catalog does not write, so a button opens it and the field stays out of sight and of the way.
+ *
+ * Almost nobody would say what it shows, or would repeat the title, so only whoever wants to is asked.
+ * Until then its name is the one of the page of the recipe.
  */
-function Photo({ src, errorId, waitValues, alt, onAlt, onChoose, onRemove, onBroken }: PhotoProps) {
+function Photo({
+  src,
+  errorId,
+  waitValues,
+  title,
+  alt,
+  onAlt,
+  onChoose,
+  onRemove,
+  onBroken,
+}: PhotoProps) {
+  const intl = useIntl();
   const labelTextId = useId();
+  const { revealed, setRevealed, place, reveal } = useRevealed<HTMLDivElement>(alt !== '');
+  // The photo that the description was written for: another one asks to look at it again.
+  const [described, setDescribed] = useState(src);
+  if (described === null && src !== null) setDescribed(src);
+  const changed = alt !== '' && src !== null && described !== null && src !== described;
+  const titulo = title.trim();
+  const automatic =
+    titulo === ''
+      ? intl.formatMessage({ id: 'receta.foto.alt.sin_titulo' })
+      : intl.formatMessage({ id: 'receta.foto.alt' }, { titulo });
   const file = useRef<HTMLInputElement>(null);
-  const choose = (
-    <div data-focus="photo" className={styles.wide}>
-      <Button
-        variant="secondary"
-        labelId={src === null ? 'receta.form.foto.elegir' : 'receta.form.foto.cambiar'}
-        onClick={() => file.current?.click()}
-      />
-    </div>
-  );
   return (
     // The group says what «Quitarla» takes out.
     <div role="group" aria-labelledby={labelTextId} className={styles.photo}>
@@ -333,34 +377,68 @@ function Photo({ src, errorId, waitValues, alt, onAlt, onChoose, onRemove, onBro
           if (chosen !== undefined) onChoose(chosen);
         }}
       />
-      {src === null ? (
-        <>
-          {choose}
-          <p className={styles.help}>
-            <FormattedMessage id="receta.form.foto.ayuda" />
-          </p>
-        </>
-      ) : (
-        <>
-          <RecipePhoto src={src} alt={alt} size="detail" onBroken={onBroken} />
-          <div className={styles.columns}>
-            {choose}
-            <Button variant="neutral" labelId="receta.form.foto.quitar" onClick={onRemove} />
-          </div>
-        </>
+      {src !== null && (
+        <RecipePhoto
+          src={src}
+          alt={alt === '' ? automatic : alt}
+          size="detail"
+          onBroken={onBroken}
+        />
+      )}
+      {/* One button all along, so that it keeps the focus when the first photo comes. */}
+      <div className={src === null ? styles.wide : styles.columns}>
+        <div data-focus="photo" className={styles.wide}>
+          <Button
+            variant="secondary"
+            labelId={src === null ? 'receta.form.foto.elegir' : 'receta.form.foto.cambiar'}
+            onClick={() => file.current?.click()}
+          />
+        </div>
+        {src !== null && (
+          <Button
+            variant="neutral"
+            labelId="receta.form.foto.quitar"
+            onClick={() => {
+              setRevealed(false);
+              setDescribed(null);
+              onRemove();
+            }}
+          />
+        )}
+      </div>
+      {src === null && (
+        <p className={styles.help}>
+          <FormattedMessage id="receta.form.foto.ayuda" />
+        </p>
       )}
       <Status tone="error">
         {errorId !== undefined && <FormattedMessage id={errorId} values={{ ...waitValues }} />}
       </Status>
-      {src !== null && (
-        <TextField
-          labelId="receta.form.foto.alt"
-          helpId="receta.form.foto.alt.ayuda"
-          value={alt}
-          onChange={onAlt}
-          maxLength={RECIPE_LIMITS.photoAlt}
-        />
-      )}
+      <Status tone="info">{changed && <FormattedMessage id="receta.form.foto.cambiada" />}</Status>
+      {src !== null &&
+        (revealed || alt !== '' ? (
+          <div ref={place}>
+            <TextField
+              labelId="receta.form.foto.alt"
+              helpId="receta.form.foto.alt.ayuda"
+              value={alt}
+              onChange={(text) => {
+                // Emptied, it stays to write in.
+                setRevealed(true);
+                setDescribed(src);
+                onAlt(text);
+              }}
+              maxLength={RECIPE_LIMITS.photoAlt}
+            />
+          </div>
+        ) : (
+          <Button
+            variant="neutral"
+            icon="plus"
+            labelId="receta.form.foto.describir"
+            onClick={reveal}
+          />
+        ))}
     </div>
   );
 }
@@ -546,37 +624,50 @@ function Steps({ draft, set, goTo }: PartProps) {
   );
 }
 
-/** The times and the servings (rc8). */
+/**
+ * The times and the servings (rc8). One question is enough for most recipes, so the time spent cooking
+ * shows only to whoever asks for it, or when the recipe already has it.
+ */
 function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: DraftErrors }) {
+  const { totalTime, activeTime } = draft;
+  const { revealed, setRevealed, place, reveal } = useRevealed<HTMLDivElement>(
+    isWritten(activeTime),
+  );
   return (
     <Section titleId="receta.form.tiempo">
-      <div className={styles.columns}>
-        <div data-focus="activeMinutes">
-          <TextField
-            kind="count"
-            labelId="receta.form.tiempo.activo"
-            value={draft.activeMinutes}
-            onChange={(activeMinutes) => {
-              set({ activeMinutes });
-            }}
-            {...errorOf(errors.activeMinutes)}
-          />
-        </div>
-        <div data-focus="totalMinutes">
-          <TextField
-            kind="count"
-            labelId="receta.form.tiempo.total"
-            value={draft.totalMinutes}
-            onChange={(totalMinutes) => {
-              set({ totalMinutes });
-            }}
-            {...errorOf(errors.totalMinutes)}
-          />
-        </div>
+      <div data-focus="totalTime">
+        <DurationField
+          legendId="receta.form.tiempo.total"
+          helpId="receta.form.tiempo.total.ayuda"
+          value={totalTime}
+          onChange={(time) => {
+            set({ totalTime: time });
+          }}
+          {...errorOf(errors.totalTime)}
+        />
       </div>
-      <p className={styles.help}>
-        <FormattedMessage id="receta.form.tiempo.ayuda" />
-      </p>
+      {revealed || isWritten(activeTime) ? (
+        <div ref={place} data-focus="activeTime">
+          <DurationField
+            legendId="receta.form.tiempo.activo"
+            helpId="receta.form.tiempo.activo.ayuda"
+            value={activeTime}
+            onChange={(time) => {
+              // Emptied, it stays to write in.
+              setRevealed(true);
+              set({ activeTime: time });
+            }}
+            {...errorOf(errors.activeTime)}
+          />
+        </div>
+      ) : (
+        <Button
+          variant="neutral"
+          icon="plus"
+          labelId="receta.form.tiempo.activo.anadir"
+          onClick={reveal}
+        />
+      )}
       <div data-focus="servings">
         <TextField
           kind="count"
@@ -601,14 +692,7 @@ function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: Dra
 function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
   const intl = useIntl();
   const { ingredients, addedAllergens } = draft;
-  const [adding, setAdding] = useState(addedAllergens.length > 0);
-  // The button that shows the checkboxes goes away, so the first of them takes its focus.
-  const others = useRef<HTMLFieldSetElement>(null);
-  const pressed = useRef(false);
-  useLayoutEffect(() => {
-    if (pressed.current) others.current?.querySelector('button')?.focus();
-    pressed.current = false;
-  }, [adding]);
+  const { revealed, place, reveal } = useRevealed<HTMLFieldSetElement>(addedAllergens.length > 0);
   const fixed = allergenReasons(ingredients);
   const isFixed = (allergen: Allergen) => fixed.some((reason) => reason.allergen === allergen);
   const nameOf = (allergen: Allergen) => intl.formatMessage({ id: allergenNameId(allergen) });
@@ -653,9 +737,9 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
         live
       />
       {offered &&
-        (adding ? (
+        (revealed ? (
           <div>
-            <fieldset ref={others} aria-describedby={helpTextId} className={styles.others}>
+            <fieldset ref={place} aria-describedby={helpTextId} className={styles.others}>
               <legend className={styles.label}>
                 <FormattedMessage id="receta.form.alergenos.otros" />
               </legend>
@@ -684,10 +768,7 @@ function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
             variant="neutral"
             icon="plus"
             labelId="receta.form.alergenos.otros"
-            onClick={() => {
-              pressed.current = true;
-              setAdding(true);
-            }}
+            onClick={reveal}
           />
         ))}
     </Section>

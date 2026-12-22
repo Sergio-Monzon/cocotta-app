@@ -4,7 +4,13 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hitos M0, M1 y M2 cerrados.** La demo pública, con la versión `v0.3.0`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene cuentas con invitación: alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta. También tiene cuatro temas y ajustes de accesibilidad que siguen a la persona en cada dispositivo. Las recetas llegan en M3. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
+**Hitos M0, M1, M2 y M3 cerrados.** La demo pública, con la versión `v0.4.0`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene:
+
+- **Recetas privadas:** crear, ver, editar y borrar, con foto, dificultad y una lista de 905 ingredientes que declara sola los alérgenos. La lista está declarada, no verificada por ninguna persona experta.
+- **Cuentas con invitación:** alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta.
+- **Accesibilidad:** cuatro temas y ajustes que siguen a la persona en cada dispositivo.
+
+Publicar recetas y explorar las de otras personas llega en M4. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
 
 ## Cuenta de prueba
 

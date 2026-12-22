@@ -2,13 +2,18 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
-import { addMilk, button, ID, json, openForm, press, SAVED, write } from './recipe-form-page';
+import { draftOf } from '../../../src/features/recipes/recipe-draft';
+import { keepUnsaved, unsavedRecipes } from '../../../src/features/recipes/unsaved-recipes';
+import { addMilk, ANA, button, ID, json, openForm, press, SAVED, write } from './recipe-form-page';
 
 // The photo in the form of a recipe (G2 § 16, rc7; D-PHOTOS), as a person chooses it and sends it.
 
 const PREVIEW = 'blob:http://localhost/preview';
 const STORED = { large: 'https://photos.test/large.webp', small: 'https://photos.test/small.webp' };
 const PHOTO = `/recipes/${ID}/photo`;
+
+const ALT = 'Qué se ve en la foto (opcional)';
+const CHANGED = /has cambiado la foto\. Revisa que la descripción siga valiendo\./;
 
 const revoke = vi.fn();
 
@@ -58,17 +63,73 @@ describe('choosing a photo', () => {
     expect(field?.accept).toBe('image/jpeg,image/png,image/webp');
   });
 
-  it('shows it before it is sent, with a field to say what it shows', () => {
-    const { sent } = openForm('/recipes/new');
-    expect(screen.queryByLabelText('Qué se ve en la foto (opcional)')).toBeNull();
+  // Whoever does not see it knows that it is there, also before saying anything of it.
+  it('shows it before it is sent, with the name that its page would give it', () => {
+    openForm('/recipes/new');
+    choose(jpeg());
+    expect(photo()).toBe(PREVIEW);
+    expect(screen.getByRole('img', { name: 'Foto de la receta' })).toBeDefined();
+
+    write('Título', ' Croquetas ');
+
+    expect(screen.getByRole('img', { name: 'Foto de la receta: Croquetas' })).toBeDefined();
+  });
+
+  it('keeps the focus on the button that chose it, which now changes it', () => {
+    openForm('/recipes/new');
+    button('Elegir una foto').focus();
 
     choose(jpeg());
 
-    expect(photo()).toBe(PREVIEW);
-    expect(button('Cambiar la foto')).toBeDefined();
-    write('Qué se ve en la foto (opcional)', 'Un plato');
+    expect(document.activeElement).toBe(button('Cambiar la foto'));
+  });
+
+  it('asks what it shows only to whoever wants to say it', () => {
+    const { sent } = openForm('/recipes/new');
+    expect(screen.queryByRole('button', { name: 'Describir la foto' })).toBeNull();
+    choose(jpeg());
+    expect(screen.queryByLabelText(ALT)).toBeNull();
+
+    press('Describir la foto');
+
+    expect(document.activeElement).toBe(screen.getByLabelText(ALT));
+    expect(screen.queryByRole('button', { name: 'Describir la foto' })).toBeNull();
+    write(ALT, 'Un plato');
     expect(screen.getByRole('img', { name: 'Un plato' })).toBeDefined();
     expect(sent).toEqual([]);
+    // Emptied, it is still there to write in.
+    write(ALT, '');
+    expect(screen.getByLabelText(ALT)).toBeDefined();
+  });
+
+  // Until now, a photo could keep the words of the one before it.
+  it('asks to look again at what was said of another photo, until someone does', () => {
+    openForm('/recipes/new');
+    choose(jpeg());
+    press('Describir la foto');
+    write(ALT, 'Un plato');
+    expect(screen.queryByText(CHANGED)).toBeNull();
+
+    URL.createObjectURL = () => 'blob:http://localhost/another';
+    choose(jpeg('another'));
+
+    expect(screen.getByText(CHANGED)).toBeDefined();
+    expect(screen.getByLabelText<HTMLInputElement>(ALT).value).toBe('Un plato');
+    write(ALT, 'Una fuente');
+    expect(screen.queryByText(CHANGED)).toBeNull();
+  });
+
+  it('takes out with a photo what was said of it', () => {
+    openForm('/recipes/new');
+    choose(jpeg());
+    press('Describir la foto');
+    write(ALT, 'Un plato');
+
+    press('Quitarla');
+    choose(jpeg());
+
+    expect(screen.getByRole('img', { name: 'Foto de la receta' })).toBeDefined();
+    expect(button('Describir la foto')).toBeDefined();
   });
 
   it('takes it out, and gives the focus to the button that chooses another', () => {
@@ -240,6 +301,57 @@ describe('the photo that a recipe already has', () => {
     press('Guardar la receta');
     expect(await screen.findByText(/pero la foto no se ha podido quitar/)).toBeDefined();
     expect(screen.queryByText(/no se ha podido subir/)).toBeNull();
+  });
+
+  it('has its description open, and saves none once the photo goes', async () => {
+    const { sent } = openForm(`/recipes/${ID}/edit`, answers);
+    expect((await screen.findByLabelText<HTMLInputElement>(ALT)).value).toBe('Un plato');
+
+    press('Quitarla');
+    press('Guardar la receta');
+
+    await screen.findByText(/receta guardada\./);
+    expect(sent[0]?.body).toMatchObject({ photoAlt: '' });
+  });
+
+  // The photo is still there until it is saved, and so is what was said of it.
+  it('keeps its description when the person takes it out and then leaves', async () => {
+    openForm(`/recipes/${ID}/edit`, answers);
+    await screen.findByLabelText('Título');
+
+    press('Quitarla');
+
+    expect(unsavedRecipes(ANA)).toEqual([]);
+  });
+
+  it('does not come back when the one chosen in its place cannot be opened', async () => {
+    openForm(`/recipes/${ID}/edit`, answers);
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+    choose(jpeg());
+
+    fireEvent.error(document.querySelector('form img') as HTMLImageElement);
+
+    expect(screen.getByText(/no hemos podido abrir esa foto/)).toBeDefined();
+    expect(photo()).toBeUndefined();
+  });
+
+  it('comes back, with its description, when the person discards the changes', async () => {
+    keepUnsaved(ANA, {
+      key: ID,
+      recipeId: ID,
+      draft: { ...draftOf(SAVED), title: 'Otra' },
+    });
+    const { sent } = openForm(`/recipes/${ID}/edit`, answers);
+    await screen.findByLabelText('Título');
+    press('Quitarla');
+
+    press('Descartar los cambios');
+
+    expect(photo()).toBe(STORED.large);
+    press('Guardar la receta');
+    await screen.findByText(/receta guardada\./);
+    expect(sent).toMatchObject([{ key: `PUT /recipes/${ID}`, body: { photoAlt: 'Un plato' } }]);
   });
 
   it('goes only once the recipe is saved', async () => {

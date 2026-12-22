@@ -28,8 +28,8 @@ const EMPTY: RecipeDraft = {
   photoAlt: '',
   ingredients: [],
   steps: [{ key: 'a', text: '' }],
-  activeMinutes: '',
-  totalMinutes: '',
+  totalTime: { hours: '', minutes: '' },
+  activeTime: { hours: '', minutes: '' },
   servings: '',
   difficulty: undefined,
   addedAllergens: [],
@@ -49,8 +49,8 @@ const WHOLE: RecipeDraft = {
     { key: 'b', text: 'Añade la harina y tuéstala sin que coja color.' },
     { key: 'c', text: '' },
   ],
-  activeMinutes: '75',
-  totalMinutes: '270',
+  totalTime: { hours: '4', minutes: '30' },
+  activeTime: { hours: '1', minutes: '15' },
   servings: '6',
   difficulty: 'hard',
   addedAllergens: ['celery'],
@@ -107,6 +107,19 @@ export const Empty: Story = { args: { draft: EMPTY } };
 /** rc7 to rc9: allergens that nobody can take out, a label to read and an unknown ingredient. */
 export const Whole: Story = { args: { editing: true, photoSrc: DRAWING } };
 
+/** What its author says of the photo, and only one time: 45 minutes. */
+export const Described: Story = {
+  args: {
+    photoSrc: DRAWING,
+    draft: {
+      ...WHOLE,
+      photoAlt: 'En un cuenco de barro, con perejil',
+      totalTime: { hours: '', minutes: '45' },
+      activeTime: { hours: '', minutes: '' },
+    },
+  },
+};
+
 /** It goes on by itself with what was not saved, as after loading the page again. */
 export const Resumed: Story = {
   args: { editing: true, photoSrc: DRAWING, onDiscardChanges: () => undefined },
@@ -124,13 +137,18 @@ export const PhotoNotSaved: Story = {
 /** Everything that can be wrong at once. */
 export const Wrong: Story = {
   args: {
-    draft: { ...EMPTY, activeMinutes: 'x', totalMinutes: '0', servings: '99' },
+    draft: {
+      ...EMPTY,
+      totalTime: { hours: '0', minutes: '' },
+      activeTime: { hours: 'x', minutes: '' },
+      servings: '99',
+    },
     refusals: 1,
     errors: {
       title: 'receta.form.error.titulo',
       ingredients: 'receta.form.error.ingredientes',
-      activeMinutes: 'receta.form.tiempo.activo.error',
-      totalMinutes: 'receta.form.tiempo.total.error',
+      totalTime: 'receta.form.tiempo.total.error',
+      activeTime: 'receta.form.tiempo.activo.error',
       servings: 'receta.form.raciones.error',
     },
   },

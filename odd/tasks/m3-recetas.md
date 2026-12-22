@@ -34,6 +34,8 @@ Salen del Plan del TFM de la bóveda (§ 2, § 3 y la fila M3, 4-5,5 semanas) y 
 - **S9 · Seguridad.** Cada endpoint entra en la matriz de autorización y tiene su prueba con otra cuenta, con la skill `new-endpoint`. `security-review` en el PR de las fotos y al cerrar M3.
 - **S10 · Legal.** P-42, los nombres de los 14 alérgenos, está marcado «antes de M3» y sigue abierto. Mientras tanto se usan los del catálogo, y nadie real entra en la demo.
 
+- **S11 · El tiempo y la foto, más simples** (D-SIMPLEFORM, después de `v0.4.0`). El tiempo se pregunta en horas y minutos: «¿En cuánto tiempo está lista? (opcional)» siempre a la vista, y «¿Cuánto tiempo pasas cocinando? (opcional)» tras el botón «Añadir cuánto pasas cocinando». La descripción de la foto, tras «Describir la foto», con la ayuda «Descríbela para quien no puede verla.». Una receta guardada se abre y se guarda sin perder ni redondear nada. La ficha dice «cocinando» en lugar de «activo», y una sola línea si los dos tiempos son iguales. La API y la base de datos no cambian.
+
 ## Tasks
 
 Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y su commit al empezar.
@@ -49,13 +51,14 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - [x] T8.1 — «Mis recetas», la ficha y borrar (rc1, rc2, rc4, rc5 y rc6), y las fotos en la CSP.
   - [x] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
   - [x] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
-- [ ] T9 — R2 y el despliegue, con el PO (S7). Ruta: directa.
+- [x] T9 — R2 y el despliegue, con el PO (S7). Ruta: directa.
   - [x] T9.1 — La CI, sus comprobaciones y la guía: parte 3 de `docs/despliegue.md`.
-  - [ ] T9.2 — El PO crea el cubo y su clave (M3-1 a M3-4), **antes** de fusionar `develop` en `main`: la API no arranca sin ellos.
-- [ ] T10 — El cierre. Ruta: directa.
+  - [x] T9.2 — El PO crea el cubo y su clave (M3-1 a M3-4), **antes** de fusionar `develop` en `main`: la API no arranca sin ellos. Hecho el 22/12/2026.
+- [x] T10 — El cierre. Ruta: directa.
   - [x] T10.1 — `security-review`, verificación y Stryker sobre alérgenos (L61), con sus arreglos (PR #95) y los límites (PR #98).
   - [x] T10.2 — Medidas, criterios, avisos abiertos y nota del hito (L68 a L70).
-  - [ ] T10.3 — Tras T9.2: el PR de `develop` a `main`, Lighthouse y el tag `v0.4.0`, del PO.
+  - [x] T10.3 — Tras T9.2: el PR de `develop` a `main` (#100), Lighthouse y el tag `v0.4.0`, del PO (L71).
+- [ ] T11 — S11, el tiempo y la foto del formulario. Ruta: directa, en `feat/simpler-recipe-form`.
 
 ## Log
 
@@ -250,6 +253,22 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   | S9 · Seguridad | Cumplido | La matriz y su prueba recorren todos los endpoints. `security-review` al cerrar: S1, S2 y S4 corregidos; S3, sin tope por decisión del PO y con cuotas (ADR-0017) |
   | S10 · Legal | Abierto, como estaba previsto | P-42 sigue sin respuesta, y no hay ninguna persona real invitada |
   | La demo `v0.4.0` | Pendiente | Espera a T9.2 |
+
+- **L71** · 2026-12-22 · **La versión `v0.4.0`, y M3 cerrado.** El PO creó el cubo, la clave y los dos avisos de gasto (M3-1 a M3-4), y fusionó el PR #100 de `develop` a `main` (`eb15d63`). El tag anotado `v0.4.0`, del PO, está sobre ese commit.
+  - **El despliegue** (ejecución 51175786216), en verde al primer intento: `End-to-end`, 9 min 58 s; `Component catalog`, 7 min 27 s; `Quality gates`, 5 min 11 s; la API, 2 min 16 s; y la web, 1 min 25 s. El identificador de la clave de R2 sale tapado en los registros públicos.
+  - **M3-5, comprobado por el PO en la demo:** la foto se ve en la ficha, y al borrar la receta el cubo queda vacío. Con eso se cumplen S7 en R2 y el criterio de la demo, que L70 dejaba pendientes.
+  - **La web desplegada,** con Sentry: el JavaScript de entrada, 450,16 kB, 138,35 kB con gzip (434,26 y 133,59 en M2), y el precache, 64 entradas y 957,05 KiB (54 y 876,52).
+  - **Lighthouse** pasa sus cuatro umbrales. Sus puntuaciones no se han leído: están en el archivo `lighthouse-report` de la ejecución.
+- **L72** · 2026-12-22 · **Dos mejoras que pide el PO tras usar la demo:** «he visto posibles mejoras. Los usuarios no creo que vayan a rellenar que se ve en la foto y si lo rellenan posiblemente pongan lo mismo que en el titulo. Ademas de que es complicado hacer que el tiempo en activo y total se rellene en minutos. Hay que ver maneras de simplificarlo para el usuario». Van aparte de `v0.4.0`, antes de M4. «Si hace falta consultalo con diseño y accesibilidad»: en consulta, con dos agentes por separado.
+- **L73** · 2026-12-22 · **D-SIMPLEFORM, con diseño y accesibilidad.** Los dos, por separado, rechazan el borrador de Claude (opciones de un toque y una casilla) y coinciden en horas y minutos, con el tiempo cocinando tras un botón. El PO aprueba el boceto (bóveda, `bc44c99`): «Los bocetos los veo bien, los textos revisalos porque el de que se ve en la foto lo veo demasiado explicativo»; después, «Prefiero los textos de antes excepto. Solo quiero cambiar el de ayuda»; y elige entre seis: «Usa «Descríbela para quien no puede verla»».
+  - **Tres fallos de `v0.4.0`,** que encontraron ellos y confirmaron las pruebas en rojo: la descripción de una foto se quedaba al cambiarla o quitarla; la vista previa no tenía nombre para un lector de pantalla; y al elegir la primera foto se perdía el foco.
+  - **RED:** 32 pruebas y el componente sin escribir. **GREEN:** 2.015 de la web, 1.299 del catálogo y 232 recorridos, estos dos con Edge en local. Componente nuevo, `DurationField`, sin ningún valor nuevo: la pregunta usa `typography.body` con el peso de `quantity`.
+  - **Visto en Edge** en los cuatro temas, a 320 px y con el texto al 200 %: nada se sale, y los campos y botones miden 44 px como mínimo.
+  - **Al releer el cambio:** «Quitarla» borraba la descripción en el acto, y cancelar después la perdía. Ahora se va al guardar o al elegir otra foto.
+  - **`code-review` antes del PR,** nivel medio: si la foto elegida tras «Quitarla» no se podía abrir, volvía la guardada y perdía su descripción. Corregido, primero en rojo. «Descartar los cambios» devuelve también la foto.
+  - **Se acepta:** tras un intento fallido, el error entre los dos tiempos se recalcula con cada tecla, como en el resto del formulario, así que puede cambiar antes de terminar de escribir.
+  - **Sin probar:** lectores de pantalla reales, control por voz y personas.
+  - Risk: item 3 (el formato de las copias sin guardar del navegador; una prueba lee las de `v0.4.0`).
 
 ## Avisos abiertos
 

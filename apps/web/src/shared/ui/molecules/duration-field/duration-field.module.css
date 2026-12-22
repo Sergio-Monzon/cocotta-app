@@ -1,0 +1,33 @@
+/* A time in hours and minutes (G2 § 16, rc8): what `text-field.module.css` does not say. All of its
+   values are G1 tokens. */
+
+/* A `fieldset` with no border, no padding and no margin of its own. */
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* The question, one step above the labels of its fields, in the size of `body`. */
+.legend {
+  padding: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-quantity-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+/* Side by side at 320 px, and one under the other with the text at 200 %. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--cc-space-stack-md);
+  margin-top: var(--cc-space-stack-sm);
+}
+
+.error {
+  margin-top: var(--cc-space-stack-sm);
+}

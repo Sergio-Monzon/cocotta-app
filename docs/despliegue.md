@@ -4,6 +4,7 @@ Esta guía crea, una sola vez y en orden, todo lo que necesita el despliegue aut
 
 | Tu caso | Qué seguir |
 | --- | --- |
+| **La demo ya funciona con `v0.4.0`** | Nada: ya tiene las tres partes |
 | **La demo ya funciona con `v0.3.0` o `v0.3.1`** | Solo la [parte 3](#parte-3-las-fotos-de-las-recetas-m3), antes de fusionar `develop` en `main` |
 | **La demo ya funciona con `v0.2.0`** | La [parte 2](#parte-2-identity-platform-y-las-cuentas-m2) y la [parte 3](#parte-3-las-fotos-de-las-recetas-m3), las dos empiezan antes de fusionar `develop` en `main` |
 | **Una demo nueva, desde cero** | Los pasos del 1 al 11; del M2-1 al M2-8; del M3-1 al M3-4; los pasos 12 y 13; y del M2-10 en adelante |

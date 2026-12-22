@@ -43,6 +43,39 @@ describe('the copy in the browser', () => {
     expect(titles()).toEqual(['Arroz con leche', 'Pan']);
   });
 
+  // A copy of v0.4.0 has its times in minutes, as they were written. Losing it would lose the recipe.
+  it('reads what a version with the times in minutes kept', () => {
+    const old = (activeMinutes: string, totalMinutes: string) => ({
+      ...unsaved(activeMinutes),
+      // `undefined` leaves them out of the JSON, as that version did.
+      draft: {
+        ...draft('Croquetas'),
+        ...{ activeTime: undefined, totalTime: undefined, activeMinutes, totalMinutes },
+      },
+    });
+    localStorage.setItem(
+      STORAGE,
+      JSON.stringify({ recipes: [old('75', '270'), old('', 'un rato'), unsaved('new')] }),
+    );
+
+    expect(unsavedRecipes(ANA).map(({ draft: kept }) => [kept.activeTime, kept.totalTime])).toEqual(
+      [
+        [
+          { hours: '1', minutes: '15' },
+          { hours: '4', minutes: '30' },
+        ],
+        [
+          { hours: '', minutes: '' },
+          { hours: '', minutes: 'un rato' },
+        ],
+        [
+          { hours: '', minutes: '' },
+          { hours: '', minutes: '' },
+        ],
+      ],
+    );
+  });
+
   // Somebody else can sign in on the same device.
   it('gives nothing to another account, nor to nobody', () => {
     keepUnsaved(ANA, unsaved('a'));
