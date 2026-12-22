@@ -49,13 +49,13 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - [x] T8.1 — «Mis recetas», la ficha y borrar (rc1, rc2, rc4, rc5 y rc6), y las fotos en la CSP.
   - [x] T8.2 — El formulario y la hoja de ingredientes (rc7 a rc11), sin la foto.
   - [x] T8.3 — La foto en el formulario y recuperar lo no guardado (rc3 y rc7, D-FORMRECOVERY).
-- [ ] T9 — R2 y el despliegue, con el PO (S7). Ruta: directa.
+- [x] T9 — R2 y el despliegue, con el PO (S7). Ruta: directa.
   - [x] T9.1 — La CI, sus comprobaciones y la guía: parte 3 de `docs/despliegue.md`.
-  - [ ] T9.2 — El PO crea el cubo y su clave (M3-1 a M3-4), **antes** de fusionar `develop` en `main`: la API no arranca sin ellos.
-- [ ] T10 — El cierre. Ruta: directa.
+  - [x] T9.2 — El PO crea el cubo y su clave (M3-1 a M3-4), **antes** de fusionar `develop` en `main`: la API no arranca sin ellos. Hecho el 22/12/2026.
+- [x] T10 — El cierre. Ruta: directa.
   - [x] T10.1 — `security-review`, verificación y Stryker sobre alérgenos (L61), con sus arreglos (PR #95) y los límites (PR #98).
   - [x] T10.2 — Medidas, criterios, avisos abiertos y nota del hito (L68 a L70).
-  - [ ] T10.3 — Tras T9.2: el PR de `develop` a `main`, Lighthouse y el tag `v0.4.0`, del PO.
+  - [x] T10.3 — Tras T9.2: el PR de `develop` a `main` (#100), Lighthouse y el tag `v0.4.0`, del PO (L71).
 
 ## Log
 
@@ -250,6 +250,13 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   | S9 · Seguridad | Cumplido | La matriz y su prueba recorren todos los endpoints. `security-review` al cerrar: S1, S2 y S4 corregidos; S3, sin tope por decisión del PO y con cuotas (ADR-0017) |
   | S10 · Legal | Abierto, como estaba previsto | P-42 sigue sin respuesta, y no hay ninguna persona real invitada |
   | La demo `v0.4.0` | Pendiente | Espera a T9.2 |
+
+- **L71** · 2026-12-22 · **La versión `v0.4.0`, y M3 cerrado.** El PO creó el cubo, la clave y los dos avisos de gasto (M3-1 a M3-4), y fusionó el PR #100 de `develop` a `main` (`eb15d63`). El tag anotado `v0.4.0`, del PO, está sobre ese commit.
+  - **El despliegue** (ejecución 51175786216), en verde al primer intento: `End-to-end`, 9 min 58 s; `Component catalog`, 7 min 27 s; `Quality gates`, 5 min 11 s; la API, 2 min 16 s; y la web, 1 min 25 s. El identificador de la clave de R2 sale tapado en los registros públicos.
+  - **M3-5, comprobado por el PO en la demo:** la foto se ve en la ficha, y al borrar la receta el cubo queda vacío. Con eso se cumplen S7 en R2 y el criterio de la demo, que L70 dejaba pendientes.
+  - **La web desplegada,** con Sentry: el JavaScript de entrada, 450,16 kB, 138,35 kB con gzip (434,26 y 133,59 en M2), y el precache, 64 entradas y 957,05 KiB (54 y 876,52).
+  - **Lighthouse** pasa sus cuatro umbrales. Sus puntuaciones no se han leído: están en el archivo `lighthouse-report` de la ejecución.
+- **L72** · 2026-12-22 · **Dos mejoras que pide el PO tras usar la demo:** «he visto posibles mejoras. Los usuarios no creo que vayan a rellenar que se ve en la foto y si lo rellenan posiblemente pongan lo mismo que en el titulo. Ademas de que es complicado hacer que el tiempo en activo y total se rellene en minutos. Hay que ver maneras de simplificarlo para el usuario». Van aparte de `v0.4.0`, antes de M4. «Si hace falta consultalo con diseño y accesibilidad»: en consulta, con dos agentes por separado.
 
 ## Avisos abiertos
 
