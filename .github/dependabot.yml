@@ -36,6 +36,10 @@ updates:
       # typescript-eslint and openapi-typescript do not accept TypeScript 7 yet (CLAUDE.md).
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # jsdom 31.3.0 moved the internals that Vitest 5.1.2 reads to send a File in a request, so every
+      # test that uploads a photo fails (checked on 2026-12-22). Remove it once a Vitest release reads it.
+      - dependency-name: jsdom
+        versions: ['>=31.3.0']
       # Node's types follow Node 24, the version of `.node-version`.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
