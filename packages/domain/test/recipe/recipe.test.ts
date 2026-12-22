@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -186,8 +186,8 @@ describe('parseRecipe, each ingredient (D-INGLINE)', () => {
     expect(violations(line({ quantity }))).toEqual([]);
   });
 
-  it('takes every quantity with two decimals at most', () => {
-    fc.assert(
+  it('takes every quantity with two decimals at most', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 9_999_900 }), (hundredths) => {
         expect(violations(line({ quantity: hundredths / 100 }))).toEqual([]);
       }),
@@ -264,8 +264,8 @@ describe('parseRecipe, the texts', () => {
     expect(texts({ title: 'Jamo\u0301n' }).title).toBe('Jamón');
   });
 
-  it('leaves a tidy recipe as it is', () => {
-    fc.assert(
+  it('leaves a tidy recipe as it is', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: 'grapheme', minLength: 3, maxLength: 60 }),
         fc.array(fc.string({ unit: 'grapheme', maxLength: 60 }), { maxLength: 5 }),

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { ALIAS_CHANGE_INTERVAL_DAYS, aliasChangeWindow } from '../../src/alias/alias-change.js';
@@ -108,8 +108,8 @@ describe('D-ALIASFREQ: once every 30 days, counted in local days', () => {
     expect(window.allowed).toBe(false);
   });
 
-  it('property: never before 29 days, less a change of the clocks, and always after 31', () => {
-    fc.assert(
+  it('property: never before 29 days, less a change of the clocks, and always after 31', async () => {
+    await fc.assert(
       fc.property(
         instant,
         fc.integer({ min: 0, max: 40 * DAY }),
@@ -125,8 +125,8 @@ describe('D-ALIASFREQ: once every 30 days, counted in local days', () => {
     );
   });
 
-  it('property: once allowed, it stays allowed, and the date does not move', () => {
-    fc.assert(
+  it('property: once allowed, it stays allowed, and the date does not move', async () => {
+    await fc.assert(
       fc.property(
         instant,
         fc.integer({ min: 0, max: 40 * DAY }),

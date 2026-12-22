@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { addDays, localDateOf } from '../../src/time-zone/local-date.js';
@@ -38,16 +38,16 @@ describe('The local day of an instant, in a time zone', () => {
     expect(localDateOf(at('2026-09-06T04:00:00Z'), 'America/Santiago')).toBe('2026-09-06');
   });
 
-  it('property: in UTC, it is the date of the ISO form', () => {
-    fc.assert(
+  it('property: in UTC, it is the date of the ISO form', async () => {
+    await fc.assert(
       fc.property(instant, (moment) => {
         expect(localDateOf(moment, 'UTC')).toBe(moment.toISOString().slice(0, 10));
       }),
     );
   });
 
-  it('property: in any zone, it is the day of UTC, the one before or the one after', () => {
-    fc.assert(
+  it('property: in any zone, it is the day of UTC, the one before or the one after', async () => {
+    await fc.assert(
       fc.property(
         instant,
         fc.constantFrom(
@@ -89,10 +89,10 @@ describe('Adding days to a local day', () => {
     expect(() => addDays(text, 1)).toThrow(RangeError);
   });
 
-  it('property: adding twice is adding the sum', () => {
+  it('property: adding twice is adding the sum', async () => {
     const date = fc.integer({ min: 0, max: 2_900_000 }).map((days) => addDays('1970-01-01', days));
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         date,
         fc.integer({ min: -400, max: 400 }),
@@ -104,8 +104,8 @@ describe('Adding days to a local day', () => {
     );
   });
 
-  it('property: a later day compares as later text, so days compare as plain strings', () => {
-    fc.assert(
+  it('property: a later day compares as later text, so days compare as plain strings', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2_900_000 }),
         fc.integer({ min: 1, max: 400 }),

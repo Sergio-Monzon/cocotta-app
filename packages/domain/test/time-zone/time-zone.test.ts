@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { addDays, localDateOf } from '../../src/time-zone/local-date.js';
@@ -57,8 +57,8 @@ describe('D-TZ: an IANA time zone', () => {
     expect(parseTimeZone(text)).toEqual({ ok: false, violation: 'invalid_time_zone' });
   });
 
-  it('property: every zone that `Intl` lists is accepted, and its stored name is stable', () => {
-    fc.assert(
+  it('property: every zone that `Intl` lists is accepted, and its stored name is stable', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...Intl.supportedValuesOf('timeZone')), (timeZone) => {
         const result = parseTimeZone(timeZone);
         if (!result.ok) throw new Error(`${timeZone} should have been accepted`);
@@ -144,8 +144,8 @@ describe('D-TZ: a change of zone counts from the next local day, in the current 
     });
   });
 
-  it('property: a change never moves today, and is in force from the start of its day', () => {
-    fc.assert(
+  it('property: a change never moves today, and is in force from the start of its day', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...ZONES),
         fc.constantFrom(...ZONES),
@@ -165,7 +165,7 @@ describe('D-TZ: a change of zone counts from the next local day, in the current 
     );
   });
 
-  it('property: what is stored fits the checks of the accounts table', () => {
+  it('property: what is stored fits the checks of the accounts table', async () => {
     const pendingAccount = fc.record({
       timeZone: fc.constantFrom(...ZONES),
       pending: fc.option(
@@ -177,7 +177,7 @@ describe('D-TZ: a change of zone counts from the next local day, in the current 
       ),
     });
 
-    fc.assert(
+    await fc.assert(
       fc.property(pendingAccount, fc.constantFrom(...ZONES), instant, (account, requested, now) => {
         const change = scheduleTimeZoneChange(account, requested, now);
         if (!change.ok) throw new Error(`${requested} should have been accepted`);
@@ -206,8 +206,8 @@ describe('D-TZ: the zone in force at an instant', () => {
     expect(effectiveTimeZone(account, at('2026-11-26T23:00:00Z'))).toBe('America/Mexico_City');
   });
 
-  it('property: it changes once, and never back', () => {
-    fc.assert(
+  it('property: it changes once, and never back', async () => {
+    await fc.assert(
       fc.property(instant, instant, (one, other) => {
         const [earlier, later] = one <= other ? [one, other] : [other, one];
         const switched = (moment: Date) => effectiveTimeZone(account, moment) !== 'Europe/Madrid';
@@ -241,8 +241,8 @@ describe('D-TZ: the zone of the account as it stands at an instant', () => {
     });
   });
 
-  it('property: it keeps the zone in force, and settling twice changes nothing more', () => {
-    fc.assert(
+  it('property: it keeps the zone in force, and settling twice changes nothing more', async () => {
+    await fc.assert(
       fc.property(instant, (now) => {
         const settled = settleTimeZone(account, now);
 
@@ -256,8 +256,8 @@ describe('D-TZ: the zone of the account as it stands at an instant', () => {
 
 // `PATCH /me` checks the zone before it opens its transaction, and changes the row inside it.
 describe('D-TZ: a change to a zone that was already accepted', () => {
-  it('property: is what scheduling the change of the zone as written gives', () => {
-    fc.assert(
+  it('property: is what scheduling the change of the zone as written gives', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...ZONES),
         fc.constantFrom(...ZONES),

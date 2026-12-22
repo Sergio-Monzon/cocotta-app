@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { ingredientKey } from '../../src/ingredient/ingredient-key.js';
@@ -43,8 +43,8 @@ describe('ingredientKey (TEC-1)', () => {
     expect(ingredientKey('harina de maíz')).not.toBe(ingredientKey('harina de trigo'));
   });
 
-  it('gives a key its own key', () => {
-    fc.assert(
+  it('gives a key its own key', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme' }), (name) => {
         expect(ingredientKey(ingredientKey(name))).toBe(ingredientKey(name));
       }),

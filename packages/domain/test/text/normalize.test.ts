@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { parseAliasFormat } from '../../src/alias/alias-format.js';
@@ -22,8 +22,8 @@ describe('normalizeText', () => {
     expect(normalizeText(`a${'\u0315'.repeat(95)}b`, 'NFD')).toBe(`a${'\u0315'.repeat(30)}b`);
   });
 
-  it('property: any text without long runs stays the same text', () => {
-    fc.assert(
+  it('property: any text without long runs stays the same text', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme' }), (text) => {
         expect(normalizeText(text, 'NFC')).toBe(text.normalize('NFC'));
       }),
