@@ -4,7 +4,7 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hitos M0, M1, M2 y M3 cerrados.** La demo pública, con la versión `v0.4.0`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene:
+**Hitos M0, M1, M2 y M3 cerrados.** La demo pública, con la versión `v0.4.1`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene:
 
 - **Recetas privadas:** crear, ver, editar y borrar, con foto, dificultad y una lista de 905 ingredientes que declara sola los alérgenos. La lista está declarada, no verificada por ninguna persona experta.
 - **Cuentas con invitación:** alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta.
