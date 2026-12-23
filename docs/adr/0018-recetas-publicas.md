@@ -36,10 +36,12 @@
 - **Una receta ya pública no puede quedar a medias:** si al guardarla faltan los pasos o la dificultad, 409 `RECIPE_NOT_PUBLISHABLE`. Se puede volver privada y seguir.
 - **Si cambian los ingredientes o los alérgenos añadidos,** guardar una receta pública vuelve a pedir la casilla. La API compara lo guardado con lo que llega, así que la web no puede saltárselo. Las cantidades no cuentan.
 - **Los ingredientes desconocidos no impiden publicar.** La receta lleva su aviso, y el filtro de alérgenos no la enseña (ADR-0015).
+- **Con alguno desconocido, la pantalla de publicar deja declarar alérgenos,** con las mismas casillas que el formulario. Lo marcado viaja en la misma petición y se guarda en la misma transacción que la publicación: nunca se publica sin ello. El aviso sigue, porque marcar suma lo que la persona sabe y no confirma el resto.
 
-### 3. Volver a privada
+### 3. De pública a privada, y otra vez a pública
 
-- **Deja de verse en la siguiente petición.** La API responde lo público con `Cache-Control: no-store`, y nadie guarda una copia por el camino.
+- **Se puede cambiar las veces que haga falta,** y solo lo hace su autor. Al publicarla de nuevo se comprueba todo otra vez, también la casilla, y la receta vuelve a salir como nueva en «Novedades».
+- **Al volverla privada, deja de verse en la siguiente petición.** La API responde lo público con `Cache-Control: no-store`, y nadie guarda una copia por el camino.
 - **La foto puede verse hasta una hora más** por quien ya tenía su enlace (ADR-0016). El cubo sigue siendo privado, y nadie recibe un enlace nuevo.
 
 ### 4. Borrar la cuenta
@@ -49,9 +51,10 @@
 - **Lo hace la base de datos,** con un disparador y en la misma transacción. Separa la receta de la cuenta: `account_id` pasa a poder estar vacío, y una restricción solo lo admite en una receta pública. No queda ningún dato que lleve de vuelta a la persona, salvo lo que ella escribiera en el texto.
 - **Ya nadie puede cambiarla ni retirarla** desde la aplicación. Quien quiera que desaparezca debe volverla privada o borrarla antes.
 
-### 5. Los buscadores
+### 5. Que no salga en Google
 
-- **La demo pide que no la indexen** (D-NOINDEX), con la cabecera `X-Robots-Tag: noindex` en todas las páginas. Es una preproducción.
+- **Indexar** es lo que hace un buscador como Google: recorre las páginas públicas y las guarda para enseñarlas en sus resultados.
+- **La demo pide que no lo hagan** (D-NOINDEX), con la cabecera `X-Robots-Tag: noindex` en todas las páginas. Es una preproducción: quien tenga la dirección entra igual, y quien busque en Google no la encuentra.
 - **Sin `robots.txt` que cierre el paso:** un buscador que no puede entrar tampoco lee la cabecera, y puede enseñar la dirección igual.
 
 ### 6. Las direcciones de la web
