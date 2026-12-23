@@ -79,10 +79,11 @@ export interface IngredientNamesTable {
   name: string;
 }
 
-/** The recipes of each account, all private in M3 (ADR-0015). */
+/** The recipes (ADR-0015). */
 export interface RecipesTable {
   id: Generated<string>;
-  account_id: string;
+  /** Empty only in a public recipe whose account was deleted (D-DELETE). */
+  account_id: string | null;
   title: string;
   steps: Generated<string[]>;
   servings: number | null;
@@ -94,6 +95,8 @@ export interface RecipesTable {
   photo_alt: Generated<string>;
   /** The random name of the two files of its photo, if it has one (ADR-0016). */
   photo_key: string | null;
+  /** Since when it is public, or empty if it is private (ADR-0018). */
+  published_at: Date | null;
   created_at: Generated<Date>;
   /** A trigger moves it on every update. */
   updated_at: Generated<Date>;

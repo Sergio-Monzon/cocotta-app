@@ -47,6 +47,7 @@ export const SAVED: RecipeResponse = {
   ],
   allergens: { status: 'declared', allergens: ['milk'] },
   photo: null,
+  published: false,
 };
 
 export type Answer = (request: Request) => Promise<Response>;

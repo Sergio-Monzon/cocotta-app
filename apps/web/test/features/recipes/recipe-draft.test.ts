@@ -154,6 +154,7 @@ describe('draftOf', () => {
     ],
     allergens: { status: 'declared', allergens: ['milk', 'nuts'] },
     photo: null,
+    published: false,
   };
 
   it('saves the same recipe when nothing changes', () => {

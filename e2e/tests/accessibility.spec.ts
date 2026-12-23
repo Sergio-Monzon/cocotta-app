@@ -397,6 +397,7 @@ const RECIPE = {
   ],
   allergens: { status: 'declared', allergens: ['milk'] },
   photo: null,
+  published: false,
 };
 
 /**

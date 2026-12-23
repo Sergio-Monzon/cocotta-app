@@ -46,6 +46,9 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'GET', path: '/recipes/{id}', access: 'verified' },
   { method: 'PUT', path: '/recipes/{id}', access: 'verified' },
   { method: 'DELETE', path: '/recipes/{id}', access: 'verified' },
+  // Only its author makes a recipe public or private (ADR-0018). Reading a public one has its own routes.
+  { method: 'PUT', path: '/recipes/{id}/publication', access: 'verified' },
+  { method: 'DELETE', path: '/recipes/{id}/publication', access: 'verified' },
   { method: 'PUT', path: '/recipes/{id}/photo', access: 'verified' },
   { method: 'DELETE', path: '/recipes/{id}/photo', access: 'verified' },
 ];

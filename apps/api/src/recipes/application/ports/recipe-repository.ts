@@ -26,6 +26,7 @@ export interface StoredRecipe extends Omit<RecipeToStore, 'ingredients' | 'steps
   readonly photoKey: string | null;
   /** What v0.4.1 wrote for the whole recipe. Saving it empties them (ADR-0018 § 3). */
   readonly addedAllergens: Allergen[];
+  readonly published: boolean;
   readonly ingredients: StoredLine[];
   readonly steps: string[];
 }
@@ -51,8 +52,27 @@ export interface RecipeRepository {
    * still counts, soonest first (ADR-0017).
    */
   createdInLastDay(accountId: string): Promise<readonly number[]>;
-  /** Replaces the whole recipe at once. `undefined` if the account has no such recipe. */
-  replace(accountId: string, id: string, recipe: RecipeToStore): Promise<StoredRecipe | undefined>;
+  /**
+   * Replaces the whole recipe at once. `undefined` if the account has no such recipe. `check` sees the
+   * one saved, which nobody else can change until this ends, and throws to leave it as it is.
+   */
+  replace(
+    accountId: string,
+    id: string,
+    recipe: RecipeToStore,
+    check: (saved: StoredRecipe) => void,
+  ): Promise<StoredRecipe | undefined>;
+  /**
+   * Makes the recipe public, and keeps since when if it already was. `review` sees the one saved, as in
+   * `replace`, and answers the added allergens of each ingredient, in order, which are saved with it.
+   */
+  publish(
+    accountId: string,
+    id: string,
+    review: (saved: StoredRecipe) => readonly (readonly Allergen[])[],
+  ): Promise<StoredRecipe | undefined>;
+  /** Makes the recipe private, if it was not. Whether the account has such a recipe. */
+  unpublish(accountId: string, id: string): Promise<boolean>;
   find(accountId: string, id: string): Promise<StoredRecipe | undefined>;
   /**
    * Gives the recipe a photo whose files are already stored, or takes it out with `null`. The photo

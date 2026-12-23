@@ -108,9 +108,9 @@ describe('DeleteAccountContainer', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Borramos tu cuenta y lo que guardaste en ella: tu correo, tus ajustes y tus recetas privadas.',
-      'Borramos también las fotos de todas tus recetas.',
-      'Tus recetas públicas se quedan en Cocotta, sin foto, a nombre de «Usuario eliminado», para no romper las colecciones de otras personas.',
+      'Borramos tu cuenta y lo que guardaste en ella: tu correo y tus ajustes.',
+      'Borramos también tus recetas privadas, con sus fotos.',
+      'Tus recetas públicas se quedan en Cocotta, con su foto, a nombre de «Usuario eliminado». Si no quieres que se queden, bórralas o hazlas privadas antes de seguir.',
       'Tu alias, @maria, queda retirado para siempre: nadie podrá usarlo, tampoco tú.',
       'Lo que elegiste en Accesibilidad se queda en este dispositivo.',
     ]);

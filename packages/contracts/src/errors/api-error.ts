@@ -24,6 +24,11 @@ export const API_ERROR_CODES = [
   'RECIPE_INVALID',
   // 404: the account has no such recipe, also when it is someone else's.
   'RECIPE_NOT_FOUND',
+  // 409: a public recipe (ADR-0018). It lacks the steps or the difficulty; nobody said that they
+  // reviewed its allergens; or its ingredients are no longer the ones that they reviewed.
+  'RECIPE_NOT_PUBLISHABLE',
+  'ALLERGENS_NOT_REVIEWED',
+  'RECIPE_CHANGED',
   // 429: too many at once, or in a day (D-RATELIMIT, ADR-0017). Waiting works: a minute for the first,
   // some hours for the other two.
   'REQUESTS_TOO_FAST',

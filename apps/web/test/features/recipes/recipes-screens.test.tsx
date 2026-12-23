@@ -45,6 +45,7 @@ const CROQUETAS: RecipeResponse = {
   ],
   allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
   photo: { large: 'https://photos.test/large.webp', small: 'https://photos.test/small.webp' },
+  published: false,
 };
 
 const LENTEJAS: RecipeResponse = {
@@ -58,6 +59,7 @@ const LENTEJAS: RecipeResponse = {
   ingredients: [line({ name: 'Laurel' })],
   allergens: { status: 'not_declared' },
   photo: null,
+  published: false,
 };
 
 const LIST: RecipeListResponse = {

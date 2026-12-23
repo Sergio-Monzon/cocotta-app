@@ -216,6 +216,27 @@ describe('migrations, on a real Postgres', () => {
     expect(added.toSorted()).toEqual(['gluten', 'milk', 'nuts']);
   });
 
+  // ADR-0018 § 5: before it, every recipe had an account and went with it.
+  it('takes the public recipes back to private ones, without those that nobody has', async () => {
+    await migrateUp(databaseUrl);
+    await insertAccount(connected(), { id: 'ana-uid', alias: 'ana' });
+    const recipe = { steps: ['Mezclar'], difficulty: 'easy' as const, published_at: new Date() };
+    await connected()
+      .insertInto('recipes')
+      .values([
+        { ...recipe, title: 'De Ana', account_id: 'ana-uid' },
+        { ...recipe, title: 'De nadie', account_id: null },
+      ])
+      .execute();
+    const titles = () => connected().selectFrom('recipes').select('title').execute();
+
+    await migrateDownBefore('publish-recipes', databaseUrl);
+
+    expect(await titles()).toEqual([{ title: 'De Ana' }]);
+    await connected().deleteFrom('accounts').execute();
+    expect(await titles()).toEqual([]);
+  });
+
   it('applies again after going down', async () => {
     await migrateUp(databaseUrl);
     await migrateAllTheWayDown(databaseUrl);

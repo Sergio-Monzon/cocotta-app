@@ -52,6 +52,8 @@ export type {
   PasswordContext,
   PasswordViolation,
 } from './password/password-policy.js';
+export { needsAllergenReview, publicationGaps } from './recipe/publication.js';
+export type { PublicationGap, ReviewedLine } from './recipe/publication.js';
 export { DIFFICULTIES, parseRecipe, RECIPE_LIMITS, UNITS } from './recipe/recipe.js';
 export type {
   Difficulty,

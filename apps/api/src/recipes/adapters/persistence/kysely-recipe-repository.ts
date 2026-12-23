@@ -1,3 +1,4 @@
+import type { Allergen } from '@cocotta/domain';
 import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '../../../shared/database/database.js';
@@ -46,23 +47,56 @@ export class KyselyRecipeRepository implements RecipeRepository {
     accountId: string,
     id: string,
     recipe: RecipeToStore,
+    check: (saved: StoredRecipe) => void,
   ): Promise<StoredRecipe | undefined> {
     if (!UUID.test(id)) return undefined;
     return this.db.transaction().execute(async (trx) => {
-      // The update comes first because it locks the row: another version saved at the same time
-      // waits here, and never mixes its lines with these.
-      const updated = await trx
-        .updateTable('recipes')
-        .set(columnsOf(recipe))
-        .where('id', '=', id)
-        .where('account_id', '=', accountId)
-        .returning('id')
-        .executeTakeFirst();
-      if (updated === undefined) return undefined;
+      const saved = await lock(trx, accountId, id);
+      if (saved === undefined) return undefined;
+      check(saved);
+      await trx.updateTable('recipes').set(columnsOf(recipe)).where('id', '=', id).execute();
       await trx.deleteFrom('recipe_ingredients').where('recipe_id', '=', id).execute();
       await insertLines(trx, id, recipe.ingredients);
       return readAgain(trx, accountId, id);
     });
+  }
+
+  async publish(
+    accountId: string,
+    id: string,
+    review: (saved: StoredRecipe) => readonly (readonly Allergen[])[],
+  ): Promise<StoredRecipe | undefined> {
+    if (!UUID.test(id)) return undefined;
+    return this.db.transaction().execute(async (trx) => {
+      const saved = await lock(trx, accountId, id);
+      if (saved === undefined) return undefined;
+      for (const [position, allergens] of review(saved).entries()) {
+        await trx
+          .updateTable('recipe_ingredients')
+          .set({ added_allergens: [...allergens] })
+          .where('recipe_id', '=', id)
+          .where('position', '=', position)
+          .execute();
+      }
+      await trx
+        .updateTable('recipes')
+        .set({ published_at: sql`coalesce(published_at, now())`, added_allergens: [] })
+        .where('id', '=', id)
+        .execute();
+      return readAgain(trx, accountId, id);
+    });
+  }
+
+  async unpublish(accountId: string, id: string): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+    const updated = await this.db
+      .updateTable('recipes')
+      .set({ published_at: null })
+      .where('id', '=', id)
+      .where('account_id', '=', accountId)
+      .returning('id')
+      .executeTakeFirst();
+    return updated !== undefined;
   }
 
   async find(accountId: string, id: string): Promise<StoredRecipe | undefined> {
@@ -166,6 +200,25 @@ async function insertLines(
     .execute();
 }
 
+/**
+ * The recipe, locked until the transaction ends: another version saved at the same time waits here,
+ * so two never mix their lines, and the rules look at what is really saved.
+ */
+async function lock(
+  trx: Kysely<Database>,
+  accountId: string,
+  id: string,
+): Promise<StoredRecipe | undefined> {
+  const row = await trx
+    .selectFrom('recipes')
+    .select('id')
+    .where('id', '=', id)
+    .where('account_id', '=', accountId)
+    .forUpdate()
+    .executeTakeFirst();
+  return row === undefined ? undefined : read(trx, accountId, id);
+}
+
 async function read(
   db: Kysely<Database>,
   accountId: string,
@@ -197,6 +250,7 @@ async function read(
     photoAlt: recipe.photo_alt,
     photoKey: recipe.photo_key,
     addedAllergens: recipe.added_allergens,
+    published: recipe.published_at !== null,
     ingredients: lines.map((line) => ({
       name: line.name,
       // `numeric` arrives as text, because it can hold more than a number of JavaScript. Seven

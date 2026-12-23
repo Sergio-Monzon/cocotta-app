@@ -43,12 +43,28 @@ const recipeShape = {
 };
 
 /**
- * The whole recipe, for `POST /recipes` and `PUT /recipes/{id}`. Only its shape: the limits are
+ * The whole recipe, for `POST /recipes`. Only its shape: the limits are
  * rules of the domain, which the web checks first with the same code (ADR-0015).
  */
 export const recipeRequestSchema = z.strictObject({
   ...recipeShape,
   ingredients: z.array(z.strictObject(lineShape)),
+});
+
+/** `PUT /recipes/{id}`: the same, and the box of a public recipe whose ingredients change (ADR-0018). */
+export const replaceRecipeRequestSchema = recipeRequestSchema.extend({
+  allergensReviewed: z.boolean().optional(),
+});
+
+/**
+ * `PUT /recipes/{id}/publication`: that the author reviewed the ingredients and the allergens, and
+ * which ones they had in front, every one in its order (D-ALLERGENCHECK).
+ */
+export const publishRecipeRequestSchema = z.strictObject({
+  allergensReviewed: z.boolean(),
+  ingredients: z.array(
+    z.strictObject({ name: z.string(), note: z.string(), addedAllergens: allergensSchema }),
+  ),
 });
 
 /**
@@ -76,6 +92,8 @@ export const recipeResponseSchema = z.object({
   allergens: allergenDeclarationSchema,
   /** Links that work for an hour at most, and are other ones in a later answer (D-PHOTOS). */
   photo: z.object({ large: z.string(), small: z.string() }).nullable(),
+  /** Whether anyone can see it, or only its author. */
+  published: z.boolean(),
 });
 
 /** «Mis recetas» (rc1 of G2 § 16). An object, so that the API checks it whole. */
@@ -94,5 +112,7 @@ export const recipeListResponseSchema = z.object({
 });
 
 export type RecipeRequest = z.infer<typeof recipeRequestSchema>;
+export type ReplaceRecipeRequest = z.infer<typeof replaceRecipeRequestSchema>;
+export type PublishRecipeRequest = z.infer<typeof publishRecipeRequestSchema>;
 export type RecipeResponse = z.infer<typeof recipeResponseSchema>;
 export type RecipeListResponse = z.infer<typeof recipeListResponseSchema>;

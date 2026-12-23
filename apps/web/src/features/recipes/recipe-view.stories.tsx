@@ -57,6 +57,7 @@ const meta = {
       ],
       allergens: { status: 'declared', allergens: ['gluten', 'eggs', 'milk'] },
       photo: { large: DRAWING, small: DRAWING },
+      published: false,
     },
   },
   argTypes: {
@@ -91,6 +92,7 @@ export const Unfinished: Story = {
       ],
       allergens: { status: 'not_declared' },
       photo: null,
+      published: false,
     },
   },
 };

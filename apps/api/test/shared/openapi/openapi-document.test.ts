@@ -5,8 +5,10 @@ import {
   ingredientSearchResponseSchema,
   meResponseSchema,
   recipeListResponseSchema,
+  publishRecipeRequestSchema,
   recipeRequestSchema,
   recipeResponseSchema,
+  replaceRecipeRequestSchema,
   signUpRequestSchema,
   signUpResponseSchema,
   updateMeRequestSchema,
@@ -276,6 +278,7 @@ describe('createOpenApiDocument', () => {
     const document = await createOpenApiDocument(documentedApi());
     const recipes = document.paths['/recipes'];
     const recipe = document.paths['/recipes/{id}'];
+    const publication = document.paths['/recipes/{id}/publication'];
     const json = (schema: typeof recipeResponseSchema | typeof recipeListResponseSchema) => ({
       content: {
         'application/json': {
@@ -288,17 +291,33 @@ describe('createOpenApiDocument', () => {
     expect(recipes?.post?.responses['201']).toMatchObject(json(recipeResponseSchema));
     expect(recipe?.get?.responses['200']).toMatchObject(json(recipeResponseSchema));
     expect(recipe?.put?.responses['200']).toMatchObject(json(recipeResponseSchema));
-    for (const operation of [recipes?.post, recipe?.put]) {
+    expect(publication?.put?.responses['200']).toMatchObject(json(recipeResponseSchema));
+    for (const [operation, request] of [
+      [recipes?.post, recipeRequestSchema],
+      [recipe?.put, replaceRecipeRequestSchema],
+      [publication?.put, publishRecipeRequestSchema],
+    ] as const) {
       expect(operation?.requestBody).toMatchObject({
         content: {
           'application/json': {
-            schema: recipeRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+            schema: request['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
           },
         },
       });
       expect(operation?.responses['400']).toBeDefined();
     }
-    for (const operation of [recipe?.get, recipe?.put, recipe?.delete]) {
+    for (const operation of [recipe?.put, publication?.put]) {
+      expect(operation?.responses['409']).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+    for (const operation of [
+      recipe?.get,
+      recipe?.put,
+      recipe?.delete,
+      publication?.put,
+      publication?.delete,
+    ]) {
       expect(operation?.responses['404']).toMatchObject({
         content: { 'application/json': { schema: ERROR } },
       });

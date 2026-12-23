@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { recipeResponseSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -96,6 +98,17 @@ describe('/recipes, on a real Postgres', () => {
     expect(response.statusCode).toBe(201);
     return recipeResponseSchema.parse(response.json());
   }
+  /** Until Postgres says that a query waits for a transaction that is still open. */
+  async function someoneWaits(): Promise<void> {
+    await expect
+      .poll(async () => {
+        const { rows } = await sql<{ waiting: number }>`
+          select count(*)::int as waiting from pg_locks where not granted
+        `.execute(started().db);
+        return rows[0]?.waiting;
+      })
+      .toBeGreaterThan(0);
+  }
   const read = async (id: string) =>
     recipeResponseSchema.parse((await call('GET', `/recipes/${id}`)).json());
 
@@ -113,6 +126,7 @@ describe('/recipes, on a real Postgres', () => {
       ],
       allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
       photo: null,
+      published: false,
     });
     expect(await read(recipe.id)).toEqual(recipe);
   });
@@ -413,14 +427,205 @@ describe('/recipes, on a real Postgres', () => {
     expect(rows).toEqual([{ left: 0 }]);
   });
 
-  it('goes with its account (D-DELETE): the recipes of M3 are all private', async () => {
+  describe('publishing (UXP-2, ADR-0018)', () => {
+    const reviewOf = (ingredients: typeof BODY.ingredients) => ({
+      allergensReviewed: true,
+      ingredients: ingredients.map(({ name, note, addedAllergens }) => ({
+        name,
+        note,
+        addedAllergens,
+      })),
+    });
+    const REVIEW = reviewOf(BODY.ingredients);
+    const publish = (id: string, body: object = REVIEW, token = 'ana') =>
+      call('PUT', `/recipes/${id}/publication`, body, token);
+    const publishedAt = (id: string) =>
+      started()
+        .db.selectFrom('recipes')
+        .select('published_at')
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow()
+        .then((row) => row.published_at);
+
+    it('publishes with the allergens of that moment, and hides it again', async () => {
+      const { id } = await newRecipe();
+      const [milk, flour, bread, salt] = REVIEW.ingredients;
+
+      const response = await publish(id, {
+        ...REVIEW,
+        ingredients: [milk, flour, { ...bread, addedAllergens: ['nuts', 'celery'] }, salt],
+      });
+
+      expect(response.statusCode).toBe(200);
+      const recipe = await read(id);
+      expect(recipe.published).toBe(true);
+      expect(recipe.ingredients.map(({ addedAllergens }) => addedAllergens)).toEqual([
+        [],
+        [],
+        ['nuts', 'celery'],
+        [],
+      ]);
+      expect((await call('DELETE', `/recipes/${id}/publication`)).statusCode).toBe(204);
+      expect((await read(id)).published).toBe(false);
+    });
+
+    it('keeps the instant of the first time while it stays public, and takes a new one later', async () => {
+      const { id } = await newRecipe();
+      await publish(id);
+      const first = await publishedAt(id);
+
+      await publish(id);
+      expect(await publishedAt(id)).toEqual(first);
+
+      await call('DELETE', `/recipes/${id}/publication`);
+      await publish(id);
+      expect((await publishedAt(id))?.getTime()).toBeGreaterThan(first?.getTime() ?? Infinity);
+    });
+
+    // A recipe of v0.4.1 has its allergens in the whole recipe: what is reviewed takes their place.
+    it('leaves no allergen of the whole recipe behind', async () => {
+      const { db } = started();
+      const { id } = await newRecipe();
+      await db
+        .updateTable('recipes')
+        .set({ added_allergens: ['fish'] })
+        .where('id', '=', id)
+        .execute();
+      expect((await read(id)).allergens).toMatchObject({
+        allergens: ['gluten', 'fish', 'milk', 'celery'],
+      });
+
+      await publish(id);
+
+      expect((await read(id)).allergens).toMatchObject({ allergens: ['gluten', 'milk', 'celery'] });
+    });
+
+    it('answers each refusal with its code, and changes nothing', async () => {
+      const { id } = await newRecipe();
+      const { id: halfway } = await newRecipe({ ...BODY, steps: [] });
+
+      for (const [target, body, code] of [
+        [id, { ...REVIEW, allergensReviewed: false }, 'ALLERGENS_NOT_REVIEWED'],
+        [id, { ...REVIEW, ingredients: REVIEW.ingredients.slice(1) }, 'RECIPE_CHANGED'],
+        [halfway, REVIEW, 'RECIPE_NOT_PUBLISHABLE'],
+      ] as const) {
+        const response = await publish(target, body);
+        expect(response.json()).toEqual({ statusCode: 409, code });
+        expect(await publishedAt(target)).toBeNull();
+      }
+    });
+
+    it('does not exist for another account, public or not', async () => {
+      const { id } = await newRecipe();
+
+      expect((await publish(id, REVIEW, 'bea')).statusCode).toBe(404);
+      await publish(id);
+      const url = `/recipes/${id}/publication`;
+      expect((await call('DELETE', url, undefined, 'bea')).statusCode).toBe(404);
+      expect((await call('GET', `/recipes/${id}`, undefined, 'bea')).statusCode).toBe(404);
+      expect((await read(id)).published).toBe(true);
+      for (const method of ['PUT', 'DELETE'] as const) {
+        const response = await call(method, '/recipes/not-an-id/publication', REVIEW);
+        expect(response.statusCode).toBe(404);
+      }
+    });
+
+    it('saves a public recipe only with the box, if its ingredients change', async () => {
+      const { id } = await newRecipe();
+      await publish(id);
+      const other = { ...BODY, ingredients: [{ ...BODY.ingredients[0], name: 'nata' }] };
+
+      expect((await call('PUT', `/recipes/${id}`, { ...BODY, title: 'Otra' })).statusCode).toBe(
+        200,
+      );
+      const refused = await call('PUT', `/recipes/${id}`, other);
+      expect(refused.json()).toEqual({ statusCode: 409, code: 'ALLERGENS_NOT_REVIEWED' });
+      expect((await read(id)).ingredients).toHaveLength(4);
+      const saved = await call('PUT', `/recipes/${id}`, { ...other, allergensReviewed: true });
+      expect(saved.json()).toMatchObject({ published: true, ingredients: [{ name: 'nata' }] });
+    });
+
+    // The rules look at the recipe that they are about to change: with no lock, publishing would look
+    // at the one of before, and make public an ingredient that nobody reviewed.
+    it('waits for another version that is being saved, and then looks at that one', async () => {
+      const { db } = started();
+      const { id } = await newRecipe();
+
+      let publishing: ReturnType<typeof publish> | undefined;
+      await db.transaction().execute(async (trx) => {
+        await trx.updateTable('recipes').set({ title: 'Otra' }).where('id', '=', id).execute();
+        await trx
+          .updateTable('recipe_ingredients')
+          .set({ name: 'nueces', name_key: 'nueces' })
+          .where('recipe_id', '=', id)
+          .where('position', '=', 0)
+          .execute();
+        publishing = publish(id);
+        await someoneWaits();
+      });
+
+      expect((await publishing)?.json()).toEqual({ statusCode: 409, code: 'RECIPE_CHANGED' });
+      expect((await read(id)).published).toBe(false);
+    });
+  });
+
+  // D-DELETE and D-KEEPPHOTOS: a public recipe stays whole, and belongs to nobody.
+  it('stays without its account if it is public, with its photo, and goes if it is private', async () => {
     const { db } = started();
     await insertAccount(db, { id: 'eva-uid', alias: 'eva' });
-    await db.insertInto('recipes').values({ account_id: 'eva-uid', title: 'De Eva' }).execute();
+    const [kept, gone] = [randomUUID(), randomUUID()];
+    await db
+      .insertInto('recipes')
+      .values([
+        {
+          account_id: 'eva-uid',
+          title: 'Pública',
+          steps: ['Mezclar'],
+          difficulty: 'easy',
+          photo_key: kept,
+          published_at: new Date(),
+        },
+        { account_id: 'eva-uid', title: 'Privada', photo_key: gone },
+      ])
+      .execute();
 
     await db.deleteFrom('accounts').where('id', '=', 'eva-uid').execute();
 
-    expect(await db.selectFrom('recipes').select('title').execute()).toEqual([]);
+    expect(
+      await db.selectFrom('recipes').select(['title', 'account_id', 'photo_key']).execute(),
+    ).toEqual([{ title: 'Pública', account_id: null, photo_key: kept }]);
+    expect(await db.selectFrom('discarded_photos').select('key').execute()).toEqual([
+      { key: gone },
+    ]);
+    await db.deleteFrom('recipes').execute();
+    await db.deleteFrom('discarded_photos').execute();
+  });
+
+  // The deletion of the account waits for the change to end, and then finds a private recipe.
+  it('goes with its account if it was becoming private at that moment', async () => {
+    const { db } = started();
+    await insertAccount(db, { id: 'iria-uid', alias: 'iria' });
+    const { id } = await db
+      .insertInto('recipes')
+      .values({
+        account_id: 'iria-uid',
+        title: 'De Iria',
+        steps: ['Mezclar'],
+        difficulty: 'easy',
+        published_at: new Date(),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    let deletion: Promise<unknown> | undefined;
+    await db.transaction().execute(async (trx) => {
+      await trx.updateTable('recipes').set({ published_at: null }).where('id', '=', id).execute();
+      deletion = db.deleteFrom('accounts').where('id', '=', 'iria-uid').execute();
+      await someoneWaits();
+    });
+    await deletion;
+
+    expect(await db.selectFrom('recipes').select('id').execute()).toEqual([]);
   });
 
   describe('the tables', () => {
@@ -431,6 +636,9 @@ describe('/recipes, on a real Postgres', () => {
       ['recipes_total_minutes_range', { total_minutes: 10_081 }],
       ['recipes_total_not_less_than_active', { active_minutes: 30, total_minutes: 29 }],
       ['recipes_difficulty_known', { difficulty: 'impossible' as never }],
+      ['recipes_private_has_account', { account_id: null }],
+      ['recipes_public_is_whole', { published_at: new Date(), difficulty: 'easy' as const }],
+      ['recipes_public_is_whole', { published_at: new Date(), steps: ['Mezclar'] }],
       ['recipes_added_allergens_known', { added_allergens: ['lactose' as never] }],
     ])('refuse by %s what no rule allows', async (constraint, values) => {
       await expect(
