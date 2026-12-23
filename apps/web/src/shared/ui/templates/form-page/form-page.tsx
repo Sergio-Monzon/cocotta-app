@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
 import { CODES } from '../../../errors/codes';
@@ -20,6 +20,8 @@ interface FormPageProps {
   /** The id of the lead under the title, in `body` and `text.secondary`, as 17a. Optional. */
   leadId?: MessageId | undefined;
   leadValues?: Values;
+  /** The lead itself, for one whose message has marks of its own, instead of `leadId`. */
+  lead?: ReactNode;
   /** The groups of the page, each a `FormPageGroup`, in the order of the screen. */
   children: ReactNode;
 }
@@ -35,7 +37,16 @@ interface FormPageProps {
  * A title that the catalog leaves empty would give the screen an `h1` with no name to take the
  * focus, so it throws `FORM_PAGE_TITLE_EMPTY`.
  */
-export function FormPage({ titleId, titleValues, leadId, leadValues, children }: FormPageProps) {
+export function FormPage({
+  titleId,
+  titleValues,
+  leadId,
+  leadValues,
+  lead = leadId === undefined ? undefined : (
+    <FormattedMessage id={leadId} {...(leadValues && { values: leadValues })} />
+  ),
+  children,
+}: FormPageProps) {
   const intl = useIntl();
   const title = intl.formatMessage({ id: titleId }, titleValues);
   // A `select` of the catalog gives no text for a value that it does not know (`other {}`).
@@ -45,9 +56,7 @@ export function FormPage({ titleId, titleValues, leadId, leadValues, children }:
     <div className={styles.page}>
       <div className={styles.intro}>
         <ScreenTitle>{title}</ScreenTitle>
-        {leadId !== undefined && (
-          <p className={styles.lead}>{intl.formatMessage({ id: leadId }, leadValues)}</p>
-        )}
+        {lead !== undefined && <p className={styles.lead}>{lead}</p>}
       </div>
       {children}
     </div>

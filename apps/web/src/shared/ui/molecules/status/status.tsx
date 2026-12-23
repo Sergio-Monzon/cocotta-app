@@ -26,6 +26,11 @@ interface StatusProps {
   children?: ReactNode;
   /** For the `aria-describedby` of a control that the message explains. */
   id?: string;
+  /**
+   * Shows the message outside the live regions, so that it is not announced: for one that another place
+   * of the page has just said.
+   */
+  quiet?: boolean;
 }
 
 /**
@@ -38,7 +43,7 @@ interface StatusProps {
  * mounted and changes its message, and an error that follows a polite message is announced too.
  * A tone that it does not know, which can only arrive untyped, throws `STATUS_TONE_UNKNOWN`.
  */
-export function Status({ tone, children, id }: StatusProps) {
+export function Status({ tone, children, id, quiet = false }: StatusProps) {
   if (!Object.hasOwn(TONES, tone)) throw new CodedError(CODES.STATUS_TONE_UNKNOWN);
   const { prefix, icon } = TONES[tone];
   const message =
@@ -63,8 +68,9 @@ export function Status({ tone, children, id }: StatusProps) {
 
   return (
     <div>
-      <div role="status">{interrupts ? null : message}</div>
-      <div role="alert">{interrupts ? message : null}</div>
+      {quiet && message}
+      <div role="status">{quiet || interrupts ? null : message}</div>
+      <div role="alert">{!quiet && interrupts ? message : null}</div>
     </div>
   );
 }
