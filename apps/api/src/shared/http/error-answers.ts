@@ -22,6 +22,8 @@ const STATUS = {
   // A recipe (ADR-0015). One of someone else answers the same 404 as one that never was.
   [CODES.RECIPE_INVALID]: 400,
   [CODES.RECIPE_NOT_FOUND]: 404,
+  // A profile with nothing published answers the same as an alias that never was (ADR-0018).
+  [CODES.PROFILE_NOT_FOUND]: 404,
   // A public recipe (ADR-0018): the request is fine, and the recipe as it is saved does not take it.
   [CODES.RECIPE_NOT_PUBLISHABLE]: 409,
   [CODES.ALLERGENS_NOT_REVIEWED]: 409,

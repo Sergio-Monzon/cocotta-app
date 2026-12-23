@@ -41,12 +41,17 @@ import {
   RequestLimiter,
 } from '../../src/shared/http/request-limiter.js';
 import {
+  PUBLIC_RECIPES,
+  type PublicRecipes,
+} from '../../src/recipes/application/ports/public-recipes.js';
+import {
   RECIPE_REPOSITORY,
   type RecipeRepository,
 } from '../../src/recipes/application/ports/recipe-repository.js';
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
 import { fakeDiscardedPhotos, fakeObjectStorage, fakePhotoUploads } from './photo-fakes.js';
+import { fakePublicRecipes } from './public-recipe-fakes.js';
 import { fakeRecipeRepository } from './recipe-fakes.js';
 import { fakeCodeHash, fakeSignUpStore } from './sign-up-fakes.js';
 
@@ -67,6 +72,7 @@ export function testingAppModule({
   accountSettings = fakeAccountSettingsStore().store,
   ingredients = { search: () => Promise.resolve([]) },
   recipes = fakeRecipeRepository().repository,
+  publicRecipes = fakePublicRecipes(),
   storage = fakeObjectStorage().storage,
   discarded = fakeDiscardedPhotos().discarded,
   uploads = fakePhotoUploads().uploads,
@@ -79,6 +85,7 @@ export function testingAppModule({
   accountSettings?: AccountSettingsStore;
   ingredients?: IngredientCatalog;
   recipes?: RecipeRepository;
+  publicRecipes?: PublicRecipes;
   storage?: ObjectStorage;
   discarded?: DiscardedPhotos;
   uploads?: PhotoUploads;
@@ -114,6 +121,8 @@ export function testingAppModule({
       .useValue(ingredients)
       .overrideProvider(RECIPE_REPOSITORY)
       .useValue(recipes)
+      .overrideProvider(PUBLIC_RECIPES)
+      .useValue(publicRecipes)
       .overrideProvider(DISCARDED_PHOTOS)
       .useValue(discarded)
       .overrideProvider(PHOTO_UPLOADS)

@@ -122,6 +122,8 @@ const codes = {
   PHOTO_UPLOAD_INCOMPLETE: 'PHOTO_UPLOAD_INCOMPLETE',
   /** The account already stored 100 photos in the last 24 hours (D-RATELIMIT). */
   PHOTOS_DAILY_FULL: 'PHOTOS_DAILY_FULL',
+  /** Nobody with that alias has published anything, whether the alias exists or not (ADR-0018). */
+  PROFILE_NOT_FOUND: 'PROFILE_NOT_FOUND',
   /** The ingredients of the recipe are no longer the ones that its author reviewed (ADR-0018). */
   RECIPE_CHANGED: 'RECIPE_CHANGED',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */

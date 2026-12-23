@@ -25,6 +25,18 @@ export {
 } from './recipes/ingredients.js';
 export type { IngredientSearchQuery, IngredientSearchResponse } from './recipes/ingredients.js';
 export {
+  publicProfileResponseSchema,
+  publicRecipeListResponseSchema,
+  publicRecipeResponseSchema,
+  publicRecipesQuerySchema,
+} from './recipes/public-recipes.js';
+export type {
+  PublicProfileResponse,
+  PublicRecipeListResponse,
+  PublicRecipeResponse,
+  PublicRecipesQuery,
+} from './recipes/public-recipes.js';
+export {
   allergenDeclarationSchema,
   DIFFICULTY_IDS,
   publishRecipeRequestSchema,

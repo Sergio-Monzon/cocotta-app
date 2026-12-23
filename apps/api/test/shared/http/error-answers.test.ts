@@ -21,6 +21,8 @@ const EXPECTED: Record<string, number> = {
   // A recipe (ADR-0015): one that breaks a rule, and one that is not there, or is not yours.
   RECIPE_INVALID: 400,
   RECIPE_NOT_FOUND: 404,
+  // A public profile (ADR-0018).
+  PROFILE_NOT_FOUND: 404,
   RECIPE_NOT_PUBLISHABLE: 409,
   ALLERGENS_NOT_REVIEWED: 409,
   RECIPE_CHANGED: 409,

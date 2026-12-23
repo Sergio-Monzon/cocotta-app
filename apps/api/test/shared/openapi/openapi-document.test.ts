@@ -4,6 +4,9 @@ import {
   healthResponseSchema,
   ingredientSearchResponseSchema,
   meResponseSchema,
+  publicProfileResponseSchema,
+  publicRecipeListResponseSchema,
+  publicRecipeResponseSchema,
   recipeListResponseSchema,
   publishRecipeRequestSchema,
   recipeRequestSchema,
@@ -322,6 +325,32 @@ describe('createOpenApiDocument', () => {
         content: { 'application/json': { schema: ERROR } },
       });
     }
+  });
+
+  it('describes what anyone reads, with no token and its own errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    for (const [path, schema, statuses] of [
+      ['/public/recipes', publicRecipeListResponseSchema, ['200', '400', '429']],
+      ['/public/recipes/{id}', publicRecipeResponseSchema, ['200', '404', '429']],
+      ['/public/profiles/{alias}', publicProfileResponseSchema, ['200', '404', '429']],
+    ] as const) {
+      const operation = document.paths[path]?.get;
+      expect(operation?.security).toEqual([]);
+      expect(operation?.responses['200']).toMatchObject({
+        content: {
+          'application/json': {
+            schema: schema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+          },
+        },
+      });
+      expect(Object.keys(operation?.responses ?? {}).sort()).toEqual(statuses);
+    }
+    expect(document.paths['/public/recipes']?.get?.parameters).toMatchObject([
+      { name: 'maxMinutes', in: 'query', required: false, schema: { type: 'string' } },
+      { name: 'alias', in: 'query', required: false },
+      { name: 'after', in: 'query', required: false },
+    ]);
   });
 
   // D-RATELIMIT: any route but /health refuses whoever sends too much, with or without a session.

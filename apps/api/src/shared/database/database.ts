@@ -134,6 +134,39 @@ export interface RecipeIngredientsTable {
   added_allergens: Generated<Allergen[]>;
 }
 
+/** The view of what anyone can read of a recipe (ADR-0018). Nothing writes to it. */
+export interface PublicRecipesView {
+  id: string;
+  /** Empty once the account of its author was deleted. */
+  alias: string | null;
+  title: string;
+  steps: string[];
+  servings: number | null;
+  active_minutes: number | null;
+  total_minutes: number | null;
+  difficulty: Difficulty | null;
+  added_allergens: Allergen[];
+  photo_alt: string;
+  photo_key: string | null;
+  /** Only for the order: no answer says it. */
+  published_at: Date;
+}
+
+/** The view of the lines of those recipes, with what the list says of each. Nothing writes to it. */
+export interface PublicRecipeIngredientsView {
+  recipe_id: string;
+  position: number;
+  name: string;
+  /** A number, because it is only read inside JSON (`KyselyPublicRecipes`). */
+  quantity: number | null;
+  unit: Unit | null;
+  note: string;
+  added_allergens: Allergen[];
+  linked: boolean;
+  contains: Allergen[];
+  may_contain: Allergen[];
+}
+
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
@@ -142,6 +175,8 @@ export interface Database {
   ingredients: IngredientsTable;
   invitations: InvitationsTable;
   photo_uploads: PhotoUploadsTable;
+  public_recipe_ingredients: PublicRecipeIngredientsView;
+  public_recipes: PublicRecipesView;
   recipe_ingredients: RecipeIngredientsTable;
   recipes: RecipesTable;
 }

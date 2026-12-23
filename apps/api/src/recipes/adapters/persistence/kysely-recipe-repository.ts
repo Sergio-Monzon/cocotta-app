@@ -11,9 +11,7 @@ import type {
   RecipeToStore,
   StoredRecipe,
 } from '../../application/ports/recipe-repository.js';
-
-/** An id of the table. Postgres fails with any other text, which is simply not a recipe. */
-const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+import { UUID } from './uuid.js';
 
 /** The port on the tables `recipes` and `recipe_ingredients` (ADR-0015). */
 export class KyselyRecipeRepository implements RecipeRepository {

@@ -39,6 +39,11 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // The curated list of ingredients, the same for everyone and about no one. Only whoever writes a
   // recipe needs it, so it is not public (ADR-0015).
   { method: 'GET', path: '/ingredients', access: 'verified' },
+  // What was published, which anyone reads with no session (D-PUBLICREAD, ADR-0018). They ask two views
+  // that hold no private recipe and nothing of an account but its alias.
+  { method: 'GET', path: '/public/recipes', access: 'public' },
+  { method: 'GET', path: '/public/recipes/{id}', access: 'public' },
+  { method: 'GET', path: '/public/profiles/{alias}', access: 'public' },
   // The private recipes of the session (UXP-1). The use case asks for them by its account, so one of
   // someone else answers 404, the same as one that never was (ADR-0015).
   { method: 'GET', path: '/recipes', access: 'verified' },
