@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -125 250 250">
+  <g transform="translate(5.8 8.1)"><circle r="100" fill="#2A211D" opacity=".16"/></g>
+  <circle r="100" fill="#FFFBF3" stroke="#8B7765" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle r="92" fill="none" stroke="#4F7182" stroke-width="5" stroke-linejoin="round"/>
+  <circle r="79" fill="none" stroke="#4F7182" stroke-width="5" stroke-linejoin="round"/>
+  <circle r="66" fill="#F6EEDF" stroke="#D9CBB6" stroke-width="2"/>
+  <circle r="61" fill="#FFFBF3"/>
+</svg>

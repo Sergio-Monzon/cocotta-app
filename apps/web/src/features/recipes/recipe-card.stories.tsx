@@ -57,6 +57,7 @@ const meta = {
         difficulty: null,
         allergens: { status: 'not_declared' },
       },
+      { ...recipe, id: '5', title: 'Arroz del domingo', photo: 'data:image/webp;base64,' },
     ],
   },
 } satisfies Meta<typeof RecipeCards>;

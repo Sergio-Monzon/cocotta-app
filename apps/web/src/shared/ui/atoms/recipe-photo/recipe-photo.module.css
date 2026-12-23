@@ -1,12 +1,25 @@
 /*
- * The photo of a recipe, or its place while it has none (G2 § 16, «Anatomía»). The colors, the
- * radius and the proportion are G1 tokens.
+ * The photo of a recipe, or what goes in its place (G2 § 16, «Anatomía»; D-NOPHOTO). The colors, the
+ * radius and the proportion are G1 tokens, and the place is the same with a photo and without it.
  */
-.photo {
-  display: block;
+.place {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-stack-xs);
+  overflow: hidden;
   border-radius: var(--cc-radius-photo);
   background: var(--cc-color-photo-placeholder);
-  object-fit: cover;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+  text-align: center;
 }
 
 /* The square of a row of «Mis recetas»: 96 px, the measure that G2 § 16 writes. */
@@ -18,34 +31,70 @@
 
 /* As wide as the column of the page of the recipe. */
 .detail {
-  width: 100%;
-  height: auto;
   aspect-ratio: var(--cc-photo-placeholder-aspect-one-column);
 }
 
 /* As wide as its card, whose corners cut it. */
 .card {
-  width: 100%;
-  height: auto;
   aspect-ratio: var(--cc-photo-aspect);
   border-radius: 0;
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+.photo,
+.cloth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cloth {
+  object-position: top;
+}
+
+/* A square with the plate in its middle and the room of its shadow, in the measures of the sketch. */
+.plate {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1;
+}
+
+/* Higher than the middle, clear of the author and of the scrim. */
+.card > .plate {
+  position: absolute;
+  inset-block-start: 4.6%;
+  width: 90%;
+  height: auto;
+}
+
+.thumb > .wide {
+  height: 88%;
+}
+
+/* In the middle of what the author and the scrim leave free. */
+.card > .icon {
+  position: absolute;
+  inset-block-start: calc(var(--cc-photo-scrim-start) * 50%);
+}
+
+.icon {
+  display: inline-flex;
+  font-size: var(--cc-icon-size-lg);
+}
+
+/* The plate of the page, with «Sin foto» under it. */
+.captioned {
+  display: grid;
   gap: var(--cc-space-stack-xs);
+}
+
+.without {
+  margin: 0;
   color: var(--cc-color-text-secondary);
   font-family: var(--cc-typography-caption-font-family);
   font-size: var(--cc-typography-caption-font-size);
   font-weight: var(--cc-typography-caption-font-weight);
   line-height: var(--cc-typography-caption-line-height);
   letter-spacing: var(--cc-typography-caption-letter-spacing);
-}
-
-.icon {
-  display: inline-flex;
-  font-size: var(--cc-icon-size-lg);
 }

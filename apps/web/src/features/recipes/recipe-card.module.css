@@ -23,28 +23,6 @@
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .place {
-    aspect-ratio: var(--cc-photo-placeholder-aspect-two-columns);
-  }
-
-  .place > .title {
-    font-size: var(--cc-photo-placeholder-title-two-columns-font-size);
-    line-height: var(--cc-photo-placeholder-title-two-columns-line-height);
-    letter-spacing: var(--cc-photo-placeholder-title-two-columns-letter-spacing);
-  }
-}
-
-@container (width < calc(14.858rem + 84.58px)) {
-  .place {
-    aspect-ratio: var(--cc-photo-placeholder-aspect-one-column);
-  }
-
-  .place > .title {
-    font-size: var(--cc-photo-placeholder-title-one-column-font-size);
-    line-height: var(--cc-photo-placeholder-title-one-column-line-height);
-    letter-spacing: var(--cc-photo-placeholder-title-one-column-letter-spacing);
-  }
 }
 
 .card {
@@ -81,15 +59,15 @@
   display: block;
 }
 
-/* R-2: the same scrim on every photo, also with its caption under it. */
-.frame::after {
+/* R-2: the same scrim on every photo, also with its caption under it. An element of its own, because axe
+   does not see a pseudo-element, and would measure the caption against what is under the scrim. */
+.scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     transparent calc(var(--cc-photo-scrim-start) * 100%),
     var(--cc-color-scrim-photo) calc(var(--cc-photo-scrim-full) * 100%)
   );
-  content: '';
 }
 
 .caption {
@@ -124,22 +102,6 @@
   margin-block-start: var(--cc-photo-caption-below-card-margin-top);
   padding-inline: var(--cc-photo-caption-below-card-inset-inline);
   color: var(--cc-photo-caption-below-card-color);
-}
-
-/* R-6: without a photo, the title large in its place, which grows if the text does not fit. */
-.place {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--cc-space-stack-sm);
-  min-height: min-content;
-  padding: var(--cc-photo-placeholder-inset);
-  background: var(--cc-photo-placeholder-background);
-}
-
-.place > .caption {
-  color: var(--cc-photo-placeholder-caption-color);
 }
 
 .title {

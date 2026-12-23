@@ -541,6 +541,11 @@ function Photo({
           onBroken={onBroken}
         />
       )}
+      {src === null && (
+        <p className={styles.help}>
+          <FormattedMessage id="receta.form.foto.sin" />
+        </p>
+      )}
       {/* One button all along, so that it keeps the focus when the first photo comes. */}
       <div className={src === null ? styles.wide : styles.columns}>
         <div data-focus="photo" className={styles.wide}>

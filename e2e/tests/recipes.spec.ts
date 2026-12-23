@@ -202,6 +202,17 @@ test.describe('the recipes of an account', () => {
     await page.getByRole('button', { name: 'Quitarla' }).click();
     await page.getByRole('button', { name: 'Guardar la receta' }).click();
     await expect(page.getByText('Sin foto')).toBeVisible();
+    // D-NOPHOTO: its plate and its cloth, which the policy of the page has to let in.
+    await expect
+      .poll(() =>
+        page
+          .getByRole('main')
+          .locator('img')
+          .evaluateAll((images: HTMLImageElement[]) =>
+            images.map((image) => image.naturalWidth > 0),
+          ),
+      )
+      .toEqual([true, true]);
   });
 
   // D-PUBLISHFLOW, with the history of a real browser: nothing is public until the button that says it,

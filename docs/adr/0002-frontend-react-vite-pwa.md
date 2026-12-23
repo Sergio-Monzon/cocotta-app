@@ -99,7 +99,7 @@ Decidido en T5.
 ## Consecuencias
 
 - **Una SPA de Vite no hace SSR.** Si el producto lo necesita (SEO, `og:image` dinámica), las pantallas se llevan a Next.js reutilizando componentes, tokens y el cliente de la API; se rehacen el enrutado y la carga de datos.
-- La tarjeta tipográfica de las recetas sin foto (MKT-5) se hace solo en CSS.
+- Las recetas sin foto llevan el dibujo de un plato vacío, que sustituye a la tarjeta tipográfica de MKT-5 ([ADR-0009](0009-storybook-iconos-y-componentes.md#ampliación-del-23122026-el-plato-de-una-receta-sin-foto-d-nophoto)).
 - Las apps nativas, COM-7, la publicación en tiendas y la mascota en móvil quedan para después del TFM.
 - **Solo mientras dure el TFM** sustituye a la web de Next.js; el roadmap del producto no cambia.
 - **Con la enmienda del 25/11/2026,** cada petición con sesión lleva una pregunta previa, que el navegador recuerda 5 segundos. Medida el 15/12/2026, no compensa dejar que la recuerde más.

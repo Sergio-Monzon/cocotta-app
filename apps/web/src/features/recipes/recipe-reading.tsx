@@ -12,7 +12,7 @@ import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import styles from './recipe-view.module.css';
 
 interface RecipeReadingProps {
-  recipe: Omit<RecipeResponse, 'id' | 'published'>;
+  recipe: Omit<RecipeResponse, 'published'>;
   /** What goes under the title: who sees it, for its author, or who published it, for anyone. */
   children: ReactNode;
   /** The tag of a recipe that declares nothing, which says who did not declare it. */
@@ -51,6 +51,7 @@ export function RecipeReading({
       <div className={styles.group}>
         <RecipePhoto
           src={recipe.photo?.large ?? null}
+          recipeId={recipe.id}
           alt={
             recipe.photoAlt === ''
               ? intl.formatMessage({ id: 'receta.foto.alt' }, { titulo: title })
