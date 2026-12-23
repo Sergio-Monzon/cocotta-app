@@ -127,7 +127,7 @@ export class KyselyRecipeRepository implements RecipeRepository {
   async list(accountId: string): Promise<RecipeSummary[]> {
     const rows = await this.db
       .selectFrom('recipes')
-      .select(['id', 'title', 'total_minutes', 'difficulty', 'photo_key'])
+      .select(['id', 'title', 'total_minutes', 'difficulty', 'photo_key', 'published_at'])
       .select(sql<boolean>`cardinality(steps) > 0`.as('has_steps'))
       .where('account_id', '=', accountId)
       .orderBy('updated_at', 'desc')
@@ -140,6 +140,7 @@ export class KyselyRecipeRepository implements RecipeRepository {
       difficulty: row.difficulty,
       hasSteps: row.has_steps,
       photoKey: row.photo_key,
+      published: row.published_at !== null,
     }));
   }
 

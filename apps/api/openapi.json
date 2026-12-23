@@ -1055,6 +1055,9 @@
                           "photo": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "published": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -1063,7 +1066,8 @@
                           "totalMinutes",
                           "difficulty",
                           "hasSteps",
-                          "photo"
+                          "photo",
+                          "published"
                         ],
                         "additionalProperties": false
                       }

@@ -71,6 +71,7 @@ const LIST: RecipeListResponse = {
       difficulty: 'hard',
       hasSteps: true,
       photo: 'https://photos.test/small.webp',
+      published: true,
     },
     {
       id: 'other',
@@ -79,6 +80,7 @@ const LIST: RecipeListResponse = {
       difficulty: null,
       hasSteps: false,
       photo: null,
+      published: false,
     },
   ],
 };

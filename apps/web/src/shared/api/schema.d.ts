@@ -707,6 +707,7 @@ export interface operations {
                             difficulty: "easy" | "medium" | "hard" | null;
                             hasSteps: boolean;
                             photo: string | null;
+                            published: boolean;
                         }[];
                     };
                 };

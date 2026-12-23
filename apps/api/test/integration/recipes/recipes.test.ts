@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { recipeResponseSchema } from '@cocotta/contracts';
+import { recipeResponseSchema, type RecipeListResponse } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
@@ -468,6 +468,21 @@ describe('/recipes, on a real Postgres', () => {
       ]);
       expect((await call('DELETE', `/recipes/${id}/publication`)).statusCode).toBe(204);
       expect((await read(id)).published).toBe(false);
+    });
+
+    it('says in the list which ones are public', async () => {
+      await newRecipe({ ...BODY, title: 'Privada' });
+      const { id } = await newRecipe({ ...BODY, title: 'Pública' });
+      await publish(id);
+
+      const list = (await call('GET', '/recipes')).json<RecipeListResponse>();
+
+      expect(new Map(list.recipes.map(({ title, published }) => [title, published]))).toEqual(
+        new Map([
+          ['Privada', false],
+          ['Pública', true],
+        ]),
+      );
     });
 
     it('keeps the instant of the first time while it stays public, and takes a new one later', async () => {

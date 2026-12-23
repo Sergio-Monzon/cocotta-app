@@ -39,6 +39,7 @@ export interface RecipeSummary {
   readonly difficulty: Difficulty | null;
   readonly hasSteps: boolean;
   readonly photoKey: string | null;
+  readonly published: boolean;
 }
 
 /**

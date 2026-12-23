@@ -141,6 +141,7 @@ describe('/recipes, the recipes of the session', () => {
           difficulty: 'hard',
           hasSteps: true,
           photo: null,
+          published: false,
         },
       ],
     });

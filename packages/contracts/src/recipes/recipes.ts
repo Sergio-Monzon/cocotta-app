@@ -114,6 +114,8 @@ export const recipeListResponseSchema = z.object({
       hasSteps: z.boolean(),
       /** The link to the small copy. */
       photo: z.string().nullable(),
+      /** Whether anyone can see it, or only its author. */
+      published: z.boolean(),
     }),
   ),
 });

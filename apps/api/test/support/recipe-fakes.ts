@@ -105,6 +105,7 @@ export function fakeRecipeRepository({
             difficulty: recipe.difficulty,
             hasSteps: recipe.steps.length > 0,
             photoKey: recipe.photoKey,
+            published: recipe.published,
           })),
       ),
     delete: (accountId, id) => {

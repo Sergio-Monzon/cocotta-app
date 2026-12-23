@@ -33,6 +33,7 @@ const meta = {
         difficulty: 'hard',
         hasSteps: true,
         photo: DRAWING,
+        published: true,
       },
       {
         id: '2',
@@ -41,6 +42,7 @@ const meta = {
         difficulty: 'medium',
         hasSteps: true,
         photo: null,
+        published: false,
       },
       {
         id: '3',
@@ -49,6 +51,7 @@ const meta = {
         difficulty: null,
         hasSteps: false,
         photo: null,
+        published: false,
       },
     ],
   },
@@ -105,6 +108,7 @@ export const LongTitle: Story = {
         difficulty: 'easy',
         hasSteps: false,
         photo: null,
+        published: false,
       },
     ],
   },
