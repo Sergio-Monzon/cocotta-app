@@ -8,11 +8,14 @@
 # The three security headers go with every file, /assets too, because no later rule sets them
 # (ADR-0014). The content security policy itself is a <meta> of index.html, written at build:
 # a header can only add what a <meta> cannot carry, frame-ancestors.
+# `noindex` goes with every file too: the demo does not want to be found in a search engine (D-NOINDEX,
+# ADR-0018 § 6).
 /*
   Cache-Control: no-cache
   Content-Security-Policy: frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  X-Robots-Tag: noindex
 
 # The name of each of these files includes a hash of its content, so it can be kept for good. Pages
 # applies every rule that matches, in this order, and joins the values of a header that two rules

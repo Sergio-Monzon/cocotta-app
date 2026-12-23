@@ -47,6 +47,27 @@ async function recipesOf(request: APIRequestContext, { email, password }: TestAc
       expect(response.status()).toBe(201);
       return ((await response.json()) as { id: string }).id;
     },
+    async publish(id: string): Promise<void> {
+      const response = await request.put(`${API_URL}/recipes/${id}/publication`, {
+        headers,
+        data: {
+          allergensReviewed: true,
+          ingredients: [
+            {
+              name: 'Pan de mi pueblo',
+              note: '',
+              savedAllergens: ['milk'],
+              addedAllergens: ['milk'],
+            },
+          ],
+        },
+      });
+      expect(response.status()).toBe(200);
+    },
+    async unpublish(id: string): Promise<void> {
+      const response = await request.delete(`${API_URL}/recipes/${id}/publication`, { headers });
+      expect(response.status()).toBe(204);
+    },
     async setPhoto(id: string): Promise<void> {
       const response = await request.put(`${API_URL}/recipes/${id}/photo`, {
         headers: { ...headers, 'content-type': 'image/png' },
@@ -118,7 +139,7 @@ test.describe('the recipes of an account', () => {
     await expect(page).toHaveURL(`${WEB_URL}/recipes`);
     await expect(rows).toHaveCount(1);
     await page.goto(`/recipes/${id}`);
-    await expect(title(page)).toHaveText('No encontramos esta receta');
+    await expect(title(page)).toHaveText('Receta no disponible');
   });
 
   // The whole way of a person, with the keyboard inside the sheet, and with the list that the PO approved:
@@ -398,7 +419,34 @@ test.describe('the recipes of an account', () => {
 
     await page.goto(`/recipes/${id}`);
 
-    await expect(title(page)).toHaveText('No encontramos esta receta');
+    await expect(title(page)).toHaveText('Receta no disponible');
     await expect(page.getByText('Croquetas')).toHaveCount(0);
+  });
+
+  // ADR-0018 § 7: one address for everyone, which stops working once its author makes it private.
+  test('shows a public recipe to whoever has its address, without a session', async ({
+    page,
+    request,
+    browser,
+  }) => {
+    const owner = await recipesOf(request, await signUpVerified(request));
+    const id = await owner.create();
+    await owner.publish(id);
+
+    await page.goto(`/recipes/${id}`);
+
+    await expect(title(page)).toHaveText('Croquetas de jamón');
+    await expect(page.getByRole('link', { name: /^@/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Editar' })).toHaveCount(0);
+
+    const other = await browser.newPage();
+    await signIn(other, await signUpVerified(request));
+    await other.goto(`/recipes/${id}`);
+    await expect(title(other)).toHaveText('Croquetas de jamón');
+
+    await owner.unpublish(id);
+    await page.reload();
+    await expect(title(page)).toHaveText('Receta no disponible');
+    await other.close();
   });
 });

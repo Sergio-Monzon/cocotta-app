@@ -142,6 +142,34 @@ const SECURITY_HEADERS = [
   ['referrer-policy', 'strict-origin-when-cross-origin'],
 ] as const;
 
+// The demo is a rehearsal, and it does not want to be found in a search engine (D-NOINDEX, ADR-0018 § 6).
+describe.each(HOSTS)('the search engines on %s', (_host, headerFor) => {
+  it.each(PATHS.map(([path]) => path))('asks them not to show %s', (path) => {
+    expect(headerFor(path, 'x-robots-tag')).toBe('noindex');
+  });
+});
+
+describe('what goes with asking the search engines not to show the demo', () => {
+  // One that cannot come in never reads the header, and can show the address all the same.
+  it('lets them in, so that they read it', () => {
+    const robots = readFileSync(join(import.meta.dirname, '../../public/robots.txt'), 'utf8');
+
+    expect(robots).toBe('User-agent: *\nAllow: /\n');
+  });
+
+  // ADR-0007: the two go away together, the day that the web is launched.
+  it('leaves out of the score of Lighthouse only whether they may show it', () => {
+    const { ci } = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../../tools/lighthouse/lighthouserc.json'),
+        'utf8',
+      ),
+    ) as { ci: { collect: { settings?: { skipAudits?: string[] } } } };
+
+    expect(ci.collect.settings).toEqual({ skipAudits: ['is-crawlable'] });
+  });
+});
+
 describe.each(HOSTS)('the security headers on %s', (_host, headerFor) => {
   describe.each(PATHS.map(([path]) => path))('for %s', (path) => {
     it.each(SECURITY_HEADERS)('sends %s: %s', (header, expected) => {

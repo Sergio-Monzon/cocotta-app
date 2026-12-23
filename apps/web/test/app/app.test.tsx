@@ -1183,6 +1183,16 @@ describe('App', () => {
       expect(window.location.pathname).toBe('/recipes');
     });
 
+    // ADR-0018 § 7: the same address for everyone.
+    it('opens the page of a recipe without a session, whose «Volver» goes home', async () => {
+      await renderSignedOutAt('/recipes/one');
+
+      await screen.findByText(/cargando la receta/);
+      expect(window.location.pathname).toBe('/recipes/one');
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/');
+    });
+
     it('opens the form of a new recipe, and not the page of one called «new»', async () => {
       await renderSignedInAt('/recipes/new', true);
 
@@ -1232,7 +1242,6 @@ describe('App', () => {
       ['/recipes', '/sign-in?next=%2Frecipes'],
       ['/recipes/new', '/sign-in?next=%2Frecipes%2Fnew'],
       ['/recipes/one/edit', '/sign-in?next=%2Frecipes%2Fone%2Fedit'],
-      ['/recipes/one', '/sign-in?next=%2Frecipes%2Fone'],
       ['/recipes/one/review', '/sign-in?next=%2Frecipes%2Fone%2Freview'],
     ])('sends whoever is signed out from %s to c1, with the way back to it', async (path, to) => {
       await renderSignedOutAt(path);

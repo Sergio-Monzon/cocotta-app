@@ -1,0 +1,25 @@
+/* Who published a recipe (r1 of M4). All of its values are G1 tokens, less the circle. */
+.author {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  min-width: 0;
+}
+
+/* The circle of the board, 36 px, which is no token. It grows with the text. */
+.avatar {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-chip);
+  background: var(--cc-color-surface-alt);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+}

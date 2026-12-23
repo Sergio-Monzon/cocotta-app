@@ -148,7 +148,7 @@ export interface PublicRecipesView {
   added_allergens: Allergen[];
   photo_alt: string;
   photo_key: string | null;
-  /** Only for the order: no answer says it. */
+  /** Only for the order and its cursor, the one place where an answer carries it. */
   published_at: Date;
 }
 

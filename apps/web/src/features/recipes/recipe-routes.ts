@@ -85,6 +85,11 @@ export function recipeHref(id: string): string {
   return `${RECIPES_PATH}/${encodeURIComponent(id)}`;
 }
 
+/** The address of the public profile of an alias (ADR-0018 § 7), which carries its «@». */
+export function profileHref(alias: string): string {
+  return `/@${encodeURIComponent(alias)}`;
+}
+
 /** The address of the review of a recipe, or of a new one without `id`. */
 export function reviewHref(id: string | undefined): string {
   return `${id === undefined ? NEW_RECIPE_PATH : recipeHref(id)}/review`;

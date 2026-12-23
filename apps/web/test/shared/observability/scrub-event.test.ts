@@ -298,4 +298,49 @@ describe('scrubBreadcrumb', () => {
       data: {},
     });
   });
+
+  // The address of a public profile is a person's alias (ADR-0018 § 7), also as the browser writes an
+  // «ñ» or an «@», and in the request that reads it.
+  it.each([
+    ['/@marta_cocina', '/@…'],
+    ['/@Marta.Cocina/', '/@…/'],
+    ['/%40marta_cocina?x=1', '/@…'],
+    ['/@espa%C3%B1a#x', '/@…'],
+    ['https://cocotta.test/@marta_cocina', 'https://cocotta.test/@…'],
+    [
+      'https://api.cocotta.test/public/profiles/marta_cocina',
+      'https://api.cocotta.test/public/profiles/…',
+    ],
+    [
+      'https://api.cocotta.test/public/recipes?alias=marta',
+      'https://api.cocotta.test/public/recipes',
+    ],
+    ['/recipes/1', '/recipes/1'],
+  ])('keeps no alias of %s', (address, kept) => {
+    expect(
+      sent(scrubBreadcrumb({ category: 'navigation', data: { from: address, to: address } })),
+    ).toEqual({ category: 'navigation', data: { from: kept, to: kept } });
+    expect(sent(scrubBreadcrumb({ category: 'fetch', data: { url: address } }))).toEqual({
+      category: 'fetch',
+      data: { url: kept },
+    });
+  });
+
+  // A script written in the page has the page's address as its file.
+  it('keeps no alias in the stack', () => {
+    const frame = {
+      filename: 'https://cocotta.test/@marta',
+      abs_path: 'https://cocotta.test/@marta',
+    };
+    const event = {
+      type: undefined,
+      exception: { values: [{ type: 'Error', stacktrace: { frames: [frame] } }] },
+    };
+
+    const kept = JSON.stringify(scrubEvent(event, {}));
+
+    expect(kept).not.toContain('marta');
+    expect(kept).toContain('"filename":"https://cocotta.test/@…"');
+    expect(kept).toContain('"abs_path":"https://cocotta.test/@…"');
+  });
 });
