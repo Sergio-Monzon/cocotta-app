@@ -49,7 +49,7 @@ Se cumple la intención de la regla con su equivalente en la 11: **cada categor�
 | --- | --- |
 | El error: tipo, módulo y cómo se capturó, también los errores que lo causaron. Su texto no; en su lugar, el código de un `CodedError` (ver la enmienda) | Saber qué falló |
 | La pila: archivo, función, línea y columna de cada paso y, en la API, las líneas de código de alrededor. En la web, las direcciones de los scripts, sin parámetros | Saber dónde. El código es público |
-| Las migas de peticiones salientes (método, estado y dirección) y, en la web, de los cambios de página (de dónde a dónde), siempre **sin parámetros ni fragmento** | Saber qué pasó antes. En una URL firmada, la firma va en los parámetros |
+| Las migas de peticiones salientes (método, estado y dirección) y, en la web, de los cambios de página (de dónde a dónde), siempre **sin parámetros ni fragmento**, y en la web también sin el alias de un perfil público: `/@…` ([ADR-0018](0018-recetas-publicas.md) § 7) | Saber qué pasó antes. En una URL firmada, la firma va en los parámetros |
 | `environment` y `release` | Saber en qué entorno y en qué versión |
 | `event_id`, `timestamp`, `level` y `platform` | Identificar el evento |
 | Nombre y versión del SDK, y `infer_ip: never`. Al preparar el envío, después de `beforeSend`, el SDK añade la lista de sus paquetes, como `npm:@sentry/react` | Una orden a Sentry: no deducir la IP de quien envía el evento |

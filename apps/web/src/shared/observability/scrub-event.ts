@@ -11,9 +11,17 @@ import { codeOf } from '../errors/coded-error';
 /** Requests, and moves from one page of the app to another. */
 const KEPT_CATEGORIES = new Set(['fetch', 'xhr', 'navigation']);
 
-/** Cuts the query string and the fragment, where the address of a page can carry anything. */
-function withoutQuery(url: unknown): string | undefined {
-  return typeof url === 'string' ? url.split(/[?#]/, 1)[0] : undefined;
+/** The alias of a person, in the address of their profile and in the request that reads it. */
+const PROFILE = /\/(?:@|%40)[^/]*/giu;
+const PROFILE_REQUEST = /(\/public\/profiles\/)[^/]+/giu;
+
+/**
+ * Cuts the query string and the fragment, where the address of a page can carry anything, and the alias
+ * of a public profile (ADR-0018 § 7).
+ */
+function scrubAddress(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  return url.split(/[?#]/, 1)[0]?.replace(PROFILE, '/@…').replace(PROFILE_REQUEST, '$1…');
 }
 
 function text(value: unknown): string | undefined {
@@ -23,8 +31,8 @@ function text(value: unknown): string | undefined {
 /** Where the error happened. Not `vars`, the values of variables. */
 function scrubFrame(frame: StackFrame): StackFrame {
   return {
-    filename: withoutQuery(frame.filename),
-    abs_path: withoutQuery(frame.abs_path),
+    filename: scrubAddress(frame.filename),
+    abs_path: scrubAddress(frame.abs_path),
     function: frame.function,
     module: frame.module,
     lineno: frame.lineno,
@@ -79,9 +87,9 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   const data: Record<string, unknown> = breadcrumb.data ?? {};
   const kept =
     category === 'navigation'
-      ? { from: withoutQuery(data.from), to: withoutQuery(data.to) }
+      ? { from: scrubAddress(data.from), to: scrubAddress(data.to) }
       : {
-          url: withoutQuery(data.url),
+          url: scrubAddress(data.url),
           method: text(data.method),
           status_code: typeof data.status_code === 'number' ? data.status_code : undefined,
         };
