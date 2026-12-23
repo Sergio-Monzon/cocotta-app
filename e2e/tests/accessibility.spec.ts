@@ -397,6 +397,7 @@ const RECIPE = {
   ],
   allergens: { status: 'declared', allergens: ['milk'] },
   photo: null,
+  published: false,
 };
 
 /**
@@ -405,10 +406,10 @@ const RECIPE = {
  */
 async function reachRecipes(page: Page, path: string): Promise<void> {
   const { id, title, totalMinutes, difficulty } = RECIPE;
-  const row = { id, title, totalMinutes, difficulty, hasSteps: true, photo: null };
+  const row = { id, title, totalMinutes, difficulty, hasSteps: true, photo: null, published: true };
   const found = { matchedName: null, contains: [], mayContain: [] };
   const answers: Record<string, object> = {
-    '/recipes': { recipes: [row, { ...row, id: 'other', hasSteps: false }] },
+    '/recipes': { recipes: [row, { ...row, id: 'other', hasSteps: false, published: false }] },
     [`/recipes/${id}`]: RECIPE,
     '/ingredients': {
       ingredients: [

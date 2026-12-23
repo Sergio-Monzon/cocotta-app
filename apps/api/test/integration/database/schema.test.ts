@@ -51,6 +51,7 @@ const COLUMNS = {
     'id',
     'photo_alt',
     'photo_key',
+    'published_at',
     'servings',
     'steps',
     'title',

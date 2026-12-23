@@ -14,7 +14,8 @@ import type { IdentityProvider } from '../ports/identity-provider.js';
  *    finds no row: `ACCOUNT_NOT_FOUND`, as the guard answers once the row is gone;
  * 2. the README account refuses with `ACCOUNT_PROTECTED`, before anything is touched: anyone may hold
  *    its password (D-DELETE, D-READMEALIAS). The flag is part of the row, read under the same lock;
- * 3. delete its row, and its recipes with it: the database notes their photos by itself (ADR-0016).
+ * 3. delete its row, and its private recipes with it: the database notes their photos by itself
+ *    (ADR-0016). The public ones stay whole, and belong to nobody (D-KEEPPHOTOS, ADR-0018 § 5).
  *    The key of its alias stays in the table of keys, retired, so that nobody can
  *    take that alias again (ADR-0013 § 6);
  * 4. delete its user in Identity Platform, which also ends every session of it, before the commit:

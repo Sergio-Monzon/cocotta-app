@@ -22,6 +22,10 @@ const STATUS = {
   // A recipe (ADR-0015). One of someone else answers the same 404 as one that never was.
   [CODES.RECIPE_INVALID]: 400,
   [CODES.RECIPE_NOT_FOUND]: 404,
+  // A public recipe (ADR-0018): the request is fine, and the recipe as it is saved does not take it.
+  [CODES.RECIPE_NOT_PUBLISHABLE]: 409,
+  [CODES.ALLERGENS_NOT_REVIEWED]: 409,
+  [CODES.RECIPE_CHANGED]: 409,
   // Too many, at once or in a day (D-RATELIMIT): the same request works later.
   [CODES.REQUESTS_TOO_FAST]: 429,
   [CODES.RECIPES_DAILY_FULL]: 429,

@@ -29,11 +29,13 @@ import { DeleteRecipe } from './application/use-cases/delete-recipe.js';
 import { EmptyPhotoBin } from './application/use-cases/empty-photo-bin.js';
 import { GetMyRecipe } from './application/use-cases/get-my-recipe.js';
 import { ListMyRecipes } from './application/use-cases/list-my-recipes.js';
+import { PublishRecipe } from './application/use-cases/publish-recipe.js';
 import { RecipeViews } from './application/use-cases/recipe-view.js';
 import { RemoveRecipePhoto } from './application/use-cases/remove-recipe-photo.js';
 import { ReplaceRecipe } from './application/use-cases/replace-recipe.js';
 import { SearchIngredients } from './application/use-cases/search-ingredients.js';
 import { SetRecipePhoto } from './application/use-cases/set-recipe-photo.js';
+import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
 
 /**
  * The recipes of Cocotta, the curated list of ingredients that they are made of (ADR-0015) and their
@@ -113,6 +115,17 @@ import { SetRecipePhoto } from './application/use-cases/set-recipe-photo.js';
       provide: DeleteRecipe,
       useFactory: (recipes: RecipeRepository, bin: EmptyPhotoBin) => new DeleteRecipe(recipes, bin),
       inject: [RECIPE_REPOSITORY, EmptyPhotoBin],
+    },
+    {
+      provide: PublishRecipe,
+      useFactory: (recipes: RecipeRepository, views: RecipeViews) =>
+        new PublishRecipe(recipes, views),
+      inject: [RECIPE_REPOSITORY, RecipeViews],
+    },
+    {
+      provide: UnpublishRecipe,
+      useFactory: (recipes: RecipeRepository) => new UnpublishRecipe(recipes),
+      inject: [RECIPE_REPOSITORY],
     },
     {
       provide: SetRecipePhoto,

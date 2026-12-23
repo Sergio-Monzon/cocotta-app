@@ -44,6 +44,8 @@ const codes = {
   ALIAS_TOO_SHORT: 'ALIAS_TOO_SHORT',
   /** The key of the alias is taken: an active alias, a retired one, or one confusable with either. */
   ALIAS_UNAVAILABLE: 'ALIAS_UNAVAILABLE',
+  /** Nobody said that they reviewed the allergens of a public recipe (D-ALLERGENCHECK). */
+  ALLERGENS_NOT_REVIEWED: 'ALLERGENS_NOT_REVIEWED',
   /** The request has an `Authorization` header, but not `Bearer <token>`. */
   AUTHORIZATION_MALFORMED: 'AUTHORIZATION_MALFORMED',
   /** The request has no `Authorization` header, on a route that needs a session. */
@@ -120,10 +122,14 @@ const codes = {
   PHOTO_UPLOAD_INCOMPLETE: 'PHOTO_UPLOAD_INCOMPLETE',
   /** The account already stored 100 photos in the last 24 hours (D-RATELIMIT). */
   PHOTOS_DAILY_FULL: 'PHOTOS_DAILY_FULL',
+  /** The ingredients of the recipe are no longer the ones that its author reviewed (ADR-0018). */
+  RECIPE_CHANGED: 'RECIPE_CHANGED',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */
   RECIPE_INVALID: 'RECIPE_INVALID',
   /** The account has no such recipe: it never was, it was deleted or it is someone else's. */
   RECIPE_NOT_FOUND: 'RECIPE_NOT_FOUND',
+  /** A public recipe needs its steps and its difficulty (UXP-2). */
+  RECIPE_NOT_PUBLISHABLE: 'RECIPE_NOT_PUBLISHABLE',
   /** The account already created 50 recipes in the last 24 hours (D-RATELIMIT). */
   RECIPES_DAILY_FULL: 'RECIPES_DAILY_FULL',
   /** The account or the address sent more requests in a minute than it may (D-RATELIMIT). */

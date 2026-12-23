@@ -34,9 +34,11 @@
 - **Para publicar hacen falta** el título, un ingrediente, los pasos, la dificultad y la casilla «He revisado los ingredientes y los alérgenos» (D-ALLERGENCHECK). Lo comprueba el dominio, y la web usa la misma regla.
 - **La casilla viaja como `allergensReviewed: true`.** Sin ella, 409 `ALLERGENS_NOT_REVIEWED`. No se guarda como un dato de la receta, porque nadie debe leerla como «alérgenos confirmados».
 - **Una receta ya pública no puede quedar a medias:** si al guardarla faltan los pasos o la dificultad, 409 `RECIPE_NOT_PUBLISHABLE`. Se puede volver privada y seguir.
-- **Si cambian los ingredientes o los alérgenos añadidos,** guardar una receta pública vuelve a pedir la casilla. La API compara lo guardado con lo que llega, así que la web no puede saltárselo. Las cantidades no cuentan.
+- **Si cambian los ingredientes o los alérgenos añadidos,** guardar una receta pública vuelve a pedir la casilla. La API compara lo guardado con lo que llega, así que la web no puede saltárselo. Ni las cantidades ni el orden cuentan; la nota de un ingrediente sí, porque puede nombrar otro, como «con nueces» (elección de Claude, del lado seguro).
 - **Los ingredientes desconocidos no impiden publicar.** La receta lleva su aviso, y el filtro de alérgenos no la enseña (ADR-0015).
 - **Con alguno desconocido, la pantalla de publicar deja indicar sus alérgenos,** uno a uno, igual que el formulario (§ 3). Lo indicado viaja en la misma petición y se guarda en la misma transacción que la publicación: nunca se publica sin ello. Si cambia un alérgeno, la casilla se vuelve a pedir.
+- **La petición lleva los ingredientes que la persona tenía delante,** con su nombre, su nota y los alérgenos añadidos que ya tenían. Si otra pestaña guardó otros entretanto, 409 `RECIPE_CHANGED`: nadie ha revisado esos. La fila se bloquea antes de comparar, así que dos peticiones a la vez no se lo saltan.
+- **La receta dice a su autor si es pública,** con `published`. La fecha no sale de la API hasta que una pantalla la necesite.
 
 ### 3. Los alérgenos de un ingrediente desconocido
 
@@ -61,9 +63,9 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 
 - **Las recetas privadas se borran** con la cuenta y con sus fotos, como hasta ahora. También la foto propia del avatar.
 - **Las públicas se quedan con su foto, a nombre de «Usuario eliminado»** (D-KEEPPHOTOS, decisión del PO del 23/12/2026: «Debe de mantener las imágenes»). Cambia D-DELETE, que las dejaba sin foto. No se rompen las colecciones de otras personas.
-- **La pantalla de borrar la cuenta lo dice antes,** también que quien no quiera dejarlas debe volverlas privadas o borrarlas primero. Hoy promete borrar todas las fotos, así que su texto cambia en la misma versión que permite publicar, nunca después.
+- **La pantalla de borrar la cuenta lo dice antes,** también que quien no quiera dejarlas debe volverlas privadas o borrarlas primero. Su texto cambia en la misma versión que permite publicar, nunca después.
 - **El alias no se libera nunca** (ADR-0013). «Usuario eliminado» no lo enseña ni enlaza a nadie.
-- **Lo hace la base de datos,** con un disparador y en la misma transacción. Separa la receta de la cuenta: `account_id` pasa a poder estar vacío, y una restricción solo lo admite en una receta pública. No queda ningún dato que lleve de vuelta a la persona, salvo lo que ella escribiera en el texto o se vea en la foto, que ya no lleva metadatos (ADR-0016).
+- **Lo hace la base de datos,** con un disparador y en la misma transacción. Separa la receta de la cuenta: `account_id` pasa a poder estar vacío, y una restricción solo lo admite en una receta pública. Bloquea antes todas las de la cuenta: la que se esté volviendo privada en ese momento también se borra. No queda ningún dato que lleve de vuelta a la persona, salvo lo que ella escribiera en el texto o se vea en la foto, que ya no lleva metadatos (ADR-0016).
 - **Ya nadie puede cambiarla ni retirarla** desde la aplicación. Quien quiera que desaparezca debe volverla privada o borrarla antes.
 
 ### 6. Que no salga en Google

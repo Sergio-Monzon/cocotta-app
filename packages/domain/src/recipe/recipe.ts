@@ -2,7 +2,7 @@
  * What a person writes in a recipe, tidied and checked (UXP-1, D-RECIPELIMITS and D-INGLINE).
  *
  * A private recipe can be saved halfway: only the title and one ingredient are required. Publishing
- * asks for more, in M4. The violations come all at once, each with its place, so that the form
+ * asks for more (`publication.ts`). The violations come all at once, each with its place, so that the form
  * shows every one in its field.
  */
 import { ALLERGENS, type Allergen } from '../allergens/allergens.js';

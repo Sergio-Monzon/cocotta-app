@@ -77,6 +77,7 @@ paths:
 - **La lista decide qué es cada ingrediente:** la petición trae el nombre, y el adaptador lo vincula al guardar por su clave (`ingredientKey`). Ninguna petición dice si un ingrediente está vinculado, ni le quita los alérgenos que le da la lista: solo puede sumar los que indica la persona (`addedAllergens` de cada línea, D-INGALLERGENS). La fila guarda también esa clave, y el _trigger_ `link_saved_recipes` vincula lo ya guardado cuando un nombre entra en la lista.
 - **Los alérgenos de los ingredientes nunca se guardan en la receta:** se leen de la lista en cada lectura y los junta `declareAllergens`. Solo se guardan los que indica la persona, en la línea de su ingrediente. Los de una receta anterior, que valían para toda ella, los da `giveToUnknown` a sus ingredientes desconocidos al leerla (ADR-0018 § 3).
 - **Cada método de `RecipeRepository` recibe la cuenta,** y la receta de otra persona responde el mismo 404 que una que no existe.
+- **Una receta es pública si `published_at` tiene fecha** (ADR-0018). Quien cambie una bloquea antes su fila y comprueba lo guardado, nunca lo que cree la web. Solo una pública puede quedarse sin cuenta, y lo decide la base de datos al borrarla.
 - **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.
 
 ## Migraciones y semillas

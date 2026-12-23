@@ -1055,6 +1055,9 @@
                           "photo": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "published": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -1063,7 +1066,8 @@
                           "totalMinutes",
                           "difficulty",
                           "hasSteps",
-                          "photo"
+                          "photo",
+                          "published"
                         ],
                         "additionalProperties": false
                       }
@@ -1483,6 +1487,9 @@
                         "small"
                       ],
                       "additionalProperties": false
+                    },
+                    "published": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -1496,7 +1503,8 @@
                     "photoAlt",
                     "ingredients",
                     "allergens",
-                    "photo"
+                    "photo",
+                    "published"
                   ],
                   "additionalProperties": false
                 }
@@ -1809,6 +1817,9 @@
                         "small"
                       ],
                       "additionalProperties": false
+                    },
+                    "published": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -1822,7 +1833,8 @@
                     "photoAlt",
                     "ingredients",
                     "allergens",
-                    "photo"
+                    "photo",
+                    "published"
                   ],
                   "additionalProperties": false
                 }
@@ -2005,6 +2017,9 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "allergensReviewed": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2254,6 +2269,9 @@
                         "small"
                       ],
                       "additionalProperties": false
+                    },
+                    "published": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -2267,7 +2285,8 @@
                     "photoAlt",
                     "ingredients",
                     "allergens",
-                    "photo"
+                    "photo",
+                    "published"
                   ],
                   "additionalProperties": false
                 }
@@ -2283,6 +2302,92 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Only of a public recipe. The new version lacks the steps or the difficulty (RECIPE_NOT_PUBLISHABLE), or its ingredients or its added allergens change and nobody reviewed them (ALLERGENS_NOT_REVIEWED). The recipe stays as it was.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Recipes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "RecipesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The recipe is deleted for good, with its photo."
           },
           "401": {
             "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
@@ -2343,9 +2448,444 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/recipes/{id}/publication": {
+      "put": {
+        "operationId": "RecipesController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "allergensReviewed": {
+                    "type": "boolean"
+                  },
+                  "ingredients": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "savedAllergens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "gluten",
+                              "crustaceans",
+                              "eggs",
+                              "fish",
+                              "peanuts",
+                              "soybeans",
+                              "milk",
+                              "nuts",
+                              "celery",
+                              "mustard",
+                              "sesame",
+                              "sulphites",
+                              "lupin",
+                              "molluscs"
+                            ]
+                          }
+                        },
+                        "addedAllergens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "gluten",
+                              "crustaceans",
+                              "eggs",
+                              "fish",
+                              "peanuts",
+                              "soybeans",
+                              "milk",
+                              "nuts",
+                              "celery",
+                              "mustard",
+                              "sesame",
+                              "sulphites",
+                              "lupin",
+                              "molluscs"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "note",
+                        "savedAllergens",
+                        "addedAllergens"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "allergensReviewed",
+                  "ingredients"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recipe, which anyone can see from now on, with the allergens that the body gives to its ingredients. It also works on one that was already public.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "servings": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "activeMinutes": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "totalMinutes": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "difficulty": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "easy",
+                        "medium",
+                        "hard"
+                      ]
+                    },
+                    "photoAlt": {
+                      "type": "string"
+                    },
+                    "ingredients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "unit": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "g",
+                              "kg",
+                              "ml",
+                              "l",
+                              "tablespoon",
+                              "teaspoon",
+                              "cup",
+                              "unit",
+                              "clove",
+                              "pinch",
+                              "to_taste"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "addedAllergens": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "gluten",
+                                "crustaceans",
+                                "eggs",
+                                "fish",
+                                "peanuts",
+                                "soybeans",
+                                "milk",
+                                "nuts",
+                                "celery",
+                                "mustard",
+                                "sesame",
+                                "sulphites",
+                                "lupin",
+                                "molluscs"
+                              ]
+                            }
+                          },
+                          "linked": {
+                            "type": "boolean"
+                          },
+                          "contains": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "gluten",
+                                "crustaceans",
+                                "eggs",
+                                "fish",
+                                "peanuts",
+                                "soybeans",
+                                "milk",
+                                "nuts",
+                                "celery",
+                                "mustard",
+                                "sesame",
+                                "sulphites",
+                                "lupin",
+                                "molluscs"
+                              ]
+                            }
+                          },
+                          "mayContain": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "gluten",
+                                "crustaceans",
+                                "eggs",
+                                "fish",
+                                "peanuts",
+                                "soybeans",
+                                "milk",
+                                "nuts",
+                                "celery",
+                                "mustard",
+                                "sesame",
+                                "sulphites",
+                                "lupin",
+                                "molluscs"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "quantity",
+                          "unit",
+                          "note",
+                          "addedAllergens",
+                          "linked",
+                          "contains",
+                          "mayContain"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "allergens": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "declared"
+                              ]
+                            },
+                            "allergens": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "gluten",
+                                  "crustaceans",
+                                  "eggs",
+                                  "fish",
+                                  "peanuts",
+                                  "soybeans",
+                                  "milk",
+                                  "nuts",
+                                  "celery",
+                                  "mustard",
+                                  "sesame",
+                                  "sulphites",
+                                  "lupin",
+                                  "molluscs"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "allergens"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_declared"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "photo": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "large": {
+                          "type": "string"
+                        },
+                        "small": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "large",
+                        "small"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "published": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "steps",
+                    "servings",
+                    "activeMinutes",
+                    "totalMinutes",
+                    "difficulty",
+                    "photoAlt",
+                    "ingredients",
+                    "allergens",
+                    "photo",
+                    "published"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the one of the contract (REQUEST_BODY_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such recipe (RECIPE_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The recipe lacks the steps or the difficulty (RECIPE_NOT_PUBLISHABLE), nobody reviewed its allergens (ALLERGENS_NOT_REVIEWED), or its ingredients are no longer those of the body (RECIPE_CHANGED). The recipe stays as it was.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Recipes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       },
       "delete": {
-        "operationId": "RecipesController_remove",
+        "operationId": "RecipesController_unpublish",
         "parameters": [
           {
             "name": "id",
@@ -2358,7 +2898,7 @@
         ],
         "responses": {
           "204": {
-            "description": "The recipe is deleted for good, with its photo."
+            "description": "Only its author sees the recipe, public before or not."
           },
           "401": {
             "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
@@ -2677,6 +3217,9 @@
                         "small"
                       ],
                       "additionalProperties": false
+                    },
+                    "published": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -2690,7 +3233,8 @@
                     "photoAlt",
                     "ingredients",
                     "allergens",
-                    "photo"
+                    "photo",
+                    "published"
                   ],
                   "additionalProperties": false
                 }
@@ -2908,6 +3452,9 @@
               "REQUEST_QUERY_INVALID",
               "RECIPE_INVALID",
               "RECIPE_NOT_FOUND",
+              "RECIPE_NOT_PUBLISHABLE",
+              "ALLERGENS_NOT_REVIEWED",
+              "RECIPE_CHANGED",
               "REQUESTS_TOO_FAST",
               "RECIPES_DAILY_FULL",
               "PHOTOS_DAILY_FULL",

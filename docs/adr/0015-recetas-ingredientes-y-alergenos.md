@@ -20,7 +20,7 @@ Vocabulario:
 
 ### 1. La receta
 
-- **Se guarda a medias:** solo exige un título y un ingrediente, y no hay un estado «borrador» (D-RECIPELIMITS). Al publicar, M4 exigirá también los pasos, la dificultad y la declaración de alérgenos.
+- **Se guarda a medias:** solo exige un título y un ingrediente, y no hay un estado «borrador» (D-RECIPELIMITS). Al publicar se exigen también los pasos, la dificultad y revisar los alérgenos ([ADR-0018 § 2](0018-recetas-publicas.md#2-publicar)).
 - **Los límites** están en `RECIPE_LIMITS` (`packages/domain/src/recipe/recipe.ts`), y `parseRecipe` da todos los fallos a la vez, cada uno con su sitio.
 - **Cada ingrediente** lleva nombre, cantidad, unidad y nota, por separado (D-INGLINE). Así se podrán sumar en una lista de la compra.
 - **La dificultad la elige la persona** (D-DIFFICULTYAUTHOR). «Fácil» puede no significar lo mismo para todas; una frase por nivel lo reduce.
@@ -86,7 +86,7 @@ Vocabulario:
 - **Guardar empieza por el `UPDATE`,** que bloquea la fila. Otra versión guardada a la vez espera, y nunca se mezclan los ingredientes de las dos.
 - **`PUT` entra en CORS** (ADR-0002).
 - **Sin tope de recetas por cuenta** (D-NORECIPECAP, decisión del PO del 20/12/2026). La revisión de seguridad de M3 propuso 500, porque la cuenta del README es pública y un guion podría llenar el gigabyte de Neon. El PO lo rechaza: el remedio va por límites de peticiones y avisos de gasto, no por un tope que también notaría una persona. La lista no tiene páginas: con 500 recetas tarda unos 100 ms.
-- **Borrar la cuenta borra sus recetas,** que en M3 son todas privadas (`ON DELETE CASCADE`). M4 decide qué pasa con las públicas (D-DELETE).
+- **Borrar la cuenta borra sus recetas privadas.** Las públicas se quedan, sin cuenta ([ADR-0018 § 5](0018-recetas-publicas.md#5-borrar-la-cuenta)).
 
 ### 6. Lo que no se guardó (D-FORMRECOVERY)
 

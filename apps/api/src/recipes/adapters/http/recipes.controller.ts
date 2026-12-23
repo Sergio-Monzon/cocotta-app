@@ -1,10 +1,14 @@
 import {
+  publishRecipeRequestSchema,
   recipeListResponseSchema,
   recipeRequestSchema,
   recipeResponseSchema,
+  replaceRecipeRequestSchema,
+  type PublishRecipeRequest,
   type RecipeListResponse,
   type RecipeRequest,
   type RecipeResponse,
+  type ReplaceRecipeRequest,
 } from '@cocotta/contracts';
 import {
   Body,
@@ -24,6 +28,7 @@ import {
   ApiBadRequestResponse,
   ApiTooManyRequestsResponse,
   ApiBody,
+  ApiConflictResponse,
   ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -44,9 +49,11 @@ import { CreateRecipe } from '../../application/use-cases/create-recipe.js';
 import { DeleteRecipe } from '../../application/use-cases/delete-recipe.js';
 import { GetMyRecipe } from '../../application/use-cases/get-my-recipe.js';
 import { ListMyRecipes } from '../../application/use-cases/list-my-recipes.js';
+import { PublishRecipe } from '../../application/use-cases/publish-recipe.js';
 import { RemoveRecipePhoto } from '../../application/use-cases/remove-recipe-photo.js';
 import { ReplaceRecipe } from '../../application/use-cases/replace-recipe.js';
 import { SetRecipePhoto } from '../../application/use-cases/set-recipe-photo.js';
+import { UnpublishRecipe } from '../../application/use-cases/unpublish-recipe.js';
 import { photoUpload } from './photo-body.js';
 
 const INVALID = {
@@ -62,7 +69,7 @@ const NOT_FOUND = {
   schema: API_ERROR,
 };
 
-/** The private recipes of the session (UXP-1, ADR-0015). The account never comes in the request. */
+/** The recipes of the session, private or public (UXP-1, ADR-0015, ADR-0018). The account never comes in the request. */
 @Controller('recipes')
 // Checks each response against the contract at run time, and answers 500 if it does not match.
 @UseInterceptors(StandardSchemaSerializerInterceptor)
@@ -76,6 +83,8 @@ export class RecipesController {
     private readonly deleteRecipe: DeleteRecipe,
     private readonly setRecipePhoto: SetRecipePhoto,
     private readonly removeRecipePhoto: RemoveRecipePhoto,
+    private readonly publishRecipe: PublishRecipe,
+    private readonly unpublishRecipe: UnpublishRecipe,
   ) {}
 
   @Get()
@@ -132,10 +141,17 @@ export class RecipesController {
   })
   @ApiBadRequestResponse(INVALID)
   @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description:
+      'Only of a public recipe. The new version lacks the steps or the difficulty ' +
+      '(RECIPE_NOT_PUBLISHABLE), or its ingredients or its added allergens change and nobody ' +
+      'reviewed them (ALLERGENS_NOT_REVIEWED). The recipe stays as it was.',
+    schema: API_ERROR,
+  })
   replace(
     @CurrentAccount() account: SignedInAccount,
     @Param('id') id: string,
-    @ContractBody(recipeRequestSchema) recipe: RecipeRequest,
+    @ContractBody(replaceRecipeRequestSchema) recipe: ReplaceRecipeRequest,
   ): Promise<RecipeResponse> {
     return this.replaceRecipe.execute(account, id, recipe);
   }
@@ -146,6 +162,44 @@ export class RecipesController {
   @ApiNotFoundResponse(NOT_FOUND)
   async remove(@CurrentAccount() account: SignedInAccount, @Param('id') id: string): Promise<void> {
     await this.deleteRecipe.execute(account, id);
+  }
+
+  @Put(':id/publication')
+  @ApiOkResponse({
+    description:
+      'The recipe, which anyone can see from now on, with the allergens that the body gives to its ' +
+      'ingredients. It also works on one that was already public.',
+    standardSchema: recipeResponseSchema,
+  })
+  @ApiBadRequestResponse({
+    description: 'The body is not the one of the contract (REQUEST_BODY_INVALID).',
+    schema: API_ERROR,
+  })
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description:
+      'The recipe lacks the steps or the difficulty (RECIPE_NOT_PUBLISHABLE), nobody reviewed its ' +
+      'allergens (ALLERGENS_NOT_REVIEWED), or its ingredients are no longer those of the body ' +
+      '(RECIPE_CHANGED). The recipe stays as it was.',
+    schema: API_ERROR,
+  })
+  publish(
+    @CurrentAccount() account: SignedInAccount,
+    @Param('id') id: string,
+    @ContractBody(publishRecipeRequestSchema) review: PublishRecipeRequest,
+  ): Promise<RecipeResponse> {
+    return this.publishRecipe.execute(account, id, review);
+  }
+
+  @Delete(':id/publication')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Only its author sees the recipe, public before or not.' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  async unpublish(
+    @CurrentAccount() account: SignedInAccount,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.unpublishRecipe.execute(account, id);
   }
 
   // The image is the whole body, with no form around it (ADR-0016).

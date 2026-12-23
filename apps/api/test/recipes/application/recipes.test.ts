@@ -142,6 +142,7 @@ describe('a private recipe (UXP-1)', () => {
         difficulty: 'hard',
         hasSteps: false,
         photo: null,
+        published: false,
       },
     ]);
   });

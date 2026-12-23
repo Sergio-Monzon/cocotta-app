@@ -27,9 +27,17 @@ export type { IngredientSearchQuery, IngredientSearchResponse } from './recipes/
 export {
   allergenDeclarationSchema,
   DIFFICULTY_IDS,
+  publishRecipeRequestSchema,
   recipeListResponseSchema,
   recipeRequestSchema,
   recipeResponseSchema,
+  replaceRecipeRequestSchema,
   UNIT_IDS,
 } from './recipes/recipes.js';
-export type { RecipeListResponse, RecipeRequest, RecipeResponse } from './recipes/recipes.js';
+export type {
+  PublishRecipeRequest,
+  RecipeListResponse,
+  RecipeRequest,
+  RecipeResponse,
+  ReplaceRecipeRequest,
+} from './recipes/recipes.js';

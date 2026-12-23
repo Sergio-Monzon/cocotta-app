@@ -44,7 +44,7 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 - **Lo apunta la propia base de datos,** con un disparador (_trigger_), así que ninguna consulta se lo puede olvidar, tampoco la que borra una cuenta.
 - **Una tabla de pendientes,** `discarded_photos`. Al cambiar o borrar una foto, una receta o una cuenta, el nombre del archivo entra en ella **en la misma transacción**.
 - **Después de confirmar,** la API borra el archivo y lo quita de la tabla. Si falla, se queda apuntado, y se reintenta la próxima vez que alguien guarde o borre una foto o borre una receta. No al arrancar: despertaría la base de datos de Neon en cada arranque en frío. La limpieza nocturna de M6 cubrirá el resto.
-- **Al borrar una cuenta,** se borran todas sus fotos antes de responder, y no solo diez, como en los demás cambios.
+- **Al borrar una cuenta,** se borran todas las fotos de sus recetas privadas antes de responder, y no solo diez, como en los demás cambios.
 - **Si el almacén falla,** el registro dice qué contestó, sin el nombre del archivo ni la clave: una clave mal puesta y una caída se arreglan de forma distinta.
 - **Así se resuelve el aviso de M2:** nada se borra del almacén antes de que Identity Platform confirme, y una vuelta atrás no pierde ninguna foto.
 - **Al subir una nueva,** se apunta como pendiente para una hora después, antes de guardarla, y se borra la nota al enlazarla con la receta. Si la API se cae en medio, el archivo también se limpia.

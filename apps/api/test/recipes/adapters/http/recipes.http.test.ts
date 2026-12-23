@@ -81,7 +81,35 @@ describe('/recipes, the recipes of the session', () => {
       ingredients: [{ ...BODY.ingredients[0], linked: true, contains: ['milk'], mayContain: [] }],
       allergens: { status: 'declared', allergens: ['milk', 'celery'] },
       photo: null,
+      published: false,
     });
+  });
+
+  it('publishes it and makes it private again', async () => {
+    const id = await newRecipe();
+    const url = `/recipes/${id}/publication`;
+    const review = {
+      allergensReviewed: true,
+      ingredients: BODY.ingredients.map(({ name, note, addedAllergens }) => ({
+        name,
+        note,
+        savedAllergens: addedAllergens,
+        addedAllergens,
+      })),
+    };
+
+    const published = await call('PUT', url, review);
+    expect(published.statusCode).toBe(200);
+    expect(recipeResponseSchema.parse(published.json())).toMatchObject({ id, published: true });
+    const refused = await call('PUT', url, { ...review, allergensReviewed: false });
+    expect([refused.statusCode, refused.json()]).toEqual([
+      409,
+      { statusCode: 409, code: 'ALLERGENS_NOT_REVIEWED' },
+    ]);
+    expect((await call('PUT', url, { ...review, publishedAt: 'now' })).statusCode).toBe(400);
+    const hidden = await call('DELETE', url);
+    expect([hidden.statusCode, hidden.body]).toEqual([204, '']);
+    expect((await call('GET', `/recipes/${id}`)).json()).toMatchObject({ published: false });
   });
 
   // D-RATELIMIT: the 51st of a day, with when the next place frees, which the web shows as a time.
@@ -113,6 +141,7 @@ describe('/recipes, the recipes of the session', () => {
           difficulty: 'hard',
           hasSteps: true,
           photo: null,
+          published: false,
         },
       ],
     });
