@@ -51,12 +51,20 @@ export type AllergenTagProps =
       kind: 'contains';
       /** At least one, in the order that the page gives. */
       allergens: readonly Allergen[];
+      /** «… Puede haber más», in the card of a recipe with an ingredient that Cocotta does not know. */
+      more?: boolean;
     }
   | {
       /** «Sin alérgenos declarados por quien publicó la receta», as 23d, in the same neutral form. */
       kind: 'none';
       /** Nobody published it: «Sin alérgenos declarados», as in a recipe of one's own (rc5 of § 16). */
       unpublished?: boolean;
+      /** «Alérgenos: ninguno declarado», in the card of a public recipe, where there is less room. */
+      brief?: boolean;
+    }
+  | {
+      /** «No sabemos si lleva alérgenos», when nothing is declared and some ingredient is unknown. */
+      kind: 'unknown';
     }
   | {
       /** «Picante: {n}», the spice of the recipe (D-SPICE). */
@@ -76,7 +84,10 @@ interface Drawing {
  * such as a control of Storybook or data, and throws its coded error for what it does not know.
  */
 const KINDS = {
-  contains(intl: IntlShape, { allergens }: { allergens?: readonly unknown[] }): Drawing {
+  contains(
+    intl: IntlShape,
+    { allergens, more }: { allergens?: readonly unknown[]; more?: unknown },
+  ): Drawing {
     if (allergens === undefined || allergens.length === 0) {
       throw new CodedError(CODES.ALLERGEN_TAG_WITHOUT_ALLERGENS);
     }
@@ -91,16 +102,30 @@ const KINDS = {
     return {
       icon: 'alergeno',
       band: styles.allergen,
-      text: intl.formatMessage({ id: 'alergenos.contiene' }, { lista }),
+      text: intl.formatMessage(
+        { id: more === true ? 'alergenos.contiene.mas' : 'alergenos.contiene' },
+        { lista },
+      ),
     };
   },
-  none(intl: IntlShape, { unpublished }: { unpublished?: unknown }): Drawing {
+  none(
+    intl: IntlShape,
+    { unpublished, brief }: { unpublished?: unknown; brief?: unknown },
+  ): Drawing {
+    const published = brief === true ? 'alergenos.ninguno.tarjeta' : 'alergenos.ninguno';
     return {
       icon: 'alergeno',
       band: styles.allergen,
       text: intl.formatMessage({
-        id: unpublished === true ? 'receta.alergenos.ninguno' : 'alergenos.ninguno',
+        id: unpublished === true ? 'receta.alergenos.ninguno' : published,
       }),
+    };
+  },
+  unknown(intl: IntlShape): Drawing {
+    return {
+      icon: 'alergeno',
+      band: styles.allergen,
+      text: intl.formatMessage({ id: 'alergenos.sin_saber' }),
     };
   },
   spice(intl: IntlShape, { level }: { level?: unknown }): Drawing {
@@ -130,6 +155,8 @@ export function AllergenTag(props: AllergenTagProps) {
     allergens?: readonly unknown[];
     level?: unknown;
     unpublished?: unknown;
+    more?: unknown;
+    brief?: unknown;
   } = props;
   const { icon, band, text } = KINDS[props.kind](intl, loose);
   return (

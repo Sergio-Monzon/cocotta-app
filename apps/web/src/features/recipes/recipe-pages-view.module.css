@@ -1,0 +1,14 @@
+/* What goes under the cards. The live region stays on the page while empty, so each part brings the
+   space above it. */
+.pages {
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: grid;
+}
+
+.item:not(:first-child) {
+  margin-block-start: var(--cc-space-stack-lg);
+}

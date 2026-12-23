@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FROM_RECIPE_STATE } from '../../src/features/recipes/recipe-routes';
+import { FROM_CARD_STATE, FROM_RECIPE_STATE } from '../../src/features/recipes/recipe-routes';
 import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
@@ -1189,6 +1189,28 @@ describe('App', () => {
 
       await screen.findByText(/cargando la receta/);
       expect(window.location.pathname).toBe('/recipes/one');
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/');
+    });
+
+    it('goes back to where the card was when a card opened it', async () => {
+      await renderSignedInAt('/recipes/one', true);
+      act(() => {
+        window.history.replaceState(FROM_CARD_STATE, '', '/recipes/one');
+      });
+      const goBack = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' }));
+
+      expect(goBack).toHaveBeenCalledOnce();
+      goBack.mockRestore();
+    });
+
+    it('opens a public profile without a session, whose «Volver» goes home', async () => {
+      await renderSignedOutAt('/@marta_cocina');
+
+      await screen.findByText(/cargando recetas/);
+      expect(window.location.pathname).toBe('/@marta_cocina');
       const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
       expect(back.getAttribute('href')).toBe('/');
     });

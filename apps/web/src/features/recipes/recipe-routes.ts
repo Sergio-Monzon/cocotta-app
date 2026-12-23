@@ -48,6 +48,21 @@ export function resumeState(unsavedKey: string): Readonly<{ cocotta: string; uns
   return { cocotta: FROM_RECIPES, unsavedKey };
 }
 
+const FROM_CARD = 'recipe-from-card';
+
+/**
+ * The state of the entry of a public recipe, or of a public profile, that a card or a link of the app
+ * opens: «Volver» of the header goes one back, to where the person was.
+ */
+export const FROM_CARD_STATE = Object.freeze({ cocotta: FROM_CARD });
+
+/** Whether the screen before this one in the history is one of the app that opened it. */
+export function openedFromCard(state: unknown): boolean {
+  return (
+    typeof state === 'object' && state !== null && 'cocotta' in state && state.cocotta === FROM_CARD
+  );
+}
+
 /** The screens that open the form or the review of a recipe. */
 type Origin = 'recipes' | 'recipe';
 
@@ -84,6 +99,9 @@ export function unsavedKeyFrom(state: unknown): string | undefined {
 export function recipeHref(id: string): string {
   return `${RECIPES_PATH}/${encodeURIComponent(id)}`;
 }
+
+/** The public profile of an alias (u1 of M4), as a pattern for the router. */
+export const PROFILE_PATH = /^\/@(?<alias>[^/]+)\/?$/u;
 
 /** The address of the public profile of an alias (ADR-0018 § 7), which carries its «@». */
 export function profileHref(alias: string): string {

@@ -4,9 +4,13 @@
 // takes the place of the screen (ADR-0011).
 import {
   ingredientSearchResponseSchema,
+  publicProfileResponseSchema,
+  publicRecipeListResponseSchema,
   publicRecipeResponseSchema,
   recipeListResponseSchema,
   recipeResponseSchema,
+  type PublicProfileResponse,
+  type PublicRecipeListResponse,
   type PublicRecipeResponse,
   type RecipeListResponse,
   type RecipeRequest,
@@ -32,6 +36,9 @@ interface Dependencies {
 
 /** A recipe of the list. */
 export type RecipeSummary = RecipeListResponse['recipes'][number];
+
+/** A public recipe as its card shows it. */
+export type PublicRecipeSummary = PublicRecipeListResponse['recipes'][number];
 
 /** What a request of the client gives, whether it succeeded or not. */
 interface Reply {
@@ -109,6 +116,61 @@ export async function loadPublicRecipe(
     reply === 'unreadable' ? undefined : reply.data,
   );
   if (recipe.success) return { kind: 'loaded', recipe: recipe.data };
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return { kind: 'failed' };
+}
+
+/** Which public recipes a list asks for. Each part narrows it. */
+interface PublicRecipesQuery {
+  readonly alias?: string | undefined;
+  readonly maxMinutes?: number | undefined;
+  /** The `next` of the page before. */
+  readonly after?: string | undefined;
+}
+
+/** A page of what anyone published, the last one first, or nothing if it failed. */
+export async function loadPublicRecipes(
+  { client, reportError }: Dependencies,
+  { alias, maxMinutes, after }: PublicRecipesQuery = {},
+): Promise<PublicRecipeListResponse | undefined> {
+  const query = {
+    ...(alias === undefined ? {} : { alias }),
+    ...(maxMinutes === undefined ? {} : { maxMinutes: String(maxMinutes) }),
+    ...(after === undefined ? {} : { after }),
+  };
+  const reply = await replyOf(client.GET('/public/recipes', { params: { query } }));
+  if (reply === 'unanswered') return undefined;
+  if (reply !== 'unreadable' && !reply.response.ok) return undefined;
+  const list = publicRecipeListResponseSchema.safeParse(
+    reply === 'unreadable' ? undefined : reply.data,
+  );
+  if (list.success) return list.data;
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return undefined;
+}
+
+export type ProfileOutcome =
+  | { readonly kind: 'loaded'; readonly profile: PublicProfileResponse }
+  /** Nobody has that alias, or whoever has it published nothing. */
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'failed' };
+
+/** The public profile of an alias, without its «@». */
+export async function loadProfile(
+  { client, reportError }: Dependencies,
+  alias: string,
+): Promise<ProfileOutcome> {
+  const reply = await replyOf(
+    client.GET('/public/profiles/{alias}', { params: { path: { alias } } }),
+  );
+  if (reply === 'unanswered') return { kind: 'failed' };
+  if (reply !== 'unreadable' && !reply.response.ok) {
+    return { kind: apiErrorCode(reply.error) === 'PROFILE_NOT_FOUND' ? 'missing' : 'failed' };
+  }
+  const profile = publicProfileResponseSchema.safeParse(
+    reply === 'unreadable' ? undefined : reply.data,
+  );
+  if (profile.success) return { kind: 'loaded', profile: profile.data };
   reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
   return { kind: 'failed' };
 }

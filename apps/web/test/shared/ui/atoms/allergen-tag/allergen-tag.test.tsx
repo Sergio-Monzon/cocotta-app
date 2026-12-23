@@ -251,4 +251,13 @@ describe('AllergenTag', () => {
     for (const pattern of patterns) expect(pattern).toContain('var(--cc-color-allergen-border)');
     expect(new Set(patterns).size).toBe(4);
   });
+
+  // h4 of M4: in the card of a public recipe there is less room, and there may be more to know.
+  it.each([
+    [{ kind: 'contains', allergens: ['milk'], more: true }, 'Contiene: leche. Puede haber más'],
+    [{ kind: 'none', brief: true }, 'Alérgenos: ninguno declarado'],
+    [{ kind: 'unknown' }, 'No sabemos si lleva alérgenos'],
+  ] satisfies [AllergenTagProps, string][])('says it in a card: %j', (props, text) => {
+    expect(renderTag(<AllergenTag {...props} />).textContent).toBe(text);
+  });
 });

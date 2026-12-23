@@ -9,8 +9,11 @@ interface RecipePhotoProps {
   src: string | null;
   /** What it shows, or an empty text where the title beside it already says it. */
   alt: string;
-  /** The square of a row of «Mis recetas», or the whole width of the page of the recipe. */
-  size: 'thumb' | 'detail';
+  /**
+   * The square of a row of «Mis recetas», the whole width of the page of the recipe, or the top of the
+   * card of a public one, which draws its own place when there is no photo.
+   */
+  size: 'thumb' | 'detail' | 'card';
   /** It could not be shown, for a page that has to do something about it. */
   onBroken?: () => void;
 }
