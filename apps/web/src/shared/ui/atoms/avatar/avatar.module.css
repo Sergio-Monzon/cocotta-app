@@ -1,0 +1,24 @@
+/* The circles of the sketches of M4, 36 and 64 px, which are no tokens. They grow with the text, and
+   everything else is a G1 token. */
+.avatar {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-strong);
+  border-radius: 50%;
+  background: var(--cc-color-surface-alt);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+}
+
+.large {
+  width: 4rem;
+  height: 4rem;
+  font-size: var(--cc-typography-h2-font-size);
+}

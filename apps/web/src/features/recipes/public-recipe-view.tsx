@@ -2,12 +2,13 @@ import type { PublicRecipeResponse } from '@cocotta/contracts';
 import { FormattedMessage } from 'react-intl';
 
 import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
+import { Avatar } from '../../shared/ui/atoms/avatar/avatar';
 import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { Link } from '../../shared/ui/atoms/link/link';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import styles from './public-recipe-view.module.css';
 import { RecipeReading } from './recipe-reading';
-import { profileHref } from './recipe-routes';
+import { FROM_CARD_STATE, profileHref } from './recipe-routes';
 import screen from './recipe-view.module.css';
 
 /**
@@ -38,11 +39,13 @@ function Author({ alias }: { alias: string | null }) {
   }
   return (
     <div className={styles.author}>
-      {/* The initial of the alias beside it, so there is nothing in it to be heard (D-AVATAR). */}
-      <span aria-hidden="true" className={styles.avatar}>
-        {alias.charAt(0).toUpperCase()}
-      </span>
-      <Link href={profileHref(alias)} labelId="perfil.alias" values={{ alias }} />
+      <Avatar alias={alias} />
+      <Link
+        href={profileHref(alias)}
+        labelId="perfil.alias"
+        values={{ alias }}
+        state={FROM_CARD_STATE}
+      />
     </div>
   );
 }

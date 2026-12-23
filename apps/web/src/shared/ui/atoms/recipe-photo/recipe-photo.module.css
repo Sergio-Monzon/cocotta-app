@@ -23,6 +23,14 @@
   aspect-ratio: var(--cc-photo-placeholder-aspect-one-column);
 }
 
+/* As wide as its card, whose corners cut it. */
+.card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--cc-photo-aspect);
+  border-radius: 0;
+}
+
 .empty {
   display: flex;
   flex-direction: column;

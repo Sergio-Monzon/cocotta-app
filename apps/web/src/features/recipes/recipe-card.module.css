@@ -1,0 +1,194 @@
+/* The card of a public recipe (h1 to h4 of the sketches of M4), with the photo and its caption as G1
+   § 7 rules them. All of its values are G1 tokens, less the width of the query, which cannot read one. */
+.area {
+  container-type: inline-size;
+}
+
+.cards {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * G1 § 7.2, R-1: two columns only while two lines of caption fit in the dense part of the scrim. With `c`
+ * the width of a photo, 0.21 · 1.25 · c ≥ 9 px + 2 · 1.2 · 0.8125 rem, that is c ≥ 7.4286 rem + 34.29 px.
+ * Twice that, with the hairline of the dark themes, 2 px a card, and the gap of 12 px.
+ * `recipe-card.test.tsx` works it out from the tokens again.
+ */
+@container (width >= calc(14.858rem + 84.58px)) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .place {
+    aspect-ratio: var(--cc-photo-placeholder-aspect-two-columns);
+  }
+
+  .place > .title {
+    font-size: var(--cc-photo-placeholder-title-two-columns-font-size);
+    line-height: var(--cc-photo-placeholder-title-two-columns-line-height);
+    letter-spacing: var(--cc-photo-placeholder-title-two-columns-letter-spacing);
+  }
+}
+
+@container (width < calc(14.858rem + 84.58px)) {
+  .place {
+    aspect-ratio: var(--cc-photo-placeholder-aspect-one-column);
+  }
+
+  .place > .title {
+    font-size: var(--cc-photo-placeholder-title-one-column-font-size);
+    line-height: var(--cc-photo-placeholder-title-one-column-line-height);
+    letter-spacing: var(--cc-photo-placeholder-title-one-column-letter-spacing);
+  }
+}
+
+.card {
+  display: block;
+  overflow: hidden;
+  border: var(--cc-border-width-card) solid var(--cc-color-card-border);
+  border-radius: var(--cc-card-radius);
+  background: var(--cc-color-surface-raised);
+  box-shadow: var(--cc-elevation-card);
+  color: var(--cc-color-text-primary);
+  text-decoration-line: none;
+  overflow-wrap: anywhere;
+}
+
+.card:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.card:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .card:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* The caption over the photo is placed from the bottom of this box, which is the one of the photo until
+   the caption goes under it. */
+.photo,
+.frame {
+  position: relative;
+  display: block;
+}
+
+/* R-2: the same scrim on every photo, also with its caption under it. */
+.frame::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    transparent calc(var(--cc-photo-scrim-start) * 100%),
+    var(--cc-color-scrim-photo) calc(var(--cc-photo-scrim-full) * 100%)
+  );
+  content: '';
+}
+
+.caption {
+  display: flex;
+  gap: var(--cc-photo-caption-gap);
+  font-family: var(--cc-photo-caption-typography-font-family);
+  font-size: var(--cc-photo-caption-typography-font-size);
+  font-weight: var(--cc-photo-caption-typography-font-weight);
+  line-height: var(--cc-photo-caption-typography-line-height);
+  letter-spacing: var(--cc-photo-caption-typography-letter-spacing);
+}
+
+/* In the middle of the first line (R-3). */
+.caption > svg {
+  flex: none;
+  height: 1lh;
+}
+
+.over {
+  position: absolute;
+  inset-inline: var(--cc-photo-caption-inset-inline);
+  inset-block-end: var(--cc-photo-caption-inset-bottom);
+  color: var(--cc-photo-caption-color-on-photo);
+}
+
+.copy {
+  visibility: hidden;
+}
+
+/* G1 § 7.3 */
+.below {
+  margin-block-start: var(--cc-photo-caption-below-card-margin-top);
+  padding-inline: var(--cc-photo-caption-below-card-inset-inline);
+  color: var(--cc-photo-caption-below-card-color);
+}
+
+/* R-6: without a photo, the title large in its place, which grows if the text does not fit. */
+.place {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--cc-space-stack-sm);
+  min-height: min-content;
+  padding: var(--cc-photo-placeholder-inset);
+  background: var(--cc-photo-placeholder-background);
+}
+
+.place > .caption {
+  color: var(--cc-photo-placeholder-caption-color);
+}
+
+.title {
+  font-family: var(--cc-typography-card-title-font-family);
+  font-size: var(--cc-typography-card-title-font-size);
+  font-weight: var(--cc-typography-card-title-font-weight);
+  line-height: var(--cc-typography-card-title-line-height);
+  letter-spacing: var(--cc-typography-card-title-letter-spacing);
+}
+
+.body {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+  padding: var(--cc-space-inset-card);
+}
+
+.allergens {
+  display: grid;
+  gap: var(--cc-space-stack-xs);
+  justify-items: start;
+}
+
+.tag {
+  display: grid;
+  max-width: 100%;
+}
+
+.doubt {
+  display: flex;
+  gap: var(--cc-space-stack-2xs);
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+.doubt > svg {
+  flex: none;
+  height: 1lh;
+}
+
+/* The author after the title, for whoever does not see it over the photo. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

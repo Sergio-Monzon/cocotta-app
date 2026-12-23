@@ -25,8 +25,9 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T4a — En la API: publicar, volver a privada y borrar la cuenta, con el texto de esa pantalla (S3, S8 y S9). Ruta: directa. Riesgo alto: datos guardados y borrado.
 - [x] T4b — En la web: el flujo acordado en L22, del formulario a «Mis recetas» (S3). Ruta: directa. Boceto: `M4_flujo_final` de la bóveda, que sustituye a p1 a p6.
 - [x] T5a — Lo público en la API: las vistas, la lista, la ficha y el perfil (S4, S6 y S9). Ruta: directa. Riesgo alto: decide qué puede leer cualquiera.
+- [ ] T5d — La barra de pestañas, con s1, u3 y u4 (S4 y S6). Ruta: directa. Llega con la búsqueda: hasta entonces «Buscar» no llevaría a ningún sitio.
 - [x] T5c — `noindex` en la web y Lighthouse (S3, D-NOINDEX, L28). Ruta: directa. Falta la descripción de la página, cuyo texto aprueba el PO.
-- [ ] T5b — Lo público en la web (S4 y S6). Ruta: directa. Por partes: el alias fuera de Sentry (hecho), la receta pública, r1 a r3 (hecha), el perfil, u1 a u4, la portada, h1 a h4, y la barra, s1. Las historias y las e2e se pasan al cerrar el tramo.
+- [ ] T5b — Lo público en la web (S4 y S6). Ruta: directa. Por partes: el alias fuera de Sentry (hecho), la receta pública, r1 a r3 (hecha), la tarjeta y el perfil, u1 y u2 (hechos), y la portada, h1 a h4. Las historias y las e2e se pasan al cerrar el tramo.
 - [ ] Las demás salen de la segunda parte de T2.
 
 ## Log

@@ -1,0 +1,45 @@
+/* The public profile (u1 and u2 of M4). All of its values are G1 tokens. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  padding-inline: var(--cc-space-gutter);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-lg);
+}
+
+.about {
+  display: grid;
+  gap: var(--cc-space-stack-2xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.section {
+  display: grid;
+  gap: var(--cc-space-stack-lg);
+}
+
+.heading {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
+}

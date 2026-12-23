@@ -449,4 +449,32 @@ test.describe('the recipes of an account', () => {
     await expect(title(page)).toHaveText('Receta no disponible');
     await other.close();
   });
+
+  // u1 and u2 of M4: what an alias published, from the alias of a recipe, and back to it.
+  test('opens the profile of who published a recipe, and comes back', async ({ page, request }) => {
+    const owner = await recipesOf(request, await signUpVerified(request));
+    const id = await owner.create();
+    await owner.publish(id);
+    await page.goto(`/recipes/${id}`);
+
+    const alias = await page.getByRole('link', { name: /^@/ }).innerText();
+    await page.getByRole('link', { name: alias }).click();
+
+    await expect(page).toHaveURL(`${WEB_URL}/${alias}`);
+    await expect(title(page)).toHaveText(alias);
+    await expect(title(page)).toBeFocused();
+    await expect(page.getByText('1 receta publicada')).toBeVisible();
+    const card = page.getByRole('link', {
+      name: 'Croquetas de jamón 4 h 30 min Dificultad: Difícil Contiene: leche. Puede haber más Cocotta no conoce 1 ingrediente',
+      exact: true,
+    });
+    await expect(card).toBeVisible();
+
+    await page.getByRole('button', { name: 'Volver' }).click();
+    await expect(title(page)).toHaveText('Croquetas de jamón');
+
+    await owner.unpublish(id);
+    await page.goto(`/${alias}`);
+    await expect(title(page)).toHaveText('Perfil no disponible');
+  });
 });

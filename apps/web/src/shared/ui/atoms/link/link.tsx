@@ -12,6 +12,8 @@ interface LinkProps {
   labelId: MessageId;
   /** The values of an ICU message, such as `{ autoria: 'propia' }` in `celebrar.comentar.enlace`. */
   values?: Record<string, string | number>;
+  /** What its entry of the history carries, such as which screen opened it. Never about a person. */
+  state?: object;
   /**
    * It leaves the app, as «Cómo cancelar con Apple» (G2 § 0.2 and § 2): it opens in a new tab,
    * shows the external-link icon after its text and says so in its accessible name.
@@ -38,12 +40,12 @@ function isAppPath(href: string): boolean {
  * are the browser's. A file that the server serves, such as `/licenses/…`, is no screen of the app,
  * so its link goes with `external`.
  */
-export function Link({ href, labelId, values, external = false }: LinkProps) {
+export function Link({ href, labelId, values, state, external = false }: LinkProps) {
   const intl = useIntl();
   const text = intl.formatMessage({ id: labelId }, values);
   if (!external) {
     return isAppPath(href) ? (
-      <RouteLink href={href} className={styles.link}>
+      <RouteLink href={href} state={state} className={styles.link}>
         {text}
       </RouteLink>
     ) : (

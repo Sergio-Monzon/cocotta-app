@@ -15,10 +15,12 @@ import {
   DELETE_ACCOUNT_PATH,
 } from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
+import { CardBack } from '../features/recipes/card-back';
 import {
   EDIT_RECIPE_PATH,
   EDIT_RECIPE_PATHS,
   NEW_RECIPE_PATHS,
+  PROFILE_PATH,
   RECIPE_PATH,
   recipeHref,
   RECIPES_PATH,
@@ -96,6 +98,11 @@ const RecipePage = lazy(() =>
     default: module.RecipePage,
   })),
 );
+const ProfileContainer = lazy(() =>
+  import('../features/recipes/profile-container').then((module) => ({
+    default: module.ProfileContainer,
+  })),
+);
 const NewRecipeContainer = lazy(() =>
   import('../features/recipes/recipe-form-container').then((module) => ({
     default: module.NewRecipeContainer,
@@ -158,10 +165,13 @@ function HeaderAccessibility(props: Omit<AccessibilitySettingsContainerProps, 'w
   return <AccessibilitySettingsContainer {...props} withAccount={signedIn} />;
 }
 
-/** «Volver» of the page of a recipe: to «Mis recetas», or home for whoever has none. */
+/**
+ * «Volver» of the page of a recipe: to the card that opened it or, from anywhere else, to «Mis recetas»,
+ * or home for whoever has none.
+ */
 function RecipeBack() {
   const signedOut = useSession().status === 'signed-out';
-  return <IconLink href={signedOut ? '/' : RECIPES_PATH} name="atras" labelId="comun.volver" />;
+  return <CardBack fallback={signedOut ? '/' : RECIPES_PATH} />;
 }
 
 /** The way to «Mis recetas» from the home page, with a session, until M4 brings the tab bar (§ 16). */
@@ -196,6 +206,9 @@ export function App({ apiClient, session, reportError }: AppProps) {
                     The review goes back to the screen that opened it. */}
                 <Route path={RECIPE_PATH}>
                   <RecipeBack />
+                </Route>
+                <Route path={PROFILE_PATH}>
+                  <CardBack fallback="/" />
                 </Route>
                 <Route path={EDIT_RECIPE_PATH}>
                   {({ id }) => (
@@ -364,6 +377,17 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         <Route path={RECIPE_PATH}>
                           {({ id }) => (
                             <RecipePage id={id} client={apiClient} reportError={reportError} />
+                          )}
+                        </Route>
+                        {/* The public profile of an alias, for anyone (ADR-0018 § 7). */}
+                        <Route path={PROFILE_PATH}>
+                          {({ alias = '' }) => (
+                            <ProfileContainer
+                              key={alias}
+                              alias={alias}
+                              client={apiClient}
+                              reportError={reportError}
+                            />
                           )}
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account
