@@ -26,14 +26,21 @@ async function recipesOf(request: APIRequestContext, { email, password }: TestAc
         headers,
         data: {
           title: 'Croquetas de jamón',
-          ingredients: [{ name: 'Pan de mi pueblo', quantity: 2, unit: 'unit', note: '' }],
+          ingredients: [
+            {
+              name: 'Pan de mi pueblo',
+              quantity: 2,
+              unit: 'unit',
+              note: '',
+              addedAllergens: ['milk'],
+            },
+          ],
           steps: ['Derrite la mantequilla.', 'Remueve.'],
           servings: 6,
           activeMinutes: 75,
           totalMinutes: 270,
           difficulty: 'hard',
           photoAlt: '',
-          addedAllergens: ['milk'],
           ...changes,
         },
       });
@@ -80,7 +87,7 @@ test.describe('the recipes of an account', () => {
     const api = await recipesOf(request, account);
     const id = await api.create();
     await api.setPhoto(id);
-    await api.create({ title: 'Lentejas de mi abuela', steps: [], addedAllergens: [] });
+    await api.create({ title: 'Lentejas de mi abuela', steps: [] });
     await signIn(page, account);
     await page.goto('/recipes');
 
@@ -100,7 +107,7 @@ test.describe('the recipes of an account', () => {
       .getByRole('list', { name: 'Contiene' })
       .getByRole('button', { name: 'leche' })
       .click();
-    await expect(page.getByText('Lo añadió quien escribió la receta.')).toBeVisible();
+    await expect(page.getByText('Ingredientes con leche: Pan de mi pueblo.')).toBeVisible();
     await expect(page.getByText('Puede haber más alérgenos.')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Ingredientes' })).toContainText(
       '2 unidades de Pan de mi pueblo',
@@ -177,10 +184,30 @@ test.describe('the recipes of an account', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.type('20');
     await page.getByRole('radio', { name: 'Fácil' }).check();
+    // Cocotta does not know this one, so the person says what it has (D-INGALLERGENS).
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    await field.fill('preparado de la abuela');
+    await sheet.getByRole('option', { name: /^Usar «preparado de la abuela» tal cual/ }).click();
+    await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await page.getByRole('button', { name: 'Indicar alérgenos de preparado de la abuela' }).click();
+    await expect(sheet.getByRole('heading', { name: /^¿Qué alérgenos lleva/ })).toBeFocused();
+    await sheet.getByRole('checkbox', { name: 'mostaza' }).click();
+    await sheet.getByRole('button', { name: 'Guardar' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Cambiar alérgenos de preparado de la abuela' }),
+    ).toBeFocused();
     await page.getByRole('button', { name: 'Guardar la receta' }).click();
 
     await expect(page).toHaveURL(address);
     await expect(page.getByRole('list', { name: 'Pasos' })).toContainText('Hierve el caldo.');
+    await page
+      .getByRole('list', { name: 'Contiene' })
+      .getByRole('button', { name: 'mostaza' })
+      .click();
+    await expect(page.getByText('Ingredientes con mostaza: preparado de la abuela.')).toBeVisible();
+    await expect(page.getByText('Puede haber más alérgenos.')).toBeVisible();
     await expect(page.getByText('1 h 30 min en total')).toBeVisible();
     await expect(page.getByText('20 min cocinando')).toBeVisible();
     await expect(page.getByText('receta guardada.')).toBeVisible();

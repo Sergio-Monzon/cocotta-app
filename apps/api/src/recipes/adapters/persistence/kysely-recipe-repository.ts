@@ -129,7 +129,8 @@ function columnsOf(recipe: RecipeToStore) {
     active_minutes: recipe.activeMinutes,
     total_minutes: recipe.totalMinutes,
     difficulty: recipe.difficulty,
-    added_allergens: recipe.addedAllergens,
+    // They are of each ingredient now (ADR-0018 § 3).
+    added_allergens: [],
     photo_alt: recipe.photoAlt,
   };
 }
@@ -150,7 +151,7 @@ async function insertLines(
   await db
     .insertInto('recipe_ingredients')
     .values(
-      lines.map(({ key, name, quantity, unit, note }, position) => ({
+      lines.map(({ key, name, quantity, unit, note, addedAllergens }, position) => ({
         recipe_id: recipeId,
         position,
         name,
@@ -159,6 +160,7 @@ async function insertLines(
         quantity,
         unit,
         note,
+        added_allergens: addedAllergens,
       })),
     )
     .execute();
@@ -180,7 +182,7 @@ async function read(
     .selectFrom('recipe_ingredients as line')
     .leftJoin('ingredients', 'ingredients.id', 'line.ingredient_id')
     .select(['line.name', 'line.quantity', 'line.unit', 'line.note', 'line.ingredient_id'])
-    .select(['ingredients.contains', 'ingredients.may_contain'])
+    .select(['line.added_allergens', 'ingredients.contains', 'ingredients.may_contain'])
     .where('line.recipe_id', '=', id)
     .orderBy('line.position')
     .execute();
@@ -202,6 +204,7 @@ async function read(
       quantity: line.quantity === null ? null : Number(line.quantity),
       unit: line.unit,
       note: line.note,
+      addedAllergens: line.added_allergens,
       linked: line.ingredient_id !== null,
       contains: line.contains ?? [],
       mayContain: line.may_contain ?? [],

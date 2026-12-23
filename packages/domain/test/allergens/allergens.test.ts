@@ -5,6 +5,7 @@ import {
   allergenReasons,
   ALLERGENS,
   declareAllergens,
+  giveToUnknown,
   type Allergen,
 } from '../../src/allergens/allergens.js';
 
@@ -136,5 +137,24 @@ describe('allergenReasons (rc9)', () => {
         { name: 'leche', contains: ['milk'] },
       ]),
     ).toEqual([{ allergen: 'milk', ingredients: ['leche'] }]);
+  });
+});
+
+// D-INGALLERGENS (ADR-0018 § 3): a recipe has no allergens of its own any more.
+describe('giveToUnknown', () => {
+  const milk = { name: 'leche', linked: true, addedAllergens: [] };
+  const bread = { name: 'pan', linked: false, addedAllergens: ['nuts', 'gluten'] } as const;
+  const sauce = { name: 'salsa', linked: false, addedAllergens: [] };
+
+  it('gives them to every ingredient out of the list, once each and in the order of Annex II', () => {
+    expect(giveToUnknown([milk, bread, sauce], ['celery', 'nuts'])).toEqual([
+      milk,
+      { ...bread, addedAllergens: ['gluten', 'nuts', 'celery'] },
+      { ...sauce, addedAllergens: ['nuts', 'celery'] },
+    ]);
+  });
+
+  it('gives none to the ones of the list, whose allergens Cocotta knows', () => {
+    expect(giveToUnknown([milk], ['celery'])).toEqual([milk]);
   });
 });

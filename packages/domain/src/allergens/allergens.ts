@@ -67,3 +67,19 @@ export function allergenReasons(ingredients: readonly IngredientAllergens[]): Al
     ],
   })).filter(({ ingredients: names }) => names.length > 0);
 }
+
+/**
+ * Until v0.4.1, an author added allergens to the whole recipe. They are of an ingredient that the list
+ * does not know, and nobody can tell which one, so each of those gets them all: one that is missing does
+ * more harm than one too many, which its author can take out (ADR-0018 § 3).
+ */
+export function giveToUnknown<
+  Line extends { readonly linked: boolean; readonly addedAllergens: readonly Allergen[] },
+>(ingredients: readonly Line[], added: readonly Allergen[]) {
+  return ingredients.map((line) => ({
+    ...line,
+    addedAllergens: ALLERGENS.filter(
+      (one) => line.addedAllergens.includes(one) || (!line.linked && added.includes(one)),
+    ),
+  }));
+}

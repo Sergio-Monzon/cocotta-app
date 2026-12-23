@@ -53,7 +53,13 @@ export function RecipeView({
   const { title, steps, servings, activeMinutes, totalMinutes, difficulty, allergens } = recipe;
   const unfinished = steps.length === 0;
   const declared = allergens.status === 'declared';
-  const reasons = allergenReasons(recipe.ingredients);
+  // The ones that the author says of an ingredient, with the ones that the list knows (D-INGALLERGENS).
+  const reasons = allergenReasons(
+    recipe.ingredients.map(({ name, contains, addedAllergens }) => ({
+      name,
+      contains: [...contains, ...addedAllergens],
+    })),
+  );
   const hasFacts = [servings, activeMinutes, totalMinutes, difficulty].some(
     (fact) => fact !== null,
   );
@@ -113,13 +119,7 @@ export function RecipeView({
         )}
         <div className={styles.allergens}>
           {declared ? (
-            <AllergenChips
-              allergens={allergens.allergens.map((allergen) => ({
-                allergen,
-                ingredients:
-                  reasons.find((reason) => reason.allergen === allergen)?.ingredients ?? [],
-              }))}
-            />
+            <AllergenChips allergens={reasons} />
           ) : (
             <AllergenTag kind="none" unpublished />
           )}

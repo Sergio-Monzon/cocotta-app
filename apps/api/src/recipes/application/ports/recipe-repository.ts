@@ -2,18 +2,18 @@ import type { Allergen, Difficulty, IngredientLine, RecipeFields } from '@cocott
 
 /** A line to store, with the key that finds its ingredient in the curated list. */
 export interface LineToStore extends IngredientLine {
+  readonly addedAllergens: Allergen[];
   readonly key: string;
 }
 
 /** A recipe that the domain has tidied and checked. */
 export interface RecipeToStore extends Omit<RecipeFields, 'ingredients'> {
   readonly ingredients: readonly LineToStore[];
-  /** The ones that the author adds, never those of the ingredients. */
-  readonly addedAllergens: Allergen[];
 }
 
 /** A stored line, with what the list says today about its ingredient. */
 export interface StoredLine extends IngredientLine {
+  readonly addedAllergens: Allergen[];
   /** Whether the list knows it. */
   readonly linked: boolean;
   readonly contains: Allergen[];
@@ -24,6 +24,8 @@ export interface StoredRecipe extends Omit<RecipeToStore, 'ingredients' | 'steps
   readonly id: string;
   /** The random name of its photo, if it has one (ADR-0016). */
   readonly photoKey: string | null;
+  /** What v0.4.1 wrote for the whole recipe. Saving it empties them (ADR-0018 § 3). */
+  readonly addedAllergens: Allergen[];
   readonly ingredients: StoredLine[];
   readonly steps: string[];
 }

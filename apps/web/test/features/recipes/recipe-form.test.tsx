@@ -15,6 +15,7 @@ import {
   openForm,
   press,
   SAVED,
+  sheet,
   write,
   writeInSheet,
 } from './recipe-form-page';
@@ -126,13 +127,14 @@ describe('a new recipe', () => {
         body: {
           title: 'Croquetas',
           photoAlt: '',
-          ingredients: [{ name: 'leche', quantity: 0.5, unit: 'l', note: 'tibia' }],
+          ingredients: [
+            { name: 'leche', quantity: 0.5, unit: 'l', note: 'tibia', addedAllergens: [] },
+          ],
           steps: ['Derrite.', 'Remueve.'],
           activeMinutes: 75,
           totalMinutes: 270,
           servings: 6,
           difficulty: 'hard',
-          addedAllergens: [],
         },
       },
     ]);
@@ -288,9 +290,6 @@ describe('changing a recipe', () => {
     const { sent, location } = openForm(`/recipes/${ID}/edit`);
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Editar la receta');
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Difícil' }).checked).toBe(true);
-    expect(screen.getByRole('checkbox', { name: 'apio' }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
 
     press('Guardar la receta');
 
@@ -308,12 +307,12 @@ describe('changing a recipe', () => {
           difficulty: SAVED.difficulty,
           // The form does not show it yet, and must not lose it.
           photoAlt: SAVED.photoAlt,
-          addedAllergens: SAVED.addedAllergens,
           ingredients: SAVED.ingredients.map(({ name, quantity, unit, note }) => ({
             name,
             quantity,
             unit,
             note,
+            addedAllergens: [],
           })),
         },
       },
@@ -374,8 +373,14 @@ describe('changing a recipe', () => {
 });
 
 describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
-  const MARK = 'Marcar los que sepas que lleva';
-  const known = () => within(screen.getByRole('group', { name: MARK }));
+  const TELL = 'Indicar alérgenos de pan candeal';
+  const boxOf = (name: string) => within(sheet()).getByRole('checkbox', { name });
+  /** The row of an allergen, with why the recipe has it. */
+  const rowOf = (allergen: string) =>
+    within(screen.getByRole('list', { name: 'Los llevan tus ingredientes' }))
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent)
+      .find((text) => text.startsWith(allergen));
   const add = async (text: string, option: RegExp) => {
     press('Añadir un ingrediente');
     await choose(text, option);
@@ -397,14 +402,15 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     expect(screen.getByText('Por leche')).toBeDefined();
     expect(screen.getByText(/^Salen solos, según tus ingredientes\./)).toBeDefined();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: MARK })).toBeNull();
+    expect(screen.queryByRole('button', { name: /alérgenos/ })).toBeNull();
     expect(summary()).toBeUndefined();
 
     press('Quitar leche');
     expect(screen.queryByText('Los llevan tus ingredientes')).toBeNull();
   });
 
-  it('says what nobody can confirm, and lets the person tell what they know', async () => {
+  // D-INGALLERGENS: the PO wants to say them of each ingredient that Cocotta does not know.
+  it('lets the person say which ones an unknown ingredient has, and says that they said it', async () => {
     const { sent } = openForm('/recipes/new');
     write('Título', 'Sopa');
     await addMilk();
@@ -412,22 +418,118 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     expect(summary()).toBe(
       'Puede haber más alérgenos. 1 ingrediente no está en la lista de Cocotta.',
     );
-    expect(screen.getByText('No está en la lista de Cocotta')).toBeDefined();
+    expect(screen.queryByText(/según tú/)).toBeNull();
 
-    press(MARK);
-    // The one of the milk is not there: it is declared already, and nobody takes it out.
-    expect(known().getAllByRole('checkbox')).toHaveLength(13);
-    expect(known().queryByRole('checkbox', { name: 'leche' })).toBeNull();
-    expect(document.activeElement).toBe(known().getAllByRole('checkbox')[0]);
-    expect(screen.getByText(/^Es opcional\. El aviso seguirá en la receta/)).toBeDefined();
-    fireEvent.click(known().getByRole('checkbox', { name: 'gluten' }));
+    button(TELL).focus();
+    press(TELL);
+    const title = screen.getByRole('heading', { name: '¿Qué alérgenos lleva «pan candeal»?' });
+    expect(document.activeElement).toBe(title);
+    expect(within(sheet()).getAllByRole('checkbox')).toHaveLength(14);
+    expect(within(sheet()).queryAllByRole('checkbox', { checked: true })).toEqual([]);
+    expect(within(sheet()).getByText(/^Es opcional\. El aviso seguirá en la receta/)).toBeDefined();
+    fireEvent.click(boxOf('sésamo'));
+    fireEvent.click(boxOf('gluten'));
+    fireEvent.click(boxOf('leche'));
+    fireEvent.click(inSheet('Guardar'));
 
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const change = button('Cambiar alérgenos de pan candeal');
+    expect(document.activeElement).toBe(change);
+    expect(screen.getByText('Lleva gluten, leche y sésamo, según tú')).toBeDefined();
+    expect(screen.getByText('pan candeal: gluten, leche y sésamo').getAttribute('role')).toBe(
+      'status',
+    );
+    expect(rowOf('gluten')).toBe('glutenPor pan candeal, según tú');
+    expect(rowOf('leche')).toBe('lechePor lechePor pan candeal, según tú');
     // What they know adds to the recipe, and confirms nothing.
     expect(summary()).toContain('1 ingrediente');
     press('Guardar la receta');
     await waitFor(() => {
-      expect(sent[0]?.body).toMatchObject({ addedAllergens: ['gluten'] });
+      expect(sent[0]?.body).toMatchObject({
+        ingredients: [
+          { name: 'leche', addedAllergens: [] },
+          { name: 'pan candeal', addedAllergens: ['gluten', 'milk', 'sesame'] },
+        ],
+      });
     });
+  });
+
+  it('changes nothing when the person closes the sheet, and takes one out when they ask', async () => {
+    openForm('/recipes/new');
+    await add('pan candeal', /^Usar/);
+    press(TELL);
+    fireEvent.click(boxOf('gluten'));
+    fireEvent.click(inSheet('Cerrar'));
+    expect(screen.queryByText(/según tú/)).toBeNull();
+
+    press(TELL);
+    expect(within(sheet()).queryAllByRole('checkbox', { checked: true })).toEqual([]);
+    fireEvent.click(boxOf('gluten'));
+    fireEvent.click(inSheet('Guardar'));
+    press('Cambiar alérgenos de pan candeal');
+    expect(boxOf('gluten').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(boxOf('gluten'));
+    fireEvent.click(inSheet('Guardar'));
+
+    expect(button(TELL)).toBeDefined();
+    expect(screen.queryByText(/, según tú/)).toBeNull();
+    expect(screen.getByText('pan candeal: No sabemos qué alérgenos lleva')).toBeDefined();
+  });
+
+  it('keeps them while the ingredient is still one that the list does not know', async () => {
+    openForm('/recipes/new');
+    await add('pan candeal', /^Usar/);
+    press(TELL);
+    fireEvent.click(boxOf('gluten'));
+    fireEvent.click(inSheet('Guardar'));
+
+    press('Cambiar pan candeal');
+    fireEvent.click(inSheet('Elegir otro'));
+    await choose('pan de candeal', /^Usar/);
+    fireEvent.click(inSheet('Guardar'));
+    expect(screen.getByText('Lleva gluten, según tú')).toBeDefined();
+
+    // Cocotta knows the ones of the milk: nothing said of the bread is of it.
+    press('Cambiar pan de candeal');
+    fireEvent.click(inSheet('Elegir otro'));
+    await choose('leche', /^Leche/);
+    fireEvent.click(inSheet('Guardar'));
+    expect(screen.queryByText(/según tú/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /alérgenos/ })).toBeNull();
+  });
+
+  // The list can learn an ingredient after its author said what it has: that stays, and can be put right.
+  it('shows the ones said of an ingredient that the list knows now, and does not lose the focus', async () => {
+    const [milk] = SAVED.ingredients;
+    if (milk === undefined) throw new Error('No milk.');
+    const recipe = { ...SAVED, ingredients: [{ ...milk, addedAllergens: ['nuts'] }] };
+    openForm(`/recipes/${ID}/edit`, { [`GET /recipes/${ID}`]: json(recipe) });
+    expect(await screen.findByText('Lleva frutos de cáscara, según tú')).toBeDefined();
+
+    press('Cambiar alérgenos de leche');
+    fireEvent.click(boxOf('frutos de cáscara'));
+    fireEvent.click(inSheet('Guardar'));
+
+    expect(screen.queryByRole('button', { name: /alérgenos de/ })).toBeNull();
+    expect(document.activeElement).toBe(button('Cambiar leche'));
+    // Cocotta still knows the ones that it has.
+    expect(screen.getByText('leche: leche').getAttribute('role')).toBe('status');
+  });
+
+  it('says that none is declared when the list knows the ingredient, and it has none', async () => {
+    const [milk] = SAVED.ingredients;
+    if (milk === undefined) throw new Error('No milk.');
+    const salt = { ...milk, name: 'sal', contains: [], addedAllergens: ['nuts'] };
+    openForm(`/recipes/${ID}/edit`, {
+      [`GET /recipes/${ID}`]: json({ ...SAVED, ingredients: [salt] }),
+    });
+    await screen.findByText('Lleva frutos de cáscara, según tú');
+
+    press('Cambiar alérgenos de sal');
+    fireEvent.click(boxOf('frutos de cáscara'));
+    fireEvent.click(inSheet('Guardar'));
+
+    expect(screen.getByText('sal: Sin alérgenos declarados')).toBeDefined();
   });
 
   // However many they are, one line: each ingredient says why in its own row.
@@ -454,11 +556,11 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
 
     // It is of the brand that each person buys, so there is nothing to warn of or to mark.
     expect(summary()).toBeUndefined();
-    expect(screen.queryByRole('button', { name: MARK })).toBeNull();
+    expect(screen.queryByRole('button', { name: /alérgenos/ })).toBeNull();
     press('Guardar la receta');
 
     await waitFor(() => {
-      expect(sent[0]?.body).toMatchObject({ addedAllergens: [] });
+      expect(sent[0]?.body).toMatchObject({ ingredients: [{ addedAllergens: [] }] });
     });
   });
 
@@ -470,22 +572,14 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     expect(screen.getByText('Mira la etiqueta: puede llevar leche o soja')).toBeDefined();
   });
 
-  // Otherwise the recipe would declare something that nobody sees in its form.
-  it('keeps the ones that the person marked within reach once there is no doubt', async () => {
+  // The PO: they are of an ingredient that Cocotta does not know, and never of the whole recipe.
+  it('has nowhere to add them to the whole recipe', async () => {
     openForm(`/recipes/${ID}/edit`);
     await screen.findByLabelText('Título');
-    press('Quitar pan');
-    expect(summary()).toBeUndefined();
 
-    const celery = known().getByRole('checkbox', { name: 'apio' });
-    expect(celery.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(celery);
-
-    // It stays, so that a mistake can be put right.
-    fireEvent.click(known().getByRole('checkbox', { name: 'apio' }));
-    expect(known().getByRole('checkbox', { name: 'apio' }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
+    expect(summary()).toContain('Puede haber más alérgenos');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(button('Indicar alérgenos de pan')).toBeDefined();
   });
 });
 

@@ -28,7 +28,6 @@ const CROQUETAS: RecipeResponse = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: ['celery'],
   ingredients: [
     line({ name: 'leche', quantity: 1, unit: 'l', linked: true, contains: ['milk'] }),
     line({
@@ -42,7 +41,7 @@ const CROQUETAS: RecipeResponse = {
     line({ name: 'ajo', quantity: 2, unit: 'clove', linked: true }),
     line({ name: 'huevos', quantity: 1000, linked: true }),
     line({ name: 'sal', unit: 'to_taste', linked: true }),
-    line({ name: 'Pan de mi pueblo' }),
+    line({ name: 'Pan de mi pueblo', addedAllergens: ['celery'] }),
   ],
   allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
   photo: { large: 'https://photos.test/large.webp', small: 'https://photos.test/small.webp' },
@@ -56,7 +55,6 @@ const LENTEJAS: RecipeResponse = {
   activeMinutes: null,
   totalMinutes: null,
   difficulty: null,
-  addedAllergens: [],
   ingredients: [line({ name: 'Laurel' })],
   allergens: { status: 'not_declared' },
   photo: null,
@@ -94,6 +92,7 @@ function line(
     linked: false,
     contains: [],
     mayContain: [],
+    addedAllergens: [],
     ...changes,
   };
 }
@@ -358,7 +357,7 @@ describe('the page of a recipe (rc4 and rc5)', () => {
   });
 
   // D-ALLERGENCHIPS: the question that each one answers.
-  it('tells which ingredients have the allergen that is pressed, and which its author added', async () => {
+  it('tells which ingredients have the allergen that is pressed', async () => {
     open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(CROQUETAS) });
     const chips = within(await screen.findByRole('list', { name: 'Contiene' }));
 
@@ -367,8 +366,29 @@ describe('the page of a recipe (rc4 and rc5)', () => {
     expect(screen.getByText(/^Ingredientes con leche:/).textContent).toBe(
       'Ingredientes con leche: leche.',
     );
-    fireEvent.click(chips.getByRole('button', { name: 'apio' }));
-    expect(screen.getByText(/^Lo añadió quien escribió la receta\./)).toBeDefined();
+  });
+
+  // D-INGALLERGENS. Who said each one is in the note of all of them: beside an ingredient, it would read
+  // as pointing at a person.
+  it('names together the ingredients that the list knows and the ones that it does not', async () => {
+    const ingredients = [
+      line({ name: 'galletas', linked: true, contains: ['gluten'] }),
+      line({ name: 'preparado de la abuela', addedAllergens: ['gluten', 'nuts'] }),
+    ];
+    const allergens = { status: 'declared', allergens: ['gluten', 'nuts'] };
+    open(`/recipes/${ID}`, {
+      [`GET /recipes/${ID}`]: json({ ...CROQUETAS, ingredients, allergens }),
+    });
+
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(await screen.findByRole('button', { name: 'gluten' }));
+    expect(screen.getByText(/^Ingredientes con gluten:/).textContent).toBe(
+      'Ingredientes con gluten: galletas y preparado de la abuela.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'frutos de cáscara' }));
+    expect(screen.getByText(/^Ingredientes con frutos de cáscara:/).textContent).toBe(
+      'Ingredientes con frutos de cáscara: preparado de la abuela.',
+    );
   });
 
   // What depends on the brand is of the product that each person buys, and never counts against the

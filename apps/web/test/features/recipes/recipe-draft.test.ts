@@ -23,6 +23,7 @@ const MILK: DraftIngredient = {
   note: '',
   linked: true,
   contains: ['milk'],
+  addedAllergens: [],
   mayContain: [],
 };
 
@@ -47,13 +48,12 @@ describe('checkDraft (UXP-1 and D-RECIPELIMITS)', () => {
       request: {
         title: 'Croquetas',
         photoAlt: '',
-        ingredients: [{ name: 'leche', quantity: 1, unit: 'l', note: '' }],
+        ingredients: [{ name: 'leche', quantity: 1, unit: 'l', note: '', addedAllergens: [] }],
         steps: [],
         servings: null,
         activeMinutes: null,
         totalMinutes: null,
         difficulty: null,
-        addedAllergens: [],
       },
     });
   });
@@ -70,7 +70,6 @@ describe('checkDraft (UXP-1 and D-RECIPELIMITS)', () => {
         totalTime: { hours: '', minutes: '10 080' },
         servings: ' 6 ',
         difficulty: 'hard',
-        addedAllergens: ['celery'],
       }),
     );
 
@@ -82,7 +81,6 @@ describe('checkDraft (UXP-1 and D-RECIPELIMITS)', () => {
         totalMinutes: 10_080,
         servings: 6,
         difficulty: 'hard',
-        addedAllergens: ['celery'],
       },
     });
   });
@@ -142,7 +140,6 @@ describe('draftOf', () => {
     totalMinutes: 270,
     difficulty: 'hard',
     photoAlt: 'Un plato',
-    addedAllergens: ['celery'],
     ingredients: [
       {
         name: 'leche',
@@ -151,23 +148,26 @@ describe('draftOf', () => {
         note: 'tibia',
         linked: true,
         contains: ['milk'],
+        addedAllergens: ['nuts'],
         mayContain: [],
       },
     ],
-    allergens: { status: 'declared', allergens: ['milk', 'celery'] },
+    allergens: { status: 'declared', allergens: ['milk', 'nuts'] },
     photo: null,
   };
 
   it('saves the same recipe when nothing changes', () => {
     const { title, steps, servings, activeMinutes, totalMinutes } = saved;
-    const { difficulty, photoAlt, addedAllergens } = saved;
+    const { difficulty, photoAlt } = saved;
 
     expect(checkDraft(draftOf(saved))).toEqual({
       ok: true,
       request: {
         ...{ title, steps, servings, activeMinutes, totalMinutes },
-        ...{ difficulty, photoAlt, addedAllergens },
-        ingredients: [{ name: 'leche', quantity: 0.5, unit: 'l', note: 'tibia' }],
+        ...{ difficulty, photoAlt },
+        ingredients: [
+          { name: 'leche', quantity: 0.5, unit: 'l', note: 'tibia', addedAllergens: ['nuts'] },
+        ],
       },
     });
   });

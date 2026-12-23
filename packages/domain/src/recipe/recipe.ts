@@ -5,6 +5,7 @@
  * asks for more, in M4. The violations come all at once, each with its place, so that the form
  * shows every one in its field.
  */
+import { ALLERGENS, type Allergen } from '../allergens/allergens.js';
 import { lengthOf, tidyLine, tidyParagraphs } from './recipe-text.js';
 
 export const UNITS = [
@@ -51,6 +52,8 @@ export interface IngredientLine {
   /** Every unit needs a quantity, except `to_taste`, which takes none. */
   readonly unit: Unit | null;
   readonly note: string;
+  /** What the author says that it has, because the list does not know it (D-INGALLERGENS). */
+  readonly addedAllergens: readonly Allergen[];
 }
 
 export interface RecipeFields {
@@ -186,6 +189,7 @@ export function parseRecipe(fields: RecipeFields): RecipeResult {
       ...line,
       name: tidyLine(line.name),
       note: tidyLine(line.note),
+      addedAllergens: ALLERGENS.filter((allergen) => line.addedAllergens.includes(allergen)),
     })),
     steps: steps.filter((step) => step !== ''),
   };

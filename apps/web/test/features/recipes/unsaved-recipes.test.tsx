@@ -76,6 +76,21 @@ describe('the copy in the browser', () => {
     );
   });
 
+  // Until v0.4.1, no ingredient had allergens of its own: they were all of the recipe.
+  it('reads what a version without the allergens of each ingredient kept', () => {
+    const line = { name: 'pan', quantity: null, unit: null, note: '', key: '1', linked: false };
+    const ingredients = [{ ...line, contains: [], mayContain: [] }];
+    const old = {
+      ...unsaved('a'),
+      draft: { ...draft('Sopa'), ingredients, addedAllergens: ['nuts'] },
+    };
+    localStorage.setItem(STORAGE, JSON.stringify({ recipes: [old] }));
+
+    expect(unsavedRecipes(ANA)[0]?.draft).toMatchObject({
+      ingredients: [{ name: 'pan', addedAllergens: ['nuts'] }],
+    });
+  });
+
   // Somebody else can sign in on the same device.
   it('gives nothing to another account, nor to nobody', () => {
     keepUnsaved(ANA, unsaved('a'));

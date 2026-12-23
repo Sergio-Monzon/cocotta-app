@@ -89,7 +89,7 @@ export interface RecipesTable {
   active_minutes: number | null;
   total_minutes: number | null;
   difficulty: Difficulty | null;
-  /** Only the ones that the author adds: those of the ingredients are read from the list. */
+  /** Those of a recipe of before v0.5.0. Now each unknown ingredient has its own (ADR-0018 § 3). */
   added_allergens: Generated<Allergen[]>;
   photo_alt: Generated<string>;
   /** The random name of the two files of its photo, if it has one (ADR-0016). */
@@ -127,6 +127,8 @@ export interface RecipeIngredientsTable {
   quantity: ColumnType<string | null, number | null | undefined, number | null>;
   unit: Unit | null;
   note: Generated<string>;
+  /** What the author says that it has. What the list knows is never here. */
+  added_allergens: Generated<Allergen[]>;
 }
 
 export interface Database {

@@ -11,7 +11,6 @@ interface AllergenChipsProps {
    * Never the ones that only some brands make with it: that is no allergen of the recipe. */
   allergens: readonly {
     readonly allergen: Allergen;
-    /** None, when its author added it. */
     readonly ingredients: readonly string[];
   }[];
 }
@@ -79,18 +78,14 @@ export function AllergenChips({ allergens }: AllergenChipsProps) {
             </button>
             {allergen === open && (
               <p ref={told} id={`${id}-told`} className={styles.told}>
-                {ingredients.length === 0 ? (
-                  <FormattedMessage id="receta.alergenos.detalle.anadido" />
-                ) : (
-                  <FormattedMessage
-                    id="receta.alergenos.detalle"
-                    values={{
-                      alergeno: intl.formatMessage({ id: allergenNameId(allergen) }),
-                      ingredientes: intl.formatList(ingredients, { type: 'conjunction' }),
-                      b: (chunks) => <strong>{chunks}</strong>,
-                    }}
-                  />
-                )}
+                <FormattedMessage
+                  id="receta.alergenos.detalle"
+                  values={{
+                    alergeno: intl.formatMessage({ id: allergenNameId(allergen) }),
+                    ingredientes: intl.formatList(ingredients, { type: 'conjunction' }),
+                    b: (chunks) => <strong>{chunks}</strong>,
+                  }}
+                />
               </p>
             )}
           </li>

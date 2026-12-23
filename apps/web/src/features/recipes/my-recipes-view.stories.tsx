@@ -73,7 +73,6 @@ const DRAFT = {
   activeTime: { hours: '', minutes: '' },
   servings: '',
   difficulty: undefined,
-  addedAllergens: [],
 };
 
 /** rc3: one that the person was writing and did not save. */

@@ -4,7 +4,12 @@ export { ALIAS_CHANGE_INTERVAL_DAYS, aliasChangeWindow } from './alias/alias-cha
 export type { AliasChangeInput, AliasChangeWindow } from './alias/alias-change.js';
 export { ALIAS_MAX_LENGTH, ALIAS_MIN_LENGTH, parseAliasFormat } from './alias/alias-format.js';
 export type { AliasFormatResult, AliasFormatViolation } from './alias/alias-format.js';
-export { allergenReasons, ALLERGENS, declareAllergens } from './allergens/allergens.js';
+export {
+  allergenReasons,
+  ALLERGENS,
+  declareAllergens,
+  giveToUnknown,
+} from './allergens/allergens.js';
 export type {
   Allergen,
   AllergenDeclaration,

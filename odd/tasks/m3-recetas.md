@@ -58,7 +58,7 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - [x] T10.1 — `security-review`, verificación y Stryker sobre alérgenos (L61), con sus arreglos (PR #95) y los límites (PR #98).
   - [x] T10.2 — Medidas, criterios, avisos abiertos y nota del hito (L68 a L70).
   - [x] T10.3 — Tras T9.2: el PR de `develop` a `main` (#100), Lighthouse y el tag `v0.4.0`, del PO (L71).
-- [ ] T11 — S11, el tiempo y la foto del formulario. Ruta: directa, en `feat/simpler-recipe-form`.
+- [x] T11 — S11, el tiempo y la foto del formulario. Ruta: directa, en `feat/simpler-recipe-form`: `764789f` y `0c54e6f`, PR #101. Publicada con `v0.4.1`.
 
 ## Log
 
@@ -269,6 +269,9 @@ Provisionales hasta cerrar las decisiones. Cada una pasa a su ruta, su estado y 
   - **Se acepta:** tras un intento fallido, el error entre los dos tiempos se recalcula con cada tecla, como en el resto del formulario, así que puede cambiar antes de terminar de escribir.
   - **Sin probar:** lectores de pantalla reales, control por voz y personas.
   - Risk: item 3 (el formato de las copias sin guardar del navegador; una prueba lee las de `v0.4.0`).
+- **L74** · 2026-12-23 · **La versión `v0.4.1`,** con el formulario nuevo. El PO fusionó el PR #101 en `develop` y el #102 en `main` (`4704344`), y creó el tag anotado sobre ese commit.
+  - **El despliegue** (ejecución 51197649248), en verde al primer intento: `Component catalog`, 12 min 36 s; `End-to-end`, 9 min 8 s; `Quality gates`, 4 min 35 s; la API, 2 min 10 s; y la web, 2 min 29 s.
+  - **El PO lo prueba en la demo,** la primera persona en hacerlo: «Lo he probado y es mas natural».
 
 ## Avisos abiertos
 

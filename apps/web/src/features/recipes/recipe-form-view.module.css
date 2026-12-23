@@ -93,9 +93,13 @@
 }
 
 /* The catalog writes the names inside a sentence, in lower case. Alone, they start like any text. */
-.allergen::first-letter,
-.others > button > span:last-child::first-letter {
+.allergen::first-letter {
   text-transform: uppercase;
+}
+
+/* Its text, and not the edge of its touch area, starts where the text above it does. */
+.link {
+  margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
 }
 
 /* A button alone in its wrapper, as wide as any other button of the page. */
@@ -108,14 +112,4 @@
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: var(--cc-space-stack-md);
   align-items: start;
-}
-
-.others {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  column-gap: var(--cc-space-stack-md);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
 }
