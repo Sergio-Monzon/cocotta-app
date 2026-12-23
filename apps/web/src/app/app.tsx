@@ -17,11 +17,15 @@ import {
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import {
   EDIT_RECIPE_PATH,
-  NEW_RECIPE_PATH,
+  EDIT_RECIPE_PATHS,
+  NEW_RECIPE_PATHS,
   RECIPE_PATH,
   recipeHref,
   RECIPES_PATH,
+  REVIEW_RECIPE_PATH,
+  stepOf,
 } from '../features/recipes/recipe-routes';
+import { ReviewBack } from '../features/recipes/review-back';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
 import {
   AUTH_ACTION_PATH,
@@ -182,7 +186,8 @@ export function App({ apiClient, session, reportError }: AppProps) {
                   <IconLink href="/" name="atras" labelId="comun.volver" />
                 </Route>
                 {/* And on the page of a recipe and on a new one, which goes to «Mis recetas» (G2
-                    § 16, rc4 and rc7), and on the form that changes one, which goes to its page. */}
+                    § 16, rc4 and rc7), and on the form that changes one, which goes to its page.
+                    The review goes back to the screen that opened it. */}
                 <Route path={RECIPE_PATH}>
                   <IconLink href={RECIPES_PATH} name="atras" labelId="comun.volver" />
                 </Route>
@@ -191,6 +196,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                     <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
                   )}
                 </Route>
+                <Route path={REVIEW_RECIPE_PATH}>{({ id }) => <ReviewBack id={id} />}</Route>
                 <RouteLink href="/" className={styles.home}>
                   <FormattedMessage id="app.name" />
                 </RouteLink>
@@ -310,7 +316,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                           </RequireSession>
                         </Route>
                         {/* «Mis recetas» and the page of a recipe (G2 § 16), which only their author
-                            sees: the API answers the same to a recipe of someone else as to one that
+                            opens until M4 brings the public one: the API answers the same to a recipe of someone else as to one that
                             never was. */}
                         <Route path={RECIPES_PATH}>
                           <RequireSession>
@@ -321,22 +327,28 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             />
                           </RequireSession>
                         </Route>
-                        {/* Before the page of a recipe, whose pattern would take it for an id. */}
-                        <Route path={NEW_RECIPE_PATH}>
-                          <RequireSession>
-                            <NewRecipeContainer
-                              client={apiClient}
-                              reportError={reportError}
-                              accountId={session.accountId}
-                            />
-                          </RequireSession>
+                        {/* Before the page of a recipe, whose pattern would take it for an id. The
+                            form and its review are one route, so that what is written stays from one
+                            to the other (D-PUBLISHFLOW). */}
+                        <Route path={NEW_RECIPE_PATHS}>
+                          {({ step }) => (
+                            <RequireSession>
+                              <NewRecipeContainer
+                                step={stepOf(step)}
+                                client={apiClient}
+                                reportError={reportError}
+                                accountId={session.accountId}
+                              />
+                            </RequireSession>
+                          )}
                         </Route>
-                        <Route path={EDIT_RECIPE_PATH}>
-                          {({ id }) => (
+                        <Route path={EDIT_RECIPE_PATHS}>
+                          {({ id = '', step }) => (
                             <RequireSession>
                               <EditRecipeContainer
                                 key={id}
                                 id={id}
+                                step={stepOf(step)}
                                 client={apiClient}
                                 reportError={reportError}
                                 accountId={session.accountId}

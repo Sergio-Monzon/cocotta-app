@@ -1,8 +1,9 @@
-import type { IngredientSearchResponse, RecipeResponse } from '@cocotta/contracts';
+import type { IngredientSearchResponse, MeResponse, RecipeResponse } from '@cocotta/contracts';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
-import { Route, Router, Switch } from 'wouter';
+import { Route, Router, Switch, type BaseLocationHook } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
+import { useBrowserLocation } from 'wouter/use-browser-location';
 
 import { MyRecipesContainer } from '../../../src/features/recipes/my-recipes-container';
 import { RecipeContainer } from '../../../src/features/recipes/recipe-container';
@@ -10,6 +11,11 @@ import {
   EditRecipeContainer,
   NewRecipeContainer,
 } from '../../../src/features/recipes/recipe-form-container';
+import {
+  EDIT_RECIPE_PATHS,
+  NEW_RECIPE_PATHS,
+  stepOf,
+} from '../../../src/features/recipes/recipe-routes';
 import { createApiClient } from '../../../src/shared/api/client';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
@@ -50,6 +56,17 @@ export const SAVED: RecipeResponse = {
   published: false,
 };
 
+/** The account, whose alias the review says. */
+const ME: MeResponse = {
+  alias: 'marta_cocina',
+  emailVerified: true,
+  timeZone: 'Europe/Madrid',
+  pendingTimeZone: null,
+  onboardingAnswer: 'diario',
+  aliasChange: { allowed: true, firstAllowedOn: '2026-11-01' },
+  accessibility: null,
+};
+
 export type Answer = (request: Request) => Promise<Response>;
 
 export const json =
@@ -74,11 +91,30 @@ async function bodyOf(request: Request): Promise<unknown> {
 
 /** Opens the form at `path`. Every answer that a test does not give is the one that goes well. */
 export function openForm(path: string, answers: Record<string, Answer> = {}, account = ANA) {
+  const location = memoryLocation({ path, record: true });
+  return { ...openScreens(location.hook, answers, account), location };
+}
+
+/**
+ * The same, with the history of the browser, for what goes back in it. `path` takes the place of the
+ * entry that the test before left, with the `state` that its screen gave it.
+ */
+export function openInBrowser(
+  path: string,
+  answers: Record<string, Answer> = {},
+  state: object | null = null,
+) {
+  window.history.pushState(state, '', path);
+  return openScreens(useBrowserLocation, answers, ANA);
+}
+
+function openScreens(hook: BaseLocationHook, answers: Record<string, Answer>, account: string) {
   const sent: { key: string; body: unknown }[] = [];
   const all: Record<string, Answer> = {
     'GET /ingredients': search,
     'GET /recipes': json({ recipes: [] }),
     [`GET /recipes/${ID}`]: json(SAVED),
+    'GET /me': json(ME),
     'POST /recipes': json(SAVED, 201),
     [`PUT /recipes/${ID}`]: json(SAVED),
     ...answers,
@@ -95,20 +131,27 @@ export function openForm(path: string, answers: Record<string, Answer> = {}, acc
   );
   const client = createApiClient('http://api.test');
   const reportError = vi.fn<ReportHandledError>();
-  const location = memoryLocation({ path, record: true });
   const accountId = () => account;
-  render(
+  const { unmount } = render(
     <AppIntlProvider>
-      <Router hook={location.hook}>
+      <Router hook={hook}>
         <ScreenFocus>
           <Switch>
-            <Route path="/recipes/new">
-              <NewRecipeContainer client={client} reportError={reportError} accountId={accountId} />
+            <Route path={NEW_RECIPE_PATHS}>
+              {({ step }) => (
+                <NewRecipeContainer
+                  step={stepOf(step)}
+                  client={client}
+                  reportError={reportError}
+                  accountId={accountId}
+                />
+              )}
             </Route>
-            <Route path="/recipes/:id/edit">
-              {({ id }) => (
+            <Route path={EDIT_RECIPE_PATHS}>
+              {({ id = '', step }) => (
                 <EditRecipeContainer
                   id={id}
+                  step={stepOf(step)}
                   client={client}
                   reportError={reportError}
                   accountId={accountId}
@@ -133,7 +176,7 @@ export function openForm(path: string, answers: Record<string, Answer> = {}, acc
       </Router>
     </AppIntlProvider>,
   );
-  return { sent, reportError, location };
+  return { sent, reportError, unmount };
 }
 
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });

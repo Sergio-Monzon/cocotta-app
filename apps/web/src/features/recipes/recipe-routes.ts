@@ -13,8 +13,26 @@ export const RECIPE_PATH = '/recipes/:id';
 /** The form that changes a recipe (rc7 to rc9), as a pattern for the router. */
 export const EDIT_RECIPE_PATH = '/recipes/:id/edit';
 
+/** The review of a recipe, a new one too, before it is public (D-PUBLISHFLOW). */
+export const REVIEW_RECIPE_PATH = '/recipes/:id/review';
+
+/**
+ * The two screens of a new recipe, its form and its review, and the two of a saved one. Each pair is one
+ * route, so that going from one to the other, also with «Atrás», loses nothing of what is written.
+ */
+export const NEW_RECIPE_PATHS = /^\/recipes\/new(?:\/(?<step>review))?\/?$/iu;
+export const EDIT_RECIPE_PATHS = /^\/recipes\/(?<id>[^/]+)\/(?<step>edit|review)\/?$/iu;
+
+/** The screen of one of those routes. */
+export type RecipeStep = 'form' | 'review';
+
+export function stepOf(step: string | undefined): RecipeStep {
+  return step?.toLowerCase() === 'review' ? 'review' : 'form';
+}
+
 const FROM_RECIPES = 'recipe-form-from-recipes';
 const FROM_RECIPE = 'recipe-form-from-recipe';
+const FROM_FORM = 'recipe-review-from-form';
 
 /** The state of the entry of the form that «Nueva receta» opens: «Mis recetas» is one back. */
 export const FROM_RECIPES_STATE = Object.freeze({ cocotta: FROM_RECIPES });
@@ -30,11 +48,30 @@ export function resumeState(unsavedKey: string): Readonly<{ cocotta: string; uns
   return { cocotta: FROM_RECIPES, unsavedKey };
 }
 
+/** The screens that open the form or the review of a recipe. */
+type Origin = 'recipes' | 'recipe';
+
 /** The screen that opened the form, which is the one before it in the history, if any. */
-export function formOrigin(state: unknown): 'recipes' | 'recipe' | undefined {
+export function formOrigin(state: unknown): Origin | undefined {
   if (typeof state !== 'object' || state === null || !('cocotta' in state)) return undefined;
   if (state.cocotta === FROM_RECIPES) return 'recipes';
   return state.cocotta === FROM_RECIPE ? 'recipe' : undefined;
+}
+
+/**
+ * The state of the entry of the review that the form opens: the form is one back, with `origin` before
+ * it, and what it has not saved is the copy with that key, for when the page is loaded again.
+ */
+export function reviewState(unsavedKey: string, origin: Origin | undefined) {
+  return { cocotta: FROM_FORM, unsavedKey, origin };
+}
+
+/** Whether the form opened the review, and which screen opened the form. */
+export function reviewOrigin(state: unknown): { readonly form: boolean; readonly origin?: Origin } {
+  if (typeof state !== 'object' || state === null || !('cocotta' in state)) return { form: false };
+  const form = state.cocotta === FROM_FORM;
+  const origin = form && 'origin' in state ? state.origin : formOrigin(state);
+  return origin === 'recipes' || origin === 'recipe' ? { form, origin } : { form };
 }
 
 /** The key of the unsaved recipe that the form goes on with, if any. */
@@ -46,6 +83,11 @@ export function unsavedKeyFrom(state: unknown): string | undefined {
 /** The address of a recipe. */
 export function recipeHref(id: string): string {
   return `${RECIPES_PATH}/${encodeURIComponent(id)}`;
+}
+
+/** The address of the review of a recipe, or of a new one without `id`. */
+export function reviewHref(id: string | undefined): string {
+  return `${id === undefined ? NEW_RECIPE_PATH : recipeHref(id)}/review`;
 }
 
 /** The address of the form that changes a recipe (rc7 to rc9). */

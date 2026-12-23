@@ -10,7 +10,17 @@
   letter-spacing: var(--cc-typography-h3-letter-spacing);
 }
 
-/* The title of a list or of a group of checkboxes, as the label of a field. */
+/* The review sends the focus here. Whoever moves with the keyboard sees where it went. */
+.heading:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .heading:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* The title of the photo, as the label of a field. */
 .label {
   margin: 0;
   padding: 0;
@@ -55,51 +65,18 @@
   font-weight: var(--cc-typography-quantity-font-weight);
 }
 
-.line,
-.fixed {
+.line {
   display: flex;
   gap: var(--cc-space-stack-sm);
   padding-block: var(--cc-space-stack-2xs);
-  border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
-}
-
-.line {
   align-items: center;
-}
-
-/* The lock, beside the first line of its text. */
-.fixed {
-  padding-block: var(--cc-space-stack-md);
-}
-
-.fixed > svg {
-  flex: none;
-  margin-block-start: var(--cc-space-stack-2xs);
-}
-
-.list + .help {
-  margin-block-start: var(--cc-space-stack-sm);
+  border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
 }
 
 .text {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.allergen {
-  margin: 0;
-  font-weight: var(--cc-typography-quantity-font-weight);
-}
-
-/* The catalog writes the names inside a sentence, in lower case. Alone, they start like any text. */
-.allergen::first-letter {
-  text-transform: uppercase;
-}
-
-/* Its text, and not the edge of its touch area, starts where the text above it does. */
-.link {
-  margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
 }
 
 /* A button alone in its wrapper, as wide as any other button of the page. */

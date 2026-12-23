@@ -39,6 +39,8 @@
 - **Con alguno desconocido, la pantalla de publicar deja indicar sus alérgenos,** uno a uno, igual que el formulario (§ 3). Lo indicado viaja en la misma petición y se guarda en la misma transacción que la publicación: nunca se publica sin ello. Si cambia un alérgeno, la casilla se vuelve a pedir.
 - **La petición lleva los ingredientes que la persona tenía delante,** con su nombre, su nota y los alérgenos añadidos que ya tenían. Si otra pestaña guardó otros entretanto, 409 `RECIPE_CHANGED`: nadie ha revisado esos. La fila se bloquea antes de comparar, así que dos peticiones a la vez no se lo saltan.
 - **La receta dice a su autor si es pública,** con `published`. La fecha no sale de la API hasta que una pantalla la necesite.
+- **En la web se publica en dos pantallas** (D-PUBLISHFLOW): el formulario, que acaba en «Revisar y publicar» o «Guardar como privada», y «Revisar la receta», con los ingredientes, los alérgenos y la casilla. Llegar a la revisión no guarda nada, y volver al formulario no pierde nada, tampoco la foto elegida. Una receta pública solo pasa por la revisión si cambiaron sus ingredientes.
+- **Una receta nueva se publica en dos peticiones:** primero se guarda como privada, con su foto, y después se publica. Si la segunda falla, la receta queda guardada como privada, la web lo dice, y volver a intentarlo no crea otra.
 
 ### 3. Los alérgenos de un ingrediente desconocido
 

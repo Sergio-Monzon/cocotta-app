@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
-import { FROM_RECIPE_STATE, FROM_RECIPES_STATE } from '../../../src/features/recipes/recipe-routes';
+import { clearRecipeNotice } from '../../../src/features/recipes/recipe-handover';
+import { FROM_RECIPE_STATE } from '../../../src/features/recipes/recipe-routes';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import {
@@ -24,7 +24,7 @@ import {
 
 beforeEach(() => {
   localStorage.clear();
-  clearSavedRecipe();
+  clearRecipeNotice();
   vi.stubGlobal('scrollTo', vi.fn());
 });
 
@@ -55,6 +55,8 @@ function writeTime(question: string, hours: string, minutes: string) {
 describe('the time of a recipe', () => {
   it('asks only for the whole time, and for the rest to whoever wants to say it', () => {
     openForm('/recipes/new');
+    expect(screen.queryByRole('group', { name: TOTAL })).toBeNull();
+    press('Añadir tiempo y raciones');
     expect(timeFields(TOTAL).hours.value).toBe('');
     expect(screen.queryByRole('group', { name: COOKING })).toBeNull();
 
@@ -79,11 +81,12 @@ describe('the time of a recipe', () => {
     const { sent } = openForm('/recipes/new');
     write('Título', 'Croquetas');
     await addMilk();
+    press('Añadir tiempo y raciones');
     writeTime(TOTAL, '1', '');
     press('Añadir cuánto pasas cocinando');
     writeTime(COOKING, '2', '30');
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     const group = within(screen.getByRole('group', { name: COOKING }));
     expect(group.getAllByText(/no puedes pasar más tiempo cocinando/)).toHaveLength(1);
@@ -91,7 +94,7 @@ describe('the time of a recipe', () => {
     expect(sent).toEqual([]);
 
     writeTime(TOTAL, 'x', '');
-    press('Guardar la receta');
+    press('Guardar como privada');
     expect(document.activeElement).toBe(timeFields(TOTAL).hours);
   });
 });
@@ -111,13 +114,14 @@ describe('a new recipe', () => {
     write('Paso 1', 'Derrite.');
     press('Añadir un paso');
     write('Paso 2', 'Remueve.');
+    press('Añadir tiempo y raciones');
     writeTime(TOTAL, '4', '30');
     press('Añadir cuánto pasas cocinando');
     writeTime(COOKING, '', '75');
     write('Raciones', '6');
     fireEvent.click(screen.getByRole('radio', { name: 'Difícil' }));
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(await screen.findByText(/receta guardada\./)).toBeDefined();
     expect(location.history).toEqual([`/recipes/${ID}`]);
@@ -147,14 +151,14 @@ describe('a new recipe', () => {
       expect(radio.checked).toBe(false);
     }
     expect(screen.queryByText(/Error:/)).toBeNull();
-    expect(screen.queryByText('Los llevan tus ingredientes')).toBeNull();
   });
 
   it('says everything that is missing, goes to the first of it and sends nothing', () => {
     const { sent } = openForm('/recipes/new');
+    press('Añadir tiempo y raciones');
     write('Raciones', '0');
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(document.activeElement).toBe(screen.getByLabelText('Título'));
     for (const text of [
@@ -178,7 +182,7 @@ describe('a new recipe', () => {
     openForm('/recipes/new');
     write('Título', 'Croquetas');
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(screen.getAllByText(/añade al menos un ingrediente/)).toHaveLength(2);
     expect(document.activeElement).toBe(button('Añadir un ingrediente'));
@@ -191,10 +195,10 @@ describe('a new recipe', () => {
     });
     write('Título', 'Croquetas');
     await addMilk();
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(await screen.findByText(/guardando la receta…/)).toBeDefined();
-    press('Guardar la receta');
+    press('Guardar como privada');
     fireEvent.submit(screen.getByLabelText('Título'));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
@@ -232,7 +236,7 @@ describe('a new recipe', () => {
     write('Título', 'Croquetas');
     await addMilk();
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(await screen.findByText(text)).toBeDefined();
     expect(reportError.mock.calls).toEqual(
@@ -258,30 +262,10 @@ describe('a new recipe', () => {
     write('Título', 'Croquetas');
     await addMilk();
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(await screen.findByText(text)).toBeDefined();
     vi.useRealTimers();
-  });
-
-  it('goes to «Mis recetas» without saving', () => {
-    const { location, sent } = openForm('/recipes/new');
-    press('Cancelar');
-    expect(location.history).toEqual(['/recipes']);
-    expect(sent).toEqual([]);
-  });
-
-  // ADR-0012: the history already has the screen that opened it.
-  it('goes back in the history when «Mis recetas» opened it', () => {
-    window.history.replaceState(FROM_RECIPES_STATE, '');
-    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
-    const { location } = openForm('/recipes/new');
-
-    press('Cancelar');
-
-    expect(back).toHaveBeenCalledOnce();
-    expect(location.history).toEqual(['/recipes/new']);
-    back.mockRestore();
   });
 });
 
@@ -362,51 +346,24 @@ describe('changing a recipe', () => {
     press('Reintentar');
     expect(await screen.findByLabelText('Título')).toBeDefined();
   });
-
-  it('goes to the recipe without saving', async () => {
-    const { location, sent } = openForm(`/recipes/${ID}/edit`);
-    await screen.findByLabelText('Título');
-    press('Cancelar');
-    expect(location.history).toEqual([`/recipes/${ID}`]);
-    expect(sent).toEqual([]);
-  });
 });
 
-describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
+describe('the allergens of an ingredient (D-INGALLERGENS and D-ALLERGENDOUBT)', () => {
   const TELL = 'Indicar alérgenos de pan candeal';
   const boxOf = (name: string) => within(sheet()).getByRole('checkbox', { name });
-  /** The row of an allergen, with why the recipe has it. */
-  const rowOf = (allergen: string) =>
-    within(screen.getByRole('list', { name: 'Los llevan tus ingredientes' }))
-      .getAllByRole('listitem')
-      .map(({ textContent }) => textContent)
-      .find((text) => text.startsWith(allergen));
   const add = async (text: string, option: RegExp) => {
     press('Añadir un ingrediente');
     await choose(text, option);
     fireEvent.click(inSheet('Añadir'));
   };
-  /** The line that goes with the allergens, whole: its number is in bold, in an element of its own. */
-  const summary = () =>
-    screen
-      .getAllByRole('status')
-      .map(({ textContent }) => textContent)
-      .find((text) => text.startsWith('Puede haber'));
-
-  it('shows those of the ingredients with their reason, and asks nothing when all are known', async () => {
+  // D-PUBLISHFLOW: the review says what the whole recipe has, once it is time to look at it.
+  it('says nothing of the whole recipe, and asks nothing when all of them are known', async () => {
     openForm('/recipes/new');
-    expect(screen.queryByRole('heading', { name: 'Alérgenos' })).toBeNull();
     await addMilk();
-
-    expect(screen.getByText('Los llevan tus ingredientes')).toBeDefined();
-    expect(screen.getByText('Por leche')).toBeDefined();
-    expect(screen.getByText(/^Salen solos, según tus ingredientes\./)).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Alérgenos' })).toBeNull();
+    expect(screen.queryByText('Por leche')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: /alérgenos/ })).toBeNull();
-    expect(summary()).toBeUndefined();
-
-    press('Quitar leche');
-    expect(screen.queryByText('Los llevan tus ingredientes')).toBeNull();
   });
 
   // D-INGALLERGENS: the PO wants to say them of each ingredient that Cocotta does not know.
@@ -415,9 +372,6 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     write('Título', 'Sopa');
     await addMilk();
     await add('pan candeal', /^Usar «pan candeal»/);
-    expect(summary()).toBe(
-      'Puede haber más alérgenos. 1 ingrediente no está en la lista de Cocotta.',
-    );
     expect(screen.queryByText(/según tú/)).toBeNull();
 
     button(TELL).focus();
@@ -439,11 +393,7 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     expect(screen.getByText('pan candeal: gluten, leche y sésamo').getAttribute('role')).toBe(
       'status',
     );
-    expect(rowOf('gluten')).toBe('glutenPor pan candeal, según tú');
-    expect(rowOf('leche')).toBe('lechePor lechePor pan candeal, según tú');
-    // What they know adds to the recipe, and confirms nothing.
-    expect(summary()).toContain('1 ingrediente');
-    press('Guardar la receta');
+    press('Guardar como privada');
     await waitFor(() => {
       expect(sent[0]?.body).toMatchObject({
         ingredients: [
@@ -532,21 +482,6 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     expect(screen.getByText('sal: Sin alérgenos declarados')).toBeDefined();
   });
 
-  // However many they are, one line: each ingredient says why in its own row.
-  it('stays in one line with several, and says no «más» while none is declared', async () => {
-    openForm('/recipes/new');
-    await add('pan candeal', /^Usar/);
-    expect(summary()).toBe('Puede haber alérgenos. 1 ingrediente no está en la lista de Cocotta.');
-    await add('salsa', /^Usar/);
-    await add('jamón', /^Jamón cocido/);
-
-    expect(summary()).toBe(
-      'Puede haber alérgenos. 2 ingredientes no están en la lista de Cocotta.',
-    );
-    expect(screen.getAllByText('No está en la lista de Cocotta')).toHaveLength(2);
-    expect(screen.getByText('Mira la etiqueta: puede llevar leche o soja')).toBeDefined();
-  });
-
   it('asks to read the label of what some brands have, and declares nothing for it', async () => {
     const { sent } = openForm('/recipes/new');
     write('Título', 'Croquetas');
@@ -554,10 +489,9 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     const label = 'Mira la etiqueta: puede llevar leche o soja';
     expect(screen.getByText(label)).toBeDefined();
 
-    // It is of the brand that each person buys, so there is nothing to warn of or to mark.
-    expect(summary()).toBeUndefined();
+    // It is of the brand that each person buys, so there is nothing to mark.
     expect(screen.queryByRole('button', { name: /alérgenos/ })).toBeNull();
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     await waitFor(() => {
       expect(sent[0]?.body).toMatchObject({ ingredients: [{ addedAllergens: [] }] });
@@ -577,7 +511,6 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
     openForm(`/recipes/${ID}/edit`);
     await screen.findByLabelText('Título');
 
-    expect(summary()).toContain('Puede haber más alérgenos');
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(button('Indicar alérgenos de pan')).toBeDefined();
   });

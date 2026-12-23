@@ -3,8 +3,11 @@
 // about its author (ADR-0012). It is peeked when the screen mounts and cleared by an effect, so that
 // React rendering a screen twice in development reads it twice.
 
+/** What was just done with a recipe, which its page says once under the title. */
+export type RecipeNotice = 'saved' | 'published';
+
 let deletedTitle: string | undefined;
-let saved = false;
+let notice: RecipeNotice | undefined;
 
 /** The page of a recipe calls it once the recipe is deleted, so that «Mis recetas» says «Hecho:». */
 export function handOverDeletedRecipe(title: string): void {
@@ -21,17 +24,17 @@ export function clearDeletedRecipe(): void {
   deletedTitle = undefined;
 }
 
-/** The form calls it once the recipe is saved, so that its page says «Hecho: receta guardada.». */
-export function handOverSavedRecipe(): void {
-  saved = true;
+/** The form and the review call it once they are done, so that the page of the recipe says «Hecho:». */
+export function handOverRecipe(done: RecipeNotice): void {
+  notice = done;
 }
 
-/** Whether the form just saved the recipe, without clearing it. */
-export function peekSavedRecipe(): boolean {
-  return saved;
+/** What was just done with the recipe, without clearing it, or nothing. */
+export function peekRecipeNotice(): RecipeNotice | undefined {
+  return notice;
 }
 
 /** The page of the recipe calls it once it has read it: a later visit does not say it again. */
-export function clearSavedRecipe(): void {
-  saved = false;
+export function clearRecipeNotice(): void {
+  notice = undefined;
 }

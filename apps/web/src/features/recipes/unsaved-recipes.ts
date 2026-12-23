@@ -26,6 +26,8 @@ const unsavedSchema = z.object({
   key: z.string(),
   /** The recipe that it changes, or `null` if it is a new one. */
   recipeId: z.string().nullable(),
+  /** Whether the person had chosen a photo, which is never kept, to say that it is lost. */
+  photoChosen: z.boolean().default(false),
   draft: z.object({
     title: z.string(),
     photoAlt: z.string(),
@@ -61,6 +63,7 @@ const storedSchema = z.object({ recipes: z.array(unsavedSchema) });
 export interface UnsavedRecipe {
   readonly key: string;
   readonly recipeId: string | null;
+  readonly photoChosen?: boolean;
   readonly draft: RecipeDraft;
 }
 

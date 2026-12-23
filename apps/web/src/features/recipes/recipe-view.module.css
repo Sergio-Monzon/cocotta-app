@@ -14,6 +14,30 @@
   overflow-wrap: anywhere;
 }
 
+/* Who sees the recipe, in a box of its own, so that it is found before anything else. */
+.visibility {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  padding: var(--cc-space-stack-sm) var(--cc-space-stack-md);
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+  border-radius: var(--cc-radius-control);
+  color: var(--cc-color-text-primary);
+}
+
+.visibility > svg {
+  flex: none;
+}
+
+.who {
+  margin: 0;
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
 /* The live region while it says nothing: it adds no gap of its own. */
 .silent {
   margin-block-end: calc(-1 * var(--cc-space-stack-lg));

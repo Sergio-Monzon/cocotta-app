@@ -33,8 +33,8 @@ interface MyRecipesViewProps {
 }
 
 /**
- * «Mis recetas» (G2 § 16, rc1 and rc2): the recipes of whoever is signed in, which only they see. Each
- * one is a single link, as wide as its row. While they arrive it never says that there are none.
+ * «Mis recetas» (G2 § 16, rc1 and rc2): the recipes of whoever is signed in, with a mark on the ones that
+ * anyone can see. Each one is a single link, as wide as its row. While they arrive it never says that there are none.
  */
 export function MyRecipesView({
   recipes,
@@ -84,11 +84,6 @@ export function MyRecipesView({
           size={unsaved === undefined ? 'detail' : 'min'}
           state={FROM_RECIPES_STATE}
         />
-        {empty && (
-          <p className={styles.note}>
-            <FormattedMessage id="recetas.vacia.nota" />
-          </p>
-        )}
         <div className={waiting ? styles.message : undefined}>
           <Status tone={failed ? 'error' : 'info'}>
             {waiting && <FormattedMessage id={failed ? 'recetas.error' : 'recetas.cargando'} />}
@@ -113,14 +108,20 @@ export function MyRecipesView({
 /** What the person was writing, to go on with it or to throw it away (D-FORMRECOVERY, rc3). */
 function Unsaved({ recipe, onDiscard }: { recipe: UnsavedRecipe; onDiscard: () => void }) {
   const titulo = recipe.draft.title.trim();
+  const isNew = recipe.recipeId === null;
   return (
     <>
       <div className={styles.message}>
         <Status tone="info">
           {titulo === '' ? (
-            <FormattedMessage id="receta.recuperar.sin_titulo" />
+            <FormattedMessage
+              id={isNew ? 'receta.recuperar.sin_titulo' : 'receta.recuperar.cambios.sin_titulo'}
+            />
           ) : (
-            <FormattedMessage id="receta.recuperar" values={{ titulo }} />
+            <FormattedMessage
+              id={isNew ? 'receta.recuperar' : 'receta.recuperar.cambios'}
+              values={{ titulo }}
+            />
           )}
         </Status>
       </div>
@@ -130,7 +131,11 @@ function Unsaved({ recipe, onDiscard }: { recipe: UnsavedRecipe; onDiscard: () =
           labelId="receta.recuperar.seguir"
           state={resumeState(recipe.key)}
         />
-        <Button variant="neutral" labelId="receta.recuperar.descartar" onClick={onDiscard} />
+        <Button
+          variant="neutral"
+          labelId={isNew ? 'receta.recuperar.descartar' : 'receta.form.recuperada.descartar'}
+          onClick={onDiscard}
+        />
       </div>
     </>
   );
@@ -138,7 +143,7 @@ function Unsaved({ recipe, onDiscard }: { recipe: UnsavedRecipe; onDiscard: () =
 
 function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
   const intl = useIntl();
-  const { id, title, totalMinutes, difficulty, hasSteps, photo } = recipe;
+  const { id, title, totalMinutes, difficulty, hasSteps, photo, published } = recipe;
   return (
     <RouteLink href={recipeHref(id)} className={styles.row}>
       <RecipePhoto src={photo} alt="" size="thumb" />
@@ -150,6 +155,11 @@ function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
           {!hasSteps && (
             <Fact icon="pencil">
               <FormattedMessage id="recetas.sin_pasos" />
+            </Fact>
+          )}
+          {published && (
+            <Fact icon="globe">
+              <FormattedMessage id="recetas.publica" />
             </Fact>
           )}
         </Facts>

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { emptyDraft } from '../../../src/features/recipes/recipe-draft';
-import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
+import { clearRecipeNotice } from '../../../src/features/recipes/recipe-handover';
 import { resumeState } from '../../../src/features/recipes/recipe-routes';
 import {
   forgetAllUnsaved,
@@ -24,7 +24,7 @@ const GONE = json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404);
 
 beforeEach(() => {
   localStorage.clear();
-  clearSavedRecipe();
+  clearRecipeNotice();
   vi.stubGlobal('scrollTo', vi.fn());
 });
 
@@ -171,18 +171,16 @@ describe('the copy in the browser', () => {
 });
 
 describe('the form', () => {
-  it('keeps every change, also after «Cancelar», and «Mis recetas» offers to go on', async () => {
-    openForm('/recipes/new');
+  it('keeps every change, also when the person leaves, and «Mis recetas» offers to go on', async () => {
+    const { location } = openForm('/recipes/new');
     expect(localStorage.length).toBe(0);
     write('Título', 'Croquetas');
     await addMilk();
-    press('Cancelar');
+    act(() => {
+      location.navigate('/recipes');
+    });
 
-    expect(
-      await screen.findByText(
-        /tienes una receta sin guardar, «Croquetas»\. La foto habrá que elegirla otra vez\./,
-      ),
-    ).toBeDefined();
+    expect(await screen.findByText(/tienes una receta sin guardar, «Croquetas»\./)).toBeDefined();
     expect(screen.getByRole('link', { name: 'Seguir' }).getAttribute('href')).toBe('/recipes/new');
     expect(unsavedRecipes(ANA)[0]?.draft.ingredients).toMatchObject([{ name: 'leche' }]);
   });
@@ -195,7 +193,7 @@ describe('the form', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Título').value).toBe('Croquetas');
 
     await addMilk();
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     await screen.findByText(/receta guardada\./);
     expect(sent.map(({ key }) => key)).toEqual(['POST /recipes']);
@@ -314,7 +312,7 @@ describe('the form', () => {
     });
     write('Título', 'Croquetas');
     await addMilk();
-    press('Guardar la receta');
+    press('Guardar como privada');
     await waitFor(() => {
       expect(answers).toHaveLength(1);
     });
@@ -335,7 +333,7 @@ describe('the form', () => {
     });
     write('Título', 'Croquetas');
     await addMilk();
-    press('Guardar la receta');
+    press('Guardar como privada');
     await waitFor(() => {
       expect(answers).toHaveLength(1);
     });
@@ -358,7 +356,7 @@ describe('the form', () => {
     const field = document.querySelector<HTMLInputElement>('input[type="file"]');
     const file = new File(['x'], 'x.jpg', { type: 'image/jpeg' });
     fireEvent.change(field as HTMLInputElement, { target: { files: [file] } });
-    press('Guardar la receta');
+    press('Guardar como privada');
     await screen.findByText(/la foto no se ha podido subir/);
     expect(titles()).toEqual([]);
 
@@ -371,7 +369,7 @@ describe('the form', () => {
     openForm('/recipes/new', { 'POST /recipes': json({}, 503) });
     write('Título', 'Croquetas');
     await addMilk();
-    press('Guardar la receta');
+    press('Guardar como privada');
     await screen.findByText(/algo ha fallado/);
     expect(titles()).toEqual(['Croquetas']);
   });
@@ -382,7 +380,7 @@ describe('«Mis recetas» with one that was not saved (rc3)', () => {
     keepUnsaved(ANA, unsaved('a', 'Croquetas'));
     keepUnsaved(ANA, unsaved('b', ''));
     openForm('/recipes');
-    expect(screen.getByText(/tienes una receta sin guardar\. La foto/)).toBeDefined();
+    expect(screen.getByText(/tienes una receta sin guardar\./)).toBeDefined();
     // It does not say that there is none yet beside one that waits.
     await act(() => Promise.resolve());
     expect(screen.queryByText(/Todavía no has guardado/)).toBeNull();

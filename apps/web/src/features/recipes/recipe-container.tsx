@@ -1,13 +1,24 @@
+import type { RecipeResponse } from '@cocotta/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
-import { clearSavedRecipe, handOverDeletedRecipe, peekSavedRecipe } from './recipe-handover';
-import { RECIPES_PATH } from './recipe-routes';
-import { RecipeNoticeView, RecipeView } from './recipe-view';
-import { deleteRecipe, loadRecipe, type RecipeErrorId, type RecipeOutcome } from './recipes';
+import {
+  clearRecipeNotice,
+  handOverDeletedRecipe,
+  peekRecipeNotice,
+  type RecipeNotice,
+} from './recipe-handover';
+import { recipeHref, RECIPES_PATH } from './recipe-routes';
+import {
+  RecipeNoticeView,
+  RecipeView,
+  type RecipeAction,
+  type RecipeOutcomeText,
+} from './recipe-view';
+import { deleteRecipe, loadRecipe, unpublishRecipe, type RecipeOutcome } from './recipes';
 import { forgetUnsaved } from './unsaved-recipes';
 
 interface RecipeContainerProps {
@@ -21,15 +32,17 @@ interface RecipeContainerProps {
   accountId: () => string | undefined;
 }
 
-interface Deletion {
-  readonly step: 'idle' | 'confirming' | 'deleting';
-  readonly errorId?: RecipeErrorId | undefined;
+/** What the person asked for with a button, and how far it is. */
+interface Asked {
+  readonly confirming?: RecipeAction;
+  readonly working?: RecipeAction;
+  readonly outcome?: RecipeOutcomeText;
 }
 
 /**
  * The page of a recipe at `/recipes/:id`, behind `RequireSession`. Once the recipe is deleted it goes
  * to «Mis recetas», in its place in the history, so that «Atrás» never comes back to a recipe that is
- * no longer there.
+ * no longer there. Made private, it stays, and says so (D-PUBLISHFLOW).
  */
 export function RecipeContainer({ id, client, reportError, accountId }: RecipeContainerProps) {
   const [, navigate] = useLocation();
@@ -37,19 +50,20 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
     kind: 'loading',
   });
   const [attempt, setAttempt] = useState(0);
-  const [deletion, setDeletion] = useState<Deletion>({ step: 'idle' });
-  // A ref, and not the state, so that two presses before React renders again delete once.
-  const deleting = useRef(false);
+  const [asked, setAsked] = useState<Asked>({});
+  // A ref, and not the state, so that two presses before React renders again do it once.
+  const busy = useRef(false);
   const onScreen = useOnScreen();
-  const [saved] = useState(peekSavedRecipe);
+  const [arrived] = useState(peekRecipeNotice);
   // One render after the recipe, so that its live region is there before the message goes in.
-  const [justSaved, setJustSaved] = useState(false);
+  const [notice, setNotice] = useState<RecipeNotice | 'unpublished'>();
   useEffect(() => {
-    clearSavedRecipe();
+    clearRecipeNotice();
   }, []);
+  const loaded = load.kind === 'loaded';
   useEffect(() => {
-    if (load.kind === 'loaded') setJustSaved(saved);
-  }, [load.kind, saved]);
+    if (loaded) setNotice(arrived);
+  }, [loaded, arrived]);
 
   useEffect(() => {
     let current = true;
@@ -62,20 +76,51 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
   }, [client, reportError, id, attempt]);
 
   async function remove(title: string) {
-    if (deleting.current) return;
-    deleting.current = true;
-    setDeletion({ step: 'deleting' });
+    if (busy.current) return;
+    busy.current = true;
+    setAsked({ working: 'delete' });
     const errorId = await deleteRecipe({ client }, id);
-    deleting.current = false;
+    busy.current = false;
     // What the person left halfway in it goes too: they do not want the recipe.
     if (errorId === undefined) forgetUnsaved(accountId(), id);
     if (!onScreen.current) return;
     if (errorId !== undefined) {
-      setDeletion({ step: 'idle', errorId });
+      setAsked({ outcome: { tone: 'error', textId: errorId } });
       return;
     }
     handOverDeletedRecipe(title);
     navigate(RECIPES_PATH, { replace: true });
+  }
+
+  async function hide(recipe: RecipeResponse) {
+    if (busy.current) return;
+    busy.current = true;
+    setAsked({ working: 'unpublish' });
+    const outcome = await unpublishRecipe({ client }, id);
+    busy.current = false;
+    if (!onScreen.current) return;
+    if (outcome === 'failed') {
+      setAsked({ outcome: { tone: 'error', textId: 'receta.despublicar.error' } });
+      return;
+    }
+    setAsked({});
+    if (outcome === 'missing') {
+      setLoad({ kind: 'missing' });
+      return;
+    }
+    setLoad({ kind: 'loaded', recipe: { ...recipe, published: false } });
+    setNotice('unpublished');
+  }
+
+  async function copyLink() {
+    // So that the same message is said again.
+    setAsked({});
+    try {
+      await navigator.clipboard.writeText(new URL(recipeHref(id), window.location.origin).href);
+      setAsked({ outcome: { tone: 'success', textId: 'receta.copiar.hecho' } });
+    } catch {
+      setAsked({ outcome: { tone: 'error', textId: 'receta.copiar.error' } });
+    }
   }
 
   if (load.kind !== 'loaded') {
@@ -93,18 +138,22 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
   return (
     <RecipeView
       recipe={recipe}
-      justSaved={justSaved}
-      confirming={deletion.step === 'confirming'}
-      deleting={deletion.step === 'deleting'}
-      errorId={deletion.errorId}
-      onAskDelete={() => {
-        setDeletion({ step: 'confirming' });
+      notice={notice}
+      {...asked}
+      onAsk={(action) => {
+        setAsked({ confirming: action });
       }}
       onKeep={() => {
-        setDeletion({ step: 'idle' });
+        setAsked({});
       }}
       onDelete={() => {
         void remove(recipe.title);
+      }}
+      onUnpublish={() => {
+        void hide(recipe);
+      }}
+      onCopyLink={() => {
+        void copyLink();
       }}
     />
   );
