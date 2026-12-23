@@ -10,7 +10,7 @@ import { RecipeNoticeView, RecipeView } from './recipe-view';
 const DRAWING =
   'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"%3E%3Crect width="30" height="20" fill="peru"/%3E%3C/svg%3E';
 
-const line = { note: '', linked: true, contains: [], mayContain: [] };
+const line = { note: '', linked: true, contains: [], mayContain: [], addedAllergens: [] };
 
 const meta = {
   title: 'Features/Recipe',
@@ -42,7 +42,6 @@ const meta = {
       totalMinutes: 270,
       difficulty: 'hard',
       photoAlt: 'Un plato con croquetas doradas',
-      addedAllergens: [],
       ingredients: [
         { ...line, name: 'leche', quantity: 1, unit: 'l', contains: ['milk'] },
         {
@@ -86,7 +85,6 @@ export const Unfinished: Story = {
       totalMinutes: null,
       difficulty: null,
       photoAlt: '',
-      addedAllergens: [],
       ingredients: [
         { ...line, name: 'lentejas', quantity: 400, unit: 'g' },
         { ...line, name: 'Laurel', quantity: null, unit: null },

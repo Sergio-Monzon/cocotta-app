@@ -6,6 +6,7 @@
 //
 // A browser without storage, or with it full, only loses the recovery: nothing here ever fails.
 import { ALLERGEN_IDS, DIFFICULTY_IDS, UNIT_IDS } from '@cocotta/contracts';
+import { giveToUnknown } from '@cocotta/domain';
 import { z } from 'zod';
 
 import { newKey, type RecipeDraft, timeOfMinutes } from './recipe-draft';
@@ -38,6 +39,7 @@ const unsavedSchema = z.object({
         linked: z.boolean(),
         contains: allergens,
         mayContain: allergens,
+        addedAllergens: allergens.default([]),
       }),
     ),
     steps: z.array(z.object({ key: z.string(), text: z.string() })),
@@ -49,7 +51,8 @@ const unsavedSchema = z.object({
     activeMinutes: z.string().optional(),
     servings: z.string(),
     difficulty: z.enum(DIFFICULTY_IDS).nullish(),
-    addedAllergens: allergens,
+    // Until v0.4.1, they were all of the recipe, and none of an ingredient.
+    addedAllergens: allergens.default([]),
   }),
 });
 
@@ -63,13 +66,17 @@ export interface UnsavedRecipe {
 
 /** The keys of another visit could repeat the ones of this one. */
 function withNewKeys(draft: z.infer<typeof unsavedSchema>['draft']): RecipeDraft {
-  const { totalTime, activeTime, totalMinutes = '', activeMinutes = '', ...rest } = draft;
+  const { totalTime, activeTime, totalMinutes = '', activeMinutes = '', ...others } = draft;
+  const { addedAllergens, ...rest } = others;
   return {
     ...rest,
     totalTime: totalTime ?? timeOfMinutes(totalMinutes),
     activeTime: activeTime ?? timeOfMinutes(activeMinutes),
     difficulty: draft.difficulty,
-    ingredients: draft.ingredients.map((line) => ({ ...line, key: newKey() })),
+    ingredients: giveToUnknown(draft.ingredients, addedAllergens).map((line) => ({
+      ...line,
+      key: newKey(),
+    })),
     steps: draft.steps.map((step) => ({ ...step, key: newKey() })),
   };
 }

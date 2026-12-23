@@ -32,14 +32,13 @@ const MINUTE = 60 * 1000;
 
 const RECIPE = {
   title: 'Croquetas',
-  ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
+  ingredients: [{ name: 'leche', quantity: null, unit: null, note: '', addedAllergens: [] }],
   steps: [],
   servings: null,
   activeMinutes: null,
   totalMinutes: null,
   difficulty: null,
   photoAlt: '',
-  addedAllergens: [],
 };
 
 describe('the photos of the recipes, on Postgres and the storage of Compose', () => {

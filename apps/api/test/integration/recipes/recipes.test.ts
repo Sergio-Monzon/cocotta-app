@@ -20,10 +20,16 @@ const BEA = 'bea-uid';
 const BODY = {
   title: 'Croquetas de jamón',
   ingredients: [
-    { name: 'leche', quantity: 1, unit: 'l', note: '' },
-    { name: 'HARINA de trigo', quantity: 0.29, unit: 'kg', note: 'tamizada' },
-    { name: 'Pan de mi pueblo', quantity: null, unit: null, note: '' },
-    { name: 'sal', quantity: null, unit: 'to_taste', note: '' },
+    { name: 'leche', quantity: 1, unit: 'l', note: '', addedAllergens: [] },
+    { name: 'HARINA de trigo', quantity: 0.29, unit: 'kg', note: 'tamizada', addedAllergens: [] },
+    {
+      name: 'Pan de mi pueblo',
+      quantity: null,
+      unit: null,
+      note: '',
+      addedAllergens: ['celery'],
+    },
+    { name: 'sal', quantity: null, unit: 'to_taste', note: '', addedAllergens: [] },
   ],
   steps: ['Derrite.\n\nRemueve.', 'Fríe, «sin prisa»; con \\ y {llaves}.'],
   servings: 6,
@@ -31,7 +37,6 @@ const BODY = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: ['celery'],
 };
 
 describe('/recipes, on a real Postgres', () => {
@@ -121,7 +126,6 @@ describe('/recipes, on a real Postgres', () => {
       activeMinutes: null,
       totalMinutes: null,
       difficulty: null,
-      addedAllergens: [],
     };
 
     expect(await newRecipe(halfway)).toMatchObject({
@@ -131,7 +135,10 @@ describe('/recipes, on a real Postgres', () => {
   });
 
   it('changes the allergens of every recipe when the list is corrected (ADR-0015)', async () => {
-    const { id } = await newRecipe({ ...BODY, ingredients: [BODY.ingredients[3]] });
+    const { id } = await newRecipe({
+      ...BODY,
+      ingredients: [{ ...BODY.ingredients[3], addedAllergens: ['celery'] }],
+    });
     const { db } = started();
 
     await db
@@ -155,11 +162,10 @@ describe('/recipes, on a real Postgres', () => {
     const { id } = await newRecipe({
       ...BODY,
       ingredients: [
-        { ...BODY.ingredients[2], name: 'Pan  Candeal,' },
-        { ...BODY.ingredients[2], name: 'pan de hogaza' },
+        { ...BODY.ingredients[2], name: 'Pan  Candeal,', addedAllergens: ['nuts'] },
+        { ...BODY.ingredients[2], name: 'pan de hogaza', addedAllergens: [] },
         BODY.ingredients[0],
       ],
-      addedAllergens: [],
     });
     expect((await read(id)).ingredients[0]).toMatchObject({ linked: false, contains: [] });
 
@@ -175,11 +181,12 @@ describe('/recipes, on a real Postgres', () => {
     try {
       const now = await read(id);
       expect(now.ingredients).toMatchObject([
-        { name: 'Pan Candeal,', linked: true, contains: ['gluten'] },
+        // What its author said stays, beside what the list says now (ADR-0018 § 3).
+        { name: 'Pan Candeal,', linked: true, contains: ['gluten'], addedAllergens: ['nuts'] },
         { name: 'pan de hogaza', linked: false },
         { name: 'leche', linked: true, contains: ['milk'] },
       ]);
-      expect(now.allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk'] });
+      expect(now.allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk', 'nuts'] });
     } finally {
       await db.deleteFrom('recipes').execute();
       await db.deleteFrom('ingredient_names').where('key', '=', 'pan candeal').execute();
@@ -219,7 +226,6 @@ describe('/recipes, on a real Postgres', () => {
       const { id, allergens } = await newRecipe({
         ...BODY,
         ingredients: [{ ...BODY.ingredients[0], name: 'Prueba de nombre' }],
-        addedAllergens: [],
       });
       expect(allergens).toEqual({ status: 'declared', allergens: ['gluten'] });
 
@@ -260,7 +266,6 @@ describe('/recipes, on a real Postgres', () => {
     const { ingredients, allergens } = await newRecipe({
       ...BODY,
       ingredients: [{ ...BODY.ingredients[0], name: 'le\u00adche' }],
-      addedAllergens: [],
     });
     expect(ingredients[0]).toMatchObject({ name: 'leche', linked: true });
     expect(allergens).toEqual({ status: 'declared', allergens: ['milk'] });
@@ -287,19 +292,40 @@ describe('/recipes, on a real Postgres', () => {
     const response = await call('PUT', `/recipes/${id}`, {
       ...BODY,
       title: 'Croquetas',
-      ingredients: [BODY.ingredients[2], BODY.ingredients[0]],
+      // Without what the author said before of the bread.
+      ingredients: [{ ...BODY.ingredients[2], addedAllergens: [] }, BODY.ingredients[0]],
       steps: [],
-      addedAllergens: [],
     });
 
     expect(response.statusCode).toBe(200);
     expect(await read(id)).toEqual(response.json());
     expect(await read(id)).toMatchObject({
       title: 'Croquetas',
-      ingredients: [{ name: 'Pan de mi pueblo' }, { name: 'leche' }],
+      ingredients: [{ name: 'Pan de mi pueblo', addedAllergens: [] }, { name: 'leche' }],
       steps: [],
       allergens: { status: 'declared', allergens: ['milk'] },
     });
+  });
+
+  // ADR-0018 § 3. They stay where v0.4.1 wrote them until their author saves the recipe.
+  it('gives the allergens of a whole recipe to its unknown ingredient, and saves them there', async () => {
+    const { db } = started();
+    const { id } = await newRecipe();
+    await db
+      .updateTable('recipes')
+      .set({ added_allergens: ['nuts'] })
+      .where('id', '=', id)
+      .execute();
+
+    const { ingredients, allergens } = await read(id);
+    expect(ingredients[2]?.addedAllergens).toEqual(['nuts', 'celery']);
+    expect(allergens).toMatchObject({ allergens: ['gluten', 'milk', 'nuts', 'celery'] });
+
+    await call('PUT', `/recipes/${id}`, BODY);
+    expect((await read(id)).ingredients[2]?.addedAllergens).toEqual(['celery']);
+    expect(
+      await db.selectFrom('recipes').select('added_allergens').where('id', '=', id).execute(),
+    ).toEqual([{ added_allergens: [] }]);
   });
 
   it('never mixes two versions that the same account saves at once', async () => {
@@ -407,6 +433,7 @@ describe('/recipes, on a real Postgres', () => {
       ['recipe_ingredients_unit_known', { quantity: 1, unit: 'handful' as never }],
       ['recipe_ingredients_unit_with_quantity', { unit: 'g' as const }],
       ['recipe_ingredients_unit_with_quantity', { quantity: 1, unit: 'to_taste' as const }],
+      ['recipe_ingredients_added_allergens_known', { added_allergens: ['lactose' as never] }],
     ])('refuse by %s a line that no rule allows', async (constraint, values) => {
       const { id } = await newRecipe();
       await expect(

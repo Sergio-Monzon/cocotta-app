@@ -81,14 +81,13 @@ async function setUp() {
   let keys = 0;
   const recipe = {
     title: 'Croquetas',
-    ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
+    ingredients: [{ name: 'leche', quantity: null, unit: null, note: '', addedAllergens: [] }],
     steps: [],
     servings: null,
     activeMinutes: null,
     totalMinutes: null,
     difficulty: null,
     photoAlt: '',
-    addedAllergens: [],
   };
   const recipeOf = async (account: SignedInAccount) =>
     (await new CreateRecipe(repository, views).execute(account, recipe)).id;

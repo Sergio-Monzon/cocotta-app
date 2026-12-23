@@ -27,6 +27,8 @@ const lineShape = {
   quantity: z.number().nullable(),
   unit: z.enum(UNIT_IDS).nullable(),
   note: z.string(),
+  /** The ones that the author gives to an ingredient that the list does not know (D-INGALLERGENS). */
+  addedAllergens: allergensSchema,
 };
 
 const recipeShape = {
@@ -38,8 +40,6 @@ const recipeShape = {
   difficulty: z.enum(DIFFICULTY_IDS).nullable(),
   /** Empty if nobody describes the photo. */
   photoAlt: z.string(),
-  /** The ones that the author adds. Those of the ingredients are not sent: the API knows them. */
-  addedAllergens: allergensSchema,
 };
 
 /**

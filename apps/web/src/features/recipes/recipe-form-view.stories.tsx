@@ -20,6 +20,7 @@ const ingredient = (key: string, changes: Partial<DraftIngredient>): DraftIngred
   linked: true,
   contains: [],
   mayContain: [],
+  addedAllergens: [],
   ...changes,
 });
 
@@ -32,7 +33,6 @@ const EMPTY: RecipeDraft = {
   activeTime: { hours: '', minutes: '' },
   servings: '',
   difficulty: undefined,
-  addedAllergens: [],
 };
 
 const WHOLE: RecipeDraft = {
@@ -43,6 +43,7 @@ const WHOLE: RecipeDraft = {
     ingredient('2', { name: 'mantequilla', quantity: 100, unit: 'g', contains: ['milk'] }),
     ingredient('3', { name: 'jamón cocido', quantity: 150, unit: 'g', mayContain: ['soybeans'] }),
     ingredient('4', { name: 'Pan de mi pueblo', note: 'Del día anterior', linked: false }),
+    ingredient('5', { name: 'preparado de la abuela', linked: false, addedAllergens: ['gluten'] }),
   ],
   steps: [
     { key: 'a', text: 'Derrite la mantequilla y rehoga el jamón un par de minutos.' },
@@ -53,7 +54,6 @@ const WHOLE: RecipeDraft = {
   activeTime: { hours: '1', minutes: '15' },
   servings: '6',
   difficulty: 'hard',
-  addedAllergens: ['celery'],
 };
 
 const meta = {
@@ -166,6 +166,13 @@ const pressIn = (root: ParentNode, text: string) => {
 export const LookingForOne: Story = {
   play: ({ canvasElement }) => {
     pressIn(canvasElement, 'Añadir un ingrediente');
+  },
+};
+
+/** p3b of M4: which allergens has an ingredient that Cocotta does not know, with what was said of it. */
+export const AllergensOfOne: Story = {
+  play: ({ canvasElement }) => {
+    pressIn(canvasElement, 'Cambiar alérgenos');
   },
 };
 

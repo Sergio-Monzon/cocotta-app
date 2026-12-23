@@ -1,3 +1,4 @@
+import { allergenReasons } from '@cocotta/domain';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { allergenNameId } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
@@ -20,6 +21,15 @@ interface KnownIngredient {
  */
 export function unconfirmed(ingredients: readonly KnownIngredient[]): number {
   return ingredients.filter(({ linked }) => !linked).length;
+}
+
+/** Which ingredients have each allergen because the author says so, and not the list (D-INGALLERGENS). */
+export function toldReasons(
+  ingredients: readonly { readonly name: string; readonly addedAllergens: readonly Allergen[] }[],
+) {
+  return allergenReasons(
+    ingredients.map(({ name, addedAllergens }) => ({ name, contains: addedAllergens })),
+  );
 }
 
 interface DoubtsSummaryProps {

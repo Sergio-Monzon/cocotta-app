@@ -9,7 +9,13 @@ import {
   type RecipeFields,
 } from '../../src/recipe/recipe.js';
 
-const LINE: IngredientLine = { name: 'leche', quantity: null, unit: null, note: '' };
+const LINE: IngredientLine = {
+  name: 'leche',
+  quantity: null,
+  unit: null,
+  note: '',
+  addedAllergens: [],
+};
 
 function recipe(changes: Partial<RecipeFields> = {}): RecipeFields {
   return {
@@ -39,9 +45,9 @@ describe('parseRecipe (UXP-1 and D-RECIPELIMITS)', () => {
   it('takes a whole recipe', () => {
     const whole = recipe({
       ingredients: [
-        { name: 'leche', quantity: 1, unit: 'l', note: '' },
-        { name: 'huevos', quantity: 2, unit: null, note: 'batidos' },
-        { name: 'sal', quantity: null, unit: 'to_taste', note: '' },
+        { ...LINE, quantity: 1, unit: 'l' },
+        { ...LINE, name: 'preparado', quantity: 2, note: 'batido', addedAllergens: ['gluten'] },
+        { ...LINE, name: 'sal', unit: 'to_taste' },
       ],
       steps: ['Derrite la mantequilla.', 'Añade la harina.'],
       servings: 6,
@@ -51,6 +57,14 @@ describe('parseRecipe (UXP-1 and D-RECIPELIMITS)', () => {
       photoAlt: 'Un plato con croquetas doradas',
     });
     expect(parseRecipe(whole)).toEqual({ ok: true, recipe: whole });
+  });
+
+  it('keeps the allergens that the author gives an ingredient once each, in the order of Annex II', () => {
+    const result = parseRecipe(recipe(line({ addedAllergens: ['milk', 'gluten', 'milk'] })));
+    expect(result).toMatchObject({
+      ok: true,
+      recipe: { ingredients: [{ addedAllergens: ['gluten', 'milk'] }] },
+    });
   });
 
   it('names everything that is missing at once', () => {

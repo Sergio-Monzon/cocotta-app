@@ -5,17 +5,19 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import { allergenNameId } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { Button } from '../../shared/ui/atoms/button/button';
-import { Checkbox } from '../../shared/ui/atoms/checkbox/checkbox';
 import { IconButton } from '../../shared/ui/atoms/icon-button/icon-button';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
+import { LinkButton } from '../../shared/ui/atoms/link-button/link-button';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { DurationField } from '../../shared/ui/molecules/duration-field/duration-field';
 import { RadioGroup } from '../../shared/ui/molecules/radio-group/radio-group';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { TextArea } from '../../shared/ui/molecules/text-area/text-area';
 import { TextField } from '../../shared/ui/molecules/text-field/text-field';
+import fieldStyles from '../../shared/ui/molecules/text-field/text-field.module.css';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
-import { DoubtsSummary, IngredientNote, unconfirmed } from './allergen-doubts';
+import { DoubtsSummary, IngredientNote, toldReasons, unconfirmed } from './allergen-doubts';
+import { IngredientAllergensSheet } from './ingredient-allergens-sheet';
 import { IngredientLine } from './ingredient-line';
 import { IngredientSheet, type SearchIngredients } from './ingredient-sheet';
 import {
@@ -69,6 +71,13 @@ interface SheetState {
   readonly editing?: DraftIngredient | undefined;
 }
 
+/** The sheet of the allergens of an ingredient, once it has opened. */
+interface AllergensSheetState {
+  readonly open: boolean;
+  readonly key: number;
+  readonly ingredient: DraftIngredient;
+}
+
 /**
  * The form of a recipe (G2 § 16, rc7 to rc9), to write one and to change it. Only the title and one
  * ingredient are needed, and everything that is wrong shows at once, under its field.
@@ -98,6 +107,9 @@ export function RecipeFormView({
   const form = useRef<HTMLFormElement>(null);
   const nextFocus = useRef<string>(undefined);
   const [sheet, setSheet] = useState<SheetState>({ open: false, key: 0 });
+  const [allergensSheet, setAllergensSheet] = useState<AllergensSheetState>();
+  /** The last ingredient whose allergens the person changed, for who does not see its row. */
+  const [changedKey, setChangedKey] = useState<string>();
 
   const wrong = DRAFT_FIELDS.filter((field) => errors[field] !== undefined);
   const firstWrong = wrong[0];
@@ -184,6 +196,10 @@ export function RecipeFormView({
           onEdit={(ingredient) => {
             setSheet(({ key }) => ({ open: true, key: key + 1, editing: ingredient }));
           }}
+          onAllergens={(ingredient) => {
+            setAllergensSheet((now) => ({ open: true, key: (now?.key ?? 0) + 1, ingredient }));
+          }}
+          changedKey={changedKey}
           onRemove={(index) => {
             const ingredients = draft.ingredients.filter((_, at) => at !== index);
             goTo(
@@ -221,7 +237,7 @@ export function RecipeFormView({
             ]}
           />
         </FormPageGroup>
-        <Allergens draft={draft} set={set} />
+        <Allergens draft={draft} />
         <FormPageGroup>
           <Status tone={failureId !== undefined || firstWrong !== undefined ? 'error' : 'info'}>
             {saving ? (
@@ -265,6 +281,28 @@ export function RecipeFormView({
           setSheet(({ key }) => ({ open: another, key: another ? key + 1 : key }));
         }}
       />
+      {allergensSheet !== undefined && (
+        <IngredientAllergensSheet
+          key={allergensSheet.key}
+          open={allergensSheet.open}
+          ingredient={allergensSheet.ingredient}
+          onClose={() => {
+            setAllergensSheet({ ...allergensSheet, open: false });
+          }}
+          onSave={(addedAllergens) => {
+            const changed = { ...allergensSheet.ingredient, addedAllergens };
+            // Its button goes away with the last one of an ingredient that the list knows now.
+            if (!asksForAllergens(changed)) goTo(`edit-${changed.key}`);
+            set({
+              ingredients: draft.ingredients.map((line) =>
+                line.key === changed.key ? changed : line,
+              ),
+            });
+            setChangedKey(changed.key);
+            setAllergensSheet({ ...allergensSheet, open: false });
+          }}
+        />
+      )}
     </form>
   );
 }
@@ -448,11 +486,39 @@ interface IngredientsProps {
   errorId: MessageId | undefined;
   onAdd: () => void;
   onEdit: (ingredient: DraftIngredient) => void;
+  onAllergens: (ingredient: DraftIngredient) => void;
+  /** The ingredient whose allergens the person has just changed. */
+  changedKey: string | undefined;
   onRemove: (index: number) => void;
 }
 
-/** The ingredients, each one as a sentence, with the buttons that change it and take it out (rc7). */
-function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsProps) {
+/**
+ * Whether the person can say which allergens an ingredient has: only of one that the list does not know,
+ * or of one that the list learned later, to put right what they said (ADR-0018 § 3).
+ */
+const asksForAllergens = ({ linked, addedAllergens }: DraftIngredient) =>
+  !linked || addedAllergens.length > 0;
+
+/**
+ * The ingredients, each one as a sentence, with the buttons that change it and take it out (rc7), and the
+ * one that says the allergens of an ingredient that the list does not know (i1 of M4).
+ */
+function Ingredients({
+  draft,
+  errorId,
+  onAdd,
+  onEdit,
+  onAllergens,
+  changedKey,
+  onRemove,
+}: IngredientsProps) {
+  const intl = useIntl();
+  const listOf = (allergens: readonly Allergen[]) =>
+    intl.formatList(
+      allergens.map((one) => intl.formatMessage({ id: allergenNameId(one) })),
+      { type: 'conjunction' },
+    );
+  const changed = draft.ingredients.find(({ key }) => key === changedKey);
   const full = draft.ingredients.length >= RECIPE_LIMITS.ingredients;
   const [refused, setRefused] = useState(false);
   return (
@@ -470,6 +536,29 @@ function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsPro
                 />
                 {ingredient.note !== '' && <p className={styles.help}>{ingredient.note}</p>}
                 <IngredientNote linked={ingredient.linked} mayContain={ingredient.mayContain} />
+                {ingredient.addedAllergens.length > 0 && (
+                  <p className={styles.help}>
+                    <FormattedMessage
+                      id="ingrediente.alergenos.segun_tu"
+                      values={{ lista: listOf(ingredient.addedAllergens) }}
+                    />
+                  </p>
+                )}
+                {asksForAllergens(ingredient) && (
+                  <div className={styles.link}>
+                    <LinkButton
+                      labelId="ingrediente.alergenos.indicar"
+                      nameId="ingrediente.alergenos.indicar.a11y"
+                      values={{
+                        modo: ingredient.addedAllergens.length > 0 ? 'cambiar' : 'indicar',
+                        ingrediente: ingredient.name,
+                      }}
+                      onClick={() => {
+                        onAllergens(ingredient);
+                      }}
+                    />
+                  </div>
+                )}
               </div>
               <span data-focus={`edit-${ingredient.key}`}>
                 <IconButton
@@ -493,6 +582,21 @@ function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsPro
           ))}
         </ul>
       )}
+      {/* The row changes far from the button that has the focus. */}
+      <p role="status" className={fieldStyles.hiddenLabel}>
+        {changed !== undefined && (
+          <FormattedMessage
+            id="ingrediente.alergenos.anuncio"
+            values={{
+              ingrediente: changed.name,
+              lista:
+                changed.addedAllergens.length > 0
+                  ? listOf(changed.addedAllergens)
+                  : intl.formatMessage({ id: 'ingrediente.alergenos.sin_indicar' }),
+            }}
+          />
+        )}
+      </p>
       <Status tone={errorId === undefined ? 'info' : 'error'}>
         {errorId !== undefined ? (
           <FormattedMessage id={errorId} />
@@ -684,93 +788,63 @@ function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: Dra
 }
 
 /**
- * The allergens (rc9). Those of the ingredients are a list with a lock and not checkboxes, because
- * nobody can take them out (D-ALLERGENLOCK): whoever uses another product changes the ingredient. The
- * rest are checkboxes, none of them checked in advance, and only while there is something that nobody
- * can confirm.
+ * The allergens (rc9), each with why the recipe has it. Those that the list knows have a lock, because
+ * nobody can take them out (D-ALLERGENLOCK): whoever uses another product changes the ingredient. Those
+ * that the person says of an ingredient are changed in its row (D-INGALLERGENS).
  */
-function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
+function Allergens({ draft }: Pick<PartProps, 'draft'>) {
   const intl = useIntl();
-  const { ingredients, addedAllergens } = draft;
-  const { revealed, place, reveal } = useRevealed<HTMLFieldSetElement>(addedAllergens.length > 0);
-  const fixed = allergenReasons(ingredients);
-  const isFixed = (allergen: Allergen) => fixed.some((reason) => reason.allergen === allergen);
-  const nameOf = (allergen: Allergen) => intl.formatMessage({ id: allergenNameId(allergen) });
-  // Nobody is asked about allergens that the list already knows (D-ALLERGENDOUBT). What the person
-  // marked stays within reach, also the last one that they take out: it can be a mistake.
-  const [touched, setTouched] = useState(false);
-  const helpTextId = useId();
-  const offered = unconfirmed(ingredients) > 0 || addedAllergens.length > 0 || touched;
-  if (fixed.length === 0 && !offered) return null;
+  const { ingredients } = draft;
+  const known = allergenReasons(ingredients);
+  const told = toldReasons(ingredients);
+  const namesOf = (reasons: typeof known, allergen: Allergen) =>
+    reasons.find((reason) => reason.allergen === allergen)?.ingredients;
+  const rows = ALLERGENS.map((allergen) => ({
+    allergen,
+    known: namesOf(known, allergen),
+    told: namesOf(told, allergen),
+  })).filter((row) => row.known !== undefined || row.told !== undefined);
+  const id = useId();
+  if (rows.length === 0 && unconfirmed(ingredients) === 0) return null;
+  const reason = (reasonId: MessageId, names: readonly string[]) => (
+    <p className={styles.help}>
+      <FormattedMessage
+        id={reasonId}
+        values={{ ingredientes: intl.formatList(names, { type: 'conjunction' }) }}
+      />
+    </p>
+  );
 
   return (
     <Section titleId="receta.form.alergenos">
-      {fixed.length > 0 && (
+      {rows.length > 0 && (
         <div>
-          <h3 className={styles.label}>
+          <h3 id={`${id}-rows`} className={styles.label}>
             <FormattedMessage id="receta.form.alergenos.fijos" />
           </h3>
-          <ul role="list" className={styles.list}>
-            {fixed.map(({ allergen, ingredients: names }) => (
-              <li key={allergen} className={styles.fixed}>
-                <Icon name="lock" />
+          <ul role="list" aria-labelledby={`${id}-rows`} className={styles.list}>
+            {rows.map((row) => (
+              <li key={row.allergen} className={styles.fixed}>
+                <Icon name={row.known === undefined ? 'unlink' : 'lock'} />
                 <div className={styles.text}>
-                  <p className={styles.allergen}>{nameOf(allergen)}</p>
-                  <p className={styles.help}>
-                    <FormattedMessage
-                      id="receta.form.alergenos.motivo"
-                      values={{ ingredientes: intl.formatList(names, { type: 'conjunction' }) }}
-                    />
+                  <p className={styles.allergen}>
+                    <FormattedMessage id={allergenNameId(row.allergen)} />
                   </p>
+                  {row.known !== undefined && reason('receta.form.alergenos.motivo', row.known)}
+                  {row.told !== undefined &&
+                    reason('receta.form.alergenos.motivo.segun_tu', row.told)}
                 </div>
               </li>
             ))}
           </ul>
-          <p className={styles.help}>
-            <FormattedMessage id="receta.form.alergenos.fijos.ayuda" />
-          </p>
+          {known.length > 0 && (
+            <p className={styles.help}>
+              <FormattedMessage id="receta.form.alergenos.fijos.ayuda" />
+            </p>
+          )}
         </div>
       )}
-      <DoubtsSummary
-        ingredients={ingredients}
-        declared={fixed.length > 0 || addedAllergens.length > 0}
-        live
-      />
-      {offered &&
-        (revealed ? (
-          <div>
-            <fieldset ref={place} aria-describedby={helpTextId} className={styles.others}>
-              <legend className={styles.label}>
-                <FormattedMessage id="receta.form.alergenos.otros" />
-              </legend>
-              {ALLERGENS.filter((allergen) => !isFixed(allergen)).map((allergen) => (
-                <Checkbox
-                  key={allergen}
-                  labelId={allergenNameId(allergen)}
-                  checked={addedAllergens.includes(allergen)}
-                  onChange={(checked) => {
-                    setTouched(true);
-                    set({
-                      addedAllergens: checked
-                        ? [...addedAllergens, allergen]
-                        : addedAllergens.filter((added) => added !== allergen),
-                    });
-                  }}
-                />
-              ))}
-            </fieldset>
-            <p id={helpTextId} className={styles.help}>
-              <FormattedMessage id="receta.form.alergenos.otros.ayuda" />
-            </p>
-          </div>
-        ) : (
-          <Button
-            variant="neutral"
-            icon="plus"
-            labelId="receta.form.alergenos.otros"
-            onClick={reveal}
-          />
-        ))}
+      <DoubtsSummary ingredients={ingredients} declared={rows.length > 0} live />
     </Section>
   );
 }

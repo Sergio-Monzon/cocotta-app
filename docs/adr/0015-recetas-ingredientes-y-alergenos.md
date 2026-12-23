@@ -28,7 +28,7 @@ Vocabulario:
 
 ### 2. Los alérgenos
 
-- **Los de un ingrediente vinculado se declaran solos, y nadie los quita** (D-ALLERGENLOCK). Si sobran, es que el ingrediente es otro, como harina de maíz. La persona añade los que falten.
+- **Los de un ingrediente vinculado se declaran solos, y nadie los quita** (D-ALLERGENLOCK). Si sobran, es que el ingrediente es otro, como harina de maíz. La persona indica los de cada ingrediente que la lista no conoce ([ADR-0018 § 3](0018-recetas-publicas.md#3-los-alérgenos-de-un-ingrediente-desconocido), D-INGALLERGENS).
 - **La regla está en el dominio** (`declareAllergens`), y la API la aplica. La web solo la enseña.
 - **No declarar no es «no tiene»:** son dos estados con nombre propio, sin ningún `false` que se pueda leer mal.
 - **«Según la marca» no declara nada** (D-INGLABEL) **ni penaliza la receta** (D-BRANDNOTE, decisión del PO del 19/12/2026): depende del producto que compra cada persona.
@@ -117,7 +117,7 @@ Vocabulario:
 - **Cambiar `ingredientKey` pide una migración** que vuelva a calcular las claves guardadas.
 - **Letras de otro alfabeto que parecen latinas** dejan el ingrediente sin vincular. Solo ocurre a propósito, y la ficha lo enseña como texto libre.
 - **Un ingrediente de texto libre no declara nada,** y la web lo avisa en el formulario y en la ficha: «Contiene: leche» solo, junto a un pan que nadie conoce, se leería como la lista entera (D-ALLERGENDOUBT, decisión del PO del 19/12/2026).
-  - Las casillas para marcar alérgenos solo se ofrecen con algún ingrediente fuera de la lista.
+  - Desde M4, los alérgenos se indican en cada ingrediente fuera de la lista, y no para toda la receta (ADR-0018 § 3).
   - El aviso no se va aunque la persona marque algo: eso suma lo que ella sabe y no confirma nada.
   - En M4, el filtro «Excluir alérgenos» no enseñará recetas con ingredientes fuera de la lista.
 - **Dos pestañas con la misma receta:** gana la última que guarda. Se acepta, porque solo la edita una persona.

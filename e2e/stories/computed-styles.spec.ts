@@ -313,6 +313,7 @@ for (const theme of THEMES) {
       for (const [id, role, properties] of [
         ['atoms-button--secondary', 'button', ['color', 'border-top-color']],
         ['atoms-link--default', 'link', ['color']],
+        ['atoms-linkbutton--default', 'button', ['color']],
       ] as const) {
         await openStory(page, id, theme);
         const control = page.getByRole(role);

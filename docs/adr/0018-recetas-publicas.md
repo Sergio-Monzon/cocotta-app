@@ -43,10 +43,13 @@
 Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERGENS, decisión del PO del 23/12/2026: «Por cada ingrediente no registrado en cocotta debes de poder indicar los alérgenos»).
 
 - **Cada ingrediente fuera de la lista lleva los suyos,** en su línea de `recipe_ingredients`. Así la receta dice de dónde sale cada uno, «Gluten: por preparado de la abuela», y al quitar el ingrediente se van con él.
-- **Los indica quien escribe la receta,** y así se dice: «según quien escribió la receta».
+- **Solo de un ingrediente, nunca de la receta:** ni el formulario ni la petición dejan añadir un alérgeno a la receta entera (decisión del PO del 23/12/2026).
+- **La ficha los junta con los de la lista,** «Ingredientes con gluten: harina de trigo y preparado de la abuela». Decir junto a uno «según quien escribió la receta» parece señalar a una persona (el PO, el mismo día). De dónde salen lo dice una sola vez la nota de debajo, y la fila de ese ingrediente dice que no está en la lista de Cocotta.
 - **El aviso no se va, y el filtro sigue sin enseñar la receta.** Indicar el gluten no dice nada de los otros trece.
-- **Un ingrediente de la lista no los admite:** los suyos los pone Cocotta (D-ALLERGENLOCK). Si un ingrediente desconocido entra después en la lista, conserva los que indicó la persona junto a los de la lista: ante la duda, no se quita ninguno.
-- **Las recetas de M3 no pierden ninguno.** Con un solo ingrediente desconocido, la migración le pasa los que valían para toda la receta. Con varios, o con ninguno, no se puede saber de cuál son: siguen en la receta, como «añadidos a la receta», hasta que su autor los reparta o los quite.
+- **El formulario no los pide de un ingrediente de la lista:** los suyos los pone Cocotta (D-ALLERGENLOCK). Si un ingrediente desconocido entra después en la lista, conserva los que indicó la persona junto a los de la lista, y ella puede corregirlos: ante la duda, no se quita ninguno. Una petición solo puede sumar alérgenos, nunca quitar los de la lista.
+- **Los de las recetas de M3 pasan a sus ingredientes desconocidos,** a todos si hay varios (`giveToUnknown`, en el dominio). No se puede saber de cuál son, y que falte uno hace más daño que uno de más, que su autor puede quitar. Si ya no queda ningún ingrediente desconocido, dejan de contar: eran de uno que se quitó, y de los demás responde la lista.
+- **El reparto se hace al leer la receta, no en la migración,** que solo añade la columna. Durante unos segundos de cada despliegue, la API anterior trabaja con la tabla nueva ([ADR-0007](0007-despliegue.md#las-migraciones)), y enseñaría esas recetas sin los alérgenos que hubieran cambiado de sitio. Guardar la receta deja escrito el reparto.
+- **Una web abierta de antes no puede abrir ni guardar una receta** hasta que se recarga: el contrato cambia los alérgenos de sitio. Si los admitiera en los dos, esa web borraría los de cada ingrediente sin decirlo. Lo escrito no se pierde (ADR-0015 § 5).
 
 ### 4. De pública a privada, y otra vez a pública
 
@@ -87,6 +90,7 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 | Seguir declarando los alérgenos para toda la receta | No dice qué ingrediente los lleva, y al quitarlo se quedan |
 | La casilla de alérgenos solo con ingredientes desconocidos | No detecta una harina mal elegida, que es el caso peligroso |
 | Copiar la receta al publicarla | Habría dos versiones, y corregir una dejaría la otra con el error |
+| Firmar con su alias las recetas de una cuenta borrada, o dejar que cada persona lo elija al borrarla | El alias identifica a quien pidió que la borraran, y ya no podría quitarlo. Elegir pide un campo, una casilla y otra pantalla. El PO lo descartó el 23/12/2026 |
 | Quitar la foto de las recetas públicas al borrar la cuenta | Era D-DELETE, y protege más a quien se va. El PO prefiere que la receta se quede entera |
 | Borrar también las recetas públicas con la cuenta | D-DELETE ya lo decidió, y rompería las colecciones |
 

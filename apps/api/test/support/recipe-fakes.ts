@@ -24,6 +24,7 @@ export function fakeRecipeRepository({
     return {
       ...recipe,
       id,
+      addedAllergens: [],
       photoKey: rows.get(id)?.recipe.photoKey ?? null,
       steps: [...recipe.steps],
       ingredients: recipe.ingredients.map(({ key, ...line }) => ({

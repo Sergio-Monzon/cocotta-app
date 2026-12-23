@@ -751,13 +751,13 @@ export interface operations {
                     /** @enum {string|null} */
                     difficulty: "easy" | "medium" | "hard" | null;
                     photoAlt: string;
-                    addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                     ingredients: {
                         name: string;
                         quantity: number | null;
                         /** @enum {string|null} */
                         unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
                         note: string;
+                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                     }[];
                 };
             };
@@ -779,13 +779,13 @@ export interface operations {
                         /** @enum {string|null} */
                         difficulty: "easy" | "medium" | "hard" | null;
                         photoAlt: string;
-                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                         ingredients: {
                             name: string;
                             quantity: number | null;
                             /** @enum {string|null} */
                             unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
                             note: string;
+                            addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             linked: boolean;
                             contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
@@ -879,13 +879,13 @@ export interface operations {
                         /** @enum {string|null} */
                         difficulty: "easy" | "medium" | "hard" | null;
                         photoAlt: string;
-                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                         ingredients: {
                             name: string;
                             quantity: number | null;
                             /** @enum {string|null} */
                             unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
                             note: string;
+                            addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             linked: boolean;
                             contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
@@ -972,13 +972,13 @@ export interface operations {
                     /** @enum {string|null} */
                     difficulty: "easy" | "medium" | "hard" | null;
                     photoAlt: string;
-                    addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                     ingredients: {
                         name: string;
                         quantity: number | null;
                         /** @enum {string|null} */
                         unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
                         note: string;
+                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                     }[];
                 };
             };
@@ -1000,13 +1000,13 @@ export interface operations {
                         /** @enum {string|null} */
                         difficulty: "easy" | "medium" | "hard" | null;
                         photoAlt: string;
-                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                         ingredients: {
                             name: string;
                             quantity: number | null;
                             /** @enum {string|null} */
                             unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
                             note: string;
+                            addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             linked: boolean;
                             contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
@@ -1178,13 +1178,13 @@ export interface operations {
                         /** @enum {string|null} */
                         difficulty: "easy" | "medium" | "hard" | null;
                         photoAlt: string;
-                        addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                         ingredients: {
                             name: string;
                             quantity: number | null;
                             /** @enum {string|null} */
                             unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
                             note: string;
+                            addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             linked: boolean;
                             contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
                             mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];

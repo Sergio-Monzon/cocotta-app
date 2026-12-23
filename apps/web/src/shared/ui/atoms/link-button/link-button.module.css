@@ -1,0 +1,7 @@
+/* What the browser gives to a button and a link does not have. The rest is of `link.module.css`. */
+.button {
+  border: none;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}

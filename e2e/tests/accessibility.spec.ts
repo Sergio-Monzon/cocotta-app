@@ -383,7 +383,6 @@ const RECIPE = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: [],
   ingredients: [
     {
       name: 'leche',
@@ -393,6 +392,7 @@ const RECIPE = {
       linked: true,
       contains: ['milk'],
       mayContain: [],
+      addedAllergens: [],
     },
   ],
   allergens: { status: 'declared', allergens: ['milk'] },

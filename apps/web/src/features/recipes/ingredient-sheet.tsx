@@ -102,6 +102,10 @@ export function IngredientSheet({ open, editing, search, onSave, onClose }: Ingr
         quantity: amount,
         unit: unit === '' ? null : unit,
         note: note.trim(),
+        // Still one that the list does not know, or the same one: what the person said of it stays.
+        // One that the list knows takes nothing that was said of another.
+        addedAllergens:
+          !chosen.linked || chosen.name === editing?.name ? (editing?.addedAllergens ?? []) : [],
       },
       another,
     );

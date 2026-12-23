@@ -22,14 +22,13 @@ const MB = 1024 * 1024;
 
 const RECIPE = {
   title: 'Croquetas',
-  ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
+  ingredients: [{ name: 'leche', quantity: null, unit: null, note: '', addedAllergens: [] }],
   steps: [],
   servings: null,
   activeMinutes: null,
   totalMinutes: null,
   difficulty: null,
   photoAlt: '',
-  addedAllergens: [],
 };
 
 describe('/recipes/{id}/photo', () => {

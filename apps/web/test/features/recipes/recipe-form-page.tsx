@@ -21,6 +21,7 @@ import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
 export const ID = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
 
 const none = { contains: [], mayContain: [] };
+const own = { ...none, addedAllergens: [] };
 
 /** The account signed in, whose unsaved recipes stay in the browser. */
 export const ANA = 'ana-uid';
@@ -40,12 +41,11 @@ export const SAVED: RecipeResponse = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: 'Un plato',
-  addedAllergens: ['celery'],
   ingredients: [
-    { ...none, name: 'leche', quantity: 1, unit: 'l', note: '', linked: true, contains: ['milk'] },
-    { ...none, name: 'pan', quantity: null, unit: null, note: 'duro', linked: false },
+    { ...own, name: 'leche', quantity: 1, unit: 'l', note: '', linked: true, contains: ['milk'] },
+    { ...own, name: 'pan', quantity: null, unit: null, note: 'duro', linked: false },
   ],
-  allergens: { status: 'declared', allergens: ['milk', 'celery'] },
+  allergens: { status: 'declared', allergens: ['milk'] },
   photo: null,
 };
 

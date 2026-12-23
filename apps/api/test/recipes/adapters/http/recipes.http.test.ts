@@ -21,14 +21,15 @@ const UNKNOWN = '11111111-1111-4111-8111-111111111111';
 
 const BODY = {
   title: 'Croquetas de jamón',
-  ingredients: [{ name: 'leche', quantity: 0.5, unit: 'l', note: 'entera' }],
+  ingredients: [
+    { name: 'leche', quantity: 0.5, unit: 'l', note: 'entera', addedAllergens: ['celery'] },
+  ],
   steps: ['Remueve.'],
   servings: 6,
   activeMinutes: 75,
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: ['celery'],
 };
 
 describe('/recipes, the recipes of the session', () => {
@@ -149,6 +150,7 @@ describe('/recipes, the recipes of the session', () => {
       'the allergens of an ingredient',
       { ...BODY, ingredients: [{ ...BODY.ingredients[0], contains: [] }] },
     ],
+    ['allergens of the whole recipe', { ...BODY, addedAllergens: ['celery'] }],
     ['no steps', { ...BODY, steps: undefined }],
   ])('refuses a body with %s', async (_, body) => {
     const response = await call('POST', '/recipes', body);

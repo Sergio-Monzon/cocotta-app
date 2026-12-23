@@ -8,7 +8,7 @@ import { ingredientKey, parseRecipe, type RecipeViolation } from '@cocotta/domai
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { WrittenTime } from '../../shared/ui/molecules/duration-field/duration-field';
 
-export type Allergen = RecipeRequest['addedAllergens'][number];
+export type Allergen = RecipeResponse['ingredients'][number]['addedAllergens'][number];
 export type Unit = NonNullable<RecipeRequest['ingredients'][number]['unit']>;
 export type Difficulty = NonNullable<RecipeRequest['difficulty']>;
 export type FoundIngredient = IngredientSearchResponse['ingredients'][number];
@@ -24,6 +24,8 @@ export interface DraftIngredient {
   readonly linked: boolean;
   readonly contains: readonly Allergen[];
   readonly mayContain: readonly Allergen[];
+  /** What the person says that it has, because the list does not know it (D-INGALLERGENS). */
+  readonly addedAllergens: readonly Allergen[];
 }
 
 export interface DraftStep {
@@ -43,7 +45,6 @@ export interface RecipeDraft {
   readonly servings: string;
   /** `undefined` until the person chooses, and `null` once they choose to leave it out. */
   readonly difficulty: Difficulty | null | undefined;
-  readonly addedAllergens: readonly Allergen[];
 }
 
 /** The errors of the form, each under its field. */
@@ -91,7 +92,6 @@ export function emptyDraft(): RecipeDraft {
     activeTime: NO_TIME,
     servings: '',
     difficulty: undefined,
-    addedAllergens: [],
   };
 }
 
@@ -125,7 +125,6 @@ export function draftOf(recipe: RecipeResponse): RecipeDraft {
     activeTime: timeOf(activeMinutes),
     servings: textOf(servings),
     difficulty: recipe.difficulty ?? undefined,
-    addedAllergens: recipe.addedAllergens,
   };
 }
 
@@ -191,11 +190,12 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
   const result = parseRecipe({
     title: draft.title,
     photoAlt: draft.photoAlt,
-    ingredients: draft.ingredients.map(({ name, quantity, unit, note }) => ({
+    ingredients: draft.ingredients.map(({ name, quantity, unit, note, addedAllergens }) => ({
       name,
       quantity,
       unit,
       note,
+      addedAllergens,
     })),
     steps: draft.steps.map(({ text }) => text),
     activeMinutes: minutesOf(draft.activeTime),
@@ -214,9 +214,11 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
     ok: true,
     request: {
       ...recipe,
-      ingredients: [...recipe.ingredients],
+      ingredients: recipe.ingredients.map((line) => ({
+        ...line,
+        addedAllergens: [...line.addedAllergens],
+      })),
       steps: [...recipe.steps],
-      addedAllergens: [...draft.addedAllergens],
     },
   };
 }
@@ -231,7 +233,7 @@ export function quantityError(
   quantity: number | null,
   unit: Unit | null,
 ): QuantityErrorId | undefined {
-  const line = { name: 'x', note: '', quantity, unit };
+  const line = { name: 'x', note: '', quantity, unit, addedAllergens: [] };
   const checked = checkDraft({
     ...emptyDraft(),
     title: 'xxx',
