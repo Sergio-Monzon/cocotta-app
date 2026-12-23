@@ -1,5 +1,5 @@
 import type { PublicRecipeListResponse } from '@cocotta/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -12,6 +12,7 @@ import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
+import { settle } from '../../shared/session/fake-identity';
 
 // The public profile of an alias (u1 and u2 of M4, ADR-0018 § 7), for anyone.
 
@@ -164,6 +165,8 @@ describe('the public profile of an alias', () => {
     expect(await title()).toBe('Perfil no disponible');
     expect(screen.getByText('Esta cuenta no está disponible.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Ver otras recetas' }).getAttribute('href')).toBe('/');
+    // It is said right after the title is there.
+    await act(settle);
     expect(screen.getAllByRole('status').map((one) => one.textContent)).toContain(
       'Perfil no disponible',
     );
@@ -187,6 +190,7 @@ describe('the public profile of an alias', () => {
     expect(await title()).toBe('@marta_cocina');
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     // The focus already says it: once is enough.
+    await act(settle);
     expect(screen.queryAllByRole('status').map((one) => one.textContent)).not.toContain(
       '@marta_cocina',
     );
