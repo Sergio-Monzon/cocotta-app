@@ -1,6 +1,6 @@
 import type { RecipeRequest, RecipeResponse } from '@cocotta/contracts';
 import { needsAllergenReview } from '@cocotta/domain';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHistoryState } from 'wouter/use-browser-location';
 
 import type { ApiClient } from '../../shared/api/client';
@@ -19,7 +19,7 @@ import {
   type RecipeDraft,
 } from './recipe-draft';
 import { PHOTO_TYPES, RecipeFormView, type FormPlace } from './recipe-form-view';
-import { handOverRecipe, type RecipeNotice } from './recipe-handover';
+import { announceRecipeChange, handOverRecipe, type RecipeNotice } from './recipe-handover';
 import { RecipeReviewView } from './recipe-review-view';
 import {
   recipeHref,
@@ -97,6 +97,11 @@ export function RecipeEditor({
   onMissing,
 }: RecipeEditorProps) {
   const history = useHistoryState<unknown>();
+  // The screen that is open now, for what ends after the person went to the other one.
+  const shown = useRef(step);
+  useLayoutEffect(() => {
+    shown.current = step;
+  }, [step]);
   const screens = useRecipeScreens(recipe?.id);
   const [asked] = useState(() => unsavedKeyFrom(history));
   const [unsaved] = useState(() => {
@@ -253,12 +258,14 @@ export function RecipeEditor({
   }
 
   function discard() {
-    const before = recipe === undefined ? emptyDraft() : draftOf(recipe);
+    // What the API has now, also if it was saved here and only its photo failed.
+    const now = lastSaved.current;
+    const before = now === undefined ? emptyDraft() : draftOf(now);
     latest.current = before;
     setDraft(before);
     removed.current = false;
     setPhotoErrorId(undefined);
-    setPhoto(storedPhoto(recipe));
+    setPhoto(sentPhoto.current ?? storedPhoto(now));
     setPhotoLost(false);
     setResumed(false);
     setReviewed(false);
@@ -270,6 +277,23 @@ export function RecipeEditor({
     setFailureId(errorId);
   }
 
+  /**
+   * The recipe is no longer there. A new one that was already saved goes on as if it never was, so that
+   * the next try creates it.
+   */
+  function lose(asked: Purpose) {
+    if (onMissing !== undefined) {
+      onMissing();
+      return;
+    }
+    lastSaved.current = undefined;
+    setSaved(undefined);
+    sentPhoto.current = undefined;
+    uncertain.current = false;
+    keep();
+    fail(asked === 'publish' ? 'receta.publicar.error' : 'comun.error_servidor');
+  }
+
   /** Something is missing or wrong, which only the form can put right. */
   function refuse(asked: Purpose) {
     setRefusal(({ count }) => ({ count: count + 1, purpose: asked }));
@@ -278,14 +302,14 @@ export function RecipeEditor({
 
   function openForm(at: FormPlace | undefined) {
     setPlace(at);
-    if (step === 'review') screens.openForm();
+    if (shown.current === 'review') screens.openForm();
   }
 
   function openReview() {
     setRefusal({ count: 0, purpose: 'save' });
     setPlace(undefined);
     setUnticked(0);
-    if (step === 'form') screens.openReview(unsavedKey);
+    if (shown.current === 'form') screens.openReview(unsavedKey);
   }
 
   /** The two buttons of the form that go on to the review. */
@@ -314,7 +338,10 @@ export function RecipeEditor({
     setWorking(asked);
     const notice = await (asked === 'publish' ? publish() : save());
     busy.current = false;
-    if (!onScreen.current) return;
+    if (!onScreen.current) {
+      announceRecipeChange();
+      return;
+    }
     setWorking(undefined);
     const id = lastSaved.current?.id;
     if (notice === undefined || id === undefined) return;
@@ -328,7 +355,7 @@ export function RecipeEditor({
     if (uncertain.current && before !== undefined) {
       // Never says that it is private without knowing it.
       const withdrawn = await unpublishRecipe({ client }, before.id);
-      if (withdrawn === 'missing') onMissing?.();
+      if (withdrawn === 'missing') lose('save');
       if (withdrawn === 'failed') fail('receta.despublicar.error.duda');
       if (withdrawn !== 'done') return undefined;
       uncertain.current = false;
@@ -360,7 +387,7 @@ export function RecipeEditor({
         if (latest.current === sent) forgetUnsaved(accountId(), unsavedKey);
         return 'published';
       case 'missing':
-        onMissing?.();
+        lose('publish');
         return undefined;
       case 'conflict':
         await reconsider('publish', true);
@@ -417,7 +444,7 @@ export function RecipeEditor({
         return false;
       }
       if (outcome.kind === 'missing') {
-        onMissing?.();
+        lose(asked);
         return false;
       }
       if (outcome.kind === 'conflict') {
@@ -426,7 +453,14 @@ export function RecipeEditor({
       }
       know(outcome.recipe);
       // Only what the person reviewed is published. What they save is all that they have written.
-      again = asked === 'save' && latest.current !== sent;
+      // In a public one, what still has to be reviewed waits as changes that are not saved.
+      again =
+        asked === 'save' &&
+        latest.current !== sent &&
+        !(
+          outcome.recipe.published &&
+          needsAllergenReview(outcome.recipe.ingredients, latest.current.ingredients)
+        );
       // If it fails now, what is kept changes this recipe, and is not a new one.
       if (latest.current !== sent) keep();
       else forgetUnsaved(accountId(), unsavedKey);
@@ -456,11 +490,12 @@ export function RecipeEditor({
     if (PHOTO_FAULTS.includes(errorId)) {
       setPhotoErrorId(errorId);
       if (asked === 'save') setFailureId('receta.form.foto.error.subir');
-      openForm(step === 'review' ? 'photo' : undefined);
+      openForm(shown.current === 'review' ? 'photo' : undefined);
     } else if (errorId === 'receta.form.foto.error.cuota') {
       // In the form it goes with the photo. The review has no photo to go with.
-      if (step === 'form') setPhotoErrorId(errorId);
-      setFailureId(step === 'form' ? 'receta.form.foto.error.subir' : errorId);
+      const inForm = shown.current === 'form';
+      if (inForm) setPhotoErrorId(errorId);
+      setFailureId(inForm ? 'receta.form.foto.error.subir' : errorId);
     } else if (asked === 'save') {
       setFailureId(errorId);
     } else {
@@ -480,7 +515,7 @@ export function RecipeEditor({
     const id = (lastSaved.current as RecipeResponse).id;
     const outcome = await loadRecipe({ client, reportError }, id);
     if (outcome.kind === 'missing') {
-      onMissing?.();
+      lose(asked);
       return;
     }
     if (outcome.kind === 'failed') {

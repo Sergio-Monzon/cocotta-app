@@ -29,6 +29,23 @@ export function handOverRecipe(done: RecipeNotice): void {
   notice = done;
 }
 
+const readers = new Set<() => void>();
+
+/** What was saved or published after the person left its screen: a page that read it before reads it again. */
+export function announceRecipeChange(): void {
+  readers.forEach((read) => {
+    read();
+  });
+}
+
+/** Calls `read` each time, until what it gives back is called. */
+export function onRecipeChange(read: () => void): () => void {
+  readers.add(read);
+  return () => {
+    readers.delete(read);
+  };
+}
+
 /** What was just done with the recipe, without clearing it, or nothing. */
 export function peekRecipeNotice(): RecipeNotice | undefined {
   return notice;

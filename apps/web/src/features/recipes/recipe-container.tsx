@@ -8,6 +8,7 @@ import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import {
   clearRecipeNotice,
   handOverDeletedRecipe,
+  onRecipeChange,
   peekRecipeNotice,
   type RecipeNotice,
 } from './recipe-handover';
@@ -74,6 +75,15 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
       current = false;
     };
   }, [client, reportError, id, attempt]);
+
+  // The review can end what it was asked for after the person came here.
+  useEffect(
+    () =>
+      onRecipeChange(() => {
+        setAttempt((count) => count + 1);
+      }),
+    [],
+  );
 
   async function remove(title: string) {
     if (busy.current) return;

@@ -827,6 +827,129 @@ describe('changing a public recipe', () => {
   });
 });
 
+describe('what ends after the person has left the screen that asked for it', () => {
+  /** An answer that waits until the test lets it go. */
+  const held = (answer: Answer) => {
+    let release: () => void = () => undefined;
+    const open = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return {
+      answer: (request: Request) => open.then(() => answer(request)),
+      release: () => {
+        release();
+      },
+    };
+  };
+  const addNuts = async () => {
+    press('Añadir un ingrediente');
+    await choose('nueces', /^Usar/);
+    fireEvent.click(inSheet('Añadir'));
+  };
+
+  it('never saves in a public recipe what was written after the review', async () => {
+    const put = held((request) =>
+      saves(request).then(async (reply) =>
+        Response.json({ ...((await reply.json()) as object), published: true }),
+      ),
+    );
+    const { sent } = openInBrowser(`/recipes/${ID}`, {
+      ...WELL,
+      [`GET /recipes/${ID}`]: json(PUBLIC),
+      [`PUT /recipes/${ID}`]: put.answer,
+    });
+    fireEvent.click(await screen.findByRole('link', { name: 'Editar' }));
+    await titled('Editar la receta');
+    await addNuts();
+    press('Revisar los cambios');
+    await titled(REVIEW);
+    fireEvent.click(box());
+    press('Guardar la receta');
+    await back('Editar la receta');
+    press('Quitar nueces');
+
+    put.release();
+
+    await screen.findByText(/receta guardada\./);
+    expect(keysOf(sent)).toEqual([`PUT /recipes/${ID}`]);
+    // It waits as changes that are not saved.
+    expect(unsavedRecipes(ANA)[0]?.draft.ingredients).toHaveLength(2);
+  });
+
+  it('opens the review again when what it published had changed', async () => {
+    const publication = held(refusal(409, 'RECIPE_CHANGED'));
+    await review({ [PUBLISH]: publication.answer });
+    fireEvent.click(box());
+    press('Publicar receta');
+    await back('Nueva receta');
+
+    publication.release();
+
+    await titled(REVIEW);
+    expect(screen.getByText(/los ingredientes o los alérgenos han cambiado/)).toBeDefined();
+    expect(ticked()).toBe(false);
+  });
+
+  it('says that it is public on the page of the recipe, which had opened before', async () => {
+    const publication = held(json(PUBLIC));
+    let published = false;
+    await reviewSaved({
+      [`GET /recipes/${ID}`]: (request) => json(published ? PUBLIC : SAVED)(request),
+      [PUBLISH]: publication.answer,
+    });
+    fireEvent.click(box());
+    press('Publicar receta');
+    await back('Croquetas');
+    expect(screen.getByText('Privada')).toBeDefined();
+
+    published = true;
+    publication.release();
+
+    expect(await screen.findByText('Pública')).toBeDefined();
+  });
+
+  it('creates a new recipe again when it was deleted before it could be published', async () => {
+    const { sent } = await review({
+      [PUBLISH]: inTurn(json({}, 400), refusal(404, 'RECIPE_NOT_FOUND'), json(PUBLIC)),
+    });
+    fireEvent.click(box());
+    press('Publicar receta');
+    await screen.findByText(/la receta no se ha publicado/);
+    press('Publicar receta');
+    await waitFor(() => {
+      expect(keysOf(sent)).toEqual(['POST /recipes', PUBLISH, PUBLISH]);
+    });
+    await screen.findByText(/la receta no se ha publicado, pero no has perdido nada/);
+    expect(unsavedRecipes(ANA)[0]).toMatchObject({ recipeId: null, draft: { title: 'Croquetas' } });
+
+    press('Publicar receta');
+    await screen.findByText(/tu receta ya está publicada\./);
+    expect(keysOf(sent).slice(3)).toEqual(['POST /recipes', PUBLISH]);
+  });
+
+  it('goes back to what is saved, and not before it, when the changes are thrown away', async () => {
+    keepUnsaved(ANA, {
+      key: ID,
+      recipeId: ID,
+      draft: { ...draftOf(SAVED), title: 'Croquetas de boletus' },
+    });
+    openInBrowser(`/recipes/${ID}/edit`, {
+      ...WELL,
+      [`PUT /recipes/${ID}`]: saves,
+      [PHOTO]: json({}, 503),
+    });
+    await titled('Editar la receta');
+    choosePhoto();
+    press('Guardar la receta');
+    await screen.findByText(/la foto no se ha podido subir/);
+    write('Título', 'Otra cosa');
+
+    press('Descartar los cambios');
+
+    expect(screen.getByLabelText<HTMLInputElement>('Título').value).toBe('Croquetas de boletus');
+  });
+});
+
 describe('the page of one’s own recipe', () => {
   const read = `GET /recipes/${ID}`;
   const HIDE = 'Hacerla privada';
