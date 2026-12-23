@@ -1,6 +1,6 @@
 # ADR-0018 · Lo público: quién lo lee, cómo se publica una receta y qué queda al borrar la cuenta
 
-**Estado:** propuesta · **Fecha:** 2026-12-23 · **Decide:** Product Owner · **Registro:** M4 (T1), con las decisiones del PO del 23/12/2026 D-PUBLICREAD, D-READMEPUBLISH, D-ALLERGENCHECK, D-INGALLERGENS, D-AVATAR y D-HOMEBLOCKS, y las elecciones técnicas de Claude que siguen · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md), [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0016](0016-fotos-de-las-recetas.md) y [ADR-0017](0017-limites-de-peticiones-y-cuotas.md)
+**Estado:** aceptada el 2026-12-23, con las fotos de las recetas públicas de una cuenta borrada · **Fecha:** 2026-12-23 · **Decide:** Product Owner · **Registro:** M4 (T1), con las decisiones del PO del 23/12/2026 D-PUBLICREAD, D-READMEPUBLISH, D-ALLERGENCHECK, D-INGALLERGENS, D-KEEPPHOTOS, D-AVATAR y D-HOMEBLOCKS, y las elecciones técnicas de Claude que siguen · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md), [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0016](0016-fotos-de-las-recetas.md) y [ADR-0017](0017-limites-de-peticiones-y-cuotas.md)
 
 ## Contexto
 
@@ -56,9 +56,11 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 
 ### 5. Borrar la cuenta
 
-- **Las recetas privadas se borran** con la cuenta, como hasta ahora.
-- **Las públicas se quedan, sin foto y a nombre de «Usuario eliminado»** (D-DELETE), para no romper las colecciones de otras personas. La pantalla de borrar la cuenta ya lo dice desde M2.
-- **Lo hace la base de datos,** con un disparador y en la misma transacción. Separa la receta de la cuenta: `account_id` pasa a poder estar vacío, y una restricción solo lo admite en una receta pública. No queda ningún dato que lleve de vuelta a la persona, salvo lo que ella escribiera en el texto.
+- **Las recetas privadas se borran** con la cuenta y con sus fotos, como hasta ahora. También la foto propia del avatar.
+- **Las públicas se quedan con su foto, a nombre de «Usuario eliminado»** (D-KEEPPHOTOS, decisión del PO del 23/12/2026: «Debe de mantener las imágenes»). Cambia D-DELETE, que las dejaba sin foto. No se rompen las colecciones de otras personas.
+- **La pantalla de borrar la cuenta lo dice antes,** también que quien no quiera dejarlas debe volverlas privadas o borrarlas primero. Hoy promete borrar todas las fotos, así que su texto cambia en la misma versión que permite publicar, nunca después.
+- **El alias no se libera nunca** (ADR-0013). «Usuario eliminado» no lo enseña ni enlaza a nadie.
+- **Lo hace la base de datos,** con un disparador y en la misma transacción. Separa la receta de la cuenta: `account_id` pasa a poder estar vacío, y una restricción solo lo admite en una receta pública. No queda ningún dato que lleve de vuelta a la persona, salvo lo que ella escribiera en el texto o se vea en la foto, que ya no lleva metadatos (ADR-0016).
 - **Ya nadie puede cambiarla ni retirarla** desde la aplicación. Quien quiera que desaparezca debe volverla privada o borrarla antes.
 
 ### 6. Que no salga en Google
@@ -85,6 +87,7 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 | Seguir declarando los alérgenos para toda la receta | No dice qué ingrediente los lleva, y al quitarlo se quedan |
 | La casilla de alérgenos solo con ingredientes desconocidos | No detecta una harina mal elegida, que es el caso peligroso |
 | Copiar la receta al publicarla | Habría dos versiones, y corregir una dejaría la otra con el error |
+| Quitar la foto de las recetas públicas al borrar la cuenta | Era D-DELETE, y protege más a quien se va. El PO prefiere que la receta se quede entera |
 | Borrar también las recetas públicas con la cuenta | D-DELETE ya lo decidió, y rompería las colecciones |
 
 ## Consecuencias
@@ -93,4 +96,5 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 - **Sin sesión solo protege el límite por dirección,** el menos fiable de los dos (ADR-0017). Por eso cada página trae 20 recetas como mucho, y los filtros tienen un tamaño máximo.
 - **Cada receta que enseña Explorar firma los enlaces de su foto.** Es un cálculo local, sin preguntar al almacén.
 - **Una vista más que mantener:** una columna nueva de `recipes` no se ve en público hasta que alguien la añade a `public_recipes`. Es lo que se busca.
+- **Una foto puede enseñar a una persona,** y tras borrar la cuenta ya nadie puede retirarla desde la aplicación. En la demo la retira el PO a mano; con usuarios reales lo tiene que revisar Legal (P-42).
 - **Antes de abrir de verdad** harían falta moderación, denuncias y los textos legales, que siguen fuera del TFM (P-42 y P-45 a P-50).
