@@ -40,6 +40,7 @@ const REVIEW = {
   ingredients: COMPLETE.ingredients.map(({ name, note, addedAllergens }) => ({
     name,
     note,
+    savedAllergens: addedAllergens,
     addedAllergens,
   })),
 };
@@ -82,14 +83,23 @@ describe('publishing a recipe (UXP-2, ADR-0018)', () => {
     await recipes.publish.execute(ANA, id, {
       allergensReviewed: true,
       ingredients: [
-        { name: 'Leche', note: '', addedAllergens: [] },
-        { name: 'Pan de mi pueblo', note: '', addedAllergens: ['gluten'] },
+        { name: 'Leche', note: '', savedAllergens: [], addedAllergens: [] },
+        {
+          name: 'Pan de mi pueblo',
+          note: '',
+          savedAllergens: [],
+          // As it arrives: twice, and in another order.
+          addedAllergens: ['nuts', 'gluten', 'nuts'],
+        },
       ],
     });
 
     const { ingredients, allergens } = await recipes.get.execute(ANA, id);
-    expect(ingredients.map(({ addedAllergens }) => addedAllergens)).toEqual([[], ['gluten']]);
-    expect(allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk'] });
+    expect(ingredients.map(({ addedAllergens }) => addedAllergens)).toEqual([
+      [],
+      ['gluten', 'nuts'],
+    ]);
+    expect(allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk', 'nuts'] });
   });
 
   it('needs the box, and stays private without it', async () => {
@@ -121,6 +131,35 @@ describe('publishing a recipe (UXP-2, ADR-0018)', () => {
       recipes.publish.execute(ANA, id, { allergensReviewed: true, ingredients } as typeof REVIEW),
     ).rejects.toThrow(CHANGED);
     expect((await recipes.get.execute(ANA, id)).published).toBe(false);
+  });
+
+  // Another tab said that the bread has gluten: publishing the older list would lose it.
+  it('refuses to write over an allergen that the author did not have in front', async () => {
+    await recipes.replace.execute(ANA, id, {
+      ...COMPLETE,
+      ingredients: [
+        { ...LINE, name: 'Leche' },
+        { ...LINE, name: 'Pan de mi pueblo', addedAllergens: ['gluten'] },
+      ],
+    });
+
+    await expect(recipes.publish.execute(ANA, id, REVIEW)).rejects.toThrow(CHANGED);
+    const { ingredients } = await recipes.get.execute(ANA, id);
+    expect(ingredients[1]?.addedAllergens).toEqual(['gluten']);
+  });
+
+  it('lets the author take one out, if they had it in front', async () => {
+    await recipes.replace.execute(ANA, id, {
+      ...COMPLETE,
+      ingredients: [{ ...LINE, name: 'Leche', addedAllergens: ['nuts'] }],
+    });
+
+    const { ingredients } = await recipes.publish.execute(ANA, id, {
+      allergensReviewed: true,
+      ingredients: [{ name: 'Leche', note: '', savedAllergens: ['nuts'], addedAllergens: [] }],
+    });
+
+    expect(ingredients[0]?.addedAllergens).toEqual([]);
   });
 
   it('only lets its author', async () => {

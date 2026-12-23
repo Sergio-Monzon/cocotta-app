@@ -2480,6 +2480,28 @@
                         "note": {
                           "type": "string"
                         },
+                        "savedAllergens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "gluten",
+                              "crustaceans",
+                              "eggs",
+                              "fish",
+                              "peanuts",
+                              "soybeans",
+                              "milk",
+                              "nuts",
+                              "celery",
+                              "mustard",
+                              "sesame",
+                              "sulphites",
+                              "lupin",
+                              "molluscs"
+                            ]
+                          }
+                        },
                         "addedAllergens": {
                           "type": "array",
                           "items": {
@@ -2506,6 +2528,7 @@
                       "required": [
                         "name",
                         "note",
+                        "savedAllergens",
                         "addedAllergens"
                       ],
                       "additionalProperties": false

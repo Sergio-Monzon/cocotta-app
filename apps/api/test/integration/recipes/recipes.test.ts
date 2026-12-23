@@ -433,6 +433,7 @@ describe('/recipes, on a real Postgres', () => {
       ingredients: ingredients.map(({ name, note, addedAllergens }) => ({
         name,
         note,
+        savedAllergens: addedAllergens,
         addedAllergens,
       })),
     });
@@ -495,7 +496,11 @@ describe('/recipes, on a real Postgres', () => {
         allergens: ['gluten', 'fish', 'milk', 'celery'],
       });
 
-      await publish(id);
+      // The recipe gives them to its unknown ingredient, so the author has them in front.
+      const [milk, flour, bread, salt] = REVIEW.ingredients;
+      const seen = { ...bread, savedAllergens: ['fish', 'celery'] };
+      expect((await publish(id)).json()).toMatchObject({ code: 'RECIPE_CHANGED' });
+      await publish(id, { ...REVIEW, ingredients: [milk, flour, seen, salt] });
 
       expect((await read(id)).allergens).toMatchObject({ allergens: ['gluten', 'milk', 'celery'] });
     });

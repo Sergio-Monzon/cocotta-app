@@ -37,7 +37,7 @@
 - **Si cambian los ingredientes o los alérgenos añadidos,** guardar una receta pública vuelve a pedir la casilla. La API compara lo guardado con lo que llega, así que la web no puede saltárselo. Ni las cantidades ni el orden cuentan; la nota de un ingrediente sí, porque puede nombrar otro, como «con nueces» (elección de Claude, del lado seguro).
 - **Los ingredientes desconocidos no impiden publicar.** La receta lleva su aviso, y el filtro de alérgenos no la enseña (ADR-0015).
 - **Con alguno desconocido, la pantalla de publicar deja indicar sus alérgenos,** uno a uno, igual que el formulario (§ 3). Lo indicado viaja en la misma petición y se guarda en la misma transacción que la publicación: nunca se publica sin ello. Si cambia un alérgeno, la casilla se vuelve a pedir.
-- **La petición lleva los ingredientes que la persona tenía delante,** con su nombre y su nota. Si otra pestaña guardó otros entretanto, 409 `RECIPE_CHANGED`: nadie ha revisado esos. La fila se bloquea antes de comparar, así que dos peticiones a la vez no se lo saltan.
+- **La petición lleva los ingredientes que la persona tenía delante,** con su nombre, su nota y los alérgenos añadidos que ya tenían. Si otra pestaña guardó otros entretanto, 409 `RECIPE_CHANGED`: nadie ha revisado esos. La fila se bloquea antes de comparar, así que dos peticiones a la vez no se lo saltan.
 - **La receta dice a su autor si es pública,** con `published`. La fecha no sale de la API hasta que una pantalla la necesite.
 
 ### 3. Los alérgenos de un ingrediente desconocido

@@ -63,7 +63,14 @@ export const replaceRecipeRequestSchema = recipeRequestSchema.extend({
 export const publishRecipeRequestSchema = z.strictObject({
   allergensReviewed: z.boolean(),
   ingredients: z.array(
-    z.strictObject({ name: z.string(), note: z.string(), addedAllergens: allergensSchema }),
+    z.strictObject({
+      name: z.string(),
+      note: z.string(),
+      /** The added ones that it had when they opened the screen, so that a newer one is never lost. */
+      savedAllergens: allergensSchema,
+      /** The ones that it has from now on. */
+      addedAllergens: allergensSchema,
+    }),
   ),
 });
 

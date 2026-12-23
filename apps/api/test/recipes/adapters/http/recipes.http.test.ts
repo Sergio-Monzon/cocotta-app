@@ -93,6 +93,7 @@ describe('/recipes, the recipes of the session', () => {
       ingredients: BODY.ingredients.map(({ name, note, addedAllergens }) => ({
         name,
         note,
+        savedAllergens: addedAllergens,
         addedAllergens,
       })),
     };

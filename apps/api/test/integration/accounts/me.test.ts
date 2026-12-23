@@ -718,7 +718,6 @@ describe('/me, against Postgres and the Auth emulator', () => {
       expect((await call('GET', '/me', ana.token)).statusCode).toBe(401);
     });
 
-    // Nothing listens where this test says that the photos are (`NO_PHOTO_STORAGE`).
     // D-KEEPPHOTOS: nothing in the row leads back to the person.
     it('leaves a public recipe behind with no account, and answers 204', async () => {
       const ana = await personSignedIn('ana', MINUTE);
@@ -742,6 +741,7 @@ describe('/me, against Postgres and the Auth emulator', () => {
       await db.deleteFrom('recipes').execute();
     });
 
+    // Nothing listens where this test says that the photos are (`NO_PHOTO_STORAGE`).
     it('deletes the account and its recipes when the storage of the photos is down, and notes them', async () => {
       const ana = await personSignedIn('ana', MINUTE);
       const id = await idOf(ana);
