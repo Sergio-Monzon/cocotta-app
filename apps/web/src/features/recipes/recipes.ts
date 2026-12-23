@@ -9,6 +9,7 @@ import {
   type RecipeListResponse,
   type RecipeRequest,
   type RecipeResponse,
+  type PublishRecipeRequest,
 } from '@cocotta/contracts';
 
 import { apiErrorCode } from '../../shared/api/api-error-code';
@@ -138,6 +139,11 @@ export type SaveRecipeOutcome =
   | { readonly kind: 'saved'; readonly recipe: RecipeResponse }
   /** The recipe to change is no longer there, as when it was deleted in another tab. */
   | { readonly kind: 'missing' }
+  /**
+   * A public recipe that lacks something, or whose ingredients or allergens nobody reviewed as they are
+   * now (ADR-0018): another tab changed it.
+   */
+  | { readonly kind: 'conflict' }
   /** With the seconds of `Retry-After`, when the API says when to try again. */
   | {
       readonly kind: 'failed';
@@ -145,23 +151,36 @@ export type SaveRecipeOutcome =
       readonly retryAfter?: number | undefined;
     };
 
+/** The refusals of a public recipe that is not as this page read it (ADR-0018 § 2). */
+const CONFLICTS: readonly string[] = [
+  'RECIPE_NOT_PUBLISHABLE',
+  'ALLERGENS_NOT_REVIEWED',
+  'RECIPE_CHANGED',
+];
+
 /**
  * Saves a recipe whole: a new one without `id`, or the changes of the one that has it. The form checks
  * it first with the same rules (ADR-0015), so an API that finds it wrong is a bug of one of the two.
+ * `reviewed` says that the author reviewed its allergens, which a public one needs when they change.
  */
 export async function saveRecipe(
   { client, reportError }: Dependencies,
   id: string | undefined,
   recipe: RecipeRequest,
+  reviewed = false,
 ): Promise<SaveRecipeOutcome> {
   const reply = await replyOf(
     id === undefined
       ? client.POST('/recipes', { body: recipe })
-      : client.PUT('/recipes/{id}', { params: { path: { id } }, body: recipe }),
+      : client.PUT('/recipes/{id}', {
+          params: { path: { id } },
+          body: reviewed ? { ...recipe, allergensReviewed: true } : recipe,
+        }),
   );
   if (reply === 'unanswered') return { kind: 'failed', errorId: 'comun.sin_conexion' };
   if (reply !== 'unreadable' && !reply.response.ok) {
     if (isMissing(reply)) return { kind: 'missing' };
+    if (CONFLICTS.includes(apiErrorCode(reply.error))) return { kind: 'conflict' };
     const wait = WAIT_REFUSALS[apiErrorCode(reply.error)];
     if (wait !== undefined) {
       return { kind: 'failed', errorId: wait, retryAfter: retryAfterOf(reply.response) };
@@ -173,6 +192,61 @@ export async function saveRecipe(
   if (saved.success) return { kind: 'saved', recipe: saved.data };
   reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
   return { kind: 'failed', errorId: 'comun.error_servidor' };
+}
+
+export type PublishOutcome =
+  | { readonly kind: 'published'; readonly recipe: RecipeResponse }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'conflict' }
+  /** Nobody can tell whether it is public now: no answer came, or one that does not say it. */
+  | { readonly kind: 'unknown' }
+  | {
+      readonly kind: 'failed';
+      readonly errorId: RecipeErrorId | 'receta.publicar.error';
+    };
+
+/**
+ * Makes a saved recipe public, with what its author reviewed (D-ALLERGENCHECK). The allergens that they
+ * have just said go with it, so that it is never public without them.
+ */
+export async function publishRecipe(
+  { client, reportError }: Dependencies,
+  id: string,
+  ingredients: PublishRecipeRequest['ingredients'],
+): Promise<PublishOutcome> {
+  const reply = await replyOf(
+    client.PUT('/recipes/{id}/publication', {
+      params: { path: { id } },
+      body: { allergensReviewed: true, ingredients },
+    }),
+  );
+  if (reply === 'unanswered') return { kind: 'unknown' };
+  if (reply !== 'unreadable' && !reply.response.ok) {
+    const code = apiErrorCode(reply.error);
+    if (isMissing(reply)) return { kind: 'missing' };
+    if (CONFLICTS.includes(code)) return { kind: 'conflict' };
+    // Not our API, but something before it, which does not know what our API did.
+    if (code === CODES.API_ERROR_STATUS && reply.response.status >= 500) return { kind: 'unknown' };
+    return { kind: 'failed', errorId: WAIT_REFUSALS[code] ?? 'receta.publicar.error' };
+  }
+  const published = recipeResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
+  if (published.success) return { kind: 'published', recipe: published.data };
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return { kind: 'unknown' };
+}
+
+/** Makes a recipe private again. One that already was is `done` too. */
+export async function unpublishRecipe(
+  { client }: Dependencies,
+  id: string,
+): Promise<'done' | 'missing' | 'failed'> {
+  // A 204 has no body, so the client reads none.
+  const reply = await client
+    .DELETE('/recipes/{id}/publication', { params: { path: { id } } })
+    .catch(() => undefined);
+  if (reply === undefined) return 'failed';
+  if (reply.response.ok) return 'done';
+  return isMissing(reply) ? 'missing' : 'failed';
 }
 
 /** Why a photo was not stored or taken out: the first three are about the photo itself. */

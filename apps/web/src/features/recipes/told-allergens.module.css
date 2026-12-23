@@ -1,0 +1,16 @@
+/* What the author says of the allergens of an ingredient, under it. All of its values are G1 tokens. */
+.told {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+/* Its text, and not the edge of its touch area, starts where the text above it does. */
+.link {
+  margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
+}

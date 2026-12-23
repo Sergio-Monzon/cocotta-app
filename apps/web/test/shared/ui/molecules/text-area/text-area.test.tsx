@@ -42,4 +42,26 @@ describe('TextArea (G2 § 16, rc8)', () => {
     expect(screen.getByRole('textbox', { name: 'Paso 1' })).toBeDefined();
     expect(screen.getByRole('button').closest('label')).toBeNull();
   });
+
+  it('says that it is not valid while the page says why, and is described by that text', () => {
+    const area = (errorTextId?: string) => (
+      <AppIntlProvider>
+        <TextArea
+          labelId="receta.form.paso"
+          labelValues={{ n: 1 }}
+          value=""
+          onChange={() => undefined}
+          errorTextId={errorTextId}
+        />
+      </AppIntlProvider>
+    );
+    const { rerender } = render(area('why'));
+
+    const field = screen.getByRole('textbox');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe('why');
+    rerender(area());
+    expect(field.hasAttribute('aria-invalid')).toBe(false);
+    expect(field.hasAttribute('aria-describedby')).toBe(false);
+  });
 });

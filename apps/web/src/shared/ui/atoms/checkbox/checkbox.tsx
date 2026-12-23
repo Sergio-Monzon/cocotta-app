@@ -36,6 +36,8 @@ interface CommonProps {
    * focusable inactive control of G2 (D-INACTIVE).
    */
   inactive?: boolean;
+  /** The id of the text of the page that says what is wrong with it, while something is. */
+  errorTextId?: string | undefined;
 }
 
 export type CheckboxProps = CommonProps & StateProps;
@@ -57,7 +59,14 @@ function checkStateProps({ checked, onChange }: { checked?: boolean; onChange?: 
  * Lucide's `check` (D-CHECK), so the state never depends on color. Given `checked` with no
  * `onChange`, which can only arrive untyped, it throws `CHECKBOX_CHECKED_WITHOUT_ON_CHANGE`.
  */
-export function Checkbox({ labelId, values, checked, onChange, inactive = false }: CheckboxProps) {
+export function Checkbox({
+  labelId,
+  values,
+  checked,
+  onChange,
+  inactive = false,
+  errorTextId,
+}: CheckboxProps) {
   const intl = useIntl();
   checkStateProps({ checked, onChange });
   const isChecked = checked ?? false;
@@ -67,6 +76,8 @@ export function Checkbox({ labelId, values, checked, onChange, inactive = false 
       role="checkbox"
       aria-checked={isChecked}
       aria-disabled={inactive || undefined}
+      aria-invalid={errorTextId === undefined ? undefined : true}
+      aria-describedby={errorTextId}
       className={styles.checkbox}
       onClick={inactive ? undefined : () => onChange?.(!isChecked)}
     >

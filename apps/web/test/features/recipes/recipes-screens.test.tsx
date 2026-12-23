@@ -185,11 +185,10 @@ describe('«Mis recetas» (rc1 and rc2)', () => {
     expect(screen.queryByText(/Todavía no has guardado/)).toBeNull();
   });
 
-  it('asks to write the first one when there is none, and says that only you see them', async () => {
+  it('asks to write the first one when there is none', async () => {
     open('/recipes', { 'GET /recipes': json({ recipes: [] }) });
 
     expect(await screen.findByText(/Todavía no has guardado ninguna/)).toBeDefined();
-    expect(screen.getByText('Solo tú ves tus recetas.')).toBeDefined();
     expect(screen.queryByRole('list')).toBeNull();
   });
 

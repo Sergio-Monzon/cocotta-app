@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { signInWith, signUpVerified, type TestAccount } from '../support/accounts';
 import { API_URL, EMULATOR_SIGN_IN_URL, WEB_URL } from '../support/environment';
 
-// «Mis recetas», the page of a recipe and deleting it (G2 § 16), against the API, the storage and the
+// «Mis recetas», the page of a recipe, writing it, publishing it and deleting it (G2 § 16), against the API, the storage and the
 // Auth emulator of Compose, with accounts made for each test.
 test.use({ serviceWorkers: 'block' });
 
@@ -66,10 +66,7 @@ async function signIn(page: Page, account: TestAccount): Promise<void> {
 const title = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 });
 
 test.describe('the recipes of an account', () => {
-  test('opens from home with none, and says that only their author sees them', async ({
-    page,
-    request,
-  }) => {
+  test('opens from home with none', async ({ page, request }) => {
     await signIn(page, await signUpVerified(request));
     await page.goto('/');
 
@@ -78,7 +75,6 @@ test.describe('the recipes of an account', () => {
     await expect(title(page)).toHaveText('Mis recetas');
     await expect(title(page)).toBeFocused();
     await expect(page.getByText('Todavía no has guardado ninguna.')).toBeVisible();
-    await expect(page.getByText('Solo tú ves tus recetas.')).toBeVisible();
   });
 
   // The browser asks the storage for the photo: the security policy and the signed link at once.
@@ -133,7 +129,7 @@ test.describe('the recipes of an account', () => {
     await page.getByRole('link', { name: 'Nueva receta' }).click();
     await expect(title(page)).toHaveText('Nueva receta');
 
-    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await page.getByRole('button', { name: 'Guardar como privada' }).click();
     await expect(page.getByLabel('Título')).toBeFocused();
     await page.getByLabel('Título').fill('Sopa de mi abuela');
     await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
@@ -153,7 +149,7 @@ test.describe('the recipes of an account', () => {
     await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('button', { name: 'Añadir un ingrediente' })).toBeFocused();
-    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await page.getByRole('button', { name: 'Guardar como privada' }).click();
 
     await expect(page.getByText('receta guardada.')).toBeVisible();
     await expect(title(page)).toHaveText('Sopa de mi abuela');
@@ -176,6 +172,8 @@ test.describe('the recipes of an account', () => {
     await expect(page.getByRole('textbox', { name: 'Paso 1' })).toHaveValue('Calienta');
     await expect(page.getByText('estos cambios todavía no están guardados')).toBeVisible();
     await page.getByRole('textbox', { name: 'Paso 1' }).fill('Hierve el caldo.');
+    await page.getByRole('button', { name: 'Añadir tiempo y raciones' }).click();
+    await expect(page.locator(':focus')).toHaveAccessibleName('Horas');
     const total = page.getByRole('group', { name: '¿En cuánto tiempo está lista? (opcional)' });
     await total.getByLabel('Horas').fill('1');
     await total.getByLabel('Minutos').fill('30');
@@ -243,7 +241,7 @@ test.describe('the recipes of an account', () => {
     await expect.poll(shown).toMatchObject({ width: 2 });
     expect((await shown()).src).toMatch(/^blob:/);
 
-    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await page.getByRole('button', { name: 'Guardar como privada' }).click();
 
     await expect(page.getByText('receta guardada.')).toBeVisible();
     await expect.poll(shown).toMatchObject({ width: 2 });
@@ -253,6 +251,115 @@ test.describe('the recipes of an account', () => {
     await page.getByRole('button', { name: 'Quitarla' }).click();
     await page.getByRole('button', { name: 'Guardar la receta' }).click();
     await expect(page.getByText('Sin foto')).toBeVisible();
+  });
+
+  // D-PUBLISHFLOW, with the history of a real browser: nothing is public until the button that says it,
+  // what is written and the photo stay from one screen to the other, and «Atrás» never comes back to
+  // one that is done.
+  test('publishes a new recipe with its photo, changes it and makes it private', async ({
+    page,
+    request,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes');
+    await page.getByRole('link', { name: 'Nueva receta' }).click();
+    const add = async (text: string, option: RegExp) => {
+      const sheet = page.getByRole('dialog');
+      await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+      await sheet.getByRole('combobox', { name: 'Ingrediente' }).fill(text);
+      await sheet.getByRole('option', { name: option }).first().click();
+      await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
+      await expect(sheet).toBeHidden();
+    };
+    await page.getByLabel('Título').fill('Arroz con leche');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Elegir una foto' }).click();
+    await (await chooser).setFiles({ name: 'arroz.png', mimeType: 'image/png', buffer: PHOTO });
+    await add('preparado de la abuela', /^Usar/);
+    await expect(page.getByText('Para publicarla faltan los pasos y la dificultad.')).toBeVisible();
+    await page.getByRole('button', { name: 'Revisar y publicar' }).click();
+    await expect(page.getByRole('textbox', { name: 'Paso 1' })).toBeFocused();
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Remueve sin prisa.');
+    await page.getByRole('radio', { name: 'Fácil' }).check();
+    await page.getByRole('button', { name: 'Revisar y publicar' }).click();
+
+    await expect(title(page)).toHaveText('Revisar la receta');
+    await expect(title(page)).toBeFocused();
+    await expect(page.getByText('La podrá ver cualquiera, con tu alias, @')).toBeVisible();
+    await page.getByRole('button', { name: 'Indicar alérgenos de preparado de la abuela' }).click();
+    await page.getByRole('dialog').getByRole('checkbox', { name: 'mostaza' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click();
+    const box = page.getByRole('checkbox', { name: 'He revisado los ingredientes' });
+    await box.click();
+    await page.getByRole('banner').getByRole('button', { name: 'Volver' }).click();
+    await expect(title(page)).toHaveText('Nueva receta');
+    await expect(page.getByRole('img', { name: 'Foto de la receta' })).toBeVisible();
+    await page.goForward();
+    await expect(box).toBeChecked();
+    await page.getByRole('button', { name: 'Publicar receta' }).click();
+
+    await expect(page.getByText('tu receta ya está publicada.')).toBeVisible();
+    await expect(title(page)).toBeFocused();
+    await expect(page.getByText('La puede ver cualquiera')).toBeVisible();
+    await expect(page.getByText('Puede haber más alérgenos.')).toBeVisible();
+    const address = page.url();
+    await page.getByRole('button', { name: 'Copiar el enlace' }).click();
+    await expect(page.getByText('enlace copiado.')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await page.goBack();
+    await expect(title(page)).toHaveText('Mis recetas');
+    await expect(page.getByRole('main').getByRole('listitem')).toContainText('Pública');
+
+    await page.getByRole('main').getByRole('listitem').getByRole('link').click();
+    await page.getByRole('link', { name: 'Editar' }).click();
+    await expect(page.getByText('Cualquiera verá los cambios cuando guardes.')).toBeVisible();
+    await add('harina de trigo', /^Harina de trigo/);
+    await page.getByRole('button', { name: 'Revisar los cambios' }).click();
+    await expect(title(page)).toHaveText('Revisar la receta');
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await expect(box).toBeFocused();
+    await box.click();
+    await page.getByRole('button', { name: 'Guardar la receta' }).click();
+    await expect(page.getByText('receta guardada.')).toBeVisible();
+    await expect(page).toHaveURL(address);
+
+    await page.getByRole('button', { name: 'Hacerla privada' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Hacerla privada' }).click();
+    await expect(page.getByText('tu receta ya es privada.')).toBeVisible();
+    await expect(title(page)).toBeFocused();
+    await page.reload();
+    await expect(page.getByText('Solo la ves tú')).toBeVisible();
+    await page.goBack();
+    await expect(title(page)).toHaveText('Mis recetas');
+  });
+
+  // The browser keeps the history of a page that is loaded again, and never the photo.
+  test('goes back to the form when the review is loaded again', async ({ page, request }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes/new');
+    await page.getByLabel('Título').fill('Pan tostado');
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    await page.getByRole('dialog').getByRole('combobox').fill('pan candeal de mi pueblo');
+    await page.getByRole('option').last().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Añadir', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Paso 1' }).fill('Tuesta el pan.');
+    await page.getByRole('radio', { name: 'Fácil' }).check();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Elegir una foto' }).click();
+    await (await chooser).setFiles({ name: 'pan.png', mimeType: 'image/png', buffer: PHOTO });
+    await page.getByRole('button', { name: 'Revisar y publicar' }).click();
+    await expect(title(page)).toHaveText('Revisar la receta');
+
+    await page.reload();
+
+    await expect(title(page)).toHaveText('Nueva receta');
+    await expect(page.getByLabel('Título')).toHaveValue('Pan tostado');
+    await expect(page.getByText('seguimos por donde lo dejaste')).toBeVisible();
+    await expect(page.getByText('no hemos podido recuperar la foto que elegiste.')).toBeVisible();
   });
 
   // D-FORMRECOVERY: the phone can drop the page at any moment.

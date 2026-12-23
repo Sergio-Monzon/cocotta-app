@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FROM_RECIPE_STATE } from '../../src/features/recipes/recipe-routes';
 import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
 import { createApiClient } from '../../src/shared/api/client';
@@ -1198,11 +1199,41 @@ describe('App', () => {
       expect(back.getAttribute('href')).toBe('/recipes/one');
     });
 
+    // D-PUBLISHFLOW: the review of a recipe goes back to the screen that opened it.
+    describe('its review', () => {
+      const back = () => within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' });
+
+      it('goes back in the history to the screen that opened it', async () => {
+        await renderSignedInAt('/recipes/one', true);
+        act(() => {
+          window.history.pushState(FROM_RECIPE_STATE, '', '/recipes/one/review');
+        });
+        const goBack = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+
+        fireEvent.click(back());
+
+        expect(goBack).toHaveBeenCalledOnce();
+        goBack.mockRestore();
+      });
+
+      it('goes to the page of the recipe when nothing of the app opened it', async () => {
+        await renderSignedInAt('/recipes/one/review', true);
+        await screen.findByText(/cargando la receta/);
+        const entries = window.history.length;
+
+        fireEvent.click(back());
+
+        expect(window.location.pathname).toBe('/recipes/one');
+        expect(window.history).toHaveLength(entries);
+      });
+    });
+
     it.each([
       ['/recipes', '/sign-in?next=%2Frecipes'],
       ['/recipes/new', '/sign-in?next=%2Frecipes%2Fnew'],
       ['/recipes/one/edit', '/sign-in?next=%2Frecipes%2Fone%2Fedit'],
       ['/recipes/one', '/sign-in?next=%2Frecipes%2Fone'],
+      ['/recipes/one/review', '/sign-in?next=%2Frecipes%2Fone%2Freview'],
     ])('sends whoever is signed out from %s to c1, with the way back to it', async (path, to) => {
       await renderSignedOutAt(path);
 

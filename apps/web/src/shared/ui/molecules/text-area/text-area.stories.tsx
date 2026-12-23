@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { FormattedMessage } from 'react-intl';
 
 import { IconButton } from '../../atoms/icon-button/icon-button';
+import { Status } from '../status/status';
 import { TextArea } from './text-area';
 
 // The field of several lines (G2 § 16, rc8). `pnpm test:stories` passes axe over each state in the four
@@ -55,4 +57,17 @@ export const Focused: Story = {
   play: ({ canvasElement }) => {
     canvasElement.querySelector('textarea')?.focus();
   },
+};
+
+/** Empty when the page needs it. The page says why, and gives the id of that text. */
+export const WithError: Story = {
+  args: { value: '', errorTextId: 'text-area-error' },
+  render: (args) => (
+    <>
+      <TextArea {...args} />
+      <Status tone="error" id="text-area-error">
+        <FormattedMessage id="receta.publicar.error.pasos" />
+      </Status>
+    </>
+  ),
 };

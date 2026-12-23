@@ -3,7 +3,7 @@
 // so that it is still itself after it moves. The rules are those of the domain, the same ones that the
 // API applies (ADR-0015); here, each one finds its text in the catalog.
 import type { IngredientSearchResponse, RecipeRequest, RecipeResponse } from '@cocotta/contracts';
-import { ingredientKey, parseRecipe, type RecipeViolation } from '@cocotta/domain';
+import { ingredientKey, parseRecipe, publicationGaps, type RecipeViolation } from '@cocotta/domain';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { WrittenTime } from '../../shared/ui/molecules/duration-field/duration-field';
@@ -51,6 +51,8 @@ export interface RecipeDraft {
 export interface DraftErrors {
   readonly title?: MessageId;
   readonly ingredients?: MessageId;
+  readonly steps?: MessageId;
+  readonly difficulty?: MessageId;
   readonly totalTime?: MessageId;
   readonly activeTime?: MessageId;
   readonly servings?: MessageId;
@@ -62,6 +64,8 @@ export type DraftField = keyof DraftErrors;
 export const DRAFT_FIELDS: readonly DraftField[] = [
   'title',
   'ingredients',
+  'steps',
+  'difficulty',
   'totalTime',
   'activeTime',
   'servings',
@@ -154,14 +158,41 @@ export function quantityOf(text: string): number | null {
   return /^\d+(?:[.,]\d+)?$/u.test(written) ? Number(written.replace(',', '.')) : Number.NaN;
 }
 
+/** What the person pressed: a button that publishes the recipe, or one that only saves it. */
+export type Purpose = 'save' | 'publish';
+
+/** The errors that say what the recipe needs, which end as the button that was pressed. */
+const NEEDED = {
+  save: {
+    title: 'receta.form.error.titulo',
+    ingredients: 'receta.form.error.ingredientes',
+    steps: 'receta.form.error.pasos',
+    difficulty: 'receta.form.error.dificultad',
+  },
+  publish: {
+    title: 'receta.publicar.error.titulo',
+    ingredients: 'receta.publicar.error.ingredientes',
+    steps: 'receta.publicar.error.pasos',
+    difficulty: 'receta.publicar.error.dificultad',
+  },
+} as const satisfies Record<Purpose, Partial<Record<DraftField, MessageId>>>;
+
+/** What a recipe lacks to be public (ADR-0018 § 2), in the order of the screen. */
+export function gapsOf({ steps, difficulty }: RecipeDraft) {
+  return publicationGaps({
+    steps: steps.map(({ text }) => text.trim()).filter((text) => text !== ''),
+    difficulty: difficulty ?? null,
+  });
+}
+
 /** The text of each violation that the form can show. Its fields stop at their own lengths. */
-function errorOf(violation: RecipeViolation): DraftErrors {
+function errorOf(violation: RecipeViolation, purpose: Purpose): DraftErrors {
   switch (violation.field) {
     case 'title':
       return {
         title:
           violation.violation === 'missing'
-            ? 'receta.form.error.titulo'
+            ? NEEDED[purpose].title
             : 'receta.form.error.titulo.corto',
       };
     case 'activeMinutes':
@@ -177,7 +208,7 @@ function errorOf(violation: RecipeViolation): DraftErrors {
     case 'ingredients':
     case 'steps':
     case 'photoAlt':
-      return { ingredients: 'receta.form.error.ingredientes' };
+      return { ingredients: NEEDED[purpose].ingredients };
   }
 }
 
@@ -185,8 +216,16 @@ export type DraftCheck =
   | { readonly ok: true; readonly request: RecipeRequest }
   | { readonly ok: false; readonly errors: DraftErrors };
 
-/** What `POST /recipes` and `PUT /recipes/{id}` receive, or what is missing or wrong. */
-export function checkDraft(draft: RecipeDraft): DraftCheck {
+/**
+ * What `POST /recipes` and `PUT /recipes/{id}` receive, or what is missing or wrong. With `whole`, also
+ * what only a public recipe needs.
+ */
+export function checkDraft(
+  draft: RecipeDraft,
+  purpose: Purpose = 'save',
+  whole = purpose === 'publish',
+): DraftCheck {
+  const gaps = whole ? gapsOf(draft) : [];
   const result = parseRecipe({
     title: draft.title,
     photoAlt: draft.photoAlt,
@@ -203,10 +242,15 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
     servings: countOf(draft.servings),
     difficulty: draft.difficulty ?? null,
   });
-  if (!result.ok) {
+  if (!result.ok || gaps.length > 0) {
+    const violations = result.ok ? [] : result.violations;
     return {
       ok: false,
-      errors: Object.assign({}, ...result.violations.map(errorOf)) as DraftErrors,
+      errors: Object.assign(
+        {},
+        ...violations.map((violation) => errorOf(violation, purpose)),
+        ...gaps.map((gap) => ({ [gap]: NEEDED[purpose][gap] })),
+      ) as DraftErrors,
     };
   }
   const { recipe } = result;
@@ -220,6 +264,35 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
       })),
       steps: [...recipe.steps],
     },
+  };
+}
+
+/**
+ * Whether saving `request` would leave `recipe` as it is, but for the allergens that its author says of an
+ * ingredient: those can also go with the publication.
+ */
+export function changesOnlyAllergens(recipe: RecipeResponse, request: RecipeRequest): boolean {
+  const same = (one: RecipeRequest) => [
+    ...[one.title, one.photoAlt, one.steps, one.servings, one.activeMinutes, one.totalMinutes],
+    one.difficulty,
+    one.ingredients.map(({ name, quantity, unit, note }) => [name, quantity, unit, note]),
+  ];
+  return JSON.stringify(same(recipe)) === JSON.stringify(same(request));
+}
+
+/** What is saved now, with the allergens that the person has just said of its unknown ingredients. */
+export function withTold(recipe: RecipeResponse, draft: RecipeDraft): RecipeDraft {
+  const saved = draftOf(recipe);
+  return {
+    ...saved,
+    ingredients: saved.ingredients.map((line) => {
+      const said = draft.ingredients.find(({ name, linked }) => !linked && name === line.name);
+      if (line.linked || said === undefined) return line;
+      return {
+        ...line,
+        addedAllergens: [...new Set([...line.addedAllergens, ...said.addedAllergens])],
+      };
+    }),
   };
 }
 

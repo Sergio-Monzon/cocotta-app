@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   Info,
   Lock,
   OctagonX,
@@ -54,11 +55,12 @@ export const LUCIDE_ICONS = {
   // written (D-PASSWORDEYE).
   eye: Eye,
   'eye-off': EyeOff,
-  // The recipes (G2 § 16): a new one, one to change or to finish, one that only its author sees, and
-  // the place of a photo that it does not have.
+  // The recipes (G2 § 16): a new one, one to change or to finish, one that only its author sees, one
+  // that anyone can see, and the place of a photo that it does not have.
   plus: Plus,
   pencil: Pencil,
   lock: Lock,
+  globe: Globe,
   'cooking-pot': CookingPot,
   // Its form: moving a step, taking out a step or an ingredient, one that the list does not know, and
   // the mark of a field that opens a list.

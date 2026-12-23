@@ -350,8 +350,17 @@ const STATES = [
     name: 'in the form of a recipe, with what is missing (rc7 to rc9)',
     async reach(page: Page) {
       await reachRecipes(page, '/recipes/new');
-      await page.getByRole('button', { name: 'Guardar la receta' }).click();
+      await page.getByRole('button', { name: 'Revisar y publicar' }).click();
       await expect(page.getByLabel('Título')).toBeFocused();
+    },
+  },
+  {
+    name: 'in the review of a recipe, with the box missing (D-PUBLISHFLOW)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}/review`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Revisar la receta');
+      await page.getByRole('button', { name: 'Publicar receta' }).click();
+      await expect(page.getByRole('checkbox')).toBeFocused();
     },
   },
   {

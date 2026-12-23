@@ -3,8 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { RecipeNoticeView, RecipeView } from './recipe-view';
 
-// The page of a recipe (G2 § 16, rc4 and rc5) and the dialog that deletes it (rc6), in each of their
-// states. `pnpm test:stories` passes axe over each one in the four themes.
+// The page of a recipe (G2 § 16, rc4 and rc5) and the dialogs that delete it (rc6) and make it
+// private (D-PUBLISHFLOW), in each of their states. `pnpm test:stories` passes axe over each one in the four themes.
 
 /** A drawing inside the address itself, so that the stories ask no one for a photo. */
 const DRAWING =
@@ -24,12 +24,11 @@ const meta = {
     ),
   ],
   args: {
-    justSaved: false,
-    confirming: false,
-    deleting: false,
-    onAskDelete: () => undefined,
+    onAsk: () => undefined,
     onKeep: () => undefined,
     onDelete: () => undefined,
+    onUnpublish: () => undefined,
+    onCopyLink: () => undefined,
     recipe: {
       id: '1',
       title: 'Croquetas de jamón',
@@ -61,9 +60,11 @@ const meta = {
     },
   },
   argTypes: {
-    onAskDelete: { control: false },
+    onAsk: { control: false },
     onKeep: { control: false },
     onDelete: { control: false },
+    onUnpublish: { control: false },
+    onCopyLink: { control: false },
   },
 } satisfies Meta<typeof RecipeView>;
 
@@ -127,14 +128,36 @@ export const Doubtful: Story = {
 };
 
 /** rc6: it asks before it deletes. */
-export const Confirming: Story = { args: { confirming: true } };
+export const Confirming: Story = { args: { confirming: 'delete' } };
 
 /** After saving it in the form. */
-export const JustSaved: Story = { args: { justSaved: true } };
+export const JustSaved: Story = { args: { notice: 'saved' } };
 
-export const Deleting: Story = { args: { deleting: true } };
+export const Deleting: Story = { args: { working: 'delete' } };
 
-export const NotDeleted: Story = { args: { errorId: 'comun.error_servidor' } };
+export const NotDeleted: Story = {
+  args: { outcome: { tone: 'error', textId: 'comun.error_servidor' } },
+};
+
+const PUBLISHED = { ...meta.args.recipe, published: true };
+
+/** After publishing it: anyone sees it, and its buttons say what its author can do about it. */
+export const JustPublished: Story = { args: { recipe: PUBLISHED, notice: 'published' } };
+
+/** It asks before it makes it private. */
+export const ConfirmingPrivate: Story = {
+  args: { recipe: PUBLISHED, confirming: 'unpublish' },
+};
+
+export const MakingPrivate: Story = { args: { recipe: PUBLISHED, working: 'unpublish' } };
+
+export const NotPrivate: Story = {
+  args: { recipe: PUBLISHED, outcome: { tone: 'error', textId: 'receta.despublicar.error' } },
+};
+
+export const LinkCopied: Story = {
+  args: { recipe: PUBLISHED, outcome: { tone: 'success', textId: 'receta.copiar.hecho' } },
+};
 
 export const Loading: Story = {
   render: () => <RecipeNoticeView status="loading" onRetry={() => undefined} />,

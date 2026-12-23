@@ -35,6 +35,11 @@
   letter-spacing: var(--cc-typography-caption-letter-spacing);
 }
 
+/* What is wrong, under the options, as under a text field. Only with a message, so no empty gap. */
+.error {
+  margin-top: var(--cc-space-stack-2xs);
+}
+
 /* The options start at `space.stack-xs`, with no separators, as the motives of 14b. */
 .options {
   display: grid;

@@ -17,6 +17,8 @@ interface TextAreaProps {
   onChange: (value: string) => void;
   /** The most characters that it takes. The browser stops there (D-FIELDLIMIT). */
   maxLength?: number;
+  /** The id of the text of the page that says what is wrong with it, while something is. */
+  errorTextId?: string | undefined;
 }
 
 /**
@@ -30,6 +32,7 @@ export function TextArea({
   value,
   onChange,
   maxLength,
+  errorTextId,
 }: TextAreaProps) {
   const intl = useIntl();
   const id = useId();
@@ -47,6 +50,8 @@ export function TextArea({
           className={[fieldStyles.input, styles.area].join(' ')}
           value={value}
           maxLength={maxLength}
+          aria-invalid={errorTextId === undefined ? undefined : true}
+          aria-describedby={errorTextId}
           onChange={(event) => {
             onChange(event.target.value);
           }}

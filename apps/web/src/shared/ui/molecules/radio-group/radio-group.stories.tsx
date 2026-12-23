@@ -21,9 +21,10 @@ const SIZES: readonly RadioOption<string>[] = ['1', '1.25', '1.5', '1.75', '2'].
 
 interface GroupProps {
   legendId: MessageId;
-  helpId?: MessageId;
+  helpId?: MessageId | undefined;
+  errorId?: MessageId;
   options: readonly RadioOption<string>[];
-  value: string;
+  value: string | undefined;
 }
 
 /**
@@ -89,4 +90,9 @@ export const Focused: Story = {
   play: ({ canvasElement }) => {
     canvasElement.querySelector<HTMLInputElement>('input:checked')?.focus();
   },
+};
+
+/** What the page needs and the person has not chosen, under the options. */
+export const WithError: Story = {
+  args: { value: undefined, helpId: undefined, errorId: 'receta.publicar.error.dificultad' },
 };

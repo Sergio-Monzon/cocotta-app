@@ -151,7 +151,7 @@ describe('how much of it (rc11)', () => {
     fireEvent.click(inSheet('Añadir'));
     expect(screen.getByText('leche al gusto')).toBeDefined();
 
-    press('Guardar la receta');
+    press('Guardar como privada');
     await waitFor(() => {
       expect(sent[0]?.body).toMatchObject({
         ingredients: [{ name: 'leche', quantity: null, unit: 'to_taste', note: '' }],

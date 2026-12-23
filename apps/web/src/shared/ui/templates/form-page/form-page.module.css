@@ -37,6 +37,11 @@
   font-weight: var(--cc-typography-body-font-weight);
   line-height: var(--cc-typography-body-line-height);
   letter-spacing: var(--cc-typography-body-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+.lead strong {
+  font-weight: var(--cc-typography-quantity-font-weight);
 }
 
 /*
