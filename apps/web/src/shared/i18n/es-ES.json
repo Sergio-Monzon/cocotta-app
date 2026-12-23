@@ -270,7 +270,7 @@
   "receta.form.foto": "Foto (opcional)",
   "receta.form.foto.alt": "Qué se ve en la foto (opcional)",
   "receta.form.foto.alt.ayuda": "Descríbela para quien no puede verla.",
-  "receta.form.foto.ayuda": "En JPEG, PNG o WebP, de hasta 10 MB. Le quitamos los datos ocultos, como el lugar donde se hizo.",
+  "receta.form.foto.ayuda": "De hasta 10 MB.",
   "receta.form.foto.cambiada": "has cambiado la foto. Revisa que la descripción siga valiendo.",
   "receta.form.foto.cambiar": "Cambiar la foto",
   "receta.form.foto.describir": "Describir la foto",
