@@ -31,10 +31,18 @@ test.describe('the home page', () => {
     // Whatever else is published, no recipe is in the two blocks.
     await expect(page.getByRole('link', { name: title })).toHaveCount(1);
 
-    await card.click();
-    await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
-    await page.getByRole('button', { name: 'Volver' }).click();
-    await expect(page).toHaveURL(`${WEB_URL}/`);
+    // Coming back leaves the person on the recipe that they opened, also before its screen has loaded.
+    for (const waits of [false, true]) {
+      await card.click();
+      await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+      if (waits) {
+        await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(title);
+      }
+      await page.getByRole('button', { name: 'Volver' }).click();
+      await expect(page).toHaveURL(`${WEB_URL}/`);
+      await expect(card).toBeFocused();
+      await expect(card).toBeInViewport();
+    }
 
     await page.goto('/explore/quick');
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Rápidas');

@@ -200,6 +200,21 @@ describe('the page of a recipe for whoever did not write it', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  // It may be their own private one, and their session have ended.
+  it('offers signing in and coming back, only without a session', async () => {
+    await open('out', { [PUBLIC]: missing });
+    await title();
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+      `/sign-in?next=%2Frecipes%2F${ID}`,
+    );
+  });
+
+  it('does not offer signing in to someone signed in', async () => {
+    await open('in', { [OWN]: missing, [PUBLIC]: missing });
+    await title();
+    expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();
+  });
+
   it('says that it could not load, and tries again', async () => {
     const answers: Record<string, Answer> = { [PUBLIC]: () => Promise.reject(new TypeError()) };
     await open('out', answers);

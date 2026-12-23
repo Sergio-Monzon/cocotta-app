@@ -111,6 +111,12 @@ describe('the public profile of an alias', () => {
     expect(requests).toHaveLength(2);
   });
 
+  // Some apps encode the «@» of a link that they send.
+  it.each(['/%40marta_cocina', '/@marta_cocina/'])('opens at %s too', async (path) => {
+    open(WELL, path);
+    expect(await title()).toBe('@marta_cocina');
+  });
+
   it('brings more on request, with the focus on the first new one', async () => {
     const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
     open({
@@ -170,9 +176,13 @@ describe('the public profile of an alias', () => {
     expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
 
     answers[PROFILE] = WELL[PROFILE] as Answer;
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    const again = screen.getByRole('button', { name: 'Reintentar' });
+    again.focus();
+    fireEvent.click(again);
+    expect(document.activeElement).toBe(again);
 
     expect(await title()).toBe('@marta_cocina');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it.each([

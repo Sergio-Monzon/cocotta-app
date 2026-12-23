@@ -403,6 +403,10 @@ test.describe('the recipes of an account', () => {
     await page.getByRole('button', { name: 'Volver' }).click();
     await expect(title(page)).toHaveText('Croquetas de jamón');
 
+    // As some apps write the «@» of a link.
+    await page.goto(`/${alias.replace('@', '%40')}`);
+    await expect(title(page)).toHaveText(alias);
+
     await owner.unpublish(id);
     await page.goto(`/${alias}`);
     await expect(title(page)).toHaveText('Perfil no disponible');

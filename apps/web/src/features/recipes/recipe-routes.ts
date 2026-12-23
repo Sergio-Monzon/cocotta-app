@@ -104,8 +104,11 @@ export function recipeHref(id: string): string {
 export const EXPLORE_LATEST_PATH = '/explore/latest';
 export const EXPLORE_QUICK_PATH = '/explore/quick';
 
-/** The public profile of an alias (u1 of M4), as a pattern for the router. */
-export const PROFILE_PATH = /^\/@(?<alias>[^/]+)\/?$/u;
+/**
+ * The public profile of an alias (u1 of M4), as a pattern for the router. Some apps encode the «@» of a
+ * link that they send, and the router leaves it encoded.
+ */
+export const PROFILE_PATH = /^\/(?:@|%40)(?<alias>[^/]+)\/?$/u;
 
 /** The address of the public profile of an alias (ADR-0018 § 7), which carries its «@». */
 export function profileHref(alias: string): string {

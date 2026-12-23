@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link as RouteLink } from 'wouter';
 
@@ -6,6 +6,7 @@ import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { useCaptionBelow } from './caption-place';
+import { forgetListPlace, keepListPlace, listPlace } from './list-place';
 import styles from './recipe-card.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import { FROM_CARD_STATE, recipeHref } from './recipe-routes';
@@ -17,15 +18,41 @@ interface RecipeCardsProps {
   byline: boolean;
 }
 
-/** The cards of public recipes, in two columns while they fit (h1 and u1 of M4; G1 § 7.2, R-1). */
+/**
+ * The cards of public recipes, in two columns while they fit (h1 and u1 of M4; G1 § 7.2, R-1). Whoever
+ * comes back from one of them finds the focus on it, which also brings it on screen.
+ */
 export function RecipeCards({ recipes, byline }: RecipeCardsProps) {
+  const cards = useRef<HTMLUListElement>(null);
+  // Not only when it mounts: coming back before the screen of the recipe has loaded, React only shows the
+  // list again, which it had hidden, and runs this effect once more.
+  useLayoutEffect(() => {
+    const opened = listPlace()?.opened;
+    if (opened === undefined) return;
+    const card = [...(cards.current?.querySelectorAll('a') ?? [])].find(
+      (link) => link.getAttribute('href') === recipeHref(opened),
+    );
+    // It may be of the other block of the home page.
+    if (card === undefined) return;
+    forgetListPlace();
+    // Only from where a change of screen leaves it, never from where the person took it.
+    const { activeElement } = document;
+    if (activeElement !== document.body && activeElement?.tagName !== 'H1') return;
+    card.focus();
+  }, []);
   return (
     <div className={styles.area}>
       {/* A list without marks is no list for VoiceOver unless it says so. */}
-      <ul role="list" className={styles.cards}>
+      <ul ref={cards} role="list" className={styles.cards}>
         {recipes.map((recipe) => (
           <li key={recipe.id}>
-            <RecipeCard recipe={recipe} byline={byline} />
+            <RecipeCard
+              recipe={recipe}
+              byline={byline}
+              onOpen={() => {
+                keepListPlace({ opened: recipe.id, shown: recipes.length });
+              }}
+            />
           </li>
         ))}
       </ul>
@@ -33,12 +60,19 @@ export function RecipeCards({ recipes, byline }: RecipeCardsProps) {
   );
 }
 
+interface RecipeCardProps {
+  recipe: PublicRecipeSummary;
+  byline: boolean;
+  /** It is about to open here, and not in another tab. */
+  onOpen: () => void;
+}
+
 /**
  * A public recipe as one link, wherever it is pressed. Its name is what it holds, so that it has all that
  * is seen (WCAG 2.5.3), with the title first: the author over a photo is only seen there, and heard
  * after the title.
  */
-function RecipeCard({ recipe, byline }: { recipe: PublicRecipeSummary; byline: boolean }) {
+function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
   const intl = useIntl();
   // By its address, so that a new link is tried again. One that expired leaves the title in its place.
   const [broken, setBroken] = useState<string>();
@@ -58,7 +92,12 @@ function RecipeCard({ recipe, byline }: { recipe: PublicRecipeSummary; byline: b
   );
   const name = <span className={styles.title}>{title}</span>;
   return (
-    <RouteLink href={recipeHref(recipe.id)} state={FROM_CARD_STATE} className={styles.card}>
+    <RouteLink
+      href={recipeHref(recipe.id)}
+      state={FROM_CARD_STATE}
+      onClick={onOpen}
+      className={styles.card}
+    >
       {photo === null ? (
         <span className={styles.place}>
           {name}

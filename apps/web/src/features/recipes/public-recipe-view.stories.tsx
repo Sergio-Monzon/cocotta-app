@@ -83,3 +83,8 @@ export const DeletedAuthor: Story = {
 
 /** r2 */
 export const Unavailable: Story = { render: () => <RecipeUnavailableView /> };
+
+/** r2, without a session: it may be the person's own. */
+export const UnavailableSignedOut: Story = {
+  render: () => <RecipeUnavailableView signInFor="/recipes/1" />,
+};

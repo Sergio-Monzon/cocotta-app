@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { ScreenInPlace } from '../../shared/ui/screen/screen-focus';
 import { ProfileUnavailableView, ProfileView, ProfileWaitingView } from './profile-view';
 import { RecipePagesView } from './recipe-pages-view';
 import { loadProfile, type ProfileOutcome } from './recipes';
@@ -33,13 +34,17 @@ export function ProfileContainer({ alias, client, reportError }: ProfileContaine
     };
   }, [client, reportError, alias, attempt]);
 
-  if (load.kind === 'missing') return <ProfileUnavailableView />;
-  if (load.kind === 'loaded') {
-    return (
-      <ProfileView profile={load.profile}>
-        <RecipePagesView pages={pages} byline={false} />
-      </ProfileView>
-    );
+  if (load.kind === 'missing' || load.kind === 'loaded') {
+    const profile =
+      load.kind === 'missing' ? (
+        <ProfileUnavailableView />
+      ) : (
+        <ProfileView profile={load.profile}>
+          <RecipePagesView pages={pages} byline={false} />
+        </ProfileView>
+      );
+    // «Reintentar» had the focus, and there was no title to give it to until now.
+    return attempt > 0 ? <ScreenInPlace>{profile}</ScreenInPlace> : profile;
   }
   return (
     <ProfileWaitingView

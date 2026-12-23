@@ -43,6 +43,13 @@ export type PublicRecipeSummary = PublicRecipeListResponse['recipes'][number];
 /** A page of a list of them, and where the next one starts, if there is any. */
 export type PublicRecipePage = PublicRecipeListResponse;
 
+/**
+ * How long a request for what is public may take, the API starting from zero on Cloud Run included.
+ * Without it, a page could say that it loads forever, with no way to try again.
+ */
+const PUBLIC_DEADLINE_MS = 15_000;
+const deadline = () => AbortSignal.timeout(PUBLIC_DEADLINE_MS);
+
 /** What a request of the client gives, whether it succeeded or not. */
 interface Reply {
   readonly response: Response;
@@ -110,7 +117,9 @@ export async function loadPublicRecipe(
   { client, reportError }: Dependencies,
   id: string,
 ): Promise<PublicRecipeOutcome> {
-  const reply = await replyOf(client.GET('/public/recipes/{id}', { params: { path: { id } } }));
+  const reply = await replyOf(
+    client.GET('/public/recipes/{id}', { params: { path: { id } }, signal: deadline() }),
+  );
   if (reply === 'unanswered') return { kind: 'failed' };
   if (reply !== 'unreadable' && !reply.response.ok) {
     return { kind: isMissing(reply) ? 'missing' : 'failed' };
@@ -141,7 +150,9 @@ export async function loadPublicRecipes(
     ...(maxMinutes === undefined ? {} : { maxMinutes: String(maxMinutes) }),
     ...(after === undefined ? {} : { after }),
   };
-  const reply = await replyOf(client.GET('/public/recipes', { params: { query } }));
+  const reply = await replyOf(
+    client.GET('/public/recipes', { params: { query }, signal: deadline() }),
+  );
   if (reply === 'unanswered') return undefined;
   if (reply !== 'unreadable' && !reply.response.ok) return undefined;
   const list = publicRecipeListResponseSchema.safeParse(
@@ -164,7 +175,7 @@ export async function loadProfile(
   alias: string,
 ): Promise<ProfileOutcome> {
   const reply = await replyOf(
-    client.GET('/public/profiles/{alias}', { params: { path: { alias } } }),
+    client.GET('/public/profiles/{alias}', { params: { path: { alias } }, signal: deadline() }),
   );
   if (reply === 'unanswered') return { kind: 'failed' };
   if (reply !== 'unreadable' && !reply.response.ok) {

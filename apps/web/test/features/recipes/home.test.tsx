@@ -1,6 +1,6 @@
 import type { PublicRecipeListResponse } from '@cocotta/contracts';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
@@ -74,7 +74,13 @@ async function open(
       requests.push(key);
       const answer = answers[key];
       if (answer === undefined) throw new Error(`No answer for ${key}`);
-      return answer();
+      // As the real one, it gives up when its signal says so.
+      const aborted = new Promise<never>((_resolve, reject) => {
+        request.signal.addEventListener('abort', () => {
+          reject(new DOMException('', 'TimeoutError'));
+        });
+      });
+      return Promise.race([answer(), aborted]);
     }),
   );
   const identity = fakeIdentity();
@@ -85,7 +91,7 @@ async function open(
   );
   const client = createApiClient('http://api.test', session);
   const reportError = vi.fn<ReportHandledError>();
-  render(
+  const { unmount } = render(
     <AppIntlProvider>
       <SessionProvider session={session}>
         <Router hook={memoryLocation({ path: '/' }).hook}>
@@ -107,7 +113,7 @@ async function open(
     });
     await act(settle);
   }
-  return { requests, reportError };
+  return { requests, reportError, unmount };
 }
 
 const blocks = () => screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent);
@@ -115,6 +121,14 @@ const shownIn = (name: string) =>
   within(screen.getByRole('region', { name }))
     .getAllByRole('link', { name: /^Receta/ })
     .map((one) => one.getAttribute('href')?.at(-1));
+
+/** Presses a control as the keyboard does, with the focus on it. */
+function pressFocused(control: HTMLElement) {
+  act(() => {
+    control.focus();
+  });
+  fireEvent.click(control);
+}
 
 describe('which recipes each block of the home page shows', () => {
   const ids = (blocks: ReturnType<typeof homeBlocks>) =>
@@ -255,6 +269,42 @@ describe('the home page', () => {
     expect(blocks()).toEqual(['Novedades', 'Rápidas']);
   });
 
+  it('keeps the focus while it tries again, and gives it to the title once it can', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const answers = { ...WELL, [LATEST]: json({}, 500) };
+    await open('out', answers);
+    const again = screen.getByRole('button', { name: 'Reintentar' });
+
+    answers[LATEST] = () => new Promise((resolve) => (answer = resolve));
+    pressFocused(again);
+    await act(settle);
+    expect(document.activeElement).toBe(again);
+    expect(again.getAttribute('aria-disabled')).toBe('true');
+
+    answer(Response.json({ recipes: slow, next: null }));
+    await act(settle);
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  // An API that takes the connection and never answers (the time that M0 gave it).
+  it('gives up on an API that does not answer in 15 seconds', async () => {
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    try {
+      await open('out', { ...WELL, [LATEST]: () => new Promise(() => undefined) });
+      expect(screen.getByText(/cargando recetas/)).toBeDefined();
+      expect(timeout).toHaveBeenCalledWith(15_000);
+
+      deadline.abort();
+      await act(settle);
+
+      expect(screen.getByText(/no hemos podido cargar las recetas/)).toBeDefined();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it("offers the way to one's own recipes when it cannot load those of others", async () => {
     await open('in', { ...WELL, [LATEST]: json({}, 500) });
     expect(screen.getByRole('link', { name: 'Mis recetas' }).getAttribute('href')).toBe('/recipes');
@@ -284,6 +334,86 @@ describe('the whole list of a block', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(count);
     expect(screen.getAllByText('@marta_cocina').length).toBeGreaterThan(0);
     expect(requests).toEqual([request]);
+  });
+
+  describe('when the person comes back from a recipe', () => {
+    const SECOND = `${LATEST}?after=second`;
+    const THIRD = `${LATEST}?after=third`;
+    const PAGES: Record<string, Answer> = {
+      [LATEST]: list(slow, 'second'),
+      [SECOND]: list(quick, 'third'),
+      [THIRD]: list([recipe('z')]),
+    };
+    const card = (id: string) => screen.getByRole('link', { name: new RegExp(`^Receta ${id}`) });
+
+    /** Opens the list with two pages, and one of the second; what comes back is the list again. */
+    async function leaveFrom(id: string) {
+      vi.stubGlobal('scrollTo', vi.fn());
+      const { unmount } = await open('out', PAGES, 'latest');
+      fireEvent.click(screen.getByRole('button', { name: 'Ver más' }));
+      await act(settle);
+      fireEvent.click(card(id));
+      unmount();
+    }
+    afterEach(() => {
+      window.history.replaceState(null, '');
+    });
+
+    it('brings what was on the list, with the focus on that recipe', async () => {
+      await leaveFrom('3');
+      const { requests } = await open('out', PAGES, 'latest');
+
+      expect(requests).toEqual([LATEST, SECOND]);
+      expect(screen.getAllByRole('listitem')).toHaveLength(10);
+      expect(document.activeElement).toBe(card('3'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ver más' }));
+      await act(settle);
+      expect(document.activeElement).toBe(card('z'));
+    });
+
+    it('does it once: the list starts again when it is loaded again', async () => {
+      await leaveFrom('3');
+      const { unmount } = await open('out', PAGES, 'latest');
+      unmount();
+      const { requests } = await open('out', PAGES, 'latest');
+
+      expect(requests).toEqual([LATEST]);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('shows what could come when a page fails, and goes on from there', async () => {
+      await leaveFrom('3');
+      const answers = { ...PAGES, [SECOND]: json({}, 500) };
+      const { requests } = await open('out', answers, 'latest');
+      expect(screen.getAllByRole('listitem')).toHaveLength(5);
+
+      answers[SECOND] = PAGES[SECOND] as Answer;
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      await act(settle);
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(10);
+      expect(requests).toEqual([LATEST, SECOND, SECOND]);
+    });
+
+    it('leaves the focus alone if the person has already moved it', async () => {
+      await leaveFrom('3');
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+      await open('out', PAGES, 'latest');
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(10);
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+
+    it('also at home', async () => {
+      const { unmount } = await open('out', WELL);
+      fireEvent.click(card('2'));
+      unmount();
+      await open('out', WELL);
+      expect(document.activeElement).toBe(card('2'));
+    });
   });
 
   it('says that there is nothing yet', async () => {
