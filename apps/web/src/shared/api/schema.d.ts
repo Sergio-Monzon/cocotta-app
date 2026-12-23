@@ -84,6 +84,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/recipes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/profiles/{alias}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicController_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes": {
         parameters: {
             query?: never;
@@ -155,7 +203,7 @@ export interface components {
         ApiError: {
             statusCode: number;
             /** @enum {string} */
-            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "RECIPE_NOT_PUBLISHABLE" | "ALLERGENS_NOT_REVIEWED" | "RECIPE_CHANGED" | "REQUESTS_TOO_FAST" | "RECIPES_DAILY_FULL" | "PHOTOS_DAILY_FULL" | "CONTENT_TYPE_UNSUPPORTED" | "PHOTO_FORMAT_UNSUPPORTED" | "PHOTO_TOO_LARGE" | "PHOTO_UNREADABLE" | "PHOTO_UPLOAD_INCOMPLETE" | "PHOTO_BUSY" | "PHOTO_STORAGE_UNAVAILABLE" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
+            code: "AUTHORIZATION_MISSING" | "AUTHORIZATION_MALFORMED" | "IDENTITY_TOKEN_INVALID" | "IDENTITY_TOKEN_EXPIRED" | "IDENTITY_TOKEN_REVOKED" | "ACCOUNT_NOT_FOUND" | "EMAIL_NOT_VERIFIED" | "IDENTITY_PROVIDER_UNAVAILABLE" | "REQUEST_BODY_INVALID" | "REQUEST_QUERY_INVALID" | "RECIPE_INVALID" | "RECIPE_NOT_FOUND" | "PROFILE_NOT_FOUND" | "RECIPE_NOT_PUBLISHABLE" | "ALLERGENS_NOT_REVIEWED" | "RECIPE_CHANGED" | "REQUESTS_TOO_FAST" | "RECIPES_DAILY_FULL" | "PHOTOS_DAILY_FULL" | "CONTENT_TYPE_UNSUPPORTED" | "PHOTO_FORMAT_UNSUPPORTED" | "PHOTO_TOO_LARGE" | "PHOTO_UNREADABLE" | "PHOTO_UPLOAD_INCOMPLETE" | "PHOTO_BUSY" | "PHOTO_STORAGE_UNAVAILABLE" | "INVITATION_CODE_INVALID" | "EMAIL_INVALID" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_CONTAINS_CONTEXT" | "ALIAS_INVALID_CHARACTERS" | "ALIAS_TOO_SHORT" | "ALIAS_TOO_LONG" | "ALIAS_MISPLACED_DOT" | "ALIAS_RESERVED" | "TIME_ZONE_INVALID" | "INVITATION_USED" | "INVITATION_SPENT" | "INVITATION_EXPIRED" | "ALIAS_UNAVAILABLE" | "IDENTITY_EMAIL_EXISTS" | "IDENTITY_EMAIL_EXISTS_INVITATION_SPENT" | "SIGNUP_BUSY" | "ACCOUNT_DELETION_BUSY" | "ALIAS_CHANGE_TOO_SOON" | "ACCOUNT_PROTECTED" | "SIGN_IN_NOT_RECENT";
         };
     };
     responses: never;
@@ -674,6 +722,185 @@ export interface operations {
             };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    PublicController_list: {
+        parameters: {
+            query?: {
+                maxMinutes?: string;
+                alias?: string;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The published recipes, the last one first and twenty at most, with where the next page starts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recipes: {
+                            id: string;
+                            title: string;
+                            alias: string | null;
+                            totalMinutes: number | null;
+                            /** @enum {string|null} */
+                            difficulty: "easy" | "medium" | "hard" | null;
+                            photo: string | null;
+                            allergens: {
+                                /** @enum {string} */
+                                status: "declared";
+                                allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            } | {
+                                /** @enum {string} */
+                                status: "not_declared";
+                            };
+                            unknownIngredients: number;
+                        }[];
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    PublicController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A published recipe, with the alias of its author, or null if that account was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        steps: string[];
+                        servings: number | null;
+                        activeMinutes: number | null;
+                        totalMinutes: number | null;
+                        /** @enum {string|null} */
+                        difficulty: "easy" | "medium" | "hard" | null;
+                        photoAlt: string;
+                        ingredients: {
+                            name: string;
+                            quantity: number | null;
+                            /** @enum {string|null} */
+                            unit: "g" | "kg" | "ml" | "l" | "tablespoon" | "teaspoon" | "cup" | "unit" | "clove" | "pinch" | "to_taste" | null;
+                            note: string;
+                            addedAllergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            linked: boolean;
+                            contains: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            mayContain: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        }[];
+                        allergens: {
+                            /** @enum {string} */
+                            status: "declared";
+                            allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                        } | {
+                            /** @enum {string} */
+                            status: "not_declared";
+                        };
+                        photo: {
+                            large: string;
+                            small: string;
+                        } | null;
+                        alias: string | null;
+                    };
+                };
+            };
+            /** @description Nobody can see such a recipe (RECIPE_NOT_FOUND). A private one, a deleted one and one that never was answer the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    PublicController_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alias, and how many recipes it has published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alias: string;
+                        recipeCount: number;
+                    };
+                };
+            };
+            /** @description Nobody with that alias has published anything (PROFILE_NOT_FOUND). An alias that never was, a retired one and that of a deleted account answer the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

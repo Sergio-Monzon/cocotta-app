@@ -24,6 +24,8 @@ export const API_ERROR_CODES = [
   'RECIPE_INVALID',
   // 404: the account has no such recipe, also when it is someone else's.
   'RECIPE_NOT_FOUND',
+  // 404: nobody with that alias has published anything, whether the alias exists or not (ADR-0018).
+  'PROFILE_NOT_FOUND',
   // 409: a public recipe (ADR-0018). It lacks the steps or the difficulty; nobody said that they
   // reviewed its allergens; or its ingredients are no longer the ones that they reviewed.
   'RECIPE_NOT_PUBLISHABLE',

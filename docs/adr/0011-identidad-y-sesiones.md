@@ -188,7 +188,7 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 
 ## El _guard_
 
-Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health` y el alta. Para todo lo demás, en este orden:
+Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health`, el alta y, desde M4, lo publicado ([ADR-0018](0018-recetas-publicas.md)). Para todo lo demás, en este orden:
 
 1. Sin `Authorization: Bearer`, **401**.
 2. Si `verifyIdToken` no lo acepta, **401**. En una ruta con `@RequireFreshSession()` o `@RequireRecentSignIn()`, la verificación lleva `checkRevoked`, y una sesión revocada también es un **401** (D-FRESHSESSION).
@@ -201,7 +201,7 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
 
 - **`SessionGuard`** (`accounts/adapters/http/session.guard.ts`) es el _guard_ global: `AppModule` lo registra con `APP_GUARD`, así que delante de cada ruta de cada módulo, también de las rutas de una prueba. Los pasos 2 y 3 son el caso de uso `AuthenticateAccount`, que llama a `verifyIdToken` con el token y con `checkRevoked` solo si la ruta lo pide, y busca la fila con el puerto `AccountRepository` y su adaptador de Kysely.
 - **Cada ruta dice lo que pide** con un decorador de `shared/auth/access.ts`:
-  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Solo `/health` y el alta.
+  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Solo `/health`, el alta y las rutas de `/public` (ADR-0018).
   - `@AllowUnverifiedEmail()`: sesión, con el correo verificado o sin verificar. Solo `GET /me` (T7).
   - Sin decorador: sesión y correo verificado. Es lo que niega por defecto.
   - `@RequireFreshSession()`: sesión, correo verificado y una sesión que Identity Platform dice que no se revocó, preguntado en esa misma petición (D-FRESHSESSION, más abajo).

@@ -9,11 +9,13 @@ import type { Database } from '../shared/database/database.js';
 import { DATABASE } from '../shared/database/database.module.js';
 import { IngredientsController } from './adapters/http/ingredients.controller.js';
 import { acceptPhotoBodies } from './adapters/http/photo-body.js';
+import { PublicController } from './adapters/http/public.controller.js';
 import { RecipesController } from './adapters/http/recipes.controller.js';
 import { SharpImageProcessor } from './adapters/images/sharp-image-processor.js';
 import { KyselyDiscardedPhotos } from './adapters/persistence/kysely-discarded-photos.js';
 import { KyselyIngredientCatalog } from './adapters/persistence/kysely-ingredient-catalog.js';
 import { KyselyPhotoUploads } from './adapters/persistence/kysely-photo-uploads.js';
+import { KyselyPublicRecipes } from './adapters/persistence/kysely-public-recipes.js';
 import { KyselyRecipeRepository } from './adapters/persistence/kysely-recipe-repository.js';
 import { DISCARDED_PHOTOS, type DiscardedPhotos } from './application/ports/discarded-photos.js';
 import { IMAGE_PROCESSOR, type ImageProcessor } from './application/ports/image-processor.js';
@@ -23,12 +25,16 @@ import {
 } from './application/ports/ingredient-catalog.js';
 import { OBJECT_STORAGE, type ObjectStorage } from './application/ports/object-storage.js';
 import { PHOTO_UPLOADS, type PhotoUploads } from './application/ports/photo-uploads.js';
+import { PUBLIC_RECIPES, type PublicRecipes } from './application/ports/public-recipes.js';
 import { RECIPE_REPOSITORY, type RecipeRepository } from './application/ports/recipe-repository.js';
 import { CreateRecipe } from './application/use-cases/create-recipe.js';
 import { DeleteRecipe } from './application/use-cases/delete-recipe.js';
 import { EmptyPhotoBin } from './application/use-cases/empty-photo-bin.js';
 import { GetMyRecipe } from './application/use-cases/get-my-recipe.js';
+import { GetPublicProfile } from './application/use-cases/get-public-profile.js';
+import { GetPublicRecipe } from './application/use-cases/get-public-recipe.js';
 import { ListMyRecipes } from './application/use-cases/list-my-recipes.js';
+import { ListPublicRecipes } from './application/use-cases/list-public-recipes.js';
 import { PublishRecipe } from './application/use-cases/publish-recipe.js';
 import { RecipeViews } from './application/use-cases/recipe-view.js';
 import { RemoveRecipePhoto } from './application/use-cases/remove-recipe-photo.js';
@@ -42,7 +48,7 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
  * photos (ADR-0016). The pool and the storage come from the global modules of `AppModule.forRoot`.
  */
 @Module({
-  controllers: [IngredientsController, RecipesController],
+  controllers: [IngredientsController, PublicController, RecipesController],
   providers: [
     {
       provide: INGREDIENT_CATALOG,
@@ -52,6 +58,11 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
     {
       provide: RECIPE_REPOSITORY,
       useFactory: (db: Kysely<Database>) => new KyselyRecipeRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: PUBLIC_RECIPES,
+      useFactory: (db: Kysely<Database>) => new KyselyPublicRecipes(db),
       inject: [DATABASE],
     },
     {
@@ -110,6 +121,23 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
       useFactory: (recipes: RecipeRepository, views: RecipeViews) =>
         new ListMyRecipes(recipes, views),
       inject: [RECIPE_REPOSITORY, RecipeViews],
+    },
+    {
+      provide: ListPublicRecipes,
+      useFactory: (recipes: PublicRecipes, views: RecipeViews) =>
+        new ListPublicRecipes(recipes, views),
+      inject: [PUBLIC_RECIPES, RecipeViews],
+    },
+    {
+      provide: GetPublicRecipe,
+      useFactory: (recipes: PublicRecipes, views: RecipeViews) =>
+        new GetPublicRecipe(recipes, views),
+      inject: [PUBLIC_RECIPES, RecipeViews],
+    },
+    {
+      provide: GetPublicProfile,
+      useFactory: (recipes: PublicRecipes) => new GetPublicProfile(recipes),
+      inject: [PUBLIC_RECIPES],
     },
     {
       provide: DeleteRecipe,

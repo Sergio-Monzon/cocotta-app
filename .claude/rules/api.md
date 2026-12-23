@@ -60,7 +60,7 @@ paths:
 ## Autorización
 
 - **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado (`verified`), salvo que diga otra cosa con un decorador de `shared/auth/access.ts`. Son los cinco niveles de la matriz:
-  - `@Public()` (`public`): sin sesión. Solo `/health` y el alta.
+  - `@Public()` (`public`): sin sesión. Solo `/health`, el alta y lo publicado, bajo `/public` (ADR-0018).
   - `@AllowUnverifiedEmail()` (`signed-in`): sesión, con el correo sin verificar. Solo `GET /me`.
   - Sin decorador (`verified`): sesión y correo verificado.
   - `@RequireFreshSession()` (`fresh-session`): lo mismo, y además el _guard_ pregunta a Identity Platform si la sesión se revocó (`checkRevoked`). Una revocada responde 401 `IDENTITY_TOKEN_REVOKED`. Solo para lo que no tiene vuelta atrás: `PATCH /me/alias` (D-FRESHSESSION). Cuesta una petición más a Google en cada uso, así que una ruta nueva no lo lleva sin un motivo escrito en ADR-0011.
@@ -78,6 +78,7 @@ paths:
 - **Los alérgenos de los ingredientes nunca se guardan en la receta:** se leen de la lista en cada lectura y los junta `declareAllergens`. Solo se guardan los que indica la persona, en la línea de su ingrediente. Los de una receta anterior, que valían para toda ella, los da `giveToUnknown` a sus ingredientes desconocidos al leerla (ADR-0018 § 3).
 - **Cada método de `RecipeRepository` recibe la cuenta,** y la receta de otra persona responde el mismo 404 que una que no existe.
 - **Una receta es pública si `published_at` tiene fecha** (ADR-0018). Quien cambie una bloquea antes su fila y comprueba lo guardado, nunca lo que cree la web. Solo una pública puede quedarse sin cuenta, y lo decide la base de datos al borrarla.
+- **Lo que lee cualquiera sale solo de las vistas** `public_recipes` y `public_recipe_ingredients`, por el puerto `PublicRecipes`, nunca de una tabla: lo privado no está ahí, así que una consulta nueva no puede enseñarlo. Una columna entra en la vista solo si cualquiera puede verla. Cada ruta de `/public` responde con `Cache-Control: no-store`, y lo que no se puede ver responde siempre el mismo 404 (ADR-0018 § 1).
 - **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.
 
 ## Migraciones y semillas

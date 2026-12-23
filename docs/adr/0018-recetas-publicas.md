@@ -14,17 +14,19 @@
 ### 1. Lo público va por su propio camino
 
 - **Rutas aparte, bajo `/public`,** todas con `@Public()` y su motivo en la matriz de autorización. Las de `/recipes` no cambian: siguen pidiendo sesión y siguen siendo solo de su autor.
-- **Leen de una vista de la base de datos,** `public_recipes`. Una **vista** es una consulta guardada con nombre, que se usa como una tabla. Esta solo contiene recetas publicadas y solo las columnas que se pueden enseñar: ni la cuenta, ni las fechas internas. Una consulta nueva no puede olvidarse del filtro, porque lo privado no está ahí.
+- **Leen de una vista de la base de datos,** `public_recipes`. Una **vista** es una consulta guardada con nombre, que se usa como una tabla. Esta solo contiene recetas publicadas y solo las columnas que se pueden enseñar: ni la cuenta, ni las fechas internas. Una consulta nueva no puede olvidarse del filtro, porque lo privado no está ahí. Otra igual, `public_recipe_ingredients`, tiene sus ingredientes con lo que la lista dice hoy de cada uno.
+- **La receta y sus ingredientes se leen en una sola consulta.** Con dos, una que se volviera privada en medio llegaría sin ingredientes, y por tanto sin alérgenos.
 - **La respuesta lleva el alias,** o `null` si la cuenta se borró. Nunca el identificador de la cuenta, el correo ni la zona horaria.
 
 | Ruta | Qué hace | Estados propios |
 | --- | --- | --- |
-| `GET /public/recipes` | Las publicadas, las más recientes primero, de 20 en 20 | 200, 400 |
+| `GET /public/recipes` | Las publicadas, las más recientes primero, de 20 en 20. Con `maxMinutes`, las que están listas en ese tiempo, para «Rápidas»; con `alias`, las de una persona, para su perfil; y con `after`, la página siguiente | 200, 400 |
 | `GET /public/recipes/{id}` | Una publicada | 200, 404 |
-| `GET /public/profiles/{alias}` | El alias, su avatar y cuántas recetas ha publicado | 200, 404 |
+| `GET /public/profiles/{alias}` | El alias y cuántas recetas ha publicado. El avatar se añade con los dibujos y la foto propia; hasta entonces es la inicial, que la web saca del alias | 200, 404 |
 
-- **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Así nadie averigua qué hay detrás.
-- **Las páginas avanzan con un cursor:** la petición dice cuál fue la última receta vista, y no «dame la página 3». Si alguien publica mientras otra persona baja por la lista, ninguna receta se repite ni se salta.
+- **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Así nadie averigua qué hay detrás. Su código es `PROFILE_NOT_FOUND`.
+- **Cada tarjeta dice sus alérgenos y cuántos ingredientes no conoce Cocotta,** para que nadie lea «ninguno declarado» en una receta de la que no se sabe todo.
+- **Las páginas avanzan con un cursor:** la petición dice cuál fue la última receta vista, y no «dame la página 3». Si alguien publica mientras otra persona baja por la lista, ninguna receta se repite ni se salta. El cursor lleva el instante y el identificador de esa receta, así que sigue valiendo aunque su autor la retire.
 - **Buscar y filtrar** se añaden a `GET /public/recipes`, con su diseño en el tramo del buscador. Las reglas del filtro de alérgenos ya están en ADR-0015.
 
 ### 2. Publicar
