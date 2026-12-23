@@ -69,6 +69,11 @@
   transform: translateY(var(--cc-button-pressed-offset));
 }
 
+/* The border of the error state of G1, as a text field (D-FIELDERROR). The page says the error. */
+.checkbox[aria-invalid='true'] .box {
+  border-color: var(--cc-color-status-error-border);
+}
+
 /* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
 .checkbox:focus-visible {
   outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);

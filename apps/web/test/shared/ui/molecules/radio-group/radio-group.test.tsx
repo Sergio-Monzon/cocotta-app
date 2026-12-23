@@ -250,3 +250,34 @@ describe('RadioGroup', () => {
     ).toBe('var(--cc-focus-width-contrast-more)');
   });
 });
+
+// The difficulty that publishing needs (UXP-2): no option of the group is wrong, so the group says it.
+describe('RadioGroup with an error', () => {
+  const difficulty = (errorId?: 'receta.publicar.error.dificultad') => (
+    <AppIntlProvider>
+      <RadioGroup
+        legendId="receta.form.dificultad"
+        helpId="accesibilidad.contraste.ayuda"
+        errorId={errorId}
+        options={[{ value: 'easy', labelId: 'receta.dificultad.facil' }]}
+        value={undefined}
+        onChange={vi.fn()}
+      />
+    </AppIntlProvider>
+  );
+
+  it('is described by it after its help, and says it in a region that was already there', () => {
+    const { rerender, container } = render(difficulty());
+    const region = container.querySelector('[role="alert"]');
+    expect(region?.textContent).toBe('');
+
+    rerender(difficulty('receta.publicar.error.dificultad'));
+
+    expect(region?.textContent).toBe('Error: elige la dificultad para publicar la receta.');
+    const described = screen.getByRole('group').getAttribute('aria-describedby')?.split(' ') ?? [];
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      expect.stringContaining('contraste') as string,
+      'Error: elige la dificultad para publicar la receta.',
+    ]);
+  });
+});
