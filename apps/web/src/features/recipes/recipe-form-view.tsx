@@ -519,6 +519,10 @@ function Ingredients({
       { type: 'conjunction' },
     );
   const changed = draft.ingredients.find(({ key }) => key === changedKey);
+  /** What that ingredient has now, also what Cocotta knows. */
+  const has = ALLERGENS.filter(
+    (one) => changed?.contains.includes(one) || changed?.addedAllergens.includes(one),
+  );
   const full = draft.ingredients.length >= RECIPE_LIMITS.ingredients;
   const [refused, setRefused] = useState(false);
   return (
@@ -590,9 +594,13 @@ function Ingredients({
             values={{
               ingrediente: changed.name,
               lista:
-                changed.addedAllergens.length > 0
-                  ? listOf(changed.addedAllergens)
-                  : intl.formatMessage({ id: 'ingrediente.alergenos.sin_indicar' }),
+                has.length > 0
+                  ? listOf(has)
+                  : intl.formatMessage({
+                      id: changed.linked
+                        ? 'receta.alergenos.ninguno'
+                        : 'ingrediente.alergenos.sin_indicar',
+                    }),
             }}
           />
         )}

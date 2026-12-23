@@ -168,6 +168,12 @@ describe('/recipes, on a real Postgres', () => {
       ],
     });
     expect((await read(id)).ingredients[0]).toMatchObject({ linked: false, contains: [] });
+    // Of the whole recipe, as v0.4.1 left it. The bread is still in it, so they stay with it too.
+    await db
+      .updateTable('recipes')
+      .set({ added_allergens: ['fish'] })
+      .where('id', '=', id)
+      .execute();
 
     await db
       .insertInto('ingredients')
@@ -182,11 +188,19 @@ describe('/recipes, on a real Postgres', () => {
       const now = await read(id);
       expect(now.ingredients).toMatchObject([
         // What its author said stays, beside what the list says now (ADR-0018 § 3).
-        { name: 'Pan Candeal,', linked: true, contains: ['gluten'], addedAllergens: ['nuts'] },
-        { name: 'pan de hogaza', linked: false },
-        { name: 'leche', linked: true, contains: ['milk'] },
+        {
+          name: 'Pan Candeal,',
+          linked: true,
+          contains: ['gluten'],
+          addedAllergens: ['fish', 'nuts'],
+        },
+        { name: 'pan de hogaza', linked: false, addedAllergens: ['fish'] },
+        { name: 'leche', linked: true, contains: ['milk'], addedAllergens: [] },
       ]);
-      expect(now.allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk', 'nuts'] });
+      expect(now.allergens).toEqual({
+        status: 'declared',
+        allergens: ['gluten', 'fish', 'milk', 'nuts'],
+      });
     } finally {
       await db.deleteFrom('recipes').execute();
       await db.deleteFrom('ingredient_names').where('key', '=', 'pan candeal').execute();

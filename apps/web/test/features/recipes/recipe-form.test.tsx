@@ -512,6 +512,24 @@ describe('the allergens (D-ALLERGENLOCK and D-ALLERGENDOUBT)', () => {
 
     expect(screen.queryByRole('button', { name: /alérgenos de/ })).toBeNull();
     expect(document.activeElement).toBe(button('Cambiar leche'));
+    // Cocotta still knows the ones that it has.
+    expect(screen.getByText('leche: leche').getAttribute('role')).toBe('status');
+  });
+
+  it('says that none is declared when the list knows the ingredient, and it has none', async () => {
+    const [milk] = SAVED.ingredients;
+    if (milk === undefined) throw new Error('No milk.');
+    const salt = { ...milk, name: 'sal', contains: [], addedAllergens: ['nuts'] };
+    openForm(`/recipes/${ID}/edit`, {
+      [`GET /recipes/${ID}`]: json({ ...SAVED, ingredients: [salt] }),
+    });
+    await screen.findByText('Lleva frutos de cáscara, según tú');
+
+    press('Cambiar alérgenos de sal');
+    fireEvent.click(boxOf('frutos de cáscara'));
+    fireEvent.click(inSheet('Guardar'));
+
+    expect(screen.getByText('sal: Sin alérgenos declarados')).toBeDefined();
   });
 
   // However many they are, one line: each ingredient says why in its own row.
