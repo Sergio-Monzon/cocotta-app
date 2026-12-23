@@ -44,8 +44,8 @@ describe('the card of a public recipe', () => {
     expect(
       screen
         .getByRole('link', {
-          // jsdom does not know that the facts are apart: the e2e tests read the whole name.
-          name: /^Pollo con quinoa y brócoli @dani_fogones 25 min ?Dificultad: Fácil Contiene: gluten y soja$/,
+          // jsdom does not know that the parts are apart: the e2e tests read the whole name.
+          name: /^Pollo con quinoa y brócoli ?@dani_fogones ?25 min ?Dificultad: Fácil ?Contiene: gluten y soja$/,
         })
         .getAttribute('href'),
     ).toBe('/recipes/one');
@@ -73,12 +73,12 @@ describe('the card of a public recipe', () => {
 
     expect(card.querySelector('img')).toBeNull();
     expect(card.textContent).not.toContain('Sin foto');
-    expect(screen.getByRole('link', { name: /^Pollo con quinoa y brócoli @dani/ })).toBe(card);
+    expect(screen.getByRole('link', { name: /^Pollo con quinoa y brócoli ?@dani/ })).toBe(card);
   });
 
   it('names a deleted account', () => {
     show({ alias: null });
-    expect(screen.getByRole('link', { name: /brócoli Usuario eliminado 25 min/ })).toBeDefined();
+    expect(screen.getByRole('link', { name: /brócoli ?Usuario eliminado ?25 min/ })).toBeDefined();
   });
 
   it('says no author on the profile of that author', () => {
@@ -88,7 +88,7 @@ describe('the card of a public recipe', () => {
   it('leaves out the time and the difficulty that its author did not say', () => {
     show({ totalMinutes: null, difficulty: null });
     expect(
-      screen.getByRole('link', { name: /@dani_fogones Contiene: gluten y soja$/ }),
+      screen.getByRole('link', { name: /@dani_fogones ?Contiene: gluten y soja$/ }),
     ).toBeDefined();
   });
 
@@ -109,7 +109,11 @@ describe('the card of a public recipe', () => {
       allergens: allergens as unknown as Recipe['allergens'],
       unknownIngredients: n,
     });
-    expect(screen.getByRole('link', { name: new RegExp(`Fácil ${said}$`) })).toBeDefined();
+    expect(
+      screen.getByRole('link', {
+        name: new RegExp(`Fácil ?${said.replace(' Cocotta', ' ?Cocotta')}$`),
+      }),
+    ).toBeDefined();
   });
 });
 

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link as RouteLink } from 'wouter';
 
@@ -34,12 +34,12 @@ export function RecipeCards({ recipes, byline }: RecipeCardsProps) {
 }
 
 /**
- * A public recipe as one link, wherever it is pressed. Its name goes in the order that makes sense to
- * hear, the title first, whatever the photo is.
+ * A public recipe as one link, wherever it is pressed. Its name is what it holds, so that it has all that
+ * is seen (WCAG 2.5.3), with the title first: the author over a photo is only seen there, and heard
+ * after the title.
  */
 function RecipeCard({ recipe, byline }: { recipe: PublicRecipeSummary; byline: boolean }) {
   const intl = useIntl();
-  const id = useId();
   // By its address, so that a new link is tried again. One that expired leaves the title in its place.
   const [broken, setBroken] = useState<string>();
   const { title, alias, totalMinutes, difficulty } = recipe;
@@ -56,47 +56,36 @@ function RecipeCard({ recipe, byline }: { recipe: PublicRecipeSummary; byline: b
       </span>
     </>
   );
-  const name = (
-    <span id={`${id}-title`} className={styles.title}>
-      {title}
-    </span>
-  );
+  const name = <span className={styles.title}>{title}</span>;
   return (
-    <RouteLink
-      href={recipeHref(recipe.id)}
-      state={FROM_CARD_STATE}
-      className={styles.card}
-      aria-labelledby={['title', 'author', 'facts', 'allergens', 'doubt']
-        .map((part) => `${id}-${part}`)
-        .join(' ')}
-    >
+    <RouteLink href={recipeHref(recipe.id)} state={FROM_CARD_STATE} className={styles.card}>
       {photo === null ? (
         <span className={styles.place}>
           {name}
-          <span id={`${id}-author`} className={styles.caption}>
-            {author}
-          </span>
+          <span className={styles.caption}>{author}</span>
         </span>
       ) : (
         <CaptionedPhoto
           src={photo}
           caption={author}
-          captionId={`${id}-author`}
           onBroken={() => {
             setBroken(photo);
           }}
         />
       )}
       <span className={styles.body}>
-        {photo !== null && name}
-        <span id={`${id}-facts`}>
-          <Facts>
-            {totalMinutes !== null && <Fact icon="tiempo">{durationOf(intl, totalMinutes)}</Fact>}
-            {difficulty !== null && <DifficultyFact level={difficulty} />}
-          </Facts>
-        </span>
+        {photo !== null && (
+          <span>
+            {name}
+            <span className={styles.heard}>{author}</span>
+          </span>
+        )}
+        <Facts>
+          {totalMinutes !== null && <Fact icon="tiempo">{durationOf(intl, totalMinutes)}</Fact>}
+          {difficulty !== null && <DifficultyFact level={difficulty} />}
+        </Facts>
         <span className={styles.allergens}>
-          <CardAllergens recipe={recipe} id={id} />
+          <CardAllergens recipe={recipe} />
         </span>
       </span>
     </RouteLink>
@@ -106,31 +95,23 @@ function RecipeCard({ recipe, byline }: { recipe: PublicRecipeSummary; byline: b
 interface CaptionedPhotoProps {
   src: string;
   caption: ReactNode;
-  captionId: string;
   onBroken: () => void;
 }
 
 /** The photo with its author over it or, when it would not be read there, under it (G1 § 7). */
-function CaptionedPhoto({ src, caption, captionId, onBroken }: CaptionedPhotoProps) {
+function CaptionedPhoto({ src, caption, onBroken }: CaptionedPhotoProps) {
   const frame = useRef<HTMLSpanElement>(null);
   const copy = useRef<HTMLSpanElement>(null);
   const below = useCaptionBelow(frame, copy);
   return (
-    <span className={styles.photo}>
+    <span aria-hidden="true" className={styles.photo}>
       <span ref={frame} className={styles.frame}>
         <RecipePhoto src={src} alt="" size="card" onBroken={onBroken} />
-        <span
-          ref={copy}
-          aria-hidden="true"
-          className={[styles.caption, styles.over, styles.copy].join(' ')}
-        >
+        <span ref={copy} className={[styles.caption, styles.over, styles.copy].join(' ')}>
           {caption}
         </span>
       </span>
-      <span
-        id={captionId}
-        className={[styles.caption, below ? styles.below : styles.over].join(' ')}
-      >
+      <span className={[styles.caption, below ? styles.below : styles.over].join(' ')}>
         {caption}
       </span>
     </span>
@@ -141,11 +122,11 @@ function CaptionedPhoto({ src, caption, captionId, onBroken }: CaptionedPhotoPro
  * What a card says of the allergens (h4 of M4): what the recipe declares, and that there can be more, or
  * that nobody knows, while Cocotta does not know some ingredient. Never that it has none.
  */
-function CardAllergens({ recipe, id }: { recipe: PublicRecipeSummary; id: string }) {
+function CardAllergens({ recipe }: { recipe: PublicRecipeSummary }) {
   const { allergens, unknownIngredients: n } = recipe;
   return (
     <>
-      <span id={`${id}-allergens`} className={styles.tag}>
+      <span className={styles.tag}>
         {allergens.status === 'declared' ? (
           <AllergenTag kind="contains" allergens={allergens.allergens} more={n > 0} />
         ) : n > 0 ? (
@@ -155,7 +136,7 @@ function CardAllergens({ recipe, id }: { recipe: PublicRecipeSummary; id: string
         )}
       </span>
       {n > 0 && (
-        <span id={`${id}-doubt`} className={styles.doubt}>
+        <span className={styles.doubt}>
           <Icon name="triangle-alert" />
           <span>
             <FormattedMessage id="receta.tarjeta.desconocidos" values={{ n }} />
