@@ -8,7 +8,6 @@ import {
 } from '../features/accessibility-settings/accessibility-settings-container';
 import { createAccessibilitySheetOpener } from '../features/accessibility-settings/accessibility-sheet-opener';
 import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
-import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
 import {
   CONFIRM_DELETION_PATH,
@@ -16,9 +15,12 @@ import {
 } from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import { CardBack } from '../features/recipes/card-back';
+import { HomeContainer } from '../features/recipes/home-container';
 import {
   EDIT_RECIPE_PATH,
   EDIT_RECIPE_PATHS,
+  EXPLORE_LATEST_PATH,
+  EXPLORE_QUICK_PATH,
   NEW_RECIPE_PATHS,
   PROFILE_PATH,
   RECIPE_PATH,
@@ -43,9 +45,8 @@ import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
 import type { Session } from '../shared/session/session';
 import { SessionProvider, useSession } from '../shared/session/session-provider';
-import { ButtonLink } from '../shared/ui/atoms/button-link/button-link';
 import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
-import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
+import { ScreenFocus } from '../shared/ui/screen/screen-focus';
 import styles from './app.module.css';
 import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } from './route-guard';
 
@@ -96,6 +97,11 @@ const MyRecipesContainer = lazy(() =>
 const RecipePage = lazy(() =>
   import('../features/recipes/recipe-page').then((module) => ({
     default: module.RecipePage,
+  })),
+);
+const ExploreContainer = lazy(() =>
+  import('../features/recipes/explore-container').then((module) => ({
+    default: module.ExploreContainer,
   })),
 );
 const ProfileContainer = lazy(() =>
@@ -174,12 +180,6 @@ function RecipeBack() {
   return <CardBack fallback={signedOut ? '/' : RECIPES_PATH} />;
 }
 
-/** The way to «Mis recetas» from the home page, with a session, until M4 brings the tab bar (§ 16). */
-function HomeRecipes() {
-  if (useSession().status !== 'signed-in') return null;
-  return <ButtonLink href={RECIPES_PATH} labelId="recetas.titulo" icon="book" size="detail" />;
-}
-
 export function App({ apiClient, session, reportError }: AppProps) {
   const [accessibilitySync] = useState(() =>
     createAccessibilitySync({ session, client: apiClient, reportError }),
@@ -207,9 +207,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 <Route path={RECIPE_PATH}>
                   <RecipeBack />
                 </Route>
-                <Route path={PROFILE_PATH}>
-                  <CardBack fallback="/" />
-                </Route>
+                {[PROFILE_PATH, EXPLORE_LATEST_PATH, EXPLORE_QUICK_PATH].map((path) => (
+                  <Route key={String(path)} path={path}>
+                    <CardBack fallback="/" />
+                  </Route>
+                ))}
                 <Route path={EDIT_RECIPE_PATH}>
                   {({ id }) => (
                     <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
@@ -239,13 +241,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                     <UnverifiedEmailGate>
                       <Switch>
                         <Route path="/">
-                          <div className={styles.screen}>
-                            <ScreenTitle home>
-                              <FormattedMessage id="app.name" />
-                            </ScreenTitle>
-                            <HomeRecipes />
-                            <ApiStatusContainer client={apiClient} reportError={reportError} />
-                          </div>
+                          <HomeContainer client={apiClient} reportError={reportError} />
                         </Route>
                         <Route path={SIGN_IN_PATH}>
                           <GuestRoute>
@@ -378,6 +374,23 @@ export function App({ apiClient, session, reportError }: AppProps) {
                           {({ id }) => (
                             <RecipePage id={id} client={apiClient} reportError={reportError} />
                           )}
+                        </Route>
+                        {/* The whole of each list of the home page, which «Ver más» opens. */}
+                        <Route path={EXPLORE_LATEST_PATH}>
+                          <ExploreContainer
+                            key="latest"
+                            list="latest"
+                            client={apiClient}
+                            reportError={reportError}
+                          />
+                        </Route>
+                        <Route path={EXPLORE_QUICK_PATH}>
+                          <ExploreContainer
+                            key="quick"
+                            list="quick"
+                            client={apiClient}
+                            reportError={reportError}
+                          />
                         </Route>
                         {/* The public profile of an alias, for anyone (ADR-0018 § 7). */}
                         <Route path={PROFILE_PATH}>

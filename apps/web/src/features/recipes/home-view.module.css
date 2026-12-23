@@ -1,0 +1,68 @@
+/* The home page (h1 to h3 of M4). All of its values are G1 tokens. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  padding-inline: var(--cc-space-gutter);
+}
+
+/* The header already says «Cocotta» in the same place, so the title is only heard and focused. */
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.block {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--cc-space-stack-sm);
+}
+
+.heading {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
+}
+
+.note {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+.lead {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.empty {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+  justify-items: center;
+  padding-block: var(--cc-space-section);
+  text-align: center;
+}

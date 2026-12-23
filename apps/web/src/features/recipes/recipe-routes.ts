@@ -1,7 +1,7 @@
 // The addresses of the recipes of whoever is signed in (G2 § 16, ADR-0012). They carry the id of a
 // recipe and nothing about it or its author.
 
-/** «Mis recetas» (rc1), which the home page opens until M4 brings the tab bar. */
+/** «Mis recetas» (rc1), which the home page opens until the tab bar comes. */
 export const RECIPES_PATH = '/recipes';
 
 /** «Nueva receta» (rc7 to rc9). */
@@ -99,6 +99,10 @@ export function unsavedKeyFrom(state: unknown): string | undefined {
 export function recipeHref(id: string): string {
   return `${RECIPES_PATH}/${encodeURIComponent(id)}`;
 }
+
+/** The whole of «Novedades» and of «Rápidas», the two lists of the home page (D-HOMEBLOCKS). */
+export const EXPLORE_LATEST_PATH = '/explore/latest';
+export const EXPLORE_QUICK_PATH = '/explore/quick';
 
 /** The public profile of an alias (u1 of M4), as a pattern for the router. */
 export const PROFILE_PATH = /^\/@(?<alias>[^/]+)\/?$/u;

@@ -2,7 +2,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { refuseTheSession, signInWith, uniqueId } from '../support/accounts';
-import { API_URL, EMULATOR_SIGN_UP_URL, HEALTH_URL, WEB_URL } from '../support/environment';
+import { API_URL, EMULATOR_SIGN_UP_URL, WEB_URL } from '../support/environment';
+import { answeredHome, PUBLIC_RECIPES_URL } from '../support/home';
+import { PHOTO } from '../support/recipes';
 import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The four themes of G1, reached the way a person reaches them: through the preferences of the
@@ -15,32 +17,112 @@ const THEMES = [
   { name: 'dark 7:1', colorScheme: 'dark', contrast: 'more', enhanced: true },
 ] as const;
 
-// Each state of the page has its own colors, so each one is checked. The API's answer is held back
-// or refused here only to show a state: what those states mean is tested in `api-status.spec.ts`.
+/** A photo in the storage of Compose, which `publish` gives. */
+const PHOTO_URL = 'http://127.0.0.1:9000/recipe-photos/axe.png';
+
+/** A public recipe, as the API lists it. */
+const recipe = (
+  id: string,
+  title: string,
+  unknownIngredients = 0,
+  photo: string | null = null,
+) => ({
+  id,
+  title,
+  alias: unknownIngredients > 0 ? null : 'marta_cocina',
+  totalMinutes: 25,
+  difficulty: 'easy',
+  photo,
+  allergens:
+    unknownIngredients > 0
+      ? { status: 'not_declared' }
+      : { status: 'declared', allergens: ['gluten', 'milk'] },
+  unknownIngredients,
+});
+
+/** Answers the public lists for the API: what the page shows cannot depend on what is published. */
+async function publish(page: Page, recipes: readonly object[], next: string | null = null) {
+  await page.route(PHOTO_URL, (route) => route.fulfill({ contentType: 'image/png', body: PHOTO }));
+  await page.route(/\/public\/recipes(\?|$)/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { recipes, next },
+    }),
+  );
+}
+
+const PUBLISHED = [
+  recipe('1', 'Tarta de queso tostada', 0, PHOTO_URL),
+  recipe('2', 'Gazpacho de la huerta', 1),
+  recipe('3', 'Crema de calabaza asada'),
+  recipe('4', 'Pizza casera de beicon'),
+  recipe('5', 'Pollo con quinoa y brócoli'),
+];
+
+// Each state of the page has its own colors, so each one is checked. The API's answer is held back,
+// refused or given here only to show a state: what those states mean is tested in `home.spec.ts`.
 const STATES = [
   {
-    name: 'checking',
+    name: 'bringing the recipes of the home page',
     async reach(page: Page) {
-      await page.route(HEALTH_URL, () => {
+      await page.route(/\/public\/recipes/, () => {
         // Never answers, so the page stays in this state while axe looks at it.
       });
       await page.goto('/');
-      await expect(page.getByRole('status')).toContainText('comprobando');
+      await expect(page.getByRole('status')).toContainText('cargando recetas');
     },
   },
   {
-    name: 'answered',
+    name: 'showing the home page (h1)',
     async reach(page: Page) {
+      await publish(page, PUBLISHED);
       await page.goto('/');
-      await expect(page.getByRole('status')).toContainText('la API responde');
+      await expect(answeredHome(page)).toHaveText(['Novedades', 'Rápidas']);
     },
   },
   {
-    name: 'failed',
+    name: 'showing the home page with nothing published (h3)',
     async reach(page: Page) {
-      await page.route(HEALTH_URL, (route) => route.abort('connectionrefused'));
+      await publish(page, []);
+      await page.goto('/');
+      await expect(answeredHome(page)).toHaveText('Todavía no hay recetas');
+    },
+  },
+  {
+    name: 'on the home page, with its failure',
+    async reach(page: Page) {
+      await page.route(/\/public\/recipes/, (route) => route.abort('connectionrefused'));
       await page.goto('/');
       await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    name: 'on the whole of a list',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED, 'more');
+      await page.goto('/explore/quick');
+      await expect(page.getByRole('button', { name: 'Ver más' })).toBeVisible();
+    },
+  },
+  {
+    name: 'on the profile of an alias (u1)',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED);
+      await page.route(/\/public\/profiles\//, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': WEB_URL },
+          json: { alias: 'marta_cocina', recipeCount: 5 },
+        }),
+      );
+      await page.goto('/@marta_cocina');
+      await expect(page.getByText('5 recetas publicadas')).toBeVisible();
+    },
+  },
+  {
+    name: 'on the profile of an alias that has none (u2)',
+    async reach(page: Page) {
+      await page.goto('/@nadie_nunca');
+      await expect(page.getByText('Perfil no disponible')).toBeVisible();
     },
   },
   // c1, «Iniciar sesión» (G2 § 15), at rest and in its states c2 and c3. Its behavior is tested in
@@ -298,8 +380,8 @@ const STATES = [
   {
     name: 'with the session expired (c15)',
     async reach(page: Page) {
-      // The status of the API, asked with the token on the home page, answers 401.
-      await page.route(HEALTH_URL, (route) =>
+      // The public recipes, asked with the token on the home page, answer 401.
+      await page.route(PUBLIC_RECIPES_URL, (route) =>
         route.request().headers().authorization === undefined
           ? route.continue()
           : refuseTheSession(route),

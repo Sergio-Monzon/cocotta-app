@@ -59,12 +59,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
-// D-ACCENTRY and D-SHEETFOCUS: the button at the top right of the page, after its title; the sheet
+// D-ACCENTRY and D-SHEETFOCUS: the button at the top right of the page, after «Cocotta»; the sheet
 // opens with the focus on its title, named and described by its note.
 test('opens the sheet from the header button at the top right, with the focus on its title', async ({
   page,
 }) => {
-  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const title = await page.getByRole('link', { name: 'Cocotta' }).boundingBox();
   const button = await page.getByRole('button', { name: 'Accesibilidad' }).boundingBox();
   if (title === null || button === null) throw new Error('The header is not drawn');
   expect(button.x).toBeGreaterThan(title.x + title.width);

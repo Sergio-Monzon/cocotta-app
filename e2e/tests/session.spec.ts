@@ -8,7 +8,8 @@ import {
   signInWith,
   signUpUnverified,
 } from '../support/accounts';
-import { API_URL, HEALTH_URL, WEB_URL } from '../support/environment';
+import { API_URL, WEB_URL } from '../support/environment';
+import { PUBLIC_RECIPES_URL } from '../support/home';
 import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The session of the web against the Auth emulator of Compose and the API (G2 § 15): «Perfil» and
@@ -92,11 +93,11 @@ test.describe('Ajustes and signing out', () => {
 
 test.describe('When the API refuses the session (c15)', () => {
   // The account of the README is never deleted, so the 401 is the one that `refuseTheSession` gives
-  // to the status of the API asked with its token, a request that the home page makes.
+  // to the public recipes asked with its token, a request that the home page makes.
   test('shows c15 in place of the screen, and «Iniciar sesión otra vez» brings the person back', async ({
     page,
   }) => {
-    await page.route(HEALTH_URL, (route) =>
+    await page.route(PUBLIC_RECIPES_URL, (route) =>
       route.request().headers().authorization === undefined
         ? route.continue()
         : refuseTheSession(route),
@@ -121,7 +122,7 @@ test.describe('When the API refuses the session (c15)', () => {
 
     await expect(page).toHaveURL(`${WEB_URL}/sign-in?next=%2Fsettings`);
     await expect(screenTitle(page)).toHaveText('Iniciar sesión');
-    await page.unroute(HEALTH_URL);
+    await page.unroute(PUBLIC_RECIPES_URL);
     await signInWith(page, await readmeCredentials());
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
     await expect(screenTitle(page)).toHaveText('Ajustes');

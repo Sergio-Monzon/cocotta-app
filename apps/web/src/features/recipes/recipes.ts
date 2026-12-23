@@ -40,6 +40,9 @@ export type RecipeSummary = RecipeListResponse['recipes'][number];
 /** A public recipe as its card shows it. */
 export type PublicRecipeSummary = PublicRecipeListResponse['recipes'][number];
 
+/** A page of a list of them, and where the next one starts, if there is any. */
+export type PublicRecipePage = PublicRecipeListResponse;
+
 /** What a request of the client gives, whether it succeeded or not. */
 interface Reply {
   readonly response: Response;
@@ -132,7 +135,7 @@ interface PublicRecipesQuery {
 export async function loadPublicRecipes(
   { client, reportError }: Dependencies,
   { alias, maxMinutes, after }: PublicRecipesQuery = {},
-): Promise<PublicRecipeListResponse | undefined> {
+): Promise<PublicRecipePage | undefined> {
   const query = {
     ...(alias === undefined ? {} : { alias }),
     ...(maxMinutes === undefined ? {} : { maxMinutes: String(maxMinutes) }),

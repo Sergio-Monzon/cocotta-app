@@ -10,6 +10,11 @@ interface LinkProps {
   href: string;
   /** The id in the catalog of where it goes, which is also its accessible name. */
   labelId: MessageId;
+  /**
+   * The id in the catalog of a longer accessible name, which starts with the text (WCAG 2.5.3), for one
+   * whose text needs what is around it, as «Ver más» does.
+   */
+  nameId?: MessageId;
   /** The values of an ICU message, such as `{ autoria: 'propia' }` in `celebrar.comentar.enlace`. */
   values?: Record<string, string | number>;
   /** What its entry of the history carries, such as which screen opened it. Never about a person. */
@@ -40,16 +45,17 @@ function isAppPath(href: string): boolean {
  * are the browser's. A file that the server serves, such as `/licenses/…`, is no screen of the app,
  * so its link goes with `external`.
  */
-export function Link({ href, labelId, values, state, external = false }: LinkProps) {
+export function Link({ href, labelId, nameId, values, state, external = false }: LinkProps) {
   const intl = useIntl();
   const text = intl.formatMessage({ id: labelId }, values);
+  const name = nameId === undefined ? undefined : intl.formatMessage({ id: nameId });
   if (!external) {
     return isAppPath(href) ? (
-      <RouteLink href={href} state={state} className={styles.link}>
+      <RouteLink href={href} state={state} className={styles.link} aria-label={name}>
         {text}
       </RouteLink>
     ) : (
-      <a href={href} className={styles.link}>
+      <a href={href} className={styles.link} aria-label={name}>
         {text}
       </a>
     );
@@ -61,7 +67,7 @@ export function Link({ href, labelId, values, state, external = false }: LinkPro
       className={styles.link}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={intl.formatMessage({ id: 'comun.enlace_externo.a11y' }, { texto: text })}
+      aria-label={intl.formatMessage({ id: 'comun.enlace_externo.a11y' }, { texto: name ?? text })}
     >
       {text}
       <Icon name="external-link" />

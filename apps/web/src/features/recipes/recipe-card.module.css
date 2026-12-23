@@ -182,3 +182,13 @@
   flex: none;
   height: 1lh;
 }
+
+/* The author after the title, for whoever does not see it over the photo. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

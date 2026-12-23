@@ -77,7 +77,7 @@ describe('Status', () => {
   // G2 § 0.5: the node of the live region is on the page before its text changes, so a screen reader
   // announces the change. Also when an error follows a polite message in the same place.
   it('puts a message that arrives later in a live region that was already on the page', () => {
-    const { rerender } = renderStatus('info', <FormattedMessage id="api.estado.cargando" />);
+    const { rerender } = renderStatus('info', <FormattedMessage id="explorar.cargando" />);
     const alert = screen.getByRole('alert');
 
     rerender(
