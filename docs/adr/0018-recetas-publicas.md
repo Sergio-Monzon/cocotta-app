@@ -75,8 +75,8 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 ### 6. Que no salga en Google
 
 - **Indexar** es lo que hace un buscador como Google: recorre las páginas públicas y las guarda para enseñarlas en sus resultados.
-- **La demo pide que no lo hagan** (D-NOINDEX), con la cabecera `X-Robots-Tag: noindex` en todas las páginas. Es una preproducción: quien tenga la dirección entra igual, y quien busque en Google no la encuentra.
-- **Sin `robots.txt` que cierre el paso:** un buscador que no puede entrar tampoco lee la cabecera, y puede enseñar la dirección igual.
+- **La demo pide que no lo hagan** (D-NOINDEX), con la cabecera `X-Robots-Tag: noindex` en todas las páginas. Es una preproducción: quien tenga la dirección entra igual, y quien busque en Google no la encuentra. Se quita al salir a producción, junto con lo que Lighthouse deja de medir por ella ([ADR-0007](0007-despliegue.md#lighthouse)).
+- **Sin `robots.txt` que cierre el paso:** un buscador que no puede entrar tampoco lee la cabecera, y puede enseñar la dirección igual. El que hay deja entrar a todos.
 
 ### 7. Las direcciones de la web
 
