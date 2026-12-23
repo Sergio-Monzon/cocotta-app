@@ -1,6 +1,6 @@
 # ADR-0018 · Lo público: quién lo lee, cómo se publica una receta y qué queda al borrar la cuenta
 
-**Estado:** propuesta · **Fecha:** 2026-12-23 · **Decide:** Product Owner · **Registro:** M4 (T1), con las decisiones del PO del 23/12/2026 D-PUBLICREAD, D-READMEPUBLISH, D-ALLERGENCHECK, D-AVATAR y D-HOMEBLOCKS, y las elecciones técnicas de Claude que siguen · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md), [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0016](0016-fotos-de-las-recetas.md) y [ADR-0017](0017-limites-de-peticiones-y-cuotas.md)
+**Estado:** propuesta · **Fecha:** 2026-12-23 · **Decide:** Product Owner · **Registro:** M4 (T1), con las decisiones del PO del 23/12/2026 D-PUBLICREAD, D-READMEPUBLISH, D-ALLERGENCHECK, D-INGALLERGENS, D-AVATAR y D-HOMEBLOCKS, y las elecciones técnicas de Claude que siguen · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md), [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0016](0016-fotos-de-las-recetas.md) y [ADR-0017](0017-limites-de-peticiones-y-cuotas.md)
 
 ## Contexto
 
@@ -36,28 +36,38 @@
 - **Una receta ya pública no puede quedar a medias:** si al guardarla faltan los pasos o la dificultad, 409 `RECIPE_NOT_PUBLISHABLE`. Se puede volver privada y seguir.
 - **Si cambian los ingredientes o los alérgenos añadidos,** guardar una receta pública vuelve a pedir la casilla. La API compara lo guardado con lo que llega, así que la web no puede saltárselo. Las cantidades no cuentan.
 - **Los ingredientes desconocidos no impiden publicar.** La receta lleva su aviso, y el filtro de alérgenos no la enseña (ADR-0015).
-- **Con alguno desconocido, la pantalla de publicar deja declarar alérgenos,** con las mismas casillas que el formulario. Lo marcado viaja en la misma petición y se guarda en la misma transacción que la publicación: nunca se publica sin ello. El aviso sigue, porque marcar suma lo que la persona sabe y no confirma el resto.
+- **Con alguno desconocido, la pantalla de publicar deja indicar sus alérgenos,** uno a uno, igual que el formulario (§ 3). Lo indicado viaja en la misma petición y se guarda en la misma transacción que la publicación: nunca se publica sin ello. Si cambia un alérgeno, la casilla se vuelve a pedir.
 
-### 3. De pública a privada, y otra vez a pública
+### 3. Los alérgenos de un ingrediente desconocido
+
+Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERGENS, decisión del PO del 23/12/2026: «Por cada ingrediente no registrado en cocotta debes de poder indicar los alérgenos»).
+
+- **Cada ingrediente fuera de la lista lleva los suyos,** en su línea de `recipe_ingredients`. Así la receta dice de dónde sale cada uno, «Gluten: por preparado de la abuela», y al quitar el ingrediente se van con él.
+- **Los indica quien escribe la receta,** y así se dice: «según quien escribió la receta».
+- **El aviso no se va, y el filtro sigue sin enseñar la receta.** Indicar el gluten no dice nada de los otros trece.
+- **Un ingrediente de la lista no los admite:** los suyos los pone Cocotta (D-ALLERGENLOCK). Si un ingrediente desconocido entra después en la lista, conserva los que indicó la persona junto a los de la lista: ante la duda, no se quita ninguno.
+- **Las recetas de M3 no pierden ninguno.** Con un solo ingrediente desconocido, la migración le pasa los que valían para toda la receta. Con varios, o con ninguno, no se puede saber de cuál son: siguen en la receta, como «añadidos a la receta», hasta que su autor los reparta o los quite.
+
+### 4. De pública a privada, y otra vez a pública
 
 - **Se puede cambiar las veces que haga falta,** y solo lo hace su autor. Al publicarla de nuevo se comprueba todo otra vez, también la casilla, y la receta vuelve a salir como nueva en «Novedades».
 - **Al volverla privada, deja de verse en la siguiente petición.** La API responde lo público con `Cache-Control: no-store`, y nadie guarda una copia por el camino.
 - **La foto puede verse hasta una hora más** por quien ya tenía su enlace (ADR-0016). El cubo sigue siendo privado, y nadie recibe un enlace nuevo.
 
-### 4. Borrar la cuenta
+### 5. Borrar la cuenta
 
 - **Las recetas privadas se borran** con la cuenta, como hasta ahora.
 - **Las públicas se quedan, sin foto y a nombre de «Usuario eliminado»** (D-DELETE), para no romper las colecciones de otras personas. La pantalla de borrar la cuenta ya lo dice desde M2.
 - **Lo hace la base de datos,** con un disparador y en la misma transacción. Separa la receta de la cuenta: `account_id` pasa a poder estar vacío, y una restricción solo lo admite en una receta pública. No queda ningún dato que lleve de vuelta a la persona, salvo lo que ella escribiera en el texto.
 - **Ya nadie puede cambiarla ni retirarla** desde la aplicación. Quien quiera que desaparezca debe volverla privada o borrarla antes.
 
-### 5. Que no salga en Google
+### 6. Que no salga en Google
 
 - **Indexar** es lo que hace un buscador como Google: recorre las páginas públicas y las guarda para enseñarlas en sus resultados.
 - **La demo pide que no lo hagan** (D-NOINDEX), con la cabecera `X-Robots-Tag: noindex` en todas las páginas. Es una preproducción: quien tenga la dirección entra igual, y quien busque en Google no la encuentra.
 - **Sin `robots.txt` que cierre el paso:** un buscador que no puede entrar tampoco lee la cabecera, y puede enseñar la dirección igual.
 
-### 6. Las direcciones de la web
+### 7. Las direcciones de la web
 
 - **`/recipes/{id}` es la misma para todos:** su autor ve la suya, con «Editar», y los demás, la pública. Así se puede copiar de la barra y compartir.
 - **`/@alias`** es el perfil público, y **`/`**, la portada con «Rápidas» y «Novedades» (D-HOMEBLOCKS).
@@ -72,6 +82,7 @@
 | Que la cuenta del README no publique | Lo recomendaba Claude, por lo mismo. El PO acepta el riesgo en una preproducción |
 | Las mismas rutas `/recipes`, con sesión opcional | Cada consulta tendría dos reglas de acceso, y olvidar una enseñaría una receta privada |
 | Filtrar lo público en cada consulta, sin vista | Depende de que nadie lo olvide nunca |
+| Seguir declarando los alérgenos para toda la receta | No dice qué ingrediente los lleva, y al quitarlo se quedan |
 | La casilla de alérgenos solo con ingredientes desconocidos | No detecta una harina mal elegida, que es el caso peligroso |
 | Copiar la receta al publicarla | Habría dos versiones, y corregir una dejaría la otra con el error |
 | Borrar también las recetas públicas con la cuenta | D-DELETE ya lo decidió, y rompería las colecciones |
