@@ -122,7 +122,7 @@ const STATES = [
     name: 'on the profile of an alias that has none (u2)',
     async reach(page: Page) {
       await page.goto('/@nadie_nunca');
-      await expect(page.getByText('Perfil no disponible')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Perfil no disponible' })).toBeVisible();
     },
   },
   // c1, «Iniciar sesión» (G2 § 15), at rest and in its states c2 and c3. Its behavior is tested in

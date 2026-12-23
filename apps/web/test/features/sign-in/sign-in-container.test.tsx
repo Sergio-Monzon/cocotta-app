@@ -6,6 +6,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import { GuestRoute } from '../../../src/app/route-guard';
 import {
   ACCOUNT_DELETED_STATE,
+  CHECK_RECIPE_STATE,
   SIGNED_OUT_STATE,
   typedEmailState,
 } from '../../../src/features/sign-in/return-path';
@@ -487,5 +488,20 @@ describe('SignInContainer', () => {
       expect(reported).not.toContain(EMAIL);
       expect(reported).not.toContain(PASSWORD);
     });
+  });
+});
+
+// n2 of M4: from a recipe that cannot be shown, which may not be the person's own.
+describe('c1 from a recipe that is not available', () => {
+  const LEAD = 'Al entrar, comprobaremos si puedes ver la receta.';
+
+  it('says what signing in is for', async () => {
+    await openInHistory(CHECK_RECIPE_STATE);
+    expect(screen.getByText(LEAD)).toBeDefined();
+  });
+
+  it('says nothing of it from anywhere else', async () => {
+    await openInHistory(null);
+    expect(screen.queryByText(LEAD)).toBeNull();
   });
 });

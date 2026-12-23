@@ -35,6 +35,9 @@ type Story = StoryObj<typeof meta>;
 /** c1: the email, the password with its eye, «Iniciar sesión» and the two links. */
 export const AtRest: Story = {};
 
+/** n2 of M4: from a recipe that is not available. */
+export const FromUnavailableRecipe: Story = { args: { checksRecipe: true } };
+
 /** c2: the neutral error, which never says which field was wrong (AUTH-2). */
 export const WrongCredentials: Story = { args: { errorId: 'sesion.iniciar.error' } };
 

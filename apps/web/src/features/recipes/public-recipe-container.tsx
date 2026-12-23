@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
 import { PublicRecipeView, RecipeUnavailableView } from './public-recipe-view';
 import { recipeHref } from './recipe-routes';
 import { RecipeNoticeView } from './recipe-view';
@@ -39,17 +40,22 @@ export function PublicRecipeContainer({
     };
   }, [client, reportError, id, attempt]);
 
-  if (load.kind === 'loaded') return <PublicRecipeView recipe={load.recipe} />;
-  if (load.kind === 'missing') {
-    return <RecipeUnavailableView signInFor={signedOut ? recipeHref(id) : undefined} />;
-  }
   return (
-    <RecipeNoticeView
-      status={load.kind}
-      onRetry={() => {
-        setLoad({ kind: 'loading' });
-        setAttempt((count) => count + 1);
-      }}
-    />
+    <>
+      {load.kind === 'loaded' ? (
+        <PublicRecipeView recipe={load.recipe} />
+      ) : load.kind === 'missing' ? (
+        <RecipeUnavailableView signInFor={signedOut ? recipeHref(id) : undefined} />
+      ) : (
+        <RecipeNoticeView
+          status={load.kind}
+          onRetry={() => {
+            setLoad({ kind: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
+        />
+      )}
+      <ArrivalHeard arrived={load.kind === 'loaded' || load.kind === 'missing'} />
+    </>
   );
 }

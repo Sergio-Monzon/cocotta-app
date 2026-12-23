@@ -59,6 +59,12 @@ export const SIGNED_OUT_STATE = Object.freeze({ cocotta: 'signed-out' });
  */
 export const ACCOUNT_DELETED_STATE = Object.freeze({ cocotta: 'account-deleted' });
 
+/**
+ * The state of the history with which c1 opens from a recipe that is not available, which may be the
+ * person's own: c1 says that signing in is to find out (n2 of M4).
+ */
+export const CHECK_RECIPE_STATE = Object.freeze({ cocotta: 'check-recipe' });
+
 /** Whether the state of the history carries the mark `cocotta` of one of the states above. */
 function marked(state: unknown, mark: string): boolean {
   return (
@@ -74,6 +80,11 @@ export function arrivedSignedOut(state: unknown): boolean {
 /** Whether c1 opens after the account of the person was deleted, from the state of the history. */
 export function arrivedAccountDeleted(state: unknown): boolean {
   return marked(state, ACCOUNT_DELETED_STATE.cocotta);
+}
+
+/** Whether c1 opens from a recipe that is not available, from the state of the history. */
+export function arrivedToCheckRecipe(state: unknown): boolean {
+  return marked(state, CHECK_RECIPE_STATE.cocotta);
 }
 
 const TYPED_EMAIL = 'typed-email';

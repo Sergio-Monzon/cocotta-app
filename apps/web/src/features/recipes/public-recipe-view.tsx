@@ -6,7 +6,7 @@ import { Avatar } from '../../shared/ui/atoms/avatar/avatar';
 import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { Link } from '../../shared/ui/atoms/link/link';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
-import { signInHref } from '../sign-in/return-path';
+import { CHECK_RECIPE_STATE, signInHref } from '../sign-in/return-path';
 import styles from './public-recipe-view.module.css';
 import { RecipeReading } from './recipe-reading';
 import { FROM_CARD_STATE, profileHref } from './recipe-routes';
@@ -55,7 +55,7 @@ function Author({ alias }: { alias: string | null }) {
  * What takes the place of a recipe that nobody can see (r2 of M4): a private one, a deleted one and one
  * that never was say the same, so that nobody learns which of the three it is (ADR-0018).
  * Without a session it may be the person's own private one, so with `signInFor`, the address to come back
- * to, it also offers signing in.
+ * to, it offers signing in first. It never says that it is there: only what to do if it is theirs.
  */
 export function RecipeUnavailableView({ signInFor }: { signInFor?: string | undefined }) {
   return (
@@ -64,17 +64,28 @@ export function RecipeUnavailableView({ signInFor }: { signInFor?: string | unde
         <FormattedMessage id="receta.no_disponible.titulo" />
       </ScreenTitle>
       <p className={screen.lead}>
-        <FormattedMessage id="receta.no_disponible.texto" />
+        <FormattedMessage
+          id={
+            signInFor === undefined
+              ? 'receta.no_disponible.texto'
+              : 'receta.no_disponible.texto.sin_sesion'
+          }
+        />
       </p>
-      <ButtonLink href="/" labelId="receta.no_disponible.accion" size="detail" />
       {signInFor !== undefined && (
         <ButtonLink
           href={signInHref(signInFor)}
           labelId="sesion.iniciar.boton"
-          variant="secondary"
           size="detail"
+          state={CHECK_RECIPE_STATE}
         />
       )}
+      <ButtonLink
+        href="/"
+        labelId="receta.no_disponible.accion"
+        variant={signInFor === undefined ? 'primary' : 'secondary'}
+        size="detail"
+      />
     </div>
   );
 }

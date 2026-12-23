@@ -219,6 +219,17 @@ export async function onboardingAnswerOf(
   return ((await me.json()) as { onboardingAnswer: unknown }).onboardingAnswer;
 }
 
+/** A verified account that already answered the question of onboarding, so signing in brings it back. */
+export async function signUpOnboarded(request: APIRequestContext): Promise<TestAccount> {
+  const account = await signUpVerified(request);
+  const saved = await request.patch(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+    data: { onboardingAnswer: 'gusto' },
+  });
+  expect(saved.ok()).toBe(true);
+  return account;
+}
+
 /** An ID token of the emulator for an account, as the web SDK gets one when it signs in. */
 export async function idTokenOf(
   request: APIRequestContext,

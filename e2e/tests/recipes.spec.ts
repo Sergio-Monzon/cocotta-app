@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { signInWith, signUpVerified, type TestAccount } from '../support/accounts';
+import { signInWith, signUpOnboarded, signUpVerified, type TestAccount } from '../support/accounts';
 import { WEB_URL } from '../support/environment';
 import { PHOTO, recipesOf } from '../support/recipes';
 
@@ -377,6 +377,42 @@ test.describe('the recipes of an account', () => {
     await owner.unpublish(id);
     await page.reload();
     await expect(title(page)).toHaveText('Receta no disponible');
+    await other.close();
+  });
+
+  // n1 to n4 of M4: the page cannot say that the recipe is there, only let its author in.
+  test('lets the author of a private recipe sign in from its address, and nobody else see it', async ({
+    page,
+    request,
+    browser,
+  }) => {
+    const account = await signUpOnboarded(request);
+    const id = await (await recipesOf(request, account)).create();
+    const main = page.getByRole('main');
+
+    await page.goto(`/recipes/${id}`);
+    await expect(title(page)).toHaveText('Receta no disponible');
+    await expect(main.getByRole('status').filter({ hasText: 'Receta no disponible' })).toHaveCount(
+      1,
+    );
+    await main.getByRole('link', { name: 'Iniciar sesión' }).click();
+    await expect(page.getByText('Al entrar, comprobaremos si puedes ver la receta.')).toBeVisible();
+    await signInWith(page, account);
+
+    await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+    await expect(title(page)).toHaveText('Croquetas de jamón');
+    // The form it already sent is not behind.
+    await page.goBack();
+    await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+
+    const other = await browser.newPage();
+    await other.goto(`/recipes/${id}`);
+    await other.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' }).click();
+    await signInWith(other, await signUpOnboarded(request));
+    await expect(other).toHaveURL(`${WEB_URL}/recipes/${id}`);
+    await expect(title(other)).toHaveText('Receta no disponible');
+    await expect(other.getByRole('link', { name: 'Ver otras recetas' })).toBeVisible();
+    await expect(other.getByRole('link', { name: 'Iniciar sesión' })).toHaveCount(0);
     await other.close();
   });
 

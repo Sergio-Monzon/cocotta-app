@@ -89,7 +89,7 @@ describe('the public profile of an alias', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Recetas' })).toBeDefined();
     expect(await screen.findAllByRole('listitem')).toHaveLength(2);
     // Whose they are is already said.
-    expect(screen.getAllByText(/marta_cocina/)).toHaveLength(1);
+    expect(screen.getAllByText(/marta_cocina/, { ignore: '[role="status"]' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
   });
 
@@ -164,6 +164,9 @@ describe('the public profile of an alias', () => {
     expect(await title()).toBe('Perfil no disponible');
     expect(screen.getByText('Esta cuenta no está disponible.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Ver otras recetas' }).getAttribute('href')).toBe('/');
+    expect(screen.getAllByRole('status').map((one) => one.textContent)).toContain(
+      'Perfil no disponible',
+    );
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -183,6 +186,10 @@ describe('the public profile of an alias', () => {
 
     expect(await title()).toBe('@marta_cocina');
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    // The focus already says it: once is enough.
+    expect(screen.queryAllByRole('status').map((one) => one.textContent)).not.toContain(
+      '@marta_cocina',
+    );
   });
 
   it.each([
