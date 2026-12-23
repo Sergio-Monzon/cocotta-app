@@ -420,12 +420,11 @@ describe('the page of a recipe (rc4 and rc5)', () => {
   it('says the same of a recipe that never was and of someone else’s', async () => {
     const { reportError } = open('/recipes/other', {
       'GET /recipes/other': json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404),
+      'GET /public/recipes/other': json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404),
     });
 
-    expect((await title()).textContent).toBe('No encontramos esta receta');
-    expect(screen.getByRole('link', { name: 'Ir a mis recetas' }).getAttribute('href')).toBe(
-      '/recipes',
-    );
+    expect((await title()).textContent).toBe('Receta no disponible');
+    expect(screen.getByRole('link', { name: 'Ver otras recetas' }).getAttribute('href')).toBe('/');
     expect(reportError).not.toHaveBeenCalled();
   });
 

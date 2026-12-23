@@ -12,6 +12,7 @@ import {
   peekRecipeNotice,
   type RecipeNotice,
 } from './recipe-handover';
+import { PublicRecipeContainer } from './public-recipe-container';
 import { recipeHref, RECIPES_PATH } from './recipe-routes';
 import {
   RecipeNoticeView,
@@ -41,7 +42,8 @@ interface Asked {
 }
 
 /**
- * The page of a recipe at `/recipes/:id`, behind `RequireSession`. Once the recipe is deleted it goes
+ * The page of a recipe for whoever is signed in (`RecipePage`): their own, or the public one of someone
+ * else. Once the recipe is deleted it goes
  * to «Mis recetas», in its place in the history, so that «Atrás» never comes back to a recipe that is
  * no longer there. Made private, it stays, and says so (D-PUBLISHFLOW).
  */
@@ -133,6 +135,10 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
     }
   }
 
+  // Someone else's, if it is public. Otherwise the page says that it is not there (r2 of M4).
+  if (load.kind === 'missing') {
+    return <PublicRecipeContainer id={id} client={client} reportError={reportError} />;
+  }
   if (load.kind !== 'loaded') {
     return (
       <RecipeNoticeView

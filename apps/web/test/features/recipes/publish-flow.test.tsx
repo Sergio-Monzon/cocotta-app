@@ -1025,11 +1025,12 @@ describe('the page of one’s own recipe', () => {
       ...WELL,
       [read]: json(PUBLIC),
       [WITHDRAW]: refusal(404, 'RECIPE_NOT_FOUND'),
+      [`GET /public/recipes/${ID}`]: refusal(404, 'RECIPE_NOT_FOUND'),
     });
     await screen.findByText('Pública');
     press(HIDE);
     confirm();
-    expect(await screen.findByText('No encontramos esta receta')).toBeDefined();
+    expect(await screen.findByText('Receta no disponible')).toBeDefined();
   });
 
   it('copies its address, and says when it could not', async () => {

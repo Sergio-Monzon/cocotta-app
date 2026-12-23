@@ -91,9 +91,9 @@ const MyRecipesContainer = lazy(() =>
     default: module.MyRecipesContainer,
   })),
 );
-const RecipeContainer = lazy(() =>
-  import('../features/recipes/recipe-container').then((module) => ({
-    default: module.RecipeContainer,
+const RecipePage = lazy(() =>
+  import('../features/recipes/recipe-page').then((module) => ({
+    default: module.RecipePage,
   })),
 );
 const NewRecipeContainer = lazy(() =>
@@ -158,6 +158,12 @@ function HeaderAccessibility(props: Omit<AccessibilitySettingsContainerProps, 'w
   return <AccessibilitySettingsContainer {...props} withAccount={signedIn} />;
 }
 
+/** «Volver» of the page of a recipe: to «Mis recetas», or home for whoever has none. */
+function RecipeBack() {
+  const signedOut = useSession().status === 'signed-out';
+  return <IconLink href={signedOut ? '/' : RECIPES_PATH} name="atras" labelId="comun.volver" />;
+}
+
 /** The way to «Mis recetas» from the home page, with a session, until M4 brings the tab bar (§ 16). */
 function HomeRecipes() {
   if (useSession().status !== 'signed-in') return null;
@@ -189,7 +195,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                     § 16, rc4 and rc7), and on the form that changes one, which goes to its page.
                     The review goes back to the screen that opened it. */}
                 <Route path={RECIPE_PATH}>
-                  <IconLink href={RECIPES_PATH} name="atras" labelId="comun.volver" />
+                  <RecipeBack />
                 </Route>
                 <Route path={EDIT_RECIPE_PATH}>
                   {({ id }) => (
@@ -315,9 +321,8 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             />
                           </RequireSession>
                         </Route>
-                        {/* «Mis recetas» and the page of a recipe (G2 § 16), which only their author
-                            opens until M4 brings the public one: the API answers the same to a recipe of someone else as to one that
-                            never was. */}
+                        {/* «Mis recetas» (G2 § 16). The page of a recipe, below, needs no session: whoever did
+                            not write it sees it if it is public (ADR-0018 § 7). */}
                         <Route path={RECIPES_PATH}>
                           <RequireSession>
                             <MyRecipesContainer
@@ -358,16 +363,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         </Route>
                         <Route path={RECIPE_PATH}>
                           {({ id }) => (
-                            <RequireSession>
-                              {/* By its id, so that another recipe starts from nothing. */}
-                              <RecipeContainer
-                                key={id}
-                                id={id}
-                                client={apiClient}
-                                reportError={reportError}
-                                accountId={session.accountId}
-                              />
-                            </RequireSession>
+                            <RecipePage id={id} client={apiClient} reportError={reportError} />
                           )}
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account

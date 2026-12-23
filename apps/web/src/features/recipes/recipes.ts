@@ -4,8 +4,10 @@
 // takes the place of the screen (ADR-0011).
 import {
   ingredientSearchResponseSchema,
+  publicRecipeResponseSchema,
   recipeListResponseSchema,
   recipeResponseSchema,
+  type PublicRecipeResponse,
   type RecipeListResponse,
   type RecipeRequest,
   type RecipeResponse,
@@ -82,6 +84,30 @@ export async function loadRecipe(
     return { kind: isMissing(reply) ? 'missing' : 'failed' };
   }
   const recipe = recipeResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
+  if (recipe.success) return { kind: 'loaded', recipe: recipe.data };
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return { kind: 'failed' };
+}
+
+export type PublicRecipeOutcome =
+  | { readonly kind: 'loaded'; readonly recipe: PublicRecipeResponse }
+  /** Nobody can see it: it is private, it was deleted or it never was (ADR-0018). */
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'failed' };
+
+/** A recipe that its author published, as anyone sees it, with a session or without it. */
+export async function loadPublicRecipe(
+  { client, reportError }: Dependencies,
+  id: string,
+): Promise<PublicRecipeOutcome> {
+  const reply = await replyOf(client.GET('/public/recipes/{id}', { params: { path: { id } } }));
+  if (reply === 'unanswered') return { kind: 'failed' };
+  if (reply !== 'unreadable' && !reply.response.ok) {
+    return { kind: isMissing(reply) ? 'missing' : 'failed' };
+  }
+  const recipe = publicRecipeResponseSchema.safeParse(
+    reply === 'unreadable' ? undefined : reply.data,
+  );
   if (recipe.success) return { kind: 'loaded', recipe: recipe.data };
   reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
   return { kind: 'failed' };
