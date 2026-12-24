@@ -1244,30 +1244,22 @@ for (const theme of THEMES) {
       );
     });
 
-    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» or
-    // «Perfil» in the header is already there, empty, at the touch size, so that the header does not
-    // move when the session is known. «Iniciar sesión» fills it at least that tall, and «Perfil»
-    // exactly, as a header icon button.
-    test('keeps the place of the session at the touch size while it is empty', async ({ page }) => {
-      await openStory(page, 'features-sessionslot--unknown', theme);
-      const touch = await pxOf(page, '--cc-size-touch-min');
+    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» in
+    // the header is already there, empty, at the touch size, so that the header does not move when the
+    // session is known. With a session it stays so: the way to Ajustes is a tab (M4).
+    for (const status of ['unknown', 'signed-in']) {
+      test(`keeps the place of the session, empty, at the touch size: ${status}`, async ({
+        page,
+      }) => {
+        await openStory(page, `features-sessionslot--${status}`, theme);
+        const touch = await pxOf(page, '--cc-size-touch-min');
 
-      const place = page.locator('#storybook-root > *').first();
+        const place = page.locator('#storybook-root > *').first();
 
-      expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
-      await expect(place.locator('*')).toHaveCount(0);
-    });
-
-    test('fills the place of the session with «Perfil», at the touch size', async ({ page }) => {
-      await openStory(page, 'features-sessionslot--signed-in', theme);
-      const touch = await pxOf(page, '--cc-size-touch-min');
-
-      const place = await boxOf(page.locator('#storybook-root > *').first());
-      const profile = await boxOf(page.getByRole('link', { name: 'Perfil' }));
-
-      expect(profile).toMatchObject({ width: touch, height: touch });
-      expect(place).toMatchObject({ width: touch, height: touch });
-    });
+        expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
+        await expect(place.locator('*')).toHaveCount(0);
+      });
+    }
 
     test('fills the place of the session with «Iniciar sesión», at least at the touch size', async ({
       page,
