@@ -32,7 +32,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T6a — Buscar y filtrar en la API (S4, S5 y S9; ADR-0018 § 8). Ruta: directa. Riesgo alto: decide qué recetas se enseñan a quien excluye un alérgeno.
 - [x] T6b — Buscar y filtrar en la web, b1 a b8 (S4 y S5; ADR-0012). Ruta: directa. Commits `c354fd0` y `94ee600`.
 - [x] T6c — `judgment-day` del filtro de alérgenos, en la API y en la web, una ronda (S5). Aprobado (L50).
-- [ ] T6d — Menos mensajes en la búsqueda y 10 palabras (L53). Hecho; el encabezado «N resultados para «…»» espera al PO.
+- [x] T6d — Menos mensajes en la búsqueda, 10 palabras y el encabezado (L53 y L54). Commits `a4abc46` y `bb62f83`.
 - [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
 - [ ] T7 — Las colecciones (S7; `M4_colecciones`), API y web.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
@@ -100,3 +100,4 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Hecho:** salen el aviso de los resultados y la etiqueta «Alérgenos: ninguno declarado» de todas las tarjetas. Se quedan «Contiene: …», «No sabemos si lleva alérgenos» y «Cocotta no conoce N ingredientes». Siguen igual la receta y la ayuda de «Excluir alérgenos», que explica qué quita el filtro.
   - **El límite de palabras pasa de 8 a 10,** sin aviso. El PO: «¿Habría mucha diferencia entre dejarlo de 8 a 10 palabras en el buscador sin que salga el mensaje […]?». Medido: ninguna (ADR-0018 § 8).
   - **Propuesto y sin aprobar:** «34 resultados para «sin gluten»» en vez de «34 recetas con «sin gluten»», que parece afirmar que no llevan. Boceto `M4_buscar_menos_mensajes` de la bóveda.
+- **L54** · 2026-12-24 · **El encabezado de los resultados.** El PO pidió verlo («Hazme un boceto mostrandome el encabezado») y lo aprobó («Acepto la propuesta»), con `M4_buscar_encabezado` de la bóveda: «34 resultados para «sin gluten»», «1 resultado para «…»» y «Ningún resultado para «…»». Sin texto escrito sigue «34 recetas». En rojo antes. Comprobado sobre `bb62f83`: 4.360 pruebas con cobertura (99,23 % de sentencias y 97,34 % de ramas), y la batería de extremo a extremo, 268 de 268. El PR de T6a, [#111](https://github.com/Sergio-Monzon/cocotta-app/pull/111), está fusionado.

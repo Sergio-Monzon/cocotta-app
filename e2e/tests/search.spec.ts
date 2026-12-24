@@ -30,18 +30,18 @@ test('finds what it asks for, leaves out an allergen, and comes back as it was',
   await publish('Pan');
 
   await page.goto('/search');
-  const count = page.getByRole('heading', { level: 2, name: /recetas?( con|$)/ });
+  const count = page.getByRole('heading', { level: 2, name: /recetas?$|resultados? para/ });
   await expect(count).toHaveText(/recetas?$/);
   await page.getByRole('textbox', { name: 'Buscar por título o ingrediente' }).fill(word);
   await page.keyboard.press('Enter');
-  await expect(count).toHaveText(`3 recetas con «${word}»`);
+  await expect(count).toHaveText(`3 resultados para «${word}»`);
 
   await page.getByRole('button', { name: 'Filtros' }).click();
   await page.getByRole('checkbox', { name: 'gluten' }).click();
   await page.getByRole('radio', { name: 'Hasta 30 min' }).check();
   await page.getByRole('button', { name: 'Ver recetas' }).click();
 
-  await expect(count).toHaveText(`1 receta con «${word}»`);
+  await expect(count).toHaveText(`1 resultado para «${word}»`);
   await expect(page.getByRole('button', { name: 'Filtros (2)' })).toBeFocused();
   const card = page.getByRole('link', { name: `Crema ${word}` });
   await expect(card).toBeVisible();
@@ -54,12 +54,12 @@ test('finds what it asks for, leaves out an allergen, and comes back as it was',
   );
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(card).toBeFocused();
-  await expect(count).toHaveText(`1 receta con «${word}»`);
+  await expect(count).toHaveText(`1 resultado para «${word}»`);
 
   await page.reload();
-  await expect(count).toHaveText(`1 receta con «${word}»`);
+  await expect(count).toHaveText(`1 resultado para «${word}»`);
   await page.getByRole('button', { name: 'Quitar el filtro: Excluir gluten' }).click();
-  await expect(count).toHaveText(`3 recetas con «${word}»`);
+  await expect(count).toHaveText(`3 resultados para «${word}»`);
   await expect(page.getByRole('button', { name: 'Quitar el filtro: Hasta 30 min' })).toBeFocused();
 
   for (const id of ids) await owner.unpublish(id);

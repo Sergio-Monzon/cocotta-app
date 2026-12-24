@@ -129,7 +129,7 @@ describe('searching the public recipes', () => {
     await press(button('Buscar'));
 
     expect(last()).toEqual({ text: 'calabaza' });
-    expect(count()).toBe('1 receta con «calabaza»');
+    expect(count()).toBe('1 resultado para «calabaza»');
     expect(document.activeElement).toBe(button('Buscar'));
   });
 
@@ -252,7 +252,7 @@ describe('searching the public recipes', () => {
     write(text);
     await filterBy(...filters);
 
-    expect(count()).toBe('Ninguna receta');
+    expect(count()).toBe(text === '' ? 'Ninguna receta' : `Ningún resultado para «${text}»`);
     expect(screen.getByText(why).closest('[role="status"]')).not.toBeNull();
   });
 
@@ -313,7 +313,7 @@ describe('searching the public recipes', () => {
     expect(last()).toEqual({ text: 'arroz', excludedAllergens: ['gluten'] });
     expect(field().value).toBe('arroz');
     expect(document.activeElement).toBe(button('Buscar'));
-    expect(count()).toBe('1 receta con «arroz»');
+    expect(count()).toBe('1 resultado para «arroz»');
   });
 
   it('brings the next page of the same search, and gives the focus to its first recipe', async () => {
@@ -328,7 +328,7 @@ describe('searching the public recipes', () => {
     expect(last()).toEqual({ text: 'arroz', excludedAllergens: ['gluten'], after: next });
     expect(cards()).toHaveLength(3);
     expect(document.activeElement).toBe(cards()[2]);
-    expect(count()).toBe('3 recetas con «arroz»');
+    expect(count()).toBe('3 resultados para «arroz»');
   });
 
   it('is as it was for whoever comes back from a recipe, with the focus on its card', async () => {

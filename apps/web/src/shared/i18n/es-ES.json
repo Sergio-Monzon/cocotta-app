@@ -81,7 +81,7 @@
   "buscar.campo": "Buscar por título o ingrediente",
   "buscar.campo.borrar": "Borrar la búsqueda",
   "buscar.cuantas": "{n, plural, =0 {Ninguna receta} one {# receta} other {# recetas}}",
-  "buscar.cuantas.con_texto": "{n, plural, =0 {Ninguna receta} one {# receta con «{texto}»} other {# recetas con «{texto}»}}",
+  "buscar.cuantas.con_texto": "{n, plural, =0 {Ningún resultado} one {# resultado} other {# resultados}} para «{texto}»",
   "buscar.enviar": "Buscar",
   "buscar.filtro.alergeno": "Excluir {alergeno}",
   "buscar.filtro.quitar": "Quitar el filtro: {filtro}",
