@@ -235,7 +235,8 @@ describe('the collections, on a real Postgres', () => {
     const secret = await newRecipe({ published: false });
 
     const answers = [];
-    for (const recipe of [secret, UNKNOWN, 'nothing']) {
+    // The last one is a character that Postgres refuses in any text.
+    for (const recipe of [secret, UNKNOWN, 'nothing', '%00']) {
       const added = await save(recipe, { add: [id] });
       const created = await save(recipe, { create: 'Otra' });
       const asked = await call('GET', `/recipes/${recipe}/collections`);
@@ -246,7 +247,7 @@ describe('the collections, on a real Postgres', () => {
     const unsaved = {
       collections: [{ id, name: BODY.name, public: false, recipeCount: 0, hasRecipe: false }],
     };
-    expect(answers).toEqual([1, 2, 3].map(() => [404, refused, refused, unsaved]));
+    expect(answers).toEqual([1, 2, 3, 4].map(() => [404, refused, refused, unsaved]));
   });
 
   it('answers nothing of a collection of someone else, also a public one', async () => {
@@ -330,12 +331,12 @@ describe('the collections, on a real Postgres', () => {
     ]);
   });
 
-  it('waits for a save that is under way before it deletes the collection', async () => {
-    const id = await newCollection();
-    const bread = await newRecipe();
+  /**
+   * Holds the table of what is saved, runs `start` and lets go once two requests wait. `waiting` waits
+   * for that many, so that each request is where it has to be before the next one starts.
+   */
+  async function whileHeld(start: (waiting: (count: number) => Promise<void>) => Promise<void>) {
     const { db } = started();
-
-    // Another transaction holds the table, so the save stops after looking at the collection.
     let sayLocked: () => void = () => undefined;
     const locked = new Promise<void>((resolve) => (sayLocked = resolve));
     let release: () => void = () => undefined;
@@ -346,7 +347,7 @@ describe('the collections, on a real Postgres', () => {
       await held;
     });
     await locked;
-    const waiting = async (count: number) =>
+    await start((count) =>
       expect
         .poll(async () => {
           const { rows } = await sql<{ waiting: number }>`
@@ -354,17 +355,46 @@ describe('the collections, on a real Postgres', () => {
           `.execute(db);
           return rows[0]?.waiting;
         })
-        .toBe(count);
-    const saving = save(bread, { add: [id] });
-    await waiting(1);
-    const deleting = call('DELETE', `/collections/${id}`);
-    await waiting(2);
+        .toBe(count),
+    );
     release();
     await holding;
+  }
 
-    expect((await saving).statusCode).toBe(200);
-    expect((await deleting).statusCode).toBe(204);
-    expect(await db.selectFrom('collection_recipes').selectAll().execute()).toEqual([]);
+  it('waits for a save that is under way before it deletes the collection', async () => {
+    const id = await newCollection();
+    const bread = await newRecipe();
+
+    const answers: ReturnType<typeof call>[] = [];
+    await whileHeld(async (waiting) => {
+      answers.push(save(bread, { add: [id] }));
+      await waiting(1);
+      answers.push(call('DELETE', `/collections/${id}`));
+      await waiting(2);
+    });
+
+    expect((await Promise.all(answers)).map((answer) => answer.statusCode)).toEqual([200, 204]);
+    expect(await started().db.selectFrom('collection_recipes').selectAll().execute()).toEqual([]);
+  });
+
+  it('does two saves of the same collections one after the other', async () => {
+    const [one, other] = [await newCollection(), await newCollection()];
+    const bread = await newRecipe();
+    await save(bread, { add: [one, other] });
+
+    // Each one takes out what the other puts in: at once, each would wait for the other for ever.
+    const answers: ReturnType<typeof call>[] = [];
+    await whileHeld(async (waiting) => {
+      answers.push(save(bread, { add: [other], remove: [one] }));
+      await waiting(1);
+      answers.push(save(bread, { add: [one], remove: [other] }));
+      await waiting(2);
+    });
+
+    expect((await Promise.all(answers)).map((answer) => answer.statusCode)).toEqual([200, 200]);
+    // The last one wins, whole.
+    const saved = await started().db.selectFrom('collection_recipes').selectAll().execute();
+    expect(saved.map((row) => row.collection_id)).toEqual([one]);
   });
 
   it('counts only the collections of the last 24 hours in the quota of the day', async () => {

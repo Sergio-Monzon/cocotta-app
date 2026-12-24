@@ -25,6 +25,8 @@ export class KyselyCollectionRepository implements CollectionRepository {
     accountId: string,
     recipeId: string,
   ): Promise<(CollectionSummary & { hasRecipe: boolean })[]> {
+    // An id that is not one is in no collection.
+    const saved = UUID.test(recipeId) ? recipeId : null;
     const rows = await this.summaries(accountId)
       .select((eb) =>
         eb
@@ -33,8 +35,7 @@ export class KyselyCollectionRepository implements CollectionRepository {
               .selectFrom('collection_recipes as saved')
               .select('saved.recipe_id')
               .whereRef('saved.collection_id', '=', 'collection.id')
-              // As text, so that an id that is not one is simply in no collection.
-              .where(sql<boolean>`saved.recipe_id::text = ${recipeId.toLowerCase()}`),
+              .where('saved.recipe_id', '=', saved),
           )
           .as('has_recipe'),
       )
@@ -221,7 +222,10 @@ async function canSee(db: Kysely<Database>, accountId: string, recipeId: string)
   return row !== undefined;
 }
 
-/** Whether every id is a collection of the account. None of them can be deleted until this ends. */
+/**
+ * Whether every id is a collection of the account. Until this transaction ends, none of them can be
+ * deleted, and another save of any of them waits: at once, each could wait for the other for ever.
+ */
 async function ownsAll(
   trx: Kysely<Database>,
   accountId: string,
@@ -235,9 +239,9 @@ async function ownsAll(
     .select('id')
     .where('id', 'in', ids)
     .where('account_id', '=', accountId)
-    // Always in the same order, so that two of these never wait for each other.
+    // Always in the same order, for the same reason.
     .orderBy('id')
-    .forKeyShare()
+    .forNoKeyUpdate()
     .execute();
   return rows.length === ids.length;
 }

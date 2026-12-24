@@ -35,7 +35,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T6d — Menos mensajes en la búsqueda, 10 palabras y el encabezado (L53 y L54). Commits `a4abc46` y `bb62f83`.
 - [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
 - [x] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan. Commit `ca54ba3`.
-- [ ] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo.
+- [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
 - [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa.
 - [ ] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
@@ -110,3 +110,5 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Falta un segundo camino a una colección pública** (WCAG 2.4.5, AA; L38). Hoy solo se llegaría desde el perfil de su dueño. La propuesta va al PO con T7d.
 - **L56** · 2026-12-24 · **La API de las colecciones, propias y públicas** (T7a y T7b). En rojo antes: 13 pruebas de las propias y 5 de las públicas. La prueba del dominio se escribió antes, pero no se vio en rojo; después se rompieron dos de sus reglas y las dos fallaron. Se rompieron 18 reglas de la base de datos: 16 las detectó alguna prueba, y para las otras dos, quitar una receta de todas las colecciones y enseñar en un perfil las de otra persona, se amplió la prueba.
   - **Cambia el perfil público:** quien solo tiene una colección pública con recetas también lo tiene (ADR-0019 § 4).
+- **L57** · 2026-12-24 · **Revisión de la API de las colecciones, `08aaefd..c075d05`.** Evaluación nativa: riesgo alto. La revisión nativa no pudo empezar, porque el tramo no cabe en su límite (`lens_context_budget_exceeded`); no se creó nada. En su lugar, una sola pasada de un revisor aparte, centrada en permisos. No encuentra ninguna vía por la que salga una receta privada, una colección ajena ni cuántas recetas hay ocultas.
+  - **Corregido, en rojo antes:** dos entradas que acababan en un 500. Un carácter nulo en el identificador de la receta; y dos guardados a la vez de la misma receta que se cruzan, porque cada uno esperaba al otro. Ahora van uno detrás de otro, y lo prueba Postgres.
