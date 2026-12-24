@@ -34,7 +34,10 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T6c — `judgment-day` del filtro de alérgenos, en la API y en la web, una ronda (S5). Aprobado (L50).
 - [x] T6d — Menos mensajes en la búsqueda, 10 palabras y el encabezado (L53 y L54). Commits `a4abc46` y `bb62f83`.
 - [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
-- [ ] T7 — Las colecciones (S7; `M4_colecciones`), API y web.
+- [ ] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan.
+- [ ] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo.
+- [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa.
+- [ ] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
 ## Log
@@ -101,3 +104,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **El límite de palabras pasa de 8 a 10,** sin aviso. El PO: «¿Habría mucha diferencia entre dejarlo de 8 a 10 palabras en el buscador sin que salga el mensaje […]?». Medido: ninguna (ADR-0018 § 8).
   - **Propuesto y sin aprobar:** «34 resultados para «sin gluten»» en vez de «34 recetas con «sin gluten»», que parece afirmar que no llevan. Boceto `M4_buscar_menos_mensajes` de la bóveda.
 - **L54** · 2026-12-24 · **El encabezado de los resultados.** El PO pidió verlo («Hazme un boceto mostrandome el encabezado») y lo aprobó («Acepto la propuesta»), con `M4_buscar_encabezado` de la bóveda: «34 resultados para «sin gluten»», «1 resultado para «…»» y «Ningún resultado para «…»». Sin texto escrito sigue «34 recetas». En rojo antes. Comprobado sobre `bb62f83`: 4.360 pruebas con cobertura (99,23 % de sentencias y 97,34 % de ramas), y la batería de extremo a extremo, 268 de 268. El PR de T6a, [#111](https://github.com/Sergio-Monzon/cocotta-app/pull/111), está fusionado.
+- **L55** · 2026-12-24 · **Empiezan las colecciones,** con el sí del PO, en `feat/m4-collections`. El PR de la búsqueda, [#112](https://github.com/Sergio-Monzon/cocotta-app/pull/112), está abierto. T7 se parte en cuatro: la API y la web, de las propias y de las públicas, para que cada PR se lea en menos de una hora.
+  - **Elecciones de Claude, para que el PO acepte ADR-0019:** nombres de 80 caracteres y descripciones de 300; 50 colecciones nuevas al día, como las recetas; el número de recetas cuenta también las no disponibles; y borrar la cuenta borra sus colecciones.
+  - **Para la web:** un texto para el tope del día, que ningún boceto tiene.
+  - **Falta un segundo camino a una colección pública** (WCAG 2.4.5, AA; L38). Hoy solo se llegaría desde el perfil de su dueño. La propuesta va al PO con T7d.

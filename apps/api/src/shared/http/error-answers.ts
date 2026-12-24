@@ -24,6 +24,9 @@ const STATUS = {
   [CODES.RECIPE_NOT_FOUND]: 404,
   // A profile with nothing published answers the same as an alias that never was (ADR-0018).
   [CODES.PROFILE_NOT_FOUND]: 404,
+  // A collection of recipes (ADR-0019), as with a recipe.
+  [CODES.COLLECTION_INVALID]: 400,
+  [CODES.COLLECTION_NOT_FOUND]: 404,
   // A public recipe (ADR-0018): the request is fine, and the recipe as it is saved does not take it.
   [CODES.RECIPE_NOT_PUBLISHABLE]: 409,
   [CODES.ALLERGENS_NOT_REVIEWED]: 409,
@@ -32,6 +35,7 @@ const STATUS = {
   [CODES.REQUESTS_TOO_FAST]: 429,
   [CODES.RECIPES_DAILY_FULL]: 429,
   [CODES.PHOTOS_DAILY_FULL]: 429,
+  [CODES.COLLECTIONS_DAILY_FULL]: 429,
   // A file for a route that takes none, and the photo of a recipe (ADR-0016).
   [CODES.CONTENT_TYPE_UNSUPPORTED]: 415,
   [CODES.PHOTO_FORMAT_UNSUPPORTED]: 415,

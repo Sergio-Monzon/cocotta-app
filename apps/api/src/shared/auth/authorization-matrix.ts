@@ -58,4 +58,15 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'DELETE', path: '/recipes/{id}/publication', access: 'verified' },
   { method: 'PUT', path: '/recipes/{id}/photo', access: 'verified' },
   { method: 'DELETE', path: '/recipes/{id}/photo', access: 'verified' },
+  // The collections of the session, also the public ones, which only their owner changes (ADR-0019). One
+  // of someone else answers 404.
+  { method: 'GET', path: '/collections', access: 'verified' },
+  { method: 'POST', path: '/collections', access: 'verified' },
+  { method: 'GET', path: '/collections/{id}', access: 'verified' },
+  { method: 'PUT', path: '/collections/{id}', access: 'verified' },
+  { method: 'DELETE', path: '/collections/{id}', access: 'verified' },
+  // In which of them a recipe is, its own or a public one. A recipe that the account cannot see is
+  // never added, and nothing says whether it exists.
+  { method: 'GET', path: '/recipes/{id}/collections', access: 'verified' },
+  { method: 'PATCH', path: '/recipes/{id}/collections', access: 'verified' },
 ];

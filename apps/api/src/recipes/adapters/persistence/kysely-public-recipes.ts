@@ -9,7 +9,7 @@ import type {
   PublicRecipePage,
   PublicRecipes,
 } from '../../application/ports/public-recipes.js';
-import { UUID } from './uuid.js';
+import { UUID } from '../../../shared/database/uuid.js';
 
 const PAGE_SIZE = 20;
 

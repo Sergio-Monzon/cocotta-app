@@ -17,6 +17,12 @@ export type {
   AllergenSources,
   IngredientAllergens,
 } from './allergens/allergens.js';
+export { COLLECTION_LIMITS, parseCollection } from './collection/collection.js';
+export type {
+  CollectionFields,
+  CollectionResult,
+  CollectionViolation,
+} from './collection/collection.js';
 export { EMAIL_LOCAL_PART_MAX_LENGTH, EMAIL_MAX_LENGTH, parseEmail } from './email/email.js';
 export type { EmailResult, EmailViolation } from './email/email.js';
 export { ingredientKey } from './ingredient/ingredient-key.js';

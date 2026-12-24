@@ -11,7 +11,7 @@ import type {
   RecipeToStore,
   StoredRecipe,
 } from '../../application/ports/recipe-repository.js';
-import { UUID } from './uuid.js';
+import { UUID } from '../../../shared/database/uuid.js';
 
 /** The port on the tables `recipes` and `recipe_ingredients` (ADR-0015). */
 export class KyselyRecipeRepository implements RecipeRepository {

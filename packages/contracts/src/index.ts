@@ -13,6 +13,20 @@ export type {
 } from './accounts/me.js';
 export { signUpRequestSchema, signUpResponseSchema } from './accounts/sign-up.js';
 export type { SignUpRequest, SignUpResponse } from './accounts/sign-up.js';
+export {
+  collectionListResponseSchema,
+  collectionRequestSchema,
+  collectionResponseSchema,
+  recipeCollectionsResponseSchema,
+  saveInCollectionsRequestSchema,
+} from './collections/collections.js';
+export type {
+  CollectionListResponse,
+  CollectionRequest,
+  CollectionResponse,
+  RecipeCollectionsResponse,
+  SaveInCollectionsRequest,
+} from './collections/collections.js';
 export { API_ERROR_CODES, apiErrorSchema } from './errors/api-error.js';
 export type { ApiError, ApiErrorCode } from './errors/api-error.js';
 export { healthResponseSchema } from './health/health-response.js';

@@ -26,16 +26,21 @@ export const API_ERROR_CODES = [
   'RECIPE_NOT_FOUND',
   // 404: nobody with that alias has published anything, whether the alias exists or not (ADR-0018).
   'PROFILE_NOT_FOUND',
+  // A collection of recipes (ADR-0019). 400: a rule of the domain, which the web checks first. 404: the
+  // account has no such collection, also when it is someone else's.
+  'COLLECTION_INVALID',
+  'COLLECTION_NOT_FOUND',
   // 409: a public recipe (ADR-0018). It lacks the steps or the difficulty; nobody said that they
   // reviewed its allergens; or its ingredients are no longer the ones that they reviewed.
   'RECIPE_NOT_PUBLISHABLE',
   'ALLERGENS_NOT_REVIEWED',
   'RECIPE_CHANGED',
   // 429: too many at once, or in a day (D-RATELIMIT, ADR-0017). Waiting works: a minute for the first,
-  // some hours for the other two.
+  // some hours for the others.
   'REQUESTS_TOO_FAST',
   'RECIPES_DAILY_FULL',
   'PHOTOS_DAILY_FULL',
+  'COLLECTIONS_DAILY_FULL',
   // 415: a file for a route that takes none (ADR-0016).
   'CONTENT_TYPE_UNSUPPORTED',
   // The photo of a recipe (ADR-0016). 415: not a JPEG, a PNG or a WebP, such as a HEIC. 413: more

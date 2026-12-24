@@ -30,21 +30,21 @@ export const RECIPE_SEARCH_MAX_LENGTH = 80;
 const authorSchema = z.string().nullable();
 
 /** A public recipe as its card shows it (h1 to h4). */
+export const recipeCardSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  alias: authorSchema,
+  totalMinutes: z.number().nullable(),
+  difficulty: z.enum(DIFFICULTY_IDS).nullable(),
+  /** The link to the small copy. */
+  photo: z.string().nullable(),
+  allergens: allergenDeclarationSchema,
+  /** How many ingredients the list does not know. With one, there can be more allergens. */
+  unknownIngredients: z.number(),
+});
+
 export const publicRecipeListResponseSchema = z.object({
-  recipes: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      alias: authorSchema,
-      totalMinutes: z.number().nullable(),
-      difficulty: z.enum(DIFFICULTY_IDS).nullable(),
-      /** The link to the small copy. */
-      photo: z.string().nullable(),
-      allergens: allergenDeclarationSchema,
-      /** How many ingredients the list does not know. With one, there can be more allergens. */
-      unknownIngredients: z.number(),
-    }),
-  ),
+  recipes: z.array(recipeCardSchema),
   /** For the `after` of the next request, or null if there are no more. */
   next: z.string().nullable(),
 });

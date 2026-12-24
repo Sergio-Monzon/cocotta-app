@@ -26,6 +26,8 @@ const COLUMNS = {
     'updated_at',
   ],
   alias_keys: ['key'],
+  collection_recipes: ['added_at', 'collection_id', 'recipe_id'],
+  collections: ['account_id', 'created_at', 'description', 'id', 'is_public', 'name'],
   discarded_photos: ['delete_after', 'key'],
   ingredient_names: ['ingredient_id', 'key', 'name'],
   ingredients: ['contains', 'id', 'may_contain', 'name'],

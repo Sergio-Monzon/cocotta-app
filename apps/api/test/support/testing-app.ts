@@ -18,6 +18,10 @@ import {
   SIGN_UP_STORE,
   type SignUpStore,
 } from '../../src/accounts/application/ports/sign-up-store.js';
+import {
+  COLLECTION_REPOSITORY,
+  type CollectionRepository,
+} from '../../src/collections/application/ports/collection-repository.js';
 import { AppModule } from '../../src/app.module.js';
 import {
   DISCARDED_PHOTOS,
@@ -49,6 +53,7 @@ import {
   type RecipeRepository,
 } from '../../src/recipes/application/ports/recipe-repository.js';
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
+import { fakeCollectionRepository } from './collection-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
 import { fakeDiscardedPhotos, fakeObjectStorage, fakePhotoUploads } from './photo-fakes.js';
 import { fakePublicRecipes } from './public-recipe-fakes.js';
@@ -73,6 +78,7 @@ export function testingAppModule({
   ingredients = { search: () => Promise.resolve([]) },
   recipes = fakeRecipeRepository().repository,
   publicRecipes = fakePublicRecipes(),
+  collections = fakeCollectionRepository().repository,
   storage = fakeObjectStorage().storage,
   discarded = fakeDiscardedPhotos().discarded,
   uploads = fakePhotoUploads().uploads,
@@ -86,6 +92,7 @@ export function testingAppModule({
   ingredients?: IngredientCatalog;
   recipes?: RecipeRepository;
   publicRecipes?: PublicRecipes;
+  collections?: CollectionRepository;
   storage?: ObjectStorage;
   discarded?: DiscardedPhotos;
   uploads?: PhotoUploads;
@@ -123,6 +130,8 @@ export function testingAppModule({
       .useValue(recipes)
       .overrideProvider(PUBLIC_RECIPES)
       .useValue(publicRecipes)
+      .overrideProvider(COLLECTION_REPOSITORY)
+      .useValue(collections)
       .overrideProvider(DISCARDED_PHOTOS)
       .useValue(discarded)
       .overrideProvider(PHOTO_UPLOADS)

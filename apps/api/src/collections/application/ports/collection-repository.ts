@@ -1,0 +1,66 @@
+import type { CollectionFields } from '@cocotta/domain';
+
+import type { PublicRecipeSummary } from '../../../recipes/application/ports/public-recipes.js';
+
+export interface CollectionSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly public: boolean;
+  /** Every recipe that it keeps, also the ones that its owner can no longer see. */
+  readonly recipeCount: number;
+}
+
+/** A recipe of a collection: what its card shows, and nothing if its owner can no longer see it. */
+export interface CollectedRecipe {
+  readonly id: string;
+  readonly recipe:
+    | (Omit<PublicRecipeSummary, 'id'> & { readonly own: boolean; readonly published: boolean })
+    | null;
+}
+
+export interface StoredCollection extends Omit<CollectionSummary, 'recipeCount'> {
+  readonly description: string;
+  /** The last one saved first. */
+  readonly recipes: readonly CollectedRecipe[];
+}
+
+/** What changes for a recipe, all of it at once. */
+export interface CollectionChanges {
+  readonly add: readonly string[];
+  readonly remove: readonly string[];
+  readonly create?: CollectionFields | undefined;
+}
+
+/**
+ * The collections of each account (ADR-0019). Every method takes the account, and one of someone else
+ * is as if it did not exist. They keep the id of each recipe, never a copy.
+ */
+export interface CollectionRepository {
+  /** The last one created first. */
+  list(accountId: string): Promise<CollectionSummary[]>;
+  /** The same ones, and whether each one has the recipe. It never says whether the recipe exists. */
+  listFor(
+    accountId: string,
+    recipeId: string,
+  ): Promise<(CollectionSummary & { readonly hasRecipe: boolean })[]>;
+  find(accountId: string, id: string): Promise<StoredCollection | undefined>;
+  /** In how many seconds each one created in the last 24 hours stops counting, soonest first. */
+  createdInLastDay(accountId: string): Promise<readonly number[]>;
+  create(accountId: string, collection: CollectionFields): Promise<string>;
+  /** False if the account has no such collection. */
+  replace(accountId: string, id: string, collection: CollectionFields): Promise<boolean>;
+  /** Its recipes stay. False if the account has no such collection. */
+  delete(accountId: string, id: string): Promise<boolean>;
+  /**
+   * Puts a recipe in some collections and takes it out of others, or does nothing at all: one of the
+   * collections is not of the account, or it would add a recipe that the account cannot see. Taking out
+   * a recipe that is no longer there to be seen always works.
+   */
+  save(
+    accountId: string,
+    recipeId: string,
+    changes: CollectionChanges,
+  ): Promise<'saved' | 'no_collection' | 'no_recipe'>;
+}
+
+export const COLLECTION_REPOSITORY = Symbol('COLLECTION_REPOSITORY');
