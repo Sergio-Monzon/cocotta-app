@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link as RouteLink } from 'wouter';
+import { Link as RouteLink, useRoute } from 'wouter';
 
 import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
@@ -10,7 +10,7 @@ import { forgetListPlace, keepListPlace, listPlace } from './list-place';
 import { useLostPhoto } from './lost-photo';
 import styles from './recipe-card.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
-import { FROM_CARD_STATE, recipeHref } from './recipe-routes';
+import { FROM_CARD_STATE, FROM_SEARCH_STATE, recipeHref, SEARCH_PATH } from './recipe-routes';
 import type { PublicRecipeSummary } from './recipes';
 
 interface RecipeCardsProps {
@@ -74,6 +74,7 @@ interface RecipeCardProps {
  * after the title.
  */
 function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
+  const [fromSearch] = useRoute(SEARCH_PATH);
   const intl = useIntl();
   const { title, alias, totalMinutes, difficulty } = recipe;
   const { lost, onBroken } = useLostPhoto(recipe.photo);
@@ -92,7 +93,7 @@ function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
   return (
     <RouteLink
       href={recipeHref(recipe.id)}
-      state={FROM_CARD_STATE}
+      state={fromSearch ? FROM_SEARCH_STATE : FROM_CARD_STATE}
       onClick={onOpen}
       className={styles.card}
     >

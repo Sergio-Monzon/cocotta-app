@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FROM_CARD_STATE, FROM_RECIPE_STATE } from '../../src/features/recipes/recipe-routes';
+import {
+  FROM_CARD_STATE,
+  FROM_RECIPE_STATE,
+  FROM_SEARCH_STATE,
+} from '../../src/features/recipes/recipe-routes';
 import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
 import homeStyles from '../../src/features/recipes/home-view.module.css';
@@ -1371,6 +1375,11 @@ describe('App', () => {
         window.history.pushState(FROM_CARD_STATE, '', '/recipes/two');
       });
       expect(open()).toBe('Explorar');
+
+      act(() => {
+        window.history.pushState(FROM_SEARCH_STATE, '', '/recipes/three');
+      });
+      expect(open()).toBe('Buscar');
     });
 
     it.each(['/recipes/new', '/recipes/one/edit', '/settings/alias'])(

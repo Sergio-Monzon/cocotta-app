@@ -6,6 +6,7 @@ import {
   EXPLORE_QUICK_PATH,
   NEW_RECIPE_PATH,
   openedFromCard,
+  openedFromSearch,
   PROFILE_PATH,
   RECIPE_PATH,
   RECIPES_PATH,
@@ -39,8 +40,9 @@ const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 
 ];
 
 /** The tab of a recipe is where its «Volver» goes. Nobody knows it until the session is known. */
-function tabOfRecipe(status: SessionState['status'], fromCard: boolean): Tab | undefined {
-  if (fromCard || status === 'signed-out') return 'explore';
+function tabOfRecipe(status: SessionState['status'], state: unknown): Tab | undefined {
+  if (openedFromSearch(state)) return 'search';
+  if (openedFromCard(state) || status === 'signed-out') return 'explore';
   return status === 'signed-in' ? 'recipes' : undefined;
 }
 
@@ -52,12 +54,12 @@ export function AppTabs() {
   const { status } = useSession();
   const [path] = useLocation();
   const { parser } = useRouter();
-  const fromCard = openedFromCard(useHistoryState<unknown>());
+  const state = useHistoryState<unknown>();
   const tab = TABS.find(([pattern]) => matchRoute(parser, pattern, path)[0])?.[1] ?? 'none';
   if (tab === 'none') return null;
   return (
     <div className={styles.tabs}>
-      <TabBar current={tab === 'recipe' ? tabOfRecipe(status, fromCard) : tab} hrefs={HREFS} />
+      <TabBar current={tab === 'recipe' ? tabOfRecipe(status, state) : tab} hrefs={HREFS} />
     </div>
   );
 }

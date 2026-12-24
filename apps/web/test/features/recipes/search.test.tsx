@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 
+import { FROM_SEARCH_STATE } from '../../../src/features/recipes/recipe-routes';
 import { SearchContainer } from '../../../src/features/recipes/search-container';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -350,6 +351,14 @@ describe('searching the public recipes', () => {
     expect(field().value).toBe('arroz');
     expect(chips()).toEqual(['Excluir gluten']);
     expect(document.activeElement?.getAttribute('href')).toBe('/recipes/b');
+  });
+
+  it('says to a recipe that it opened it, so that its tab stays open', async () => {
+    await open();
+    fireEvent.click(cards()[0] as HTMLElement);
+
+    expect(window.location.pathname).toBe('/recipes/a');
+    expect(window.history.state).toEqual(FROM_SEARCH_STATE);
   });
 
   it('starts again when its entry says nothing that it can read', async () => {
