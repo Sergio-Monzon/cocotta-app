@@ -444,7 +444,7 @@ test.describe('the recipes of an account', () => {
     await expect(title(page)).toBeFocused();
     await expect(page.getByText('1 receta publicada')).toBeVisible();
     const card = page.getByRole('link', {
-      name: 'Croquetas de jamón 4 h 30 min Dificultad: Difícil Contiene: leche. Puede haber más Cocotta no conoce 1 ingrediente',
+      name: 'Croquetas de jamón 4 h 30 min Dificultad: Difícil Contiene: leche. Puede haber más',
       exact: true,
     });
     await expect(card).toBeVisible();

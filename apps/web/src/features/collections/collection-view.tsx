@@ -143,6 +143,12 @@ function Recipes({ name, recipes, marks, onRemove, onUndo }: RecipesProps) {
                       }}
                     />
                   )}
+                  {/* Heard with its recipe, before «Quitar», and seen under both, with room for all. */}
+                  {recipe !== null && (
+                    <div className={styles.allergens}>
+                      <CardAllergens recipe={recipe} />
+                    </div>
+                  )}
                   <LinkButton
                     key="remove"
                     labelId="coleccion.quitar"
@@ -261,7 +267,6 @@ function CollectedRecipe({ id, recipe, onOpen }: CollectedRecipeProps) {
             )}
           </span>
         </Facts>
-        <CardAllergens recipe={recipe} />
       </div>
     </div>
   );

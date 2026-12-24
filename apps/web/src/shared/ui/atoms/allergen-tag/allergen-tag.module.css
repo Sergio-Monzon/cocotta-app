@@ -92,3 +92,30 @@
       transparent 1.4px 4.5px
     );
 }
+
+/*
+ * In a list of recipes (D-CARDALLERGENS): the same icon and text, with nothing around them. As large as
+ * the other facts of the recipe and heavier, because it is the one that can do harm.
+ */
+.plain {
+  display: flex;
+  gap: var(--cc-space-stack-2xs);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-sm-font-family);
+  font-size: var(--cc-typography-body-sm-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-body-sm-line-height);
+  letter-spacing: var(--cc-typography-body-sm-letter-spacing);
+}
+
+/* In the middle of the first line. */
+.plain > svg {
+  flex: none;
+  height: 1lh;
+}
+
+/* On a line of its own, so that it is not read as one more of the list. */
+.plain .more {
+  display: block;
+  margin-block-start: var(--cc-space-stack-2xs);
+}

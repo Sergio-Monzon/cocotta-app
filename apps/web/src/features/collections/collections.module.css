@@ -74,7 +74,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--cc-space-stack-2xs) var(--cc-space-stack-md);
+  column-gap: var(--cc-space-stack-md);
   padding-block: var(--cc-space-stack-md);
   border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
 }
@@ -138,8 +138,30 @@
   background: var(--cc-color-photo-placeholder);
 }
 
+/* Its text ends where the row does, and what can be pressed is as large as before. */
+.recipe > button {
+  margin-inline: calc(-1 * var(--cc-space-stack-sm));
+}
+
+/* Under the photo and «Quitar», which with a larger text goes last. */
+.allergens {
+  flex-basis: 100%;
+  order: 1;
+  margin-block-start: var(--cc-space-stack-sm);
+}
+
+[data-text-scale='compact'] .allergens {
+  order: 0;
+}
+
+/* Nothing to say, so no line for it. */
+.allergens:empty {
+  display: none;
+}
+
 .said {
   flex-basis: 100%;
+  order: 2;
 }
 
 .failed {

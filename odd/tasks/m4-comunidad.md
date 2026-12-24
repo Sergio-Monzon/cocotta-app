@@ -36,7 +36,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
 - [x] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan. Commit `ca54ba3`.
 - [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
-- [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Construida; faltan la decisión del PO sobre los alérgenos de las tarjetas (L59) y su OK a «Deshacer» (L58).
+- [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Construida; falta el OK del PO a «Deshacer» (L58).
 - [ ] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
@@ -125,3 +125,9 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Los dos, por separado, recomiendan lo mismo:** hasta 4 alérgenos, todos los nombres; desde 5, solo la cifra; sin el marco ni la cenefa, y con las dos tarjetas de cada fila igual de altas. La segunda de los dos es una receta por fila, con todos los nombres a lo ancho.
   - **Los dos descartan «gluten, huevo y 3 más»:** quien busca «leche» lee dos nombres, no la encuentra y sigue.
   - En la colección, la lista baja a todo el ancho y caben los 14 nombres en tres líneas. **Decide el PO,** con los bocetos.
+- **L60** · 2026-12-24 · **Una receta por fila, con todos los alérgenos a lo ancho** (D-CARDALLERGENS). El PO: «Diría que lista a lo ancho». Vale para la portada, «Buscar», los perfiles y las colecciones.
+  - **Medido a 360 px:** con 14 alérgenos, la tarjeta pasa de 661 a 209 px de alto; con 2, de 370 a 148.
+  - **Revisado por diseño y accesibilidad sobre la pantalla real.** Se aplica: los alérgenos, del tamaño de los demás datos (14 px) y con más peso; «Puede haber más», en su propia línea; el título, a la altura de la foto en el listado; «Quitar», alineado con el borde de la fila.
+  - **Sale de la tarjeta** «Cocotta no conoce N ingredientes»: «Puede haber más» ya avisa y la receta da el detalle.
+  - **No se aplica:** alinear arriba el título de la colección, porque es un enlace de 44 px de alto y con una sola línea quedaría un hueco debajo; «Puede haber más alérgenos», porque el texto vigente lo aprobó el PO.
+  - **Se va código:** el autor ya no va sobre la foto, así que sobran `caption-place.ts` y el tamaño `card` de `RecipePhoto`. Los tokens `photo.caption` se quedan, porque son de G1. Los bocetos de M4 (h1, u1 y c5) enseñan la tarjeta anterior.

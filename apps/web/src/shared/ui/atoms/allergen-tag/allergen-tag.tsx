@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useIntl, type IntlShape } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
@@ -45,7 +46,10 @@ const SPICE_LEVELS = {
 export type SpiceLevel = keyof typeof SPICE_LEVELS;
 
 /** What the tag says, as G2 § 10 draws it. */
-export type AllergenTagProps =
+export type AllergenTagProps = {
+  /** Only its icon and its text, without its box nor its band: for a list, where several are together. */
+  plain?: boolean;
+} & (
   | {
       /** «Contiene: {lista}», with the allergens that the recipe declares, as 23a. */
       kind: 'contains';
@@ -68,13 +72,14 @@ export type AllergenTagProps =
       /** «Picante: {n}», the spice of the recipe (D-SPICE). */
       kind: 'spice';
       level: SpiceLevel;
-    };
+    }
+);
 
 /** The icon, the band and the text that a tag draws. */
 interface Drawing {
   icon: IconName;
   band: string | undefined;
-  text: string;
+  text: ReactNode;
 }
 
 /**
@@ -102,7 +107,7 @@ const KINDS = {
       band: styles.allergen,
       text: intl.formatMessage(
         { id: more === true ? 'alergenos.contiene.mas' : 'alergenos.contiene' },
-        { lista },
+        { lista, mas: (words: ReactNode) => <span className={styles.more}>{words}</span> },
       ),
     };
   },
@@ -152,6 +157,14 @@ export function AllergenTag(props: AllergenTagProps) {
     more?: unknown;
   } = props;
   const { icon, band, text } = KINDS[props.kind](intl, loose);
+  if (props.plain === true) {
+    return (
+      <span className={styles.plain}>
+        <Icon name={icon} />
+        <span>{text}</span>
+      </span>
+    );
+  }
   return (
     <span className={styles.tag}>
       <span className={[styles.band, band].join(' ')} aria-hidden="true" />

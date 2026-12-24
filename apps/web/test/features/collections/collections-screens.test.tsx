@@ -241,7 +241,8 @@ describe('a collection of one’s own (c7)', () => {
 
     expect(pizza?.textContent).toContain('Tuya · Privada');
     expect(pizza?.textContent).toContain('Contiene: gluten y leche. Puede haber más');
-    expect(pizza?.textContent).toContain('Cocotta no conoce 1 ingrediente');
+    // Before «Quitar» for whoever hears it, although it is seen under it.
+    expect(pizza?.textContent).toMatch(/Puede haber más.*Quitar/);
 
     expect(gone?.textContent).toContain('Receta no disponible');
     expect(gone?.textContent).toContain('Puede que la hayan borrado o que ya no sea pública.');

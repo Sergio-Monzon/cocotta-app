@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { PublicRecipeListResponse } from '@cocotta/contracts';
+import { ALLERGENS } from '@cocotta/domain';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -104,16 +102,8 @@ describe('the card of a public recipe', () => {
   });
 
   it.each([
-    [
-      { status: 'declared', allergens: ['milk'] },
-      1,
-      'Contiene: leche. Puede haber más Cocotta no conoce 1 ingrediente',
-    ],
-    [
-      { status: 'not_declared' },
-      2,
-      'No sabemos si lleva alérgenos Cocotta no conoce 2 ingredientes',
-    ],
+    [{ status: 'declared', allergens: ['milk'] }, 1, 'Contiene: leche. Puede haber más'],
+    [{ status: 'not_declared' }, 2, 'No sabemos si lleva alérgenos'],
   ] as const)('says what is known of its allergens: %j and %i unknown', (allergens, n, said) => {
     show({
       allergens: allergens as unknown as Recipe['allergens'],
@@ -121,54 +111,27 @@ describe('the card of a public recipe', () => {
     });
     expect(
       screen.getByRole('link', {
-        name: new RegExp(`Fácil ?${said.replace(' Cocotta', ' ?Cocotta')}$`),
+        name: new RegExp(`Fácil ?${said}$`),
       }),
     ).toBeDefined();
+  });
+
+  // One recipe a row, with all of them: a list cut short would hide the one that somebody looks for.
+  it('names the fourteen allergens, in the order of the regulation', () => {
+    const card = show({ allergens: { status: 'declared', allergens: [...ALLERGENS] } });
+    expect(card.textContent).toMatch(
+      /Contiene: gluten, crustáceos, huevo, pescado, cacahuetes, soja, leche, frutos de cáscara, apio, mostaza, sésamo, sulfitos, altramuces y moluscos$/,
+    );
+  });
+
+  it('shows its author to whoever sees it, and says it once', () => {
+    const card = show();
+    expect(card.textContent.match(/@dani_fogones/g)).toHaveLength(1);
+    expect(screen.getByText('@dani_fogones').closest('[aria-hidden="true"]')).toBeNull();
   });
 
   it('says nothing of the allergens when none is declared, which its recipe does say', () => {
     show({ allergens: { status: 'not_declared' }, unknownIngredients: 0 });
     expect(screen.getByRole('link', { name: /Fácil$/ })).toBeDefined();
-  });
-});
-
-// G1 § 7.2, R-1. A container query cannot read a token, so the width is written in the styles.
-describe('the two columns of the cards', () => {
-  it('come only when two lines of caption fit in the dense part of the scrim', () => {
-    const tokens = JSON.parse(
-      readFileSync(
-        join(import.meta.dirname, '../../../../../packages/tokens/tokens/component/photo.json'),
-        'utf8',
-      ),
-    ) as {
-      photo: {
-        caption: {
-          'layout-top-min': { $value: number };
-          'inset-bottom': { $value: { value: number } };
-        };
-      };
-    };
-    const caption = tokens.photo.caption;
-    const css = readFileSync(
-      join(import.meta.dirname, '../../../src/features/recipes/recipe-card.module.css'),
-      'utf8',
-    );
-    const widths = [...css.matchAll(/calc\(([\d.]+)rem \+ ([\d.]+)px\)/g)].map(([, rem, px]) => [
-      Number(rem),
-      Number(px),
-    ]);
-    const height = 1.25 * (1 - caption['layout-top-min'].$value);
-    const hairline = 2;
-    const gap = 12;
-
-    expect(widths).toHaveLength(1);
-    for (const [rem, px] of widths) {
-      // Two lines of 1.2 times 0.8125 rem (`typography.photo-caption`).
-      expect(rem).toBeCloseTo((2 * (2 * 1.2 * 0.8125)) / height, 2);
-      expect(px).toBeCloseTo(
-        2 * (caption['inset-bottom'].$value.value / height + hairline) + gap,
-        1,
-      );
-    }
   });
 });
