@@ -12,11 +12,11 @@ import {
   ChevronDown,
   CircleCheck,
   Compass,
-  CookingPot,
   ExternalLink,
   Eye,
   EyeOff,
   Globe,
+  Image,
   Info,
   Lock,
   OctagonX,
@@ -56,12 +56,12 @@ export const LUCIDE_ICONS = {
   eye: Eye,
   'eye-off': EyeOff,
   // The recipes (G2 § 16): a new one, one to change or to finish, one that only its author sees, one
-  // that anyone can see, and the place of a photo that it does not have.
+  // that anyone can see, and the place of a photo that did not load.
   plus: Plus,
   pencil: Pencil,
   lock: Lock,
   globe: Globe,
-  'cooking-pot': CookingPot,
+  image: Image,
   // Its form: moving a step, taking out a step or an ingredient, one that the list does not know, and
   // the mark of a field that opens a list.
   'arrow-up': ArrowUp,

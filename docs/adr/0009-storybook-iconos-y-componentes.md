@@ -325,6 +325,18 @@ T4 y T5 dejaron nueve preguntas sobre valores que G1 y G2 no daban, y el PO las 
 - **`ScreenTitle` y `ScreenFocus` pasan de `app/` a `shared/ui/screen/`,** porque una plantilla de `shared/ui` y las pantallas de `features/` no importan de `app/` ([ADR-0012](0012-rutas-de-la-web.md)).
 - **Sus historias se ven a pantalla completa** (`layout: 'fullscreen'`), como una página. `e2e/stories/computed-styles.spec.ts` mide en Chromium el ancho de la columna, que esté centrada, el margen en una pantalla de 320 px y las separaciones.
 
+## Ampliación del 23/12/2026: el plato de una receta sin foto (D-NOPHOTO)
+
+Una receta sin foto subía su título al hueco de la imagen (G1, R-6, y MKT-5), y su tarjeta parecía de otro tipo. El PO pidió una imagen de Cocotta en ese hueco, y aprobó el boceto `M4_sin_foto`.
+
+- **Un plato vacío, visto desde arriba:** seis platos por tres manteles, 18 dibujos nuestros. El centro es siempre crema: con otro color parecería comida.
+- **Ni útiles de cocina ni platos llenos.** Encima de un título, un útil parece decir cómo se hace la receta, y un plato lleno, qué lleva.
+- **El plato sale del identificador de la receta** (`empty-plates.ts`), con un _hash_: una cuenta que convierte un texto en un número, siempre el mismo. Parece al azar, y cada receta enseña el mismo plato en todas las pantallas y a todo el mundo. No se guarda nada, y también lo tienen las recetas de antes. Añadir un dibujo o cambiar su orden cambia el plato de casi todas.
+- **Es un adorno:** el lector de pantalla no lo lee. La ficha escribe debajo «Sin foto».
+- **Si la foto existe y no carga, el plato no sale,** porque diría que no la hay. Sale un icono con «No hemos podido cargar la foto.», escrito en la ficha y al editar, y solo para el lector de pantalla, tras el título, en las tarjetas y las listas.
+- **Nunca es la foto del plato en los datos estructurados** (MKT-5).
+- **Son archivos SVG, no texto dentro del JavaScript:** la política de la página no admite imágenes `data:` ([ADR-0014](0014-politica-de-seguridad-de-contenido.md)). De ahí el `?no-inline`, que impide a Vite incrustarlos.
+
 ## Fuentes
 
 - Storybook: [configuración de `main`](https://storybook.js.org/docs/api/main-config/main-config), [globales y barra de herramientas](https://storybook.js.org/docs/essentials/toolbars-and-globals), [telemetría](https://storybook.js.org/docs/configure/telemetry), y los tipos de `storybook` y `@storybook/builder-vite` 10.6.7, leídos en `node_modules`.

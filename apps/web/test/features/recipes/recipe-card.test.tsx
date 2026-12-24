@@ -24,12 +24,14 @@ const RECIPE: Recipe = {
   unknownIngredients: 0,
 };
 
+const cards = (changes: Partial<Recipe>, byline = true) => (
+  <AppIntlProvider>
+    <RecipeCards recipes={[{ ...RECIPE, ...changes }]} byline={byline} />
+  </AppIntlProvider>
+);
+
 function show(changes: Partial<Recipe> = {}, byline = true) {
-  render(
-    <AppIntlProvider>
-      <RecipeCards recipes={[{ ...RECIPE, ...changes }]} byline={byline} />
-    </AppIntlProvider>,
-  );
+  render(cards(changes, byline));
   return screen.getByRole('link');
 }
 
@@ -60,20 +62,29 @@ describe('the card of a public recipe', () => {
     expect(openedFromCard(window.history.state)).toBe(true);
   });
 
-  it('writes the title large in the place of the photo when there is none', () => {
-    const card = show({ photo: null });
+  // D-NOPHOTO: nothing changes its place with a photo or without it, and no one hears of the plate.
+  it('has an empty plate in the place of the photo when there is none', () => {
+    const { container: withPhoto } = render(cards({}));
+    const { container: without } = render(cards({ photo: null }));
 
-    expect(card.querySelector('img')).toBeNull();
-    expect(screen.getAllByText('Pollo con quinoa y brócoli')).toHaveLength(1);
+    expect(without.querySelectorAll('img')).toHaveLength(2);
+    expect(without.textContent).toBe(withPhoto.textContent);
+    expect(
+      screen.getAllByRole('link', { name: /^Pollo con quinoa y brócoli ?@dani_fogones ?25 min/ }),
+    ).toHaveLength(2);
   });
 
-  it('does the same with a photo that does not arrive, such as one whose link expired', () => {
+  it('says after its title that a photo did not arrive, such as one whose link expired', () => {
     const card = show();
     fireEvent.error(card.querySelector('img') as HTMLImageElement);
 
     expect(card.querySelector('img')).toBeNull();
     expect(card.textContent).not.toContain('Sin foto');
-    expect(screen.getByRole('link', { name: /^Pollo con quinoa y brócoli ?@dani/ })).toBe(card);
+    expect(
+      screen.getByRole('link', {
+        name: /^Pollo con quinoa y brócoli ?No hemos podido cargar la foto\. ?@dani/,
+      }),
+    ).toBe(card);
   });
 
   it('names a deleted account', () => {
@@ -146,7 +157,7 @@ describe('the two columns of the cards', () => {
     const hairline = 2;
     const gap = 12;
 
-    expect(widths).toHaveLength(2);
+    expect(widths).toHaveLength(1);
     for (const [rem, px] of widths) {
       // Two lines of 1.2 times 0.8125 rem (`typography.photo-caption`).
       expect(rem).toBeCloseTo((2 * (2 * 1.2 * 0.8125)) / height, 2);

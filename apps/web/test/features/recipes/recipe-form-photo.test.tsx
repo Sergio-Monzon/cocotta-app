@@ -63,6 +63,21 @@ describe('choosing a photo', () => {
     expect(field?.accept).toBe('image/jpeg,image/png,image/webp');
   });
 
+  // D-NOPHOTO: before the button, so that it is read before deciding.
+  it('says how the recipe looks without one, only while it has none', () => {
+    openForm('/recipes/new');
+    const help = screen.getByText(
+      'Si no añades una foto, tu receta se verá con el dibujo de un plato vacío.',
+    );
+    expect(
+      help.compareDocumentPosition(button('Elegir una foto')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    choose(jpeg());
+
+    expect(help.isConnected).toBe(false);
+  });
+
   // Whoever does not see it knows that it is there, also before saying anything of it.
   it('shows it before it is sent, with the name that its page would give it', () => {
     openForm('/recipes/new');

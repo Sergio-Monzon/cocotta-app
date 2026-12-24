@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link as RouteLink } from 'wouter';
 
@@ -7,6 +7,7 @@ import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { useCaptionBelow } from './caption-place';
 import { forgetListPlace, keepListPlace, listPlace } from './list-place';
+import { useLostPhoto } from './lost-photo';
 import styles from './recipe-card.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import { FROM_CARD_STATE, recipeHref } from './recipe-routes';
@@ -74,10 +75,8 @@ interface RecipeCardProps {
  */
 function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
   const intl = useIntl();
-  // By its address, so that a new link is tried again. One that expired leaves the title in its place.
-  const [broken, setBroken] = useState<string>();
   const { title, alias, totalMinutes, difficulty } = recipe;
-  const photo = recipe.photo === broken ? null : recipe.photo;
+  const { lost, onBroken } = useLostPhoto(recipe.photo);
   const author = byline && (
     <>
       <Icon name="user" />
@@ -90,7 +89,6 @@ function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
       </span>
     </>
   );
-  const name = <span className={styles.title}>{title}</span>;
   return (
     <RouteLink
       href={recipeHref(recipe.id)}
@@ -98,27 +96,17 @@ function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
       onClick={onOpen}
       className={styles.card}
     >
-      {photo === null ? (
-        <span className={styles.place}>
-          {name}
-          <span className={styles.caption}>{author}</span>
-        </span>
-      ) : (
-        <CaptionedPhoto
-          src={photo}
-          caption={author}
-          onBroken={() => {
-            setBroken(photo);
-          }}
-        />
-      )}
+      <CaptionedPhoto recipe={recipe} caption={author} onBroken={onBroken} />
       <span className={styles.body}>
-        {photo !== null && (
-          <span>
-            {name}
-            <span className={styles.heard}>{author}</span>
-          </span>
-        )}
+        <span>
+          <span className={styles.title}>{title}</span>
+          {lost && (
+            <span className={styles.heard}>
+              <FormattedMessage id="receta.foto.error" />
+            </span>
+          )}
+          <span className={styles.heard}>{author}</span>
+        </span>
         <Facts>
           {totalMinutes !== null && <Fact icon="tiempo">{durationOf(intl, totalMinutes)}</Fact>}
           {difficulty !== null && <DifficultyFact level={difficulty} />}
@@ -132,20 +120,30 @@ function RecipeCard({ recipe, byline, onOpen }: RecipeCardProps) {
 }
 
 interface CaptionedPhotoProps {
-  src: string;
+  recipe: PublicRecipeSummary;
   caption: ReactNode;
   onBroken: () => void;
 }
 
-/** The photo with its author over it or, when it would not be read there, under it (G1 § 7). */
-function CaptionedPhoto({ src, caption, onBroken }: CaptionedPhotoProps) {
+/**
+ * The photo, or the empty plate of a recipe without one (D-NOPHOTO), with its author over it or, when it
+ * would not be read there, under it (G1 § 7).
+ */
+function CaptionedPhoto({ recipe, caption, onBroken }: CaptionedPhotoProps) {
   const frame = useRef<HTMLSpanElement>(null);
   const copy = useRef<HTMLSpanElement>(null);
   const below = useCaptionBelow(frame, copy);
   return (
     <span aria-hidden="true" className={styles.photo}>
       <span ref={frame} className={styles.frame}>
-        <RecipePhoto src={src} alt="" size="card" onBroken={onBroken} />
+        <RecipePhoto
+          src={recipe.photo}
+          recipeId={recipe.id}
+          alt=""
+          size="card"
+          onBroken={onBroken}
+        />
+        <span className={styles.scrim} />
         <span ref={copy} className={[styles.caption, styles.over, styles.copy].join(' ')}>
           {caption}
         </span>

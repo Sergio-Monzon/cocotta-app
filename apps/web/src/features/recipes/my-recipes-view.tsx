@@ -7,6 +7,7 @@ import { Button } from '../../shared/ui/atoms/button/button';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
+import { useLostPhoto } from './lost-photo';
 import styles from './my-recipes-view.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import {
@@ -144,11 +145,19 @@ function Unsaved({ recipe, onDiscard }: { recipe: UnsavedRecipe; onDiscard: () =
 function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
   const intl = useIntl();
   const { id, title, totalMinutes, difficulty, hasSteps, photo, published } = recipe;
+  const { lost, onBroken } = useLostPhoto(photo);
   return (
     <RouteLink href={recipeHref(id)} className={styles.row}>
-      <RecipePhoto src={photo} alt="" size="thumb" />
+      <RecipePhoto src={photo} recipeId={id} alt="" size="thumb" onBroken={onBroken} />
       <span className={styles.about}>
-        <span className={styles.name}>{title}</span>
+        <span className={styles.name}>
+          {title}
+          {lost && (
+            <span className={styles.heard}>
+              <FormattedMessage id="receta.foto.error" />
+            </span>
+          )}
+        </span>
         <Facts>
           {totalMinutes !== null && <Fact icon="tiempo">{durationOf(intl, totalMinutes)}</Fact>}
           {difficulty !== null && <DifficultyFact level={difficulty} />}

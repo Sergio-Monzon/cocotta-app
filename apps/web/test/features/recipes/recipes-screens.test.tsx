@@ -222,6 +222,30 @@ describe('«Mis recetas» (rc1 and rc2)', () => {
   });
 });
 
+// D-NOPHOTO: the plate says nothing, and a photo that does not load is told after the title.
+describe('the photo of each row of «Mis recetas»', () => {
+  it('is an empty plate for a recipe without one', async () => {
+    open('/recipes', { 'GET /recipes': json(LIST) });
+    const row = await screen.findByRole('link', { name: /^Lentejas de mi abuela/ });
+
+    expect(row.querySelectorAll('img')).toHaveLength(2);
+    expect(row.textContent).not.toContain('foto');
+  });
+
+  it('is told after the title when it does not load', async () => {
+    open('/recipes', { 'GET /recipes': json(LIST) });
+    const row = await screen.findByRole('link', { name: /^Croquetas de jamón/ });
+    fireEvent.error(row.querySelector('img') as HTMLImageElement);
+
+    expect(
+      screen.getByRole('link', {
+        name: /^Croquetas de jamón ?No hemos podido cargar la foto\. ?4 h 30 min/,
+      }),
+    ).toBe(row);
+    expect(row.querySelector('img')).toBeNull();
+  });
+});
+
 describe('the page of a recipe (rc4 and rc5)', () => {
   it('shows a whole recipe', async () => {
     open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(CROQUETAS) });

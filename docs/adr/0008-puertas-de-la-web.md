@@ -31,7 +31,7 @@ Añadidas en M1 (T3). La tabla «Pruebas en integración continua» del README d
 
 - **En los JSON** (`g1-rules.test.ts`): capas, formato, PR-27 en la web con los tamaños fluidos, movimiento y `photo.caption.max-lines` por tema (T-8).
 - **En la compilación** (`build-tokens.test.ts`): paridad de temas, referencias CSS y, con conjuntos de tokens propios de cada prueba, una referencia que no se resuelve, un ciclo, un token común que congela el valor de un tema y un aviso de Style Dictionary.
-- **En el contraste** (`check-contrast.test.mjs`): T-7, el pie sobre la tarjeta sin foto a 13:1 en los cuatro temas.
+- **En el contraste** (`check-contrast.test.mjs`): T-7, el pie sobre la tarjeta sin foto a 13:1 en los cuatro temas. Con D-NOPHOTO, además, el autor sobre el mantel de cada plato vacío: 7:1 en los dos temas que lo piden y 4,5:1 en los otros, donde hoy da 6,6:1 o más.
 - **Pendientes,** porque miden lo que todavía no existe: T-1 a T-6 y la tabla de verdad de T-8 (la tarjeta dibujada), el intervalo de luminancia (las animaciones de la mascota), la prueba de integración de que ninguna transición desplaza con «reducir movimiento», y los pares de `G1_contraste.txt` y de E3. La parte móvil de PR-27 no aplica: no hay app nativa.
 
 ## Bibliotecas nuevas
