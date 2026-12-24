@@ -7,6 +7,8 @@ import {
   publicProfileResponseSchema,
   publicRecipeListResponseSchema,
   publicRecipeResponseSchema,
+  recipeSearchRequestSchema,
+  recipeSearchResponseSchema,
   recipeListResponseSchema,
   publishRecipeRequestSchema,
   recipeRequestSchema,
@@ -351,6 +353,33 @@ describe('createOpenApiDocument', () => {
       { name: 'alias', in: 'query', required: false },
       { name: 'after', in: 'query', required: false },
     ]);
+  });
+
+  it('describes the search, whose filters go in the body and never in the address', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const search = document.paths['/public/recipes/search']?.post;
+
+    expect(search?.security).toEqual([]);
+    expect(search?.parameters ?? []).toEqual([]);
+    expect(search?.requestBody).toMatchObject({
+      content: {
+        'application/json': {
+          schema: recipeSearchRequestSchema['~standard'].jsonSchema.input({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(search?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: recipeSearchResponseSchema['~standard'].jsonSchema.output({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(Object.keys(search?.responses ?? {}).sort()).toEqual(['200', '400', '429']);
   });
 
   // D-RATELIMIT: any route but /health refuses whoever sends too much, with or without a session.

@@ -20,6 +20,7 @@ export type {
 export { EMAIL_LOCAL_PART_MAX_LENGTH, EMAIL_MAX_LENGTH, parseEmail } from './email/email.js';
 export type { EmailResult, EmailViolation } from './email/email.js';
 export { ingredientKey } from './ingredient/ingredient-key.js';
+export { recipeSearchWords } from './recipe/recipe-search.js';
 export {
   checkInvitation,
   INVITATION_VALIDITY_HOURS,

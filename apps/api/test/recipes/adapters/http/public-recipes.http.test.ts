@@ -2,6 +2,7 @@ import {
   publicProfileResponseSchema,
   publicRecipeListResponseSchema,
   publicRecipeResponseSchema,
+  recipeSearchResponseSchema,
 } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -60,6 +61,11 @@ describe('/public, what anyone reads', () => {
   const get = async (url: string) => {
     if (app === undefined) throw new Error('The API did not start.');
     return app.inject({ method: 'GET', url });
+  };
+
+  const search = async (payload: object) => {
+    if (app === undefined) throw new Error('The API did not start.');
+    return app.inject({ method: 'POST', url: '/public/recipes/search', payload });
   };
 
   beforeEach(() => start([RECIPE]));
@@ -195,6 +201,90 @@ describe('/public, what anyone reads', () => {
 
       expect(response.statusCode).toBe(400);
       expect(response.json()).toEqual({ statusCode: 400, code: 'REQUEST_QUERY_INVALID' });
+    });
+  });
+
+  // In the body, because the address of each request stays in the logs of the server, and the allergens
+  // that someone leaves out can say something about their health (ADR-0018).
+  describe('POST /public/recipes/search', () => {
+    const NOTHING = {
+      words: undefined,
+      maxMinutes: undefined,
+      difficulties: undefined,
+      without: undefined,
+      after: undefined,
+    };
+
+    it('answers the cards as the list does, and how many there are in every page', async () => {
+      await app?.close();
+      await start([RECIPE], NEXT, 34);
+
+      const response = await search({});
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      const cards = (await get('/public/recipes')).json<object>();
+      expect(recipeSearchResponseSchema.parse(response.json())).toEqual({ ...cards, total: 34 });
+    });
+
+    it('asks for everything at once, with the words of the text', async () => {
+      await search({
+        text: 'Crema de CALABAZA',
+        maxMinutes: 30,
+        difficulties: ['easy', 'medium'],
+        excludedAllergens: ['gluten', 'nuts'],
+        after: NEXT,
+      });
+
+      expect(recipes.asked).toEqual([
+        {
+          words: ['crema', 'calabaza'],
+          maxMinutes: 30,
+          difficulties: ['easy', 'medium'],
+          without: ['gluten', 'nuts'],
+          after: NEXT,
+        },
+      ]);
+      // How many there are does not depend on the page.
+      expect(recipes.counted).toEqual([{ ...recipes.asked[0], after: undefined }]);
+    });
+
+    it.each([{}, { text: '' }, { text: '  ' }, { difficulties: [], excludedAllergens: [] }])(
+      'narrows nothing with %j',
+      async (body) => {
+        await search(body);
+
+        expect(recipes.asked).toEqual([NOTHING]);
+      },
+    );
+
+    it('finds nothing with a text that has no word', async () => {
+      const response = await search({ text: '¿?' });
+
+      expect(response.json()).toEqual({ recipes: [], next: null, total: 0 });
+      expect(recipes.asked).toEqual([]);
+    });
+
+    it.each([
+      { text: 'a'.repeat(81) },
+      { text: 5 },
+      { maxMinutes: 0 },
+      { maxMinutes: 1.5 },
+      { maxMinutes: '30' },
+      { maxMinutes: 10000 },
+      { difficulties: ['imposible'] },
+      { difficulties: ['easy', 'easy', 'easy', 'easy'] },
+      // One that is ignored would show recipes that the person believes to be left out.
+      { excludedAllergens: ['trigo'] },
+      { excludedAllergens: Array.from({ length: 15 }, () => 'gluten') },
+      { after: 'ayer' },
+      { account: 'ana-uid' },
+    ])('refuses %j', async (body) => {
+      const response = await search(body);
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ statusCode: 400, code: 'REQUEST_BODY_INVALID' });
+      expect(recipes.asked).toEqual([]);
     });
   });
 

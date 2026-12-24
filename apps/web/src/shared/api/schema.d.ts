@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/recipes/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublicController_search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/recipes/{id}": {
         parameters: {
             query?: never;
@@ -774,6 +790,75 @@ export interface operations {
                 };
             };
             /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    PublicController_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text?: string;
+                    maxMinutes?: number;
+                    difficulties?: ("easy" | "medium" | "hard")[];
+                    excludedAllergens?: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    after?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The published recipes that have the text and pass every filter, as the list gives them, and how many there are in all. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recipes: {
+                            id: string;
+                            title: string;
+                            alias: string | null;
+                            totalMinutes: number | null;
+                            /** @enum {string|null} */
+                            difficulty: "easy" | "medium" | "hard" | null;
+                            photo: string | null;
+                            allergens: {
+                                /** @enum {string} */
+                                status: "declared";
+                                allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                            } | {
+                                /** @enum {string} */
+                                status: "not_declared";
+                            };
+                            unknownIngredients: number;
+                        }[];
+                        next: string | null;
+                        total: number;
+                    };
+                };
+            };
+            /** @description The body is not the one of the contract (REQUEST_BODY_INVALID). */
             400: {
                 headers: {
                     [name: string]: unknown;

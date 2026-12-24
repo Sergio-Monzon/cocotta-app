@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import type { PublicRecipeListResponse } from '@cocotta/contracts';
+import {
+  ALLERGEN_IDS,
+  type PublicRecipeListResponse,
+  type RecipeSearchRequest,
+  type RecipeSearchResponse,
+} from '@cocotta/contracts';
+import { ingredientKey } from '@cocotta/domain';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
@@ -24,10 +30,13 @@ type NewRecipe = Partial<{
   account_id: string | null;
   title: string;
   total_minutes: number | null;
+  difficulty: 'easy' | 'medium' | 'hard';
   photo_key: string;
   added_allergens: ['gluten'];
   /** An instant for Postgres, with its microseconds, or null for a private one. */
   published: string | null;
+  /** The names of its ingredients, instead of the usual ones, each one linked if the list has it. */
+  of: string[];
 }>;
 
 describe('/public, on a real Postgres', () => {
@@ -74,6 +83,7 @@ describe('/public, on a real Postgres', () => {
   /** A recipe of Ana with milk, water and a bread that the list does not know. */
   async function insert({
     published = '2026-12-23 10:00:00.000001+00',
+    of,
     ...given
   }: NewRecipe = {}): Promise<string> {
     const { db } = started();
@@ -90,6 +100,27 @@ describe('/public, on a real Postgres', () => {
       .returning('id')
       .executeTakeFirstOrThrow();
     const line = { recipe_id: id, quantity: null, unit: null };
+    if (of !== undefined) {
+      const known = await db
+        .selectFrom('ingredient_names')
+        .select(['key', 'ingredient_id'])
+        .where('key', 'in', of.map(ingredientKey))
+        .execute();
+      const idOf = new Map(known.map((row) => [row.key, row.ingredient_id]));
+      await db
+        .insertInto('recipe_ingredients')
+        .values(
+          of.map((name, position) => ({
+            ...line,
+            position,
+            name,
+            name_key: ingredientKey(name),
+            ingredient_id: idOf.get(ingredientKey(name)) ?? null,
+          })),
+        )
+        .execute();
+      return id;
+    }
     await db
       .insertInto('recipe_ingredients')
       .values([
@@ -305,5 +336,149 @@ describe('/public, on a real Postgres', () => {
 
   it('answers 404 to an id that is not one, instead of failing', async () => {
     expect((await get('/public/recipes/croquetas')).statusCode).toBe(404);
+  });
+
+  describe('the search', () => {
+    const search = async (payload: RecipeSearchRequest) => {
+      const response = await started().app.inject({
+        method: 'POST',
+        url: '/public/recipes/search',
+        payload,
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json<RecipeSearchResponse>();
+    };
+    const found = async (payload: RecipeSearchRequest) => {
+      const { recipes, total } = await search(payload);
+      expect(total).toBe(recipes.length);
+      return recipes.map(({ title }) => title).sort();
+    };
+
+    it.each([
+      ['calabaza', ['Crema de calabaza asada', 'Sopa de otoño']],
+      ['CALABAZAS', ['Crema de calabaza asada', 'Sopa de otoño']],
+      ['otono', ['Sopa de otoño']],
+      ['huevo', ['Tortilla/revuelto']],
+      ['revuelto', ['Tortilla/revuelto']],
+      // One in the title and the other in the ingredients.
+      ['sopa con calabaza', ['Sopa de otoño']],
+      ['calabaza huevos', []],
+      // A word, and not some letters of it: «sal» is not «salmón».
+      ['cala', []],
+      ['té', ['Bizcocho de té']],
+      ['sin azúcar', ['Bizcocho de té']],
+      ["o'x & | ! :* <-> (", []],
+    ])('finds %j in the title and in the ingredients', async (text, titlesFound) => {
+      await people();
+      await insert({ title: 'Crema de calabaza asada', of: ['Cebolla'] });
+      await insert({ title: 'Sopa de otoño', of: ['Calabazas', 'Agua'] });
+      await insert({ title: 'Tortilla/revuelto', of: ['Huevos'] });
+      await insert({ title: 'Bizcocho de té', of: ['cacao sin azúcar'] });
+      await insert({ title: 'Calabaza secreta', of: ['Calabaza'], published: null });
+
+      expect(await found({ text })).toEqual(titlesFound);
+    });
+
+    it('asks for the text and every filter at once', async () => {
+      await people();
+      const fits = { title: 'Crema', total_minutes: 30, difficulty: 'easy', of: ['Agua'] } as const;
+      await insert({ ...fits, of: ['Agua'] });
+      await insert({ ...fits, title: 'Sopa', of: ['Agua'] });
+      await insert({ ...fits, total_minutes: 31, of: ['Agua'] });
+      await insert({ ...fits, total_minutes: null, of: ['Agua'] });
+      await insert({ ...fits, difficulty: 'hard', of: ['Agua'] });
+      await insert({ ...fits, of: ['Leche'] });
+
+      const filters = { maxMinutes: 30, difficulties: ['easy'], excludedAllergens: ['milk'] };
+
+      expect(await found({ text: 'crema', ...filters } as RecipeSearchRequest)).toEqual(['Crema']);
+      expect(await found({ difficulties: ['easy', 'hard'], maxMinutes: 30 })).toHaveLength(4);
+    });
+
+    // S5 and ADR-0015: the worst thing that can happen here is that it shows one that has it.
+    it('leaves out what has the allergen, and what nobody knows whether it has it', async () => {
+      await people();
+      await insert({ title: 'Con leche', of: ['Agua', 'Leche'] });
+      await insert({ title: 'Con algo desconocido', of: ['Agua', 'pan de mi pueblo'] });
+      await insert({ title: 'Sin nada', of: ['Agua'] });
+      // Of the whole recipe, as v0.4.1 left it.
+      await insert({ title: 'Lo dice la receta', of: ['Agua'], added_allergens: ['gluten'] });
+      await insert({ title: 'Lo dice un ingrediente', of: ['Agua'] });
+      await started()
+        .db.updateTable('recipe_ingredients')
+        .set({ added_allergens: ['gluten'] })
+        .where('recipe_id', 'in', (eb) =>
+          eb.selectFrom('recipes').select('id').where('title', '=', 'Lo dice un ingrediente'),
+        )
+        .execute();
+
+      expect(await found({ excludedAllergens: ['gluten'] })).toEqual(['Con leche', 'Sin nada']);
+      expect(await found({ excludedAllergens: ['milk', 'gluten'] })).toEqual(['Sin nada']);
+      expect(await found({ excludedAllergens: ['molluscs'] })).toHaveLength(4);
+      expect(await found({ excludedAllergens: [] })).toHaveLength(5);
+    });
+
+    // Each ingredient of the list in a recipe of its own, against what its card declares. What only may
+    // have the allergen, by its brand, hides nothing (D-BRANDNOTE): the count would be another.
+    it('never shows a recipe whose card declares an allergen that is left out', async () => {
+      await people();
+      const { db } = started();
+      const ids = await db.selectFrom('ingredients').select(['id', 'name', 'contains']).execute();
+      const recipes = await db
+        .insertInto('recipes')
+        .values(
+          ids.map(({ id }) => ({
+            account_id: ANA,
+            title: id,
+            steps: ['Remueve.'],
+            difficulty: 'easy' as const,
+            published_at: sql<Date>`now()`,
+          })),
+        )
+        .returning(['id', 'title'])
+        .execute();
+      await db
+        .insertInto('recipe_ingredients')
+        .values(
+          recipes.map(({ id, title }) => ({
+            recipe_id: id,
+            position: 0,
+            name: title,
+            name_key: title,
+            ingredient_id: title,
+          })),
+        )
+        .execute();
+
+      for (const allergen of ALLERGEN_IDS) {
+        const without = ids.filter(({ contains }) => !contains.includes(allergen));
+        const seen: string[] = [];
+        let after: string | undefined;
+        do {
+          const page = await search({ excludedAllergens: [allergen], after });
+          expect(page.total, allergen).toBe(without.length);
+          for (const { title, allergens } of page.recipes) {
+            seen.push(title);
+            if (allergens.status === 'declared') {
+              expect(allergens.allergens, title).not.toContain(allergen);
+            }
+          }
+          after = page.next ?? undefined;
+        } while (after !== undefined && seen.length < 60);
+        expect(seen.length).toBeGreaterThan(40);
+      }
+    });
+
+    it('goes on in the next page with the same filters and the same count', async () => {
+      await people();
+      for (let index = 0; index < 22; index += 1) await insert({ title: 'Crema', of: ['Agua'] });
+      await insert({ title: 'Sopa', of: ['Agua'] });
+
+      const first = await search({ text: 'crema' });
+      const second = await search({ text: 'crema', after: first.next ?? '' });
+
+      expect([first.recipes.length, first.total]).toEqual([20, 22]);
+      expect([second.recipes.length, second.total, second.next]).toEqual([2, 22, null]);
+    });
   });
 });

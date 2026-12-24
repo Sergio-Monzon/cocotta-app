@@ -29,12 +29,17 @@ export {
   publicRecipeListResponseSchema,
   publicRecipeResponseSchema,
   publicRecipesQuerySchema,
+  RECIPE_SEARCH_MAX_LENGTH,
+  recipeSearchRequestSchema,
+  recipeSearchResponseSchema,
 } from './recipes/public-recipes.js';
 export type {
   PublicProfileResponse,
   PublicRecipeListResponse,
   PublicRecipeResponse,
   PublicRecipesQuery,
+  RecipeSearchRequest,
+  RecipeSearchResponse,
 } from './recipes/public-recipes.js';
 export {
   allergenDeclarationSchema,
