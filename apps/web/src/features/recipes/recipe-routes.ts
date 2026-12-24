@@ -104,6 +104,9 @@ export function recipeHref(id: string): string {
 export const EXPLORE_LATEST_PATH = '/explore/latest';
 export const EXPLORE_QUICK_PATH = '/explore/quick';
 
+/** Searching the public recipes (b1 of M4). What someone searches is never in the address (ADR-0018 § 8). */
+export const SEARCH_PATH = '/search';
+
 /**
  * The public profile of an alias (u1 of M4), as a pattern for the router. Some apps encode the «@» of a
  * link that they send, and the router leaves it encoded.

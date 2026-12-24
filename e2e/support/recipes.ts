@@ -43,17 +43,19 @@ export async function recipesOf(request: APIRequestContext, { email, password }:
       expect(response.status()).toBe(201);
       return ((await response.json()) as { id: string }).id;
     },
-    async publish(id: string): Promise<void> {
+    /** `known`: its one ingredient, if it is one of the list and not the bread of `create`. */
+    async publish(id: string, known?: string): Promise<void> {
+      const added = known === undefined ? ['milk'] : [];
       const response = await request.put(`${API_URL}/recipes/${id}/publication`, {
         headers,
         data: {
           allergensReviewed: true,
           ingredients: [
             {
-              name: 'Pan de mi pueblo',
+              name: known ?? 'Pan de mi pueblo',
               note: '',
-              savedAllergens: ['milk'],
-              addedAllergens: ['milk'],
+              savedAllergens: added,
+              addedAllergens: added,
             },
           ],
         },

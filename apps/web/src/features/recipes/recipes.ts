@@ -9,12 +9,15 @@ import {
   publicRecipeResponseSchema,
   recipeListResponseSchema,
   recipeResponseSchema,
+  recipeSearchResponseSchema,
   type PublicProfileResponse,
   type PublicRecipeListResponse,
   type PublicRecipeResponse,
   type RecipeListResponse,
   type RecipeRequest,
   type RecipeResponse,
+  type RecipeSearchRequest,
+  type RecipeSearchResponse,
   type PublishRecipeRequest,
 } from '@cocotta/contracts';
 
@@ -138,6 +141,24 @@ interface PublicRecipesQuery {
   readonly maxMinutes?: number | undefined;
   /** The `next` of the page before. */
   readonly after?: string | undefined;
+}
+
+/** A page of the recipes of a search, and how many there are in all of them, or nothing if it failed. */
+export async function searchPublicRecipes(
+  { client, reportError }: Dependencies,
+  search: RecipeSearchRequest,
+): Promise<RecipeSearchResponse | undefined> {
+  const reply = await replyOf(
+    client.POST('/public/recipes/search', { body: search, signal: deadline() }),
+  );
+  if (reply === 'unanswered') return undefined;
+  if (reply !== 'unreadable' && !reply.response.ok) return undefined;
+  const page = recipeSearchResponseSchema.safeParse(
+    reply === 'unreadable' ? undefined : reply.data,
+  );
+  if (page.success) return page.data;
+  reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
+  return undefined;
 }
 
 /** A page of what anyone published, the last one first, or nothing if it failed. */

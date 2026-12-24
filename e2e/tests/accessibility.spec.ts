@@ -105,6 +105,25 @@ const STATES = [
     },
   },
   {
+    name: 'searching, with filters (b4)',
+    async reach(page: Page) {
+      await page.route(/\/public\/recipes\/search$/, (route) =>
+        route.fulfill({
+          headers: {
+            'access-control-allow-origin': WEB_URL,
+            'access-control-allow-headers': 'content-type',
+          },
+          json: { recipes: PUBLISHED.slice(2), next: null, total: 3 },
+        }),
+      );
+      await page.goto('/search');
+      await page.getByRole('button', { name: 'Filtros' }).click();
+      await page.getByRole('checkbox', { name: 'gluten' }).click();
+      await page.getByRole('button', { name: 'Ver recetas' }).click();
+      await expect(page.getByText('estas recetas aún podrían llevar')).toBeVisible();
+    },
+  },
+  {
     name: 'on the profile of an alias (u1)',
     async reach(page: Page) {
       await publish(page, PUBLISHED);

@@ -27,6 +27,7 @@ import {
   recipeHref,
   RECIPES_PATH,
   REVIEW_RECIPE_PATH,
+  SEARCH_PATH,
   stepOf,
 } from '../features/recipes/recipe-routes';
 import { ReviewBack } from '../features/recipes/review-back';
@@ -102,6 +103,11 @@ const RecipePage = lazy(() =>
 const ExploreContainer = lazy(() =>
   import('../features/recipes/explore-container').then((module) => ({
     default: module.ExploreContainer,
+  })),
+);
+const SearchContainer = lazy(() =>
+  import('../features/recipes/search-container').then((module) => ({
+    default: module.SearchContainer,
   })),
 );
 const ProfileContainer = lazy(() =>
@@ -391,6 +397,10 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             client={apiClient}
                             reportError={reportError}
                           />
+                        </Route>
+                        {/* b1 of M4, for anyone. What it searches is never in the address (ADR-0018 § 8). */}
+                        <Route path={SEARCH_PATH}>
+                          <SearchContainer client={apiClient} reportError={reportError} />
                         </Route>
                         {/* The public profile of an alias, for anyone (ADR-0018 § 7). */}
                         <Route path={PROFILE_PATH}>
