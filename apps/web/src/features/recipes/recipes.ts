@@ -23,6 +23,7 @@ import {
 
 import { apiErrorCode } from '../../shared/api/api-error-code';
 import type { ApiClient } from '../../shared/api/client';
+import { publicDeadline, replyOf, type Reply } from '../../shared/api/reply';
 import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
@@ -45,30 +46,6 @@ export type PublicRecipeSummary = PublicRecipeListResponse['recipes'][number];
 
 /** A page of a list of them, and where the next one starts, if there is any. */
 export type PublicRecipePage = PublicRecipeListResponse;
-
-/**
- * How long a request for what is public may take, the API starting from zero on Cloud Run included.
- * Without it, a page could say that it loads forever, with no way to try again.
- */
-const PUBLIC_DEADLINE_MS = 15_000;
-const deadline = () => AbortSignal.timeout(PUBLIC_DEADLINE_MS);
-
-/** What a request of the client gives, whether it succeeded or not. */
-interface Reply {
-  readonly response: Response;
-  readonly data?: unknown;
-  readonly error?: unknown;
-}
-
-/**
- * The reply of a request; `unanswered` if it never got one, the network; or `unreadable` if it was a
- * success whose body is no JSON, which is a bug.
- */
-async function replyOf(call: Promise<Reply>): Promise<Reply | 'unanswered' | 'unreadable'> {
-  return call.catch((failure: unknown) =>
-    failure instanceof SyntaxError ? 'unreadable' : 'unanswered',
-  );
-}
 
 /** The recipes of whoever is signed in, the last one saved first, or nothing if it failed. */
 export async function loadRecipes({
@@ -121,7 +98,7 @@ export async function loadPublicRecipe(
   id: string,
 ): Promise<PublicRecipeOutcome> {
   const reply = await replyOf(
-    client.GET('/public/recipes/{id}', { params: { path: { id } }, signal: deadline() }),
+    client.GET('/public/recipes/{id}', { params: { path: { id } }, signal: publicDeadline() }),
   );
   if (reply === 'unanswered') return { kind: 'failed' };
   if (reply !== 'unreadable' && !reply.response.ok) {
@@ -149,7 +126,7 @@ export async function searchPublicRecipes(
   search: RecipeSearchRequest,
 ): Promise<RecipeSearchResponse | undefined> {
   const reply = await replyOf(
-    client.POST('/public/recipes/search', { body: search, signal: deadline() }),
+    client.POST('/public/recipes/search', { body: search, signal: publicDeadline() }),
   );
   if (reply === 'unanswered') return undefined;
   if (reply !== 'unreadable' && !reply.response.ok) return undefined;
@@ -172,7 +149,7 @@ export async function loadPublicRecipes(
     ...(after === undefined ? {} : { after }),
   };
   const reply = await replyOf(
-    client.GET('/public/recipes', { params: { query }, signal: deadline() }),
+    client.GET('/public/recipes', { params: { query }, signal: publicDeadline() }),
   );
   if (reply === 'unanswered') return undefined;
   if (reply !== 'unreadable' && !reply.response.ok) return undefined;
@@ -196,7 +173,10 @@ export async function loadProfile(
   alias: string,
 ): Promise<ProfileOutcome> {
   const reply = await replyOf(
-    client.GET('/public/profiles/{alias}', { params: { path: { alias } }, signal: deadline() }),
+    client.GET('/public/profiles/{alias}', {
+      params: { path: { alias } },
+      signal: publicDeadline(),
+    }),
   );
   if (reply === 'unanswered') return { kind: 'failed' };
   if (reply !== 'unreadable' && !reply.response.ok) {

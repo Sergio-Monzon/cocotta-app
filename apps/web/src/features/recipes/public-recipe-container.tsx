@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
+import { SaveInCollection } from '../collections/save-in-collection';
+import { signInHref } from '../sign-in/return-path';
 import { PublicRecipeView, RecipeUnavailableView } from './public-recipe-view';
 import { recipeHref } from './recipe-routes';
 import { RecipeNoticeView } from './recipe-view';
@@ -43,7 +46,21 @@ export function PublicRecipeContainer({
   return (
     <>
       {load.kind === 'loaded' ? (
-        <PublicRecipeView recipe={load.recipe} />
+        <PublicRecipeView
+          recipe={load.recipe}
+          collections={
+            signedOut ? (
+              <ButtonLink
+                href={signInHref(recipeHref(id))}
+                labelId="coleccion.guardar"
+                icon="bookmark"
+                variant="secondary"
+              />
+            ) : (
+              <SaveInCollection recipeId={id} client={client} reportError={reportError} />
+            )
+          }
+        />
       ) : load.kind === 'missing' ? (
         <RecipeUnavailableView signInFor={signedOut ? recipeHref(id) : undefined} />
       ) : (

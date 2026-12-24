@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link as RouteLink, useRoute } from 'wouter';
 
@@ -6,12 +6,13 @@ import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { useCaptionBelow } from './caption-place';
-import { forgetListPlace, keepListPlace, listPlace } from './list-place';
+import { keepListPlace } from './list-place';
 import { useLostPhoto } from './lost-photo';
 import styles from './recipe-card.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import { FROM_CARD_STATE, FROM_SEARCH_STATE, recipeHref, SEARCH_PATH } from './recipe-routes';
 import type { PublicRecipeSummary } from './recipes';
+import { useListReturn } from './use-list-return';
 
 interface RecipeCardsProps {
   recipes: readonly PublicRecipeSummary[];
@@ -25,22 +26,7 @@ interface RecipeCardsProps {
  */
 export function RecipeCards({ recipes, byline }: RecipeCardsProps) {
   const cards = useRef<HTMLUListElement>(null);
-  // Not only when it mounts: coming back before the screen of the recipe has loaded, React only shows the
-  // list again, which it had hidden, and runs this effect once more.
-  useLayoutEffect(() => {
-    const opened = listPlace()?.opened;
-    if (opened === undefined) return;
-    const card = [...(cards.current?.querySelectorAll('a') ?? [])].find(
-      (link) => link.getAttribute('href') === recipeHref(opened),
-    );
-    // It may be of the other block of the home page.
-    if (card === undefined) return;
-    forgetListPlace();
-    // Only from where a change of screen leaves it, never from where the person took it.
-    const { activeElement } = document;
-    if (activeElement !== document.body && activeElement?.tagName !== 'H1') return;
-    card.focus();
-  }, []);
+  useListReturn(cards);
   return (
     <div className={styles.area}>
       {/* A list without marks is no list for VoiceOver unless it says so. */}
@@ -159,7 +145,11 @@ function CaptionedPhoto({ recipe, caption, onBroken }: CaptionedPhotoProps) {
  * that nobody knows, while Cocotta does not know some ingredient. Without either there is nothing to say:
  * that none is declared is said by the recipe, with what it means.
  */
-function CardAllergens({ recipe }: { recipe: PublicRecipeSummary }) {
+export function CardAllergens({
+  recipe,
+}: {
+  recipe: Pick<PublicRecipeSummary, 'allergens' | 'unknownIngredients'>;
+}) {
   const { allergens, unknownIngredients: n } = recipe;
   const declared = allergens.status === 'declared';
   if (!declared && n === 0) return null;

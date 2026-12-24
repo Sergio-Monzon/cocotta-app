@@ -36,7 +36,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
 - [x] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan. Commit `ca54ba3`.
 - [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
-- [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa.
+- [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Construida; faltan la decisión del PO sobre los alérgenos de las tarjetas (L59) y su OK a «Deshacer» (L58).
 - [ ] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
@@ -112,3 +112,16 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Cambia el perfil público:** quien solo tiene una colección pública con recetas también lo tiene (ADR-0019 § 4).
 - **L57** · 2026-12-24 · **Revisión de la API de las colecciones, `08aaefd..c075d05`.** Evaluación nativa: riesgo alto. La revisión nativa no pudo empezar, porque el tramo no cabe en su límite (`lens_context_budget_exceeded`); no se creó nada. En su lugar, una sola pasada de un revisor aparte, centrada en permisos. No encuentra ninguna vía por la que salga una receta privada, una colección ajena ni cuántas recetas hay ocultas.
   - **Corregido, en rojo antes:** dos entradas que acababan en un 500. Un carácter nulo en el identificador de la receta; y dos guardados a la vez de la misma receta que se cruzan, porque cada uno esperaba al otro. Ahora van uno detrás de otro, y lo prueba Postgres.
+- **L58** · 2026-12-24 · **Las colecciones propias en la web** (T7c). En rojo antes, 43 pruebas de las pantallas y de la hoja. Vistas en claro, en oscuro y a 320 px con el texto al 200 %. Corregido al mirarlas: palabras de los alérgenos partidas por la mitad, un pie vacío en la hoja y la hoja que cambiaba de contenido mientras se iba.
+  - **Consulta con diseño y accesibilidad,** dos sesiones limpias, sobre las pantallas construidas. Corregido, con sus pruebas en rojo antes:
+    - **«Quitar» se puede deshacer** (WCAG 3.3.4, AA). La fila deja su sitio a «has quitado «…».» y «Deshacer», con el foco en él, así que ninguna otra fila se mueve bajo el dedo. Una receta no disponible no se puede volver a guardar, y por eso pregunta antes. Cambia el boceto c7, que pasaba el foco al «Quitar» siguiente: **el PO lo tiene que aprobar.**
+    - El error dice qué colección ya no existe (3.3.1, A), y el de sin conexión habla de «tus cambios», porque en la hoja no se ha escrito nada.
+    - «No hay recetas aquí», sin «Todavía», y sin «0 recetas» encima.
+  - **No se cambia:** el contraste de 7:1 (1.4.6, AAA), que dan los dos temas de más contraste; y los textos que el PO ya aprobó.
+  - **Abierto, de piezas comunes a toda la app:** la casilla marcada se distingue poco, los botones de opción quedan centrados respecto a su ayuda, el error de un campo toca el anillo del foco, y «Iniciar sesión» cae a una segunda línea en la cabecera a 360 px.
+  - **Diferencias con el boceto, para el PO:** la etiqueta de alérgenos es la de las tarjetas, la descripción se ve también en la colección propia, y la dirección de «Tu recetario» es `/cookbook`.
+  - **Comprobado:** 2.304 pruebas de la web. De extremo a extremo, 286 de 287 con la primera versión; la que falló (`fluid-type`) fue por el equipo en reposo y pasa al repetirla. Con la versión final, las cuatro pantallas nuevas pasan axe en los cuatro temas y las tres pruebas de `collections.spec.ts` pasan. El catálogo, 1.629 de 1.630: una historia de la hoja no llegó a pintarse en 5 s en un tema, y pasa cinco veces seguidas.
+- **L59** · 2026-12-24 · **Las tarjetas con muchos alérgenos se deforman.** El PO: «Si hay recetas con muchos alergenos el tamaño de las cards se deforman. Haciendo que sean dificiles de leer y metiendo ruido visual. […] Necesito una lluvia de ideas. Para ello comentale el problema a diseño y a accesibilidad.» Medido a 360 px: una tarjeta pasa de 370 px de alto con 2 alérgenos a 661 con 14.
+  - **Los dos, por separado, recomiendan lo mismo:** hasta 4 alérgenos, todos los nombres; desde 5, solo la cifra; sin el marco ni la cenefa, y con las dos tarjetas de cada fila igual de altas. La segunda de los dos es una receta por fila, con todos los nombres a lo ancho.
+  - **Los dos descartan «gluten, huevo y 3 más»:** quien busca «leche» lee dos nombres, no la encuentra y sigue.
+  - En la colección, la lista baja a todo el ancho y caben los 14 nombres en tres líneas. **Decide el PO,** con los bocetos.

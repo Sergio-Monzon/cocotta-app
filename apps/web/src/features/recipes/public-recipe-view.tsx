@@ -1,4 +1,5 @@
 import type { PublicRecipeResponse } from '@cocotta/contracts';
+import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
@@ -16,11 +17,19 @@ import screen from './recipe-view.module.css';
  * The page of a recipe that someone published, for anyone (r1 and r3 of M4): the usual one, without what
  * only its author does, and with who published it.
  */
-export function PublicRecipeView({ recipe }: { recipe: PublicRecipeResponse }) {
+export function PublicRecipeView({
+  recipe,
+  collections,
+}: {
+  recipe: PublicRecipeResponse;
+  /** Keeping it in the collections of whoever reads it, or the way to sign in for it. */
+  collections?: ReactNode;
+}) {
   return (
     <div className={screen.screen}>
       <RecipeReading recipe={recipe} nothingDeclared={<AllergenTag kind="none" />}>
         <Author alias={recipe.alias} />
+        {collections}
       </RecipeReading>
     </div>
   );

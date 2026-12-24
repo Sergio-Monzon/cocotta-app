@@ -8,8 +8,10 @@ import {
   ArrowDown,
   ArrowUp,
   Book,
+  Bookmark,
   Check,
   ChevronDown,
+  ChevronRight,
   CircleCheck,
   Compass,
   ExternalLink,
@@ -74,6 +76,9 @@ export const LUCIDE_ICONS = {
   'chevron-down': ChevronDown,
   // The button that opens the filters of the search (b1 of M4).
   'sliders-horizontal': SlidersHorizontal,
+  // The collections (c1 and c4 of M4): a row that opens another screen, and keeping a recipe.
+  'chevron-right': ChevronRight,
+  bookmark: Bookmark,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

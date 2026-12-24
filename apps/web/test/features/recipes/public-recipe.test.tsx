@@ -21,6 +21,7 @@ import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identi
 const ID = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
 const OWN = `GET /recipes/${ID}`;
 const PUBLIC = `GET /public/recipes/${ID}`;
+const COLLECTIONS = `GET /recipes/${ID}/collections`;
 
 const line = {
   name: 'quinoa',
@@ -134,6 +135,14 @@ describe('the page of a recipe for whoever did not write it', () => {
     expect(screen.getByText('D').closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
+  // c4
+  it('offers signing in to keep it, and coming back to it', async () => {
+    await open('out', { [PUBLIC]: json(POLLO) });
+
+    const keep = await screen.findByRole('link', { name: 'Guardar en una colección' });
+    expect(keep.getAttribute('href')).toBe(`/sign-in?next=%2Frecipes%2F${ID}`);
+  });
+
   it('names a deleted account, without a way to a profile that is no longer there', async () => {
     await open('out', { [PUBLIC]: json({ ...POLLO, alias: null }) });
 
@@ -173,14 +182,14 @@ describe('the page of a recipe for whoever did not write it', () => {
   it('shows their own to its author, and asks for no other', async () => {
     const author = await open('in', { [OWN]: json(MINE) });
     expect(await screen.findByRole('link', { name: 'Editar' })).toBeDefined();
-    expect(author.requests).toEqual([OWN]);
+    expect(author.requests).toEqual([OWN, COLLECTIONS]);
   });
 
   it('shows the public one to someone signed in who did not write it', async () => {
     const { requests } = await open('in', { [OWN]: missing, [PUBLIC]: json(POLLO) });
 
     expect(await screen.findByRole('link', { name: '@dani_fogones' })).toBeDefined();
-    expect(requests).toEqual([OWN, PUBLIC]);
+    expect(requests).toEqual([OWN, PUBLIC, COLLECTIONS]);
   });
 
   it('waits to know the session, so that its author never sees it change', async () => {

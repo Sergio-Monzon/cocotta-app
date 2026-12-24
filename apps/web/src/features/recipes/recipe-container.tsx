@@ -5,6 +5,7 @@ import { useLocation } from 'wouter';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { SaveInCollection } from '../collections/save-in-collection';
 import {
   clearRecipeNotice,
   handOverDeletedRecipe,
@@ -154,6 +155,14 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
   return (
     <RecipeView
       recipe={recipe}
+      collections={
+        <SaveInCollection
+          recipeId={id}
+          ownPrivate={!recipe.published}
+          client={client}
+          reportError={reportError}
+        />
+      }
       notice={notice}
       {...asked}
       onAsk={(action) => {

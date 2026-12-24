@@ -2,10 +2,16 @@ import { matchRoute, useLocation, useRouter, type RouteProps } from 'wouter';
 import { useHistoryState } from 'wouter/use-browser-location';
 
 import {
+  COLLECTION_PATH,
+  COOKBOOK_PATH,
+  NEW_COLLECTION_PATH,
+} from '../features/collections/collection-routes';
+import {
   EXPLORE_LATEST_PATH,
   EXPLORE_QUICK_PATH,
   NEW_RECIPE_PATH,
   openedFromCard,
+  openedFromCookbook,
   openedFromSearch,
   PROFILE_PATH,
   RECIPE_PATH,
@@ -21,7 +27,7 @@ import styles from './app.module.css';
 const HREFS = {
   explore: '/',
   search: SEARCH_PATH,
-  recipes: RECIPES_PATH,
+  recipes: COOKBOOK_PATH,
   profile: SETTINGS_PATH,
 } as const satisfies Record<Tab, string>;
 
@@ -32,7 +38,11 @@ const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 
   [EXPLORE_QUICK_PATH, 'explore'],
   [PROFILE_PATH, 'explore'],
   [SEARCH_PATH, 'search'],
+  [COOKBOOK_PATH, 'recipes'],
   [RECIPES_PATH, 'recipes'],
+  // Creating a collection has no bar, as writing a recipe below.
+  [NEW_COLLECTION_PATH, 'none'],
+  [COLLECTION_PATH, 'recipes'],
   // Writing a recipe has no bar. The next pattern would take it for the id of one.
   [NEW_RECIPE_PATH, 'none'],
   [RECIPE_PATH, 'recipe'],
@@ -42,6 +52,7 @@ const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 
 /** The tab of a recipe is where its «Volver» goes. Nobody knows it until the session is known. */
 function tabOfRecipe(status: SessionState['status'], state: unknown): Tab | undefined {
   if (openedFromSearch(state)) return 'search';
+  if (openedFromCookbook(state)) return 'recipes';
   if (openedFromCard(state) || status === 'signed-out') return 'explore';
   return status === 'signed-in' ? 'recipes' : undefined;
 }

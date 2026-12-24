@@ -5,6 +5,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from 'react';
 import { useIntl } from 'react-intl';
@@ -49,6 +50,8 @@ interface SheetProps {
   /** The id in the catalog of its title, which names it. */
   titleId: MessageId;
   titleValues?: Record<string, string | number>;
+  /** The title itself, for a page that takes the focus to it when what the sheet holds changes. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
   /**
    * The id in the catalog of a note under its title, in `body-sm`, which describes it, such as the
    * note of the settings sheet (G2 § 14).
@@ -85,6 +88,7 @@ export function Sheet({
   open,
   titleId,
   titleValues,
+  titleRef,
   descriptionId,
   onClose,
   children,
@@ -94,7 +98,8 @@ export function Sheet({
   const intl = useIntl();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const ownTitle = useRef<HTMLHeadingElement>(null);
+  const title = titleRef ?? ownTitle;
   const drag = useRef<Drag | null>(null);
   /** Whether the press that may end in a click on the scrim started on the scrim. */
   const fromScrim = useRef(false);
