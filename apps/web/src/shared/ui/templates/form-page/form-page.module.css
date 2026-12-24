@@ -28,6 +28,29 @@
   gap: var(--cc-space-stack-md);
 }
 
+/* The picture beside the title and the lead, as the public profile (u1 of M4). */
+.pictured {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: var(--cc-space-stack-2xs) var(--cc-space-stack-lg);
+  overflow-wrap: anywhere;
+}
+
+.pictured > :first-child {
+  grid-row: span 2;
+}
+
+/* With large text, the picture goes above, so that a short alias does not break. */
+[data-text-scale='compact'] .pictured {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-text-scale='compact'] .pictured > :first-child {
+  grid-row: auto;
+}
+
 /* The lead, in `body` and `text.secondary`, as 17a (the board's `.f-body.sec`). */
 .lead {
   margin: 0;

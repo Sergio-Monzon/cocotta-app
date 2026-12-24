@@ -4,6 +4,7 @@ import {
   accountOf,
   allowAliasChange,
   onboardingAnswerOf,
+  openProfileTab,
   signInWith,
   signUpVerified,
   type TestAccount,
@@ -21,7 +22,7 @@ const QUESTION = '¿Cómo sueles cocinar?';
 const GUSTO = 'Cocino por gusto o de vez en cuando';
 const DAILY = 'Cocino a diario o de forma profesional';
 
-/** Signs in on c1 and opens Ajustes with «Perfil» in the header, as a person does. */
+/** Signs in on c1 and opens Ajustes with the tab «Perfil», as a person does. */
 async function openSettings(
   page: Page,
   credentials: { email: string; password: string },
@@ -29,9 +30,9 @@ async function openSettings(
   await page.goto('/sign-in');
   await signInWith(page, credentials);
   await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
-  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await openProfileTab(page);
   await expect(page).toHaveURL(`${WEB_URL}/settings`);
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
+  await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
 }
 
 /** The group of options of the question, once the account has arrived. */
@@ -48,8 +49,10 @@ test.describe('Ajustes', () => {
     const account = await signUpVerified(request);
     await openSettings(page, account);
 
-    await expect(page.getByRole('main').getByText(`@${account.alias}`)).toBeVisible();
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+      `@${account.alias}`,
+    );
+    await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText([
       'Alias',
       QUESTION,
       'Zona horaria',
@@ -157,7 +160,7 @@ test.describe('Ajustes', () => {
     await allowAliasChange('demo');
     await openSettings(page, await readmeCredentials());
 
-    await expect(page.getByRole('main').getByText('@demo')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('@demo');
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Cambiar el alias' }),
     ).toBeVisible();
@@ -228,12 +231,12 @@ test.describe('Ajustes', () => {
       route.request().method() === 'GET' ? route.abort() : route.continue(),
     );
 
-    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+    await openProfileTab(page);
 
     await expect(
       page.getByRole('main').getByRole('alert').filter({ hasText: 'sin conexión' }),
     ).toBeVisible();
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Cuenta']);
+    await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText(['Cuenta']);
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }),
     ).toBeVisible();

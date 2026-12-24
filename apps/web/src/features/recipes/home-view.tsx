@@ -23,8 +23,8 @@ interface HomeViewProps {
 
 /**
  * The home page (h1 to h3 of M4): what others published, in one or two blocks (D-HOMEBLOCKS). Its title
- * and the way to one's own recipes are there from the start, and are the same ones when the recipes
- * arrive, so that neither loses the focus.
+ * is there from the start, and is the same one when the recipes arrive, so that it does not lose the
+ * focus.
  */
 export function HomeView({ blocks, signedIn, onRetry }: HomeViewProps) {
   return (
@@ -34,16 +34,6 @@ export function HomeView({ blocks, signedIn, onRetry }: HomeViewProps) {
           <FormattedMessage id="app.name" />
         </ScreenTitle>
       </div>
-      {/* Until the tab bar comes, with the search of M4. With no recipes, the button below goes there. */}
-      {signedIn && blocks.length > 0 && (
-        <ButtonLink
-          href={RECIPES_PATH}
-          labelId="recetas.titulo"
-          icon="book"
-          variant="secondary"
-          size="detail"
-        />
-      )}
       {typeof blocks === 'string' ? (
         <RecipePagesView pages={{ recipes: [], status: blocks, onRetry }} byline />
       ) : (

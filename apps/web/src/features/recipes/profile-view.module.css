@@ -12,6 +12,12 @@
   gap: var(--cc-space-stack-lg);
 }
 
+/* With large text, the avatar goes above, so that a short alias does not break. */
+[data-text-scale='compact'] .person {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .about {
   display: grid;
   gap: var(--cc-space-stack-2xs);

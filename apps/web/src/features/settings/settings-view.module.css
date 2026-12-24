@@ -1,17 +1,36 @@
 /*
  * Perfil › Ajustes (G2 § 15, c10), on the template of a form page: each section is a group, with its
- * `h2` title first (D-FORMPAGE). All of its values are G1 tokens.
+ * `h3` title first (D-FORMPAGE). All of its values are G1 tokens.
  */
 
-/* The title of a section, in G1's role `h2`, at its fixed size: only `h1` has a fluid one. */
-.section {
+/* What is under the alias (u3 of M4), with a hairline above, and the title of each of its sections. */
+.settings {
   margin: 0;
+  padding-block-start: var(--cc-space-stack-xl);
+  border-top: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
   color: var(--cc-color-text-primary);
   font-family: var(--cc-typography-h2-font-family);
   font-size: var(--cc-typography-h2-font-size);
   font-weight: var(--cc-typography-h2-font-weight);
   line-height: var(--cc-typography-h2-line-height);
   letter-spacing: var(--cc-typography-h2-letter-spacing);
+}
+
+/* At least as high as the link, before it is known what it says. */
+.profile {
+  display: flex;
+  align-items: center;
+  min-height: var(--cc-size-touch-min);
+}
+
+.section {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
 }
 
 /*

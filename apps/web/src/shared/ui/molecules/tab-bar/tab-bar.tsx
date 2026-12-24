@@ -1,4 +1,5 @@
 import { useIntl } from 'react-intl';
+import { Link as RouteLink } from 'wouter';
 
 import { CodedError } from '../../../errors/coded-error';
 import { CODES } from '../../../errors/codes';
@@ -17,8 +18,11 @@ const TABS = {
 export type Tab = keyof typeof TABS;
 
 interface TabBarProps {
-  /** The tab of the page that is open, which says so with `aria-current="page"`. */
-  current: Tab;
+  /**
+   * The tab of the page that is open, which says so with `aria-current="page"`. None, while the page
+   * does not know which one it is.
+   */
+  current: Tab | undefined;
   /** Where each tab goes, a path of the app that the page knows. */
   hrefs: Readonly<Record<Tab, string>>;
 }
@@ -40,7 +44,8 @@ function hrefOf(
 /**
  * The tab bar of G2 (its board in 18a, 19a, 20a, 20b, 21a, 21c and 24a, and the PO's decisions of
  * 18/11/2026): the navigation landmark «Principal», with one link per tab, not a tab list, since
- * each tab goes to a page. The page says which tab is open, and the bar does not route by itself.
+ * each tab goes to a page. The page says which tab is open, and the router
+ * takes the person there without loading the app again.
  * The open one has the brand color, the indicator bar and the 800 weight besides
  * `aria-current="page"`, so it never depends on color (D-TABSTATE). In the compact mode, the labels
  * leave the sight and stay the names of the tabs (D-TABCOMPACT). A tab that it does not know, or a
@@ -49,13 +54,15 @@ function hrefOf(
  */
 export function TabBar({ current, hrefs }: TabBarProps) {
   const intl = useIntl();
-  if (!Object.hasOwn(TABS, current)) throw new CodedError(CODES.TAB_BAR_TAB_UNKNOWN);
+  if (current !== undefined && !Object.hasOwn(TABS, current)) {
+    throw new CodedError(CODES.TAB_BAR_TAB_UNKNOWN);
+  }
   return (
     <nav aria-label={intl.formatMessage({ id: 'nav.principal' })} className={styles.bar}>
       <ul className={styles.tabs}>
         {Object.entries(TABS).map(([tab, { icon, labelId }]) => (
           <li key={tab}>
-            <a
+            <RouteLink
               href={hrefOf(hrefs, tab)}
               aria-current={tab === current ? 'page' : undefined}
               className={styles.tab}
@@ -64,7 +71,7 @@ export function TabBar({ current, hrefs }: TabBarProps) {
                 <Icon name={icon} />
               </span>
               <span className={styles.label}>{intl.formatMessage({ id: labelId })}</span>
-            </a>
+            </RouteLink>
           </li>
         ))}
       </ul>

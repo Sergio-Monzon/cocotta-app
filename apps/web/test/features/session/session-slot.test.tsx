@@ -36,8 +36,8 @@ function renderView(status: SessionStatus) {
   );
 }
 
-// G2 § 15, c16: at the left of «Accesibilidad», «Iniciar sesión» without a session and the icon link
-// «Perfil» with one, both 44 × 44. Before the page knows the session, the place stays empty at that
+// G2 § 15, c16: at the left of «Accesibilidad», «Iniciar sesión» without a session. With one, the tab
+// «Perfil» of M4 took the place of its icon. Before the page knows the session, the place stays empty at that
 // size, so that nothing in the header moves when it does (ADR-0011).
 describe('SessionSlotView', () => {
   afterEach(clearPageStyles);
@@ -57,16 +57,10 @@ describe('SessionSlotView', () => {
     expect(slot(container).contains(link)).toBe(true);
   });
 
-  // D-SETTINGSMIN: «Perfil» is the link variant of the header icon button, and opens Ajustes (c10).
-  it('offers «Perfil», a link to Ajustes, with a session, and no «Iniciar sesión»', () => {
+  it('offers nothing with a session', () => {
     const { container } = renderView('signed-in');
 
-    const profile = screen.getByRole('link', { name: 'Perfil' });
-    expect(profile.getAttribute('href')).toBe('/settings');
-    expect(profile.querySelector('svg')?.classList.contains('lucide-user')).toBe(true);
-    expect(slot(container).contains(profile)).toBe(true);
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();
+    expect(slot(container).childElementCount).toBe(0);
   });
 
   it.each<SessionStatus>(['unknown', 'signed-out', 'signed-in'])(
@@ -135,7 +129,6 @@ describe('SessionSlotContainer', () => {
     act(() => {
       identity.emit(fakeUser());
     });
-    expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Perfil' })).toBeDefined();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

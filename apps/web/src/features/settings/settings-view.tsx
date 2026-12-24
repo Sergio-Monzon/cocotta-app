@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { Avatar } from '../../shared/ui/atoms/avatar/avatar';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { Link } from '../../shared/ui/atoms/link/link';
 import { OnboardingOptions } from '../../shared/ui/molecules/onboarding-options/onboarding-options';
@@ -13,6 +14,7 @@ import {
   type OnboardingAnswer,
   type SaveFailureId,
 } from '../onboarding/onboarding';
+import { FROM_CARD_STATE, profileHref } from '../recipes/recipe-routes';
 import { dayOf, type NamedZone } from './settings';
 import styles from './settings-view.module.css';
 
@@ -49,6 +51,8 @@ export interface SettingsViewProps {
   failed: boolean;
   /** The account, once it is read. Without it, only «Cuenta» shows. */
   account?: SettingsAccount | undefined;
+  /** Whether the alias has a public profile, once it is known: it needs a public recipe. */
+  hasProfile?: boolean | undefined;
   /** Why the account could not be read, in place of its sections. */
   loadFailureId?: SaveFailureId | undefined;
   /**
@@ -70,11 +74,25 @@ export interface SettingsViewProps {
   onOpenAccessibility: (button: HTMLElement | null) => void;
 }
 
+/** u3 and u4 of M4: the way to one's own public profile, or why there is none yet. */
+function OwnProfile({ alias, has }: { alias: string; has: boolean | undefined }) {
+  return (
+    // Its place is there before it is known, so that nothing moves then.
+    <span className={styles.profile}>
+      {has === true && (
+        <Link href={profileHref(alias)} labelId="perfil.propio.publico" state={FROM_CARD_STATE} />
+      )}
+      {has === false && <FormattedMessage id="perfil.propio.sin_publicar" />}
+    </span>
+  );
+}
+
 /**
- * c10, Perfil › Ajustes, and c12, with another zone on the device (G2 § 15): the title «Ajustes»
- * and its sections, each a `FormPageGroup` with its `h2`, in the order of G2: «Alias», «¿Cómo sueles
+ * c10, Perfil › Ajustes, and c12, with another zone on the device (G2 § 15): the alias as the title,
+ * with the way to its public profile (u3 of M4), «Ajustes»
+ * and its sections, each a `FormPageGroup` with its `h3`, in the order of G2: «Alias», «¿Cómo sueles
  * cocinar?», «Zona horaria», «Accesibilidad» and «Cuenta», which ends the page with «Borrar la
- * cuenta», a link to c13 (D-DELETE). «Volver» goes in the header of the page (`app.tsx`).
+ * cuenta», a link to c13 (D-DELETE).
  *
  * Until the account is read, or when it cannot be, the sections that depend on it do not show: the
  * title and «Cuenta», which does not need it, so «Cerrar sesión» and «Borrar la cuenta» are always
@@ -85,6 +103,7 @@ export function SettingsView({
   leaving,
   failed,
   account,
+  hasProfile,
   loadFailureId,
   onChangeAlias,
   onDeleteAccount,
@@ -115,7 +134,18 @@ export function SettingsView({
     intl.formatMessage({ id: 'ajustes.zona.valor' }, { id: zone.id, nombre: zone.name });
 
   return (
-    <FormPage titleId="ajustes.titulo">
+    <FormPage
+      // The same title when the alias arrives, so that it keeps the focus.
+      titleId={account === undefined ? 'nav.perfil' : 'perfil.alias'}
+      titleValues={account === undefined ? {} : { alias: account.alias }}
+      picture={account === undefined ? undefined : <Avatar alias={account.alias} large />}
+      lead={
+        account === undefined ? undefined : <OwnProfile alias={account.alias} has={hasProfile} />
+      }
+    >
+      <h2 className={styles.settings}>
+        <FormattedMessage id="ajustes.titulo" />
+      </h2>
       {account === undefined ? (
         <FormPageGroup>
           {/* Always on the page, so that its live regions are there before the failure. */}
@@ -126,9 +156,9 @@ export function SettingsView({
       ) : (
         <>
           <FormPageGroup>
-            <h2 className={styles.section}>
+            <h3 className={styles.section}>
               <FormattedMessage id="ajustes.alias" />
-            </h2>
+            </h3>
             <p className={styles.value}>{ALIAS_SIGIL + account.alias}</p>
             {account.aliasChange.allowed ? (
               // The `Link` atom takes no click handler, so a click that bubbles up from it is read here.
@@ -165,9 +195,9 @@ export function SettingsView({
           </FormPageGroup>
 
           <FormPageGroup>
-            <h2 id={questionId} className={styles.section}>
+            <h3 id={questionId} className={styles.section}>
               <FormattedMessage id="onboarding.pregunta" />
-            </h2>
+            </h3>
             <p className={styles.help}>
               <FormattedMessage id="ajustes.onboarding.ayuda" />
             </p>
@@ -200,9 +230,9 @@ export function SettingsView({
           </FormPageGroup>
 
           <FormPageGroup>
-            <h2 className={styles.section}>
+            <h3 className={styles.section}>
               <FormattedMessage id="ajustes.zona" />
-            </h2>
+            </h3>
             <p ref={zoneValue} tabIndex={-1} className={styles.value}>
               {zoneText(account.zone)}
             </p>
@@ -250,9 +280,9 @@ export function SettingsView({
           </FormPageGroup>
 
           <FormPageGroup>
-            <h2 className={styles.section}>
+            <h3 className={styles.section}>
               <FormattedMessage id="ajustes.accesibilidad" />
-            </h2>
+            </h3>
             <p className={styles.help}>
               <FormattedMessage id="ajustes.accesibilidad.ayuda" />
             </p>
@@ -269,9 +299,9 @@ export function SettingsView({
       )}
 
       <FormPageGroup>
-        <h2 className={styles.section}>
+        <h3 className={styles.section}>
           <FormattedMessage id="ajustes.cuenta" />
-        </h2>
+        </h3>
         <div className={styles.send}>
           {/* Always on the page, so that its live regions are there before the first message. */}
           <div className={failed ? styles.message : undefined}>

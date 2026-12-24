@@ -32,6 +32,7 @@ import {
 } from '../features/recipes/recipe-routes';
 import { ReviewBack } from '../features/recipes/review-back';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
+import { SignedOutTabView } from '../features/session/signed-out-tab-view';
 import {
   AUTH_ACTION_PATH,
   ONBOARDING_PATH,
@@ -48,6 +49,7 @@ import type { Session } from '../shared/session/session';
 import { SessionProvider, useSession } from '../shared/session/session-provider';
 import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
 import { ScreenFocus } from '../shared/ui/screen/screen-focus';
+import { AppTabs } from './app-tabs';
 import styles from './app.module.css';
 import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } from './route-guard';
 
@@ -200,16 +202,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
           <ScreenFocus>
             <div className={styles.page}>
               {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
-                  session and «Accesibilidad» (G2 § 15, c16). On Ajustes, «Volver» at the top left
-                  (G2 § 15, c10), which goes to the screen above, home while Perfil has nothing
-                  else (D-SETTINGSMIN): a fixed place, so a link and not a button. */}
+                  session and «Accesibilidad» (G2 § 15, c16). */}
               <header className={styles.header}>
-                <Route path={SETTINGS_PATH}>
-                  <IconLink href="/" name="atras" labelId="comun.volver" />
-                </Route>
-                {/* And on the page of a recipe and on a new one, which goes to «Mis recetas» (G2
-                    § 16, rc4 and rc7), and on the form that changes one, which goes to its page.
-                    The review goes back to the screen that opened it. */}
+                {/* «Volver», on what is under a tab: on the page of a recipe and on a new one, which
+                    goes to «Mis recetas» (G2 § 16, rc4 and rc7), and on the form that changes one,
+                    which goes to its page. The review goes back to the screen that opened it. */}
                 <Route path={RECIPE_PATH}>
                   <RecipeBack />
                 </Route>
@@ -299,11 +296,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             )}
                           </EmailLinkRoute>
                         </Route>
-                        {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
+                        {/* c10 and u3, which the tab «Perfil» opens: only an
                             account whose email is verified gets past `UnverifiedEmailGate`. It
                             opens the sheet of the header, never one of its own (D-ACCSYNC). */}
                         <Route path={SETTINGS_PATH}>
-                          <RequireSession>
+                          <RequireSession signedOut={<SignedOutTabView path={SETTINGS_PATH} />}>
                             <SettingsContainer
                               client={apiClient}
                               reportError={reportError}
@@ -339,7 +336,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         {/* «Mis recetas» (G2 § 16). The page of a recipe, below, needs no session: whoever did
                             not write it sees it if it is public (ADR-0018 § 7). */}
                         <Route path={RECIPES_PATH}>
-                          <RequireSession>
+                          <RequireSession signedOut={<SignedOutTabView path={RECIPES_PATH} />}>
                             <MyRecipesContainer
                               client={apiClient}
                               reportError={reportError}
@@ -441,6 +438,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 </Suspense>
               </main>
             </div>
+            <AppTabs />
           </ScreenFocus>
         </Router>
       </SessionProvider>

@@ -1,7 +1,6 @@
 import type { SessionStatus } from '../../shared/session/session';
-import { IconLink } from '../../shared/ui/atoms/icon-link/icon-link';
 import { Link } from '../../shared/ui/atoms/link/link';
-import { SETTINGS_PATH, signInHref } from '../sign-in/return-path';
+import { signInHref } from '../sign-in/return-path';
 import styles from './session-slot-view.module.css';
 
 interface SessionSlotViewProps {
@@ -13,9 +12,8 @@ interface SessionSlotViewProps {
 
 /**
  * The place of the session in the header (G2 § 15, c16): empty, at its size, while the page does not
- * know the session; «Iniciar sesión» without one; and, with one, «Perfil», the link variant of the
- * header icon button, with the icon `user` and the name `nav.perfil`, which opens Ajustes (c10,
- * D-SETTINGSMIN).
+ * know the session; «Iniciar sesión» without one; and nothing with one, whose way to Ajustes is the tab
+ * «Perfil» of M4.
  */
 export function SessionSlotView({ status, returnTo = '/' }: SessionSlotViewProps) {
   return (
@@ -23,7 +21,6 @@ export function SessionSlotView({ status, returnTo = '/' }: SessionSlotViewProps
       {status === 'signed-out' && (
         <Link href={signInHref(returnTo)} labelId="sesion.iniciar.enlace" />
       )}
-      {status === 'signed-in' && <IconLink href={SETTINGS_PATH} name="user" labelId="nav.perfil" />}
     </div>
   );
 }

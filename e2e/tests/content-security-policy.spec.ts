@@ -157,14 +157,14 @@ test.describe('What the browser blocks', () => {
       await signInWith(page, await readmeCredentials());
       await expect(page).toHaveURL(HOME);
 
-      await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+      await page.getByRole('link', { name: 'Perfil', exact: true }).click();
       await expect(page).toHaveURL(`${WEB_URL}/settings`);
-      await expect(screenTitle(page)).toHaveText('Ajustes');
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
 
       // The SDK reads the session from IndexedDB and asks the emulator for the person again.
       await page.reload();
-      await expect(screenTitle(page)).toHaveText('Ajustes');
-      await expect(page.getByRole('banner').getByRole('link', { name: 'Perfil' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Perfil', exact: true })).toBeVisible();
 
       expect(violations).toEqual([]);
     });

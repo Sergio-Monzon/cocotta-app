@@ -1,7 +1,7 @@
 // The addresses of the recipes of whoever is signed in (G2 § 16, ADR-0012). They carry the id of a
 // recipe and nothing about it or its author.
 
-/** «Mis recetas» (rc1), which the home page opens until the tab bar comes. */
+/** «Mis recetas» (rc1), which the tab «Recetario» opens. */
 export const RECIPES_PATH = '/recipes';
 
 /** «Nueva receta» (rc7 to rc9). */

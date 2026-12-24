@@ -716,7 +716,7 @@ describe('App', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
 
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      await screen.findByRole('heading', { level: 1, name: /^(Perfil|@maria)$/ });
       expect(window.location.pathname).toBe('/settings');
     });
 
@@ -937,7 +937,7 @@ describe('App', () => {
 
       renewal.resolve(undefined);
 
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      await screen.findByRole('heading', { level: 1, name: /^(Perfil|@maria)$/ });
       expect(window.location.pathname).toBe('/settings');
     });
 
@@ -1144,30 +1144,16 @@ describe('App', () => {
     });
   });
 
-  // G2 § 16: the recipes of whoever is signed in, which the home page opens until M4 brings the tab bar.
+  // G2 § 16: the recipes of whoever is signed in, which «Recetario» opens.
   describe('at the recipes', () => {
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
     });
 
-    it('offers «Mis recetas» at home only with a session', async () => {
-      const identity = fakeIdentity();
-      renderAt(
-        '/',
-        createSession(() => Promise.resolve(identity.auth)),
-      );
-      await act(settle);
-      const link = () => screen.queryByRole('link', { name: 'Mis recetas' });
-      expect(link()).toBeNull();
-      act(() => {
-        identity.emit(null);
-      });
-      expect(link()).toBeNull();
+    it('opens «Mis recetas» from its tab, with no «Volver»', async () => {
+      await renderSignedInAt('/', true);
 
-      act(() => {
-        identity.emit(fakeUser());
-      });
-      fireEvent.click(link() as HTMLElement);
+      fireEvent.click(screen.getByRole('link', { name: 'Recetario' }));
 
       const title = await screen.findByRole('heading', { level: 1, name: 'Mis recetas' });
       expect(window.location.pathname).toBe('/recipes');
@@ -1263,7 +1249,6 @@ describe('App', () => {
     });
 
     it.each([
-      ['/recipes', '/sign-in?next=%2Frecipes'],
       ['/recipes/new', '/sign-in?next=%2Frecipes%2Fnew'],
       ['/recipes/one/edit', '/sign-in?next=%2Frecipes%2Fone%2Fedit'],
       ['/recipes/one/review', '/sign-in?next=%2Frecipes%2Fone%2Freview'],
@@ -1275,36 +1260,22 @@ describe('App', () => {
     });
   });
 
-  // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
-  // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
-  // verified.
+  // G2 § 15, c10, and u3 of M4: the tab «Perfil» opens Ajustes at `/settings`, loaded apart, only for
+  // an account whose email is verified.
   describe('at Ajustes', () => {
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
     });
 
-    it('opens from «Perfil» in the header, with the focus on its title and «Volver» at the left', async () => {
+    it('opens from the tab «Perfil», with the focus on its title and no «Volver»', async () => {
       await renderSignedInAt('/', true);
 
-      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Perfil' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Perfil' }));
 
-      const title = await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      const title = await screen.findByRole('heading', { level: 1, name: 'Perfil' });
       expect(window.location.pathname).toBe('/settings');
       expect(document.activeElement).toBe(title);
-      expect(document.title).toBe('Ajustes · Cocotta');
-      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
-      expect(back.getAttribute('href')).toBe('/');
-      expect(back.nextElementSibling).toBe(homeLink());
-    });
-
-    it('goes home with «Volver», which then leaves the header', async () => {
-      await renderSignedInAt('/settings', true);
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
-
-      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' }));
-
-      expect(window.location.pathname).toBe('/');
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
+      expect(document.title).toBe('Perfil · Cocotta');
       expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
     });
 
@@ -1314,16 +1285,7 @@ describe('App', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
       expect(window.location.pathname).toBe('/verify-email');
-      expect(screen.queryByRole('heading', { level: 1, name: 'Ajustes' })).toBeNull();
-    });
-
-    it('sends whoever is signed out to c1, with the way back to Ajustes', async () => {
-      await renderSignedOutAt('/settings');
-
-      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
-      expect(`${window.location.pathname}${window.location.search}`).toBe(
-        '/sign-in?next=%2Fsettings',
-      );
+      expect(screen.queryByRole('heading', { name: 'Ajustes' })).toBeNull();
     });
 
     // D-ACCSYNC: Ajustes opens the one sheet of the header, and the focus goes back to its button.
@@ -1367,14 +1329,95 @@ describe('App', () => {
 
     it('signs out on this device, and c1 says so', async () => {
       const identity = await renderSignedInAt('/settings', true);
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
       await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
       await screen.findByText('has cerrado la sesión en este dispositivo.', { exact: false });
       expect(identity.auth.signOut).toHaveBeenCalledOnce();
       expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+    });
+  });
+
+  // The tab bar (D-NAVKEYS): in every screen of the four tabs, with a session or without it, and never
+  // while the person writes a recipe, enters their account or changes it.
+  describe('the tab bar', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+    const bar = () => screen.queryByRole('navigation', { name: 'Principal' });
+    const open = () => bar()?.querySelector('[aria-current="page"]')?.textContent;
+
+    it.each([
+      ['/', 'Explorar'],
+      ['/explore/latest', 'Explorar'],
+      ['/explore/quick', 'Explorar'],
+      ['/@marta', 'Explorar'],
+      ['/recipes/one', 'Explorar'],
+      ['/search', 'Buscar'],
+      ['/recipes', 'Recetario'],
+      ['/settings', 'Perfil'],
+    ])('at %s, without a session, says that %s is open', async (path, tab) => {
+      await renderSignedOutAt(path);
+
+      expect(open()).toBe(tab);
+    });
+
+    // As «Volver» of the header, which goes to the same place.
+    it('says that a recipe is of «Recetario» with a session, unless a card opened it', async () => {
+      await renderSignedInAt('/recipes/one', true);
+      expect(open()).toBe('Recetario');
+
+      act(() => {
+        window.history.pushState(FROM_CARD_STATE, '', '/recipes/two');
+      });
+      expect(open()).toBe('Explorar');
+    });
+
+    it.each(['/recipes/new', '/recipes/one/edit', '/settings/alias'])(
+      'is not there at %s',
+      async (path) => {
+        await renderSignedInAt(path, true);
+
+        expect(bar()).toBeNull();
+      },
+    );
+
+    it.each(['/sign-in', '/sign-up', '/reset-password'])('is not there at %s', async (path) => {
+      await renderSignedOutAt(path);
+
+      expect(bar()).toBeNull();
+    });
+
+    it('comes after the content, and goes to each screen without loading the page', async () => {
+      await renderSignedOutAt('/');
+      const place = screen.getByRole('main').compareDocumentPosition(bar() as HTMLElement);
+      expect(place & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const stays = fireEvent.click(screen.getByRole('link', { name: 'Buscar' }));
+
+      expect(stays).toBe(false);
+      expect(window.location.pathname).toBe('/search');
+      const title = await screen.findByRole('heading', { level: 1, name: 'Buscar' });
+      expect(document.activeElement).toBe(title);
+    });
+
+    // s1 of M4: nobody is sent away from a tab that they have just pressed.
+    it.each([
+      ['Recetario', '/recipes'],
+      ['Perfil', '/settings'],
+    ])('without a session, «%s» offers signing in and coming back to it', async (tab, path) => {
+      await renderSignedOutAt('/');
+
+      fireEvent.click(screen.getByRole('link', { name: tab }));
+
+      const title = screen.getByRole('heading', { level: 1, name: 'Tu recetario' });
+      expect(document.activeElement).toBe(title);
+      expect(window.location.pathname).toBe(path);
+      expect(screen.getByText('Inicia sesión para guardar y publicar tus recetas.')).toBeDefined();
+      // The only one: the header does not say it too.
+      expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+        `/sign-in?next=${encodeURIComponent(path)}`,
+      );
     });
   });
 

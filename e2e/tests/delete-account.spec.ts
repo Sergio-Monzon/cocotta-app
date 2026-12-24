@@ -5,6 +5,7 @@ import {
   aliasKeyIsKept,
   aliasKeyOf,
   idTokenOf,
+  openProfileTab,
   signInWith,
   signsInToEmulator,
   signUpVerified,
@@ -33,8 +34,8 @@ async function openSettings(
   await page.goto('/sign-in');
   await signInWith(page, credentials);
   await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
-  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
-  await expect(title(page)).toHaveText('Ajustes');
+  await openProfileTab(page);
+  await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
 }
 
 /** Opens c13 from «Borrar la cuenta», at the end of Ajustes. */
@@ -80,7 +81,7 @@ async function expectNoSecondSettings(page: Page): Promise<void> {
   await expect(page).toHaveURL(SETTINGS);
   await page.goBack();
   await expect(page).not.toHaveURL(/\/settings/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toHaveCount(0);
 }
 
 test.describe('Borrar la cuenta', () => {
@@ -226,7 +227,7 @@ test.describe('Borrar la cuenta', () => {
 
       await page.getByRole('main').getByRole('button', { name: 'Volver' }).click();
 
-      await expect(title(page)).toHaveText('Ajustes');
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
       await expectNoSecondSettings(page);
     });
 
@@ -244,7 +245,7 @@ test.describe('Borrar la cuenta', () => {
       await passwordField(page).fill(account.password);
       await page.getByRole('main').getByRole('button', { name: 'Cancelar' }).click();
 
-      await expect(title(page)).toHaveText('Ajustes');
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
       await expectNoSecondSettings(page);
       expect(deleted).toBe(false);
       expect((await accountOf(request, account)).alias).toBe(account.alias);
@@ -262,7 +263,7 @@ test.describe('Borrar la cuenta', () => {
       await expect(title(page)).toHaveText('Borrar la cuenta');
       await page.getByRole('main').getByRole('button', { name: 'Volver' }).click();
 
-      await expect(title(page)).toHaveText('Ajustes');
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
       await expectNoSecondSettings(page);
     });
 

@@ -15,6 +15,12 @@ import { useSession, useSessionActions } from '../shared/session/session-provide
 // Each redirection takes the place of the address in the history, so that «Atrás» never comes back
 // to a page that would send the person away again.
 
+interface RequireSessionProps {
+  /** What shows without a session instead of going to c1, for a tab (s1 of M4). */
+  signedOut?: ReactNode;
+  children: ReactNode;
+}
+
 /**
  * A screen that needs a session. Until the page knows the session, it shows nothing and goes
  * nowhere: the person may be signed in, so the sign-in screen must not flash. Without a session, it
@@ -25,7 +31,7 @@ import { useSession, useSessionActions } from '../shared/session/session-provide
  * Another person gets the screen from its start, so that nobody sees, or saves as their own, what the
  * one before them was writing.
  */
-export function RequireSession({ children }: { children: ReactNode }) {
+export function RequireSession({ signedOut, children }: RequireSessionProps) {
   const session = useSession();
   const { accountId } = useSessionActions();
   const [path] = useLocation();
@@ -33,6 +39,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   if (session.status === 'unknown') return null;
   if (session.status === 'signed-out') {
+    if (signedOut !== undefined) return signedOut;
     return <Redirect to={signInHref(search === '' ? path : `${path}?${search}`)} replace />;
   }
   return <Fragment key={accountId()}>{children}</Fragment>;
