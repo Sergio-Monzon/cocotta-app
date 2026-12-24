@@ -19,6 +19,8 @@ export const publicRecipesQuerySchema = z.strictObject({
     .optional(),
   /** Only those of this alias, without its «@». */
   alias: z.string().max(80).optional(),
+  /** Only those of this public collection. */
+  collection: z.string().max(80).optional(),
   /** The `next` of the answer before, as it came. */
   after: cursorSchema.optional(),
 });
@@ -78,7 +80,7 @@ export const publicRecipeResponseSchema = recipeResponseSchema
   .omit({ published: true })
   .extend({ alias: authorSchema });
 
-/** The public profile of an alias (u1): only of who has published something. */
+/** The public profile of an alias (u1): only of who has published a recipe or a collection. */
 export const publicProfileResponseSchema = z.object({
   alias: z.string(),
   recipeCount: z.number(),

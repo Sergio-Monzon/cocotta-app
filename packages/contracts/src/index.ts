@@ -17,6 +17,8 @@ export {
   collectionListResponseSchema,
   collectionRequestSchema,
   collectionResponseSchema,
+  publicCollectionListResponseSchema,
+  publicCollectionResponseSchema,
   recipeCollectionsResponseSchema,
   saveInCollectionsRequestSchema,
 } from './collections/collections.js';
@@ -24,6 +26,8 @@ export type {
   CollectionListResponse,
   CollectionRequest,
   CollectionResponse,
+  PublicCollectionListResponse,
+  PublicCollectionResponse,
   RecipeCollectionsResponse,
   SaveInCollectionsRequest,
 } from './collections/collections.js';

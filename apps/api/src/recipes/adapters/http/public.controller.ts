@@ -114,7 +114,8 @@ export class PublicController {
   @Header('Cache-Control', 'no-store')
   @SerializeOptions({ schema: publicProfileResponseSchema })
   @ApiOkResponse({
-    description: 'The alias, and how many recipes it has published.',
+    description:
+      'The alias, and how many recipes it has published: none, if it only has a public collection.',
     standardSchema: publicProfileResponseSchema,
   })
   @ApiNotFoundResponse({

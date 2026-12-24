@@ -24,7 +24,7 @@
 | `GET /public/recipes/{id}` | Una publicada | 200, 404 |
 | `GET /public/profiles/{alias}` | El alias y cuántas recetas ha publicado. El avatar se añade con los dibujos y la foto propia; hasta entonces es la inicial, que la web saca del alias | 200, 404 |
 
-- **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Así nadie averigua qué hay detrás. Su código es `PROFILE_NOT_FOUND`.
+- **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Desde ADR-0019, una colección pública con alguna receta pública también cuenta. Así nadie averigua qué hay detrás. Su código es `PROFILE_NOT_FOUND`.
 - **Cada tarjeta dice los alérgenos declarados y cuántos ingredientes no conoce Cocotta.** Si no hay ninguno declarado y se conocen todos, no dice nada: lo dice la receta, con «No quiere decir que no lleve ninguno.» (PO, 24/12/2026).
 - **Las páginas avanzan con un cursor:** la petición dice cuál fue la última receta vista, y no «dame la página 3». Si alguien publica mientras otra persona baja por la lista, ninguna receta se repite ni se salta. El cursor lleva el instante y el identificador de esa receta, así que sigue valiendo aunque su autor la retire.
 - **Buscar y filtrar** tiene su propia ruta (§ 8).

@@ -6,27 +6,44 @@ import { RecipesModule } from '../recipes/recipes.module.js';
 import type { Database } from '../shared/database/database.js';
 import { DATABASE } from '../shared/database/database.module.js';
 import { CollectionsController } from './adapters/http/collections.controller.js';
+import { PublicCollectionsController } from './adapters/http/public-collections.controller.js';
 import { KyselyCollectionRepository } from './adapters/persistence/kysely-collection-repository.js';
+import { KyselyPublicCollections } from './adapters/persistence/kysely-public-collections.js';
 import {
   COLLECTION_REPOSITORY,
   type CollectionRepository,
 } from './application/ports/collection-repository.js';
+import {
+  PUBLIC_COLLECTIONS,
+  type PublicCollections,
+} from './application/ports/public-collections.js';
 import { CreateCollection } from './application/use-cases/create-collection.js';
 import { DeleteCollection } from './application/use-cases/delete-collection.js';
 import { GetMyCollection } from './application/use-cases/get-my-collection.js';
 import { ListMyCollections } from './application/use-cases/list-my-collections.js';
+import { ReadPublicCollections } from './application/use-cases/read-public-collections.js';
 import { ReplaceCollection } from './application/use-cases/replace-collection.js';
 import { SaveInCollections } from './application/use-cases/save-in-collections.js';
 
 /** The collections of recipes (ADR-0019). Each recipe looks as `RecipesModule` shows it. */
 @Module({
   imports: [RecipesModule],
-  controllers: [CollectionsController],
+  controllers: [CollectionsController, PublicCollectionsController],
   providers: [
     {
       provide: COLLECTION_REPOSITORY,
       useFactory: (db: Kysely<Database>) => new KyselyCollectionRepository(db),
       inject: [DATABASE],
+    },
+    {
+      provide: PUBLIC_COLLECTIONS,
+      useFactory: (db: Kysely<Database>) => new KyselyPublicCollections(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: ReadPublicCollections,
+      useFactory: (collections: PublicCollections) => new ReadPublicCollections(collections),
+      inject: [PUBLIC_COLLECTIONS],
     },
     {
       provide: ListMyCollections,

@@ -125,13 +125,31 @@ export class KyselyPublicRecipes implements PublicRecipes {
       .executeTakeFirstOrThrow();
     return count;
   }
+
+  async hasCollections(alias: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('public_collections as collection')
+      .innerJoin('public_collection_recipes as saved', 'saved.collection_id', 'collection.id')
+      .select('collection.id')
+      .where('collection.alias', '=', alias)
+      .limit(1)
+      .executeTakeFirst();
+    return row !== undefined;
+  }
 }
 
 type OnRecipe = ExpressionBuilder<Database & { recipe: Database['public_recipes'] }, 'recipe'>;
 
 /** Whether a recipe is one of those that the filter asks for. Every part of it counts. */
 const fits =
-  ({ words, maxMinutes, difficulties, without, alias }: Omit<PublicRecipeFilter, 'after'>) =>
+  ({
+    words,
+    maxMinutes,
+    difficulties,
+    without,
+    alias,
+    collection,
+  }: Omit<PublicRecipeFilter, 'after'>) =>
   (eb: OnRecipe) =>
     eb.and([
       ...(words ?? []).map((word) => {
@@ -157,8 +175,22 @@ const fits =
       ...(maxMinutes === undefined ? [] : [eb('recipe.total_minutes', '<=', maxMinutes)]),
       ...(difficulties === undefined ? [] : [eb('recipe.difficulty', 'in', difficulties)]),
       ...(alias === undefined ? [] : [eb('recipe.alias', '=', alias)]),
+      ...(collection === undefined ? [] : [isIn(eb, collection)]),
       ...(without === undefined ? [] : [hasNone(eb, without)]),
     ]);
+
+/** Of a private collection, as of one that never was, there are none: the view does not have it. */
+const isIn = (eb: OnRecipe, collection: string) =>
+  UUID.test(collection)
+    ? eb(
+        'recipe.id',
+        'in',
+        eb
+          .selectFrom('public_collection_recipes')
+          .select('recipe_id')
+          .where('collection_id', '=', collection),
+      )
+    : eb.lit(false);
 
 /** The filter of allergens (S5): what `declareAllergens` says of the recipe has none of them. */
 function hasNone(eb: OnRecipe, allergens: readonly Allergen[]) {

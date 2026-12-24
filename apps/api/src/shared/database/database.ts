@@ -185,6 +185,22 @@ export interface PublicRecipeIngredientsView {
   may_contain: Allergen[];
 }
 
+/** The view of what anyone can read of a collection (ADR-0019). Nothing writes to it. */
+export interface PublicCollectionsView {
+  id: string;
+  alias: string;
+  name: string;
+  description: string;
+  /** Only for the order. */
+  created_at: Date;
+}
+
+/** The view of which public recipes each public collection has. Nothing writes to it. */
+export interface PublicCollectionRecipesView {
+  collection_id: string;
+  recipe_id: string;
+}
+
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
@@ -195,6 +211,8 @@ export interface Database {
   ingredients: IngredientsTable;
   invitations: InvitationsTable;
   photo_uploads: PhotoUploadsTable;
+  public_collection_recipes: PublicCollectionRecipesView;
+  public_collections: PublicCollectionsView;
   public_recipe_ingredients: PublicRecipeIngredientsView;
   public_recipes: PublicRecipesView;
   recipe_ingredients: RecipeIngredientsTable;

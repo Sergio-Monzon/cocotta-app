@@ -1,6 +1,7 @@
 import {
   collectionListResponseSchema,
   collectionResponseSchema,
+  publicRecipeListResponseSchema,
   recipeCollectionsResponseSchema,
 } from '@cocotta/contracts';
 import { ingredientKey } from '@cocotta/domain';
@@ -10,6 +11,8 @@ import { sql, type Kysely } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { KyselyCollectionRepository } from '../../../src/collections/adapters/persistence/kysely-collection-repository.js';
+import { KyselyPublicCollections } from '../../../src/collections/adapters/persistence/kysely-public-collections.js';
+import { KyselyPublicRecipes } from '../../../src/recipes/adapters/persistence/kysely-public-recipes.js';
 import type { Database } from '../../../src/shared/database/database.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../support/fakes.js';
 import { testingAppModule } from '../../support/testing-app.js';
@@ -43,6 +46,8 @@ describe('the collections, on a real Postgres', () => {
       identity: fakeIdentity({ ana: identityOf(ANA, true), bea: identityOf(BEA, true) }),
       accounts: fakeAccounts([ANA, BEA]),
       collections: new KyselyCollectionRepository(database),
+      publicCollections: new KyselyPublicCollections(database),
+      publicRecipes: new KyselyPublicRecipes(database),
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
@@ -387,5 +392,100 @@ describe('the collections, on a real Postgres', () => {
     await expect(
       started().db.insertInto('collections').values({ account_id: ANA, name: '  ' }).execute(),
     ).rejects.toMatchObject({ constraint: 'collections_name_not_blank' });
+  });
+
+  describe('for anyone, with no session', () => {
+    const get = (url: string) => started().app.inject({ method: 'GET', url });
+    const titles = async (id: string) =>
+      publicRecipeListResponseSchema
+        .parse((await get(`/public/recipes?collection=${id}`)).json())
+        .recipes.map(({ title }) => title);
+
+    it('shows a public one with the public recipes in it, also those of other people', async () => {
+      const id = await newCollection({ public: true, description: 'Los domingos.' });
+      const recipes = [
+        await newRecipe({ title: 'De Bea' }),
+        await newRecipe({ title: 'De Ana', of: ANA }),
+        await newRecipe({ title: 'Un secreto', of: ANA, published: false }),
+        await newRecipe({ title: 'Ya no', published: true }),
+      ];
+      for (const recipe of recipes) await save(recipe, { add: [id] });
+      await newRecipe({ title: 'De otro sitio' });
+      await started()
+        .db.updateTable('recipes')
+        .set({ published_at: null })
+        .where('title', '=', 'Ya no')
+        .execute();
+
+      expect((await get(`/public/collections/${id}`)).json()).toEqual({
+        id,
+        alias: 'ana',
+        name: BODY.name,
+        description: 'Los domingos.',
+        // Not even how many are hidden.
+        recipeCount: 2,
+      });
+      expect((await titles(id)).sort()).toEqual(['De Ana', 'De Bea']);
+      expect((await get('/public/profiles/ana/collections')).json()).toEqual({
+        collections: [{ id, name: BODY.name, recipeCount: 2 }],
+      });
+      // Its owner still sees the four.
+      expect(await read(id)).toMatchObject({ recipeCount: 4 });
+    });
+
+    it('never shows a private one, in any route', async () => {
+      const id = await newCollection();
+      await save(await newRecipe(), { add: [id] });
+
+      const answers = await Promise.all(
+        [id, UNKNOWN, 'nothing'].map(async (other) => {
+          const response = await get(`/public/collections/${other}`);
+          return [response.statusCode, response.body, await titles(other)];
+        }),
+      );
+
+      expect(answers[0]?.[0]).toBe(404);
+      // One that is private and one that never was answer the same, byte by byte.
+      expect(answers[1]).toEqual(answers[0]);
+      expect(answers[2]).toEqual(answers[0]);
+      expect(answers[0]?.[2]).toEqual([]);
+      expect((await get('/public/profiles/ana/collections')).json()).toEqual({ collections: [] });
+      expect((await get('/public/profiles/ana')).statusCode).toBe(404);
+    });
+
+    it('hides it in the next request once it is private again', async () => {
+      const id = await newCollection({ public: true });
+      await save(await newRecipe(), { add: [id] });
+      expect((await get(`/public/collections/${id}`)).statusCode).toBe(200);
+      expect(await titles(id)).toEqual(['Pan']);
+
+      await call('PUT', `/collections/${id}`, BODY);
+
+      expect((await get(`/public/collections/${id}`)).statusCode).toBe(404);
+      expect(await titles(id)).toEqual([]);
+    });
+
+    it('keeps one with no public recipe out of the profile, and answers its link', async () => {
+      const id = await newCollection({ public: true });
+      await save(await newRecipe({ of: ANA, published: false }), { add: [id] });
+
+      expect((await get('/public/profiles/ana/collections')).json()).toEqual({ collections: [] });
+      expect((await get('/public/profiles/ana')).statusCode).toBe(404);
+      expect((await get(`/public/collections/${id}`)).json()).toMatchObject({ recipeCount: 0 });
+    });
+
+    it('gives a profile to who only collects, and lists the last one first', async () => {
+      const bread = await newRecipe();
+      const quick = await newCollection({ public: true });
+      const oven = await newCollection({ public: true, name: 'Para el horno' });
+      const theirs = await newCollection({ public: true, name: 'De Bea' }, 'bea');
+      await save(bread, { add: [theirs] }, 'bea');
+      await save(bread, { add: [quick, oven] });
+
+      expect((await get('/public/profiles/ana')).json()).toEqual({ alias: 'ana', recipeCount: 0 });
+      expect((await get('/public/profiles/ana/collections')).json()).toMatchObject({
+        collections: [{ id: oven }, { id: quick }],
+      });
+    });
   });
 });

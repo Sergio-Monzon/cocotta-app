@@ -22,6 +22,10 @@ import {
   COLLECTION_REPOSITORY,
   type CollectionRepository,
 } from '../../src/collections/application/ports/collection-repository.js';
+import {
+  PUBLIC_COLLECTIONS,
+  type PublicCollections,
+} from '../../src/collections/application/ports/public-collections.js';
 import { AppModule } from '../../src/app.module.js';
 import {
   DISCARDED_PHOTOS,
@@ -53,7 +57,7 @@ import {
   type RecipeRepository,
 } from '../../src/recipes/application/ports/recipe-repository.js';
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
-import { fakeCollectionRepository } from './collection-fakes.js';
+import { fakeCollectionRepository, fakePublicCollections } from './collection-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
 import { fakeDiscardedPhotos, fakeObjectStorage, fakePhotoUploads } from './photo-fakes.js';
 import { fakePublicRecipes } from './public-recipe-fakes.js';
@@ -79,6 +83,7 @@ export function testingAppModule({
   recipes = fakeRecipeRepository().repository,
   publicRecipes = fakePublicRecipes(),
   collections = fakeCollectionRepository().repository,
+  publicCollections = fakePublicCollections(),
   storage = fakeObjectStorage().storage,
   discarded = fakeDiscardedPhotos().discarded,
   uploads = fakePhotoUploads().uploads,
@@ -93,6 +98,7 @@ export function testingAppModule({
   recipes?: RecipeRepository;
   publicRecipes?: PublicRecipes;
   collections?: CollectionRepository;
+  publicCollections?: PublicCollections;
   storage?: ObjectStorage;
   discarded?: DiscardedPhotos;
   uploads?: PhotoUploads;
@@ -132,6 +138,8 @@ export function testingAppModule({
       .useValue(publicRecipes)
       .overrideProvider(COLLECTION_REPOSITORY)
       .useValue(collections)
+      .overrideProvider(PUBLIC_COLLECTIONS)
+      .useValue(publicCollections)
       .overrideProvider(DISCARDED_PHOTOS)
       .useValue(discarded)
       .overrideProvider(PHOTO_UPLOADS)

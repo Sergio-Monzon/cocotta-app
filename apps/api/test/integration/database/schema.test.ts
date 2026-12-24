@@ -44,6 +44,8 @@ const COLUMNS = {
     'unit',
   ],
   photo_uploads: ['account_id', 'uploaded_at'],
+  public_collection_recipes: ['collection_id', 'recipe_id'],
+  public_collections: ['alias', 'created_at', 'description', 'id', 'name'],
   public_recipe_ingredients: [
     'added_allergens',
     'contains',

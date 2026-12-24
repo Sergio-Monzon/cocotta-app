@@ -1036,6 +1036,15 @@
             }
           },
           {
+            "name": "collection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
             "name": "after",
             "required": false,
             "in": "query",
@@ -1736,7 +1745,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The alias, and how many recipes it has published.",
+            "description": "The alias, and how many recipes it has published: none, if it only has a public collection.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5395,6 +5404,152 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/public/collections/{id}": {
+      "get": {
+        "operationId": "PublicCollectionsController_read",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A public collection, with the alias of its owner and how many public recipes it has. They come from `GET /public/recipes?collection=`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "recipeCount": {
+                      "type": "number"
+                    },
+                    "alias": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "recipeCount",
+                    "alias",
+                    "description"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, a deleted one and one that never was answer the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PublicCollections"
+        ],
+        "security": []
+      }
+    },
+    "/public/profiles/{alias}/collections": {
+      "get": {
+        "operationId": "PublicCollectionsController_list",
+        "parameters": [
+          {
+            "name": "alias",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public collections of an alias that have some public recipe, the last one created first. An alias that never was has none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "collections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "recipeCount": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "recipeCount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "collections"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PublicCollections"
+        ],
+        "security": []
       }
     }
   },

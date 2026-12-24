@@ -46,6 +46,9 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'POST', path: '/public/recipes/search', access: 'public' },
   { method: 'GET', path: '/public/recipes/{id}', access: 'public' },
   { method: 'GET', path: '/public/profiles/{alias}', access: 'public' },
+  // The collections that their owner made public, from two views of their own (ADR-0019 § 4).
+  { method: 'GET', path: '/public/profiles/{alias}/collections', access: 'public' },
+  { method: 'GET', path: '/public/collections/{id}', access: 'public' },
   // The private recipes of the session (UXP-1). The use case asks for them by its account, so one of
   // someone else answers 404, the same as one that never was (ADR-0015).
   { method: 'GET', path: '/recipes', access: 'verified' },

@@ -4,6 +4,23 @@ import type {
   CollectedRecipe,
   CollectionRepository,
 } from '../../src/collections/application/ports/collection-repository.js';
+import type {
+  PublicCollection,
+  PublicCollections,
+} from '../../src/collections/application/ports/public-collections.js';
+
+/** The public collections, in memory, each one with some public recipe. */
+export const fakePublicCollections = (
+  collections: readonly PublicCollection[] = [],
+): PublicCollections => ({
+  find: (id) => Promise.resolve(collections.find((collection) => collection.id === id)),
+  list: (alias) =>
+    Promise.resolve(
+      collections
+        .filter((collection) => collection.alias === alias)
+        .map(({ id, name, recipeCount }) => ({ id, name, recipeCount })),
+    ),
+});
 
 /** The collections of each account in memory. Every recipe of `cards` can be seen by everyone. */
 export function fakeCollectionRepository(

@@ -43,6 +43,23 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 - **50 colecciones nuevas en 24 horas por cuenta,** contadas como las recetas (ADR-0017 § 2): la cuenta del README es pública, y sin tope alguien podría llenar la base de datos. Borrar una devuelve su sitio.
 - **No hay tope de colecciones en total ni de recetas dentro,** como con las recetas (D-NORECIPECAP). Cada fila de `collection_recipes` ocupa muy poco.
 
+### 4. Lo que ven los demás
+
+- **Dos vistas,** como en ADR-0018 § 1: `public_collections`, solo con las públicas, y `public_collection_recipes`, solo con las recetas públicas de esas colecciones. De una receta privada no está ni el identificador.
+
+| Ruta | Qué hace | Estados propios |
+| --- | --- | --- |
+| `GET /public/collections/{id}` | Una pública, con el alias de su dueño y cuántas recetas públicas tiene | 200, 404 |
+| `GET /public/recipes?collection={id}` | Sus recetas, con las tarjetas y las páginas de siempre | 200, 400 |
+| `GET /public/profiles/{alias}/collections` | Las de un perfil que tienen alguna receta pública | 200 |
+
+- **404 `COLLECTION_NOT_FOUND`, el mismo siempre:** privada, borrada o que nunca existió. Pedir las recetas de una privada da una lista vacía, igual que las de una inexistente.
+- **Las recetas que no se pueden ver no salen ni cuentan.** Los demás no saben que están ahí, ni cuántas son.
+- **Una pública sin recetas públicas no sale en el perfil,** pero su enlace funciona y dice que no hay nada que mostrar (c11).
+- **Quien solo tiene colecciones también tiene perfil,** aunque no haya publicado ninguna receta, porque la página de su colección enlaza a él. Cambia lo que decía ADR-0018 § 1, que pedía una receta publicada.
+- **Las recetas van por fecha de publicación,** como en todas las listas públicas, y no por cuándo se guardaron. Así sirve la misma consulta, con sus páginas.
+- **`Cache-Control: no-store`,** así que una colección que se vuelve privada desaparece en la siguiente petición.
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |
@@ -56,4 +73,5 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 
 - **Un hueco puede quedarse para siempre** si su dueño no lo quita. No molesta a nadie más y ocupa muy poco.
 - **`GET /collections/{id}` trae todas las recetas de una vez,** como `GET /recipes`. Con cientos habría que partirlo en páginas.
+- **Las colecciones de un perfil llegan todas de una vez.** La cuenta del README puede sumar 50 al día; si molestara, habría que partirlas en páginas.
 - **Dos peticiones a la vez pueden pasar la última plaza del día,** como con las recetas (ADR-0017).

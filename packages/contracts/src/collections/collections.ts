@@ -66,8 +66,30 @@ export const saveInCollectionsRequestSchema = z.strictObject({
   create: z.string().optional(),
 });
 
+const publicCollectionShape = {
+  id: z.string(),
+  name: z.string(),
+  /** Only the recipes that anyone can see. */
+  recipeCount: z.number(),
+};
+
+/** A public collection as anyone sees it (c11). Its recipes come from `GET /public/recipes`. */
+export const publicCollectionResponseSchema = z.object({
+  ...publicCollectionShape,
+  /** Of its owner. */
+  alias: z.string(),
+  description: z.string(),
+});
+
+/** The public collections of a profile that have some public recipe (c10). */
+export const publicCollectionListResponseSchema = z.object({
+  collections: z.array(z.object(publicCollectionShape)),
+});
+
 export type CollectionRequest = z.infer<typeof collectionRequestSchema>;
 export type CollectionListResponse = z.infer<typeof collectionListResponseSchema>;
 export type CollectionResponse = z.infer<typeof collectionResponseSchema>;
 export type RecipeCollectionsResponse = z.infer<typeof recipeCollectionsResponseSchema>;
 export type SaveInCollectionsRequest = z.infer<typeof saveInCollectionsRequestSchema>;
+export type PublicCollectionResponse = z.infer<typeof publicCollectionResponseSchema>;
+export type PublicCollectionListResponse = z.infer<typeof publicCollectionListResponseSchema>;

@@ -260,6 +260,38 @@ export interface paths {
         patch: operations["CollectionsController_save"];
         trace?: never;
     };
+    "/public/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicCollectionsController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/profiles/{alias}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicCollectionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -800,6 +832,7 @@ export interface operations {
             query?: {
                 maxMinutes?: string;
                 alias?: string;
+                collection?: string;
                 after?: string;
             };
             header?: never;
@@ -1011,7 +1044,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The alias, and how many recipes it has published. */
+            /** @description The alias, and how many recipes it has published: none, if it only has a public collection. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2524,6 +2557,89 @@ export interface operations {
             };
             /** @description Identity Platform did not answer, so the token could not be verified. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    PublicCollectionsController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A public collection, with the alias of its owner and how many public recipes it has. They come from `GET /public/recipes?collection=`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        recipeCount: number;
+                        alias: string;
+                        description: string;
+                    };
+                };
+            };
+            /** @description Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, a deleted one and one that never was answer the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    PublicCollectionsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public collections of an alias that have some public recipe, the last one created first. An alias that never was has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        collections: {
+                            id: string;
+                            name: string;
+                            recipeCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
