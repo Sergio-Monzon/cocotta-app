@@ -29,7 +29,10 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T5c — `noindex` en la web y Lighthouse (S3, D-NOINDEX, L28). Ruta: directa. Falta la descripción de la página, cuyo texto aprueba el PO.
 - [x] T5b — Lo público en la web (S4 y S6). Ruta: directa. Por partes: el alias fuera de Sentry (hecho), la receta pública, r1 a r3 (hecha), la tarjeta y el perfil, u1 y u2 (hechos), y la portada, h1 a h4 (hecha).
 - [x] T5e — Las recetas sin foto, con un plato vacío (D-NOPHOTO, L36 y L37). Ruta: directa. `162a442`.
-- [ ] Las demás salen de la segunda parte de T2.
+- [x] T6a — Buscar y filtrar en la API (S4, S5 y S9; ADR-0018 § 8). Ruta: directa. Riesgo alto: decide qué recetas se enseñan a quien excluye un alérgeno.
+- [ ] T6b — Buscar y filtrar en la web, b1 a b8, con T5d. Ruta: directa. Después, `judgment-day` del filtro, una ronda (S5).
+- [ ] T7 — Las colecciones (S7; `M4_colecciones`), API y web.
+- [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
 ## Log
 
@@ -78,3 +81,5 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - **L43** · 2026-12-23 · **Vuelve la frase corta, solo con una foto propia.** El PO: «Al final pon la frase corta». «La verá cualquiera, aunque no tenga cuenta.» sale bajo «Tu foto» en a4, a4b y a4c, y en «Tu imagen» no hay frase. Sustituye la elección de L42; la página de privacidad sigue haciendo falta.
 - **L44** · 2026-12-23 · **PR 4 de T5, abierto.** El PO fusionó el #108 y dio el OK a este: #109, la portada, volver a una lista y «Receta no disponible». Antes de abrirlo pasó el catálogo entero sobre su propia rama: 1.463 de 1.463, con Edge.
 - **L45** · 2026-12-23 · **T5e, lista para su PR.** El catálogo entero pasa sobre su rama, 1.471 de 1.471, con Edge. Evaluación nativa: riesgo medio, sin revisión pendiente. `code-review` en nivel medio, que faltaba: sin hallazgos.
+- **L46** · 2026-12-24 · **PR de T5e, abierto.** El PO fusionó el #109 («ya he mergeado») y dio el OK a este («si»): [#110](https://github.com/Sergio-Monzon/cocotta-app/pull/110).
+- **L47** · 2026-12-24 · **T6a, la búsqueda en la API,** en `feat/m4-search`, encima de T5e. Elecciones de Claude, en ADR-0018 § 8: un `POST` con los filtros en el cuerpo, porque los alérgenos que alguien excluye pueden decir algo de su salud y la dirección queda en los registros; la búsqueda de texto de Postgres, con un diccionario que no descarta «sin»; y 8 palabras como mucho. En rojo antes: dominio, HTTP y OpenAPI. En integración, cada ingrediente de la lista en una receta propia, contra los 14 alérgenos. Ocho reglas rotas a propósito, y las ocho las detecta alguna prueba. Cobertura: 99,17 % de sentencias y 97,22 % de ramas. **Revisión nativa,** con el permiso del PO («1»), por riesgo alto: aprobada, sin nada grave. Un aviso, cierto: «sin azúcar» encontraba una receta con azúcar y con harina «sin gluten». Corregido con su prueba: «sin» se busca junto a lo que quita.

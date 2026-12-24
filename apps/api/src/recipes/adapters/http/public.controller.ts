@@ -3,16 +3,23 @@ import {
   publicRecipeListResponseSchema,
   publicRecipeResponseSchema,
   publicRecipesQuerySchema,
+  recipeSearchRequestSchema,
+  recipeSearchResponseSchema,
   type PublicProfileResponse,
   type PublicRecipeListResponse,
   type PublicRecipeResponse,
   type PublicRecipesQuery,
+  type RecipeSearchRequest,
+  type RecipeSearchResponse,
 } from '@cocotta/contracts';
 import {
   Controller,
   Get,
   Header,
+  HttpCode,
+  HttpStatus,
   Param,
+  Post,
   SerializeOptions,
   StandardSchemaSerializerInterceptor,
   UseInterceptors,
@@ -20,11 +27,13 @@ import {
 import { ApiBadRequestResponse, ApiNotFoundResponse, ApiOkResponse } from '@nestjs/swagger';
 
 import { Public } from '../../../shared/auth/access.js';
+import { ContractBody } from '../../../shared/http/contract-body.js';
 import { ContractQuery } from '../../../shared/http/contract-query.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { GetPublicProfile } from '../../application/use-cases/get-public-profile.js';
 import { GetPublicRecipe } from '../../application/use-cases/get-public-recipe.js';
 import { ListPublicRecipes } from '../../application/use-cases/list-public-recipes.js';
+import { SearchPublicRecipes } from '../../application/use-cases/search-public-recipes.js';
 
 /**
  * What anyone reads, with a session or without it (D-PUBLICREAD, ADR-0018). No answer is stored on its
@@ -36,6 +45,7 @@ import { ListPublicRecipes } from '../../application/use-cases/list-public-recip
 export class PublicController {
   constructor(
     private readonly listPublicRecipes: ListPublicRecipes,
+    private readonly searchPublicRecipes: SearchPublicRecipes,
     private readonly getPublicRecipe: GetPublicRecipe,
     private readonly getPublicProfile: GetPublicProfile,
   ) {}
@@ -57,6 +67,27 @@ export class PublicController {
     @ContractQuery(publicRecipesQuerySchema) query: PublicRecipesQuery,
   ): Promise<PublicRecipeListResponse> {
     return this.listPublicRecipes.execute(query);
+  }
+
+  @Public()
+  @Post('recipes/search')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @SerializeOptions({ schema: recipeSearchResponseSchema })
+  @ApiOkResponse({
+    description:
+      'The published recipes that have the text and pass every filter, as the list gives them, and how ' +
+      'many there are in all.',
+    standardSchema: recipeSearchResponseSchema,
+  })
+  @ApiBadRequestResponse({
+    description: 'The body is not the one of the contract (REQUEST_BODY_INVALID).',
+    schema: API_ERROR,
+  })
+  search(
+    @ContractBody(recipeSearchRequestSchema) search: RecipeSearchRequest,
+  ): Promise<RecipeSearchResponse> {
+    return this.searchPublicRecipes.execute(search);
   }
 
   @Public()

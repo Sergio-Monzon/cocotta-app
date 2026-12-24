@@ -35,6 +35,7 @@ import { GetPublicProfile } from './application/use-cases/get-public-profile.js'
 import { GetPublicRecipe } from './application/use-cases/get-public-recipe.js';
 import { ListMyRecipes } from './application/use-cases/list-my-recipes.js';
 import { ListPublicRecipes } from './application/use-cases/list-public-recipes.js';
+import { SearchPublicRecipes } from './application/use-cases/search-public-recipes.js';
 import { PublishRecipe } from './application/use-cases/publish-recipe.js';
 import { RecipeViews } from './application/use-cases/recipe-view.js';
 import { RemoveRecipePhoto } from './application/use-cases/remove-recipe-photo.js';
@@ -121,6 +122,12 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
       useFactory: (recipes: RecipeRepository, views: RecipeViews) =>
         new ListMyRecipes(recipes, views),
       inject: [RECIPE_REPOSITORY, RecipeViews],
+    },
+    {
+      provide: SearchPublicRecipes,
+      useFactory: (recipes: PublicRecipes, views: RecipeViews) =>
+        new SearchPublicRecipes(recipes, views),
+      inject: [PUBLIC_RECIPES, RecipeViews],
     },
     {
       provide: ListPublicRecipes,

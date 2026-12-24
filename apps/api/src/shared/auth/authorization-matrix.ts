@@ -42,6 +42,8 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // What was published, which anyone reads with no session (D-PUBLICREAD, ADR-0018). They ask two views
   // that hold no private recipe and nothing of an account but its alias.
   { method: 'GET', path: '/public/recipes', access: 'public' },
+  // A search. It changes nothing: it is a POST so that the filters go in its body (ADR-0018 § 8).
+  { method: 'POST', path: '/public/recipes/search', access: 'public' },
   { method: 'GET', path: '/public/recipes/{id}', access: 'public' },
   { method: 'GET', path: '/public/profiles/{alias}', access: 'public' },
   // The private recipes of the session (UXP-1). The use case asks for them by its account, so one of

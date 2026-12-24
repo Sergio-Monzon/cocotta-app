@@ -27,7 +27,7 @@
 - **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Así nadie averigua qué hay detrás. Su código es `PROFILE_NOT_FOUND`.
 - **Cada tarjeta dice sus alérgenos y cuántos ingredientes no conoce Cocotta,** para que nadie lea «ninguno declarado» en una receta de la que no se sabe todo.
 - **Las páginas avanzan con un cursor:** la petición dice cuál fue la última receta vista, y no «dame la página 3». Si alguien publica mientras otra persona baja por la lista, ninguna receta se repite ni se salta. El cursor lleva el instante y el identificador de esa receta, así que sigue valiendo aunque su autor la retire.
-- **Buscar y filtrar** se añaden a `GET /public/recipes`, con su diseño en el tramo del buscador. Las reglas del filtro de alérgenos ya están en ADR-0015.
+- **Buscar y filtrar** tiene su propia ruta (§ 8).
 
 ### 2. Publicar
 
@@ -85,6 +85,17 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 - **Al cambiar de alias, la dirección vieja deja de funcionar.** El alias anterior queda retirado para siempre (ADR-0013), y redirigir enlazaría a una persona con su nombre antiguo.
 - **La dirección de un perfil lleva un alias,** así que hay que quitarla de lo que sale hacia Sentry antes de publicar esa pantalla (ADR-0006).
 
+### 8. Buscar y filtrar
+
+- **`POST /public/recipes/search`,** sin sesión: 200 con las recetas, la página siguiente y cuántas hay en total, o 400 si el cuerpo no cumple el contrato. Lleva el texto, el tiempo máximo, las dificultades y los alérgenos que se excluyen, y todo se cumple a la vez.
+- **No cambia nada, y aun así es un `POST`.** En un `GET`, los filtros irían en la dirección, y Cloud Run apunta la dirección de cada petición junto a la IP. «Excluir gluten» puede decir algo de la salud de quien busca; en el cuerpo no queda apuntado. Tampoco debe ir en la dirección de la web.
+- **Los alérgenos** siguen ADR-0015: se quita la receta que lleva alguno y la que tiene un ingrediente que la lista no conoce. La que solo podría llevarlo por la marca se queda. Un alérgeno mal escrito es un 400, y no se ignora: enseñaría recetas que la persona cree haber quitado.
+- **El texto se busca por palabras,** en el título y en los ingredientes tal como los escribió su autor, y tienen que estar todas. Lo hace la **búsqueda de texto de Postgres:** guarda la raíz de cada palabra, así que «huevo» encuentra «huevos», y sin tildes. Los índices son dos, uno para los títulos y otro para los ingredientes.
+  - **Con un diccionario propio, sin lista de palabras vacías.** El español de Postgres descarta «sin», y «sin azúcar» encontraría lo que lleva azúcar. Las que solo unen, como «de» o «con», las quita el dominio (`recipeSearchWords`).
+  - **«Sin» va siempre con lo que quita.** «sin azúcar» se busca junto y en ese orden, en el título o en un mismo ingrediente. Por separado, encontraría una receta con azúcar y con harina «sin gluten».
+  - **Cuentan las 8 primeras palabras.** Cada una es una búsqueda aparte. Medido el 24/12/2026 en local con 20.000 recetas: unas centésimas con una palabra, y casi un segundo con 36.
+  - **Límites conocidos:** no corrige errores al escribir, no busca trozos de palabra ni sinónimos, y algún plural cambia de raíz: «nuez» no encuentra «nueces».
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |
@@ -93,6 +104,8 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 | Que la cuenta del README no publique | Lo recomendaba Claude, por lo mismo. El PO acepta el riesgo en una preproducción |
 | Las mismas rutas `/recipes`, con sesión opcional | Cada consulta tendría dos reglas de acceso, y olvidar una enseñaría una receta privada |
 | Filtrar lo público en cada consulta, sin vista | Depende de que nadie lo olvide nunca |
+| Los filtros en la dirección, con `GET /public/recipes` | Los alérgenos que alguien excluye quedarían en los registros del servidor, junto a su IP |
+| Buscar trozos de texto (`LIKE`) | «sal» encontraría «salmón» y «ensalada», y «huevos» no encontraría «huevo» |
 | Seguir declarando los alérgenos para toda la receta | No dice qué ingrediente los lleva, y al quitarlo se quedan |
 | La casilla de alérgenos solo con ingredientes desconocidos | No detecta una harina mal elegida, que es el caso peligroso |
 | Copiar la receta al publicarla | Habría dos versiones, y corregir una dejaría la otra con el error |

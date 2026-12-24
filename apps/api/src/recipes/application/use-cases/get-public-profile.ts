@@ -13,7 +13,7 @@ export class GetPublicProfile {
 
   async execute(written: string): Promise<{ alias: string; recipeCount: number }> {
     const parsed = parseAliasFormat(written);
-    const recipeCount = parsed.ok ? await this.recipes.countOf(parsed.alias) : 0;
+    const recipeCount = parsed.ok ? await this.recipes.count({ alias: parsed.alias }) : 0;
     if (!parsed.ok || recipeCount === 0) throw new CodedError(CODES.PROFILE_NOT_FOUND);
     return { alias: parsed.alias, recipeCount };
   }

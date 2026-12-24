@@ -1,4 +1,4 @@
-import type { Difficulty } from '@cocotta/domain';
+import type { Allergen, Difficulty } from '@cocotta/domain';
 
 import type { StoredLine, StoredRecipe } from './recipe-repository.js';
 
@@ -19,7 +19,13 @@ export interface PublicRecipeSummary extends Pick<
 
 /** What narrows the list. Every part that is there counts. */
 export interface PublicRecipeFilter {
+  /** Each one in the title or in an ingredient, from `recipeSearchWords`. */
+  readonly words?: readonly string[] | undefined;
   readonly maxMinutes?: number | undefined;
+  /** Any of them. */
+  readonly difficulties?: readonly Difficulty[] | undefined;
+  /** None of these, and nothing that the list does not know, which could have them (ADR-0015). */
+  readonly without?: readonly Allergen[] | undefined;
   /** In its stored form. */
   readonly alias?: string | undefined;
   /** The `next` of the page before. */
@@ -41,8 +47,8 @@ export interface PublicRecipes {
   list(filter: PublicRecipeFilter): Promise<PublicRecipePage>;
   /** `undefined` for a private recipe, as for one that never was. */
   find(id: string): Promise<PublicRecipe | undefined>;
-  /** How many this alias, in its stored form, has published. */
-  countOf(alias: string): Promise<number>;
+  /** How many there are in every page together. */
+  count(filter: Omit<PublicRecipeFilter, 'after'>): Promise<number>;
 }
 
 export const PUBLIC_RECIPES = Symbol('PUBLIC_RECIPES');

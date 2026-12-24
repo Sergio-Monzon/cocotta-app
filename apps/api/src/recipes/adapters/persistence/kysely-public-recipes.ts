@@ -1,4 +1,5 @@
-import { sql, type Kysely } from 'kysely';
+import type { Allergen } from '@cocotta/domain';
+import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 
 import type { Database } from '../../../shared/database/database.js';
@@ -21,7 +22,7 @@ const PAGE_SIZE = 20;
 export class KyselyPublicRecipes implements PublicRecipes {
   constructor(private readonly db: Kysely<Database>) {}
 
-  async list({ maxMinutes, alias, after }: PublicRecipeFilter): Promise<PublicRecipePage> {
+  async list({ after, ...filter }: PublicRecipeFilter): Promise<PublicRecipePage> {
     let query = this.db
       .selectFrom('public_recipes as recipe')
       .select(['id', 'alias', 'title', 'total_minutes', 'difficulty', 'photo_key'])
@@ -42,8 +43,7 @@ export class KyselyPublicRecipes implements PublicRecipes {
       .orderBy('id', 'desc')
       // One more, to know whether there is another page.
       .limit(PAGE_SIZE + 1);
-    if (maxMinutes !== undefined) query = query.where('total_minutes', '<=', maxMinutes);
-    if (alias !== undefined) query = query.where('alias', '=', alias);
+    query = query.where(fits(filter));
     if (after !== undefined) {
       const [micros, id] = after.split('_');
       query = query.where(
@@ -117,12 +117,68 @@ export class KyselyPublicRecipes implements PublicRecipes {
     };
   }
 
-  async countOf(alias: string): Promise<number> {
+  async count(filter: Omit<PublicRecipeFilter, 'after'>): Promise<number> {
     const { count } = await this.db
-      .selectFrom('public_recipes')
+      .selectFrom('public_recipes as recipe')
       .select(sql<number>`count(*)::int`.as('count'))
-      .where('alias', '=', alias)
+      .where(fits(filter))
       .executeTakeFirstOrThrow();
     return count;
   }
+}
+
+type OnRecipe = ExpressionBuilder<Database & { recipe: Database['public_recipes'] }, 'recipe'>;
+
+/** Whether a recipe is one of those that the filter asks for. Every part of it counts. */
+const fits =
+  ({ words, maxMinutes, difficulties, without, alias }: Omit<PublicRecipeFilter, 'after'>) =>
+  (eb: OnRecipe) =>
+    eb.and([
+      ...(words ?? []).map((word) => {
+        // «sin azucar» is one of them: its words go together and in that order.
+        const asked = sql`phraseto_tsquery('recipe_search', ${word})`;
+        // The recipes of each word, in two searches that go to their index, and not every recipe with a
+        // question about its ingredients.
+        return eb(
+          'recipe.id',
+          'in',
+          eb
+            .selectFrom('public_recipes')
+            .select('id')
+            .where(sql<boolean>`recipe_words(title) @@ ${asked}`)
+            .union(
+              eb
+                .selectFrom('public_recipe_ingredients')
+                .select('recipe_id as id')
+                .where(sql<boolean>`recipe_words(name) @@ ${asked}`),
+            ),
+        );
+      }),
+      ...(maxMinutes === undefined ? [] : [eb('recipe.total_minutes', '<=', maxMinutes)]),
+      ...(difficulties === undefined ? [] : [eb('recipe.difficulty', 'in', difficulties)]),
+      ...(alias === undefined ? [] : [eb('recipe.alias', '=', alias)]),
+      ...(without === undefined ? [] : [hasNone(eb, without)]),
+    ]);
+
+/** The filter of allergens (S5): what `declareAllergens` says of the recipe has none of them. */
+function hasNone(eb: OnRecipe, allergens: readonly Allergen[]) {
+  const any = sql`${[...allergens]}::text[]`;
+  return eb.and([
+    sql<boolean>`not recipe.added_allergens && ${any}`,
+    eb.not(
+      eb.exists(
+        eb
+          .selectFrom('public_recipe_ingredients as line')
+          .select('line.recipe_id')
+          .whereRef('line.recipe_id', '=', 'recipe.id')
+          .where((line) =>
+            line.or([
+              line('line.linked', '=', false),
+              sql<boolean>`line.contains && ${any}`,
+              sql<boolean>`line.added_allergens && ${any}`,
+            ]),
+          ),
+      ),
+    ),
+  ]);
 }
