@@ -164,6 +164,11 @@
   order: 2;
 }
 
+/* «Deshacer», under what was done. */
+.said + button {
+  order: 2;
+}
+
 .failed {
   margin-block-start: var(--cc-space-stack-xs);
 }

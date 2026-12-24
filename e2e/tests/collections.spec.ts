@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { signInWith, signUpOnboarded, type TestAccount } from '../support/accounts';
 import { WEB_URL } from '../support/environment';
@@ -56,6 +56,9 @@ test('keeps a recipe of someone else in a first collection, and takes it out', a
   await expect(page.getByText('has quitado «Pisto de la colección».')).toBeVisible();
   const undo = page.getByRole('button', { name: /^Deshacer/ });
   await expect(undo).toBeFocused();
+  // Seen under what was done, as it is heard.
+  const topOf = (one: Locator) => one.evaluate((element) => element.getBoundingClientRect().top);
+  expect(await topOf(undo)).toBeGreaterThan(await topOf(page.getByText('has quitado «Pisto')));
   await undo.click();
   await expect(recipe).toBeVisible();
 
