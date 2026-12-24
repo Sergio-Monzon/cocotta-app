@@ -4,6 +4,7 @@ import {
   accountOf,
   allowAliasChange,
   deleteAccountRow,
+  openProfileTab,
   signInWith,
   signUpVerified,
   uniqueId,
@@ -29,7 +30,7 @@ async function openChangeAlias(
   await page.goto('/sign-in');
   await signInWith(page, credentials);
   await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
-  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await openProfileTab(page);
   await page.getByRole('main').getByRole('link', { name: 'Cambiar el alias' }).click();
   await expect(page).toHaveURL(`${WEB_URL}/settings/alias`);
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
@@ -103,11 +104,11 @@ test.describe('Cambiar el alias', () => {
     await save(page).click();
 
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
     await expect(
       page.getByRole('main').getByRole('status').filter({ hasText: 'ahora tu alias es' }),
     ).toHaveText(`Hecho: ahora tu alias es @${alias}.`);
-    await expect(page.getByRole('main').getByText(`@${alias}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(`@${alias}`);
     // D-ALIASFREQ: from now, 30 days without «Cambiar el alias».
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Cambiar el alias' }),
@@ -117,7 +118,7 @@ test.describe('Cambiar el alias', () => {
     expect(me.aliasChange.allowed).toBe(false);
     // What c11 handed over is read once: a reload no longer says «Hecho:».
     await page.reload();
-    await expect(page.getByRole('main').getByText(`@${alias}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(`@${alias}`);
     await expect(page.getByRole('main').getByText('ahora tu alias es')).toHaveCount(0);
 
     await deleteAccountRow(alias);
@@ -175,10 +176,10 @@ test.describe('Cambiar el alias', () => {
     await page.getByRole('main').getByRole('button', { name: 'Cancelar' }).click();
 
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
-    await expect(
-      page.getByRole('main').getByText(`@${account.alias}`, { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+      `@${account.alias}`,
+    );
     await expect(page.getByRole('main').getByText('ahora tu alias es')).toHaveCount(0);
     expect((await accountOf(request, account)).alias).toBe(account.alias);
   });
@@ -199,7 +200,7 @@ test.describe('Cambiar el alias', () => {
 
     await expect(page).not.toHaveURL(`${WEB_URL}/settings`);
     await expect(page).not.toHaveURL(`${WEB_URL}/settings/alias`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toHaveCount(0);
   });
 
   test('a save goes back in the history too: Ajustes says «Hecho:», and «Atrás» lands before it', async ({
@@ -221,7 +222,7 @@ test.describe('Cambiar el alias', () => {
 
     await expect(page).not.toHaveURL(`${WEB_URL}/settings`);
     await expect(page).not.toHaveURL(`${WEB_URL}/settings/alias`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toHaveCount(0);
 
     await deleteAccountRow(alias);
   });

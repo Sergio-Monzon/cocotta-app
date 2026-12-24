@@ -230,4 +230,22 @@ describe('Checkbox with an error', () => {
     expect(checkbox.hasAttribute('aria-invalid')).toBe(false);
     expect(checkbox.hasAttribute('aria-describedby')).toBe(false);
   });
+
+  it('is described by its help, out of its name, and also by its error', () => {
+    const checkbox = renderCheckbox(
+      <>
+        <Checkbox
+          labelId="alergeno.frutos_de_cascara"
+          helpId="buscar.filtros.alergenos.frutos_de_cascara"
+          errorTextId="why"
+        />
+        <p id="why">Mal</p>
+      </>,
+    );
+
+    expect(screen.getByRole('checkbox', { name: 'frutos de cáscara' })).toBe(checkbox);
+    const [help = '', error] = (checkbox.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(document.getElementById(help)?.textContent).toBe('nueces, almendras…');
+    expect(error).toBe('why');
+  });
 });

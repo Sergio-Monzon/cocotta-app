@@ -22,6 +22,8 @@ interface FormPageProps {
   leadValues?: Values;
   /** The lead itself, for one whose message has marks of its own, instead of `leadId`. */
   lead?: ReactNode;
+  /** A picture beside the title and the lead, such as the avatar of whoever the page is about. */
+  picture?: ReactNode;
   /** The groups of the page, each a `FormPageGroup`, in the order of the screen. */
   children: ReactNode;
 }
@@ -45,6 +47,7 @@ export function FormPage({
   lead = leadId === undefined ? undefined : (
     <FormattedMessage id={leadId} {...(leadValues && { values: leadValues })} />
   ),
+  picture,
   children,
 }: FormPageProps) {
   const intl = useIntl();
@@ -54,7 +57,12 @@ export function FormPage({
 
   return (
     <div className={styles.page}>
-      <div className={styles.intro}>
+      <div
+        className={[styles.intro, picture !== undefined && styles.pictured]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {picture}
         <ScreenTitle>{title}</ScreenTitle>
         {lead !== undefined && <p className={styles.lead}>{lead}</p>}
       </div>

@@ -31,23 +31,20 @@ test.describe('Ajustes and signing out', () => {
     await signInWith(page, await readmeCredentials());
     await expect(page).toHaveURL(`${WEB_URL}/`);
 
-    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+    await page.getByRole('link', { name: 'Perfil', exact: true }).click();
 
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
-    await expect(screenTitle(page)).toHaveText('Ajustes');
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
     await expect(screenTitle(page)).toBeFocused();
-    await expect(page).toHaveTitle('Ajustes · Cocotta');
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+    await expect(page).toHaveTitle(/^@\S+ · Cocotta$/);
+    await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText([
       'Alias',
       '¿Cómo sueles cocinar?',
       'Zona horaria',
       'Accesibilidad',
       'Cuenta',
     ]);
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Volver' })).toHaveAttribute(
-      'href',
-      '/',
-    );
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Volver' })).toHaveCount(0);
 
     await page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }).click();
 
@@ -61,12 +58,12 @@ test.describe('Ajustes and signing out', () => {
     ).toBeVisible();
   });
 
-  // The header shows «Perfil» as soon as the session opens, while c1 still waits for `GET /me`.
-  // Pressed then, Ajustes loads apart, and until it arrives React shows nothing and keeps c1 mounted
+  // The session opens while c1 still waits for `GET /me`. With «Atrás» then, to the tab that asked for a
+  // session, Ajustes loads apart, and until it arrives React shows nothing and keeps c1 mounted
   // but hidden. When its wait ends, c1 must not send the person home. The delays make that order
   // certain: the account arrives before the screen. With the service worker blocked for this file,
   // the request for the screen reaches the network, and these routes see it.
-  test('opens Ajustes from «Perfil» even when it is pressed before signing in has finished', async ({
+  test('stays in Ajustes when the person goes back to it before signing in has finished', async ({
     page,
   }) => {
     await page.route(`${WEB_URL}/assets/settings-container-*.js`, async (route) => {
@@ -78,16 +75,20 @@ test.describe('Ajustes and signing out', () => {
       await route.continue();
     });
     await answerReadmeOnboarding();
-    await page.goto('/sign-in');
+    await page.goto('/settings');
+    // s1 of M4.
+    await expect(screenTitle(page)).toHaveText('Tu recetario');
+    await page.getByRole('link', { name: 'Iniciar sesión' }).click();
+    const account = page.waitForRequest(`${API_URL}/me`);
     await signInWith(page, await readmeCredentials());
+    await account;
 
-    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+    await page.goBack();
 
-    // The title first: the address is already that of Ajustes once «Perfil» is pressed, and it only
-    // changes later, if c1 sends the person away.
-    await expect(screenTitle(page)).toHaveText('Ajustes');
+    // The title first: the address is already that of Ajustes, and it only changes later, if c1 sends the person away.
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
-    await expect(page).toHaveTitle('Ajustes · Cocotta');
+    await expect(page).toHaveTitle(/^@\S+ · Cocotta$/);
   });
 });
 
@@ -114,7 +115,7 @@ test.describe('When the API refuses the session (c15)', () => {
     ).toBeVisible();
 
     // The header stays, and c15 stays on every screen while the session is refused.
-    await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+    await page.getByRole('link', { name: 'Perfil', exact: true }).click();
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
     await expect(screenTitle(page)).toHaveText('Tu sesión ha caducado');
 
@@ -125,7 +126,7 @@ test.describe('When the API refuses the session (c15)', () => {
     await page.unroute(PUBLIC_RECIPES_URL);
     await signInWith(page, await readmeCredentials());
     await expect(page).toHaveURL(`${WEB_URL}/settings`);
-    await expect(screenTitle(page)).toHaveText('Ajustes');
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
   });
 
   // ADR-0011: «Borrar la cuenta» from another device deletes the row, and the guard of the API

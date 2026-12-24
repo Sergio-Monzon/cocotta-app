@@ -27,9 +27,9 @@ function unanswered(page: Page) {
     .filter({ hasText: 'elige una opción para continuar' });
 }
 
-/** Signs out from Ajustes, «Perfil» in the header, as a person does (D-AUTHEXTRA). */
+/** Signs out from Ajustes, the tab «Perfil», as a person does (D-AUTHEXTRA). */
 async function signOut(page: Page): Promise<void> {
-  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await page.getByRole('link', { name: 'Perfil', exact: true }).click();
   await page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
 }

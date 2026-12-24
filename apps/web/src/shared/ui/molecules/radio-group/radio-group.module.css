@@ -46,6 +46,12 @@
   margin-top: var(--cc-space-stack-xs);
 }
 
+/* In rem, so one column when the text is large. */
+.columns {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: var(--cc-space-stack-md);
+}
+
 /*
  * One row per option, `size.touch.min` high at least: the whole row is the touch area. Its text is
  * `body` in `text.primary`, `space.stack-md` from the radio (D-SPACING14).

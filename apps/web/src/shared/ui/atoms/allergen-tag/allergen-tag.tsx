@@ -59,8 +59,6 @@ export type AllergenTagProps =
       kind: 'none';
       /** Nobody published it: «Sin alérgenos declarados», as in a recipe of one's own (rc5 of § 16). */
       unpublished?: boolean;
-      /** «Alérgenos: ninguno declarado», in the card of a public recipe, where there is less room. */
-      brief?: boolean;
     }
   | {
       /** «No sabemos si lleva alérgenos», when nothing is declared and some ingredient is unknown. */
@@ -108,16 +106,12 @@ const KINDS = {
       ),
     };
   },
-  none(
-    intl: IntlShape,
-    { unpublished, brief }: { unpublished?: unknown; brief?: unknown },
-  ): Drawing {
-    const published = brief === true ? 'alergenos.ninguno.tarjeta' : 'alergenos.ninguno';
+  none(intl: IntlShape, { unpublished }: { unpublished?: unknown }): Drawing {
     return {
       icon: 'alergeno',
       band: styles.allergen,
       text: intl.formatMessage({
-        id: unpublished === true ? 'receta.alergenos.ninguno' : published,
+        id: unpublished === true ? 'receta.alergenos.ninguno' : 'alergenos.ninguno',
       }),
     };
   },
@@ -156,7 +150,6 @@ export function AllergenTag(props: AllergenTagProps) {
     level?: unknown;
     unpublished?: unknown;
     more?: unknown;
-    brief?: unknown;
   } = props;
   const { icon, band, text } = KINDS[props.kind](intl, loose);
   return (

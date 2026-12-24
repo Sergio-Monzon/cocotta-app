@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useIntl } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
@@ -36,6 +37,8 @@ interface CommonProps {
    * focusable inactive control of G2 (D-INACTIVE).
    */
   inactive?: boolean;
+  /** The id in the catalog of a line under its text that explains it and describes it. */
+  helpId?: MessageId;
   /** The id of the text of the page that says what is wrong with it, while something is. */
   errorTextId?: string | undefined;
 }
@@ -62,6 +65,7 @@ function checkStateProps({ checked, onChange }: { checked?: boolean; onChange?: 
 export function Checkbox({
   labelId,
   values,
+  helpId,
   checked,
   onChange,
   inactive = false,
@@ -69,6 +73,8 @@ export function Checkbox({
 }: CheckboxProps) {
   const intl = useIntl();
   checkStateProps({ checked, onChange });
+  const helpTextId = useId();
+  const describedBy = [helpId === undefined ? undefined : helpTextId, errorTextId].filter(Boolean);
   const isChecked = checked ?? false;
   return (
     <button
@@ -77,14 +83,24 @@ export function Checkbox({
       aria-checked={isChecked}
       aria-disabled={inactive || undefined}
       aria-invalid={errorTextId === undefined ? undefined : true}
-      aria-describedby={errorTextId}
+      aria-labelledby={helpId === undefined ? undefined : `${helpTextId}-label`}
+      aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
       className={styles.checkbox}
       onClick={inactive ? undefined : () => onChange?.(!isChecked)}
     >
       <span className={styles.box} aria-hidden="true">
         {isChecked && <Icon name="check" />}
       </span>
-      <span>{intl.formatMessage({ id: labelId }, values)}</span>
+      <span>
+        <span id={helpId === undefined ? undefined : `${helpTextId}-label`}>
+          {intl.formatMessage({ id: labelId }, values)}
+        </span>
+        {helpId !== undefined && (
+          <span id={helpTextId} className={styles.help}>
+            {intl.formatMessage({ id: helpId })}
+          </span>
+        )}
+      </span>
     </button>
   );
 }

@@ -176,7 +176,6 @@ describe('the home page', () => {
     expect(shownIn('Rápidas')).toEqual(['1', '2', '3', '4']);
     expect(screen.getByText('Listas en 30 minutos o menos.')).toBeDefined();
     expect(requests.sort()).toEqual([LATEST, QUICK]);
-    expect(screen.queryByRole('link', { name: 'Mis recetas' })).toBeNull();
   });
 
   it.each([
@@ -187,7 +186,6 @@ describe('the home page', () => {
     await open('in', { ...WELL, [ME]: me(answer) });
 
     expect(blocks()).toEqual(order);
-    expect(screen.getByRole('link', { name: 'Mis recetas' }).getAttribute('href')).toBe('/recipes');
   });
 
   it('shows what is new first when it cannot know how the person cooks', async () => {
@@ -254,7 +252,6 @@ describe('the home page', () => {
       screen.getByText('Publica la primera: aparecerá aquí para todo el mundo.'),
     ).toBeDefined();
     expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href);
-    expect(screen.queryByRole('link', { name: 'Mis recetas' })).toBeNull();
   });
 
   it.each([LATEST, QUICK])('says that it could not load %s, and tries again', async (broken) => {
@@ -303,11 +300,6 @@ describe('the home page', () => {
     } finally {
       timeout.mockRestore();
     }
-  });
-
-  it("offers the way to one's own recipes when it cannot load those of others", async () => {
-    await open('in', { ...WELL, [LATEST]: json({}, 500) });
-    expect(screen.getByRole('link', { name: 'Mis recetas' }).getAttribute('href')).toBe('/recipes');
   });
 
   it('reports an answer outside the contract, and nothing of it', async () => {

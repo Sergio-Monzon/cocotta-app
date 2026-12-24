@@ -1,7 +1,7 @@
 // The addresses of the recipes of whoever is signed in (G2 § 16, ADR-0012). They carry the id of a
 // recipe and nothing about it or its author.
 
-/** «Mis recetas» (rc1), which the home page opens until the tab bar comes. */
+/** «Mis recetas» (rc1), which the tab «Recetario» opens. */
 export const RECIPES_PATH = '/recipes';
 
 /** «Nueva receta» (rc7 to rc9). */
@@ -56,11 +56,19 @@ const FROM_CARD = 'recipe-from-card';
  */
 export const FROM_CARD_STATE = Object.freeze({ cocotta: FROM_CARD });
 
+/** The same, of a recipe that a search opens: the tab bar goes on with «Buscar». */
+export const FROM_SEARCH_STATE = Object.freeze({ ...FROM_CARD_STATE, search: true });
+
 /** Whether the screen before this one in the history is one of the app that opened it. */
 export function openedFromCard(state: unknown): boolean {
   return (
     typeof state === 'object' && state !== null && 'cocotta' in state && state.cocotta === FROM_CARD
   );
+}
+
+/** Whether that screen is «Buscar». */
+export function openedFromSearch(state: unknown): boolean {
+  return openedFromCard(state) && 'search' in (state as object);
 }
 
 /** The screens that open the form or the review of a recipe. */
@@ -103,6 +111,9 @@ export function recipeHref(id: string): string {
 /** The whole of «Novedades» and of «Rápidas», the two lists of the home page (D-HOMEBLOCKS). */
 export const EXPLORE_LATEST_PATH = '/explore/latest';
 export const EXPLORE_QUICK_PATH = '/explore/quick';
+
+/** Searching the public recipes (b1 of M4). What someone searches is never in the address (ADR-0018 § 8). */
+export const SEARCH_PATH = '/search';
 
 /**
  * The public profile of an alias (u1 of M4), as a pattern for the router. Some apps encode the «@» of a

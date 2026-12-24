@@ -25,7 +25,7 @@ const JOINING = new Set([
 ]);
 
 /** Each word is a search of its own in the database: a text full of them would keep it busy. */
-const MAX_WORDS = 8;
+const MAX_WORDS = 10;
 
 /** What the next word means depends on it, so the two go together. */
 const WITHOUT = 'sin';
@@ -34,7 +34,7 @@ const WITHOUT = 'sin';
  * The words that a recipe has to have, in its title or in one of its ingredients, to be found by a text
  * (MKT-2): without accents or capitals, each one once, and without what only joins the others, so that
  * «tarta con queso» finds «Tarta de queso». «Sin» comes with what it leaves out, as «sin azucar», which
- * has to be found together and in that order. Only the first eight count. Empty if the text has no word
+ * has to be found together and in that order. Only the first ten count. Empty if the text has no word
  * at all.
  */
 export function recipeSearchWords(text: string): string[] {

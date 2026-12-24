@@ -19,6 +19,7 @@ import {
   DELETE_ACCOUNT_PATH,
   DELETION_FROM_SETTINGS_STATE,
 } from '../delete-account/delete-account-route';
+import { loadProfile } from '../recipes/recipes';
 import { useSignOut } from '../session/use-sign-out';
 import { SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { deviceZone } from '../sign-up/device-zone';
@@ -93,6 +94,20 @@ export function SettingsContainer({
   useEffect(() => {
     if (load.status === 'loaded' && aliasDone !== undefined) setAliasShown(aliasDone);
   }, [load.status, aliasDone]);
+  // Its own request, after the account: nothing else waits for it, and a failure only leaves its place
+  // empty.
+  const alias = load.status === 'loaded' ? load.account.alias : undefined;
+  const [hasProfile, setHasProfile] = useState<boolean>();
+  useEffect(() => {
+    if (alias === undefined) return;
+    let current = true;
+    void loadProfile({ client, reportError }, alias).then(({ kind }) => {
+      if (current && kind !== 'failed') setHasProfile(kind === 'loaded');
+    });
+    return () => {
+      current = false;
+    };
+  }, [client, reportError, alias]);
   const [answer, setAnswer] = useState<AnswerState>({});
   const [zone, setZone] = useState<ZoneState>({ saving: false });
   // The zone of the device is read once, as c4 does, so that the screen does not change by itself.
@@ -186,6 +201,7 @@ export function SettingsContainer({
       leaving={leaving}
       failed={failed}
       account={account}
+      hasProfile={hasProfile}
       loadFailureId={load.status === 'failed' ? load.errorId : undefined}
       onChangeAlias={markChangeAliasOpenedFromSettings}
       onDeleteAccount={() => {

@@ -21,7 +21,7 @@ test.describe('the recipes of an account', () => {
     await signIn(page, await signUpVerified(request));
     await page.goto('/');
 
-    await page.getByRole('link', { name: 'Mis recetas' }).click();
+    await page.getByRole('link', { name: 'Recetario' }).click();
 
     await expect(title(page)).toHaveText('Mis recetas');
     await expect(title(page)).toBeFocused();

@@ -105,6 +105,27 @@ const STATES = [
     },
   },
   {
+    name: 'searching, with filters (b4)',
+    async reach(page: Page) {
+      await page.route(/\/public\/recipes\/search$/, (route) =>
+        route.fulfill({
+          headers: {
+            'access-control-allow-origin': WEB_URL,
+            'access-control-allow-headers': 'content-type',
+          },
+          json: { recipes: PUBLISHED.slice(2), next: null, total: 3 },
+        }),
+      );
+      await page.goto('/search');
+      await page.getByRole('button', { name: 'Filtros' }).click();
+      await page.getByRole('checkbox', { name: 'gluten' }).click();
+      await page.getByRole('button', { name: 'Ver recetas' }).click();
+      await expect(
+        page.getByRole('button', { name: 'Quitar el filtro: Excluir gluten' }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: 'on the profile of an alias (u1)',
     async reach(page: Page) {
       await publish(page, PUBLISHED);
@@ -343,8 +364,8 @@ const STATES = [
       await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
-      await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
-      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
+      await page.getByRole('link', { name: 'Perfil', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
     },
   },
   // 17a, 17b (G2 § 4). Their behavior is tested in `onboarding.spec.ts`; here, only what each
@@ -532,7 +553,7 @@ async function reachDeletion(page: Page): Promise<void> {
   await page.goto('/sign-in');
   await signInWith(page, await readmeCredentials());
   await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
-  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await page.getByRole('link', { name: 'Perfil', exact: true }).click();
   await page.getByRole('main').getByRole('link', { name: 'Borrar la cuenta' }).click();
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
 }

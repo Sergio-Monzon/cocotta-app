@@ -45,8 +45,8 @@ describe('the words of a search of recipes', () => {
   });
 
   // Each one is a search of its own in the database, which anyone can ask for.
-  it('takes the first eight, however long the text is', () => {
-    expect(recipeSearchWords('una b c d e2 f g h i j')).toEqual([
+  it('takes the first ten, however long the text is', () => {
+    expect(recipeSearchWords('una b c d e2 f g h i j k l')).toEqual([
       'b',
       'c',
       'd',
@@ -55,6 +55,8 @@ describe('the words of a search of recipes', () => {
       'g',
       'h',
       'i',
+      'j',
+      'k',
     ]);
   });
 

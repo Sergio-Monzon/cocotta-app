@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentProps, ReactElement, SyntheticEvent } from 'react';
+import { useState, type ComponentProps, type ReactElement, type SyntheticEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CodedError } from '../../../../../src/shared/errors/coded-error';
@@ -882,6 +882,37 @@ describe('TextField', () => {
       }
 
       expect(input.maxLength).toBe(4096);
+    });
+  });
+
+  // b2 of M4.
+  describe('for a search', () => {
+    const CLEAR = 'Borrar la búsqueda';
+
+    function Searching({ start }: { start: string }) {
+      const [text, setText] = useState(start);
+      return <TextField labelId="buscar.campo" kind="search" value={text} onChange={setText} />;
+    }
+
+    it('has a button that empties it and leaves the focus in it, only while it holds something', () => {
+      const { input } = renderField(<Searching start="calabaza" />);
+
+      fireEvent.click(screen.getByRole('button', { name: CLEAR }));
+
+      expect(input.value).toBe('');
+      expect(document.activeElement).toBe(input);
+      expect(screen.queryByRole('button')).toBeNull();
+
+      fireEvent.change(input, { target: { value: 'arroz' } });
+
+      expect(screen.getByRole('button', { name: CLEAR }).getAttribute('type')).toBe('button');
+    });
+
+    it('tells the keyboard of a phone that its key searches', () => {
+      const { input } = renderField(<Searching start="" />);
+
+      expect(input.getAttribute('enterkeyhint')).toBe('search');
+      expect(input.getAttribute('type')).toBe('text');
     });
   });
 });

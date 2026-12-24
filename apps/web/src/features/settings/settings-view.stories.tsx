@@ -54,6 +54,12 @@ type Story = StoryObj<typeof meta>;
 /** c10: «Alias», «¿Cómo sueles cocinar?», «Zona horaria», «Accesibilidad» and «Cuenta». */
 export const AtRest: Story = {};
 
+/** u3 of M4: with something published. */
+export const WithProfile: Story = { args: { hasProfile: true } };
+
+/** u4: with nothing published. */
+export const WithoutProfile: Story = { args: { hasProfile: false } };
+
 /** Until the account arrives only the title and «Cuenta» show, so that there is always a way out. */
 export const Loading: Story = { args: { account: undefined } };
 
