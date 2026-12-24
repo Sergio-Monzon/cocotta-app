@@ -30,9 +30,10 @@ function renderContrast(
     onChange: (value: string) => void;
     options: readonly RadioOption<string>[];
     help: boolean;
+    columns: boolean;
   }> = {},
 ) {
-  const { value = 'system', onChange = vi.fn(), options = CONTRAST, help = true } = props;
+  const { value = 'system', onChange = vi.fn(), options = CONTRAST, help = true, columns } = props;
   return render(
     <AppIntlProvider>
       <RadioGroup
@@ -41,6 +42,7 @@ function renderContrast(
         options={options}
         value={value}
         onChange={onChange}
+        columns={columns}
       />
     </AppIntlProvider>,
   );
@@ -154,6 +156,17 @@ describe('RadioGroup', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: '150 %' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(1.5);
+  });
+
+  it('puts its options in columns only when the page asks for it', () => {
+    const optionsOf = () => radio('Más contraste').closest('label')?.parentElement?.className;
+    const { unmount } = renderContrast({});
+    const plain = optionsOf();
+    unmount();
+    renderContrast({ columns: true });
+
+    expect(optionsOf()).not.toBe(plain);
+    expect(declared('.columns')?.gridTemplateColumns).toContain('auto-fit');
   });
 
   describe('given options that cannot make a group', () => {

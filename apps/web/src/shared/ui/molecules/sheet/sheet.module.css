@@ -190,3 +190,35 @@
   flex-direction: column;
   gap: var(--cc-space-stack-sm);
 }
+
+/*
+ * At the foot of the panel, over its padding, with a hairline above: the end of the panel is under it
+ * and never beside it. The panel scrolls what takes the focus clear of it (WCAG 2.4.11).
+ */
+.pinned {
+  position: sticky;
+  /* A sticky box stops at the padding of what scrolls, so this takes it down to the edge. */
+  bottom: calc(-1 * (var(--cc-space-stack-lg) + env(safe-area-inset-bottom)));
+  margin-inline: calc(-1 * var(--cc-space-gutter));
+  margin-bottom: calc(-1 * (var(--cc-space-stack-lg) + env(safe-area-inset-bottom)));
+  padding-block: var(--cc-space-stack-md)
+    calc(var(--cc-space-stack-lg) + env(safe-area-inset-bottom));
+  padding-inline: var(--cc-space-gutter);
+  border-top: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+  background: var(--cc-color-surface-raised);
+}
+
+.panel:has(> .pinned) {
+  scroll-padding-bottom: calc(var(--cc-size-touch-detail) + 3 * var(--cc-space-stack-lg));
+}
+
+/* Where it would take too much of the sheet: the text from 150 % (G2 § 12), and a very low screen. */
+[data-text-scale='compact'] .pinned {
+  position: static;
+}
+
+@media (max-height: 30rem) {
+  .pinned {
+    position: static;
+  }
+}

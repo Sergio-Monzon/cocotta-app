@@ -100,3 +100,14 @@
   background: var(--cc-color-surface-alt);
   color: var(--cc-color-text-secondary);
 }
+
+/* What it means, under its text, as the help line of an option of `RadioGroup`. */
+.help {
+  display: block;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}

@@ -25,6 +25,7 @@ interface GroupProps {
   errorId?: MessageId;
   options: readonly RadioOption<string>[];
   value: string | undefined;
+  columns?: boolean;
 }
 
 /**
@@ -95,4 +96,22 @@ export const Focused: Story = {
 /** What the page needs and the person has not chosen, under the options. */
 export const WithError: Story = {
   args: { value: undefined, helpId: undefined, errorId: 'receta.publicar.error.dificultad' },
+};
+
+/** Short options, in columns while they fit, as the times of a search (b3 of M4). */
+export const InColumns: Story = {
+  args: {
+    legendId: 'buscar.filtros.tiempo',
+    helpId: undefined,
+    options: [
+      { value: 'any', labelId: 'buscar.filtros.tiempo.cualquiera' },
+      ...[15, 30, 60].map((n) => ({
+        value: String(n),
+        labelId: 'buscar.filtro.tiempo' as const,
+        labelValues: { n },
+      })),
+    ],
+    value: '30',
+    columns: true,
+  },
 };

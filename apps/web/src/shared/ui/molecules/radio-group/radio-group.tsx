@@ -35,6 +35,8 @@ interface RadioGroupProps<Value extends string | number> {
   value: Value | undefined;
   /** Receives the value of the option that a press or an arrow key chooses. */
   onChange: (value: Value) => void;
+  /** Puts the options in as many columns as fit, for short ones, such as the times of a search. */
+  columns?: boolean | undefined;
 }
 
 /**
@@ -53,6 +55,7 @@ export function RadioGroup<Value extends string | number>({
   options,
   value,
   onChange,
+  columns = false,
 }: RadioGroupProps<Value>) {
   const intl = useIntl();
   const id = useId();
@@ -81,7 +84,7 @@ export function RadioGroup<Value extends string | number>({
           {intl.formatMessage({ id: helpId })}
         </p>
       )}
-      <div className={styles.options}>
+      <div className={[styles.options, columns && styles.columns].filter(Boolean).join(' ')}>
         {options.map((option, index) => (
           <label key={String(option.value)} className={styles.option}>
             <input

@@ -631,4 +631,23 @@ describe('Sheet', () => {
       );
     });
   });
+
+  // b3 and b8 of M4.
+  it('keeps its buttons in sight only if the page asks for it, and never with large text', () => {
+    const rules = rulesOf(moduleCss('molecules/sheet/sheet.module.css'));
+    const position = (selector: string) =>
+      rules.find((rule) => rule.selector === selector)?.style.position;
+    const footOf = (props: Partial<SheetProps>) => {
+      const { unmount } = renderSheet(
+        reporting({ actions: <button type="button">Enviar</button>, ...props }),
+      );
+      const foot = screen.getByRole('button', { name: 'Enviar' }).parentElement?.className;
+      unmount();
+      return foot;
+    };
+
+    expect(footOf({ pinnedActions: true })).not.toBe(footOf({}));
+    expect(position('.pinned')).toBe('sticky');
+    expect(position('[data-text-scale="compact"] .pinned')).toBe('static');
+  });
 });

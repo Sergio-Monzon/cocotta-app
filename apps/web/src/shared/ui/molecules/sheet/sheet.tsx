@@ -63,6 +63,11 @@ interface SheetProps {
   children: ReactNode;
   /** Its buttons, at the end, one under the other, such as «Enviar reporte». */
   actions?: ReactNode;
+  /**
+   * Keeps `actions` in sight at the foot while the rest scrolls, for a sheet longer than a phone (b3 of
+   * M4). With large text or on a very low screen they scroll too, so that they do not cover the rest.
+   */
+  pinnedActions?: boolean;
 }
 
 /**
@@ -84,6 +89,7 @@ export function Sheet({
   onClose,
   children,
   actions,
+  pinnedActions = false,
 }: SheetProps) {
   const intl = useIntl();
   const id = useId();
@@ -202,7 +208,13 @@ export function Sheet({
           )}
           {children}
         </div>
-        {actions !== undefined && <div className={styles.actions}>{actions}</div>}
+        {actions !== undefined && (
+          <div
+            className={[styles.actions, pinnedActions && styles.pinned].filter(Boolean).join(' ')}
+          >
+            {actions}
+          </div>
+        )}
       </div>
     </dialog>
   );

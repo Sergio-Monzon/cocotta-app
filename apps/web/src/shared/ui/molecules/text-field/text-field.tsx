@@ -12,7 +12,7 @@ import styles from './text-field.module.css';
 /** What a kind sets on the input, for the browser, the keyboard and a password manager. */
 type KindAttributes = Pick<
   InputHTMLAttributes<HTMLInputElement>,
-  'autoComplete' | 'inputMode' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck'
+  'autoComplete' | 'inputMode' | 'enterKeyHint' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck'
 > & { type: 'text' | 'email' | 'password' };
 
 /**
@@ -41,6 +41,8 @@ const AS_WRITTEN = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: fal
  * - `count` and `decimal`: a number of a recipe (rc8 and rc11 of § 16), with the keyboard of digits,
  *   the second one with a comma. Plain text, and not `type="number"`, which changes with the wheel
  *   and gives an empty text for what it cannot read, so the page could not say what is wrong.
+ * - `search`: what to look for (b1 of M4). Plain text too, and not `type="search"`, whose own button to
+ *   empty it differs in each browser.
  */
 const KINDS = {
   text: { type: 'text' },
@@ -51,6 +53,7 @@ const KINDS = {
   alias: { type: 'text', autoComplete: 'nickname', ...AS_WRITTEN },
   count: { type: 'text', inputMode: 'numeric', autoComplete: 'off' },
   decimal: { type: 'text', inputMode: 'decimal', autoComplete: 'off' },
+  search: { type: 'text', enterKeyHint: 'search', autoComplete: 'off' },
 } as const satisfies Record<string, KindAttributes>;
 
 /** What a field asks for: plain text, the address, a password, the code or the alias. */
@@ -75,6 +78,7 @@ const LIMITS: Record<TextFieldKind, number | undefined> = {
   alias: ALIAS_MAX_LENGTH,
   count: undefined,
   decimal: undefined,
+  search: undefined,
 };
 
 /**
@@ -208,6 +212,9 @@ function writeInLowercase(input: HTMLInputElement, written: string, text: string
  * The alias field takes 24 characters and a new password 4096, the most that their rules take
  * (D-FIELDLIMIT, D-PASSWORDCAP), and the alias shows and tells the page its text in lowercase
  * (D-ALIASLOWER).
+ *
+ * A search field that holds something has a button there too, which empties it and leaves the focus in
+ * the field, since the button goes away (b2 of M4). It needs a page that keeps the text.
  */
 export function TextField({
   labelId,
@@ -227,6 +234,7 @@ export function TextField({
 }: TextFieldProps) {
   const intl = useIntl();
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useState(false);
   // An input method composes what it writes before committing it, and writing the field in the
   // middle would end the composition: nothing is rewritten until it ends (see below).
@@ -235,6 +243,7 @@ export function TextField({
   if (!isKind(kind)) throw new CodedError(CODES.TEXT_FIELD_KIND_UNKNOWN);
   const { type, ...purpose } = KINDS[kind];
   const password = type === 'password';
+  const clearable = kind === 'search' && value !== undefined && value !== '' && !inactive;
   const inputId = `${id}-input`;
   const helpTextId = `${id}-help`;
   const errorTextId = `${id}-error`;
@@ -253,11 +262,12 @@ export function TextField({
       </label>
       <div className={styles.control}>
         <input
+          ref={field}
           id={inputId}
           // The same input all along, so that showing a password never clears what is written.
           type={password && shown ? 'text' : type}
           {...purpose}
-          className={[styles.input, password ? styles.revealable : undefined]
+          className={[styles.input, password || kind === 'search' ? styles.revealable : undefined]
             .filter(Boolean)
             .join(' ')}
           name={name}
@@ -295,6 +305,19 @@ export function TextField({
             onChange?.(composing.current ? written : text);
           }}
         />
+        {clearable && (
+          <button
+            type="button"
+            className={styles.reveal}
+            aria-controls={inputId}
+            onClick={() => {
+              onChange('');
+              field.current?.focus();
+            }}
+          >
+            <Icon name="x" labelId="buscar.campo.borrar" />
+          </button>
+        )}
         {password && (
           <button
             type="button"

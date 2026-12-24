@@ -23,6 +23,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   TriangleAlert,
@@ -71,6 +72,8 @@ export const LUCIDE_ICONS = {
   // An ingredient whose label has to be read, because it depends on its brand (D-ALLERGENDOUBT).
   tag: Tag,
   'chevron-down': ChevronDown,
+  // The button that opens the filters of the search (b1 of M4).
+  'sliders-horizontal': SlidersHorizontal,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;
