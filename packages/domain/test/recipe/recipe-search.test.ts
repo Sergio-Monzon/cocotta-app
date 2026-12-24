@@ -24,12 +24,20 @@ describe('the words of a search of recipes', () => {
     ]);
   });
 
-  // «sin azúcar» would find what has sugar, and «té» is «te» without its accent.
+  // Apart, «sin azúcar» would find a recipe with sugar and with flour «sin gluten».
   it.each([
-    ['sin azúcar', ['sin', 'azucar']],
-    ['té', ['te']],
-  ])('keeps the short words that change what %j means', (text, words) => {
+    ['sin azúcar', ['sin azucar']],
+    ['tarta sin azúcar y con miel', ['tarta', 'sin azucar', 'miel']],
+    ['pan sin gluten sin leche', ['pan', 'sin gluten', 'sin leche']],
+    ['patatas sin la piel', ['patatas', 'sin la piel']],
+    ['azúcar sin', ['azucar', 'sin']],
+    ['sin la', ['sin']],
+  ])('keeps «sin» with what it leaves out in %j', (text, words) => {
     expect(recipeSearchWords(text)).toEqual(words);
+  });
+
+  it('keeps «te», which is also «té» without its accent', () => {
+    expect(recipeSearchWords('té con leche')).toEqual(['te', 'leche']);
   });
 
   it('keeps them when there is nothing else', () => {

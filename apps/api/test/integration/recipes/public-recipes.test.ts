@@ -366,7 +366,9 @@ describe('/public, on a real Postgres', () => {
       // A word, and not some letters of it: «sal» is not «salmón».
       ['cala', []],
       ['té', ['Bizcocho de té']],
+      // Together and in this order: the biscuits have sugar, and flour «sin gluten».
       ['sin azúcar', ['Bizcocho de té']],
+      ['sin gluten', ['Galletas']],
       ["o'x & | ! :* <-> (", []],
     ])('finds %j in the title and in the ingredients', async (text, titlesFound) => {
       await people();
@@ -374,6 +376,7 @@ describe('/public, on a real Postgres', () => {
       await insert({ title: 'Sopa de otoño', of: ['Calabazas', 'Agua'] });
       await insert({ title: 'Tortilla/revuelto', of: ['Huevos'] });
       await insert({ title: 'Bizcocho de té', of: ['cacao sin azúcar'] });
+      await insert({ title: 'Galletas', of: ['Harina sin gluten', 'Azúcar'] });
       await insert({ title: 'Calabaza secreta', of: ['Calabaza'], published: null });
 
       expect(await found({ text })).toEqual(titlesFound);

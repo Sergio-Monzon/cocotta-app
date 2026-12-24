@@ -92,6 +92,7 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 - **Los alérgenos** siguen ADR-0015: se quita la receta que lleva alguno y la que tiene un ingrediente que la lista no conoce. La que solo podría llevarlo por la marca se queda. Un alérgeno mal escrito es un 400, y no se ignora: enseñaría recetas que la persona cree haber quitado.
 - **El texto se busca por palabras,** en el título y en los ingredientes tal como los escribió su autor, y tienen que estar todas. Lo hace la **búsqueda de texto de Postgres:** guarda la raíz de cada palabra, así que «huevo» encuentra «huevos», y sin tildes. Los índices son dos, uno para los títulos y otro para los ingredientes.
   - **Con un diccionario propio, sin lista de palabras vacías.** El español de Postgres descarta «sin», y «sin azúcar» encontraría lo que lleva azúcar. Las que solo unen, como «de» o «con», las quita el dominio (`recipeSearchWords`).
+  - **«Sin» va siempre con lo que quita.** «sin azúcar» se busca junto y en ese orden, en el título o en un mismo ingrediente. Por separado, encontraría una receta con azúcar y con harina «sin gluten».
   - **Cuentan las 8 primeras palabras.** Cada una es una búsqueda aparte. Medido el 24/12/2026 en local con 20.000 recetas: unas centésimas con una palabra, y casi un segundo con 36.
   - **Límites conocidos:** no corrige errores al escribir, no busca trozos de palabra ni sinónimos, y algún plural cambia de raíz: «nuez» no encuentra «nueces».
 

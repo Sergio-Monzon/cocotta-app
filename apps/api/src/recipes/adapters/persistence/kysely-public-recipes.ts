@@ -135,7 +135,8 @@ const fits =
   (eb: OnRecipe) =>
     eb.and([
       ...(words ?? []).map((word) => {
-        const asked = sql`plainto_tsquery('recipe_search', ${word})`;
+        // «sin azucar» is one of them: its words go together and in that order.
+        const asked = sql`phraseto_tsquery('recipe_search', ${word})`;
         // The recipes of each word, in two searches that go to their index, and not every recipe with a
         // question about its ingredients.
         return eb(
