@@ -360,6 +360,32 @@ describe('searching the public recipes', () => {
     expect(chips()).toEqual([]);
   });
 
+  // Without the others, someone who left out gluten would see recipes with it.
+  it('keeps every part of its entry that it can read when another cannot be', async () => {
+    const recipeSearch = {
+      text: 'a'.repeat(81),
+      maxMinutes: 0,
+      difficulties: ['easy', 'heroic'],
+      excludedAllergens: ['kryptonite', 'gluten'],
+    };
+    window.history.replaceState({ recipeSearch }, '');
+    await open();
+
+    expect(last()).toEqual({ difficulties: ['easy'], excludedAllergens: ['gluten'] });
+    expect(chips()).toEqual(['Fácil', 'Excluir gluten']);
+  });
+
+  // Some keyboards write past the limit of the field while they compose a word.
+  it('cuts a text that is too long, and keeps the filters', async () => {
+    await open();
+    await filterBy('gluten');
+    write('a'.repeat(90));
+    await press(button('Buscar'));
+
+    expect(last()).toEqual({ text: 'a'.repeat(80), excludedAllergens: ['gluten'] });
+    expect(chips()).toEqual(['Excluir gluten']);
+  });
+
   it('reports an answer that breaks the contract, and offers to try again', async () => {
     await open(() => Promise.resolve(Response.json({ recipes: [], next: null })));
 

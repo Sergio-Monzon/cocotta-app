@@ -18,11 +18,39 @@ export function searchState(search: RecipeSearch) {
   return { recipeSearch: search };
 }
 
-const searchSchema = recipeSearchRequestSchema.omit({ after: true });
+const { text, maxMinutes, difficulties, excludedAllergens } = recipeSearchRequestSchema.shape;
 
-/** The search of an entry of the history: every recipe, if it has none that can be read. */
+/** What `schema` can read of `value`, or nothing. */
+function read<T>(schema: { safeParse(value: unknown): { data?: T } }, value: unknown) {
+  return schema.safeParse(value).data;
+}
+
+/** The items of a list that `schema` can read, or nothing if there are none. */
+function readEach<T>(
+  schema: { safeParse(value: unknown): { data?: T[] | undefined } },
+  value: unknown,
+) {
+  const items = Array.isArray(value) ? value.flatMap((item) => read(schema, [item]) ?? []) : [];
+  return items.length > 0 ? items : undefined;
+}
+
+/**
+ * The search of an entry of the history: every recipe, if it has none that can be read. Each part is
+ * read by itself: one that cannot be must not take with it the allergens that the person leaves out.
+ */
 export function searchFrom(state: unknown): RecipeSearch {
   if (typeof state !== 'object' || state === null || !('recipeSearch' in state)) return {};
-  const search = searchSchema.safeParse(state.recipeSearch);
-  return search.success ? search.data : {};
+  const search = Object(state.recipeSearch) as Record<keyof RecipeSearch, unknown>;
+  const parts = {
+    text: read(text, search.text),
+    maxMinutes: read(maxMinutes, search.maxMinutes),
+    difficulties: readEach(difficulties, search.difficulties),
+    excludedAllergens: readEach(excludedAllergens, search.excludedAllergens),
+  };
+  return {
+    ...(parts.text !== undefined && { text: parts.text }),
+    ...(parts.maxMinutes !== undefined && { maxMinutes: parts.maxMinutes }),
+    ...(parts.difficulties && { difficulties: parts.difficulties }),
+    ...(parts.excludedAllergens && { excludedAllergens: parts.excludedAllergens }),
+  };
 }

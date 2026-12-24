@@ -105,7 +105,8 @@ export function SearchView({ search, pages, onSearch }: SearchViewProps) {
   });
 
   const ask = (next: RecipeFilters) => {
-    onSearch(searchOf(written.trim(), next));
+    // Some keyboards write past the limit of the field while they compose a word.
+    onSearch(searchOf(written.trim().slice(0, RECIPE_SEARCH_MAX_LENGTH), next));
   };
   const on = filtersOn(filters, intl);
   const { recipes, status, total } = pages;

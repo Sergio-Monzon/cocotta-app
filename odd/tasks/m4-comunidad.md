@@ -31,7 +31,8 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T5e — Las recetas sin foto, con un plato vacío (D-NOPHOTO, L36 y L37). Ruta: directa. `162a442`.
 - [x] T6a — Buscar y filtrar en la API (S4, S5 y S9; ADR-0018 § 8). Ruta: directa. Riesgo alto: decide qué recetas se enseñan a quien excluye un alérgeno.
 - [x] T6b — Buscar y filtrar en la web, b1 a b8 (S4 y S5; ADR-0012). Ruta: directa. Commits `c354fd0` y `94ee600`.
-- [ ] T6c — `judgment-day` del filtro de alérgenos, en la API y en la web, una ronda (S5).
+- [x] T6c — `judgment-day` del filtro de alérgenos, en la API y en la web, una ronda (S5). Aprobado (L50).
+- [ ] T6d — Lo que el texto buscado promete y no cumple, y las notas de los ingredientes (L50). Espera al PO.
 - [ ] T7 — Las colecciones (S7; `M4_colecciones`), API y web.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
@@ -88,3 +89,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - **L49** · 2026-12-24 · **T5d, la barra de pestañas, con s1, u3 y u4,** en la misma rama. Elecciones de Claude: una receta es de la pestaña a la que lleva su «Volver»; la barra no sale en los formularios ni al entrar; y en una ventana muy baja se queda al final, para no taparla. Salen el icono «Perfil» de la cabecera, el botón «Mis recetas» de la portada y el «Volver» de Ajustes. **Dos diferencias con los bocetos:** la receta propia (p1) lleva barra, porque «las pestañas se ven siempre»; y mientras llega la cuenta, o si no llega, el título es «Perfil». También se corrigen, con el texto al 200 % en 320 px, la cabecera, que se salía de lado desde antes, y el alias, que se partía.
   - **La primera pasada completa de extremo a extremo falló en 24 pruebas de 268:** 23 abrían «Perfil» desde la pregunta inicial, donde la barra no sale, y una encontraba el alias dos veces. De esa pantalla se sigue saliendo por «Cocotta», en la cabecera, sin guardar nada (ADR-0012), y las pruebas hacen ahora ese recorrido.
 - **2026-12-24** · El PO fusiona el PR #110 (T5e).
+- **L50** · 2026-12-24 · **T6c, `judgment-day` del filtro, sobre `bfeba66`.** Dos juicios a ciegas, sin ningún hallazgo grave: ninguno encuentra una vía por la que salga una receta con el alérgeno excluido, ni una privada, ni la búsqueda en una dirección. **Veredicto: aprobado.**
+  - **Corregido, en rojo antes** (lo vio un juicio): si una parte de la búsqueda guardada no se podía leer, se perdían todas, también los alérgenos excluidos. Pasaba con un texto de más de 80 letras. Ahora cada parte se lee por su cuenta y el texto se corta.
+  - **Confirmado por los dos, abierto:** «sin huevo y leche» quita el huevo, pero **exige** leche; y desde la novena palabra el texto no se busca, sin decirlo. Los dos señalan también que buscar «sin gluten» no lleva al filtro «Excluir gluten».
+  - **De un juicio, abierto:** el filtro no mira la nota de un ingrediente, y una puede decir «con nueces».
