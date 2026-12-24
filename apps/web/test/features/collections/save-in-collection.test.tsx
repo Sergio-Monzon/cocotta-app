@@ -147,6 +147,56 @@ describe('the sheet (c5)', () => {
     expect(sent(PATCH)).toEqual([]);
   });
 
+  it('says under the button that a save failed once the sheet is closed', async () => {
+    let fail: (reason: Error) => void = () => undefined;
+    open({
+      [GET]: of(dinners),
+      [PATCH]: () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    });
+    await openSheet();
+    fireEvent.click(box('Cenas rápidas'));
+    fireEvent.click(button('Guardar cambios'));
+    fireEvent.click(button('Cerrar'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    fail(new TypeError('Failed to fetch'));
+
+    // Not «Tus cambios siguen aquí»: they are gone with the sheet.
+    const said = await screen.findByText(/sin conexión/);
+    expect(said.textContent).not.toContain('siguen aquí');
+    // Opening it again starts afresh.
+    fireEvent.click(button(SAVE));
+    expect(screen.queryByText(/sin conexión/)).toBeNull();
+  });
+
+  it('leaves open the sheet that was opened while an earlier one was being saved', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    open({
+      [GET]: of(dinners, oven),
+      [PATCH]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await openSheet();
+    fireEvent.click(box('Cenas rápidas'));
+    fireEvent.click(button('Guardar cambios'));
+    fireEvent.click(button('Cerrar'));
+    await openSheet();
+    fireEvent.click(box('Para el horno'));
+    answer(Response.json({ collections: [{ ...dinners, hasRecipe: true }, oven] }));
+
+    await waitFor(() => {
+      expect(box('Cenas rápidas').getAttribute('aria-checked')).toBe('true');
+    });
+    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(box('Para el horno').getAttribute('aria-checked')).toBe('true');
+  });
+
   it('tries again when it could not read the collections', async () => {
     const { answers } = open({ [GET]: offline });
     fireEvent.click(button(SAVE));

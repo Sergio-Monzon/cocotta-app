@@ -133,6 +133,7 @@
   "coleccion.guardar.ninguna": "Todavía no tienes colecciones. Ponle nombre a la primera. Será privada; puedes cambiarlo después.",
   "coleccion.guardar.nombre.ayuda": "Ponle un nombre. Será privada; puedes cambiarlo después.",
   "coleccion.guardar.sin_conexion": "sin conexión. Tus cambios siguen aquí: vuelve a intentarlo cuando tengas conexión.",
+  "coleccion.guardar.sin_conexion.cerrada": "sin conexión. No hemos podido guardar los cambios en tus colecciones.",
   "coleccion.guardar.volver": "Volver a tus colecciones",
   "coleccion.no_disponible.titulo": "Colección no disponible",
   "coleccion.nombre": "Nombre",

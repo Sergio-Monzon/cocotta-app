@@ -42,6 +42,7 @@ export type CollectionErrorId = Extract<
   | 'comun.demasiado_rapido'
   | 'coleccion.error.cuota'
   | 'coleccion.guardar.sin_conexion'
+  | 'coleccion.guardar.sin_conexion.cerrada'
   | 'coleccion.guardar.error.receta'
   | 'coleccion.guardar.error.coleccion'
 >;

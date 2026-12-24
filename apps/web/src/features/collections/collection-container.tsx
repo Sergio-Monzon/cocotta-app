@@ -29,8 +29,9 @@ export function CollectionContainer({ id, client, reportError }: CollectionConta
   const [attempt, setAttempt] = useState(0);
   // What was done with each recipe since the page arrived.
   const [marks, setMarks] = useState<Readonly<Record<string, RecipeMark>>>({});
-  // A ref, and not the state, so that two presses before React renders again do it once.
-  const busy = useRef(false);
+  // The recipes under way: a second press on one does nothing, and the others do not wait for it. A ref,
+  // and not the state, so that it is known before React renders again.
+  const busy = useRef(new Set<string>());
   const notice = useCollectionNotice(load.kind === 'loaded');
 
   useEffect(() => {
@@ -45,13 +46,13 @@ export function CollectionContainer({ id, client, reportError }: CollectionConta
 
   /** Takes a recipe out, or puts it back. */
   async function change(recipeId: string, out: boolean) {
-    if (busy.current) return;
-    busy.current = true;
+    if (busy.current.has(recipeId)) return;
+    busy.current.add(recipeId);
     const outcome = await saveInCollections({ client, reportError }, recipeId, {
       add: out ? [] : [id],
       remove: out ? [id] : [],
     });
-    busy.current = false;
+    busy.current.delete(recipeId);
     // Another tab deleted the whole collection.
     if (!outcome.ok && outcome.stale) {
       setLoad({ kind: 'missing' });

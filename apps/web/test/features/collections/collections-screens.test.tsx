@@ -285,6 +285,31 @@ describe('a collection of one’s own (c7)', () => {
     ]);
   });
 
+  it('takes out another one while the first is on its way', async () => {
+    let answerFirst: (response: Response) => void = () => undefined;
+    const { sent } = openAt('/collections/dinners', {
+      [THEIRS]: json(DINNERS),
+      'PATCH /recipes/pollo/collections': () =>
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+      'PATCH /recipes/pizza/collections': json({ collections: [] }),
+    });
+
+    await rows();
+    const first = button('Quitar «Pollo con quinoa y brócoli»');
+    fireEvent.click(first);
+    fireEvent.click(first);
+    fireEvent.click(button('Quitar «Pizza casera de beicon»'));
+    await screen.findByText(/has quitado «Pizza casera de beicon»\./);
+    answerFirst(Response.json({ collections: [] }));
+    await screen.findByText(/has quitado «Pollo con quinoa y brócoli»\./);
+
+    // Each one once, however many times it is pressed.
+    expect(sent('PATCH /recipes/pollo/collections')).toHaveLength(1);
+    expect(screen.getByText('1 receta')).toBeDefined();
+  });
+
   it('asks before it takes out one that is gone, which cannot be undone', async () => {
     const { sent } = openAt('/collections/dinners', {
       [THEIRS]: json(DINNERS),

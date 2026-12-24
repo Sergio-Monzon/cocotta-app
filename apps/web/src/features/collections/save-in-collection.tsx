@@ -12,7 +12,7 @@ import {
   type CollectionFailure,
   type CollectionOfRecipe,
 } from './collections';
-import { namesOf } from './collection-message';
+import { FailureMessage, namesOf } from './collection-message';
 import styles from './collections.module.css';
 import { SaveSheet, type SaveChanges } from './save-sheet';
 
@@ -62,6 +62,7 @@ export function SaveInCollection({
   const count =
     typeof collections === 'string' ? 0 : collections.filter((one) => one.hasRecipe).length;
   const close = () => {
+    setFailure(undefined);
     setSheet(({ number }) => ({ open: false, number }));
   };
 
@@ -73,6 +74,7 @@ export function SaveInCollection({
       return;
     }
     busy.current = true;
+    const asked = sheet.number;
     setWorking(true);
     setFailure(undefined);
     const outcome = await saveInCollections({ client, reportError }, recipeId, {
@@ -86,7 +88,8 @@ export function SaveInCollection({
     if (outcome.ok) {
       setCollections(outcome.collections);
       setDone(changes);
-      close();
+      // The person may have closed it meanwhile, and opened it again for something else.
+      setSheet((now) => (now.number === asked ? { ...now, open: false } : now));
       return;
     }
     setFailure(outcome.failure);
@@ -104,6 +107,8 @@ export function SaveInCollection({
     ...(done?.added ?? []).map(({ name }) => name),
     ...(done?.created === undefined ? [] : [done.created]),
   ];
+  // The sheet says what failed, unless the person closed it while it saved.
+  const unheard = sheet.open ? undefined : failure;
   const from = (done?.removed ?? []).map(({ name }) => name);
   return (
     <div className={styles.send}>
@@ -134,13 +139,26 @@ export function SaveInCollection({
           )}
         </Status>
       </div>
+      <div className={unheard === undefined ? undefined : styles.after}>
+        <Status tone="error">
+          {unheard !== undefined && (
+            <FailureMessage
+              failure={
+                unheard.errorId === 'coleccion.guardar.sin_conexion'
+                  ? { errorId: 'coleccion.guardar.sin_conexion.cerrada' }
+                  : unheard
+              }
+            />
+          )}
+        </Status>
+      </div>
       <SaveSheet
         key={sheet.number}
         open={sheet.open}
         collections={collections}
         ownPrivate={ownPrivate}
         working={working}
-        failure={failure}
+        failure={sheet.open ? failure : undefined}
         onSave={(changes) => {
           void save(changes);
         }}
