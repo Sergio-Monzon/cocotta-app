@@ -10,6 +10,7 @@ import type { AccessibilitySync } from '../accessibility-sync/accessibility-sync
 import {
   arrivedAccountDeleted,
   arrivedSignedOut,
+  arrivedToCheckRecipe,
   ONBOARDING_PATH,
   RESET_PASSWORD_PATH,
   returnPathFrom,
@@ -122,6 +123,7 @@ export function SignInContainer({
       sending={screen.sending}
       errorId={screen.errorId}
       arrivalId={notice}
+      checksRecipe={arrivedToCheckRecipe(arrived)}
       email={typed}
       onSubmit={(credentials) => {
         void signIn(credentials);

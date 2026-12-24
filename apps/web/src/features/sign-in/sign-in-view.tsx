@@ -24,6 +24,8 @@ export interface SignInViewProps {
   errorId?: SignInErrorId | undefined;
   /** An «Info:» of how the person arrived, in the same place, until they send the form. */
   arrivalId?: SignInArrivalId | undefined;
+  /** The person comes from a recipe that is not available, and signs in to know if it is theirs. */
+  checksRecipe?: boolean;
   /**
    * The email that the field starts with, as the one written on c4 when it created the account and
    * could not sign it in (D-SIGNUPAFTER201). The field keeps what the person writes after it.
@@ -51,6 +53,7 @@ export function SignInView({
   sending,
   errorId,
   arrivalId,
+  checksRecipe = false,
   email,
   onSubmit,
   onForgotPassword,
@@ -85,7 +88,10 @@ export function SignInView({
 
   return (
     <form noValidate onSubmit={send} onClickCapture={forgot}>
-      <FormPage titleId="sesion.iniciar.titulo">
+      <FormPage
+        titleId="sesion.iniciar.titulo"
+        leadId={checksRecipe ? 'sesion.iniciar.receta' : undefined}
+      >
         <FormPageGroup>
           <TextField
             kind="email"

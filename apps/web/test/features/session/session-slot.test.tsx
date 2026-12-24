@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 
 import { SessionSlotContainer } from '../../../src/features/session/session-slot-container';
 import { SessionSlotView } from '../../../src/features/session/session-slot-view';
@@ -88,6 +90,30 @@ describe('SessionSlotView', () => {
 });
 
 describe('SessionSlotContainer', () => {
+  // A recipe that cannot be shown may be the person's own: signing in brings them back to it.
+  it.each([
+    ['/recipes/one', '/sign-in?next=%2Frecipes%2Fone'],
+    ['/', '/sign-in'],
+    ['/@marta', '/sign-in'],
+  ])('from %s, signs in at %s', async (path, href) => {
+    const identity = fakeIdentity();
+    const session = createSession(() => Promise.resolve(identity.auth));
+    render(
+      <AppIntlProvider>
+        <SessionProvider session={session}>
+          <Router hook={memoryLocation({ path }).hook}>
+            <SessionSlotContainer />
+          </Router>
+        </SessionProvider>
+      </AppIntlProvider>,
+    );
+    await act(settle);
+    act(() => {
+      identity.emit(null);
+    });
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(href);
+  });
+
   it('follows the session of the page', async () => {
     const identity = fakeIdentity();
     const session = createSession(() => Promise.resolve(identity.auth));

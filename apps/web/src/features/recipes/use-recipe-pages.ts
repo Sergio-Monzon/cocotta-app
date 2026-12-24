@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { listPlace } from './list-place';
 import { loadPublicRecipes, type PublicRecipeSummary } from './recipes';
 
 /** A list of public recipes that comes page by page, as a screen shows it. */
@@ -25,31 +26,52 @@ interface Options {
   readonly maxMinutes?: number | undefined;
 }
 
-/** The public recipes that `alias` and `maxMinutes` choose, which must not change while it is on screen. */
+/** What to ask for next. */
+interface Wanted {
+  readonly after?: string | undefined;
+  /** How many recipes to bring at least, page after page, for whoever comes back to the list. */
+  readonly count: number;
+}
+
+/**
+ * The public recipes that `alias` and `maxMinutes` choose, which must not change while it is on screen.
+ * Whoever comes back from one of them gets as many as the list had.
+ */
 export function useRecipePages({ client, reportError, alias, maxMinutes }: Options): RecipePages {
   const [recipes, setRecipes] = useState<readonly PublicRecipeSummary[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [status, setStatus] = useState<RecipePages['status']>('loading');
   // A new object asks for its page, also when it is the same one again.
-  const [page, setPage] = useState<{ readonly after?: string }>({});
+  const [wanted, setWanted] = useState<Wanted>(() => ({ count: listPlace()?.shown ?? 0 }));
 
   useEffect(() => {
     let current = true;
-    void loadPublicRecipes({ client, reportError }, { ...page, alias, maxMinutes }).then((list) => {
-      if (!current) return;
-      setStatus(list === undefined ? 'failed' : 'ready');
-      if (list === undefined) return;
-      setRecipes((shown) => [...shown, ...list.recipes]);
-      setNext(list.next);
-    });
+    const load = async () => {
+      const arrived: PublicRecipeSummary[] = [];
+      let after = wanted.after;
+      let failed: boolean;
+      do {
+        const list = await loadPublicRecipes({ client, reportError }, { after, alias, maxMinutes });
+        if (!current) return;
+        failed = list === undefined;
+        if (list === undefined) break;
+        arrived.push(...list.recipes);
+        after = list.next ?? undefined;
+      } while (after !== undefined && arrived.length < wanted.count);
+      // What arrived before a failure stays, and `next` is the page that failed.
+      setStatus(failed ? 'failed' : 'ready');
+      setRecipes((shown) => [...shown, ...arrived]);
+      setNext(after ?? null);
+    };
+    void load();
     return () => {
       current = false;
     };
-  }, [client, reportError, alias, maxMinutes, page]);
+  }, [client, reportError, alias, maxMinutes, wanted]);
 
-  const ask = (after?: string) => {
+  const ask = (count: number) => {
     setStatus('loading');
-    setPage(after === undefined ? { ...page } : { after });
+    setWanted({ after: next ?? undefined, count });
   };
   return {
     recipes,
@@ -58,10 +80,10 @@ export function useRecipePages({ client, reportError, alias, maxMinutes }: Optio
       next === null || status === 'failed'
         ? undefined
         : () => {
-            ask(next);
+            ask(0);
           },
     onRetry: () => {
-      ask();
+      ask(wanted.count - recipes.length);
     },
   };
 }

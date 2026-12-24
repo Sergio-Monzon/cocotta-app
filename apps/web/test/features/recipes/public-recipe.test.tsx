@@ -195,9 +195,52 @@ describe('the page of a recipe for whoever did not write it', () => {
     const { reportError } = await open(who, { [OWN]: missing, [PUBLIC]: missing });
 
     expect(await title()).toBe('Receta no disponible');
-    expect(screen.getByText('Puede que la hayan borrado o que ya no sea pública.')).toBeDefined();
+    expect(screen.getByText(/^Puede que la hayan borrado o que ya no sea pública\./)).toBeDefined();
     expect(screen.getByRole('link', { name: 'Ver otras recetas' }).getAttribute('href')).toBe('/');
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  // It may be their own private one, and their session have ended.
+  it('offers signing in and coming back first, only without a session', async () => {
+    await open('out', { [PUBLIC]: missing });
+    await title();
+    expect(
+      screen.getByText(
+        'Puede que la hayan borrado o que ya no sea pública. Si es tuya, inicia sesión para verla.',
+      ),
+    ).toBeDefined();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Iniciar sesión',
+      'Ver otras recetas',
+    ]);
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+      `/sign-in?next=%2Frecipes%2F${ID}`,
+    );
+  });
+
+  it('does not offer signing in to someone signed in', async () => {
+    await open('in', { [OWN]: missing, [PUBLIC]: missing });
+    await title();
+    expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();
+  });
+
+  // WCAG 4.1.3: the first load does not move the focus, so nothing else says that the wait is over.
+  it.each([
+    ['Receta no disponible', missing],
+    ['Pollo con quinoa y brócoli', json(POLLO)],
+  ])('says what came of the first load: %s', async (heard, answer) => {
+    let arrive: () => void = () => undefined;
+    await open('out', {
+      [PUBLIC]: () => new Promise((resolve) => (arrive = () => void answer().then(resolve))),
+    });
+    // The region was there, empty, before it had anything to say.
+    const region = screen.getAllByRole('status').find((one) => one.textContent === '');
+
+    arrive();
+    await act(settle);
+
+    expect(region?.isConnected).toBe(true);
+    expect(region?.textContent).toBe(heard);
   });
 
   it('says that it could not load, and tries again', async () => {

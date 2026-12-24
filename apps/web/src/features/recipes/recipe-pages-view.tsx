@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import { Button } from '../../shared/ui/atoms/button/button';
@@ -28,7 +28,10 @@ export function RecipePagesView({
     shown.current = recipes.length;
     if (before > 0 && recipes.length > before) list.current?.querySelectorAll('a')[before]?.focus();
   }, [recipes.length]);
+  const [retrying, setRetrying] = useState(false);
   const loading = status === 'loading';
+  // The button stays, inactive, while it tries again: whoever pressed it with the keyboard is on it.
+  const retry = status === 'failed' || (loading && retrying);
   return (
     <div ref={list} className={styles.pages}>
       {recipes.length > 0 && <RecipeCards recipes={recipes} byline={byline} />}
@@ -40,21 +43,54 @@ export function RecipePagesView({
           )}
         </Status>
       </div>
-      {status === 'failed' && (
+      {retry && (
         <div className={styles.item}>
-          <Button variant="secondary" labelId="comun.reintentar" onClick={onRetry} />
+          <RetryButton
+            inactive={loading}
+            onClick={() => {
+              setRetrying(true);
+              onRetry();
+            }}
+          />
         </div>
       )}
-      {onMore !== undefined && (
+      {onMore !== undefined && !retry && (
         <div className={styles.item}>
           <Button
             variant="secondary"
             labelId="explorar.ver_mas"
             inactive={loading}
-            onClick={onMore}
+            onClick={() => {
+              setRetrying(false);
+              onMore();
+            }}
           />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * «Reintentar», which goes away once the recipes arrive. If the focus is on it then, it goes to the title
+ * of the screen, its only `h1`, and never to the body, from where Tab starts the page again.
+ */
+function RetryButton({ inactive, onClick }: { inactive: boolean; onClick: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const itself = button.current;
+    // React runs this before it takes the button out of the page.
+    return () => {
+      if (document.activeElement === itself) document.querySelector('h1')?.focus();
+    };
+  }, []);
+  return (
+    <Button
+      ref={button}
+      variant="secondary"
+      labelId="comun.reintentar"
+      inactive={inactive}
+      onClick={onClick}
+    />
   );
 }

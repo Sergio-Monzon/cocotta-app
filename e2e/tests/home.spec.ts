@@ -1,0 +1,93 @@
+import { expect, test } from '@playwright/test';
+
+import { signInWith, signUpVerified } from '../support/accounts';
+import { API_URL, HEALTH_URL, WEB_URL, whileServiceIsStopped } from '../support/environment';
+import { answeredHome, HOME_FAILURE, PUBLIC_RECIPES_URL } from '../support/home';
+import { recipesOf } from '../support/recipes';
+
+// The home page and its two blocks (D-HOMEBLOCKS), against the API of Compose.
+test.describe('the home page', () => {
+  test('shows to anyone what was published, and opens it and the whole list', async ({
+    page,
+    request,
+  }) => {
+    const owner = await recipesOf(request, await signUpVerified(request));
+    const title = `Gazpacho de la huerta ${String(Date.now())}`;
+    const id = await owner.create({ title, activeMinutes: 15, totalMinutes: 15 });
+    await owner.setPhoto(id);
+    await owner.publish(id);
+    // A request that CORS refuses never counts as a response, so this also fails in that case.
+    const answer = page.waitForResponse(PUBLIC_RECIPES_URL, { timeout: 30_000 });
+
+    await page.goto('/');
+
+    expect((await answer).status()).toBe(200);
+    const latest = page.getByRole('region', { name: 'Novedades' });
+    // The author is over the photo, and is heard after the title.
+    const card = latest.getByRole('link', {
+      name: new RegExp(`^${title} @\\S+ 15 min Dificultad: Difícil Contiene: leche`),
+    });
+    await expect(card).toBeVisible();
+    // Whatever else is published, no recipe is in the two blocks.
+    await expect(page.getByRole('link', { name: title })).toHaveCount(1);
+
+    // Coming back leaves the person on the recipe that they opened, also before its screen has loaded.
+    for (const waits of [false, true]) {
+      await card.click();
+      await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+      if (waits) {
+        await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(title);
+      }
+      await page.getByRole('button', { name: 'Volver' }).click();
+      await expect(page).toHaveURL(`${WEB_URL}/`);
+      await expect(card).toBeFocused();
+      await expect(card).toBeInViewport();
+    }
+
+    await page.goto('/explore/quick');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Rápidas');
+    await expect(page.getByRole('link', { name: title })).toBeVisible();
+
+    await owner.unpublish(id);
+    await page.reload();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Rápidas');
+    await expect(page.getByText('cargando recetas')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+  });
+
+  test('puts what is quick first for whoever cooks every day', async ({ page, request }) => {
+    const account = await signUpVerified(request);
+    const owner = await recipesOf(request, account);
+    const ids = [
+      await owner.create({ title: 'Ensalada rápida', activeMinutes: 10, totalMinutes: 10 }),
+      await owner.create({ title: 'Guiso lento' }),
+    ];
+    for (const id of ids) await owner.publish(id);
+
+    await page.goto('/sign-in');
+    await signInWith(page, account);
+    await page.getByRole('radio', { name: 'Cocino a diario o de forma profesional' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(answeredHome(page)).toHaveText(['Rápidas', 'Novedades']);
+
+    for (const id of ids) await owner.unpublish(id);
+  });
+
+  test('shows the failure when the API is not running', async ({ page }) => {
+    await whileServiceIsStopped('api', async () => {
+      // The real condition, not a simulated one: nothing answers at the API's address.
+      await expect(fetch(HEALTH_URL, { signal: AbortSignal.timeout(10_000) })).rejects.toThrow();
+
+      await page.goto('/');
+
+      await expect(page.getByRole('alert')).toContainText(HOME_FAILURE, { timeout: 30_000 });
+      await expect(answeredHome(page)).toHaveCount(0);
+    });
+    // And it comes back with «Reintentar».
+    await expect.poll(async () => (await fetch(`${API_URL}/public/recipes`)).status).toBe(200);
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(answeredHome(page).first()).toBeVisible();
+  });
+});

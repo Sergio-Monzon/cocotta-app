@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FROM_CARD_STATE, FROM_RECIPE_STATE } from '../../src/features/recipes/recipe-routes';
 import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
+import homeStyles from '../../src/features/recipes/home-view.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import { CODES } from '../../src/shared/errors/codes';
@@ -23,13 +24,14 @@ import {
 import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
 
 /**
- * The rules of the page, without their comments, whose token names, such as `space.gutter`, would
- * read as classes to `stylePage`.
+ * The rules of a module of `src`, without their comments, whose token names, such as
+ * `space.gutter`, would read as classes to `stylePage`.
  */
-const APP_CSS = readFileSync(
-  join(import.meta.dirname, '../../src/app/app.module.css'),
-  'utf8',
-).replaceAll(/\/\*[\s\S]*?\*\//g, '');
+const cssOf = (file: string) =>
+  readFileSync(join(import.meta.dirname, '../../src', file), 'utf8').replaceAll(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
 
 /** Opens the app at `path` once its SDK has said that no one is signed in. */
 async function renderSignedOutAt(path: string) {
@@ -63,7 +65,7 @@ async function renderSignedInAt(path: string, emailVerified: boolean) {
  * start, empty, so the test waits for the failure's text, not for the region (G2 § 0.5).
  */
 async function failureShown(): Promise<string | null> {
-  await screen.findByText(/no hemos podido conectar/);
+  await screen.findByText(/no hemos podido cargar las recetas/);
   return screen.getByRole('alert').textContent;
 }
 
@@ -1433,7 +1435,7 @@ describe('App', () => {
 
   // G2 § 15, «Medidas de la página» (D-FORMLAYOUT): a form page has `space.gutter` on each side, as
   // its template gives it. The page around it adds none, so a phone shows one gutter and not two;
-  // the header and the home page take theirs from the page.
+  // the header takes its own from the page, and the home page from its styles.
   describe('with its gutters', () => {
     const TOKENS = {
       'space.gutter': '16px',
@@ -1444,7 +1446,8 @@ describe('App', () => {
 
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
-      stylePage(APP_CSS, styles, TOKENS);
+      stylePage(cssOf('app/app.module.css'), styles, TOKENS);
+      stylePage(cssOf('features/recipes/home-view.module.css'), homeStyles, TOKENS);
     });
 
     afterEach(clearPageStyles);
@@ -1470,7 +1473,9 @@ describe('App', () => {
 
       const header = getComputedStyle(screen.getByRole('banner'));
       const home = getComputedStyle(
-        screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement,
+        screen
+          .getByRole('heading', { level: 1 })
+          .closest(`.${String(homeStyles.screen)}`) as Element,
       );
       expect([header.paddingLeft, header.paddingRight]).toEqual(['16px', '16px']);
       expect([home.paddingLeft, home.paddingRight]).toEqual(['16px', '16px']);
@@ -1486,11 +1491,11 @@ describe('App', () => {
     render(<App apiClient={createApiClient('http://api.test')} session={unknownSession()} />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
-    expect(await failureShown()).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido cargar las recetas');
     expect(screen.getByRole('main')).toBeDefined();
   });
 
-  it('hands its reporter of errors to the status of the API', async () => {
+  it('hands its reporter of errors to the home page', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(Response.json({ status: 'down' }))),

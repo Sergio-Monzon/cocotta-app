@@ -1,82 +1,12 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { signInWith, signUpVerified, type TestAccount } from '../support/accounts';
-import { API_URL, EMULATOR_SIGN_IN_URL, WEB_URL } from '../support/environment';
+import { signInWith, signUpOnboarded, signUpVerified, type TestAccount } from '../support/accounts';
+import { WEB_URL } from '../support/environment';
+import { PHOTO, recipesOf } from '../support/recipes';
 
 // «Mis recetas», the page of a recipe, writing it, publishing it and deleting it (G2 § 16), against the API, the storage and the
 // Auth emulator of Compose, with accounts made for each test.
 test.use({ serviceWorkers: 'block' });
-
-/** A PNG of 2 × 2 px, which the API turns into its own copies (ADR-0016). */
-const PHOTO = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWM422p/ttWeAUIBAC4iBkV//c8lAAAAAElFTkSuQmCC',
-  'base64',
-);
-
-/** The recipes of `account` through the API, as the form will save them. */
-async function recipesOf(request: APIRequestContext, { email, password }: TestAccount) {
-  const signedIn = await request.post(EMULATOR_SIGN_IN_URL, {
-    data: { email, password, returnSecureToken: true },
-  });
-  const { idToken } = (await signedIn.json()) as { idToken: string };
-  const headers = { authorization: `Bearer ${idToken}` };
-  return {
-    async create(changes: object = {}): Promise<string> {
-      const response = await request.post(`${API_URL}/recipes`, {
-        headers,
-        data: {
-          title: 'Croquetas de jamón',
-          ingredients: [
-            {
-              name: 'Pan de mi pueblo',
-              quantity: 2,
-              unit: 'unit',
-              note: '',
-              addedAllergens: ['milk'],
-            },
-          ],
-          steps: ['Derrite la mantequilla.', 'Remueve.'],
-          servings: 6,
-          activeMinutes: 75,
-          totalMinutes: 270,
-          difficulty: 'hard',
-          photoAlt: '',
-          ...changes,
-        },
-      });
-      expect(response.status()).toBe(201);
-      return ((await response.json()) as { id: string }).id;
-    },
-    async publish(id: string): Promise<void> {
-      const response = await request.put(`${API_URL}/recipes/${id}/publication`, {
-        headers,
-        data: {
-          allergensReviewed: true,
-          ingredients: [
-            {
-              name: 'Pan de mi pueblo',
-              note: '',
-              savedAllergens: ['milk'],
-              addedAllergens: ['milk'],
-            },
-          ],
-        },
-      });
-      expect(response.status()).toBe(200);
-    },
-    async unpublish(id: string): Promise<void> {
-      const response = await request.delete(`${API_URL}/recipes/${id}/publication`, { headers });
-      expect(response.status()).toBe(204);
-    },
-    async setPhoto(id: string): Promise<void> {
-      const response = await request.put(`${API_URL}/recipes/${id}/photo`, {
-        headers: { ...headers, 'content-type': 'image/png' },
-        data: PHOTO,
-      });
-      expect(response.status()).toBe(200);
-    },
-  };
-}
 
 async function signIn(page: Page, account: TestAccount): Promise<void> {
   await page.goto('/sign-in');
@@ -450,6 +380,42 @@ test.describe('the recipes of an account', () => {
     await other.close();
   });
 
+  // n1 to n4 of M4: the page cannot say that the recipe is there, only let its author in.
+  test('lets the author of a private recipe sign in from its address, and nobody else see it', async ({
+    page,
+    request,
+    browser,
+  }) => {
+    const account = await signUpOnboarded(request);
+    const id = await (await recipesOf(request, account)).create();
+    const main = page.getByRole('main');
+
+    await page.goto(`/recipes/${id}`);
+    await expect(title(page)).toHaveText('Receta no disponible');
+    await expect(main.getByRole('status').filter({ hasText: 'Receta no disponible' })).toHaveCount(
+      1,
+    );
+    await main.getByRole('link', { name: 'Iniciar sesión' }).click();
+    await expect(page.getByText('Al entrar, comprobaremos si puedes ver la receta.')).toBeVisible();
+    await signInWith(page, account);
+
+    await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+    await expect(title(page)).toHaveText('Croquetas de jamón');
+    // The form it already sent is not behind.
+    await page.goBack();
+    await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
+
+    const other = await browser.newPage();
+    await other.goto(`/recipes/${id}`);
+    await other.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' }).click();
+    await signInWith(other, await signUpOnboarded(request));
+    await expect(other).toHaveURL(`${WEB_URL}/recipes/${id}`);
+    await expect(title(other)).toHaveText('Receta no disponible');
+    await expect(other.getByRole('link', { name: 'Ver otras recetas' })).toBeVisible();
+    await expect(other.getByRole('link', { name: 'Iniciar sesión' })).toHaveCount(0);
+    await other.close();
+  });
+
   // u1 and u2 of M4: what an alias published, from the alias of a recipe, and back to it.
   test('opens the profile of who published a recipe, and comes back', async ({ page, request }) => {
     const owner = await recipesOf(request, await signUpVerified(request));
@@ -472,6 +438,10 @@ test.describe('the recipes of an account', () => {
 
     await page.getByRole('button', { name: 'Volver' }).click();
     await expect(title(page)).toHaveText('Croquetas de jamón');
+
+    // As some apps write the «@» of a link.
+    await page.goto(`/${alias.replace('@', '%40')}`);
+    await expect(title(page)).toHaveText(alias);
 
     await owner.unpublish(id);
     await page.goto(`/${alias}`);

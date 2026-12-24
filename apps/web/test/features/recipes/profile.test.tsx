@@ -1,5 +1,5 @@
 import type { PublicRecipeListResponse } from '@cocotta/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -12,6 +12,7 @@ import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
+import { settle } from '../../shared/session/fake-identity';
 
 // The public profile of an alias (u1 and u2 of M4, ADR-0018 § 7), for anyone.
 
@@ -89,7 +90,7 @@ describe('the public profile of an alias', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Recetas' })).toBeDefined();
     expect(await screen.findAllByRole('listitem')).toHaveLength(2);
     // Whose they are is already said.
-    expect(screen.getAllByText(/marta_cocina/)).toHaveLength(1);
+    expect(screen.getAllByText(/marta_cocina/, { ignore: '[role="status"]' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
   });
 
@@ -109,6 +110,12 @@ describe('the public profile of an alias', () => {
     );
     expect(await title()).toBe(`@${alias}`);
     expect(requests).toHaveLength(2);
+  });
+
+  // Some apps encode the «@» of a link that they send.
+  it.each(['/%40marta_cocina', '/@marta_cocina/'])('opens at %s too', async (path) => {
+    open(WELL, path);
+    expect(await title()).toBe('@marta_cocina');
   });
 
   it('brings more on request, with the focus on the first new one', async () => {
@@ -158,6 +165,11 @@ describe('the public profile of an alias', () => {
     expect(await title()).toBe('Perfil no disponible');
     expect(screen.getByText('Esta cuenta no está disponible.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Ver otras recetas' }).getAttribute('href')).toBe('/');
+    // It is said right after the title is there.
+    await act(settle);
+    expect(screen.getAllByRole('status').map((one) => one.textContent)).toContain(
+      'Perfil no disponible',
+    );
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -170,9 +182,18 @@ describe('the public profile of an alias', () => {
     expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
 
     answers[PROFILE] = WELL[PROFILE] as Answer;
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    const again = screen.getByRole('button', { name: 'Reintentar' });
+    again.focus();
+    fireEvent.click(again);
+    expect(document.activeElement).toBe(again);
 
     expect(await title()).toBe('@marta_cocina');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    // The focus already says it: once is enough.
+    await act(settle);
+    expect(screen.queryAllByRole('status').map((one) => one.textContent)).not.toContain(
+      '@marta_cocina',
+    );
   });
 
   it.each([

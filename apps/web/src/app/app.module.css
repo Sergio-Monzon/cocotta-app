@@ -38,16 +38,6 @@
 }
 
 /*
- * A screen that is not a form page, as the home page: its title first, and then what it shows, with
- * `space.gutter` at each side, as the page gave it before form pages had their own.
- */
-.screen {
-  display: grid;
-  gap: var(--cc-space-stack-lg);
-  padding-inline: var(--cc-space-gutter);
-}
-
-/*
  * «Cocotta», a link to the home page with the look that the title of the page had (D-HEADERLINK):
  * G1's role `h1` at its fixed size, with no underline, and the touch area of every control, which
  * the line of that role does not reach on its own (G2 § 0.5).

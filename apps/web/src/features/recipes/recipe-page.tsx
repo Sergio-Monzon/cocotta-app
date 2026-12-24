@@ -24,7 +24,9 @@ export function RecipePage({ id, client, reportError }: RecipePageProps) {
   const { accountId } = useSessionActions();
   if (status === 'unknown') return null;
   if (status === 'signed-out') {
-    return <PublicRecipeContainer key={id} id={id} client={client} reportError={reportError} />;
+    return (
+      <PublicRecipeContainer key={id} id={id} client={client} reportError={reportError} signedOut />
+    );
   }
   return (
     <RecipeContainer
