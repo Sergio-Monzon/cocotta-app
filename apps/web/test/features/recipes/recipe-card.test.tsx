@@ -104,7 +104,6 @@ describe('the card of a public recipe', () => {
   });
 
   it.each([
-    [{ status: 'not_declared' }, 0, 'Alérgenos: ninguno declarado'],
     [
       { status: 'declared', allergens: ['milk'] },
       1,
@@ -125,6 +124,11 @@ describe('the card of a public recipe', () => {
         name: new RegExp(`Fácil ?${said.replace(' Cocotta', ' ?Cocotta')}$`),
       }),
     ).toBeDefined();
+  });
+
+  it('says nothing of the allergens when none is declared, which its recipe does say', () => {
+    show({ allergens: { status: 'not_declared' }, unknownIngredients: 0 });
+    expect(screen.getByRole('link', { name: /Fácil$/ })).toBeDefined();
   });
 });
 

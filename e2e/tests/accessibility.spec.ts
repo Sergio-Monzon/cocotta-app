@@ -120,7 +120,9 @@ const STATES = [
       await page.getByRole('button', { name: 'Filtros' }).click();
       await page.getByRole('checkbox', { name: 'gluten' }).click();
       await page.getByRole('button', { name: 'Ver recetas' }).click();
-      await expect(page.getByText('estas recetas aún podrían llevar')).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Quitar el filtro: Excluir gluten' }),
+      ).toBeVisible();
     },
   },
   {

@@ -58,11 +58,6 @@
   list-style: none;
 }
 
-/* Only with its message, whose live region is always on the page. */
-.before {
-  margin-block-end: var(--cc-space-stack-xl);
-}
-
 .lead {
   margin: 0;
   color: var(--cc-color-text-secondary);

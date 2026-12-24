@@ -6,7 +6,6 @@ import type { MessageId } from '../../shared/i18n/message-ids';
 import { allergenNameId } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { FilterChip } from '../../shared/ui/atoms/filter-chip/filter-chip';
-import { Status } from '../../shared/ui/molecules/status/status';
 import { TextField } from '../../shared/ui/molecules/text-field/text-field';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import { FiltersSheet } from './filters-sheet';
@@ -185,11 +184,6 @@ export function SearchView({ search, pages, onSearch }: SearchViewProps) {
         </ul>
       )}
       <div>
-        <div className={some && filters.excludedAllergens ? styles.before : undefined}>
-          <Status tone="info">
-            {some && filters.excludedAllergens && <FormattedMessage id="buscar.aviso_alergenos" />}
-          </Status>
-        </div>
         <div role="status">
           {none && (
             <p className={styles.lead}>

@@ -25,7 +25,7 @@
 | `GET /public/profiles/{alias}` | El alias y cuántas recetas ha publicado. El avatar se añade con los dibujos y la foto propia; hasta entonces es la inicial, que la web saca del alias | 200, 404 |
 
 - **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Así nadie averigua qué hay detrás. Su código es `PROFILE_NOT_FOUND`.
-- **Cada tarjeta dice sus alérgenos y cuántos ingredientes no conoce Cocotta,** para que nadie lea «ninguno declarado» en una receta de la que no se sabe todo.
+- **Cada tarjeta dice los alérgenos declarados y cuántos ingredientes no conoce Cocotta.** Si no hay ninguno declarado y se conocen todos, no dice nada: lo dice la receta, con «No quiere decir que no lleve ninguno.» (PO, 24/12/2026).
 - **Las páginas avanzan con un cursor:** la petición dice cuál fue la última receta vista, y no «dame la página 3». Si alguien publica mientras otra persona baja por la lista, ninguna receta se repite ni se salta. El cursor lleva el instante y el identificador de esa receta, así que sigue valiendo aunque su autor la retire.
 - **Buscar y filtrar** tiene su propia ruta (§ 8).
 
@@ -93,7 +93,9 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 - **El texto se busca por palabras,** en el título y en los ingredientes tal como los escribió su autor, y tienen que estar todas. Lo hace la **búsqueda de texto de Postgres:** guarda la raíz de cada palabra, así que «huevo» encuentra «huevos», y sin tildes. Los índices son dos, uno para los títulos y otro para los ingredientes.
   - **Con un diccionario propio, sin lista de palabras vacías.** El español de Postgres descarta «sin», y «sin azúcar» encontraría lo que lleva azúcar. Las que solo unen, como «de» o «con», las quita el dominio (`recipeSearchWords`).
   - **«Sin» va siempre con lo que quita.** «sin azúcar» se busca junto y en ese orden, en el título o en un mismo ingrediente. Por separado, encontraría una receta con azúcar y con harina «sin gluten».
-  - **Cuentan las 8 primeras palabras.** Cada una es una búsqueda aparte. Medido el 24/12/2026 en local con 20.000 recetas: unas centésimas con una palabra, y casi un segundo con 36.
+  - **Cuentan las 10 primeras palabras,** sin las que solo unen, y la pantalla no lo dice: casi nadie llegará. Cada una es una búsqueda aparte. Medido el 24/12/2026 en local con 20.000 recetas y las palabras más repetidas de la lista: 27 ms con una, 113 con 8, 114 con 10, 115 con 12 y 265 con 16. Con 36, casi un segundo.
+  - **El texto no filtra alérgenos, y la pantalla no lo avisa** (PO, 24/12/2026). El campo dice que busca por título o ingrediente, y la tarjeta de una receta con gluten lo dice.
+  - **Que un alérgeno dependa de la marca se dice en la hoja de los filtros y en cada receta,** en la línea del ingrediente, y no sobre los resultados (PO, 24/12/2026).
   - **Límites conocidos:** no corrige errores al escribir, no busca trozos de palabra ni sinónimos, y algún plural cambia de raíz: «nuez» no encuentra «nueces».
 
 ## Alternativas descartadas

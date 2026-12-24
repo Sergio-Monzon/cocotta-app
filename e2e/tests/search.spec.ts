@@ -43,7 +43,6 @@ test('finds what it asks for, leaves out an allergen, and comes back as it was',
 
   await expect(count).toHaveText(`1 receta con «${word}»`);
   await expect(page.getByRole('button', { name: 'Filtros (2)' })).toBeFocused();
-  await expect(page.getByText('estas recetas aún podrían llevar los alérgenos')).toBeVisible();
   const card = page.getByRole('link', { name: `Crema ${word}` });
   await expect(card).toBeVisible();
   // Nothing of it is in the address (ADR-0018 § 8).

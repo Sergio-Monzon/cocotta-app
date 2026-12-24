@@ -37,8 +37,6 @@ const found = (ids: string, total = ids.length, next: string | null = null): Ans
 };
 const failure: Answer = () => Promise.resolve(Response.json({}, { status: 500 }));
 
-const NOTICE = /^estas recetas aún podrían llevar los alérgenos que excluyes/;
-
 let bodies: RecipeSearchRequest[];
 let addresses: string[];
 let answer: Answer;
@@ -227,17 +225,17 @@ describe('searching the public recipes', () => {
     expect(last()).toEqual({ text: 'arroz' });
   });
 
-  it('warns that they may still have the allergens, only with recipes and one left out', async () => {
+  // The sheet says it before it filters, and each recipe says it of its own ingredients (S5).
+  it('says what depends on the brand in the filters, and not again over the recipes', async () => {
     await open();
-    await filterBy('Fácil');
-    expect(screen.queryByText(NOTICE)).toBeNull();
+    await press(button(/^Filtros/));
+    expect(screen.getByText(/podrían llevarlos según la marca/)).toBeDefined();
 
+    await press(button('Cerrar'));
     await filterBy('gluten');
-    expect(screen.getByText(NOTICE)).toBeDefined();
-
-    answer = found('');
-    await press(button('Buscar'));
-    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(chips()).toEqual(['Excluir gluten']);
+    const outside = screen.queryAllByText(/según la marca/).filter((one) => !one.closest('dialog'));
+    expect(outside).toEqual([]);
   });
 
   it.each([
