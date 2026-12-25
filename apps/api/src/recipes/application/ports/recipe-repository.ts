@@ -42,6 +42,14 @@ export interface RecipeSummary {
   readonly published: boolean;
 }
 
+export interface RecipeSummaryPage {
+  readonly recipes: readonly RecipeSummary[];
+  /** Where the next page starts, or null if this is the last one. */
+  readonly next: string | null;
+  /** How many there are in every page together. */
+  readonly total: number;
+}
+
 /**
  * The recipes (ADR-0015). Every method takes the account, and answers for a recipe of someone else
  * as for one that never was: nobody can ask about it without saying who asks.
@@ -84,8 +92,8 @@ export interface RecipeRepository {
     id: string,
     photoKey: string | null,
   ): Promise<StoredRecipe | undefined>;
-  /** The last one saved first. */
-  list(accountId: string): Promise<RecipeSummary[]>;
+  /** The last one saved first, twenty at most, from the `next` of the page before. */
+  list(accountId: string, after?: string): Promise<RecipeSummaryPage>;
   /** Whether there was such a recipe to delete. */
   delete(accountId: string, id: string): Promise<boolean>;
 }

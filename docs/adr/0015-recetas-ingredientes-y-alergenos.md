@@ -71,13 +71,13 @@ Vocabulario:
 
 ### 5. La API de las recetas
 
-| Ruta                   | Qué hace                                           | Estados propios |
-| ---------------------- | -------------------------------------------------- | --------------- |
-| `GET /recipes`         | Todas las de la cuenta, la última guardada primero | 200             |
-| `POST /recipes`        | Crea una                                           | 201, 400        |
-| `GET /recipes/{id}`    | La lee, con los alérgenos que da hoy la lista      | 200, 404        |
-| `PUT /recipes/{id}`    | La sustituye entera                                | 200, 400, 404   |
-| `DELETE /recipes/{id}` | La borra para siempre                              | 204, 404        |
+| Ruta | Qué hace | Estados propios |
+| --- | --- | --- |
+| `GET /recipes` | Las de la cuenta, la última guardada primero, de 20 en 20 (ADR-0019) | 200, 400 |
+| `POST /recipes` | Crea una | 201, 400 |
+| `GET /recipes/{id}` | La lee, con los alérgenos que da hoy la lista | 200, 404 |
+| `PUT /recipes/{id}` | La sustituye entera | 200, 400, 404 |
+| `DELETE /recipes/{id}` | La borra para siempre | 204, 404 |
 
 - **Todas piden sesión y el correo verificado.** La cuenta sale de la sesión, nunca de la petición.
 - **404 `RECIPE_NOT_FOUND`,** el mismo para una receta de otra persona, una que no existe y un identificador mal escrito. Así nadie averigua si existe una ajena.
@@ -85,7 +85,7 @@ Vocabulario:
 - **La petición no puede decir qué alérgenos tiene un ingrediente** ni si está vinculado: un campo de más responde 400.
 - **Guardar empieza por el `UPDATE`,** que bloquea la fila. Otra versión guardada a la vez espera, y nunca se mezclan los ingredientes de las dos.
 - **`PUT` entra en CORS** (ADR-0002).
-- **Sin tope de recetas por cuenta** (D-NORECIPECAP, decisión del PO del 20/12/2026). La revisión de seguridad de M3 propuso 500, porque la cuenta del README es pública y un guion podría llenar el gigabyte de Neon. El PO lo rechaza: el remedio va por límites de peticiones y avisos de gasto, no por un tope que también notaría una persona. La lista no tiene páginas: con 500 recetas tarda unos 100 ms.
+- **Sin tope de recetas por cuenta** (D-NORECIPECAP, decisión del PO del 20/12/2026). La revisión de seguridad de M3 propuso 500, porque la cuenta del README es pública y un guion podría llenar el gigabyte de Neon. El PO lo rechaza: el remedio va por límites de peticiones y avisos de gasto, no por un tope que también notaría una persona. La lista no tenía páginas: con 500 recetas tardaba unos 100 ms. Desde M4 va de 20 en 20, porque lo que pesaba era el largo de la página (ADR-0019).
 - **Borrar la cuenta borra sus recetas privadas.** Las públicas se quedan, sin cuenta ([ADR-0018 § 5](0018-recetas-publicas.md#5-borrar-la-cuenta)).
 
 ### 6. Lo que no se guardó (D-FORMRECOVERY)

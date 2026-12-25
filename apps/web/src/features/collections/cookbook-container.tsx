@@ -27,8 +27,8 @@ export function CookbookContainer({ client, reportError }: CookbookContainerProp
 
   useEffect(() => {
     let current = true;
-    void loadRecipes({ client, reportError }).then((recipes) => {
-      if (current) setRecipeCount(recipes?.length);
+    void loadRecipes({ client, reportError }).then((page) => {
+      if (current) setRecipeCount(page?.total);
     });
     return () => {
       current = false;

@@ -1055,6 +1055,8 @@ describe('what «Mis recetas» says of a recipe', () => {
       { ...row, photo: null, published: true },
       { ...row, id: 'other', photo: null, published: false },
     ],
+    next: null,
+    total: 2,
   });
 
   it('marks the public ones, and only them', async () => {

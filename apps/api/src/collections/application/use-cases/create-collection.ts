@@ -14,6 +14,6 @@ export class CreateCollection {
     const collection = collectionToStore(fields);
     await checkQuota(this.collections, account.id);
     const id = await this.collections.create(account.id, collection);
-    return { id, ...collection, recipeCount: 0, recipes: [] };
+    return { id, ...collection, recipeCount: 0, recipes: [], next: null };
   }
 }

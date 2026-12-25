@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   collectionListResponseSchema,
   collectionResponseSchema,
   publicRecipeListResponseSchema,
   recipeCollectionsResponseSchema,
+  type CollectionResponse,
 } from '@cocotta/contracts';
 import { ingredientKey } from '@cocotta/domain';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -151,6 +154,7 @@ describe('the collections, on a real Postgres', () => {
       description: 'Entre\n\nsemana.',
       recipeCount: 0,
       recipes: [],
+      next: null,
     });
     const next = { name: 'Los domingos', description: 'Con calma.', public: true };
     expect((await call('PUT', `/collections/${quick}`, next)).statusCode).toBe(200);
@@ -301,6 +305,48 @@ describe('the collections, on a real Postgres', () => {
     // Saving it again, from another tab, changes nothing.
     expect((await save(bread, { add: [quick] })).statusCode).toBe(200);
     expect(await read(quick)).toMatchObject({ recipeCount: 1 });
+  });
+
+  // T7e: the same pages as the public lists.
+  it('goes through every page once, although recipes are taken out and put back meanwhile', async () => {
+    const { db } = started();
+    const id = await newCollection();
+    const bread = await newRecipe();
+    // Several at the same instant and others a microsecond apart, and all but one no longer there.
+    const kept = Array.from({ length: 45 }, (_, index) => ({
+      collection_id: id,
+      recipe_id: index === 30 ? bread : randomUUID(),
+      added_at: sql<Date>`${`2026-12-23 10:00:00.${String(Math.floor(index / 3)).padStart(6, '0')}+00`}::timestamptz`,
+    }));
+    await db.insertInto('collection_recipes').values(kept).execute();
+    const page = async (after?: string | null) =>
+      (
+        await call('GET', `/collections/${id}${after ? `?after=${after}` : ''}`)
+      ).json<CollectionResponse>();
+
+    const first = await page();
+    expect(first).toMatchObject({ name: BODY.name, recipeCount: 45 });
+    expect(first.recipes).toHaveLength(20);
+    // The one where the next page starts goes, with another one, and one of them comes back.
+    await save(first.recipes.at(-1)?.id ?? '', { remove: [id] });
+    await save(bread, { remove: [id] });
+    await save(bread, { add: [id] });
+    const second = await page(first.next);
+    const third = await page(second.next);
+
+    expect(third).toMatchObject({ next: null, recipeCount: 44 });
+    const seen = [first, second, third].flatMap(({ recipes }) =>
+      recipes.map(({ id: recipe }) => recipe),
+    );
+    expect(seen).toHaveLength(45);
+    expect(new Set(seen)).toEqual(new Set(kept.map(({ recipe_id: recipe }) => recipe)));
+    expect((await call('GET', `/collections/${id}?after=ayer`)).json()).toEqual({
+      statusCode: 400,
+      code: 'REQUEST_QUERY_INVALID',
+    });
+    expect(
+      (await call('GET', `/collections/${id}?after=${first.next ?? ''}`, undefined, 'bea')).json(),
+    ).toEqual({ statusCode: 404, code: 'COLLECTION_NOT_FOUND' });
   });
 
   it('deletes a collection and none of its recipes', async () => {

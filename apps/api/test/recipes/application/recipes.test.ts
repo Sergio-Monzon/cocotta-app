@@ -116,7 +116,7 @@ describe('a private recipe (UXP-1)', () => {
     await expect(get.execute(BEA, recipe.id)).rejects.toThrow(NOT_FOUND);
     await expect(replace.execute(BEA, recipe.id, croquetas())).rejects.toThrow(NOT_FOUND);
     await expect(remove.execute(BEA, recipe.id)).rejects.toThrow(NOT_FOUND);
-    expect(await list.execute(BEA)).toEqual([]);
+    expect(await list.execute(BEA)).toEqual({ recipes: [], next: null, total: 0 });
     expect(await get.execute(ANA, recipe.id)).toEqual(recipe);
   });
 
@@ -134,7 +134,7 @@ describe('a private recipe (UXP-1)', () => {
     const { create, list } = recipes();
     await create.execute(ANA, croquetas({ totalMinutes: 270, difficulty: 'hard' }));
 
-    expect(await list.execute(ANA)).toEqual([
+    expect((await list.execute(ANA)).recipes).toEqual([
       {
         id: expect.any(String) as string,
         title: 'Croquetas de jamón',
@@ -250,7 +250,7 @@ describe('how many recipes an account creates in a day', () => {
       code: CODES.RECIPES_DAILY_FULL,
       seconds: 86_400,
     });
-    expect(await list.execute(ANA)).toHaveLength(50);
+    expect((await list.execute(ANA)).recipes).toHaveLength(50);
     await expect(create.execute(BEA, croquetas())).resolves.toBeDefined();
 
     await remove.execute(ANA, ids[0] ?? '');

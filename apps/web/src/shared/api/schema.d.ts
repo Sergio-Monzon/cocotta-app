@@ -1078,14 +1078,16 @@ export interface operations {
     };
     RecipesController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                after?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Every recipe of the account, the last one saved first. */
+            /** @description The recipes of the account, the last one saved first and twenty at most, with where the next page starts and how many there are in all. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1102,7 +1104,18 @@ export interface operations {
                             photo: string | null;
                             published: boolean;
                         }[];
+                        next: string | null;
+                        total: number;
                     };
+                };
+            };
+            /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
@@ -2086,6 +2099,7 @@ export interface operations {
                                 published: boolean;
                             } | null;
                         }[];
+                        next: string | null;
                     };
                 };
             };
@@ -2138,7 +2152,9 @@ export interface operations {
     };
     CollectionsController_read: {
         parameters: {
-            query?: never;
+            query?: {
+                after?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -2147,7 +2163,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A collection of the account with its recipes, the last one saved first. One that was deleted, or that its author made private, comes with nothing but its id, so that it can be taken out. */
+            /** @description A collection of the account with its recipes, the last one saved first and twenty at most, and where the next page starts. One that was deleted, or that its author made private, comes with nothing but its id, so that it can be taken out. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2181,7 +2197,17 @@ export interface operations {
                                 published: boolean;
                             } | null;
                         }[];
+                        next: string | null;
                     };
+                };
+            };
+            /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
@@ -2284,6 +2310,7 @@ export interface operations {
                                 published: boolean;
                             } | null;
                         }[];
+                        next: string | null;
                     };
                 };
             };

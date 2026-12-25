@@ -1,4 +1,5 @@
 import {
+  pageQuerySchema,
   publishRecipeRequestSchema,
   recipeListResponseSchema,
   recipeRequestSchema,
@@ -9,6 +10,7 @@ import {
   type RecipeRequest,
   type RecipeResponse,
   type ReplaceRecipeRequest,
+  type PageQuery,
 } from '@cocotta/contracts';
 import {
   Body,
@@ -44,6 +46,7 @@ import {
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { ContractBody } from '../../../shared/http/contract-body.js';
+import { ContractQuery } from '../../../shared/http/contract-query.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { CreateRecipe } from '../../application/use-cases/create-recipe.js';
 import { DeleteRecipe } from '../../application/use-cases/delete-recipe.js';
@@ -90,11 +93,20 @@ export class RecipesController {
   @Get()
   @SerializeOptions({ schema: recipeListResponseSchema })
   @ApiOkResponse({
-    description: 'Every recipe of the account, the last one saved first.',
+    description:
+      'The recipes of the account, the last one saved first and twenty at most, with where the next ' +
+      'page starts and how many there are in all.',
     standardSchema: recipeListResponseSchema,
   })
-  async list(@CurrentAccount() account: SignedInAccount): Promise<RecipeListResponse> {
-    return { recipes: await this.listMyRecipes.execute(account) };
+  @ApiBadRequestResponse({
+    description: 'The query is not the one of the contract (REQUEST_QUERY_INVALID).',
+    schema: API_ERROR,
+  })
+  list(
+    @CurrentAccount() account: SignedInAccount,
+    @ContractQuery(pageQuerySchema) { after }: PageQuery,
+  ): Promise<RecipeListResponse> {
+    return this.listMyRecipes.execute(account, after);
   }
 
   @Post()

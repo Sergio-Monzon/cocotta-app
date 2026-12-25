@@ -6,6 +6,7 @@ import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { keepListPlace } from './list-place';
 import { useLostPhoto } from './lost-photo';
+import { useNewRecipeFocus } from './more-pages-view';
 import styles from './recipe-card.module.css';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
 import { FROM_CARD_STATE, FROM_SEARCH_STATE, recipeHref, SEARCH_PATH } from './recipe-routes';
@@ -26,6 +27,7 @@ interface RecipeCardsProps {
 export function RecipeCards({ recipes, byline }: RecipeCardsProps) {
   const cards = useRef<HTMLUListElement>(null);
   useListReturn(cards);
+  useNewRecipeFocus(cards, recipes.length);
   return (
     // A list without marks is no list for VoiceOver unless it says so.
     <ul ref={cards} role="list" className={styles.cards}>

@@ -7,10 +7,11 @@ import { CODES } from '../../../shared/errors/codes.js';
 import type {
   LineToStore,
   RecipeRepository,
-  RecipeSummary,
+  RecipeSummaryPage,
   RecipeToStore,
   StoredRecipe,
 } from '../../application/ports/recipe-repository.js';
+import { comesAfter, microsOf, PAGE_LIMIT, pageOf } from '../../../shared/database/pages.js';
 import { UUID } from '../../../shared/database/uuid.js';
 
 /** The port on the tables `recipes` and `recipe_ingredients` (ADR-0015). */
@@ -122,24 +123,36 @@ export class KyselyRecipeRepository implements RecipeRepository {
     });
   }
 
-  async list(accountId: string): Promise<RecipeSummary[]> {
-    const rows = await this.db
+  async list(accountId: string, after?: string): Promise<RecipeSummaryPage> {
+    let query = this.db
       .selectFrom('recipes')
       .select(['id', 'title', 'total_minutes', 'difficulty', 'photo_key', 'published_at'])
       .select(sql<boolean>`cardinality(steps) > 0`.as('has_steps'))
+      .select(microsOf('updated_at').as('micros'))
       .where('account_id', '=', accountId)
       .orderBy('updated_at', 'desc')
-      .orderBy('id')
-      .execute();
-    return rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      totalMinutes: row.total_minutes,
-      difficulty: row.difficulty,
-      hasSteps: row.has_steps,
-      photoKey: row.photo_key,
-      published: row.published_at !== null,
-    }));
+      .orderBy('id', 'desc')
+      .limit(PAGE_LIMIT);
+    if (after !== undefined) query = query.where(comesAfter(after, 'updated_at', 'id'));
+    const { page, next } = pageOf(await query.execute(), ({ id }) => id);
+    const { total } = await this.db
+      .selectFrom('recipes')
+      .select(sql<number>`count(*)::int`.as('total'))
+      .where('account_id', '=', accountId)
+      .executeTakeFirstOrThrow();
+    return {
+      recipes: page.map((row) => ({
+        id: row.id,
+        title: row.title,
+        totalMinutes: row.total_minutes,
+        difficulty: row.difficulty,
+        hasSteps: row.has_steps,
+        photoKey: row.photo_key,
+        published: row.published_at !== null,
+      })),
+      next,
+      total,
+    };
   }
 
   async delete(accountId: string, id: string): Promise<boolean> {

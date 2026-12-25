@@ -1,10 +1,8 @@
 import { z } from 'zod';
 
+import { cursorSchema, nextSchema } from '../page.js';
 import { ALLERGEN_IDS } from './ingredients.js';
 import { allergenDeclarationSchema, DIFFICULTY_IDS, recipeResponseSchema } from './recipes.js';
-
-/** Where a page starts: the `next` of the answer before, as it came. */
-const cursorSchema = z.string().regex(/^\d{1,16}_[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/);
 
 /**
  * The query of `GET /public/recipes` (ADR-0018). Each part narrows the list, and all of them count at
@@ -47,8 +45,7 @@ export const recipeCardSchema = z.object({
 
 export const publicRecipeListResponseSchema = z.object({
   recipes: z.array(recipeCardSchema),
-  /** For the `after` of the next request, or null if there are no more. */
-  next: z.string().nullable(),
+  next: nextSchema,
 });
 
 /**

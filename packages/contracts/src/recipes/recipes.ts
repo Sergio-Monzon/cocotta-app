@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { nextSchema } from '../page.js';
 import { ALLERGEN_IDS } from './ingredients.js';
 
 /** The units of an ingredient (D-INGLINE), as the domain names them: a test of the API checks it. */
@@ -118,6 +119,9 @@ export const recipeListResponseSchema = z.object({
       published: z.boolean(),
     }),
   ),
+  next: nextSchema,
+  /** How many there are in every page together. */
+  total: z.number(),
 });
 
 export type RecipeRequest = z.infer<typeof recipeRequestSchema>;

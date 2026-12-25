@@ -3,6 +3,7 @@ import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 
 import type { Database } from '../../../shared/database/database.js';
+import { comesAfter, microsOf, PAGE_LIMIT, pageOf } from '../../../shared/database/pages.js';
 import { UUID } from '../../../shared/database/uuid.js';
 import type {
   CollectedRecipe,
@@ -43,21 +44,17 @@ export class KyselyCollectionRepository implements CollectionRepository {
     return rows.map((row) => ({ ...summaryOf(row), hasRecipe: Boolean(row.has_recipe) }));
   }
 
-  async find(accountId: string, id: string): Promise<StoredCollection | undefined> {
+  async find(accountId: string, id: string, after?: string): Promise<StoredCollection | undefined> {
     if (!UUID.test(id)) return undefined;
-    const collection = await this.db
-      .selectFrom('collections')
-      .select(['id', 'name', 'description', 'is_public'])
-      .where('id', '=', id)
-      .where('account_id', '=', accountId)
+    const collection = await this.summaries(accountId)
+      .select('collection.description')
+      .where('collection.id', '=', id)
       .executeTakeFirst();
     if (collection === undefined) return undefined;
     return {
-      id: collection.id,
-      name: collection.name,
+      ...summaryOf(collection),
       description: collection.description,
-      public: collection.is_public,
-      recipes: await this.recipesOf(accountId, id),
+      ...(await this.recipesOf(accountId, id, after)),
     };
   }
 
@@ -153,14 +150,18 @@ export class KyselyCollectionRepository implements CollectionRepository {
    * Each recipe comes with its ingredients in one statement, as in `KyselyPublicRecipes`: with two, one
    * that becomes private in between would arrive with no allergens.
    */
-  private async recipesOf(accountId: string, id: string): Promise<CollectedRecipe[]> {
-    const rows = await this.db
+  private async recipesOf(
+    accountId: string,
+    id: string,
+    after: string | undefined,
+  ): Promise<Pick<StoredCollection, 'recipes' | 'next'>> {
+    let query = this.db
       .selectFrom('collection_recipes as saved')
       .leftJoin('recipes as recipe', (join) =>
         join.onRef('recipe.id', '=', 'saved.recipe_id').on(visibleTo(accountId)),
       )
       .leftJoin('accounts as author', 'author.id', 'recipe.account_id')
-      .select(['saved.recipe_id', 'author.alias'])
+      .select(['saved.recipe_id', 'author.alias', microsOf('saved.added_at').as('micros')])
       .select(['recipe.account_id', 'recipe.published_at', 'recipe.title', 'recipe.total_minutes'])
       .select(['recipe.difficulty', 'recipe.photo_key', 'recipe.added_allergens'])
       .select((eb) =>
@@ -175,9 +176,13 @@ export class KyselyCollectionRepository implements CollectionRepository {
       )
       .where('saved.collection_id', '=', id)
       .orderBy('saved.added_at', 'desc')
-      .orderBy('saved.recipe_id')
-      .execute();
-    return rows.map((row) => ({
+      .orderBy('saved.recipe_id', 'desc')
+      .limit(PAGE_LIMIT);
+    if (after !== undefined) {
+      query = query.where(comesAfter(after, 'saved.added_at', 'saved.recipe_id'));
+    }
+    const { page, next } = pageOf(await query.execute(), (row) => row.recipe_id);
+    const recipes = page.map((row): CollectedRecipe => ({
       id: row.recipe_id,
       recipe:
         // The join found no recipe, or none that this account can see.
@@ -199,6 +204,7 @@ export class KyselyCollectionRepository implements CollectionRepository {
               published: row.published_at !== null,
             },
     }));
+    return { recipes, next };
   }
 }
 

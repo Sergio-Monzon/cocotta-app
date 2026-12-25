@@ -9,9 +9,8 @@ import type {
   PublicRecipePage,
   PublicRecipes,
 } from '../../application/ports/public-recipes.js';
+import { comesAfter, microsOf, PAGE_LIMIT, pageOf } from '../../../shared/database/pages.js';
 import { UUID } from '../../../shared/database/uuid.js';
-
-const PAGE_SIZE = 20;
 
 /**
  * The port on the views `public_recipes` and `public_recipe_ingredients`, and on no table: what is
@@ -27,9 +26,7 @@ export class KyselyPublicRecipes implements PublicRecipes {
       .selectFrom('public_recipes as recipe')
       .select(['id', 'alias', 'title', 'total_minutes', 'difficulty', 'photo_key'])
       .select('added_allergens')
-      // Whole microseconds, as Postgres keeps them: a `Date` would lose three digits, and the next
-      // page would skip a recipe or say it twice.
-      .select(sql<string>`(extract(epoch from published_at) * 1000000)::bigint::text`.as('micros'))
+      .select(microsOf('published_at').as('micros'))
       .select((eb) =>
         jsonArrayFrom(
           eb
@@ -41,19 +38,10 @@ export class KyselyPublicRecipes implements PublicRecipes {
       )
       .orderBy('published_at', 'desc')
       .orderBy('id', 'desc')
-      // One more, to know whether there is another page.
-      .limit(PAGE_SIZE + 1);
+      .limit(PAGE_LIMIT);
     query = query.where(fits(filter));
-    if (after !== undefined) {
-      const [micros, id] = after.split('_');
-      query = query.where(
-        sql<boolean>`(published_at, id) < ('epoch'::timestamptz + ${micros}::bigint * interval '1 microsecond', ${id}::uuid)`,
-      );
-    }
-    const rows = await query.execute();
-
-    const page = rows.slice(0, PAGE_SIZE);
-    const last = page.at(-1);
+    if (after !== undefined) query = query.where(comesAfter(after, 'published_at', 'id'));
+    const { page, next } = pageOf(await query.execute(), ({ id }) => id);
     return {
       recipes: page.map((row) => ({
         id: row.id,
@@ -69,7 +57,7 @@ export class KyselyPublicRecipes implements PublicRecipes {
           addedAllergens,
         })),
       })),
-      next: rows.length > PAGE_SIZE && last !== undefined ? `${last.micros}_${last.id}` : null,
+      next,
     };
   }
 

@@ -12,10 +12,13 @@ import { RetryButton } from '../../shared/ui/screen/retry-button';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import { keepListPlace } from '../recipes/list-place';
 import { useLostPhoto } from '../recipes/lost-photo';
+import { MorePagesView, useNewRecipeFocus } from '../recipes/more-pages-view';
+import moreStyles from '../recipes/more-pages-view.module.css';
 import { CardAllergens } from '../recipes/recipe-card';
 import { Facts } from '../recipes/recipe-facts';
 import { FROM_COOKBOOK_STATE, recipeHref } from '../recipes/recipe-routes';
 import { useListReturn } from '../recipes/use-list-return';
+import type { MorePages } from '../recipes/use-pages';
 import { editCollectionHref, FROM_COLLECTION_STATE } from './collection-routes';
 import { WhoSeesIt } from './collection-row';
 import styles from './collections.module.css';
@@ -31,7 +34,10 @@ export interface RecipeMark {
 }
 
 interface CollectionViewProps {
-  collection: CollectionResponse;
+  /** With the recipes of every page that has arrived. */
+  collection: Omit<CollectionResponse, 'recipes' | 'next'> & { recipes: readonly Entry[] };
+  /** What the next page of them is doing. */
+  more: MorePages;
   /** It has just been changed, to say so. */
   saved: boolean;
   /** By the id of each recipe that was taken out or put back. */
@@ -45,13 +51,14 @@ interface CollectionViewProps {
 /** A collection for its owner (c7 and c7b of M4): what it is, and its recipes, the last one saved first. */
 export function CollectionView({
   collection,
+  more,
   saved,
   marks = {},
   onRemove,
   onUndo,
 }: CollectionViewProps) {
-  const { id, name, description, recipes } = collection;
-  const count = recipes.filter((recipe) => marks[recipe.id]?.out !== true).length;
+  const { id, name, description, recipes, recipeCount } = collection;
+  const count = recipeCount - Object.values(marks).filter(({ out }) => out).length;
   return (
     <div className={styles.screen}>
       <div className={styles.group}>
@@ -88,7 +95,16 @@ export function CollectionView({
           <ButtonLink href="/" labelId="coleccion.vacia.accion" />
         </div>
       ) : (
-        <Recipes name={name} recipes={recipes} marks={marks} onRemove={onRemove} onUndo={onUndo} />
+        <div className={moreStyles.pages}>
+          <Recipes
+            name={name}
+            recipes={recipes}
+            marks={marks}
+            onRemove={onRemove}
+            onUndo={onUndo}
+          />
+          <MorePagesView more={more} />
+        </div>
       )}
     </div>
   );
@@ -107,6 +123,7 @@ type RecipesProps = Required<Pick<CollectionViewProps, 'marks' | 'onRemove' | 'o
 function Recipes({ name, recipes, marks, onRemove, onUndo }: RecipesProps) {
   const area = useRef<HTMLUListElement>(null);
   useListReturn(area);
+  useNewRecipeFocus(area, recipes.length);
   const [asking, setAsking] = useState<string>();
   // The row whose button was pressed. That button goes away, and the focus goes to the one that takes its
   // place or, without one, to the row, which says what was done.

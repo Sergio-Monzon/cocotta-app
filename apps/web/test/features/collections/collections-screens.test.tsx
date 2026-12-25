@@ -26,7 +26,8 @@ const recipe = {
   photo: null,
   published: false,
 };
-const RECIPES = { recipes: [recipe, { ...recipe, id: 'two' }] };
+// Two in this page, and more in others.
+const RECIPES = { recipes: [recipe, { ...recipe, id: 'two' }], next: null, total: 23 };
 const THEIRS = 'GET /collections/dinners';
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
@@ -51,7 +52,7 @@ describe('«Tu recetario» (c1 and c2)', () => {
 
     const list = await screen.findByRole('list', { name: 'Colecciones' });
     expect(await heading('Tu recetario')).toBeDefined();
-    expect(link('Mis recetas 2 recetas').getAttribute('href')).toBe('/recipes');
+    expect(link('Mis recetas 23 recetas').getAttribute('href')).toBe('/recipes');
     expect(
       within(list)
         .getAllByRole('link')
@@ -293,6 +294,52 @@ describe('a collection of one’s own (c7)', () => {
       { add: ['dinners'], remove: [] },
       { add: ['dinners'], remove: [] },
     ]);
+  });
+
+  // T7e: as the public lists do. The first new one has no link, because it is no longer there.
+  it('brings more on request, and counts them all with the ones taken out in any page', async () => {
+    const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
+    const more = `${THEIRS}?after=${next}`;
+    const [pollo, pizza, gone] = DINNERS.recipes;
+    const { answers, sent } = openAt('/collections/dinners', {
+      [THEIRS]: json({ ...DINNERS, recipeCount: 23, recipes: [pollo], next }),
+      [more]: json({}, 500),
+      'PATCH /recipes/pollo/collections': json({ collections: [] }),
+      'PATCH /recipes/pizza/collections': json({ collections: [] }),
+    });
+    expect(await screen.findByText('23 recetas')).toBeDefined();
+    fireEvent.click(button('Quitar «Pollo con quinoa y brócoli»'));
+    expect(await screen.findByText('22 recetas')).toBeDefined();
+
+    fireEvent.click(button('Ver más'));
+    expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+
+    // The API no longer counts the one that was taken out.
+    answers[more] = json({ ...DINNERS, recipeCount: 22, recipes: [gone, pizza], next: null });
+    fireEvent.click(button('Reintentar'));
+
+    const added = await screen.findByRole('button', { name: 'Quitar la receta no disponible' });
+    expect(document.activeElement).toBe(added);
+    expect(screen.getByText('22 recetas')).toBeDefined();
+    expect(screen.getByText('has quitado «Pollo con quinoa y brócoli».')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
+    expect(sent(THEIRS)).toHaveLength(1);
+
+    fireEvent.click(button('Quitar «Pizza casera de beicon»'));
+    expect(await screen.findByText('21 recetas')).toBeDefined();
+  });
+
+  it('says that it is not there when another tab deleted it before the next page', async () => {
+    const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
+    openAt('/collections/dinners', {
+      [THEIRS]: json({ ...DINNERS, next }),
+      [`${THEIRS}?after=${next}`]: refusal('COLLECTION_NOT_FOUND', 404),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+
+    expect(await screen.findByRole('heading', { name: 'Colección no disponible' })).toBeDefined();
   });
 
   it('takes out another one while the first is on its way', async () => {

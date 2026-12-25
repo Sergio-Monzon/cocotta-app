@@ -30,6 +30,33 @@ test.describe('the recipes of an account', () => {
     await expect(page.getByText('Todavía no has guardado ninguna.')).toBeVisible();
   });
 
+  // T7e: «Volver» finds the list as it was, also past the first page.
+  test('brings the next page, and comes back to the recipe that was opened', async ({
+    page,
+    request,
+  }) => {
+    const account = await signUpVerified(request);
+    const api = await recipesOf(request, account);
+    await api.create({ title: 'La más antigua' });
+    for (let index = 0; index < 20; index += 1) await api.create();
+    await signIn(page, account);
+    await page.goto('/recipes');
+
+    const rows = page.getByRole('main').getByRole('listitem');
+    await expect(rows).toHaveCount(20);
+    await page.getByRole('button', { name: 'Ver más' }).click();
+    const oldest = page.getByRole('link', { name: /^La más antigua/ });
+    await expect(oldest).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Ver más' })).toHaveCount(0);
+    await oldest.click();
+    await expect(title(page)).toHaveText('La más antigua');
+    await page.getByRole('banner').getByRole('button', { name: 'Volver' }).click();
+
+    await expect(rows).toHaveCount(21);
+    await expect(oldest).toBeFocused();
+    await expect(oldest).toBeInViewport();
+  });
+
   // The browser asks the storage for the photo: the security policy and the signed link at once.
   test('shows the list and a recipe with its photo, and deletes it', async ({ page, request }) => {
     const account = await signUpVerified(request);

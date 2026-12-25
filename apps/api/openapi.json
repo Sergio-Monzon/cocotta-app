@@ -1797,10 +1797,20 @@
     "/recipes": {
       "get": {
         "operationId": "RecipesController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,16}_[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}$"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Every recipe of the account, the last one saved first.",
+            "description": "The recipes of the account, the last one saved first and twenty at most, with where the next page starts and how many there are in all.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1852,12 +1862,31 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "next": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "number"
                     }
                   },
                   "required": [
-                    "recipes"
+                    "recipes",
+                    "next",
+                    "total"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query is not the one of the contract (REQUEST_QUERY_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -4473,6 +4502,10 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "next": {
+                      "nullable": true,
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4481,7 +4514,8 @@
                     "public",
                     "recipeCount",
                     "description",
-                    "recipes"
+                    "recipes",
+                    "next"
                   ],
                   "additionalProperties": false
                 }
@@ -4560,11 +4594,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,16}_[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "A collection of the account with its recipes, the last one saved first. One that was deleted, or that its author made private, comes with nothing but its id, so that it can be taken out.",
+            "description": "A collection of the account with its recipes, the last one saved first and twenty at most, and where the next page starts. One that was deleted, or that its author made private, comes with nothing but its id, so that it can be taken out.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4708,6 +4751,10 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "next": {
+                      "nullable": true,
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4716,9 +4763,20 @@
                     "public",
                     "recipeCount",
                     "description",
-                    "recipes"
+                    "recipes",
+                    "next"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query is not the one of the contract (REQUEST_QUERY_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -4968,6 +5026,10 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "next": {
+                      "nullable": true,
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4976,7 +5038,8 @@
                     "public",
                     "recipeCount",
                     "description",
-                    "recipes"
+                    "recipes",
+                    "next"
                   ],
                   "additionalProperties": false
                 }
