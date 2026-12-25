@@ -1,21 +1,23 @@
 import { useRoute } from 'wouter';
 
 import { useSession } from '../../shared/session/session-provider';
+import { COOKBOOK_PATH } from '../collections/collection-routes';
 import { RECIPE_PATH, recipeHref, RECIPES_PATH } from '../recipes/recipe-routes';
 import { SETTINGS_PATH } from '../sign-in/return-path';
 import { SessionSlotView } from './session-slot-view';
 
 /**
  * Reads the session, and leaves everything on screen to the view (ADR-0004). From a recipe, signing in
- * comes back to it, because it may be the person's own private one. The two tabs that need a session
+ * comes back to it, because it may be the person's own private one. The screens of the two tabs that need a session
  * offer it themselves (s1 of M4), so the header does not say it twice.
  */
 export function SessionSlotContainer() {
   const { status } = useSession();
   const [, recipe] = useRoute(RECIPE_PATH);
+  const [atCookbook] = useRoute(COOKBOOK_PATH);
   const [atRecipes] = useRoute(RECIPES_PATH);
   const [atSettings] = useRoute(SETTINGS_PATH);
-  if (atRecipes || atSettings) return null;
+  if (atCookbook || atRecipes || atSettings) return null;
   return (
     <SessionSlotView
       status={status}

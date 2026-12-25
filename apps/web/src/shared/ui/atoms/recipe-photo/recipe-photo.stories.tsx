@@ -56,7 +56,7 @@ export const ThumbWithoutPhoto: Story = {
 export const Plates: Story = {
   render: () => (
     <>
-      {(['card', 'thumb', 'detail'] as const).map((size) => (
+      {(['thumb', 'detail'] as const).map((size) => (
         <div
           key={size}
           style={{

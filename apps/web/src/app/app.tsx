@@ -14,6 +14,13 @@ import {
   DELETE_ACCOUNT_PATH,
 } from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
+import {
+  COLLECTION_PATH,
+  collectionHref,
+  COOKBOOK_PATH,
+  EDIT_COLLECTION_PATH,
+  NEW_COLLECTION_PATH,
+} from '../features/collections/collection-routes';
 import { CardBack } from '../features/recipes/card-back';
 import { HomeContainer } from '../features/recipes/home-container';
 import {
@@ -95,6 +102,26 @@ const ConfirmDeletionContainer = lazy(() =>
 const MyRecipesContainer = lazy(() =>
   import('../features/recipes/my-recipes-container').then((module) => ({
     default: module.MyRecipesContainer,
+  })),
+);
+const CookbookContainer = lazy(() =>
+  import('../features/collections/cookbook-container').then((module) => ({
+    default: module.CookbookContainer,
+  })),
+);
+const CollectionContainer = lazy(() =>
+  import('../features/collections/collection-container').then((module) => ({
+    default: module.CollectionContainer,
+  })),
+);
+const NewCollectionContainer = lazy(() =>
+  import('../features/collections/collection-form-container').then((module) => ({
+    default: module.NewCollectionContainer,
+  })),
+);
+const EditCollectionContainer = lazy(() =>
+  import('../features/collections/collection-form-container').then((module) => ({
+    default: module.EditCollectionContainer,
   })),
 );
 const RecipePage = lazy(() =>
@@ -188,6 +215,12 @@ function RecipeBack() {
   return <CardBack fallback={signedOut ? '/' : RECIPES_PATH} />;
 }
 
+/** «Volver» of what hangs from «Tu recetario», which only whoever is signed in has. */
+function CookbookBack() {
+  if (useSession().status !== 'signed-in') return null;
+  return <IconLink href={COOKBOOK_PATH} name="atras" labelId="comun.volver" />;
+}
+
 export function App({ apiClient, session, reportError }: AppProps) {
   const [accessibilitySync] = useState(() =>
     createAccessibilitySync({ session, client: apiClient, reportError }),
@@ -215,6 +248,19 @@ export function App({ apiClient, session, reportError }: AppProps) {
                     <CardBack fallback="/" />
                   </Route>
                 ))}
+                {/* What hangs from «Tu recetario» goes back to it, and the form that changes a
+                    collection, to its page. */}
+                {[RECIPES_PATH, NEW_COLLECTION_PATH].map((path) => (
+                  <Route key={path} path={path}>
+                    <CookbookBack />
+                  </Route>
+                ))}
+                <Route path={COLLECTION_PATH}>{({ id }) => id !== 'new' && <CookbookBack />}</Route>
+                <Route path={EDIT_COLLECTION_PATH}>
+                  {({ id }) => (
+                    <IconLink href={collectionHref(id)} name="atras" labelId="comun.volver" />
+                  )}
+                </Route>
                 <Route path={EDIT_RECIPE_PATH}>
                   {({ id }) => (
                     <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
@@ -332,6 +378,42 @@ export function App({ apiClient, session, reportError }: AppProps) {
                               reportError={reportError}
                             />
                           </RequireSession>
+                        </Route>
+                        {/* «Tu recetario» (c1 of M4), which the tab «Recetario» opens. */}
+                        <Route path={COOKBOOK_PATH}>
+                          <RequireSession signedOut={<SignedOutTabView path={COOKBOOK_PATH} />}>
+                            <CookbookContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* Before the page of a collection, whose pattern would take it for an id. */}
+                        <Route path={NEW_COLLECTION_PATH}>
+                          <RequireSession>
+                            <NewCollectionContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        <Route path={EDIT_COLLECTION_PATH}>
+                          {({ id }) => (
+                            <RequireSession>
+                              <EditCollectionContainer
+                                key={id}
+                                id={id}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
+                            </RequireSession>
+                          )}
+                        </Route>
+                        <Route path={COLLECTION_PATH}>
+                          {({ id }) => (
+                            <RequireSession>
+                              <CollectionContainer
+                                key={id}
+                                id={id}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
+                            </RequireSession>
+                          )}
                         </Route>
                         {/* «Mis recetas» (G2 § 16). The page of a recipe, below, needs no session: whoever did
                             not write it sees it if it is public (ADR-0018 § 7). */}

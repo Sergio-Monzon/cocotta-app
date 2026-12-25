@@ -1,0 +1,78 @@
+# ADR-0019 · Las colecciones: dónde está cada receta, y nunca una copia
+
+**Estado:** propuesta · **Fecha:** 2026-12-24 · **Decide:** Product Owner · **Registro:** M4 (T7), con el boceto `M4_colecciones` y sus textos, aprobados por el PO el 23/12/2026; lo que sigue son elecciones técnicas de Claude · **Completa:** [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0017](0017-limites-de-peticiones-y-cuotas.md) y [ADR-0018](0018-recetas-publicas.md)
+
+## Contexto
+
+- Una colección es una lista de recetas con nombre, como «Cenas rápidas» (UXP-4). Lleva recetas propias y públicas de otras personas, y es privada o pública.
+- Una receta puede desaparecer de debajo: su autor la borra o la vuelve privada cuando quiere (ADR-0018 § 4).
+- El error más grave posible es que una colección enseñe una receta que su autor hizo privada.
+
+## Decisión
+
+### 1. Se guarda el identificador de la receta
+
+- **Dos tablas:** `collections`, con su dueño, y `collection_recipes`, con qué recetas tiene cada una. Los datos de la receta se leen en cada petición, así que un cambio de su autor se ve enseguida, también en los alérgenos.
+- **Se enseña lo público y lo propio, nada más.** Lo decide una sola función, `visibleTo`, tanto al guardar una receta como al enseñarla.
+- **Si la receta ya no se puede ver, queda su hueco:** la API da solo su identificador, sin decir si se borró o si es privada, y la web pone «Receta no disponible». Si su autor la publica otra vez, vuelve a verse.
+- **`recipe_id` no es una clave foránea,** la regla de la base de datos que impide apuntar a algo que no existe. Con ella, borrar una receta borraría también su fila, y desaparecería de las colecciones de otras personas sin explicación.
+- **El número de recetas cuenta también los huecos,** porque son lo que su dueño ve dentro.
+- **Borrar una colección no borra ninguna receta.** Borrar la cuenta borra sus colecciones, también las públicas.
+
+### 2. Las rutas de su dueño
+
+Todas piden sesión con el correo verificado. Una colección de otra persona, también si es pública, responde lo mismo que una que no existe.
+
+| Ruta | Qué hace | Estados propios |
+| --- | --- | --- |
+| `GET /collections` | Las de la cuenta, la última creada primero, con cuántas recetas tiene cada una | 200 |
+| `POST /collections` | Crea una con su nombre, su descripción y quién la ve | 201, 400, 429 |
+| `GET /collections/{id}` | Una, con sus recetas, la última guardada primero | 200, 404 |
+| `PUT /collections/{id}` | Cambia el nombre, la descripción y quién la ve, todo a la vez | 200, 400, 404 |
+| `DELETE /collections/{id}` | La borra | 204, 404 |
+| `GET /recipes/{id}/collections` | Las de la cuenta, y si cada una tiene esa receta | 200 |
+| `PATCH /recipes/{id}/collections` | Mete la receta en unas, la saca de otras y puede crear una, todo a la vez o nada | 200, 400, 404, 429 |
+
+- **Los códigos:** 400 `COLLECTION_INVALID`, 404 `COLLECTION_NOT_FOUND` y 429 `COLLECTIONS_DAILY_FULL`. Añadir una receta que no se puede ver es 404 `RECIPE_NOT_FOUND`, igual si es privada que si no existe.
+- **El `PATCH` lleva solo lo que cambia,** y no la lista entera de casillas: así no deshace lo que otra pestaña guardó entretanto. Es una sola petición porque la hoja promete guardar las casillas y la colección nueva a la vez (c6b).
+- **Sacar una receta funciona siempre,** también si ya no se puede ver. Si no, el hueco no se podría quitar.
+- **El nombre tiene de 1 a 80 caracteres,** como el título de una receta, y la descripción, 300 como mucho. Lo comprueba el dominio (`parseCollection`), que usa también la web. Dos colecciones pueden llamarse igual.
+
+### 3. El límite
+
+- **50 colecciones nuevas en 24 horas por cuenta,** contadas como las recetas (ADR-0017 § 2): la cuenta del README es pública, y sin tope alguien podría llenar la base de datos. Borrar una devuelve su sitio. Lo aprobó el PO el 25/12/2026.
+- **No hay tope de colecciones en total ni de recetas dentro,** como con las recetas (D-NORECIPECAP). Cada fila de `collection_recipes` ocupa muy poco.
+
+### 4. Lo que ven los demás
+
+- **Dos vistas,** como en ADR-0018 § 1: `public_collections`, solo con las públicas, y `public_collection_recipes`, solo con las recetas públicas de esas colecciones. De una receta privada no está ni el identificador.
+
+| Ruta | Qué hace | Estados propios |
+| --- | --- | --- |
+| `GET /public/collections/{id}` | Una pública, con el alias de su dueño y cuántas recetas públicas tiene | 200, 404 |
+| `GET /public/recipes?collection={id}` | Sus recetas, con las tarjetas y las páginas de siempre | 200, 400 |
+| `GET /public/profiles/{alias}/collections` | Las de un perfil que tienen alguna receta pública | 200 |
+
+- **404 `COLLECTION_NOT_FOUND`, el mismo siempre:** privada, borrada o que nunca existió. Pedir las recetas de una privada da una lista vacía, igual que las de una inexistente.
+- **Las recetas que no se pueden ver no salen ni cuentan.** Los demás no saben que están ahí, ni cuántas son.
+- **Una pública sin recetas públicas no sale en el perfil,** pero su enlace funciona y dice que no hay nada que mostrar (c11).
+- **Quien solo tiene colecciones también tiene perfil,** aunque no haya publicado ninguna receta, porque la página de su colección enlaza a él. Cambia lo que decía ADR-0018 § 1, que pedía una receta publicada.
+- **Las recetas van por fecha de publicación,** como en todas las listas públicas, y no por cuándo se guardaron. Así sirve la misma consulta, con sus páginas.
+- **`Cache-Control: no-store`,** así que una colección que se vuelve privada desaparece en la siguiente petición.
+
+## Alternativas descartadas
+
+| Alternativa | Por qué no |
+| --- | --- |
+| Guardar una copia de la receta | Seguiría enseñando lo que su autor corrigió, borró o hizo privado |
+| Quitar de las colecciones la receta que se vuelve privada | Desaparecería sin explicación, y no volvería al publicarla otra vez |
+| Una petición por cada casilla | Si la segunda falla, queda a medias lo que la persona creyó guardar de una vez |
+| Mandar todas las casillas, y no solo las que cambian | Una pestaña vieja quitaría la receta de una colección que no conoce |
+
+## Consecuencias
+
+- **Un hueco puede quedarse para siempre** si su dueño no lo quita. No molesta a nadie más y ocupa muy poco.
+- **`GET /collections/{id}` trae todas las recetas de una vez,** como `GET /recipes`. Con cientos, la página es muy larga: 100 recetas son 25 pantallas de móvil. El PO aprobó el 25/12/2026 partir las dos en páginas de 20, con «Ver más» (T7e de `odd/tasks/m4-comunidad.md`).
+- **No se puede buscar dentro de una colección.** Queda para después de M4, y el PO quiere valorar antes si es mejor buscar dentro de una o entre todas las propias. Con páginas, tendrá que buscar la API: la web solo tendría las que ya cargó.
+- **Las colecciones de un perfil llegan todas de una vez.** La cuenta del README puede sumar 50 al día; si molestara, habría que partirlas en páginas.
+- **Dos peticiones a la vez pueden pasar la última plaza del día,** como con las recetas (ADR-0017).

@@ -1,0 +1,101 @@
+import type { CollectionFields } from '@cocotta/domain';
+
+import type {
+  CollectedRecipe,
+  CollectionRepository,
+} from '../../src/collections/application/ports/collection-repository.js';
+import type {
+  PublicCollection,
+  PublicCollections,
+} from '../../src/collections/application/ports/public-collections.js';
+
+/** The public collections, in memory, each one with some public recipe. */
+export const fakePublicCollections = (
+  collections: readonly PublicCollection[] = [],
+): PublicCollections => ({
+  find: (id) => Promise.resolve(collections.find((collection) => collection.id === id)),
+  list: (alias) =>
+    Promise.resolve(
+      collections
+        .filter((collection) => collection.alias === alias)
+        .map(({ id, name, recipeCount }) => ({ id, name, recipeCount })),
+    ),
+});
+
+/** The collections of each account in memory. Every recipe of `cards` can be seen by everyone. */
+export function fakeCollectionRepository(
+  cards: Readonly<Record<string, NonNullable<CollectedRecipe['recipe']>>> = {},
+) {
+  const rows = new Map<string, CollectionFields & { accountId: string; recipes: string[] }>();
+  const own = (accountId: string, id: string) => {
+    const row = rows.get(id);
+    return row?.accountId === accountId ? row : undefined;
+  };
+  const newestOf = (accountId: string) =>
+    [...rows.entries()].filter(([, row]) => row.accountId === accountId).reverse();
+  const create = (accountId: string, collection: CollectionFields, recipes: string[] = []) => {
+    const id = `00000000-0000-4000-8000-${String(rows.size + 1).padStart(12, '0')}`;
+    rows.set(id, { ...collection, accountId, recipes });
+    return id;
+  };
+
+  const repository: CollectionRepository = {
+    list: (accountId) =>
+      Promise.resolve(
+        newestOf(accountId).map(([id, row]) => ({
+          id,
+          name: row.name,
+          public: row.public,
+          recipeCount: row.recipes.length,
+        })),
+      ),
+    listFor: (accountId, recipeId) =>
+      Promise.resolve(
+        newestOf(accountId).map(([id, row]) => ({
+          id,
+          name: row.name,
+          public: row.public,
+          recipeCount: row.recipes.length,
+          hasRecipe: row.recipes.includes(recipeId),
+        })),
+      ),
+    find: (accountId, id) => {
+      const row = own(accountId, id);
+      return Promise.resolve(
+        row && {
+          id,
+          name: row.name,
+          description: row.description,
+          public: row.public,
+          recipes: row.recipes.map((recipe) => ({ id: recipe, recipe: cards[recipe] ?? null })),
+        },
+      );
+    },
+    // As if each was created just now: it counts a whole day.
+    createdInLastDay: (accountId) => Promise.resolve(newestOf(accountId).map(() => 86_400)),
+    create: (accountId, collection) => Promise.resolve(create(accountId, collection)),
+    replace: (accountId, id, collection) => {
+      const row = own(accountId, id);
+      if (row !== undefined) rows.set(id, { ...row, ...collection });
+      return Promise.resolve(row !== undefined);
+    },
+    delete: (accountId, id) => Promise.resolve(own(accountId, id) !== undefined && rows.delete(id)),
+    save: (accountId, recipeId, changes) => {
+      const named = [...changes.add, ...changes.remove];
+      if (named.some((id) => own(accountId, id) === undefined)) {
+        return Promise.resolve('no_collection');
+      }
+      const adds = changes.add.length > 0 || changes.create !== undefined;
+      if (adds && !(recipeId in cards)) return Promise.resolve('no_recipe');
+      for (const id of named) {
+        const row = own(accountId, id);
+        if (row === undefined) continue;
+        row.recipes = row.recipes.filter((other) => other !== recipeId);
+        if (changes.add.includes(id)) row.recipes.unshift(recipeId);
+      }
+      if (changes.create !== undefined) create(accountId, changes.create, [recipeId]);
+      return Promise.resolve('saved');
+    },
+  };
+  return { repository, rows };
+}

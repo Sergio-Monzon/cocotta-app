@@ -50,6 +50,12 @@ const codes = {
   AUTHORIZATION_MALFORMED: 'AUTHORIZATION_MALFORMED',
   /** The request has no `Authorization` header, on a route that needs a session. */
   AUTHORIZATION_MISSING: 'AUTHORIZATION_MISSING',
+  /** The collection breaks a rule of the domain, such as having no name (UXP-4). */
+  COLLECTION_INVALID: 'COLLECTION_INVALID',
+  /** The account has no such collection: it never was, it was deleted or it is someone else's. */
+  COLLECTION_NOT_FOUND: 'COLLECTION_NOT_FOUND',
+  /** The account already created 50 collections in the last 24 hours (D-RATELIMIT). */
+  COLLECTIONS_DAILY_FULL: 'COLLECTIONS_DAILY_FULL',
   /** The body is a file, and only the photo of a recipe takes one (ADR-0016). */
   CONTENT_TYPE_UNSUPPORTED: 'CONTENT_TYPE_UNSUPPORTED',
   /** A route asked for the current account where the guard gave none: a public route. A bug. */

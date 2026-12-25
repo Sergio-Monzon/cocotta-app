@@ -59,6 +59,9 @@ export const FROM_CARD_STATE = Object.freeze({ cocotta: FROM_CARD });
 /** The same, of a recipe that a search opens: the tab bar goes on with «Buscar». */
 export const FROM_SEARCH_STATE = Object.freeze({ ...FROM_CARD_STATE, search: true });
 
+/** The same, of a recipe that one's own collection opens: the tab bar goes on with «Recetario». */
+export const FROM_COOKBOOK_STATE = Object.freeze({ ...FROM_CARD_STATE, cookbook: true });
+
 /** Whether the screen before this one in the history is one of the app that opened it. */
 export function openedFromCard(state: unknown): boolean {
   return (
@@ -69,6 +72,11 @@ export function openedFromCard(state: unknown): boolean {
 /** Whether that screen is «Buscar». */
 export function openedFromSearch(state: unknown): boolean {
   return openedFromCard(state) && 'search' in (state as object);
+}
+
+/** Whether that screen is a collection of whoever is signed in. */
+export function openedFromCookbook(state: unknown): boolean {
+  return openedFromCard(state) && 'cookbook' in (state as object);
 }
 
 /** The screens that open the form or the review of a recipe. */

@@ -1,5 +1,5 @@
 import type { RecipeResponse } from '@cocotta/contracts';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
@@ -26,6 +26,8 @@ export interface RecipeOutcomeText {
 
 interface RecipeViewProps {
   recipe: RecipeResponse;
+  /** Keeping it in the collections of its author. */
+  collections?: ReactNode;
   /** What was just done with it, to say so once, under the title. */
   notice?: RecipeNotice | 'unpublished' | undefined;
   /** What the open dialog asks about. */
@@ -54,6 +56,7 @@ const NOTICES = {
  */
 export function RecipeView({
   recipe,
+  collections,
   notice,
   confirming,
   working,
@@ -103,6 +106,7 @@ export function RecipeView({
             </p>
           </div>
         </div>
+        {collections}
       </RecipeReading>
       <div className={styles.actions}>
         {published && (

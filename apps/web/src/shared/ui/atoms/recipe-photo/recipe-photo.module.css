@@ -22,7 +22,7 @@
   text-align: center;
 }
 
-/* The square of a row of «Mis recetas»: 96 px, the measure that G2 § 16 writes. */
+/* The square of a recipe in a list: 96 px, the measure that G2 § 16 writes. */
 .thumb {
   flex: none;
   width: 96px;
@@ -32,12 +32,6 @@
 /* As wide as the column of the page of the recipe. */
 .detail {
   aspect-ratio: var(--cc-photo-placeholder-aspect-one-column);
-}
-
-/* As wide as its card, whose corners cut it. */
-.card {
-  aspect-ratio: var(--cc-photo-aspect);
-  border-radius: 0;
 }
 
 .photo,

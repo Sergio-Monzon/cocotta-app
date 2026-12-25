@@ -466,6 +466,37 @@ const STATES = [
       await expect(page.getByRole('checkbox')).toBeFocused();
     },
   },
+  // The collections (c1 to c9 of M4), whose behavior is tested in `collections.spec.ts`.
+  {
+    name: 'in «Tu recetario» (c1)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/cookbook');
+      await expect(page.getByRole('link', { name: /Cenas rápidas/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'in a collection (c7)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/collections/dinners');
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2);
+    },
+  },
+  {
+    name: 'changing a collection (c8)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/collections/dinners/edit');
+      await expect(page.getByLabel('Nombre')).toHaveValue('Cenas rápidas');
+    },
+  },
+  {
+    name: 'choosing the collections of a recipe (c5)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}`);
+      await page.getByRole('button', { name: 'Guardada en 1 colección' }).click();
+      await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(1);
+      await atRest(page);
+    },
+  },
   {
     name: 'looking for an ingredient (rc10)',
     async reach(page: Page) {
@@ -475,15 +506,19 @@ const STATES = [
       await field.fill('manteca');
       await expect(page.getByRole('option')).toHaveCount(3);
       await field.press('ArrowDown');
-      // The sheet moves in, and axe measures the contrast once it rests.
-      await page
-        .getByRole('dialog')
-        .evaluate((sheet) =>
-          Promise.all(sheet.getAnimations({ subtree: true }).map((move) => move.finished)),
-        );
+      await atRest(page);
     },
   },
 ] as const;
+
+/** The sheet moves in, and axe measures the contrast once it rests. */
+async function atRest(page: Page): Promise<void> {
+  await page
+    .getByRole('dialog')
+    .evaluate((sheet) =>
+      Promise.all(sheet.getAnimations({ subtree: true }).map((move) => move.finished)),
+    );
+}
 
 /** A recipe as the API gives it, made up, with a declared allergen and an ingredient to look at. */
 const RECIPE = {
@@ -519,10 +554,32 @@ const RECIPE = {
 async function reachRecipes(page: Page, path: string): Promise<void> {
   const { id, title, totalMinutes, difficulty } = RECIPE;
   const row = { id, title, totalMinutes, difficulty, hasSteps: true, photo: null, published: true };
+  const dinners = { id: 'dinners', name: 'Cenas rápidas', public: false, recipeCount: 2 };
   const found = { matchedName: null, contains: [], mayContain: [] };
   const answers: Record<string, object> = {
     '/recipes': { recipes: [row, { ...row, id: 'other', hasSteps: false, published: false }] },
     [`/recipes/${id}`]: RECIPE,
+    [`/recipes/${id}/collections`]: { collections: [{ ...dinners, hasRecipe: true }] },
+    '/collections': { collections: [dinners] },
+    '/collections/dinners': {
+      ...dinners,
+      description: 'Para los martes.',
+      recipes: [
+        {
+          id,
+          recipe: {
+            ...{ title, totalMinutes, difficulty },
+            alias: 'marta_cocina',
+            photo: null,
+            allergens: RECIPE.allergens,
+            unknownIngredients: 1,
+            own: true,
+            published: false,
+          },
+        },
+        { id: 'gone', recipe: null },
+      ],
+    },
     '/ingredients': {
       ingredients: [
         { ...found, name: 'Manteca de cerdo' },

@@ -1,0 +1,221 @@
+/* The screens of the collections (c1, c7 and c8 of M4). All of its values are G1 tokens. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-xl);
+  padding-inline: var(--cc-space-gutter);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-lg);
+  overflow-wrap: anywhere;
+}
+
+.section {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+}
+
+/* The live region while it says nothing: it adds no gap of its own. */
+.group > .silent {
+  margin-block-end: calc(-1 * var(--cc-space-stack-lg));
+}
+
+.section > .silent {
+  margin-block-end: calc(-1 * var(--cc-space-stack-sm));
+}
+
+/* The first row of all has a line above it too. */
+.first {
+  border-block-start: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+.heading {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
+}
+
+.lead {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.description {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+  white-space: pre-line;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A recipe of the collection: its photo, what it is and «Quitar», which goes under it if it does not fit. */
+.recipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--cc-space-stack-md);
+  padding-block: var(--cc-space-stack-md);
+  border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+.about {
+  display: flex;
+  flex: 1 1 15rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cc-space-stack-md);
+  min-width: 0;
+}
+
+.text {
+  /* In rem, so that with a larger text it goes under the photo before a word has to break. */
+  display: grid;
+  flex: 1 1 6.5rem;
+  gap: var(--cc-space-stack-2xs);
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cc-size-touch-min);
+  border-radius: var(--cc-radius-control);
+}
+
+.title,
+.goneTitle {
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-card-title-font-family);
+  font-size: var(--cc-typography-card-title-font-size);
+  font-weight: var(--cc-typography-card-title-font-weight);
+  line-height: var(--cc-typography-card-title-line-height);
+  letter-spacing: var(--cc-typography-card-title-letter-spacing);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.title:focus-visible,
+.recipe:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .title:focus-visible,
+[data-contrast='more'] .recipe:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* The place of the photo of a recipe that is no longer there. */
+.gone {
+  box-sizing: border-box;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border: var(--cc-border-width-hairline) dashed var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-photo);
+  background: var(--cc-color-photo-placeholder);
+}
+
+/* Its text ends where the row does, and what can be pressed is as large as before. */
+.recipe > button {
+  margin-inline: calc(-1 * var(--cc-space-stack-sm));
+}
+
+/* Under the photo and «Quitar», which with a larger text goes last. */
+.allergens {
+  flex-basis: 100%;
+  order: 1;
+  margin-block-start: var(--cc-space-stack-sm);
+}
+
+[data-text-scale='compact'] .allergens {
+  order: 0;
+}
+
+/* Nothing to say, so no line for it. */
+.allergens:empty {
+  display: none;
+}
+
+.said {
+  flex-basis: 100%;
+  order: 2;
+}
+
+/* «Deshacer», under what was done. */
+.said + button {
+  order: 2;
+}
+
+.failed {
+  margin-block-start: var(--cc-space-stack-xs);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cc-space-stack-md);
+  padding-block: var(--cc-space-stack-xl);
+  text-align: center;
+}
+
+.rule {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+/* What the form says goes above its button, and adds no gap while it says nothing. */
+.send {
+  display: flex;
+  flex-direction: column;
+}
+
+.message {
+  margin-block-end: var(--cc-space-stack-lg);
+}
+
+/* Read aloud and not seen. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The sheet that keeps a recipe (c5 to c6b), as the one of an ingredient. */
+.sheet {
+  display: grid;
+  gap: var(--cc-space-stack-lg);
+}
+
+/* What the button did, under it. */
+.after {
+  margin-block-start: var(--cc-space-stack-md);
+}

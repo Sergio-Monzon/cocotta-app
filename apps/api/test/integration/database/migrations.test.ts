@@ -106,6 +106,8 @@ describe('migrations, on a real Postgres', () => {
     expect(await rowCounts(connected())).toEqual({
       accounts: 0,
       alias_keys: 0,
+      collection_recipes: 0,
+      collections: 0,
       discarded_photos: 0,
       ingredient_names: list.flatMap(({ name, otherNames }) => [name, ...otherNames]).length,
       ingredients: list.length,

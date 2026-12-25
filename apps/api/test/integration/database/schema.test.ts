@@ -26,6 +26,8 @@ const COLUMNS = {
     'updated_at',
   ],
   alias_keys: ['key'],
+  collection_recipes: ['added_at', 'collection_id', 'recipe_id'],
+  collections: ['account_id', 'created_at', 'description', 'id', 'is_public', 'name'],
   discarded_photos: ['delete_after', 'key'],
   ingredient_names: ['ingredient_id', 'key', 'name'],
   ingredients: ['contains', 'id', 'may_contain', 'name'],
@@ -42,6 +44,8 @@ const COLUMNS = {
     'unit',
   ],
   photo_uploads: ['account_id', 'uploaded_at'],
+  public_collection_recipes: ['collection_id', 'recipe_id'],
+  public_collections: ['alias', 'created_at', 'description', 'id', 'name'],
   public_recipe_ingredients: [
     'added_allergens',
     'contains',

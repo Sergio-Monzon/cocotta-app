@@ -1,19 +1,26 @@
 import {
   apiErrorSchema,
   changeAliasRequestSchema,
+  collectionListResponseSchema,
+  collectionRequestSchema,
+  collectionResponseSchema,
   healthResponseSchema,
   ingredientSearchResponseSchema,
   meResponseSchema,
+  publicCollectionListResponseSchema,
+  publicCollectionResponseSchema,
   publicProfileResponseSchema,
   publicRecipeListResponseSchema,
   publicRecipeResponseSchema,
-  recipeSearchRequestSchema,
-  recipeSearchResponseSchema,
-  recipeListResponseSchema,
   publishRecipeRequestSchema,
+  recipeCollectionsResponseSchema,
+  recipeListResponseSchema,
   recipeRequestSchema,
   recipeResponseSchema,
+  recipeSearchRequestSchema,
+  recipeSearchResponseSchema,
   replaceRecipeRequestSchema,
+  saveInCollectionsRequestSchema,
   signUpRequestSchema,
   signUpResponseSchema,
   updateMeRequestSchema,
@@ -329,6 +336,56 @@ describe('createOpenApiDocument', () => {
     }
   });
 
+  it('describes the collections of the session with their contracts and their errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    for (const [method, path, response, request, statuses] of [
+      ['get', '/collections', collectionListResponseSchema, undefined, []],
+      ['post', '/collections', collectionResponseSchema, collectionRequestSchema, ['400']],
+      ['get', '/collections/{id}', collectionResponseSchema, undefined, ['404']],
+      [
+        'put',
+        '/collections/{id}',
+        collectionResponseSchema,
+        collectionRequestSchema,
+        ['400', '404'],
+      ],
+      ['delete', '/collections/{id}', undefined, undefined, ['404']],
+      ['get', '/recipes/{id}/collections', recipeCollectionsResponseSchema, undefined, []],
+      [
+        'patch',
+        '/recipes/{id}/collections',
+        recipeCollectionsResponseSchema,
+        saveInCollectionsRequestSchema,
+        ['400', '404'],
+      ],
+    ] as const) {
+      const operation = document.paths[path]?.[method];
+      const right = method === 'post' ? '201' : method === 'delete' ? '204' : '200';
+      expect(Object.keys(operation?.responses ?? {}).sort(), `${method} ${path}`).toEqual(
+        [right, ...statuses, '401', '403', '429', '503'].sort(),
+      );
+      if (response !== undefined) {
+        expect(operation?.responses[right]).toMatchObject({
+          content: {
+            'application/json': {
+              schema: response['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+            },
+          },
+        });
+      }
+      if (request !== undefined) {
+        expect(operation?.requestBody).toMatchObject({
+          content: {
+            'application/json': {
+              schema: request['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+            },
+          },
+        });
+      }
+    }
+  });
+
   it('describes what anyone reads, with no token and its own errors', async () => {
     const document = await createOpenApiDocument(documentedApi());
 
@@ -336,6 +393,8 @@ describe('createOpenApiDocument', () => {
       ['/public/recipes', publicRecipeListResponseSchema, ['200', '400', '429']],
       ['/public/recipes/{id}', publicRecipeResponseSchema, ['200', '404', '429']],
       ['/public/profiles/{alias}', publicProfileResponseSchema, ['200', '404', '429']],
+      ['/public/profiles/{alias}/collections', publicCollectionListResponseSchema, ['200', '429']],
+      ['/public/collections/{id}', publicCollectionResponseSchema, ['200', '404', '429']],
     ] as const) {
       const operation = document.paths[path]?.get;
       expect(operation?.security).toEqual([]);
@@ -351,6 +410,7 @@ describe('createOpenApiDocument', () => {
     expect(document.paths['/public/recipes']?.get?.parameters).toMatchObject([
       { name: 'maxMinutes', in: 'query', required: false, schema: { type: 'string' } },
       { name: 'alias', in: 'query', required: false },
+      { name: 'collection', in: 'query', required: false },
       { name: 'after', in: 'query', required: false },
     ]);
   });

@@ -8,11 +8,8 @@ import styles from './recipe-photo.module.css';
 type RecipePhotoProps = {
   /** What it shows, or an empty text where the title beside it already says it. */
   alt: string;
-  /**
-   * The square of a row of «Mis recetas», the whole width of the page of the recipe, or the top of the
-   * card of a public one.
-   */
-  size: 'thumb' | 'detail' | 'card';
+  /** The square of a recipe in a list, or the whole width of its page. */
+  size: 'thumb' | 'detail';
   /** It could not be shown, for whoever has to do or to say something about it. */
   onBroken?: () => void;
 } & (
@@ -29,13 +26,12 @@ type RecipePhotoProps = {
 );
 
 /**
- * The photo of a recipe (G2 § 16): the square of 96 px of «Mis recetas» (rc1), the one of its page (rc4)
- * or the one of its card. Without a photo, an empty plate, which is an adornment and on the page also says
+ * The photo of a recipe (G2 § 16): the square of 96 px of a list (rc1) or the one of its page (rc4). Without a photo, an empty plate, which is an adornment and on the page also says
  * «Sin foto» under it (D-NOPHOTO). The browser asks for the photo when it is about to be seen: its link is
  * signed, and each one that is not needed is a request less to the storage (ADR-0016). That link lasts an
  * hour at most, so a page left open can find it expired: its place then says that it did not load, and
- * never shows the plate, which would say that there is none. A small one leaves the words to its row or
- * its card, which has to say them after the title.
+ * never shows the plate, which would say that there is none. A small one leaves the words to its row,
+ * which has to say them after the title.
  */
 export function RecipePhoto(props: RecipePhotoProps) {
   const { src, alt, size, onBroken } = props;

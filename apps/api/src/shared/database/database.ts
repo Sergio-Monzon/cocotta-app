@@ -134,6 +134,24 @@ export interface RecipeIngredientsTable {
   added_allergens: Generated<Allergen[]>;
 }
 
+/** The collections of recipes of each account (ADR-0019). */
+export interface CollectionsTable {
+  id: Generated<string>;
+  account_id: string;
+  name: string;
+  description: Generated<string>;
+  is_public: Generated<boolean>;
+  created_at: Generated<Date>;
+}
+
+/** The recipes that each collection keeps. */
+export interface CollectionRecipesTable {
+  collection_id: string;
+  /** It may name a recipe that is no longer there: its row stays, so that the collection says it. */
+  recipe_id: string;
+  added_at: Generated<Date>;
+}
+
 /** The view of what anyone can read of a recipe (ADR-0018). Nothing writes to it. */
 export interface PublicRecipesView {
   id: string;
@@ -167,14 +185,34 @@ export interface PublicRecipeIngredientsView {
   may_contain: Allergen[];
 }
 
+/** The view of what anyone can read of a collection (ADR-0019). Nothing writes to it. */
+export interface PublicCollectionsView {
+  id: string;
+  alias: string;
+  name: string;
+  description: string;
+  /** Only for the order. */
+  created_at: Date;
+}
+
+/** The view of which public recipes each public collection has. Nothing writes to it. */
+export interface PublicCollectionRecipesView {
+  collection_id: string;
+  recipe_id: string;
+}
+
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
+  collection_recipes: CollectionRecipesTable;
+  collections: CollectionsTable;
   discarded_photos: DiscardedPhotosTable;
   ingredient_names: IngredientNamesTable;
   ingredients: IngredientsTable;
   invitations: InvitationsTable;
   photo_uploads: PhotoUploadsTable;
+  public_collection_recipes: PublicCollectionRecipesView;
+  public_collections: PublicCollectionsView;
   public_recipe_ingredients: PublicRecipeIngredientsView;
   public_recipes: PublicRecipesView;
   recipe_ingredients: RecipeIngredientsTable;

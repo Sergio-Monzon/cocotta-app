@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   FROM_CARD_STATE,
+  FROM_COOKBOOK_STATE,
   FROM_RECIPE_STATE,
   FROM_SEARCH_STATE,
 } from '../../src/features/recipes/recipe-routes';
@@ -1148,21 +1149,27 @@ describe('App', () => {
     });
   });
 
-  // G2 § 16: the recipes of whoever is signed in, which «Recetario» opens.
+  // G2 § 16: the recipes of whoever is signed in.
   describe('at the recipes', () => {
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
     });
 
-    it('opens «Mis recetas» from its tab, with no «Volver»', async () => {
+    it('opens «Tu recetario» from its tab, and «Mis recetas» from it, which goes back to it', async () => {
+      const back = () => within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' });
       await renderSignedInAt('/', true);
 
       fireEvent.click(screen.getByRole('link', { name: 'Recetario' }));
+      const cookbook = await screen.findByRole('heading', { level: 1, name: 'Tu recetario' });
+      expect(window.location.pathname).toBe('/cookbook');
+      expect(document.activeElement).toBe(cookbook);
+      expect(back()).toBeNull();
+      fireEvent.click(screen.getByRole('link', { name: 'Mis recetas' }));
 
       const title = await screen.findByRole('heading', { level: 1, name: 'Mis recetas' });
       expect(window.location.pathname).toBe('/recipes');
       expect(document.activeElement).toBe(title);
-      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+      expect(back()?.getAttribute('href')).toBe('/cookbook');
     });
 
     it('opens the page of a recipe, whose «Volver» goes to «Mis recetas»', async () => {
@@ -1342,6 +1349,47 @@ describe('App', () => {
     });
   });
 
+  // c1 to c9 of M4: the collections of whoever is signed in.
+  describe('at the collections', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+    const back = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+
+    it('opens one, whose «Volver» goes to «Tu recetario»', async () => {
+      await renderSignedInAt('/collections/dinners', true);
+
+      await screen.findByText(/cargando la colección/);
+      expect(back().getAttribute('href')).toBe('/cookbook');
+    });
+
+    it('opens the form of a new one, and not the page of one called «new»', async () => {
+      await renderSignedInAt('/collections/new', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Nueva colección' });
+      expect(back().getAttribute('href')).toBe('/cookbook');
+    });
+
+    it('goes back from its form to its page', async () => {
+      await renderSignedInAt('/collections/dinners/edit', true);
+
+      await screen.findByText(/cargando la colección/);
+      expect(back().getAttribute('href')).toBe('/collections/dinners');
+    });
+
+    it.each(['/collections/new', '/collections/one', '/collections/one/edit'])(
+      'sends whoever is signed out from %s to c1, with the way back to it',
+      async (path) => {
+        await renderSignedOutAt(path);
+
+        await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          `/sign-in?next=${encodeURIComponent(path)}`,
+        );
+      },
+    );
+  });
+
   // The tab bar (D-NAVKEYS): in every screen of the four tabs, with a session or without it, and never
   // while the person writes a recipe, enters their account or changes it.
   describe('the tab bar', () => {
@@ -1358,6 +1406,7 @@ describe('App', () => {
       ['/@marta', 'Explorar'],
       ['/recipes/one', 'Explorar'],
       ['/search', 'Buscar'],
+      ['/cookbook', 'Recetario'],
       ['/recipes', 'Recetario'],
       ['/settings', 'Perfil'],
     ])('at %s, without a session, says that %s is open', async (path, tab) => {
@@ -1380,16 +1429,29 @@ describe('App', () => {
         window.history.pushState(FROM_SEARCH_STATE, '', '/recipes/three');
       });
       expect(open()).toBe('Buscar');
+
+      act(() => {
+        window.history.pushState(FROM_COOKBOOK_STATE, '', '/recipes/four');
+      });
+      expect(open()).toBe('Recetario');
     });
 
-    it.each(['/recipes/new', '/recipes/one/edit', '/settings/alias'])(
-      'is not there at %s',
-      async (path) => {
-        await renderSignedInAt(path, true);
+    it('says that a collection is of «Recetario»', async () => {
+      await renderSignedInAt('/collections/one', true);
+      expect(open()).toBe('Recetario');
+    });
 
-        expect(bar()).toBeNull();
-      },
-    );
+    it.each([
+      '/recipes/new',
+      '/recipes/one/edit',
+      '/collections/new',
+      '/collections/one/edit',
+      '/settings/alias',
+    ])('is not there at %s', async (path) => {
+      await renderSignedInAt(path, true);
+
+      expect(bar()).toBeNull();
+    });
 
     it.each(['/sign-in', '/sign-up', '/reset-password'])('is not there at %s', async (path) => {
       await renderSignedOutAt(path);
@@ -1412,7 +1474,7 @@ describe('App', () => {
 
     // s1 of M4: nobody is sent away from a tab that they have just pressed.
     it.each([
-      ['Recetario', '/recipes'],
+      ['Recetario', '/cookbook'],
       ['Perfil', '/settings'],
     ])('without a session, «%s» offers signing in and coming back to it', async (tab, path) => {
       await renderSignedOutAt('/');

@@ -190,8 +190,9 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
       inject: [RECIPE_REPOSITORY, EmptyPhotoBin],
     },
   ],
-  // For deleting an account, which leaves the photos of its recipes behind.
-  exports: [EmptyPhotoBin],
+  // The first, for deleting an account, which leaves the photos of its recipes behind. The second, for
+  // the collections, which show the same cards.
+  exports: [EmptyPhotoBin, RecipeViews],
 })
 export class RecipesModule implements OnModuleInit {
   constructor(private readonly host: HttpAdapterHost<FastifyAdapter>) {}

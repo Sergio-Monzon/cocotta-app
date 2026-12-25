@@ -1,0 +1,57 @@
+import type { ReactNode } from 'react';
+import { FormattedMessage } from 'react-intl';
+import { Link as RouteLink } from 'wouter';
+
+import { Icon } from '../../shared/ui/atoms/icon/icon';
+import { Fact, Facts } from '../recipes/recipe-facts';
+import styles from './collection-row.module.css';
+
+/** Between what is seen apart, for the name of the link. */
+const SPACE = ' ';
+
+interface CollectionRowProps {
+  href: string;
+  /** What its entry of the history carries, such as which screen opened it. */
+  state?: object;
+  name: ReactNode;
+  /** How many recipes it has. Absent while nobody knows. */
+  count?: number | undefined;
+  /** Who sees it. Absent where everything is public. */
+  isPublic?: boolean;
+}
+
+/**
+ * A row that opens a list of recipes, such as a collection (c1 of M4): a single link, as wide as the
+ * row. Its name is all that it says.
+ */
+export function CollectionRow({ href, state, name, count, isPublic }: CollectionRowProps) {
+  return (
+    <RouteLink href={href} state={state} className={styles.row}>
+      <span className={styles.about}>
+        <span className={styles.name}>{name}</span>
+        {count !== undefined && (
+          <>
+            {SPACE}
+            <Facts>
+              <span>
+                <FormattedMessage id="coleccion.cuantas" values={{ n: count }} />
+              </span>
+              {SPACE}
+              {isPublic !== undefined && <WhoSeesIt isPublic={isPublic} />}
+            </Facts>
+          </>
+        )}
+      </span>
+      <Icon name="chevron-right" />
+    </RouteLink>
+  );
+}
+
+/** «Pública» or «Privada», with its icon: never only one of them. */
+export function WhoSeesIt({ isPublic }: { isPublic: boolean }) {
+  return (
+    <Fact icon={isPublic ? 'globe' : 'lock'}>
+      <FormattedMessage id="receta.visibilidad" values={{ publica: isPublic ? 'si' : 'no' }} />
+    </Fact>
+  );
+}

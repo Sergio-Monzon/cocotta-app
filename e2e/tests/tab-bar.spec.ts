@@ -25,8 +25,8 @@ test('goes from tab to tab, and signing in comes back to the one that asked for 
   await page.getByRole('link', { name: 'Iniciar sesión' }).click();
   await expect(bar).toHaveCount(0);
   await signInWith(page, await readmeCredentials());
-  await expect(page).toHaveURL(`${WEB_URL}/recipes`);
-  await expect(title).toHaveText('Mis recetas');
+  await expect(page).toHaveURL(`${WEB_URL}/cookbook`);
+  await expect(page.getByRole('link', { name: /^Mis recetas/ })).toBeVisible();
 });
 
 test('leads to the public profile once there is one', async ({ page, request }) => {

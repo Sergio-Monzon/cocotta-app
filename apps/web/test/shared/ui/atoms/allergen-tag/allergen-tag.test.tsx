@@ -93,6 +93,18 @@ describe('AllergenTag', () => {
       expect(tag.textContent).toBe('Contiene: gluten, huevo y leche');
     });
 
+    // D-CARDALLERGENS: in a list of recipes, the same words with nothing around them.
+    it('says the same without its box nor its band when it is plain', () => {
+      const allergens = ['gluten', 'milk'] as const;
+      const plain = renderTag(<AllergenTag plain kind="contains" allergens={allergens} more />);
+
+      expect(plain.textContent).toBe(
+        renderTag(<AllergenTag kind="contains" allergens={allergens} more />).textContent,
+      );
+      expect(plain.children).toHaveLength(2);
+      expect(plain.firstElementChild?.outerHTML).toBe(drawingOf('alergeno'));
+    });
+
     it('names each of the 14 allergens of annex II with its text from the catalog', () => {
       for (const [allergen, name] of ANNEX_II) {
         const tag = renderTag(<AllergenTag kind="contains" allergens={[allergen]} />);

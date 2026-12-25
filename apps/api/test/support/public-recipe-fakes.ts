@@ -9,6 +9,7 @@ export function fakePublicRecipes(
   recipes: readonly PublicRecipe[] = [],
   next: string | null = null,
   total?: number,
+  collectors: readonly string[] = [],
 ): PublicRecipes & { asked: PublicRecipeFilter[]; counted: PublicRecipeFilter[] } {
   const asked: PublicRecipeFilter[] = [];
   const counted: PublicRecipeFilter[] = [];
@@ -19,6 +20,7 @@ export function fakePublicRecipes(
       asked.push(filter);
       return Promise.resolve({ recipes, next });
     },
+    hasCollections: (alias) => Promise.resolve(collectors.includes(alias)),
     find: (id) => Promise.resolve(recipes.find((recipe) => recipe.id === id)),
     count: (filter) => {
       counted.push(filter);

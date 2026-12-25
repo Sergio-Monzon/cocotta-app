@@ -21,8 +21,8 @@ const ANNEX_II: readonly Allergen[] = [
   'molluscs',
 ];
 
-// The allergen tag of G2 § 10 (23a-23d), on the recipe and in «Cocinar ahora». The line of the
-// recipe card waits for M3 (D-CARDALLERGEN).
+// The allergen tag of G2 § 10 (23a-23d), on the recipe and in «Cocinar ahora». In a list of recipes
+// it goes `plain` (D-CARDALLERGENS).
 const meta = {
   title: 'Atoms/AllergenTag',
   component: AllergenTag,
@@ -45,6 +45,11 @@ export const ContainsSeveral: Story = {
 /** The 14 of annex II, in one tag that wraps its text. */
 export const EveryAllergen: Story = {
   args: { kind: 'contains', allergens: ANNEX_II },
+};
+
+/** In a list of recipes: the same words, without the box. */
+export const Plain: Story = {
+  args: { kind: 'contains', allergens: ANNEX_II, more: true, plain: true },
 };
 
 /** «Sin alérgenos declarados…», as 23d: the same neutral form, never a green check. */

@@ -89,7 +89,7 @@ describe('RecipePhoto (G2 § 16)', () => {
   // D-NOPHOTO: an adornment, which no one hears, and the same on every screen.
   it('draws the plate of the recipe on its cloth, in every size', () => {
     const { cloth, plate } = drawingsOf('one');
-    for (const size of ['thumb', 'card', 'detail'] as const) {
+    for (const size of ['thumb', 'detail'] as const) {
       const { container, unmount } = renderPhoto({ src: null, recipeId: 'one', alt: '', size });
       const drawn = [...container.querySelectorAll('img')];
 

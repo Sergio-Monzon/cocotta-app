@@ -28,6 +28,8 @@ export interface PublicRecipeFilter {
   readonly without?: readonly Allergen[] | undefined;
   /** In its stored form. */
   readonly alias?: string | undefined;
+  /** The id of a public collection. Of a private one, there are none. */
+  readonly collection?: string | undefined;
   /** The `next` of the page before. */
   readonly after?: string | undefined;
 }
@@ -49,6 +51,8 @@ export interface PublicRecipes {
   find(id: string): Promise<PublicRecipe | undefined>;
   /** How many there are in every page together. */
   count(filter: Omit<PublicRecipeFilter, 'after'>): Promise<number>;
+  /** Whether an alias has a public collection with some public recipe, also of other people. */
+  hasCollections(alias: string): Promise<boolean>;
 }
 
 export const PUBLIC_RECIPES = Symbol('PUBLIC_RECIPES');
