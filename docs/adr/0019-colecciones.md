@@ -59,6 +59,7 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 - **Quien solo tiene colecciones también tiene perfil,** aunque no haya publicado ninguna receta, porque la página de su colección enlaza a él. Cambia lo que decía ADR-0018 § 1, que pedía una receta publicada.
 - **Las recetas van por fecha de publicación,** como en todas las listas públicas, y no por cuándo se guardaron. Así sirve la misma consulta, con sus páginas.
 - **`Cache-Control: no-store`,** así que una colección que se vuelve privada desaparece en la siguiente petición.
+- **En la web, la colección y el perfil llegan enteros o no llegan.** El perfil pide a la vez sus datos y sus colecciones: si una petición falla, ofrece reintentar, y nada empuja las recetas hacia abajo cuando ya se están leyendo.
 
 ## Alternativas descartadas
 

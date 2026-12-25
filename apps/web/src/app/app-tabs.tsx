@@ -32,7 +32,7 @@ const HREFS = {
 } as const satisfies Record<Tab, string>;
 
 /** The tab of each address that has the bar. The first one that matches counts. */
-const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 'recipe'])[] = [
+const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 'by-origin'])[] = [
   ['/', 'explore'],
   [EXPLORE_LATEST_PATH, 'explore'],
   [EXPLORE_QUICK_PATH, 'explore'],
@@ -42,15 +42,18 @@ const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 
   [RECIPES_PATH, 'recipes'],
   // Creating a collection has no bar, as writing a recipe below.
   [NEW_COLLECTION_PATH, 'none'],
-  [COLLECTION_PATH, 'recipes'],
+  [COLLECTION_PATH, 'by-origin'],
   // Writing a recipe has no bar. The next pattern would take it for the id of one.
   [NEW_RECIPE_PATH, 'none'],
-  [RECIPE_PATH, 'recipe'],
+  [RECIPE_PATH, 'by-origin'],
   [SETTINGS_PATH, 'profile'],
 ];
 
-/** The tab of a recipe is where its «Volver» goes. Nobody knows it until the session is known. */
-function tabOfRecipe(status: SessionState['status'], state: unknown): Tab | undefined {
+/**
+ * The tab of a recipe, or of a collection, is where its «Volver» goes. Nobody knows it until the session
+ * is known.
+ */
+function tabByOrigin(status: SessionState['status'], state: unknown): Tab | undefined {
   if (openedFromSearch(state)) return 'search';
   if (openedFromCookbook(state)) return 'recipes';
   if (openedFromCard(state) || status === 'signed-out') return 'explore';
@@ -70,7 +73,7 @@ export function AppTabs() {
   if (tab === 'none') return null;
   return (
     <div className={styles.tabs}>
-      <TabBar current={tab === 'recipe' ? tabOfRecipe(status, state) : tab} hrefs={HREFS} />
+      <TabBar current={tab === 'by-origin' ? tabByOrigin(status, state) : tab} hrefs={HREFS} />
     </div>
   );
 }

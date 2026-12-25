@@ -450,9 +450,13 @@ describe('a collection of one’s own (c7)', () => {
     const { answers } = openAt('/collections/dinners', { [THEIRS]: offline });
     await screen.findByText(/no hemos podido cargar la colección/);
 
+    // Nor is it a public one of someone else.
     answers[THEIRS] = refusal('COLLECTION_NOT_FOUND', 404);
+    answers['GET /public/collections/dinners'] = refusal('COLLECTION_NOT_FOUND', 404);
+    answers['GET /public/recipes?collection=dinners'] = json({ recipes: [], next: null });
+    button('Reintentar').focus();
     fireEvent.click(button('Reintentar'));
-    expect(await heading('Colección no disponible')).toBeDefined();
+    expect(await heading('Colección no disponible')).toBe(document.activeElement);
     expect(screen.getByText('Puede que la hayan borrado o que ya no sea pública.')).toBeDefined();
     expect(link('Ver otras recetas').getAttribute('href')).toBe('/');
     expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).toBeNull();

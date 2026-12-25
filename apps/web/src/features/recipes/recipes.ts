@@ -119,6 +119,8 @@ export async function loadPublicRecipe(
 /** Which public recipes a list asks for. Each part narrows it. */
 interface PublicRecipesQuery {
   readonly alias?: string | undefined;
+  /** The id of a public collection. */
+  readonly collection?: string | undefined;
   readonly maxMinutes?: number | undefined;
   /** The `next` of the page before. */
   readonly after?: string | undefined;
@@ -145,10 +147,11 @@ export async function searchPublicRecipes(
 /** A page of what anyone published, the last one first, or nothing if it failed. */
 export async function loadPublicRecipes(
   { client, reportError }: Dependencies,
-  { alias, maxMinutes, after }: PublicRecipesQuery = {},
+  { alias, collection, maxMinutes, after }: PublicRecipesQuery = {},
 ): Promise<PublicRecipePage | undefined> {
   const query = {
     ...(alias === undefined ? {} : { alias }),
+    ...(collection === undefined ? {} : { collection }),
     ...(maxMinutes === undefined ? {} : { maxMinutes: String(maxMinutes) }),
     ...(after === undefined ? {} : { after }),
   };

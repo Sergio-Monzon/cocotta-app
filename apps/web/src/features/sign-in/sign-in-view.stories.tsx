@@ -36,7 +36,9 @@ type Story = StoryObj<typeof meta>;
 export const AtRest: Story = {};
 
 /** n2 of M4: from a recipe that is not available. */
-export const FromUnavailableRecipe: Story = { args: { checksRecipe: true } };
+export const FromUnavailableRecipe: Story = { args: { checks: 'recipe' } };
+
+export const FromUnavailableCollection: Story = { args: { checks: 'collection' } };
 
 /** c2: the neutral error, which never says which field was wrong (AUTH-2). */
 export const WrongCredentials: Story = { args: { errorId: 'sesion.iniciar.error' } };

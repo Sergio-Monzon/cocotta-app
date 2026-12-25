@@ -17,6 +17,11 @@ import styles from './sign-in-view.module.css';
  */
 export type SignInArrivalId = Extract<MessageId, 'sesion.cerrada' | 'cuenta.borrada'>;
 
+const CHECK_LEADS = {
+  recipe: 'sesion.iniciar.receta',
+  collection: 'sesion.iniciar.coleccion',
+} as const satisfies Record<string, MessageId>;
+
 export interface SignInViewProps {
   /** While it signs in: «Iniciar sesión» is inactive, and «Info: iniciando sesión…» says so (c3). */
   sending: boolean;
@@ -24,8 +29,8 @@ export interface SignInViewProps {
   errorId?: SignInErrorId | undefined;
   /** An «Info:» of how the person arrived, in the same place, until they send the form. */
   arrivalId?: SignInArrivalId | undefined;
-  /** The person comes from a recipe that is not available, and signs in to know if it is theirs. */
-  checksRecipe?: boolean;
+  /** What is not available where the person comes from, who signs in to know if it is theirs. */
+  checks?: 'recipe' | 'collection' | undefined;
   /**
    * The email that the field starts with, as the one written on c4 when it created the account and
    * could not sign it in (D-SIGNUPAFTER201). The field keeps what the person writes after it.
@@ -53,7 +58,7 @@ export function SignInView({
   sending,
   errorId,
   arrivalId,
-  checksRecipe = false,
+  checks,
   email,
   onSubmit,
   onForgotPassword,
@@ -88,10 +93,7 @@ export function SignInView({
 
   return (
     <form noValidate onSubmit={send} onClickCapture={forgot}>
-      <FormPage
-        titleId="sesion.iniciar.titulo"
-        leadId={checksRecipe ? 'sesion.iniciar.receta' : undefined}
-      >
+      <FormPage titleId="sesion.iniciar.titulo" leadId={checks && CHECK_LEADS[checks]}>
         <FormPageGroup>
           <TextField
             kind="email"

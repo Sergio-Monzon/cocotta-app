@@ -11,6 +11,8 @@ const SPACE = ' ';
 
 interface CollectionRowProps {
   href: string;
+  /** It is about to open here, and not in another tab. */
+  onOpen?: () => void;
   /** What its entry of the history carries, such as which screen opened it. */
   state?: object;
   name: ReactNode;
@@ -24,9 +26,9 @@ interface CollectionRowProps {
  * A row that opens a list of recipes, such as a collection (c1 of M4): a single link, as wide as the
  * row. Its name is all that it says.
  */
-export function CollectionRow({ href, state, name, count, isPublic }: CollectionRowProps) {
+export function CollectionRow({ href, state, onOpen, name, count, isPublic }: CollectionRowProps) {
   return (
-    <RouteLink href={href} state={state} className={styles.row}>
+    <RouteLink href={href} state={state} onClick={onOpen} className={styles.row}>
       <span className={styles.about}>
         <span className={styles.name}>{name}</span>
         {count !== undefined && (
@@ -36,8 +38,12 @@ export function CollectionRow({ href, state, name, count, isPublic }: Collection
               <span>
                 <FormattedMessage id="coleccion.cuantas" values={{ n: count }} />
               </span>
-              {SPACE}
-              {isPublic !== undefined && <WhoSeesIt isPublic={isPublic} />}
+              {isPublic !== undefined && (
+                <>
+                  {SPACE}
+                  <WhoSeesIt isPublic={isPublic} />
+                </>
+              )}
             </Facts>
           </>
         )}

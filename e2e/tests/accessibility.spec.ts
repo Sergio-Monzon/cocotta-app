@@ -132,11 +132,43 @@ const STATES = [
       await page.route(/\/public\/profiles\//, (route) =>
         route.fulfill({
           headers: { 'access-control-allow-origin': WEB_URL },
-          json: { alias: 'marta_cocina', recipeCount: 5 },
+          json: route.request().url().endsWith('/collections')
+            ? { collections: [{ id: 'oven', name: 'Para el horno', recipeCount: 5 }] }
+            : { alias: 'marta_cocina', recipeCount: 5 },
         }),
       );
       await page.goto('/@marta_cocina');
       await expect(page.getByText('5 recetas publicadas')).toBeVisible();
+      await expect(page.getByRole('link', { name: /Para el horno/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'on a public collection of someone else (c11)',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED);
+      await page.route(/\/public\/collections\/oven$/, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': WEB_URL },
+          json: {
+            id: 'oven',
+            name: 'Para el horno',
+            alias: 'marta_cocina',
+            description: 'Lo que hago los domingos.',
+            recipeCount: 1,
+          },
+        }),
+      );
+      await page.goto('/collections/oven');
+      await expect(page.getByText('Lo que hago los domingos.')).toBeVisible();
+    },
+  },
+  {
+    name: 'on a collection that is not available (c12)',
+    async reach(page: Page) {
+      await page.goto('/collections/6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f');
+      await expect(
+        page.getByRole('main').getByRole('link', { name: 'Iniciar sesión' }),
+      ).toBeVisible();
     },
   },
   {

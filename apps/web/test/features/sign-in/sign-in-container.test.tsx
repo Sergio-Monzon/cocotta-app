@@ -6,6 +6,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import { GuestRoute } from '../../../src/app/route-guard';
 import {
   ACCOUNT_DELETED_STATE,
+  CHECK_COLLECTION_STATE,
   CHECK_RECIPE_STATE,
   SIGNED_OUT_STATE,
   typedEmailState,
@@ -498,6 +499,11 @@ describe('c1 from a recipe that is not available', () => {
   it('says what signing in is for', async () => {
     await openInHistory(CHECK_RECIPE_STATE);
     expect(screen.getByText(LEAD)).toBeDefined();
+  });
+
+  it('says it of a collection too', async () => {
+    await openInHistory(CHECK_COLLECTION_STATE);
+    expect(screen.getByText('Al entrar, comprobaremos si puedes ver la colección.')).toBeDefined();
   });
 
   it('says nothing of it from anywhere else', async () => {

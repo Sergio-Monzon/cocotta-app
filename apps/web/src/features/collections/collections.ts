@@ -4,17 +4,21 @@
 import {
   collectionListResponseSchema,
   collectionResponseSchema,
+  publicCollectionListResponseSchema,
+  publicCollectionResponseSchema,
   recipeCollectionsResponseSchema,
   type CollectionListResponse,
   type CollectionRequest,
   type CollectionResponse,
+  type PublicCollectionListResponse,
+  type PublicCollectionResponse,
   type RecipeCollectionsResponse,
   type SaveInCollectionsRequest,
 } from '@cocotta/contracts';
 
 import { apiErrorCode } from '../../shared/api/api-error-code';
 import type { ApiClient } from '../../shared/api/client';
-import { replyOf, type Reply } from '../../shared/api/reply';
+import { publicDeadline, replyOf, type Reply } from '../../shared/api/reply';
 import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
@@ -127,6 +131,45 @@ export async function loadCollection(
   );
   if (answer.ok) return { kind: 'loaded', collection: answer.body };
   return { kind: answer.code === NOT_FOUND ? 'missing' : 'failed' };
+}
+
+export type PublicCollectionOutcome =
+  | { readonly kind: 'loaded'; readonly collection: PublicCollectionResponse }
+  /** Nobody can see it: it is private, it was deleted or it never was (ADR-0019). */
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'failed' };
+
+/** A public collection as anyone sees it, without its recipes, which `loadPublicRecipes` brings. */
+export async function loadPublicCollection(
+  { client, reportError }: Dependencies,
+  id: string,
+): Promise<PublicCollectionOutcome> {
+  const answer = await answerOf(
+    reportError,
+    client.GET('/public/collections/{id}', { params: { path: { id } }, signal: publicDeadline() }),
+    publicCollectionResponseSchema,
+  );
+  if (answer.ok) return { kind: 'loaded', collection: answer.body };
+  return { kind: answer.code === NOT_FOUND ? 'missing' : 'failed' };
+}
+
+/** A public collection in the list of a profile. */
+export type PublicCollectionSummary = PublicCollectionListResponse['collections'][number];
+
+/** The public collections of an alias that have something to show, or nothing if it failed. */
+export async function loadPublicCollectionsOf(
+  { client, reportError }: Dependencies,
+  alias: string,
+): Promise<readonly PublicCollectionSummary[] | undefined> {
+  const answer = await answerOf(
+    reportError,
+    client.GET('/public/profiles/{alias}/collections', {
+      params: { path: { alias } },
+      signal: publicDeadline(),
+    }),
+    publicCollectionListResponseSchema,
+  );
+  return answer.ok ? answer.body.collections : undefined;
 }
 
 export type SaveCollectionOutcome =

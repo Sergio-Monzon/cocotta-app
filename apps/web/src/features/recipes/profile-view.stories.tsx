@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
+import { ProfileCollections } from '../collections/profile-collections';
 import { ProfileUnavailableView, ProfileView, ProfileWaitingView } from './profile-view';
 import { RecipePagesView } from './recipe-pages-view';
 import type { RecipePages } from './use-recipe-pages';
@@ -61,6 +62,37 @@ type Story = StoryObj<typeof meta>;
 
 /** u1 */
 export const Published: Story = {};
+
+const collections = [
+  { id: '1', name: 'Para el horno', recipeCount: 5 },
+  { id: '2', name: 'Meriendas de domingo', recipeCount: 1 },
+  { id: '3', name: 'Lo que cocino cuando no queda nada en la nevera', recipeCount: 12 },
+];
+
+/** c10 */
+export const WithCollections: Story = {
+  args: { collections: <ProfileCollections collections={collections} recipesShown={2} /> },
+};
+
+/** c10, with more than three. */
+export const WithManyCollections: Story = {
+  args: {
+    collections: (
+      <ProfileCollections
+        collections={[...collections, { id: '4', name: 'Navidad', recipeCount: 8 }]}
+        recipesShown={2}
+      />
+    ),
+  },
+};
+
+/** Whoever published no recipe, but has a public collection of others'. */
+export const OnlyCollections: Story = {
+  args: {
+    profile: { alias: 'marta_cocina', recipeCount: 0 },
+    collections: <ProfileCollections collections={collections.slice(0, 1)} recipesShown={0} />,
+  },
+};
 
 export const BringingMore: Story = {
   args: {

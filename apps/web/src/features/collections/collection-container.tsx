@@ -8,6 +8,7 @@ import { ScreenInPlace } from '../../shared/ui/screen/screen-focus';
 import { usePages } from '../recipes/use-pages';
 import { useCollectionNotice } from './collection-handover';
 import { loadCollection, saveInCollections } from './collections';
+import { PublicCollectionContainer } from './public-collection-container';
 import {
   CollectionUnavailableView,
   CollectionView,
@@ -68,8 +69,15 @@ export function CollectionContainer({ id, client, reportError }: CollectionConta
     setMarks((all) => ({ ...all, [recipeId]: { out: out === outcome.ok, failed: !outcome.ok } }));
   }
 
+  // Someone else's, if it is public. Otherwise the page says that it is not there (c12 of M4).
+  if (first?.missing === true) {
+    const collection = (
+      <PublicCollectionContainer id={id} client={client} reportError={reportError} />
+    );
+    // «Reintentar» had the focus, and there was no title to give it to until now.
+    return retrying ? <ScreenInPlace>{collection}</ScreenInPlace> : collection;
+  }
   const screen = () => {
-    if (first?.missing === true) return <CollectionUnavailableView />;
     // It takes the place of the collection, whose button had the focus.
     if (missing) {
       return (

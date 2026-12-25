@@ -65,6 +65,9 @@ export const ACCOUNT_DELETED_STATE = Object.freeze({ cocotta: 'account-deleted' 
  */
 export const CHECK_RECIPE_STATE = Object.freeze({ cocotta: 'check-recipe' });
 
+/** The same, from a collection that is not available. */
+export const CHECK_COLLECTION_STATE = Object.freeze({ cocotta: 'check-collection' });
+
 /** Whether the state of the history carries the mark `cocotta` of one of the states above. */
 function marked(state: unknown, mark: string): boolean {
   return (
@@ -82,9 +85,10 @@ export function arrivedAccountDeleted(state: unknown): boolean {
   return marked(state, ACCOUNT_DELETED_STATE.cocotta);
 }
 
-/** Whether c1 opens from a recipe that is not available, from the state of the history. */
-export function arrivedToCheckRecipe(state: unknown): boolean {
-  return marked(state, CHECK_RECIPE_STATE.cocotta);
+/** What the person signs in to look for, if c1 opens from something that is not available. */
+export function arrivedToCheck(state: unknown): 'recipe' | 'collection' | undefined {
+  if (marked(state, CHECK_RECIPE_STATE.cocotta)) return 'recipe';
+  return marked(state, CHECK_COLLECTION_STATE.cocotta) ? 'collection' : undefined;
 }
 
 const TYPED_EMAIL = 'typed-email';

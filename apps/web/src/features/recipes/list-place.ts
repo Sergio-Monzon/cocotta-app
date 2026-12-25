@@ -4,7 +4,7 @@
 // one of them may no longer be public.
 
 export interface ListPlace {
-  /** The id of the recipe that the person opened. */
+  /** The id of what the person opened: a recipe, or a collection of the same page. */
   readonly opened: string;
   /** How many recipes the list had. */
   readonly shown: number;
