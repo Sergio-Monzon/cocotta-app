@@ -47,16 +47,20 @@ export type PublicRecipeSummary = PublicRecipeListResponse['recipes'][number];
 /** A page of a list of them, and where the next one starts, if there is any. */
 export type PublicRecipePage = PublicRecipeListResponse;
 
-/** The recipes of whoever is signed in, the last one saved first, or nothing if it failed. */
-export async function loadRecipes({
-  client,
-  reportError,
-}: Dependencies): Promise<readonly RecipeSummary[] | undefined> {
-  const reply = await replyOf(client.GET('/recipes'));
+/**
+ * A page of the recipes of whoever is signed in, the last one saved first, or nothing if it failed.
+ * `after` is the `next` of the page before.
+ */
+export async function loadRecipes(
+  { client, reportError }: Dependencies,
+  after?: string,
+): Promise<RecipeListResponse | undefined> {
+  const query = after === undefined ? {} : { after };
+  const reply = await replyOf(client.GET('/recipes', { params: { query } }));
   if (reply === 'unanswered') return undefined;
   if (reply !== 'unreadable' && !reply.response.ok) return undefined;
   const list = recipeListResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
-  if (list.success) return list.data.recipes;
+  if (list.success) return list.data;
   reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
   return undefined;
 }

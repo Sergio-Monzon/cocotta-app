@@ -9,7 +9,6 @@ import type { CollectionRepository, StoredCollection } from '../ports/collection
 
 /** A collection for its owner. */
 export interface CollectionView extends Omit<StoredCollection, 'recipes'> {
-  readonly recipeCount: number;
   readonly recipes: {
     readonly id: string;
     readonly recipe:
@@ -21,19 +20,21 @@ export interface CollectionView extends Omit<StoredCollection, 'recipes'> {
   }[];
 }
 
-/** A collection of the account, with the recipes that it can still see and a hole for each other one. */
+/**
+ * A collection of the account with a page of its recipes: those that it can still see, and a hole for
+ * each other one.
+ */
 export class GetMyCollection {
   constructor(
     private readonly collections: CollectionRepository,
     private readonly views: RecipeViews,
   ) {}
 
-  async execute(account: SignedInAccount, id: string): Promise<CollectionView> {
-    const collection = await this.collections.find(account.id, id);
+  async execute(account: SignedInAccount, id: string, after?: string): Promise<CollectionView> {
+    const collection = await this.collections.find(account.id, id, after);
     if (collection === undefined) throw new CodedError(CODES.COLLECTION_NOT_FOUND);
     return {
       ...collection,
-      recipeCount: collection.recipes.length,
       recipes: await Promise.all(
         collection.recipes.map(async ({ id: recipeId, recipe }) => {
           if (recipe === null) return { id: recipeId, recipe };

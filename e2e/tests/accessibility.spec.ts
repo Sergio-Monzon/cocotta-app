@@ -557,7 +557,11 @@ async function reachRecipes(page: Page, path: string): Promise<void> {
   const dinners = { id: 'dinners', name: 'Cenas rápidas', public: false, recipeCount: 2 };
   const found = { matchedName: null, contains: [], mayContain: [] };
   const answers: Record<string, object> = {
-    '/recipes': { recipes: [row, { ...row, id: 'other', hasSteps: false, published: false }] },
+    '/recipes': {
+      recipes: [row, { ...row, id: 'other', hasSteps: false, published: false }],
+      next: null,
+      total: 2,
+    },
     [`/recipes/${id}`]: RECIPE,
     [`/recipes/${id}/collections`]: { collections: [{ ...dinners, hasRecipe: true }] },
     '/collections': { collections: [dinners] },
@@ -579,6 +583,7 @@ async function reachRecipes(page: Page, path: string): Promise<void> {
         },
         { id: 'gone', recipe: null },
       ],
+      next: null,
     },
     '/ingredients': {
       ingredients: [

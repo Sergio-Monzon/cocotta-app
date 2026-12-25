@@ -83,7 +83,7 @@ describe('the collections of the session', () => {
     const response = await call('POST', '/collections', { ...BODY, name: '  Cenas   rápidas ' });
     expect(response.statusCode).toBe(201);
     const { id } = collectionResponseSchema.parse(response.json());
-    expect(response.json()).toEqual({ ...BODY, id, recipeCount: 0, recipes: [] });
+    expect(response.json()).toEqual({ ...BODY, id, recipeCount: 0, recipes: [], next: null });
 
     const second = await newCollection({ name: 'Para el horno', public: true });
     const list = await call('GET', '/collections');
@@ -114,7 +114,7 @@ describe('the collections of the session', () => {
 
     const response = await call('PUT', `/collections/${id}`, next);
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ ...next, id, recipeCount: 0, recipes: [] });
+    expect(response.json()).toEqual({ ...next, id, recipeCount: 0, recipes: [], next: null });
     const refused = await call('PUT', `/collections/${id}`, { ...next, name: '' });
     expect(refused.json()).toEqual({ statusCode: 400, code: 'COLLECTION_INVALID' });
     expect((await call('GET', `/collections/${id}`)).json()).toMatchObject(next);
@@ -196,6 +196,7 @@ describe('the collections of the session', () => {
         },
         { id: UNKNOWN, recipe: null },
       ],
+      next: null,
     });
   });
 

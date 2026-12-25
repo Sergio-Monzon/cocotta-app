@@ -397,7 +397,11 @@ describe('«Mis recetas» with one that was not saved (rc3)', () => {
 
   it('shows nothing of it to another account', async () => {
     keepUnsaved(ANA, unsaved('a', 'Croquetas'));
-    openForm('/recipes', { 'GET /recipes': json({ recipes: [] }) }, 'bea-uid');
+    openForm(
+      '/recipes',
+      { 'GET /recipes': json({ recipes: [], next: null, total: 0 }) },
+      'bea-uid',
+    );
     await screen.findByText(/Todavía no has guardado/);
     expect(screen.queryByText(/sin guardar/)).toBeNull();
   });

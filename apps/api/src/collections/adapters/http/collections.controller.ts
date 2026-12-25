@@ -2,11 +2,13 @@ import {
   collectionListResponseSchema,
   collectionRequestSchema,
   collectionResponseSchema,
+  pageQuerySchema,
   recipeCollectionsResponseSchema,
   saveInCollectionsRequestSchema,
   type CollectionListResponse,
   type CollectionRequest,
   type CollectionResponse,
+  type PageQuery,
   type RecipeCollectionsResponse,
   type SaveInCollectionsRequest,
 } from '@cocotta/contracts';
@@ -36,6 +38,7 @@ import {
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { ContractBody } from '../../../shared/http/contract-body.js';
+import { ContractQuery } from '../../../shared/http/contract-query.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { CreateCollection } from '../../application/use-cases/create-collection.js';
 import { DeleteCollection } from '../../application/use-cases/delete-collection.js';
@@ -106,16 +109,22 @@ export class CollectionsController {
   @Get('collections/:id')
   @ApiOkResponse({
     description:
-      'A collection of the account with its recipes, the last one saved first. One that was deleted, ' +
-      'or that its author made private, comes with nothing but its id, so that it can be taken out.',
+      'A collection of the account with its recipes, the last one saved first and twenty at most, and ' +
+      'where the next page starts. One that was deleted, or that its author made private, comes with ' +
+      'nothing but its id, so that it can be taken out.',
     standardSchema: collectionResponseSchema,
+  })
+  @ApiBadRequestResponse({
+    description: 'The query is not the one of the contract (REQUEST_QUERY_INVALID).',
+    schema: API_ERROR,
   })
   @ApiNotFoundResponse(NOT_FOUND)
   read(
     @CurrentAccount() account: SignedInAccount,
     @Param('id') id: string,
+    @ContractQuery(pageQuerySchema) { after }: PageQuery,
   ): Promise<CollectionResponse> {
-    return this.getMyCollection.execute(account, id);
+    return this.getMyCollection.execute(account, id, after);
   }
 
   @Put('collections/:id')

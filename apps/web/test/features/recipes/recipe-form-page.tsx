@@ -112,7 +112,7 @@ function openScreens(hook: BaseLocationHook, answers: Record<string, Answer>, ac
   const sent: { key: string; body: unknown }[] = [];
   const all: Record<string, Answer> = {
     'GET /ingredients': search,
-    'GET /recipes': json({ recipes: [] }),
+    'GET /recipes': json({ recipes: [], next: null, total: 0 }),
     [`GET /recipes/${ID}`]: json(SAVED),
     'GET /me': json(ME),
     'POST /recipes': json(SAVED, 201),

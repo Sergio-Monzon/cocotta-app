@@ -81,6 +81,7 @@ paths:
 - **Una colección guarda el identificador de cada receta, nunca una copia** (ADR-0019). Qué recetas ve su dueño lo decide solo `visibleTo`, al guardar y al enseñar: lo público y lo suyo. La fila de una receta borrada se queda a propósito, sin clave foránea.
 - **Lo que lee cualquiera sale solo de las vistas** `public_recipes`, `public_recipe_ingredients`, `public_collections` y `public_collection_recipes`, por los puertos `PublicRecipes` y `PublicCollections`, nunca de una tabla: lo privado no está ahí, así que una consulta nueva no puede enseñarlo. Una columna entra en la vista solo si cualquiera puede verla. Lo que alguien busca va en el cuerpo, nunca en la dirección, que queda en los registros del servidor (ADR-0018 § 8). Cada ruta de `/public` responde con `Cache-Control: no-store`, y lo que no se puede ver responde siempre el mismo 404 (ADR-0018 § 1).
 - **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.
+- **Una lista que puede crecer va por páginas de 20,** con las piezas de `shared/database/pages.ts` y `pageQuerySchema` del contrato: el cursor lleva el instante y el identificador de la última fila vista, y las dos columnas se ordenan de mayor a menor.
 
 ## Migraciones y semillas
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { nextSchema } from '../page.js';
 import { recipeCardSchema } from '../recipes/public-recipes.js';
 
 /**
@@ -26,7 +27,7 @@ export const collectionListResponseSchema = z.object({
   collections: z.array(z.object(collectionShape)),
 });
 
-/** A collection for its owner, with its recipes, the last one saved first (c7). */
+/** A collection for its owner, with a page of its recipes, the last one saved first (c7). */
 export const collectionResponseSchema = z.object({
   ...collectionShape,
   description: z.string(),
@@ -44,6 +45,7 @@ export const collectionResponseSchema = z.object({
         .nullable(),
     }),
   ),
+  next: nextSchema,
 });
 
 /** The same collections, and whether each one has a recipe (c4 and c5). */

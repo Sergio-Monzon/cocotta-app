@@ -94,20 +94,20 @@ export function fakeRecipeRepository({
       return Promise.resolve(changed);
     },
     find: (accountId, id) => Promise.resolve(own(accountId, id)),
-    list: (accountId) =>
-      Promise.resolve(
-        [...rows.values()]
-          .filter((row) => row.accountId === accountId)
-          .map(({ recipe }) => ({
-            id: recipe.id,
-            title: recipe.title,
-            totalMinutes: recipe.totalMinutes,
-            difficulty: recipe.difficulty,
-            hasSteps: recipe.steps.length > 0,
-            photoKey: recipe.photoKey,
-            published: recipe.published,
-          })),
-      ),
+    list: (accountId) => {
+      const recipes = [...rows.values()]
+        .filter((row) => row.accountId === accountId)
+        .map(({ recipe }) => ({
+          id: recipe.id,
+          title: recipe.title,
+          totalMinutes: recipe.totalMinutes,
+          difficulty: recipe.difficulty,
+          hasSteps: recipe.steps.length > 0,
+          photoKey: recipe.photoKey,
+          published: recipe.published,
+        }));
+      return Promise.resolve({ recipes, next: null, total: recipes.length });
+    },
     delete: (accountId, id) => {
       const recipe = own(accountId, id);
       if (recipe === undefined) return Promise.resolve(false);

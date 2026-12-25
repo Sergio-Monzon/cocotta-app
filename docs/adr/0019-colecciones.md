@@ -27,7 +27,7 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 | --- | --- | --- |
 | `GET /collections` | Las de la cuenta, la última creada primero, con cuántas recetas tiene cada una | 200 |
 | `POST /collections` | Crea una con su nombre, su descripción y quién la ve | 201, 400, 429 |
-| `GET /collections/{id}` | Una, con sus recetas, la última guardada primero | 200, 404 |
+| `GET /collections/{id}` | Una, con sus recetas, la última guardada primero, de 20 en 20 | 200, 400, 404 |
 | `PUT /collections/{id}` | Cambia el nombre, la descripción y quién la ve, todo a la vez | 200, 400, 404 |
 | `DELETE /collections/{id}` | La borra | 204, 404 |
 | `GET /recipes/{id}/collections` | Las de la cuenta, y si cada una tiene esa receta | 200 |
@@ -72,7 +72,7 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 ## Consecuencias
 
 - **Un hueco puede quedarse para siempre** si su dueño no lo quita. No molesta a nadie más y ocupa muy poco.
-- **`GET /collections/{id}` trae todas las recetas de una vez,** como `GET /recipes`. Con cientos, la página es muy larga: 100 recetas son 25 pantallas de móvil. El PO aprobó el 25/12/2026 partir las dos en páginas de 20, con «Ver más» (T7e de `odd/tasks/m4-comunidad.md`).
+- **`GET /collections/{id}` y `GET /recipes` van de 20 en 20,** con el mismo cursor que las listas públicas (ADR-0018 § 1), y la web pide más con «Ver más». Lo aprobó el PO el 25/12/2026: con todas de una vez, 100 recetas eran 25 pantallas de móvil. Cada página dice cuántas hay en total, y el cursor lleva la última receta vista: quitar una no hace saltarse otra.
 - **No se puede buscar dentro de una colección.** Queda para después de M4, y el PO quiere valorar antes si es mejor buscar dentro de una o entre todas las propias. Con páginas, tendrá que buscar la API: la web solo tendría las que ya cargó.
 - **Las colecciones de un perfil llegan todas de una vez.** La cuenta del README puede sumar 50 al día; si molestara, habría que partirlas en páginas.
 - **Dos peticiones a la vez pueden pasar la última plaza del día,** como con las recetas (ADR-0017).

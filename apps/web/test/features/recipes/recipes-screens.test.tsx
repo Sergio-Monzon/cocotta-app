@@ -1,5 +1,5 @@
 import type { RecipeListResponse, RecipeResponse } from '@cocotta/contracts';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -83,6 +83,8 @@ const LIST: RecipeListResponse = {
       published: false,
     },
   ],
+  next: null,
+  total: 2,
 };
 
 function line(
@@ -113,7 +115,7 @@ function open(path: string, answers: Record<string, Answer>) {
   vi.stubGlobal(
     'fetch',
     vi.fn((request: Request) => {
-      const key = `${request.method} ${new URL(request.url).pathname}`;
+      const key = `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`;
       requests.push(key);
       const answer = answers[key];
       if (answer === undefined) throw new Error(`No answer for ${key}`);
@@ -186,7 +188,7 @@ describe('«Mis recetas» (rc1 and rc2)', () => {
   });
 
   it('asks to write the first one when there is none', async () => {
-    open('/recipes', { 'GET /recipes': json({ recipes: [] }) });
+    open('/recipes', { 'GET /recipes': json({ recipes: [], next: null, total: 0 }) });
 
     expect(await screen.findByText(/Todavía no has guardado ninguna/)).toBeDefined();
     expect(screen.queryByRole('list')).toBeNull();
@@ -219,6 +221,57 @@ describe('«Mis recetas» (rc1 and rc2)', () => {
     expect(await screen.findByRole('list')).toBeDefined();
     expect(screen.queryByText(/no hemos podido cargar/)).toBeNull();
     expect(requests).toHaveLength(2);
+  });
+
+  // T7e: as the public lists do.
+  const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
+  const FIRST = json({ ...LIST, next, total: 3 });
+  const SECOND = json({
+    recipes: [{ ...LIST.recipes[1], id: 'third', title: 'Pisto' }],
+    next: null,
+    total: 3,
+  });
+
+  it('brings more on request, with the focus on the first new one', async () => {
+    open('/recipes', { 'GET /recipes': FIRST, [`GET /recipes?after=${next}`]: SECOND });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+
+    const added = await screen.findByRole('link', { name: /^Pisto/ });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(document.activeElement).toBe(added);
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
+  });
+
+  it('keeps what it has when more could not come, and tries only that again', async () => {
+    const answers: Record<string, Answer> = {
+      'GET /recipes': FIRST,
+      [`GET /recipes?after=${next}`]: json({}, 500),
+    };
+    const { requests } = open('/recipes', answers);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    answers[`GET /recipes?after=${next}`] = SECOND;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('link', { name: /^Pisto/ })).toBeDefined();
+    expect(requests.filter((one) => one === 'GET /recipes')).toHaveLength(1);
+  });
+
+  it('comes back from a recipe with as many as it had, on the one that was opened', async () => {
+    const answers = { 'GET /recipes': FIRST, [`GET /recipes?after=${next}`]: SECOND };
+    open('/recipes', answers);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    fireEvent.click(await screen.findByRole('link', { name: /^Pisto/ }));
+    cleanup();
+
+    open('/recipes', answers);
+
+    const opened = await screen.findByRole('link', { name: /^Pisto/ });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(document.activeElement).toBe(opened);
   });
 });
 
@@ -506,7 +559,7 @@ describe('deleting a recipe (rc6)', () => {
     const { location } = open(`/recipes/${ID}`, {
       [read]: json(CROQUETAS),
       [remove]: answer,
-      'GET /recipes': json({ recipes: [] }),
+      'GET /recipes': json({ recipes: [], next: null, total: 0 }),
     });
 
     confirm(await askToDelete());
@@ -530,7 +583,7 @@ describe('deleting a recipe (rc6)', () => {
     const { requests } = open(`/recipes/${ID}`, {
       [read]: json(CROQUETAS),
       [remove]: () => new Promise((resolve) => (finish = resolve)),
-      'GET /recipes': json({ recipes: [] }),
+      'GET /recipes': json({ recipes: [], next: null, total: 0 }),
     });
     confirm(await askToDelete());
 

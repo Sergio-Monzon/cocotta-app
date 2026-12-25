@@ -1,11 +1,8 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { FormattedMessage } from 'react-intl';
+import type { RefObject } from 'react';
 
-import { Button } from '../../shared/ui/atoms/button/button';
-import { Status } from '../../shared/ui/molecules/status/status';
-import { RetryButton } from '../../shared/ui/screen/retry-button';
+import { MorePagesView } from './more-pages-view';
+import styles from './more-pages-view.module.css';
 import { RecipeCards } from './recipe-card';
-import styles from './recipe-pages-view.module.css';
 import type { RecipePages } from './use-recipe-pages';
 
 interface RecipePagesViewProps {
@@ -18,62 +15,22 @@ interface RecipePagesViewProps {
   afterRetry?: RefObject<HTMLElement | null> | undefined;
 }
 
-/**
- * A list of public recipes with what it takes to bring more of them. The new ones go after the ones that
- * were there, and the first of them takes the focus, which was on a button that may be gone.
- */
+/** A list of public recipes with what it takes to bring more of them, which go after the others. */
 export function RecipePagesView({
-  pages: { recipes, status, onMore, onRetry },
+  pages,
   byline,
   waitingSaid = false,
   afterRetry,
 }: RecipePagesViewProps) {
-  const list = useRef<HTMLDivElement>(null);
-  const shown = useRef(0);
-  useLayoutEffect(() => {
-    const before = shown.current;
-    shown.current = recipes.length;
-    if (before > 0 && recipes.length > before) list.current?.querySelectorAll('a')[before]?.focus();
-  }, [recipes.length]);
-  const [retrying, setRetrying] = useState(false);
-  const loading = status === 'loading';
-  // The button stays, inactive, while it tries again: whoever pressed it with the keyboard is on it.
-  const retry = status === 'failed' || (loading && retrying);
-  const silent = status === 'ready' || (loading && waitingSaid && recipes.length === 0);
+  const { recipes } = pages;
   return (
-    <div ref={list} className={styles.pages}>
+    <div className={styles.pages}>
       {recipes.length > 0 && <RecipeCards recipes={recipes} byline={byline} />}
-      {/* Its live region is on the page before the message goes in, so that it is announced. */}
-      <div className={silent ? undefined : styles.item}>
-        <Status tone={status === 'failed' ? 'error' : 'info'}>
-          {!silent && <FormattedMessage id={loading ? 'explorar.cargando' : 'explorar.error'} />}
-        </Status>
-      </div>
-      {retry && (
-        <div className={styles.item}>
-          <RetryButton
-            inactive={loading}
-            next={afterRetry}
-            onClick={() => {
-              setRetrying(true);
-              onRetry();
-            }}
-          />
-        </div>
-      )}
-      {onMore !== undefined && !retry && (
-        <div className={styles.item}>
-          <Button
-            variant="secondary"
-            labelId="explorar.ver_mas"
-            inactive={loading}
-            onClick={() => {
-              setRetrying(false);
-              onMore();
-            }}
-          />
-        </div>
-      )}
+      <MorePagesView
+        more={pages}
+        waitingSaid={waitingSaid && recipes.length === 0}
+        afterRetry={afterRetry}
+      />
     </div>
   );
 }

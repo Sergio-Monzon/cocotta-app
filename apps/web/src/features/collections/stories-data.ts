@@ -42,4 +42,5 @@ export const DINNERS: CollectionResponse = {
     },
     { id: 'gone', recipe: null },
   ],
+  next: null,
 };

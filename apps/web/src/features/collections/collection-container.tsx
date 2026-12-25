@@ -1,16 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import type { CollectionResponse } from '@cocotta/contracts';
+import { useRef, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
+import { ScreenInPlace } from '../../shared/ui/screen/screen-focus';
+import { usePages } from '../recipes/use-pages';
 import { useCollectionNotice } from './collection-handover';
-import { loadCollection, saveInCollections, type CollectionOutcome } from './collections';
+import { loadCollection, saveInCollections } from './collections';
 import {
   CollectionUnavailableView,
   CollectionView,
   CollectionWaitingView,
   type RecipeMark,
 } from './collection-view';
+
+type Entry = CollectionResponse['recipes'][number];
+
+/** What a page brings: the collection with some of its recipes, or that it is not there. */
+type CollectionPage =
+  | (CollectionResponse & { readonly missing: false })
+  | { readonly missing: true; readonly recipes: readonly Entry[]; readonly next: null };
+
+const MISSING: CollectionPage = { missing: true, recipes: [], next: null };
 
 interface CollectionContainerProps {
   /** The id of the collection, from the address. */
@@ -23,26 +35,21 @@ interface CollectionContainerProps {
 
 /** The page of a collection of whoever is signed in (c7 of M4), at `/collections/:id`. */
 export function CollectionContainer({ id, client, reportError }: CollectionContainerProps) {
-  const [load, setLoad] = useState<CollectionOutcome | { readonly kind: 'loading' | 'retrying' }>({
-    kind: 'loading',
+  const { recipes, first, last, ...more } = usePages<Entry, CollectionPage>(id, async (after) => {
+    const outcome = await loadCollection({ client, reportError }, id, after);
+    if (outcome.kind === 'failed') return undefined;
+    return outcome.kind === 'missing' ? MISSING : { ...outcome.collection, missing: false };
   });
-  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  // Another tab can delete it at any moment, also before the next page.
+  const [deleted, setDeleted] = useState(false);
+  const missing = deleted || last?.missing === true;
   // What was done with each recipe since the page arrived.
   const [marks, setMarks] = useState<Readonly<Record<string, RecipeMark>>>({});
   // The recipes under way: a second press on one does nothing, and the others do not wait for it. A ref,
   // and not the state, so that it is known before React renders again.
   const busy = useRef(new Set<string>());
-  const notice = useCollectionNotice(load.kind === 'loaded');
-
-  useEffect(() => {
-    let current = true;
-    void loadCollection({ client, reportError }, id).then((outcome) => {
-      if (current) setLoad(outcome);
-    });
-    return () => {
-      current = false;
-    };
-  }, [client, reportError, id, attempt]);
+  const notice = useCollectionNotice(first !== undefined && !missing);
 
   /** Takes a recipe out, or puts it back. */
   async function change(recipeId: string, out: boolean) {
@@ -55,28 +62,38 @@ export function CollectionContainer({ id, client, reportError }: CollectionConta
     busy.current.delete(recipeId);
     // Another tab deleted the whole collection.
     if (!outcome.ok && outcome.stale) {
-      setLoad({ kind: 'missing' });
+      setDeleted(true);
       return;
     }
     setMarks((all) => ({ ...all, [recipeId]: { out: out === outcome.ok, failed: !outcome.ok } }));
   }
 
   const screen = () => {
-    if (load.kind === 'missing') return <CollectionUnavailableView />;
-    if (load.kind !== 'loaded') {
+    if (first?.missing === true) return <CollectionUnavailableView />;
+    // It takes the place of the collection, whose button had the focus.
+    if (missing) {
+      return (
+        <ScreenInPlace>
+          <CollectionUnavailableView />
+        </ScreenInPlace>
+      );
+    }
+    if (first === undefined) {
       return (
         <CollectionWaitingView
-          status={load.kind}
+          status={more.status === 'failed' ? 'failed' : retrying ? 'retrying' : 'loading'}
           onRetry={() => {
-            setLoad({ kind: 'retrying' });
-            setAttempt((count) => count + 1);
+            setRetrying(true);
+            more.onRetry();
           }}
         />
       );
     }
     return (
       <CollectionView
-        collection={load.collection}
+        // How many there are is of the first page, and the marks tell what changed since then.
+        collection={{ ...first, recipes }}
+        more={more}
         saved={notice?.kind === 'saved'}
         marks={marks}
         onRemove={(recipeId) => {
@@ -91,7 +108,7 @@ export function CollectionContainer({ id, client, reportError }: CollectionConta
   return (
     <>
       {screen()}
-      <ArrivalHeard arrived={load.kind === 'loaded' || load.kind === 'missing'} />
+      <ArrivalHeard arrived={first !== undefined} />
     </>
   );
 }

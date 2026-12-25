@@ -374,6 +374,45 @@ describe('/recipes, on a real Postgres', () => {
     expect(new Set(ingredients.map(({ name }) => `Versión ${name}`))).toEqual(new Set([title]));
   });
 
+  // T7e: the same pages as the public lists.
+  it('goes through every page once, although a recipe is saved and another deleted meanwhile', async () => {
+    const { db } = started();
+    // Several at the same instant and others a microsecond apart, as in the public list.
+    const saved = await db
+      .insertInto('recipes')
+      .values(
+        Array.from({ length: 45 }, (_, index) => ({
+          account_id: ANA,
+          title: `Receta ${String(index)}`,
+          steps: [],
+          updated_at: sql<Date>`${`2026-12-23 10:00:00.${String(Math.floor(index / 3)).padStart(6, '0')}+00`}::timestamptz`,
+        })),
+      )
+      .returning('id')
+      .execute();
+    await newRecipe(BODY, 'bea');
+    const page = async (after?: string | null) =>
+      (await call('GET', `/recipes${after ? `?after=${after}` : ''}`)).json<RecipeListResponse>();
+
+    const first = await page();
+    expect(first).toMatchObject({ total: 45 });
+    expect(first.recipes).toHaveLength(20);
+    await newRecipe();
+    // The one where the next page starts can go.
+    await call('DELETE', `/recipes/${first.recipes.at(-1)?.id ?? ''}`);
+    const second = await page(first.next);
+    const third = await page(second.next);
+
+    expect(third).toMatchObject({ next: null, total: 45 });
+    const seen = [first, second, third].flatMap(({ recipes }) => recipes.map(({ id }) => id));
+    expect(seen).toHaveLength(45);
+    expect(new Set(seen)).toEqual(new Set(saved.map(({ id }) => id)));
+    expect((await call('GET', '/recipes?after=ayer')).json()).toEqual({
+      statusCode: 400,
+      code: 'REQUEST_QUERY_INVALID',
+    });
+  });
+
   it('lists the recipes of the account, the last one saved first', async () => {
     const first = await newRecipe({ ...BODY, title: 'Primera' });
     const second = await newRecipe({ ...BODY, title: 'Segunda', steps: [] });
@@ -404,7 +443,11 @@ describe('/recipes, on a real Postgres', () => {
         expect(response.statusCode).toBe(404);
         expect(response.json()).toEqual({ statusCode: 404, code: 'RECIPE_NOT_FOUND' });
       }
-      expect((await call('GET', '/recipes', undefined, 'bea')).json()).toEqual({ recipes: [] });
+      expect((await call('GET', '/recipes', undefined, 'bea')).json()).toEqual({
+        recipes: [],
+        next: null,
+        total: 0,
+      });
       expect(await read(recipe.id)).toEqual(recipe);
     });
   });

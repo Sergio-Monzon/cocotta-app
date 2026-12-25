@@ -20,7 +20,13 @@ const meta = {
       </ScreenFocus>
     ),
   ],
-  args: { collection: DINNERS, saved: false, onRemove: () => undefined, onUndo: () => undefined },
+  args: {
+    collection: DINNERS,
+    more: { status: 'ready', onRetry: () => undefined },
+    saved: false,
+    onRemove: () => undefined,
+    onUndo: () => undefined,
+  },
   argTypes: {
     onRemove: { control: false },
     onUndo: { control: false },
@@ -39,6 +45,14 @@ export const Recipes: Story = {};
 export const Focused: Story = {
   play: ({ canvasElement }) => {
     canvasElement.querySelector<HTMLElement>('li a')?.focus();
+  },
+};
+
+/** The end of a long one: «Ver más» brings the next twenty. */
+export const WithMore: Story = {
+  args: {
+    collection: { ...DINNERS, recipeCount: 47 },
+    more: { status: 'ready', onMore: () => undefined, onRetry: () => undefined },
   },
 };
 

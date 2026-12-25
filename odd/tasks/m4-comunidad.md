@@ -38,7 +38,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
 - [x] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Commits `79124da`, `2e9077c`, `acda723` y `3401517`, y el de «Reintentar» (L62).
 - [ ] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa.
-- [ ] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113.
+- [x] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113 (L65).
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
 **Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
@@ -143,3 +143,8 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Por qué no sola al bajar:** la lista crecería sin pedirlo, no habría un momento claro para mover el foco y sería distinta de las otras listas.
   - **Cómo:** la tanda siguiente empieza tras la última receta mostrada, para no saltarse ninguna después de «Quitar». El total sigue arriba. Con 20 o menos no hay botón, y al acabar desaparece sin mensaje. Al volver de una receta, la lista recupera las que tenía.
 - **L64** · 2026-12-25 · **Un buscador para las recetas guardadas, después de M4.** El PO: «anota el buscador como mejora despues de M4 donde evaluar si el buscador es mejor dentro dde una colección o para buscar recetas entre colecciones».
+- **L65** · 2026-12-25 · **T7e, hecha en local,** en `feat/m4-own-lists-pages`, que sale de la rama del #113. En rojo antes: 2 pruebas de integración y 5 de la web.
+  - **La API:** `GET /recipes` y `GET /collections/{id}` aceptan `after` y responden `next`. La primera dice también `total`, que usa «Tu recetario». El cursor de las listas públicas pasa a `shared/database/pages.ts`, y lo usan las tres.
+  - **La web:** `usePages` sale de `useRecipePages`, y `MorePagesView`, de `RecipePagesView`. Una colección cuenta las recetas de la primera respuesta menos las quitadas, en cualquier página.
+  - **«Volver» desde una receta de «Mis recetas»** ahora va atrás en el historial y deja el foco en su fila, como en las otras listas. Antes abría la lista desde arriba.
+- **L66** · 2026-12-25 · **Revisión de T7e** (`code-review`, medio). Dos arreglos, con su prueba en rojo antes: la tanda siguiente ya no quita el foco a la receta que la persona está usando, y si la colección se borró en otra pestaña, el título de «Colección no disponible» recibe el foco también en la primera carga.

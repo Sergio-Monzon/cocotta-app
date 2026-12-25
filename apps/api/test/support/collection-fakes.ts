@@ -67,7 +67,9 @@ export function fakeCollectionRepository(
           name: row.name,
           description: row.description,
           public: row.public,
+          recipeCount: row.recipes.length,
           recipes: row.recipes.map((recipe) => ({ id: recipe, recipe: cards[recipe] ?? null })),
+          next: null,
         },
       );
     },

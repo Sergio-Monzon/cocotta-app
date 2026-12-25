@@ -1,4 +1,4 @@
-/* What goes under the cards. The live region stays on the page while empty, so each part brings the
+/* What goes under a list. The live region stays on the page while empty, so each part brings the
    space above it. */
 .pages {
   display: flex;

@@ -359,6 +359,8 @@ describe('the whole list of a block', () => {
       expect(screen.getAllByRole('listitem')).toHaveLength(10);
       expect(document.activeElement).toBe(card('3'));
 
+      // As a real press does.
+      screen.getByRole('button', { name: 'Ver más' }).focus();
       fireEvent.click(screen.getByRole('button', { name: 'Ver más' }));
       await act(settle);
       expect(document.activeElement).toBe(card('z'));

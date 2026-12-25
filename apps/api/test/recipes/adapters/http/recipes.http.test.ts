@@ -144,6 +144,8 @@ describe('/recipes, the recipes of the session', () => {
           published: false,
         },
       ],
+      next: null,
+      total: 1,
     });
     const deleted = await call('DELETE', `/recipes/${id}`);
     expect([deleted.statusCode, deleted.body]).toEqual([204, '']);

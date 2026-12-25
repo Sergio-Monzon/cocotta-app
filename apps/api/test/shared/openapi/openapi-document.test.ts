@@ -342,7 +342,7 @@ describe('createOpenApiDocument', () => {
     for (const [method, path, response, request, statuses] of [
       ['get', '/collections', collectionListResponseSchema, undefined, []],
       ['post', '/collections', collectionResponseSchema, collectionRequestSchema, ['400']],
-      ['get', '/collections/{id}', collectionResponseSchema, undefined, ['404']],
+      ['get', '/collections/{id}', collectionResponseSchema, undefined, ['400', '404']],
       [
         'put',
         '/collections/{id}',

@@ -22,8 +22,7 @@ const meta = {
     ),
   ],
   args: {
-    failed: false,
-    onRetry: () => undefined,
+    more: { status: 'ready', onRetry: () => undefined },
     onDiscard: () => undefined,
     recipes: [
       {
@@ -55,7 +54,7 @@ const meta = {
       },
     ],
   },
-  argTypes: { onRetry: { control: false }, onDiscard: { control: false } },
+  argTypes: { more: { control: false }, onDiscard: { control: false } },
 } satisfies Meta<typeof MyRecipesView>;
 
 export default meta;
@@ -92,7 +91,14 @@ export const UnsavedWithoutTitle: Story = {
 
 export const Loading: Story = { args: { recipes: undefined } };
 
-export const Failed: Story = { args: { recipes: undefined, failed: true } };
+export const Failed: Story = {
+  args: { recipes: undefined, more: { status: 'failed', onRetry: () => undefined } },
+};
+
+/** The end of a long list: «Ver más» brings the next twenty. */
+export const WithMore: Story = {
+  args: { more: { status: 'ready', onMore: () => undefined, onRetry: () => undefined } },
+};
 
 /** After deleting one. */
 export const JustDeleted: Story = { args: { deletedTitle: 'Arroz con leche' } };

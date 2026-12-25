@@ -110,14 +110,19 @@ export type CollectionOutcome =
   | { readonly kind: 'missing' }
   | { readonly kind: 'failed' };
 
-/** A collection of whoever is signed in, with its recipes. */
+/**
+ * A collection of whoever is signed in, with a page of its recipes. `after` is the `next` of the page
+ * before.
+ */
 export async function loadCollection(
   { client, reportError }: Dependencies,
   id: string,
+  after?: string,
 ): Promise<CollectionOutcome> {
+  const query = after === undefined ? {} : { after };
   const answer = await answerOf(
     reportError,
-    client.GET('/collections/{id}', { params: { path: { id } } }),
+    client.GET('/collections/{id}', { params: { path: { id }, query } }),
     collectionResponseSchema,
   );
   if (answer.ok) return { kind: 'loaded', collection: answer.body };

@@ -66,6 +66,7 @@ export const DINNERS: CollectionResponse = {
     },
     { id: 'gone', recipe: null },
   ],
+  next: null,
 };
 
 /** Answers each request with what `answers` has for it, and notes it with its body. */
@@ -74,7 +75,7 @@ export function api(answers: Record<string, Answer>) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
-      const key = `${request.method} ${new URL(request.url).pathname}`;
+      const key = `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`;
       const text = await request.clone().text();
       requests.push({ key, body: text === '' ? undefined : (JSON.parse(text) as unknown) });
       const answer = answers[key];

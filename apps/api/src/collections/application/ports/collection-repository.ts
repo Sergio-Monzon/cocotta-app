@@ -18,10 +18,12 @@ export interface CollectedRecipe {
     | null;
 }
 
-export interface StoredCollection extends Omit<CollectionSummary, 'recipeCount'> {
+export interface StoredCollection extends CollectionSummary {
   readonly description: string;
-  /** The last one saved first. */
+  /** The last one saved first, twenty at most. */
   readonly recipes: readonly CollectedRecipe[];
+  /** Where the next page of them starts, or null if this is the last one. */
+  readonly next: string | null;
 }
 
 /** What changes for a recipe, all of it at once. */
@@ -43,7 +45,8 @@ export interface CollectionRepository {
     accountId: string,
     recipeId: string,
   ): Promise<(CollectionSummary & { readonly hasRecipe: boolean })[]>;
-  find(accountId: string, id: string): Promise<StoredCollection | undefined>;
+  /** With the first page of its recipes, or the one that starts at the `next` of the page before. */
+  find(accountId: string, id: string, after?: string): Promise<StoredCollection | undefined>;
   /** In how many seconds each one created in the last 24 hours stops counting, soonest first. */
   createdInLastDay(accountId: string): Promise<readonly number[]>;
   create(accountId: string, collection: CollectionFields): Promise<string>;
