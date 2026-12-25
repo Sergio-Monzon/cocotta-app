@@ -1,5 +1,5 @@
 import type { PublicProfileResponse } from '@cocotta/contracts';
-import { Fragment, useId, useLayoutEffect, useRef } from 'react';
+import { Fragment, useId } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useHistoryState } from 'wouter/use-browser-location';
 
@@ -8,7 +8,7 @@ import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { ViewTabs } from '../../shared/ui/molecules/view-tabs/view-tabs';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import type { PublicCollectionSummary } from '../collections/collections';
-import { ProfileCollections } from '../collections/profile-collections';
+import { PublicCollectionRows } from '../collections/public-collection-rows';
 import styles from './profile-view.module.css';
 import { RecipePagesView } from './recipe-pages-view';
 import {
@@ -18,6 +18,7 @@ import {
   profileHref,
 } from './recipe-routes';
 import type { RecipePages } from './use-recipe-pages';
+import { ViewPanel } from './view-panel';
 
 interface ProfileViewProps {
   profile: PublicProfileResponse;
@@ -44,7 +45,6 @@ export function ProfileView({
   const titleId = useId();
   const both = recipeCount > 0 && collections.length > 0;
   const showsCollections = collections.length > 0 && (inCollections || recipeCount === 0);
-  const view = useViewFocus(showsCollections);
   // The tabs change the entry of the history, which goes on saying where «Volver» goes.
   const state = openedFromCard(useHistoryState<unknown>()) ? FROM_CARD_STATE : undefined;
   const recipesHref = profileHref(alias);
@@ -81,40 +81,31 @@ export function ProfileView({
             state={state}
           />
         )}
-        <section ref={view} tabIndex={-1} aria-labelledby={titleId} className={styles.view}>
-          {/* The tab already shows it. */}
-          <h2 id={titleId} className={both ? styles.heard : styles.heading}>
-            {showsCollections ? (
+        <ViewPanel
+          second={showsCollections}
+          titleId={titleId}
+          titled={!both}
+          title={
+            showsCollections ? (
               <FormattedMessage id="perfil.colecciones" values={{ n: collections.length }} />
             ) : (
               <FormattedMessage id="perfil.recetas" values={{ n: recipeCount }} />
-            )}
-          </h2>
+            )
+          }
+        >
           {showsCollections ? (
-            <ProfileCollections
+            <PublicCollectionRows
               collections={collections}
-              recipesShown={pages.recipes.length}
+              shown={pages.recipes.length}
               titleId={titleId}
             />
           ) : (
             <RecipePagesView pages={pages} byline={false} />
           )}
-        </section>
+        </ViewPanel>
       </div>
     </div>
   );
-}
-
-/** Where the focus goes when the person changes the tab: to what it opens, which is right under it. */
-function useViewFocus(showsCollections: boolean) {
-  const view = useRef<HTMLElement>(null);
-  const shown = useRef(showsCollections);
-  useLayoutEffect(() => {
-    if (shown.current === showsCollections) return;
-    shown.current = showsCollections;
-    view.current?.focus({ preventScroll: true });
-  }, [showsCollections]);
-  return view;
 }
 
 /** The alias, which can go on in another line after each «_» before a word has to break. */

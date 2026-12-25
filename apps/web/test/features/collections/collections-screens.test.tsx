@@ -149,9 +149,7 @@ describe('a new collection (c3)', () => {
     const choice = screen.getByRole('radio', { name: 'Pública' });
     expect(
       document.getElementById(choice.getAttribute('aria-describedby') ?? '')?.textContent,
-    ).toBe(
-      'La puede ver cualquiera, con tu alias. Saldrá en tu perfil cuando tenga alguna receta pública.',
-    );
+    ).toBe('Cuando tenga alguna receta pública, la verá cualquiera, con tu alias.');
     fireEvent.click(choice);
     fireEvent.click(button('Crear la colección'));
     await heading('Cenas rápidas');

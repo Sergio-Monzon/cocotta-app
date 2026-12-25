@@ -33,6 +33,30 @@ const declared = (selector: string) =>
 
 // The two views of a profile (D-PROFILETABS): links that look like tabs, since each one has an address.
 describe('ViewTabs', () => {
+  // How it goes back and forth is tested with the page that asks for it, Explorar.
+  it('gives the second view an entry of its own when «Atrás» has to go to the first', () => {
+    const location = memoryLocation({ path: '/one', record: true });
+    render(
+      <AppIntlProvider>
+        <Router hook={location.hook}>
+          <ViewTabs
+            name="Explorar"
+            current="/one"
+            backToFirst
+            views={[
+              { href: '/one', labelId: 'explorar.recetas' },
+              { href: '/two', labelId: 'explorar.colecciones' },
+            ]}
+          />
+        </Router>
+      </AppIntlProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Colecciones' }));
+
+    expect(location.history).toEqual(['/one', '/two']);
+  });
+
   it('is a named landmark with a link per view, and no tab list', () => {
     const { nav } = open('/one');
 

@@ -40,17 +40,21 @@ const NOTHING = { recipes: [], first: undefined, last: undefined } as const;
 /**
  * The list that `key` names, whose pages `load` brings, or nothing if one failed. With another key, the
  * list starts again, and the recipes of the one before go away at once: they may be the ones that the
- * person has just left out. Whoever comes back from one of them gets as many as the list had.
+ * person has just left out. Whoever comes back from one of them gets as many as the list had, unless
+ * `returning` says that they come back to another list of the page.
  */
 export function usePages<Item, Page extends PageOf<Item>>(
   key: string,
   load: (after: string | undefined) => Promise<Page | undefined>,
+  returning = true,
 ): Pages<Item, Page> {
   const [{ recipes, first, last }, setList] =
     useState<Pick<Pages<Item, Page>, 'recipes' | 'first' | 'last'>>(NOTHING);
   const [status, setStatus] = useState<MorePages['status']>('loading');
   // A new object asks for its page, also when it is the same one again.
-  const [wanted, setWanted] = useState<Wanted>(() => ({ count: listPlace()?.shown ?? 0 }));
+  const [wanted, setWanted] = useState<Wanted>(() => ({
+    count: returning ? (listPlace()?.shown ?? 0) : 0,
+  }));
   const [asked, setAsked] = useState({ key, load });
   // React allows these updates while it renders: it renders again before anything reaches the page.
   if (asked.key !== key) {

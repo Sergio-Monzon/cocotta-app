@@ -2878,3 +2878,18 @@ test.describe('the toast', () => {
     expect(await style(toastOf(page), 'display')).toBe('none');
   });
 });
+
+// D-EXPLORETABS: the alias of whose collection it is can be 24 characters with no space.
+test('keeps a long alias of a collection in the page at 320 px, with the text at 200 %', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openStory(page, 'features-home--collections', THEMES[0]);
+  await page.evaluate(() => {
+    document.documentElement.dataset.textScale = 'compact';
+    document.documentElement.style.fontSize = '200%';
+  });
+
+  await expect(page.getByText('@lamesadelosdomingosfelix')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

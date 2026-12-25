@@ -20,7 +20,7 @@
 
 | Ruta | Qué hace | Estados propios |
 | --- | --- | --- |
-| `GET /public/recipes` | Las publicadas, las más recientes primero, de 20 en 20. Con `maxMinutes`, las que están listas en ese tiempo, para «Rápidas»; con `alias`, las de una persona, para su perfil; y con `after`, la página siguiente | 200, 400 |
+| `GET /public/recipes` | Las publicadas, las más recientes primero, de 20 en 20. Con `maxMinutes`, las que están listas en ese tiempo, para «Recetas rápidas»; con `alias`, las de una persona, para su perfil; y con `after`, la página siguiente | 200, 400 |
 | `GET /public/recipes/{id}` | Una publicada | 200, 404 |
 | `GET /public/profiles/{alias}` | El alias y cuántas recetas ha publicado. El avatar se añade con los dibujos y la foto propia; hasta entonces es la inicial, que la web saca del alias | 200, 404 |
 
@@ -59,7 +59,7 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 
 ### 4. De pública a privada, y otra vez a pública
 
-- **Se puede cambiar las veces que haga falta,** y solo lo hace su autor. Al publicarla de nuevo se comprueba todo otra vez, también la casilla, y la receta vuelve a salir como nueva en «Novedades».
+- **Se puede cambiar las veces que haga falta,** y solo lo hace su autor. Al publicarla de nuevo se comprueba todo otra vez, también la casilla, y la receta vuelve a salir como nueva en Explorar.
 - **Al volverla privada, deja de verse en la siguiente petición.** La API responde lo público con `Cache-Control: no-store`, y nadie guarda una copia por el camino.
 - **La foto puede verse hasta una hora más** por quien ya tenía su enlace (ADR-0016). El cubo sigue siendo privado, y nadie recibe un enlace nuevo.
 
@@ -81,7 +81,7 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
 ### 7. Las direcciones de la web
 
 - **`/recipes/{id}` es la misma para todos:** su autor ve la suya, con «Editar», y los demás, la pública. Así se puede copiar de la barra y compartir.
-- **`/@alias`** es el perfil público, y **`/`**, la portada con «Rápidas» y «Novedades» (D-HOMEBLOCKS).
+- **`/@alias`** es el perfil público, y **`/`**, la portada, con las recetas y las colecciones de todos en dos pestañas (D-EXPLORETABS, que sustituye a los dos bloques de D-HOMEBLOCKS).
 - **Al cambiar de alias, la dirección vieja deja de funcionar.** El alias anterior queda retirado para siempre (ADR-0013), y redirigir enlazaría a una persona con su nombre antiguo.
 - **La dirección de un perfil lleva un alias,** así que hay que quitarla de lo que sale hacia Sentry antes de publicar esa pantalla (ADR-0006).
 

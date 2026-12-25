@@ -1,91 +1,128 @@
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSession } from '../../shared/session/session-provider';
+import { useCollectionPages } from '../collections/use-collection-pages';
 import { loadAccount } from '../settings/settings';
-import { EXPLORE_LISTS, homeBlocks, type ExploreList } from './home-blocks';
 import { HomeView } from './home-view';
-import { loadPublicRecipes, type PublicRecipePage } from './recipes';
+import { listPlace } from './list-place';
+import { QUICK_MINUTES } from './recipe-routes';
+import { loadPublicRecipes } from './recipes';
+import type { MorePages } from './use-pages';
+import { useRecipePages } from './use-recipe-pages';
 
-/** How long the page waits to know who it is for, before it takes the order of anyone. */
-const ORDER_DEADLINE_MS = 3000;
+/** How many recipes the page starts with. «Ver más» shows the rest. */
+const FIRST_RECIPES = 6;
 
-interface HomeContainerProps {
+/** How long the page waits to know who it is for, before it goes on as for anyone. */
+const WHO_DEADLINE_MS = 3000;
+
+interface Dependencies {
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
 }
 
-/** The home page at `/`, for anyone. Its two lists come at once, and show once both are here. */
-export function HomeContainer({ client, reportError }: HomeContainerProps) {
+interface HomeContainerProps extends Dependencies {
+  /** Whether the address is the one of the tab «Colecciones». */
+  inCollections: boolean;
+}
+
+/** The home page at `/`, for anyone. All of it shows at once, so that nothing moves what is being read. */
+export function HomeContainer({ inCollections, client, reportError }: HomeContainerProps) {
   const signedIn = useSession().status === 'signed-in';
-  const first = useFirstBlock({ client, reportError });
-  const [pages, setPages] = useState<
-    Readonly<Record<ExploreList, PublicRecipePage>> | 'loading' | 'failed'
-  >('loading');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    const load = (list: ExploreList) =>
-      loadPublicRecipes({ client, reportError }, { maxMinutes: EXPLORE_LISTS[list].maxMinutes });
-    void Promise.all([load('latest'), load('quick')]).then(([latest, quick]) => {
-      if (!current) return;
-      setPages(latest === undefined || quick === undefined ? 'failed' : { latest, quick });
-    });
-    return () => {
-      current = false;
-    };
-  }, [client, reportError, attempt]);
-
-  let blocks: ComponentProps<typeof HomeView>['blocks'] = 'loading';
-  if (typeof pages === 'string') blocks = pages;
-  else if (first !== undefined) blocks = homeBlocks(pages, first);
+  const offersQuick = useQuickOffer({ client, reportError });
+  const recipes = useRecipePages({ client, reportError, returning: !inCollections });
+  const collections = useCollectionPages({ client, reportError }, inCollections);
+  // Whoever comes back to one that was not among the first ones finds it.
+  const [short, setShort] = useState(
+    () => inCollections || (listPlace()?.shown ?? 0) <= FIRST_RECIPES,
+  );
+  const shortened = short && recipes.recipes.length > FIRST_RECIPES;
   return (
     <HomeView
-      blocks={blocks}
+      waiting={waitingFor(
+        [
+          [recipes, recipes.recipes.length],
+          [collections, collections.collections.length],
+        ],
+        offersQuick !== undefined,
+      )}
+      recipes={
+        shortened
+          ? {
+              ...recipes,
+              recipes: recipes.recipes.slice(0, FIRST_RECIPES),
+              onMore: () => {
+                setShort(false);
+              },
+            }
+          : recipes
+      }
+      collections={collections}
+      inCollections={inCollections}
+      offersQuick={offersQuick === true}
       signedIn={signedIn}
-      onRetry={() => {
-        setPages('loading');
-        setAttempt((count) => count + 1);
-      }}
     />
   );
 }
 
+/** How bringing the first page of every list goes, or nothing once they are here and `known` is true. */
+function waitingFor(
+  lists: readonly (readonly [MorePages, number])[],
+  known: boolean,
+): MorePages | undefined {
+  const pending = lists
+    .filter(([{ status }, count]) => count === 0 && status !== 'ready')
+    .map(([list]) => list);
+  if (pending.length === 0 && known) return undefined;
+  const failed = pending.filter(({ status }) => status === 'failed');
+  return {
+    status: failed.length > 0 ? 'failed' : 'loading',
+    onRetry: () => {
+      for (const list of failed) list.onRetry();
+    },
+  };
+}
+
 /**
- * Which block goes first: «Rápidas» for whoever cooks every day, and «Novedades» for anyone else, with a
- * session or without it (D-HOMEBLOCKS). It is `undefined` until it is known, and then it never changes, so
- * that the blocks do not trade places under the eyes of the person.
+ * Whether the quick recipes have a link: for whoever cooks every day, if there are any (D-EXPLORETABS).
+ * It is `undefined` until it is known, and then it never changes, so that the link does not push the
+ * recipes down under the eyes of the person.
  */
-function useFirstBlock({ client, reportError }: HomeContainerProps): ExploreList | undefined {
+function useQuickOffer({ client, reportError }: Dependencies): boolean | undefined {
   const { status } = useSession();
-  const [first, setFirst] = useState<ExploreList>();
+  const [offers, setOffers] = useState<boolean>();
 
   useEffect(() => {
-    const decide = (list: ExploreList) => {
-      setFirst((decided) => decided ?? list);
+    const decide = (offered: boolean) => {
+      setOffers((decided) => decided ?? offered);
     };
     if (status === 'signed-out') {
-      decide('latest');
+      decide(false);
       return;
     }
     let current = true;
+    const ask = async () => {
+      const outcome = await loadAccount({ client, reportError });
+      if (!outcome.ok || outcome.account.onboardingAnswer !== 'diario') return false;
+      const quick = await loadPublicRecipes({ client, reportError }, { maxMinutes: QUICK_MINUTES });
+      return quick !== undefined && quick.recipes.length > 0;
+    };
     if (status === 'signed-in') {
-      void loadAccount({ client, reportError }).then((outcome) => {
-        if (!current) return;
-        decide(outcome.ok && outcome.account.onboardingAnswer === 'diario' ? 'quick' : 'latest');
+      void ask().then((offered) => {
+        if (current) decide(offered);
       });
     }
     // Without network the session may never be known, nor the account arrive.
     const deadline = setTimeout(() => {
-      decide('latest');
-    }, ORDER_DEADLINE_MS);
+      decide(false);
+    }, WHO_DEADLINE_MS);
     return () => {
       current = false;
       clearTimeout(deadline);
     };
   }, [client, reportError, status]);
-  return first;
+  return offers;
 }

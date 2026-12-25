@@ -50,6 +50,8 @@
   flex: 1;
   gap: var(--cc-space-stack-2xs);
   min-width: 0;
+  /* A long name or alias breaks before it leaves the page. */
+  overflow-wrap: anywhere;
 }
 
 .name {
@@ -58,5 +60,4 @@
   font-weight: var(--cc-typography-card-title-font-weight);
   line-height: var(--cc-typography-card-title-line-height);
   letter-spacing: var(--cc-typography-card-title-letter-spacing);
-  overflow-wrap: anywhere;
 }

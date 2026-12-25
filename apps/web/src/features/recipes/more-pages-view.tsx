@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type { MessageId } from '../../shared/i18n/message-ids';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { RetryButton } from '../../shared/ui/screen/retry-button';
@@ -23,8 +24,20 @@ export function useNewRecipeFocus(list: RefObject<HTMLElement | null>, count: nu
   }, [list, count]);
 }
 
+/** What it says of its list. */
+export interface MorePagesTexts {
+  readonly loadingId: MessageId;
+  readonly errorId: MessageId;
+  /** What «Ver más» brings, for whoever hears it apart from the list. */
+  readonly moreNameId?: MessageId;
+}
+
+const RECIPES: MorePagesTexts = { loadingId: 'explorar.cargando', errorId: 'explorar.error' };
+
 interface MorePagesViewProps {
   more: MorePages;
+  /** Those of recipes, unless the list has something else. */
+  texts?: MorePagesTexts;
   /** Says nothing while the page arrives, because the screen says it itself. */
   waitingSaid?: boolean;
   /** What takes the focus of «Reintentar» once it works, instead of the title of the screen. */
@@ -34,6 +47,7 @@ interface MorePagesViewProps {
 /** What goes under a list that comes page by page: «Ver más», and what the next page is doing. */
 export function MorePagesView({
   more: { status, onMore, onRetry },
+  texts: { loadingId, errorId, moreNameId } = RECIPES,
   waitingSaid = false,
   afterRetry,
 }: MorePagesViewProps) {
@@ -47,7 +61,7 @@ export function MorePagesView({
       {/* Its live region is on the page before the message goes in, so that it is announced. */}
       <div className={silent ? undefined : styles.item}>
         <Status tone={status === 'failed' ? 'error' : 'info'}>
-          {!silent && <FormattedMessage id={loading ? 'explorar.cargando' : 'explorar.error'} />}
+          {!silent && <FormattedMessage id={loading ? loadingId : errorId} />}
         </Status>
       </div>
       {retry && (
@@ -67,6 +81,7 @@ export function MorePagesView({
           <Button
             variant="secondary"
             labelId="explorar.ver_mas"
+            nameId={moreNameId}
             inactive={loading}
             onClick={() => {
               setRetrying(false);

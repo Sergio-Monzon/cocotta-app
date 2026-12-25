@@ -33,21 +33,26 @@ interface Query {
 interface Options extends Query {
   readonly client: ApiClient;
   readonly reportError?: ReportHandledError | undefined;
+  /** Whether whoever comes back to the page comes back to this list. */
+  readonly returning?: boolean;
 }
 
 /** The public recipes that `query` chooses. */
-export function useRecipePages({ client, reportError, ...query }: Options): RecipePages {
+export function useRecipePages({ client, reportError, returning, ...query }: Options): RecipePages {
   const { alias, collection, maxMinutes, search } = query;
   const { recipes, last, status, onMore, onRetry } = usePages<
     PublicRecipeSummary,
     PublicRecipePage & { readonly total?: number }
-  >(JSON.stringify(query), (after) =>
-    search === undefined
-      ? loadPublicRecipes({ client, reportError }, { after, alias, collection, maxMinutes })
-      : searchPublicRecipes(
-          { client, reportError },
-          { ...search, ...(after === undefined ? {} : { after }) },
-        ),
+  >(
+    JSON.stringify(query),
+    (after) =>
+      search === undefined
+        ? loadPublicRecipes({ client, reportError }, { after, alias, collection, maxMinutes })
+        : searchPublicRecipes(
+            { client, reportError },
+            { ...search, ...(after === undefined ? {} : { after }) },
+          ),
+    returning,
   );
   return { recipes, total: last?.total, status, onMore, onRetry };
 }

@@ -17,6 +17,8 @@ interface CollectionRowProps {
   /** What its entry of the history carries, such as which screen opened it. */
   state?: object;
   name: ReactNode;
+  /** Of whose it is, where the page does not say it. */
+  alias?: string | undefined;
   /** How many recipes it has. Absent while nobody knows. */
   count?: number | undefined;
   /** Who sees it. Absent where everything is public. */
@@ -34,6 +36,7 @@ export function CollectionRow({
   state,
   onOpen,
   name,
+  alias,
   count,
   isPublic,
   drawn = false,
@@ -48,6 +51,16 @@ export function CollectionRow({
       {drawn && <img src={plates} alt="" className={styles.plates} />}
       <span className={styles.about}>
         <span className={styles.name}>{name}</span>
+        {alias !== undefined && (
+          <>
+            {SPACE}
+            <Facts>
+              <span>
+                <FormattedMessage id="perfil.alias" values={{ alias }} />
+              </span>
+            </Facts>
+          </>
+        )}
         {count !== undefined && (
           <>
             {SPACE}

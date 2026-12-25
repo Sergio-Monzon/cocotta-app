@@ -1425,7 +1425,7 @@ describe('App', () => {
 
     it.each([
       ['/', 'Explorar'],
-      ['/explore/latest', 'Explorar'],
+      ['/explore/collections', 'Explorar'],
       ['/explore/quick', 'Explorar'],
       ['/@marta', 'Explorar'],
       ['/recipes/one', 'Explorar'],
@@ -1438,6 +1438,28 @@ describe('App', () => {
 
       expect(open()).toBe(tab);
     });
+
+    // The home page has all of «Novedades» since D-EXPLORETABS.
+    it('takes the old address of «Novedades» to the home page', async () => {
+      await renderSignedOutAt('/explore/latest');
+
+      expect(window.location.pathname).toBe('/');
+      expect(open()).toBe('Explorar');
+    });
+
+    it.each(['/', '/explore/collections'])(
+      'goes to the top of Explorar from %s, and to its recipes',
+      async (path) => {
+        await renderSignedOutAt(path);
+        const scrollTo = vi.fn();
+        vi.stubGlobal('scrollTo', scrollTo);
+
+        fireEvent.click(within(bar() as HTMLElement).getByRole('link', { name: 'Explorar' }));
+
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+        expect(window.location.pathname).toBe('/');
+      },
+    );
 
     // As «Volver» of the header, which goes to the same place.
     it('says that a recipe is of «Recetario» with a session, unless a card opened it', async () => {

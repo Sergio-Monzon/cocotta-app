@@ -1,4 +1,4 @@
-/* The home page (h1 to h3 of M4). All of its values are G1 tokens. */
+/* The home page (D-EXPLORETABS and h3 of M4) and «Recetas rápidas». All of its values are G1 tokens. */
 .screen {
   display: flex;
   flex-direction: column;
@@ -16,17 +16,20 @@
   white-space: nowrap;
 }
 
-.block {
+.views {
   display: grid;
-  gap: var(--cc-space-stack-md);
+  gap: var(--cc-space-stack-lg);
 }
 
-.head {
+/* Halfway between the tabs and the first card, and in line with it: without the padding of the link. */
+.quick {
+  margin-block: calc(-1 * var(--cc-space-stack-xs));
+  margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
+}
+
+.pages {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: var(--cc-space-stack-sm);
+  flex-direction: column;
 }
 
 .heading {

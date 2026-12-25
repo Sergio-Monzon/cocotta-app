@@ -49,6 +49,18 @@ async function publish(page: Page, recipes: readonly object[], next: string | nu
       json: { recipes, next },
     }),
   );
+  await page.route(/\/public\/collections(\?|$)/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: {
+        collections: [
+          { id: 'c1', name: 'Para el horno', alias: 'marta_cocina', recipeCount: 5 },
+          { id: 'c2', name: 'Meriendas de domingo', alias: 'dani_fogones', recipeCount: 1 },
+        ],
+        next,
+      },
+    }),
+  );
 }
 
 const PUBLISHED = [
@@ -77,7 +89,15 @@ const STATES = [
     async reach(page: Page) {
       await publish(page, PUBLISHED);
       await page.goto('/');
-      await expect(answeredHome(page)).toHaveText(['Novedades', 'Rápidas']);
+      await expect(answeredHome(page)).toHaveText('Recetas');
+    },
+  },
+  {
+    name: 'showing the collections of the home page (D-EXPLORETABS)',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED, 'more');
+      await page.goto('/explore/collections');
+      await expect(page.getByRole('button', { name: 'Ver más colecciones' })).toBeVisible();
     },
   },
   {
