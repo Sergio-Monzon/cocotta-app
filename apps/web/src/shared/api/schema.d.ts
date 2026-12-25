@@ -260,6 +260,22 @@ export interface paths {
         patch: operations["CollectionsController_save"];
         trace?: never;
     };
+    "/public/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PublicCollectionsController_newest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/collections/{id}": {
         parameters: {
             query?: never;
@@ -2593,6 +2609,54 @@ export interface operations {
             };
         };
     };
+    PublicCollectionsController_newest: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public collections of everyone that have some public recipe, the last one created first and twenty at most, with where the next page starts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        collections: {
+                            id: string;
+                            name: string;
+                            recipeCount: number;
+                            alias: string;
+                        }[];
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     PublicCollectionsController_read: {
         parameters: {
             query?: never;
@@ -2619,7 +2683,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, a deleted one and one that never was answer the same. */
+            /** @description Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, one with no public recipe, a deleted one and one that never was answer the same. */
             404: {
                 headers: {
                     [name: string]: unknown;

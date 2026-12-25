@@ -8,6 +8,7 @@ import {
   ingredientSearchResponseSchema,
   meResponseSchema,
   publicCollectionListResponseSchema,
+  publicCollectionPageResponseSchema,
   publicCollectionResponseSchema,
   publicProfileResponseSchema,
   publicRecipeListResponseSchema,
@@ -394,6 +395,7 @@ describe('createOpenApiDocument', () => {
       ['/public/recipes/{id}', publicRecipeResponseSchema, ['200', '404', '429']],
       ['/public/profiles/{alias}', publicProfileResponseSchema, ['200', '404', '429']],
       ['/public/profiles/{alias}/collections', publicCollectionListResponseSchema, ['200', '429']],
+      ['/public/collections', publicCollectionPageResponseSchema, ['200', '400', '429']],
       ['/public/collections/{id}', publicCollectionResponseSchema, ['200', '404', '429']],
     ] as const) {
       const operation = document.paths[path]?.get;
@@ -411,6 +413,9 @@ describe('createOpenApiDocument', () => {
       { name: 'maxMinutes', in: 'query', required: false, schema: { type: 'string' } },
       { name: 'alias', in: 'query', required: false },
       { name: 'collection', in: 'query', required: false },
+      { name: 'after', in: 'query', required: false },
+    ]);
+    expect(document.paths['/public/collections']?.get?.parameters).toMatchObject([
       { name: 'after', in: 'query', required: false },
     ]);
   });

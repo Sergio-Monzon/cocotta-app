@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   collectionListResponseSchema,
   collectionResponseSchema,
+  publicCollectionPageResponseSchema,
   publicRecipeListResponseSchema,
   recipeCollectionsResponseSchema,
   type CollectionResponse,
@@ -541,13 +542,83 @@ describe('the collections, on a real Postgres', () => {
       expect(await titles(id)).toEqual([]);
     });
 
-    it('keeps one with no public recipe out of the profile, and answers its link', async () => {
+    // D-EXPLORETABS: only its owner sees it until it has one, also with its link.
+    it('hides one with no public recipe everywhere, until it has one', async () => {
       const id = await newCollection({ public: true });
-      await save(await newRecipe({ of: ANA, published: false }), { add: [id] });
+      const secret = await newRecipe({ of: ANA, published: false });
+      await save(secret, { add: [id] });
 
       expect((await get('/public/profiles/ana/collections')).json()).toEqual({ collections: [] });
       expect((await get('/public/profiles/ana')).statusCode).toBe(404);
-      expect((await get(`/public/collections/${id}`)).json()).toMatchObject({ recipeCount: 0 });
+      expect((await get('/public/collections')).json()).toEqual({ collections: [], next: null });
+      const hidden = await get(`/public/collections/${id}`);
+      const unknown = await get(`/public/collections/${UNKNOWN}`);
+      expect([hidden.statusCode, hidden.body]).toEqual([404, unknown.body]);
+      expect(await read(id)).toMatchObject({ public: true, recipeCount: 1 });
+
+      await started()
+        .db.updateTable('recipes')
+        .set({ published_at: new Date() })
+        .where('id', '=', secret)
+        .execute();
+
+      expect((await get(`/public/collections/${id}`)).json()).toMatchObject({ recipeCount: 1 });
+      expect((await get('/public/collections')).json()).toMatchObject({ collections: [{ id }] });
+    });
+
+    it('lists those of everyone, the last one created first, and no private one', async () => {
+      const bread = await newRecipe();
+      const secret = await newRecipe({ of: ANA, published: false });
+      const quick = await newCollection({ public: true });
+      const hidden = await newCollection();
+      const theirs = await newCollection({ public: true, name: 'De Bea' }, 'bea');
+      await save(bread, { add: [quick, hidden] });
+      await save(secret, { add: [quick] });
+      await save(bread, { add: [theirs] }, 'bea');
+
+      expect((await get('/public/collections')).json()).toEqual({
+        collections: [
+          { id: theirs, alias: 'bea', name: 'De Bea', recipeCount: 1 },
+          { id: quick, alias: 'ana', name: BODY.name, recipeCount: 1 },
+        ],
+        next: null,
+      });
+    });
+
+    it('goes through every page of them once, although others come and go meanwhile', async () => {
+      const { db } = started();
+      const bread = await newRecipe();
+      // Several at the same instant and others a microsecond apart.
+      const kept = Array.from({ length: 45 }, (_, index) => ({
+        id: randomUUID(),
+        account_id: ANA,
+        name: `Colección ${String(index)}`,
+        description: '',
+        is_public: true,
+        created_at: sql<Date>`${`2026-12-23 10:00:00.${String(Math.floor(index / 3)).padStart(6, '0')}+00`}::timestamptz`,
+      }));
+      await db.insertInto('collections').values(kept).execute();
+      await db
+        .insertInto('collection_recipes')
+        .values(kept.map(({ id }) => ({ collection_id: id, recipe_id: bread })))
+        .execute();
+      const page = async (after?: string | null) =>
+        publicCollectionPageResponseSchema.parse(
+          (await get(`/public/collections${after ? `?after=${after}` : ''}`)).json(),
+        );
+
+      const first = await page();
+      expect(first.collections).toHaveLength(20);
+      // The one where the next page starts goes, and a newer one comes.
+      await call('DELETE', `/collections/${first.collections.at(-1)?.id ?? ''}`);
+      await save(bread, { add: [await newCollection({ public: true })] });
+      const second = await page(first.next);
+      const third = await page(second.next);
+
+      expect(third.next).toBeNull();
+      const seen = [first, second, third].flatMap((one) => one.collections.map(({ id }) => id));
+      expect(seen).toHaveLength(45);
+      expect(new Set(seen)).toEqual(new Set(kept.map(({ id }) => id)));
     });
 
     it('gives a profile to who only collects, and lists the last one first', async () => {

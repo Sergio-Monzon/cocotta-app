@@ -49,13 +49,15 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 
 | Ruta | Qué hace | Estados propios |
 | --- | --- | --- |
+| `GET /public/collections` | Las de todos, con el alias de cada dueño, la última creada primero, de 20 en 20 | 200, 400 |
 | `GET /public/collections/{id}` | Una pública, con el alias de su dueño y cuántas recetas públicas tiene | 200, 404 |
 | `GET /public/recipes?collection={id}` | Sus recetas, con las tarjetas y las páginas de siempre | 200, 400 |
 | `GET /public/profiles/{alias}/collections` | Las de un perfil que tienen alguna receta pública | 200 |
 
-- **404 `COLLECTION_NOT_FOUND`, el mismo siempre:** privada, borrada o que nunca existió. Pedir las recetas de una privada da una lista vacía, igual que las de una inexistente.
+- **404 `COLLECTION_NOT_FOUND`, el mismo siempre:** privada, sin recetas públicas, borrada o que nunca existió. Pedir las recetas de una privada da una lista vacía, igual que las de una inexistente.
 - **Las recetas que no se pueden ver no salen ni cuentan.** Los demás no saben que están ahí, ni cuántas son.
-- **Una pública sin recetas públicas no sale en el perfil,** pero su enlace funciona y dice que no hay nada que mostrar (c11).
+- **Una pública sin recetas públicas solo la ve su dueño,** tampoco con su enlace, y aparece en cuanto tiene una. Lo decidió el PO el 25/12/2026 (D-EXPLORETABS); antes el enlace funcionaba y decía que no había nada que mostrar. El coste: un enlace compartido deja de abrirse si se queda sin ellas.
+- **La lista de todas es el segundo camino a una colección** (WCAG 2.4.5), con el mismo cursor que las recetas públicas.
 - **Quien solo tiene colecciones también tiene perfil,** aunque no haya publicado ninguna receta, porque la página de su colección enlaza a él. Cambia lo que decía ADR-0018 § 1, que pedía una receta publicada.
 - **Las recetas van por fecha de publicación,** como en todas las listas públicas, y no por cuándo se guardaron. Así sirve la misma consulta, con sus páginas.
 - **`Cache-Control: no-store`,** así que una colección que se vuelve privada desaparece en la siguiente petición.

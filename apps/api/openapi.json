@@ -5469,6 +5469,96 @@
         ]
       }
     },
+    "/public/collections": {
+      "get": {
+        "operationId": "PublicCollectionsController_newest",
+        "parameters": [
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,16}_[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public collections of everyone that have some public recipe, the last one created first and twenty at most, with where the next page starts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "collections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "recipeCount": {
+                            "type": "number"
+                          },
+                          "alias": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "recipeCount",
+                          "alias"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "collections",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query is not the one of the contract (REQUEST_QUERY_INVALID).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PublicCollections"
+        ],
+        "security": []
+      }
+    },
     "/public/collections/{id}": {
       "get": {
         "operationId": "PublicCollectionsController_read",
@@ -5519,7 +5609,7 @@
             }
           },
           "404": {
-            "description": "Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, a deleted one and one that never was answer the same.",
+            "description": "Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, one with no public recipe, a deleted one and one that never was answer the same.",
             "content": {
               "application/json": {
                 "schema": {
