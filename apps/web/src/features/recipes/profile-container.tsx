@@ -33,7 +33,7 @@ type Load =
 export function ProfileContainer({ alias, client, reportError }: ProfileContainerProps) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const pages = useRecipePages({ client, reportError, alias });
+  const pages = useRecipePages({ client, reportError, alias, attempt });
 
   useEffect(() => {
     let current = true;

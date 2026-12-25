@@ -219,6 +219,18 @@ describe('a collection for whoever did not make it', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('asks again for its recipes too, when nothing could load', async () => {
+    const answers = { ...WELL, [PUBLIC]: offline, [RECIPES]: offline };
+    await open('out', answers);
+    await screen.findByText(/no hemos podido cargar la colección/);
+
+    Object.assign(answers, WELL);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('link', { name: /^Receta 1/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
   it('reports an answer outside the contract, and nothing of it', async () => {
     const { reportError } = await open('out', { ...WELL, [PUBLIC]: json({ name: 7 }) });
 

@@ -31,7 +31,7 @@ export function PublicCollectionContainer({
     PublicCollectionOutcome | { readonly kind: 'loading' | 'retrying' }
   >({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const pages = useRecipePages({ client, reportError, collection: id });
+  const pages = useRecipePages({ client, reportError, collection: id, attempt });
 
   useEffect(() => {
     let current = true;

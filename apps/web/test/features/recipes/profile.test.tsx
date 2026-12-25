@@ -159,6 +159,19 @@ describe('the public profile of an alias', () => {
     expect(requests.filter((one) => one === RECIPES)).toHaveLength(1);
   });
 
+  it('asks again for its recipes too, when nothing could load', async () => {
+    const offline: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
+    const answers = { ...WELL, [PROFILE]: offline, [RECIPES]: offline };
+    open(answers);
+    const again = await screen.findByRole('button', { name: 'Reintentar' });
+
+    Object.assign(answers, WELL);
+    fireEvent.click(again);
+
+    expect(await screen.findByRole('link', { name: /^Receta 1/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
   // c10
   describe('its public collections', () => {
     const collections = (count: number) =>

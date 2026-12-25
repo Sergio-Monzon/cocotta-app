@@ -37,7 +37,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan. Commit `ca54ba3`.
 - [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
 - [x] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Commits `79124da`, `2e9077c`, `acda723` y `3401517`, y el de «Reintentar» (L62).
-- [x] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa. En rama propia, sobre la del #114 (L67).
+- [x] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa. Commit `dba3ce6`, y el de «Reintentar» (L68). En rama propia, sobre la del #114 (L67).
 - [x] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113 (L65).
 - [ ] T7f — «Colecciones» al final de Explorar, el segundo camino a una colección pública (S7; WCAG 2.4.5, AA; L67). Ruta: directa. Espera el OK del PO al boceto.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
@@ -156,3 +156,4 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Diseño y accesibilidad** revisaron las pantallas en claro, oscuro, más contraste y texto al 200 %. Aplicado: «Colección de @alias» sin huecos de más y 16 px sobre «Ver todas las colecciones». Queda, en una pieza compartida: un alias largo con el texto al 200 % se corta en cualquier letra, y sería mejor tras «_» o «.» (no incumple nada).
   - **El segundo camino falta de verdad** (WCAG 2.4.5, AA). Las dos recomiendan un bloque «Colecciones» al final de Explorar, y no una sección en la ficha de cada receta: tres filas con su alias y «Ver más colecciones», que añade 20 en la misma página. Boceto `M4_colecciones_en_explorar` de la bóveda. Es T7f, y necesita una lista nueva en la API.
   - **Un perfil sin recetas** solo se alcanza desde sus colecciones; con T7f habrá un camino hasta él. El segundo sería que Buscar encontrara personas, y no está previsto.
+- **L68** · 2026-12-25 · **Revisión de T7d** (`code-review`, medio). Un arreglo, con sus dos pruebas en rojo antes: «Reintentar», en una colección pública y en un perfil, pide también las recetas. Antes quedaba debajo un error ya viejo, con un segundo «Reintentar».
