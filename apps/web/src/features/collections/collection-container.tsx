@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
+import { ScreenInPlace } from '../../shared/ui/screen/screen-focus';
 import { usePages } from '../recipes/use-pages';
 import { useCollectionNotice } from './collection-handover';
 import { loadCollection, saveInCollections } from './collections';
@@ -68,7 +69,15 @@ export function CollectionContainer({ id, client, reportError }: CollectionConta
   }
 
   const screen = () => {
-    if (missing || first?.missing === true) return <CollectionUnavailableView />;
+    if (first?.missing === true) return <CollectionUnavailableView />;
+    // It takes the place of the collection, whose button had the focus.
+    if (missing) {
+      return (
+        <ScreenInPlace>
+          <CollectionUnavailableView />
+        </ScreenInPlace>
+      );
+    }
     if (first === undefined) {
       return (
         <CollectionWaitingView

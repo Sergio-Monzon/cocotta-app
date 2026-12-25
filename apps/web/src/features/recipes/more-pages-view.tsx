@@ -9,7 +9,8 @@ import type { MorePages } from './use-pages';
 
 /**
  * Gives the focus to the first new recipe of `list` when more of them arrive: it was on a button that
- * may be gone. A recipe that has no link has another control.
+ * may be gone. It stays on a recipe of the list that the person is using meanwhile. A recipe that has no
+ * link has another control.
  */
 export function useNewRecipeFocus(list: RefObject<HTMLElement | null>, count: number): void {
   const shown = useRef(0);
@@ -17,6 +18,7 @@ export function useNewRecipeFocus(list: RefObject<HTMLElement | null>, count: nu
     const before = shown.current;
     shown.current = count;
     if (before === 0 || count <= before) return;
+    if (list.current?.contains(document.activeElement)) return;
     list.current?.children[before]?.querySelector<HTMLElement>('a, button')?.focus();
   }, [list, count]);
 }

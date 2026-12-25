@@ -311,6 +311,8 @@ describe('a collection of one’s own (c7)', () => {
     fireEvent.click(button('Quitar «Pollo con quinoa y brócoli»'));
     expect(await screen.findByText('22 recetas')).toBeDefined();
 
+    // As a real press does.
+    button('Ver más').focus();
     fireEvent.click(button('Ver más'));
     expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
@@ -339,7 +341,32 @@ describe('a collection of one’s own (c7)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
 
-    expect(await screen.findByRole('heading', { name: 'Colección no disponible' })).toBeDefined();
+    // Its button went away with the list, so the title takes the focus, also on the first load.
+    const unavailable = await heading('Colección no disponible');
+    expect(document.activeElement).toBe(unavailable);
+  });
+
+  it('leaves the focus on a row in use when the next page arrives', async () => {
+    const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
+    const [pollo, pizza] = DINNERS.recipes;
+    let arrive: (response: Response) => void = () => undefined;
+    openAt('/collections/dinners', {
+      [THEIRS]: json({ ...DINNERS, recipes: [pollo], next }),
+      [`${THEIRS}?after=${next}`]: () =>
+        new Promise((resolve) => {
+          arrive = resolve;
+        }),
+      'PATCH /recipes/pollo/collections': json({ collections: [] }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    fireEvent.click(button('Quitar «Pollo con quinoa y brócoli»'));
+    const undo = await screen.findByRole('button', { name: /^Deshacer/ });
+    undo.focus();
+
+    arrive(Response.json({ ...DINNERS, recipes: [pizza], next: null }));
+
+    await screen.findByRole('link', { name: /^Pizza/ });
+    expect(document.activeElement).toBe(undo);
   });
 
   it('takes out another one while the first is on its way', async () => {
