@@ -176,8 +176,11 @@ function Recipes({ name, recipes, marks, onRemove, onUndo }: RecipesProps) {
               {out && recipe !== null && (
                 <LinkButton
                   key="undo"
-                  labelId="coleccion.quitar.deshacer"
-                  nameId="coleccion.a11y.quitar.deshacer"
+                  // The same button, so that it keeps the focus. After a failure nothing was undone.
+                  labelId={failed ? 'comun.reintentar' : 'coleccion.quitar.deshacer'}
+                  nameId={
+                    failed ? 'coleccion.a11y.quitar.reintentar' : 'coleccion.a11y.quitar.deshacer'
+                  }
                   values={{ titulo: recipe.title }}
                   onClick={act(() => {
                     onUndo(id);
@@ -212,8 +215,10 @@ function Recipes({ name, recipes, marks, onRemove, onUndo }: RecipesProps) {
 /** What a row says of what was asked for, or nothing. */
 function rowMessage({ out, failed }: RecipeMark, title: string | undefined) {
   if (failed) {
-    return (
-      <FormattedMessage id={out ? 'coleccion.quitar.deshacer.error' : 'coleccion.quitar.error'} />
+    return out ? (
+      <FormattedMessage id="coleccion.quitar.deshacer.error" values={{ titulo: title }} />
+    ) : (
+      <FormattedMessage id="coleccion.quitar.error" />
     );
   }
   if (!out) return null;

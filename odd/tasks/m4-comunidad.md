@@ -36,9 +36,12 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
 - [x] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan. Commit `ca54ba3`.
 - [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
-- [ ] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Construida; falta el OK del PO a «Deshacer» (L58).
+- [x] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Commits `79124da`, `2e9077c`, `acda723` y `3401517`, y el de «Reintentar» (L62).
 - [ ] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa.
+- [ ] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
+
+**Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
 
 ## Log
 
@@ -133,3 +136,10 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Se va código:** el autor ya no va sobre la foto, así que sobran `caption-place.ts` y el tamaño `card` de `RecipePhoto`. Los tokens `photo.caption` se quedan, porque son de G1. Los bocetos de M4 (h1, u1 y c5) enseñan la tarjeta anterior.
 - **L61** · 2026-12-24 · **Revisión de T7c antes del PR** (`code-review`, nivel medio), con la regla de una sola revisión por tramo. Tres fallos con la red lenta, corregidos con su prueba en rojo: «Quitar» en una segunda receta se ignoraba mientras se quitaba la primera; si se cerraba la hoja mientras guardaba y fallaba, no se decía; y esa respuesta cerraba la hoja que se hubiera vuelto a abrir. Texto nuevo, por aprobar: «sin conexión. No hemos podido guardar los cambios en tus colecciones.»
   - **Comprobado antes de subir:** cobertura con 4.466 pruebas (99 %) y, tras los arreglos, 2.303 de la web; 287 de extremo a extremo, y otra vez las de colecciones, recetas y pestañas con los arreglos; el catálogo entero, 1.638 con axe en los cuatro temas. Las capturas enseñaron que «Deshacer» había quedado encima de su mensaje: corregido, con su prueba en `collections.spec.ts`.
+- **L62** · 2026-12-25 · **«Reintentar», cuando falla «Deshacer».** El PO, al ver la captura: «En el de error comenta que no se ha podido agregar, pero has añadido una acción deshacer de algo que no se ha llegado a realizar?». La receta sí se había quitado, y lo que fallaba era devolverla. Diseño y accesibilidad proponen lo mismo, y el PO lo aprueba: «no hemos podido devolver «…» a la colección.» y «Reintentar», que con lector de pantalla se oye «Reintentar: devolver «…» a la colección». Es el mismo botón, así que no pierde el foco.
+  - **El límite de 50 colecciones nuevas en 24 horas,** aprobado por el PO.
+- **L63** · 2026-12-25 · **De 20 en 20, con «Ver más».** El PO: «se deberia de realizar la carga por secciones en las colecciones en vez de completa. Evalua cual es la cantidad ideal y como realizarlo», con un botón o al bajar. Diseño y accesibilidad recomiendan el botón, sin mezcla, y el PO lo aprueba, también para «Mis recetas».
+  - **Medido a 360 × 640 px y con Postgres en local:** 20 recetas son 5 pantallas, 40 paradas de tabulador y 3 ms en la API; 50 son 12,6 pantallas y 5 ms; 100 son 25 y 8 ms; 500 son 126 y 29 ms. Decide el largo de la página, y no el servidor.
+  - **Por qué no sola al bajar:** la lista crecería sin pedirlo, no habría un momento claro para mover el foco y sería distinta de las otras listas.
+  - **Cómo:** la tanda siguiente empieza tras la última receta mostrada, para no saltarse ninguna después de «Quitar». El total sigue arriba. Con 20 o menos no hay botón, y al acabar desaparece sin mensaje. Al volver de una receta, la lista recupera las que tenía.
+- **L64** · 2026-12-25 · **Un buscador para las recetas guardadas, después de M4.** El PO: «anota el buscador como mejora despues de M4 donde evaluar si el buscador es mejor dentro dde una colección o para buscar recetas entre colecciones».

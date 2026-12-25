@@ -269,7 +269,17 @@ describe('a collection of one’s own (c7)', () => {
 
     answers['PATCH /recipes/pollo/collections'] = offline;
     fireEvent.click(undo);
-    await screen.findByText(/no hemos podido guardarla otra vez\. Vuelve a intentarlo\./);
+    await screen.findByText(
+      /no hemos podido devolver «Pollo con quinoa y brócoli» a la colección\./,
+    );
+    // Nothing was undone: the same button, with the focus, now says that it tries again.
+    expect(undo.textContent).toBe('Reintentar');
+    expect(
+      screen.getByRole('button', {
+        name: 'Reintentar: devolver «Pollo con quinoa y brócoli» a la colección',
+      }),
+    ).toBe(undo);
+    expect(undo.isConnected).toBe(true);
     expect(screen.getByText('2 recetas')).toBeDefined();
 
     answers['PATCH /recipes/pollo/collections'] = json({ collections: [] });

@@ -40,7 +40,7 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 
 ### 3. El límite
 
-- **50 colecciones nuevas en 24 horas por cuenta,** contadas como las recetas (ADR-0017 § 2): la cuenta del README es pública, y sin tope alguien podría llenar la base de datos. Borrar una devuelve su sitio.
+- **50 colecciones nuevas en 24 horas por cuenta,** contadas como las recetas (ADR-0017 § 2): la cuenta del README es pública, y sin tope alguien podría llenar la base de datos. Borrar una devuelve su sitio. Lo aprobó el PO el 25/12/2026.
 - **No hay tope de colecciones en total ni de recetas dentro,** como con las recetas (D-NORECIPECAP). Cada fila de `collection_recipes` ocupa muy poco.
 
 ### 4. Lo que ven los demás
@@ -72,6 +72,7 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 ## Consecuencias
 
 - **Un hueco puede quedarse para siempre** si su dueño no lo quita. No molesta a nadie más y ocupa muy poco.
-- **`GET /collections/{id}` trae todas las recetas de una vez,** como `GET /recipes`. Con cientos habría que partirlo en páginas.
+- **`GET /collections/{id}` trae todas las recetas de una vez,** como `GET /recipes`. Con cientos, la página es muy larga: 100 recetas son 25 pantallas de móvil. El PO aprobó el 25/12/2026 partir las dos en páginas de 20, con «Ver más» (T7e de `odd/tasks/m4-comunidad.md`).
+- **No se puede buscar dentro de una colección.** Queda para después de M4, y el PO quiere valorar antes si es mejor buscar dentro de una o entre todas las propias. Con páginas, tendrá que buscar la API: la web solo tendría las que ya cargó.
 - **Las colecciones de un perfil llegan todas de una vez.** La cuenta del README puede sumar 50 al día; si molestara, habría que partirlas en páginas.
 - **Dos peticiones a la vez pueden pasar la última plaza del día,** como con las recetas (ADR-0017).
