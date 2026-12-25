@@ -46,7 +46,7 @@ test('leads to the public profile once there is one', async ({ page, request }) 
   await page.reload();
   const profile = page.getByRole('link', { name: 'Ver tu perfil público' });
   await profile.click();
-  await expect(page.getByText('1 receta publicada')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recetas (1)' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Explorar' })).toHaveAttribute(
     'aria-current',
     'page',

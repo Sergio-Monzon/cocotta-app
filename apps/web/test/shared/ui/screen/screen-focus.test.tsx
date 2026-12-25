@@ -42,6 +42,13 @@ function Screens() {
       <Route path="/blank">
         <ScreenTitle>{'  '}</ScreenTitle>
       </Route>
+      <Route path="/part/:part">
+        {({ part }) => (
+          <ScreenTitle tabName={part === 'two' ? 'The second part' : undefined}>
+            Two parts
+          </ScreenTitle>
+        )}
+      </Route>
       <Route path="/in-place">
         <ScreenInPlace>
           <ScreenTitle>In place</ScreenTitle>
@@ -58,13 +65,14 @@ function Screens() {
 function renderScreens(
   path: string,
   wrap: (screens: ReactNode) => ReactNode = (screens) => screens,
+  screenOf?: (path: string) => string,
 ) {
   const location = memoryLocation({ path, record: true });
   render(
     wrap(
       <AppIntlProvider>
         <Router hook={location.hook}>
-          <ScreenFocus>
+          <ScreenFocus screenOf={screenOf}>
             <Screens />
           </ScreenFocus>
         </Router>
@@ -156,6 +164,25 @@ describe('ScreenFocus and ScreenTitle', () => {
     expect(document.activeElement).toBe(title('Second screen'));
   });
 
+  // The tabs of a profile have an address each, and are one screen.
+  it('leave the focus and the scroll alone between two addresses of the same screen', () => {
+    const sameScreen = (path: string) => (path === '/part/two' ? '/part/one' : path);
+    const location = renderScreens('/part/one', (screens) => screens, sameScreen);
+
+    act(() => {
+      location.navigate('/part/two');
+    });
+
+    expect(title('Two parts')).toBeDefined();
+    expect(document.activeElement).toBe(document.body);
+    expect(scrolled).not.toHaveBeenCalled();
+
+    act(() => {
+      location.navigate('/second');
+    });
+    expect(document.activeElement).toBe(title('Second screen'));
+  });
+
   // The title takes the focus from the code, but it is not a control: the tab key skips it. Without
   // the attribute, a heading could not take the focus at all.
   // c15 takes the place of the content without a change of address (G2 § 15), and may be the first
@@ -222,6 +249,16 @@ describe('ScreenTitle, in the tab of the browser', () => {
       expect(document.title).toBe('Second screen · Cocotta');
     },
   );
+
+  it('takes another name for a part of the screen, and goes back to the title without it', () => {
+    const location = renderScreens('/part/two');
+    expect(document.title).toBe('The second part · Cocotta');
+
+    act(() => {
+      location.navigate('/part/one');
+    });
+    expect(document.title).toBe('Two parts · Cocotta');
+  });
 
   it('keeps the name of the app alone on the home page', () => {
     const location = renderScreens('/second');

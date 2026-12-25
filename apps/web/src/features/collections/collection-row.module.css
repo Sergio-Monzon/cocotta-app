@@ -11,6 +11,25 @@
   text-decoration-line: none;
 }
 
+/* The gap between the rows separates them. */
+.drawn {
+  min-height: 56px;
+  padding-block: 0;
+  border-block-end: 0;
+}
+
+/* A drawing of the sketches of M4, whose size is no token and does not grow with the text. */
+.plates {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+/* The words need its place. */
+[data-text-scale='compact'] .plates {
+  display: none;
+}
+
 .row > svg {
   flex: none;
   color: var(--cc-color-text-secondary);

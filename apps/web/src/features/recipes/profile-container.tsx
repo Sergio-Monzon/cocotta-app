@@ -6,15 +6,15 @@ import type { ReportHandledError } from '../../shared/observability/report-error
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
 import { ScreenInPlace } from '../../shared/ui/screen/screen-focus';
 import { loadPublicCollectionsOf, type PublicCollectionSummary } from '../collections/collections';
-import { ProfileCollections } from '../collections/profile-collections';
 import { ProfileUnavailableView, ProfileView, ProfileWaitingView } from './profile-view';
-import { RecipePagesView } from './recipe-pages-view';
 import { loadProfile } from './recipes';
 import { useRecipePages } from './use-recipe-pages';
 
 interface ProfileContainerProps {
   /** The alias of the address, without its «@». */
   alias: string;
+  /** Whether that address is the one of the tab «Colecciones». */
+  inCollections: boolean;
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
@@ -30,7 +30,12 @@ type Load =
     };
 
 /** The public profile at `/@alias`, with a session or without it (ADR-0018 § 7). */
-export function ProfileContainer({ alias, client, reportError }: ProfileContainerProps) {
+export function ProfileContainer({
+  alias,
+  inCollections,
+  client,
+  reportError,
+}: ProfileContainerProps) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const pages = useRecipePages({ client, reportError, alias, attempt });
@@ -59,17 +64,10 @@ export function ProfileContainer({ alias, client, reportError }: ProfileContaine
         ) : (
           <ProfileView
             profile={load.profile}
-            collections={
-              load.collections.length > 0 && (
-                <ProfileCollections
-                  collections={load.collections}
-                  recipesShown={pages.recipes.length}
-                />
-              )
-            }
-          >
-            <RecipePagesView pages={pages} byline={false} />
-          </ProfileView>
+            collections={load.collections}
+            pages={pages}
+            inCollections={inCollections}
+          />
         );
       // «Reintentar» had the focus, and there was no title to give it to until now.
       return attempt > 0 ? <ScreenInPlace>{profile}</ScreenInPlace> : profile;

@@ -5,7 +5,7 @@ import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { ProfileContainer } from '../../../src/features/recipes/profile-container';
-import { PROFILE_PATH, profileHref } from '../../../src/features/recipes/recipe-routes';
+import { PROFILE_PATH, profileHref, screenOf } from '../../../src/features/recipes/recipe-routes';
 import { createApiClient } from '../../../src/shared/api/client';
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
@@ -56,16 +56,18 @@ function open(answers: Record<string, Answer>, path = '/@marta_cocina') {
     }),
   );
   const reportError = vi.fn<ReportHandledError>();
+  const client = createApiClient('http://api.test');
   const { hook } = memoryLocation({ path });
   render(
     <AppIntlProvider>
       <Router hook={hook}>
-        <ScreenFocus>
+        <ScreenFocus screenOf={screenOf}>
           <Route path={PROFILE_PATH}>
-            {({ alias = '' }) => (
+            {({ alias = '', view }) => (
               <ProfileContainer
                 alias={alias}
-                client={createApiClient('http://api.test')}
+                inCollections={view !== undefined}
+                client={client}
                 reportError={reportError}
               />
             )}
@@ -88,17 +90,11 @@ describe('the public profile of an alias', () => {
     open(WELL);
 
     expect(await title()).toBe('@marta_cocina');
-    expect(screen.getByText('2 recetas publicadas')).toBeDefined();
-    expect(screen.getByRole('heading', { level: 2, name: 'Recetas' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: 'Recetas (2)' })).toBeDefined();
     expect(await screen.findAllByRole('listitem')).toHaveLength(2);
     // Whose they are is already said.
     expect(screen.getAllByText(/marta_cocina/, { ignore: '[role="status"]' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
-  });
-
-  it('counts a single recipe as one', async () => {
-    open({ ...WELL, [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 1 }) });
-    expect(await screen.findByText('1 receta publicada')).toBeDefined();
   });
 
   it('reads the address of any alias that can exist', async () => {
@@ -118,10 +114,13 @@ describe('the public profile of an alias', () => {
   });
 
   // Some apps encode the «@» of a link that they send.
-  it.each(['/%40marta_cocina', '/@marta_cocina/'])('opens at %s too', async (path) => {
-    open(WELL, path);
-    expect(await title()).toBe('@marta_cocina');
-  });
+  it.each(['/%40marta_cocina', '/@marta_cocina/', '/%40marta_cocina/collections/'])(
+    'opens at %s too',
+    async (path) => {
+      open(WELL, path);
+      expect(await title()).toBe('@marta_cocina');
+    },
+  );
 
   it('brings more on request, with the focus on the first new one', async () => {
     const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
@@ -172,8 +171,8 @@ describe('the public profile of an alias', () => {
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
   });
 
-  // c10
-  describe('its public collections', () => {
+  // D-PROFILETABS
+  describe('with public collections', () => {
     const collections = (count: number) =>
       json({
         collections: Array.from({ length: count }, (_, at) => ({
@@ -182,73 +181,116 @@ describe('the public profile of an alias', () => {
           recipeCount: at + 1,
         })),
       });
+    const BOTH = { ...WELL, [COLLECTIONS]: collections(5) };
+    const ONLY_COLLECTIONS = {
+      ...WELL,
+      [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 0 }),
+      [RECIPES]: json({ recipes: [], next: null }),
+      [COLLECTIONS]: collections(1),
+    };
+    const IN_COLLECTIONS = '/@marta_cocina/collections';
+    const tab = (name: string) =>
+      within(screen.getByRole('navigation', { name: '@marta_cocina' })).getByRole('link', { name });
     const rows = () =>
-      within(screen.getByRole('list', { name: 'Colecciones' })).getAllByRole('link');
+      within(screen.getByRole('list', { name: /^Colecciones/ })).getAllByRole('link');
 
-    it('come before its recipes, each one with how many it has', async () => {
-      open({ ...WELL, [COLLECTIONS]: collections(3) });
+    it('opens on the recipes, and says in the tabs how many there are of each', async () => {
+      open(BOTH);
 
       await title();
-      expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
-        'Colecciones',
-        'Recetas',
-      ]);
+      expect(tab('Recetas (2)').getAttribute('aria-current')).toBe('page');
+      expect(tab('Colecciones (5)').getAttribute('href')).toBe(IN_COLLECTIONS);
+      expect(await screen.findByRole('link', { name: /^Receta 1/ })).toBeDefined();
+      expect(screen.queryByRole('link', { name: /^Colección 1/ })).toBeNull();
+      expect(document.title).toBe('@marta_cocina · Cocotta');
+    });
+
+    it('shows them all in their tab, each one with how many recipes it has', async () => {
+      open(BOTH);
+      await title();
+      const recipes = await screen.findByRole('link', { name: /^Receta 1/ });
+
+      fireEvent.click(tab('Colecciones (5)'));
+
       expect(rows().map((one) => [one.getAttribute('href'), one.textContent])).toEqual([
         ['/collections/c1', 'Colección 1 1 receta'],
         ['/collections/c2', 'Colección 2 2 recetas'],
         ['/collections/c3', 'Colección 3 3 recetas'],
+        ['/collections/c4', 'Colección 4 4 recetas'],
+        ['/collections/c5', 'Colección 5 5 recetas'],
       ]);
-      expect(screen.queryByRole('button', { name: 'Ver todas las colecciones' })).toBeNull();
+      expect(recipes.isConnected).toBe(false);
+      expect(tab('Colecciones (5)').getAttribute('aria-current')).toBe('page');
+      expect(document.title).toBe('Colecciones de @marta_cocina · Cocotta');
     });
 
-    it('do not show when there is none', async () => {
-      open(WELL);
-
+    it('takes the focus to what the tab opens, named as it, and not to the alias', async () => {
+      open(BOTH);
       await title();
-      expect(screen.queryByRole('heading', { name: 'Colecciones' })).toBeNull();
+
+      fireEvent.click(tab('Colecciones (5)'));
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Colecciones (5)' }));
+
+      fireEvent.click(tab('Recetas (2)'));
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Recetas (2)' }));
     });
 
-    it('are three, and all of them on request, with the focus on the first new one', async () => {
-      open({ ...WELL, [COLLECTIONS]: collections(5) });
+    it('keeps the recipes that it had when the person goes from one tab to the other', async () => {
+      const { requests } = open(BOTH);
+      await screen.findByRole('link', { name: /^Receta 1/ });
+
+      fireEvent.click(tab('Colecciones (5)'));
+      fireEvent.click(tab('Recetas (2)'));
+
+      expect(screen.getByRole('link', { name: /^Receta 1/ })).toBeDefined();
+      expect(requests).toHaveLength(3);
+    });
+
+    it('opens on the collections at their address, without taking the focus', async () => {
+      open(BOTH, IN_COLLECTIONS);
 
       await title();
-      expect(rows()).toHaveLength(3);
-      const all = screen.getByRole('button', { name: 'Ver todas las colecciones' });
-      all.focus();
-      fireEvent.click(all);
-
       expect(rows()).toHaveLength(5);
-      expect(document.activeElement).toBe(rows()[3]);
-      expect(screen.queryByRole('button', { name: 'Ver todas las colecciones' })).toBeNull();
+      expect(document.activeElement).toBe(document.body);
     });
 
-    it('are as they were for whoever comes back from one, with the focus on it', async () => {
-      const answers = { ...WELL, [COLLECTIONS]: collections(5) };
-      open(answers);
+    it('is as it was for whoever comes back from a collection, with the focus on it', async () => {
+      open(BOTH, IN_COLLECTIONS);
       await title();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver todas las colecciones' }));
       fireEvent.click(rows()[4] as HTMLElement);
       cleanup();
 
-      open(answers);
+      open(BOTH, IN_COLLECTIONS);
 
       await title();
-      expect(rows()).toHaveLength(5);
       expect(document.activeElement).toBe(rows()[4]);
     });
 
-    it('are the profile of whoever published no recipe', async () => {
-      open({
-        ...WELL,
-        [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 0 }),
-        [RECIPES]: json({ recipes: [], next: null }),
-        [COLLECTIONS]: collections(1),
-      });
+    it.each(['/@marta_cocina', IN_COLLECTIONS])(
+      'has no tabs at %s for whoever has no collection',
+      async (path) => {
+        open(WELL, path);
 
-      await title();
-      expect(rows()).toHaveLength(1);
-      expect(screen.queryByRole('heading', { name: 'Recetas' })).toBeNull();
-    });
+        await title();
+        expect(screen.queryByRole('navigation')).toBeNull();
+        expect(screen.getByRole('heading', { level: 2, name: 'Recetas (2)' })).toBeDefined();
+        expect(screen.queryByText(/Colecciones/)).toBeNull();
+        expect(document.title).toBe('@marta_cocina · Cocotta');
+      },
+    );
+
+    it.each(['/@marta_cocina', IN_COLLECTIONS])(
+      'has no tabs at %s for whoever only has collections',
+      async (path) => {
+        open(ONLY_COLLECTIONS, path);
+
+        await title();
+        expect(screen.queryByRole('navigation')).toBeNull();
+        expect(screen.getByRole('heading', { level: 2, name: 'Colecciones (1)' })).toBeDefined();
+        expect(rows()).toHaveLength(1);
+        expect(screen.queryByText(/^Recetas/)).toBeNull();
+      },
+    );
   });
 
   // u2: it never was, it was deleted, it changed its alias, or it published nothing.

@@ -39,7 +39,8 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Commits `79124da`, `2e9077c`, `acda723` y `3401517`, y el de «Reintentar» (L62).
 - [x] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa. Commit `dba3ce6`, y el de «Reintentar» (L68). En rama propia, sobre la del #114 (L67).
 - [x] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113 (L65).
-- [ ] T7f — «Colecciones» al final de Explorar, el segundo camino a una colección pública (S7; WCAG 2.4.5, AA; L67). Ruta: directa. Espera el OK del PO al boceto.
+- [x] T7g — El perfil con dos pestañas, «Recetas» y «Colecciones» (S7; L71 y L72). Ruta: directa. En la rama de T7d.
+- [ ] T7f — Explorar con dos pestañas, «Recetas» y «Colecciones», y la lista de todas las colecciones públicas en la API: el segundo camino a una colección (S4 y S7; WCAG 2.4.5, AA; L73). Ruta: directa. Espera el boceto, valorado por el equipo y aprobado por el PO.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
 **Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
@@ -167,3 +168,13 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Medido a 360 × 640** (se ve hasta 575 px), fin de la primera receta con 12 recetas y 3 colecciones: A 578, B 445, C 396.
   - **Descartado por ahora:** repetir las colecciones tras la última receta (3 de 8) y «12 recetas de 5 personas» (2 de 8; cuesta API).
   - **Aparte, en toda la aplicación:** desde el 150 % de texto, la barra inferior oculta sus nombres (D-TABCOMPACT); accesibilidad considera que incumple 1.4.4 (AA). Y la cabecera podría ganar 33 px. Bocetos `M4_perfil_1` a `M4_perfil_4` y `M4_explorar_colecciones` de la bóveda. Decide el PO.
+- **L72** · 2026-12-25 · **El PO aprueba las pestañas del perfil y reabre Explorar:** «Apruebo las pestañas para el perfil, pero el explorar hay que revisarlo. […] estás metiendo tanto las restas nuevas como las rápidas, como las colecciones, además todos intermedios, algo que puede saturar al usuario. Hay que dejarlo de una forma limpia». Anula el Explorar de L71. El estudio se hizo en otra conversación, a petición suya: diez investigadores, y cinco evaluadores de diseño y tres de accesibilidad, sin bocetos.
+- **L73** · 2026-12-25 · **D-EXPLORETABS: Explorar con dos pestañas.** El PO: «Mi idea era recorrer lateralmente, pero creo que de momento vamos a ir con 2 pestañas».
+  - **Qué saturaba,** según el equipo: igualar un tipo de contenido (colecciones) con dos cortes de otro (nuevas y rápidas), partir las recetas en dos y tres «Ver todas». El largo, por sí solo, no.
+  - **Notas tras cinco rondas,** de 0 a 10: A, dos pestañas, 7,9; C, dos accesos arriba, 7,9; B, accesos al final, 7,8; D, una colección a la vista, 6,4; la portada de hoy, 2,9, porque no da un segundo camino a una colección.
+  - **La elegida:** «Recetas», con 6 novedades y «Ver más recetas», y «Colecciones». Sin colecciones no hay pestañas. Quien cocina a diario ve antes un enlace a las recetas rápidas; los demás tienen el filtro de Buscar. Cambia D-HOMEBLOCKS, que ponía dos bloques.
+  - **Coste aceptado:** la promesa del alta, «ponemos primero lo que más te sirve», queda en un enlace.
+  - **Para retomar:** la idea del PO, recorrer Explorar en lateral.
+  - **Por decidir:** si una colección pública sin recetas visibles sale con «Sin recetas» (3 de 8) o se oculta (5 de 8, que además piden que su enlace no se abra y que se avise a su dueño).
+- **L74** · 2026-12-25 · **D-PROFILETABS construido (T7g),** con las condiciones de L71. Pieza nueva, `ViewTabs`, que Explorar usará también. **Cambios frente al boceto:** cada pestaña mide 52 px de alto y no 48, porque 52 es el valor de G1; y los platos llevan los colores de los dibujos que ya había. **Texto nuevo, por aprobar:** «Colecciones de @{alias}», que solo sale en la pestaña del navegador. Se quitan «12 recetas publicadas» y «Ver todas las colecciones».
+  - **Comprobado:** 4.509 pruebas, con cobertura 99,09 % y 97,08 % de ramas; extremo a extremo entero, 328 (dos buscaban el texto que se quita, y pasan ya con el nuevo); y las historias con axe en los cuatro temas, 1.702 (seis fallaron al cruzarse con las otras pruebas, y solas pasan). En rojo antes, 14.

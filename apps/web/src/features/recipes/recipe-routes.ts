@@ -124,14 +124,26 @@ export const EXPLORE_QUICK_PATH = '/explore/quick';
 export const SEARCH_PATH = '/search';
 
 /**
- * The public profile of an alias (u1 of M4), as a pattern for the router. Some apps encode the «@» of a
- * link that they send, and the router leaves it encoded.
+ * The public profile of an alias (u1 of M4), as a pattern for the router, with the address of each of its
+ * two tabs (D-PROFILETABS): one route, so that going from one to the other keeps the recipes that it has.
+ * Some apps encode the «@» of a link that they send, and the router leaves it encoded.
  */
-export const PROFILE_PATH = /^\/(?:@|%40)(?<alias>[^/]+)\/?$/u;
+export const PROFILE_PATH = /^\/(?:@|%40)(?<alias>[^/]+)(?:\/(?<view>collections))?\/?$/u;
 
 /** The address of the public profile of an alias (ADR-0018 § 7), which carries its «@». */
 export function profileHref(alias: string): string {
   return `/@${encodeURIComponent(alias)}`;
+}
+
+/** The address of the tab «Colecciones» of that profile. */
+export function profileCollectionsHref(alias: string): string {
+  return `${profileHref(alias)}/collections`;
+}
+
+/** The two tabs of a profile are one screen. Any other address is a screen of its own. */
+export function screenOf(path: string): string {
+  const alias = PROFILE_PATH.exec(path)?.groups?.alias;
+  return alias === undefined ? path : `/@${alias}`;
 }
 
 /** The address of the review of a recipe, or of a new one without `id`. */
