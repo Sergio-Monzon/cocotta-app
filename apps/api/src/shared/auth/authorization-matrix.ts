@@ -69,6 +69,8 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   { method: 'GET', path: '/collections/{id}', access: 'verified' },
   { method: 'PUT', path: '/collections/{id}', access: 'verified' },
   { method: 'DELETE', path: '/collections/{id}', access: 'verified' },
+  // Which of its recipes can represent it: only public ones.
+  { method: 'GET', path: '/collections/{id}/covers', access: 'verified' },
   // In which of them a recipe is, its own or a public one. A recipe that the account cannot see is
   // never added, and nothing says whether it exists.
   { method: 'GET', path: '/recipes/{id}/collections', access: 'verified' },
