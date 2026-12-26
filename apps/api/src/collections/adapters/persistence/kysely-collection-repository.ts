@@ -8,6 +8,8 @@ import { UUID } from '../../../shared/database/uuid.js';
 import type {
   CollectedRecipe,
   CollectionChanges,
+  CollectionCoverPage,
+  CollectionReplacement,
   CollectionRepository,
   CollectionSummary,
   StoredCollection,
@@ -58,6 +60,73 @@ export class KyselyCollectionRepository implements CollectionRepository {
     };
   }
 
+  async covers(
+    accountId: string,
+    id: string,
+    after?: string,
+  ): Promise<CollectionCoverPage | undefined> {
+    if (!UUID.test(id)) return undefined;
+    const collection = await this.db
+      .selectFrom('collections')
+      .select('id')
+      .where('id', '=', id)
+      .where('account_id', '=', accountId)
+      .executeTakeFirst();
+    if (collection === undefined) return undefined;
+    let query = this.db
+      .with('serving', (db) =>
+        db
+          .selectFrom('collection_recipes as saved')
+          .innerJoin('collections as collection', 'collection.id', 'saved.collection_id')
+          .innerJoin('recipes as recipe', 'recipe.id', 'saved.recipe_id')
+          .leftJoin('accounts as author', 'author.id', 'recipe.account_id')
+          .select(['saved.recipe_id', 'saved.added_at', 'recipe.title', 'author.alias'])
+          .select(sql<string>`recipe.photo_key`.as('photo_key'))
+          .select(
+            sql<boolean>`saved.recipe_id is not distinct from collection.cover_recipe_id`.as(
+              'is_cover',
+            ),
+          )
+          .where('collection.id', '=', id)
+          .where('recipe.published_at', 'is not', null)
+          .where('recipe.photo_key', 'is not', null),
+      )
+      // The one that everyone sees, with the order of `KyselyPublicCollections`.
+      .with('now', (db) =>
+        db
+          .selectFrom('serving')
+          .select('recipe_id')
+          .orderBy('is_cover', 'desc')
+          .orderBy('added_at')
+          .orderBy('recipe_id')
+          .limit(1),
+      )
+      .selectFrom('serving')
+      .innerJoin('now', (join) => join.onTrue())
+      .select(['serving.recipe_id', 'serving.title', 'serving.alias', 'serving.photo_key'])
+      .select(microsOf('serving.added_at').as('micros'))
+      .orderBy(sql`serving.recipe_id = now.recipe_id`, 'desc')
+      .orderBy('serving.added_at', 'desc')
+      .orderBy('serving.recipe_id', 'desc')
+      .limit(PAGE_LIMIT);
+    if (after !== undefined) {
+      query = query
+        .where(comesAfter(after, 'serving.added_at', 'serving.recipe_id'))
+        // It was the first one of the first page.
+        .whereRef('serving.recipe_id', '<>', 'now.recipe_id');
+    }
+    const { page, next } = pageOf(await query.execute(), (row) => row.recipe_id);
+    return {
+      covers: page.map((row) => ({
+        id: row.recipe_id,
+        title: row.title,
+        alias: row.alias,
+        photoKey: row.photo_key,
+      })),
+      next,
+    };
+  }
+
   async createdInLastDay(accountId: string): Promise<readonly number[]> {
     // Counted by the clock of the database, which also wrote `created_at`.
     const rows = await this.db
@@ -74,11 +143,18 @@ export class KyselyCollectionRepository implements CollectionRepository {
     return insert(this.db, accountId, collection);
   }
 
-  async replace(accountId: string, id: string, collection: CollectionFields): Promise<boolean> {
+  async replace(
+    accountId: string,
+    id: string,
+    { cover, ...collection }: CollectionReplacement,
+  ): Promise<boolean> {
     if (!UUID.test(id)) return false;
     const updated = await this.db
       .updateTable('collections')
-      .set(columnsOf(collection))
+      .set({
+        ...columnsOf(collection),
+        ...(cover === undefined ? {} : { cover_recipe_id: cover }),
+      })
       .where('id', '=', id)
       .where('account_id', '=', accountId)
       .returning('id')

@@ -28,7 +28,8 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 | `GET /collections` | Las de la cuenta, la última creada primero, con cuántas recetas tiene cada una | 200 |
 | `POST /collections` | Crea una con su nombre, su descripción y quién la ve | 201, 400, 429 |
 | `GET /collections/{id}` | Una, con sus recetas, la última guardada primero, de 20 en 20 | 200, 400, 404 |
-| `PUT /collections/{id}` | Cambia el nombre, la descripción y quién la ve, todo a la vez | 200, 400, 404 |
+| `PUT /collections/{id}` | Cambia el nombre, la descripción y quién la ve, todo a la vez, y la receta que la representa si llega `cover` (§ 4) | 200, 400, 404 |
+| `GET /collections/{id}/covers` | Las recetas que la pueden representar, la de ahora primero, de 20 en 20 | 200, 400, 404 |
 | `DELETE /collections/{id}` | La borra | 204, 404 |
 | `GET /recipes/{id}/collections` | Las de la cuenta, y si cada una tiene esa receta | 200 |
 | `PATCH /recipes/{id}/collections` | Mete la receta en unas, la saca de otras y puede crear una, todo a la vez o nada | 200, 400, 404, 429 |
@@ -59,6 +60,10 @@ Todas piden sesión con el correo verificado. Una colección de otra persona, ta
 - **Una pública sin recetas públicas solo la ve su dueño,** tampoco con su enlace, y aparece en cuanto tiene una. Lo decidió el PO el 25/12/2026 (D-EXPLORETABS); antes el enlace funcionaba y decía que no había nada que mostrar. El coste: un enlace compartido deja de abrirse si se queda sin ellas.
 - **La lista de todas es el segundo camino a una colección** (WCAG 2.4.5), con el mismo cursor que las recetas públicas.
 - **En las listas, cada colección lleva una foto** (D-COLLECTIONPHOTO, PO, 26/12/2026): la de la primera receta guardada en ella, entre las públicas que tienen una. Así la imagen casi nunca cambia. Para ordenarlas, `public_collection_recipes` dice cuándo se guardó cada una, y ninguna respuesta lo lleva. El enlace es el de la copia pequeña y caduca, como el de cualquier foto (ADR-0016): si la receta deja de ser pública, su foto deja de salir en la siguiente petición. Sin ninguna foto, `photo` es `null` y la web pinta la pila de platos.
+- **Su dueño puede elegir otra receta que la represente** (T7i, PO, 26/12/2026), entre las públicas con foto. `collections.cover_recipe_id` guarda cuál, y cuenta mientras sirve: si sale de la colección, se borra, se vuelve privada o pierde la foto, vuelve sola la primera guardada, sin ningún error.
+  - **No es una clave foránea,** para que «Deshacer» o volver a publicarla devuelvan también la elección. Así guardar no comprueba nada: una receta que no sirve no se enseña nunca, y la respuesta no dice si existe.
+  - **La vista pública solo dice si cada receta es la elegida** (`is_cover`), nunca el identificador guardado, porque la elegida puede ser privada.
+  - **`cover` es opcional en el `PUT`:** sin él, la elección se queda como estaba. La web solo lo manda si la persona acaba de elegir, y no hay forma de volver a la automática. Lo aprobó el PO con el boceto.
 - **Quien solo tiene colecciones también tiene perfil,** aunque no haya publicado ninguna receta, porque la página de su colección enlaza a él. Cambia lo que decía ADR-0018 § 1, que pedía una receta publicada.
 - **Las recetas van por fecha de publicación,** como en todas las listas públicas, y no por cuándo se guardaron. Así sirve la misma consulta, con sus páginas.
 - **`Cache-Control: no-store`,** así que una colección que se vuelve privada desaparece en la siguiente petición.
