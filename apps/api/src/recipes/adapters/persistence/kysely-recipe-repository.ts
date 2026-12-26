@@ -2,6 +2,7 @@ import type { Allergen } from '@cocotta/domain';
 import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '../../../shared/database/database.js';
+import { keepPhoto } from '../../../shared/database/keep-photo.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
 import type {
@@ -276,19 +277,6 @@ async function read(
       mayContain: line.may_contain ?? [],
     })),
   };
-}
-
-/**
- * Takes the note that `DiscardedPhotos.expect` left, now that a recipe uses the photo. If the note is
- * gone, the files are gone too: the upload took more than its hour, and the recipe stays as it was.
- */
-async function keepPhoto(trx: Kysely<Database>, photoKey: string): Promise<void> {
-  const note = await trx
-    .deleteFrom('discarded_photos')
-    .where('key', '=', photoKey)
-    .returning('key')
-    .executeTakeFirst();
-  if (note === undefined) throw new CodedError(CODES.PHOTO_STORAGE_UNAVAILABLE);
 }
 
 /** The recipe that this same transaction has just written. */

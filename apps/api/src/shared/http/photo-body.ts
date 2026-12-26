@@ -1,8 +1,8 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Readable } from 'node:stream';
 
-import { CodedError } from '../../../shared/errors/coded-error.js';
-import { CODES } from '../../../shared/errors/codes.js';
+import { CodedError } from '../errors/coded-error.js';
+import { CODES } from '../errors/codes.js';
 
 type FastifyServer = ReturnType<
   ReturnType<NestFastifyApplication['getHttpAdapter']>['getInstance']

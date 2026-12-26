@@ -6,7 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { photoUpload } from '../../../../src/recipes/adapters/http/photo-body.js';
+import { photoUpload } from '../../../../src/shared/http/photo-body.js';
 import { CodedError } from '../../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
