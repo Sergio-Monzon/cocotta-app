@@ -1,5 +1,5 @@
-import type { CollectionListResponse } from '@cocotta/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { CollectionCoverPageResponse, CollectionListResponse } from '@cocotta/contracts';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearCollectionNotice } from '../../../src/features/collections/collection-handover';
@@ -598,6 +598,195 @@ describe('changing a collection (c8 and c9)', () => {
       await heading('Editar la colección');
       fireEvent.click(button('Guardar cambios'));
     }
+    expect(await heading('Colección no disponible')).toBeDefined();
+  });
+});
+
+describe('the recipe that represents a collection (T7i)', () => {
+  const EDIT = '/collections/dinners/edit';
+  const COVERS = 'GET /collections/dinners/covers';
+  const PUBLIC = { ...DINNERS, public: true };
+  const cover = (id: string, title: string, alias: string | null = 'dani_fogones') => ({
+    id,
+    title,
+    alias,
+    photo: `https://photos.test/${id}`,
+  });
+  const PAGE: CollectionCoverPageResponse = {
+    covers: [cover('tarta', 'Tarta de queso'), cover('pizza', 'Pizza'), cover('crema', 'Crema')],
+    next: null,
+  };
+  const SAVED = { 'PUT /collections/dinners': json(PUBLIC) };
+  const section = () => screen.queryByRole('group', { name: 'Foto de la colección' });
+  const change = () => button('Cambiar la foto');
+  const describedBy = (element: HTMLElement) =>
+    document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent;
+  const open = () => {
+    change().focus();
+    fireEvent.click(change());
+    return screen.getByRole('dialog', { name: 'Elige una receta' });
+  };
+  const options = (sheet: HTMLElement) =>
+    within(within(sheet).getByRole('list')).getAllByRole('button');
+  const saves = async (sent: (key: string) => unknown[]) => {
+    fireEvent.click(button('Guardar cambios'));
+    await waitFor(() => {
+      expect(sent('PUT /collections/dinners')).toHaveLength(1);
+    });
+    return sent('PUT /collections/dinners')[0];
+  };
+
+  it('offers it only for a public one with two recipes to choose from', async () => {
+    openAt(EDIT, { [THEIRS]: json(DINNERS), [COVERS]: json(PAGE) });
+    await heading('Editar la colección');
+    expect(section()).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pública' }));
+    expect(section()?.textContent).toBe('Foto de la colecciónTarta de quesoCambiar');
+    expect(section()?.querySelector('img')?.getAttribute('src')).toBe('https://photos.test/tarta');
+
+    cleanup();
+    openAt(EDIT, {
+      [THEIRS]: json(PUBLIC),
+      [COVERS]: json({ ...PAGE, covers: PAGE.covers.slice(0, 1) }),
+    });
+    await heading('Editar la colección');
+    expect(section()).toBeNull();
+  });
+
+  it('changes it with one tap, and saves it with the rest', async () => {
+    const { sent } = openAt(EDIT, { [THEIRS]: json(PUBLIC), [COVERS]: json(PAGE), ...SAVED });
+    await heading('Editar la colección');
+    expect(describedBy(change())).toBe('Tarta de queso');
+
+    let sheet = open();
+    expect(
+      options(sheet).map((one) => [one.textContent, one.getAttribute('aria-current')]),
+    ).toEqual([
+      ['Tarta de queso', 'true'],
+      ['Pizza', null],
+      ['Crema', null],
+    ]);
+    expect(document.activeElement).toBe(options(sheet)[0]);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Crema' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(change());
+    expect(describedBy(change())).toBe('Crema');
+    expect(section()?.querySelector('img')?.getAttribute('src')).toBe('https://photos.test/crema');
+    expect(sent('PUT /collections/dinners')).toEqual([]);
+
+    // The chosen one comes first, also before it is saved.
+    sheet = open();
+    expect(options(sheet).map(({ textContent }) => textContent)).toEqual([
+      'Crema',
+      'Tarta de queso',
+      'Pizza',
+    ]);
+    expect(options(sheet)[0]?.getAttribute('aria-current')).toBe('true');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cerrar' }));
+
+    expect(await saves(sent)).toEqual({
+      name: 'Cenas rápidas',
+      description: 'Para los martes.',
+      public: true,
+      cover: 'crema',
+    });
+  });
+
+  it('is not chosen by closing the sheet, nor by touching the one that it already has', async () => {
+    const { sent } = openAt(EDIT, { [THEIRS]: json(PUBLIC), [COVERS]: json(PAGE), ...SAVED });
+    await heading('Editar la colección');
+    fireEvent.click(within(open()).getByRole('button', { name: 'Cerrar' }));
+    fireEvent.click(within(open()).getByRole('button', { name: 'Tarta de queso' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(change());
+    expect(await saves(sent)).not.toHaveProperty('cover');
+  });
+
+  it('keeps the choice while the collection is private in the form', async () => {
+    openAt(EDIT, { [THEIRS]: json(PUBLIC), [COVERS]: json(PAGE) });
+    await heading('Editar la colección');
+    fireEvent.click(within(open()).getByRole('button', { name: 'Pizza' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Privada' }));
+    expect(section()).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pública' }));
+    expect(describedBy(change())).toBe('Pizza');
+  });
+
+  it('says whose each one is when two have the same title', async () => {
+    openAt(EDIT, {
+      [THEIRS]: json(PUBLIC),
+      [COVERS]: json({
+        covers: [
+          cover('uno', 'Croquetas', 'marta_cocina'),
+          cover('dos', 'Croquetas', null),
+          cover('tres', 'Pizza'),
+        ],
+        next: null,
+      }),
+    });
+    await heading('Editar la colección');
+    expect(
+      within(open())
+        .getAllByRole('button')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['', 'Croquetas @marta_cocina', 'Croquetas Usuario eliminado', 'Pizza']);
+  });
+
+  it('brings more on request, and tries again when it cannot', async () => {
+    const { answers } = openAt(EDIT, {
+      [THEIRS]: json(PUBLIC),
+      [COVERS]: json({ ...PAGE, next: '9' }),
+      [`${COVERS}?after=9`]: offline,
+    });
+    await heading('Editar la colección');
+    const sheet = open();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Ver más' }));
+    const retry = await within(sheet).findByRole('button', { name: 'Reintentar' });
+    expect(options(sheet)).toHaveLength(3);
+    answers[`${COVERS}?after=9`] = json({ covers: [cover('arroz', 'Arroz')], next: null });
+    // As a press does, with the mouse or with the keyboard.
+    retry.focus();
+    fireEvent.click(retry);
+
+    const arrived = await within(sheet).findByRole('button', { name: 'Arroz' });
+    expect(document.activeElement).toBe(arrived);
+    // Having the focus is not to choose it.
+    expect(arrived.getAttribute('aria-current')).toBeNull();
+    expect(options(sheet)).toHaveLength(4);
+    expect(within(sheet).queryByRole('button', { name: 'Ver más' })).toBeNull();
+  });
+
+  it('waits for them before it shows the form, and asks again only for what failed', async () => {
+    const { answers, sent } = openAt(EDIT, { [THEIRS]: json(PUBLIC), [COVERS]: offline });
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    expect(screen.queryByLabelText('Nombre')).toBeNull();
+    answers[COVERS] = json(PAGE);
+    fireEvent.click(retry);
+
+    await heading('Editar la colección');
+    expect(section()).not.toBeNull();
+    expect(sent(THEIRS)).toHaveLength(1);
+  });
+
+  it('says that it is not there, and no failure before, when they answer first', async () => {
+    let answerCollection: (response: Response) => void = () => undefined;
+    const { sent } = openAt(EDIT, {
+      [THEIRS]: () =>
+        new Promise((resolve) => {
+          answerCollection = resolve;
+        }),
+      [COVERS]: refusal('COLLECTION_NOT_FOUND', 404),
+    });
+    await waitFor(() => {
+      expect(sent(COVERS)).toHaveLength(1);
+    });
+    // Time for the answer to reach the page.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+
+    answerCollection(await refusal('COLLECTION_NOT_FOUND', 404)(new Request('http://api.test')));
     expect(await heading('Colección no disponible')).toBeDefined();
   });
 });

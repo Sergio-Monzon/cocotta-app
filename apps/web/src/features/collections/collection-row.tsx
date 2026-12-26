@@ -89,9 +89,9 @@ export function CollectionRow({
 
 /**
  * The photo on a pile, or a pile of plates without one or if it does not load (D-COLLECTIONPHOTO). An
- * adornment: the name says which collection it is, so a photo that is lost needs no words either.
+ * adornment: what is beside it says which one it is, so a photo that is lost needs no words either.
  */
-function Picture({ photo }: { photo: string | null }) {
+export function Picture({ photo }: { photo: string | null }) {
   const { lost, onBroken } = useLostPhoto(photo);
   return photo === null || lost ? (
     <img src={plates} alt="" className={styles.plates} />

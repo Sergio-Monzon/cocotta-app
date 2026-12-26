@@ -1,0 +1,110 @@
+/*
+ * The recipes that can represent a collection (T7i), two in each row and one with large text. The colors,
+ * the radii and the gaps are G1 tokens; the other measures are those of the approved sketch.
+ */
+.covers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cc-space-stack-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cover {
+  display: grid;
+  align-content: start;
+  gap: var(--cc-space-stack-xs);
+  box-sizing: border-box;
+  /* Room between the ring of the focus and the title, which takes none in the grid. */
+  width: calc(100% + 2 * var(--cc-space-stack-2xs));
+  margin: calc(-1 * var(--cc-space-stack-2xs));
+  /* The panel scrolls the ring of the focus into view too. */
+  scroll-margin-block: var(--cc-space-stack-lg);
+  padding: var(--cc-space-stack-2xs);
+  border: none;
+  border-radius: var(--cc-radius-control);
+  background: none;
+  color: var(--cc-color-text-primary);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-color-photo-placeholder);
+  aspect-ratio: 1;
+}
+
+.photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Its border keeps a dark photo apart from a dark sheet, over the photo. */
+.photo::after {
+  position: absolute;
+  inset: 0;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-strong);
+  border-radius: inherit;
+  content: '';
+}
+
+/* The one that it has now: a thicker border and a check, never only its color. */
+.cover[aria-current] .photo::after {
+  border: 4px solid var(--cc-color-brand-primary-text);
+}
+
+/* With a ring of the color of the sheet, so that it is seen over any photo. */
+.mark {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cc-color-brand-primary-text);
+  box-shadow: 0 0 0 2px var(--cc-color-surface-raised);
+  color: var(--cc-color-surface-raised);
+}
+
+.title {
+  font-family: var(--cc-typography-card-title-font-family);
+  font-size: var(--cc-typography-card-title-font-size);
+  font-weight: var(--cc-typography-card-title-font-weight);
+  line-height: var(--cc-typography-card-title-line-height);
+  letter-spacing: var(--cc-typography-card-title-letter-spacing);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.cover:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .cover:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The words need the width, and more than one recipe has to fit in the sheet. */
+[data-text-scale='compact'] .covers {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-text-scale='compact'] .photo {
+  width: 120px;
+}

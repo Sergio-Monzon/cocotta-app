@@ -66,8 +66,8 @@
 }
 
 /* The words need its place. */
-[data-text-scale='compact'] .plates,
-[data-text-scale='compact'] .pile {
+[data-text-scale='compact'] .pictured > .plates,
+[data-text-scale='compact'] .pictured > .pile {
   display: none;
 }
 
