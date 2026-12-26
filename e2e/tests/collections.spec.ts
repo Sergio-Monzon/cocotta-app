@@ -124,6 +124,51 @@ test('creates a collection, changes it and deletes it', async ({ page, request }
   await expect(page.getByText('hemos borrado «Para el horno»')).toBeVisible();
 });
 
+// T7i: with the keyboard, from the form to what everyone sees.
+test('chooses the recipe that represents a public collection', async ({ page, request }) => {
+  const account = await signUpOnboarded(request);
+  const author = await recipesOf(request, account);
+  const recipes = [];
+  for (const name of ['Bizcocho de yogur', 'Empanada de atún']) {
+    const recipe = await author.create({ title: name });
+    await author.setPhoto(recipe);
+    await author.publish(recipe);
+    recipes.push(recipe);
+  }
+  const [first = '', second = ''] = recipes;
+  const name = `Para hornear ${String(Date.now())}`;
+  const collection = await author.collect({ name, recipe: first });
+  await author.keep(second, collection);
+  // The link of a photo is signed again in each answer: its path is what stays.
+  const pathOf = async (photo: Locator) =>
+    new URL((await photo.getAttribute('src')) ?? '', WEB_URL).pathname;
+
+  await signIn(page, account);
+  await page.goto(`/collections/${collection}/edit`);
+  const change = page.getByRole('button', { name: 'Cambiar la foto' });
+  await expect(change).toHaveAccessibleDescription('Bizcocho de yogur');
+  await change.press('Enter');
+  const sheet = page.getByRole('dialog');
+  const chosen = sheet.getByRole('button', { name: 'Bizcocho de yogur' });
+  await expect(chosen).toBeFocused();
+  await expect(chosen).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('Tab');
+  const other = sheet.getByRole('button', { name: 'Empanada de atún' });
+  await expect(other).toBeFocused();
+  const photo = await pathOf(other.locator('img'));
+  await page.keyboard.press('Enter');
+
+  await expect(sheet).toHaveCount(0);
+  await expect(change).toBeFocused();
+  await expect(change).toHaveAccessibleDescription('Empanada de atún');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText('colección guardada.')).toBeVisible();
+
+  await page.goto('/explore/collections');
+  const row = page.getByRole('link', { name: new RegExp(`^${name}`) });
+  expect(await pathOf(row.locator('img'))).toBe(photo);
+});
+
 // c10 to c12: one address for everyone, and only what anyone can see.
 test('shares a public collection, until it is private again', async ({
   page,

@@ -558,6 +558,16 @@ const STATES = [
     },
   },
   {
+    name: 'choosing the recipe that represents a collection (T7i)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/collections/dinners/edit');
+      await page.getByRole('radio', { name: 'Pública' }).check();
+      await page.getByRole('button', { name: 'Cambiar la foto' }).click();
+      await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
+      await atRest(page);
+    },
+  },
+  {
     name: 'choosing the collections of a recipe (c5)',
     async reach(page: Page) {
       await reachRecipes(page, `/recipes/${RECIPE.id}`);
@@ -651,6 +661,13 @@ async function reachRecipes(page: Page, path: string): Promise<void> {
           },
         },
         { id: 'gone', recipe: null },
+      ],
+      next: null,
+    },
+    '/collections/dinners/covers': {
+      covers: [
+        { id, title, alias: 'marta_cocina', photo: `${WEB_URL}/favicon.ico` },
+        { id: 'other', title: 'Pisto', alias: null, photo: `${WEB_URL}/favicon.ico` },
       ],
       next: null,
     },

@@ -74,12 +74,15 @@ export async function recipesOf(request: APIRequestContext, { email, password }:
       });
       expect(created.status()).toBe(201);
       const { id } = (await created.json()) as { id: string };
+      await this.keep(recipe, id);
+      return id;
+    },
+    async keep(recipe: string, collection: string): Promise<void> {
       const saved = await request.patch(`${API_URL}/recipes/${recipe}/collections`, {
         headers,
-        data: { add: [id], remove: [] },
+        data: { add: [collection], remove: [] },
       });
       expect(saved.status()).toBe(200);
-      return id;
     },
     async setPhoto(id: string): Promise<void> {
       const response = await request.put(`${API_URL}/recipes/${id}/photo`, {

@@ -135,6 +135,7 @@
 }
 
 .title,
+.coverTitle,
 .goneTitle {
   color: var(--cc-color-text-primary);
   font-family: var(--cc-typography-card-title-font-family);
@@ -216,6 +217,35 @@
   margin: 0;
   border: 0;
   border-block-start: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+/* The recipe that represents it (T7i), as another field of the form. */
+.cover {
+  display: grid;
+  gap: var(--cc-space-stack-xs);
+}
+
+.label {
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+/* In rem, so that with a larger text it goes under the photo before a word has to break. */
+.coverText {
+  display: grid;
+  flex: 1 1 10rem;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The text of the button starts where the title does. */
+.coverText > button {
+  margin-inline: calc(-1 * var(--cc-space-stack-sm));
 }
 
 /* What the form says goes above its button, and adds no gap while it says nothing. */

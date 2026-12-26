@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { CollectionFormView } from './collection-form-view';
-import { DINNERS } from './stories-data';
+import { COVERS, DINNERS } from './stories-data';
 
 // The form of a collection (c3 and c8 of M4) and the dialog that deletes it (c9), as a page.
 const meta = {
@@ -24,6 +24,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const PUBLIC = { ...DINNERS, public: true };
+
 const press = (canvasElement: HTMLElement, text: string) => {
   [...canvasElement.querySelectorAll('button')]
     .find(({ textContent }) => textContent === text)
@@ -42,7 +44,18 @@ export const Failed: Story = {
 };
 
 /** c8: public, with one's own private recipe in it. */
-export const Editing: Story = { args: { editing: { ...DINNERS, public: true } } };
+export const Editing: Story = { args: { editing: PUBLIC } };
+
+/** The photo of a public one, with more than one recipe to choose from (T7i). */
+export const WithPhoto: Story = { args: { editing: PUBLIC, covers: COVERS } };
+
+/** Which recipe represents it: the one that it has, one with a long title and two with the same one. */
+export const ChoosingPhoto: Story = {
+  args: WithPhoto.args,
+  play: ({ canvasElement }) => {
+    press(canvasElement, 'Cambiar');
+  },
+};
 
 /** c9. */
 export const Deleting: Story = {
