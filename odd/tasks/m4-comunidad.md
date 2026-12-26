@@ -41,6 +41,8 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113 (L65).
 - [x] T7g — El perfil con dos pestañas, «Recetas» y «Colecciones» (S7; L71 y L72). Ruta: directa. En la rama de T7d.
 - [x] T7f — Explorar con dos pestañas, «Recetas» y «Colecciones», y la lista de todas las colecciones públicas en la API: el segundo camino a una colección (S4 y S7; WCAG 2.4.5, AA; L73). Ruta: directa. Boceto aprobado por el PO (L78).
+- [x] T7h — La foto de una colección en Explorar y en los perfiles, sobre una pila (S7; L80). Ruta: directa.
+- [ ] T7i — Elegir la receta que representa la colección (S7; L81). Ruta: directa. Espera el boceto, valorado por diseño y accesibilidad y aprobado por el PO.
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
 **Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
@@ -190,3 +192,9 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Encontrado al mirar la página real:** con el texto al 200 % en 320 px, un alias largo sacaba 98 px de la página. Corregido, con su prueba.
   - **Comprobado:** 4.526 pruebas, con cobertura 99,1 % y 97,09 % de ramas; extremo a extremo entero, 303; y las historias con axe en los cuatro temas, 1.715. En rojo antes: las de la portada nueva y la del alias, que medía 418 px en una pantalla de 320.
 - **L79** · 2026-12-25 · **Resultado del estudio sobre la imagen de una colección,** por decidir por el PO. Notas medias de los ocho evaluadores: P, la pila de hoy, 7,1; S, una foto de una receta pública sobre una pila, 6,5; R, la pila en un marco, 6,1; Q, un solo plato si hay una receta, 6,0. Los ocho recomiendan P ahora y S cuando haya fotos; proponen como señal que la mitad de las 20 primeras colecciones de Explorar tenga una. Descartadas: mosaico, imagen subida, foto sola y sin imagen.
+- **L80** · 2026-12-26 · **D-COLLECTIONPHOTO: la foto de una receta sobre una pila, a 72 px.** El PO señaló que lo normal es que las recetas tengan foto, y los ocho evaluadores volvieron a puntuar: foto con pila a 72 px, 7,3; a 56 px, 7,2; la pila de hoy, 5,9. Sin contar el coste, frente a una cuadrícula con mosaico: 7,7 y 7,1, con siete votos de ocho. El PO: «Sí, construye la foto con pila a 72 px». La cuadrícula gana en lo visual (8,2 y 7,2) y queda como idea si las colecciones crecen.
+  - **Reglas aprobadas:** la primera receta guardada que sea pública y tenga foto; sin foto o si falla, la pila de platos en el mismo hueco; el lector de pantalla no la anuncia; y se oculta con el texto muy grande.
+  - **Para la demo:** las recetas de ejemplo no traen fotos. Sin ellas se ve casi igual que antes.
+- **L81** · 2026-12-26 · **El PO, mientras se construía:** «Ten en cuenta que en una colección puedes elegir la receta que representa tu colección». No existía: es T7i. La primera guardada queda como la imagen de quien no elige ninguna.
+- **L82** · 2026-12-26 · **Comprobaciones de T7h:** 4.528 pruebas (cobertura 99,08 %, ramas 97,12 %), 303 de extremo a extremo y 1.715 de las historias, con axe en los cuatro temas. La medida del hueco se escribió después y pasa sola.
+  - **Boceto de T7i:** diseño y accesibilidad compararon elegir la receta en el formulario, en la página de la colección o en cada receta: 8, 5 y 3 los dos. Tras las mejoras, el del formulario tiene un 9 de cada uno, sin vetos. Espera la aprobación del PO, también de sus textos: «Foto de la colección», «Cambiar» («Cambiar la foto» para el lector de pantalla) y «Elige una receta».

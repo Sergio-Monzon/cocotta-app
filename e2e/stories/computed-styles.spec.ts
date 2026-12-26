@@ -2893,3 +2893,25 @@ test('keeps a long alias of a collection in the page at 320 px, with the text at
   await expect(page.getByText('@lamesadelosdomingosfelix')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+// D-COLLECTIONPHOTO: nothing moves when a photo fails, because the plates take the same place.
+test('gives the photo of a collection and the plates the same place, and none to them in compact', async ({
+  page,
+}) => {
+  await openStory(page, 'features-home--collections', THEMES[0]);
+  const rows = page.getByRole('listitem').getByRole('link');
+  const photo = rows.first().locator('img');
+  const plates = rows.last().locator('img');
+  expect(await plates.getAttribute('src')).not.toBe(await photo.getAttribute('src'));
+
+  expect(await photo.locator('..').boundingBox()).toMatchObject({ width: 72, height: 80 });
+  expect(await photo.boundingBox()).toMatchObject({ width: 72, height: 72 });
+  expect(await plates.boundingBox()).toMatchObject({ width: 72, height: 80 });
+  expect(await style(photo, 'border-top-width')).toBe('1px');
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.textScale = 'compact';
+  });
+  await expect(photo).toBeHidden();
+  await expect(plates).toBeHidden();
+});

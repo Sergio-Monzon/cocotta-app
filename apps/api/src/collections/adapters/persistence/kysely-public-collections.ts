@@ -32,16 +32,16 @@ export class KyselyPublicCollections implements PublicCollections {
   }
 
   async list(alias: string): Promise<PublicCollectionSummary[]> {
-    const rows = await this.counted()
+    const rows = await this.pictured()
       .where('collection.alias', '=', alias)
       .orderBy('collection.created_at', 'desc')
       .orderBy('collection.id')
       .execute();
-    return rows.map((row) => ({ id: row.id, name: row.name, recipeCount: row.recipe_count ?? 0 }));
+    return rows.map(summaryOf);
   }
 
   async newest(after?: string): Promise<PublicCollectionPage> {
-    let query = this.counted()
+    let query = this.pictured()
       .select(microsOf('collection.created_at').as('micros'))
       .orderBy('collection.created_at', 'desc')
       .orderBy('collection.id', 'desc')
@@ -51,14 +51,25 @@ export class KyselyPublicCollections implements PublicCollections {
     }
     const { page, next } = pageOf(await query.execute(), ({ id }) => id);
     return {
-      collections: page.map((row) => ({
-        id: row.id,
-        alias: row.alias,
-        name: row.name,
-        recipeCount: row.recipe_count ?? 0,
-      })),
+      collections: page.map((row) => ({ ...summaryOf(row), alias: row.alias })),
       next,
     };
+  }
+
+  /** With the photo of the first recipe saved, among the public ones that have one. */
+  private pictured() {
+    return this.counted().select((eb) =>
+      eb
+        .selectFrom('public_collection_recipes as saved')
+        .innerJoin('public_recipes as recipe', 'recipe.id', 'saved.recipe_id')
+        .select('recipe.photo_key')
+        .whereRef('saved.collection_id', '=', 'collection.id')
+        .where('recipe.photo_key', 'is not', null)
+        .orderBy('saved.added_at')
+        .orderBy('saved.recipe_id')
+        .limit(1)
+        .as('photo_key'),
+    );
   }
 
   private counted() {
@@ -81,4 +92,18 @@ export class KyselyPublicCollections implements PublicCollections {
         ),
       );
   }
+}
+
+function summaryOf(row: {
+  id: string;
+  name: string;
+  recipe_count: number | null;
+  photo_key: string | null;
+}): PublicCollectionSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    recipeCount: row.recipe_count ?? 0,
+    photoKey: row.photo_key,
+  };
 }

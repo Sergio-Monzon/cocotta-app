@@ -49,6 +49,7 @@ const collection = (id: string): PublicCollectionPageResponse['collections'][num
   name: `Colección ${id}`,
   alias: 'lucia.guisa',
   recipeCount: 5,
+  photo: null,
 });
 const collections = (ids: readonly string[], next: string | null = null) =>
   json({ collections: ids.map(collection), next });
@@ -216,6 +217,38 @@ describe('the home page', () => {
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Colecciones' }));
     // The page stays where it was: it is the same screen.
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  // D-COLLECTIONPHOTO: the name of the collection says which one it is, so nobody hears the photo.
+  it('shows a photo of each collection, or the pile of plates if there is none or it fails', async () => {
+    const photo = 'https://photos.example/small.webp';
+    await open(
+      'out',
+      {
+        ...WELL,
+        [COLLECTIONS]: json({
+          collections: [{ ...collection('x'), photo }, collection('y')],
+          next: null,
+        }),
+      },
+      IN_COLLECTIONS,
+    );
+    const imageOf = (id: string) => {
+      const row = screen.getByRole('link', { name: `Colección ${id} @lucia.guisa 5 recetas` });
+      const image = row.querySelector('img');
+      if (image === null) throw new Error('The row has no picture');
+      return image;
+    };
+
+    expect(imageOf('x').getAttribute('src')).toBe(photo);
+    expect(imageOf('x').getAttribute('loading')).toBe('lazy');
+    expect(imageOf('x').getAttribute('alt')).toBe('');
+    expect(imageOf('y').getAttribute('src')).toContain('plate-stack');
+
+    fireEvent.error(imageOf('x'));
+
+    expect(imageOf('x').getAttribute('src')).toContain('plate-stack');
+    expect(imageOf('x').getAttribute('alt')).toBe('');
   });
 
   it('opens on the collections at their address, without taking the focus', async () => {

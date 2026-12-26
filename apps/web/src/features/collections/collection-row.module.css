@@ -12,22 +12,67 @@
 }
 
 /* The gap between the rows separates them. */
-.drawn {
-  min-height: 56px;
+.pictured {
+  min-height: 80px;
   padding-block: 0;
   border-block-end: 0;
 }
 
-/* A drawing of the sketches of M4, whose size is no token and does not grow with the text. */
-.plates {
+/*
+ * The place of the picture, the same with a photo and without it, so that nothing moves when one fails.
+ * Its measures are those of the sketches of M4, which are no tokens, and do not grow with the text.
+ */
+.plates,
+.pile {
+  position: relative;
+  box-sizing: border-box;
   flex: none;
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 80px;
+}
+
+/* What is under the photo: the edges of two more, each one narrower than the one over it. */
+.pile::before,
+.pile::after {
+  position: absolute;
+  box-sizing: border-box;
+  height: 20px;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-badge) var(--cc-radius-badge) 0 0;
+  background: var(--cc-color-photo-placeholder);
+  content: '';
+}
+
+.pile::before {
+  inset: 0 10px auto;
+}
+
+.pile::after {
+  inset: 4px 5px auto;
+}
+
+/* Its border keeps a dark photo apart from a dark page. */
+.photo {
+  position: absolute;
+  z-index: 1;
+  inset: 8px 0 auto;
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-color-photo-placeholder);
+  object-fit: cover;
 }
 
 /* The words need its place. */
-[data-text-scale='compact'] .plates {
+[data-text-scale='compact'] .plates,
+[data-text-scale='compact'] .pile {
   display: none;
+}
+
+[data-text-scale='compact'] .pictured {
+  min-height: var(--cc-size-touch-min);
 }
 
 .row > svg {

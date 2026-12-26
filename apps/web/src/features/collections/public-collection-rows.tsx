@@ -31,10 +31,10 @@ export function PublicCollectionRows({ collections, shown, titleId }: PublicColl
       aria-labelledby={titleId}
       className={[styles.list, styles.spaced].join(' ')}
     >
-      {collections.map(({ id, name, alias, recipeCount }) => (
+      {collections.map(({ id, name, alias, recipeCount, photo }) => (
         <li key={id}>
           <CollectionRow
-            drawn
+            photo={photo}
             href={collectionHref(id)}
             state={FROM_CARD_STATE}
             onOpen={() => {

@@ -75,6 +75,12 @@ const publicCollectionShape = {
   recipeCount: z.number(),
 };
 
+const publicCollectionCardShape = {
+  ...publicCollectionShape,
+  /** The small copy of the photo of one of those recipes, if any has one. The link expires (ADR-0016). */
+  photo: z.string().nullable(),
+};
+
 /** A public collection as anyone sees it (c11). Its recipes come from `GET /public/recipes`. */
 export const publicCollectionResponseSchema = z.object({
   ...publicCollectionShape,
@@ -85,12 +91,12 @@ export const publicCollectionResponseSchema = z.object({
 
 /** The public collections of a profile that have some public recipe (c10). */
 export const publicCollectionListResponseSchema = z.object({
-  collections: z.array(z.object(publicCollectionShape)),
+  collections: z.array(z.object(publicCollectionCardShape)),
 });
 
 /** Those of everyone, as Explorar lists them, with the alias of the owner of each one (ADR-0019 § 4). */
 export const publicCollectionPageResponseSchema = z.object({
-  collections: z.array(z.object({ ...publicCollectionShape, alias: z.string() })),
+  collections: z.array(z.object({ ...publicCollectionCardShape, alias: z.string() })),
   next: nextSchema,
 });
 
