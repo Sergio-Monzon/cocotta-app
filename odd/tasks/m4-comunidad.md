@@ -222,3 +222,4 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Comprobado:** 4.605 pruebas y 98,97 % de cobertura, antes de esas dos últimas; el catálogo entero, 1.769 de 1.769, en los cuatro temas; y a 320 px y con el texto al 200 %, sin desbordes.
   - **De extremo a extremo:** 307 de 310 a la primera. Dos pruebas no contaban con «Tu imagen» en Ajustes, y la nueva pulsaba un texto que tapa su botón de opción. Corregidas, pasan los cinco archivos afectados, 43 de 43.
   - **Revisión:** evaluación nativa, riesgo medio, sin revisión pendiente. `code-review` medio encontró un fallo importante, ya corregido con dos pruebas que fallaban antes: si la respuesta de un envío se perdía, o «Volver» lo cortaba cuando la API ya tenía la foto, volver a la imagen de antes no enviaba nada y la nueva se quedaba. Tras un envío sin éxito, «Guardar» envía siempre lo elegido.
+  - **Seguridad:** `security-review` de la web, sin hallazgos altos ni medios.
