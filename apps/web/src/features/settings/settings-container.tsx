@@ -15,6 +15,7 @@ import {
   markChangeAliasOpenedFromSettings,
   peekSavedAlias,
 } from '../change-alias/alias-state';
+import { clearSavedAvatar, peekSavedAvatar } from '../change-avatar/avatar-state';
 import {
   DELETE_ACCOUNT_PATH,
   DELETION_FROM_SETTINGS_STATE,
@@ -84,16 +85,21 @@ export function SettingsContainer({
   // The alias that c11 saved, handed over in memory, read once so that «Hecho:» stays while the page
   // is open. Then it is let go, so that a later visit of c10 never says it again.
   const [aliasDone] = useState(peekSavedAlias);
+  const [avatarDone] = useState(peekSavedAvatar);
   useEffect(() => {
     clearSavedAlias();
+    clearSavedAvatar();
   }, []);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // «Hecho:» arrives one render after the account, so that its live region is already on the page,
   // empty, when the message goes in, and a screen reader announces it.
   const [aliasShown, setAliasShown] = useState<string>();
+  const [avatarShown, setAvatarShown] = useState(false);
   useEffect(() => {
-    if (load.status === 'loaded' && aliasDone !== undefined) setAliasShown(aliasDone);
-  }, [load.status, aliasDone]);
+    if (load.status !== 'loaded') return;
+    if (aliasDone !== undefined) setAliasShown(aliasDone);
+    setAvatarShown(avatarDone);
+  }, [load.status, aliasDone, avatarDone]);
   // Its own request, after the account: nothing else waits for it, and a failure only leaves its place
   // empty.
   const alias = load.status === 'loaded' ? load.account.alias : undefined;
@@ -180,6 +186,8 @@ export function SettingsContainer({
     const { account: me } = load;
     account = {
       alias: me.alias,
+      avatar: me.avatar,
+      avatarDone: avatarShown,
       aliasChange: me.aliasChange,
       aliasDone: aliasShown,
       answer: answer.choosing ?? me.onboardingAnswer ?? undefined,

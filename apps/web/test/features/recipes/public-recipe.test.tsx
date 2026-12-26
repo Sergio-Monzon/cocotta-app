@@ -139,6 +139,15 @@ describe('the page of a recipe for whoever did not write it', () => {
     expect(screen.getByText('D').closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
+  // a6 of M4
+  it('shows the image that they chose', async () => {
+    const photo = 'https://p.example/dani';
+    await open('out', { [PUBLIC]: json({ ...POLLO, avatar: { kind: 'photo', photo } }) });
+
+    await screen.findByRole('link', { name: '@dani_fogones' });
+    expect(document.querySelector('[aria-hidden="true"] > img')?.getAttribute('src')).toBe(photo);
+  });
+
   // c4
   it('offers signing in to keep it, and coming back to it', async () => {
     await open('out', { [PUBLIC]: json(POLLO) });
@@ -148,7 +157,7 @@ describe('the page of a recipe for whoever did not write it', () => {
   });
 
   it('names a deleted account, without a way to a profile that is no longer there', async () => {
-    await open('out', { [PUBLIC]: json({ ...POLLO, alias: null }) });
+    await open('out', { [PUBLIC]: json({ ...POLLO, alias: null, avatar: null }) });
 
     expect(await screen.findByText('Usuario eliminado')).toBeDefined();
     expect(screen.queryByRole('link', { name: /@/ })).toBeNull();

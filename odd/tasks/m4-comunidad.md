@@ -43,9 +43,9 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7f — Explorar con dos pestañas, «Recetas» y «Colecciones», y la lista de todas las colecciones públicas en la API: el segundo camino a una colección (S4 y S7; WCAG 2.4.5, AA; L73). Ruta: directa. Boceto aprobado por el PO (L78).
 - [x] T7h — La foto de una colección en Explorar y en los perfiles, sobre una pila (S7; L80). Ruta: directa.
 - [x] T7i — Elegir la receta que representa la colección, en la API y en la web (S7; L81 a L84). Ruta: directa. Boceto aprobado por el PO (L83).
-- [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`). Ruta: directa, en dos tramos.
+- [x] T8 — El avatar (S6, D-AVATAR; `M4_avatar`). Ruta: directa, en dos tramos.
   - [x] T8a — La API: la inicial, un dibujo o una foto propia en `/me`, y la imagen en el perfil y en la receta pública.
-  - [ ] T8b — La web: elegirla, la foto propia y dónde se ve.
+  - [x] T8b — La web: elegirla, la foto propia y dónde se ve.
 
 **Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
 
@@ -214,3 +214,10 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Rojo y verde:** 41 pruebas en rojo antes del código. Nueve mutaciones, y a cada una la caza alguna prueba.
   - **Comprobado:** 4.571 pruebas y 99,02 % de cobertura. La primera pasada dio 156 fallos en la web: a las cuentas de ejemplo de sus pruebas les faltaba la imagen.
   - **Revisión:** la nativa pide revisar por riesgo alto, pero el cambio no cabe en ella (`lens_context_budget_exceeded`) y no llega a empezar. En su lugar, `code-review` en nivel medio, sin problemas importantes, y `security-review`, sin problemas graves ni medios.
+  - **De extremo a extremo:** 308 de 308, con Edge.
+- **L88** · 2026-12-26 · **T8b, la web del avatar,** en rama propia sobre T8a. Sigue el boceto aprobado (`M4_avatar`, a1 a a6) y no añade ningún texto.
+  - **Elecciones técnicas:** «Tu imagen» y «Tu foto» son dos direcciones y una sola ruta, como el formulario de una receta y su revisión, para no perder lo marcado (ADR-0012). Lo que comparten la foto de una receta y la de una persona sale a `photo-file.ts` y `photo-input.tsx`.
+  - **Una diferencia con el boceto:** la marca de la opción elegida lleva un aro del color del fondo, para que se distinga sobre el dibujo.
+  - **Rojo y verde:** los seis archivos de pruebas en rojo antes del código. De diez mutaciones, dos no las cazaba nadie, las dos pulsaciones a la vez y «Adelante» a una foto descartada: ya tienen prueba.
+  - **Comprobado:** 4.605 pruebas y 98,97 % de cobertura, antes de esas dos últimas; el catálogo entero, 1.769 de 1.769, en los cuatro temas; y a 320 px y con el texto al 200 %, sin desbordes.
+  - **De extremo a extremo:** 307 de 310 a la primera. Dos pruebas no contaban con «Tu imagen» en Ajustes, y la nueva pulsaba un texto que tapa su botón de opción. Corregidas, pasan los cinco archivos afectados, 43 de 43.

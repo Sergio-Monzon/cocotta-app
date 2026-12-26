@@ -727,6 +727,52 @@ describe('App', () => {
       expect(window.location.pathname).toBe('/settings');
     });
 
+    // a1 to a3 of M4: «Volver» in the header, and never a link that leaves «Perfil» twice.
+    it('opens «Tu imagen» from «Perfil», and goes back with «Volver»', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        '/settings',
+        createSession(() => Promise.resolve(identity.auth)),
+        () =>
+          Promise.resolve(
+            Response.json({
+              alias: 'maria',
+              emailVerified: true,
+              timeZone: 'Europe/Madrid',
+              pendingTimeZone: null,
+              onboardingAnswer: 'gusto',
+              aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+              accessibility: null,
+              avatar: { kind: 'initial' },
+            }),
+          ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      fireEvent.click(await screen.findByRole('link', { name: 'Cambiar tu imagen' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Tu imagen' });
+      expect(window.location.pathname).toBe('/settings/image');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Tu imagen · Cocotta');
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' }));
+
+      await screen.findByRole('heading', { level: 1, name: /^(Perfil|@maria)$/ });
+      expect(window.location.pathname).toBe('/settings');
+    });
+
+    it('sends whoever is signed out from «Tu imagen» to c1, with no «Volver»', async () => {
+      await renderSignedOutAt('/settings/image');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fsettings%2Fimage',
+      );
+    });
+
     // D-PASSWORD: an account whose email is not verified only sees c7, also instead of c11.
     it('sends an account without its email verified from c11 to c7', async () => {
       await renderSignedInAt('/settings/alias', false);
@@ -1508,6 +1554,7 @@ describe('App', () => {
       '/collections/new',
       '/collections/one/edit',
       '/settings/alias',
+      '/settings/image',
     ])('is not there at %s', async (path) => {
       await renderSignedInAt(path, true);
 

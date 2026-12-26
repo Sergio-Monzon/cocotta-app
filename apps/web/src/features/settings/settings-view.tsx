@@ -1,3 +1,4 @@
+import type { Avatar as Image } from '@cocotta/contracts';
 import { useEffect, useId, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -8,6 +9,7 @@ import { OnboardingOptions } from '../../shared/ui/molecules/onboarding-options/
 import { Status } from '../../shared/ui/molecules/status/status';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
 import { ALIAS_SIGIL, CHANGE_ALIAS_PATH } from '../change-alias/alias-state';
+import { AVATAR_PATH } from '../change-avatar/avatar-state';
 import { DELETE_ACCOUNT_PATH } from '../delete-account/delete-account-route';
 import {
   ONBOARDING_OPTIONS as OPTIONS,
@@ -22,6 +24,10 @@ import styles from './settings-view.module.css';
 export interface SettingsAccount {
   /** The alias in its stored form, which the view writes after its «@». */
   alias: string;
+  /** The image that goes with it (D-AVATAR). */
+  avatar: Image;
+  /** It has just been changed, for «Hecho:» at the top (a3 of M4). */
+  avatarDone?: boolean | undefined;
   /** Whether it can change today, and from which local day it can (D-ALIASFREQ). */
   aliasChange: { allowed: boolean; firstAllowedOn: string };
   /** The alias that c11 just saved, for «Hecho:» under the alias. None, if it did not come from c11. */
@@ -133,12 +139,16 @@ export function SettingsView({
   const zoneText = (zone: NamedZone) =>
     intl.formatMessage({ id: 'ajustes.zona.valor' }, { id: zone.id, nombre: zone.name });
 
-  return (
+  const page = (
     <FormPage
       // The same title when the alias arrives, so that it keeps the focus.
       titleId={account === undefined ? 'nav.perfil' : 'perfil.alias'}
       titleValues={account === undefined ? {} : { alias: account.alias }}
-      picture={account === undefined ? undefined : <Avatar alias={account.alias} large />}
+      picture={
+        account === undefined ? undefined : (
+          <Avatar alias={account.alias} avatar={account.avatar} large />
+        )
+      }
       lead={
         account === undefined ? undefined : <OwnProfile alias={account.alias} has={hasProfile} />
       }
@@ -155,6 +165,17 @@ export function SettingsView({
         </FormPageGroup>
       ) : (
         <>
+          <div className={styles.row}>
+            <h3 className={styles.section}>
+              <FormattedMessage id="ajustes.imagen" />
+            </h3>
+            <Link
+              href={AVATAR_PATH}
+              labelId="ajustes.imagen.cambiar"
+              nameId="ajustes.imagen.cambiar.a11y"
+              state={FROM_CARD_STATE}
+            />
+          </div>
           <FormPageGroup>
             <h3 className={styles.section}>
               <FormattedMessage id="ajustes.alias" />
@@ -340,5 +361,18 @@ export function SettingsView({
         </span>
       </FormPageGroup>
     </FormPage>
+  );
+
+  const imageChanged = account?.avatarDone === true;
+  return (
+    <>
+      {/* Always on the page, so that its live regions are there before the message. */}
+      <div className={imageChanged ? styles.done : undefined}>
+        <Status tone="success">
+          {imageChanged && <FormattedMessage id="ajustes.imagen.hecho" />}
+        </Status>
+      </div>
+      {page}
+    </>
   );
 }

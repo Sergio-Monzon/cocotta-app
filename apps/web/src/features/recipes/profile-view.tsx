@@ -31,12 +31,12 @@ interface ProfileViewProps {
 }
 
 /**
- * The public profile of an alias (u1 of M4, D-PROFILETABS): its initial, the alias, and its recipes and
+ * The public profile of an alias (u1 of M4, D-PROFILETABS): its image, the alias, and its recipes and
  * its collections, one at a time. Whoever has only one kind has no tabs. Whoever only has collections has a
  * profile too (ADR-0019 § 4). No followers.
  */
 export function ProfileView({
-  profile: { alias, recipeCount },
+  profile: { alias, avatar, recipeCount },
   collections,
   pages,
   inCollections,
@@ -52,7 +52,7 @@ export function ProfileView({
   return (
     <div className={styles.screen}>
       <div className={styles.person}>
-        <Avatar alias={alias} large />
+        <Avatar alias={alias} avatar={avatar} large />
         <div className={styles.about}>
           <ScreenTitle
             tabName={

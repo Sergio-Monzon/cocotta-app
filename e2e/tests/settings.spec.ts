@@ -53,6 +53,7 @@ test.describe('Ajustes', () => {
       `@${account.alias}`,
     );
     await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText([
+      'Tu imagen',
       'Alias',
       QUESTION,
       'Zona horaria',

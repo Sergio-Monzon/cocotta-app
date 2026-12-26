@@ -23,5 +23,27 @@ describe('LinkButton', () => {
     expect(button.getAttribute('type')).toBe('button');
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledOnce();
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('says that it is inactive, keeps the focus and does nothing', () => {
+    const onClick = vi.fn();
+    render(
+      <AppIntlProvider>
+        <LinkButton
+          labelId="imagen.foto.otra"
+          nameId="imagen.foto.otra"
+          inactive
+          onClick={onClick}
+        />
+      </AppIntlProvider>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Elegir otra foto' });
+    button.focus();
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button);
   });
 });

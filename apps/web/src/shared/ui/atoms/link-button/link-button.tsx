@@ -14,6 +14,8 @@ interface LinkButtonProps {
   nameId: MessageId;
   /** The values of both messages. */
   values?: Record<string, string>;
+  /** Looks inactive and says so, but keeps the focus, as `Button`. Pressing it does nothing. */
+  inactive?: boolean;
   onClick: () => void;
   /** The id of the text that describes it, such as what it would change. */
   'aria-describedby'?: string | undefined;
@@ -27,6 +29,7 @@ export function LinkButton({
   labelId,
   nameId,
   values,
+  inactive = false,
   onClick,
   'aria-describedby': describedBy,
 }: LinkButtonProps) {
@@ -34,10 +37,13 @@ export function LinkButton({
   return (
     <button
       type="button"
-      className={[linkStyles.link, styles.button].join(' ')}
+      className={[linkStyles.link, styles.button, inactive && styles.inactive]
+        .filter(Boolean)
+        .join(' ')}
       aria-label={intl.formatMessage({ id: nameId }, values)}
+      aria-disabled={inactive || undefined}
       aria-describedby={describedBy}
-      onClick={onClick}
+      onClick={inactive ? undefined : onClick}
     >
       {intl.formatMessage({ id: labelId }, values)}
     </button>

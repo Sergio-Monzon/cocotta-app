@@ -1,0 +1,141 @@
+/*
+ * «Tu imagen» and «Tu foto» (a2 to a5 of M4). The colors, the radii, the gaps and the type are G1 tokens;
+ * the other measures are those of the approved sketch.
+ */
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  padding: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+/* Three in each row at most, two at 320 px, and one with large text, which is why it is in rem. */
+.options {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(6rem, (100% - 2 * var(--cc-space-stack-xs)) / 3), 1fr)
+  );
+  gap: var(--cc-space-stack-xs);
+  margin-top: var(--cc-space-stack-xs);
+}
+
+/* The whole of it is the touch area. Its border is always there, so that nothing moves. */
+.option {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: var(--cc-space-stack-xs);
+  padding: var(--cc-space-stack-sm) var(--cc-space-stack-2xs);
+  border: 3px solid transparent;
+  border-radius: var(--cc-radius-control);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The browser's own, over all of it and out of sight: what is chosen is said by the border and the mark. */
+.radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Never only its color: a border, a check and a heavier name. */
+.option:has(.radio:checked) {
+  border-color: var(--cc-color-brand-primary);
+  font-weight: var(--cc-typography-label-font-weight);
+}
+
+/* With a ring of the color of the page, so that it is seen over any image. */
+.mark {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--cc-color-brand-primary);
+  box-shadow: 0 0 0 2px var(--cc-color-surface-default);
+  color: var(--cc-color-brand-on-primary);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.option:has(.radio:focus-visible) {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .option:has(.radio:focus-visible) {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* A button and its messages, whose live regions are there while empty and take no gap then. */
+.block {
+  display: flex;
+  flex-direction: column;
+}
+
+.message {
+  margin-block-end: var(--cc-space-stack-lg);
+}
+
+.help,
+.warning,
+.empty {
+  margin: 0;
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+.help {
+  margin-block-start: var(--cc-space-stack-xs);
+}
+
+.warning {
+  margin-block-end: var(--cc-space-stack-lg);
+  color: var(--cc-color-text-primary);
+}
+
+.own {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+}
+
+/* Cut from its center, as it will be seen. */
+.photo {
+  box-sizing: border-box;
+  width: 160px;
+  height: 160px;
+  border: var(--cc-border-width-hairline) solid var(--cc-color-border-strong);
+  border-radius: 50%;
+  object-fit: cover;
+}

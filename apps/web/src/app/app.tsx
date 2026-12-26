@@ -9,6 +9,7 @@ import {
 import { createAccessibilitySheetOpener } from '../features/accessibility-settings/accessibility-sheet-opener';
 import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
 import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
+import { AVATAR_PATH, AVATAR_PATHS } from '../features/change-avatar/avatar-state';
 import {
   CONFIRM_DELETION_PATH,
   DELETE_ACCOUNT_PATH,
@@ -146,6 +147,11 @@ const ProfileContainer = lazy(() =>
     default: module.ProfileContainer,
   })),
 );
+const ChangeAvatarContainer = lazy(() =>
+  import('../features/change-avatar/change-avatar-container').then((module) => ({
+    default: module.ChangeAvatarContainer,
+  })),
+);
 const NewRecipeContainer = lazy(() =>
   import('../features/recipes/recipe-form-container').then((module) => ({
     default: module.NewRecipeContainer,
@@ -229,6 +235,12 @@ function CookbookBack() {
   return <IconLink href={COOKBOOK_PATH} name="atras" labelId="comun.volver" />;
 }
 
+/** «Volver» of «Tu imagen», to «Perfil», and of «Tu foto», to «Tu imagen». */
+function AvatarBack({ onPhoto }: { onPhoto: boolean }) {
+  if (useSession().status !== 'signed-in') return null;
+  return <CardBack fallback={onPhoto ? AVATAR_PATH : SETTINGS_PATH} />;
+}
+
 export function App({ apiClient, session, reportError }: AppProps) {
   const [accessibilitySync] = useState(() =>
     createAccessibilitySync({ session, client: apiClient, reportError }),
@@ -277,6 +289,9 @@ export function App({ apiClient, session, reportError }: AppProps) {
                   )}
                 </Route>
                 <Route path={REVIEW_RECIPE_PATH}>{({ id }) => <ReviewBack id={id} />}</Route>
+                <Route path={AVATAR_PATHS}>
+                  {({ step }) => <AvatarBack onPhoto={step !== undefined} />}
+                </Route>
                 <RouteLink href="/" className={styles.home}>
                   <FormattedMessage id="app.name" />
                 </RouteLink>
@@ -373,6 +388,19 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         {/* c11, which «Cambiar el alias» of c10 opens, also in the account of the README,
                             whose change the API refuses when it is saved (D-READMEALIASWEB). Without
                             «Volver» in the header: G2 draws «Cancelar» for the way back. */}
+                        {/* a2 to a5 of M4, one route, so that what is checked and the photo stay from
+                            one to the other. */}
+                        <Route path={AVATAR_PATHS}>
+                          {({ step }) => (
+                            <RequireSession>
+                              <ChangeAvatarContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                step={step}
+                              />
+                            </RequireSession>
+                          )}
+                        </Route>
                         <Route path={CHANGE_ALIAS_PATH}>
                           <RequireSession>
                             <ChangeAliasContainer client={apiClient} reportError={reportError} />

@@ -13,6 +13,11 @@ import {
   peekSavedAlias,
   wasChangeAliasOpenedFromSettings,
 } from '../../../src/features/change-alias/alias-state';
+import {
+  clearSavedAvatar,
+  handOverSavedAvatar,
+  peekSavedAvatar,
+} from '../../../src/features/change-avatar/avatar-state';
 import { openedFromSettings } from '../../../src/features/delete-account/delete-account-route';
 import { arrivedSignedOut } from '../../../src/features/sign-in/return-path';
 import { deviceZone } from '../../../src/features/sign-up/device-zone';
@@ -204,6 +209,7 @@ describe('SettingsContainer', () => {
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
       '@maria',
       'Ajustes',
+      'Tu imagen',
       'Alias',
       '¿Cómo sueles cocinar?',
       'Zona horaria',
@@ -350,6 +356,40 @@ describe('SettingsContainer', () => {
 
       await screen.findByText('Podrás volver a cambiarlo a partir del 3 de enero de 2027.');
       expect(screen.queryByRole('link', { name: 'Cambiar el alias' })).toBeNull();
+    });
+  });
+
+  // a1 and a3 of M4 (D-AVATAR).
+  describe('the image', () => {
+    afterEach(() => {
+      clearSavedAvatar();
+    });
+
+    it('shows the one that they have, and the way to change it, which says what it changes', async () => {
+      await openSettings(() =>
+        Promise.resolve(
+          Response.json({ ...ACCOUNT, avatar: { kind: 'photo', photo: 'https://p.example/mine' } }),
+        ),
+      );
+
+      const link = await screen.findByRole('link', { name: 'Cambiar tu imagen' });
+      expect(link.textContent).toBe('Cambiar');
+      expect(link.getAttribute('href')).toBe('/settings/image');
+      expect(document.querySelector('img')?.getAttribute('src')).toBe('https://p.example/mine');
+      expect(screen.queryByText(/hemos cambiado tu imagen/)).toBeNull();
+    });
+
+    it('says once that it was changed, before the alias', async () => {
+      handOverSavedAvatar();
+      await openSettings();
+
+      const done = (await screen.findByText('hemos cambiado tu imagen.')).closest(
+        '[role="status"]',
+      ) as HTMLElement;
+      expect(done.textContent).toBe('Hecho: hemos cambiado tu imagen.');
+      const title = screen.getByRole('heading', { level: 1, name: '@maria' });
+      expect(done.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(peekSavedAvatar()).toBe(false);
     });
   });
 
