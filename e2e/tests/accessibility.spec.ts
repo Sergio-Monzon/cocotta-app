@@ -54,8 +54,20 @@ async function publish(page: Page, recipes: readonly object[], next: string | nu
       headers: { 'access-control-allow-origin': WEB_URL },
       json: {
         collections: [
-          { id: 'c1', name: 'Para el horno', alias: 'marta_cocina', recipeCount: 5 },
-          { id: 'c2', name: 'Meriendas de domingo', alias: 'dani_fogones', recipeCount: 1 },
+          {
+            id: 'c1',
+            name: 'Para el horno',
+            alias: 'marta_cocina',
+            recipeCount: 5,
+            photo: PHOTO_URL,
+          },
+          {
+            id: 'c2',
+            name: 'Meriendas de domingo',
+            alias: 'dani_fogones',
+            recipeCount: 1,
+            photo: null,
+          },
         ],
         next,
       },
@@ -153,7 +165,11 @@ const STATES = [
         route.fulfill({
           headers: { 'access-control-allow-origin': WEB_URL },
           json: route.request().url().endsWith('/collections')
-            ? { collections: [{ id: 'oven', name: 'Para el horno', recipeCount: 5 }] }
+            ? {
+                collections: [
+                  { id: 'oven', name: 'Para el horno', recipeCount: 5, photo: PHOTO_URL },
+                ],
+              }
             : { alias: 'marta_cocina', recipeCount: 5 },
         }),
       );

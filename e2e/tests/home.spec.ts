@@ -63,6 +63,7 @@ test.describe('the home page', () => {
   }) => {
     const owner = await recipesOf(request, await signUpVerified(request));
     const recipe = await owner.create({ title: 'Pan de cada día' });
+    await owner.setPhoto(recipe);
     await owner.publish(recipe);
     const name = `Para el horno ${String(Date.now())}`;
     const collection = await owner.collect({ name, recipe });
@@ -74,6 +75,13 @@ test.describe('the home page', () => {
     await expect(page).toHaveURL(`${WEB_URL}/explore/collections`);
     await expect(page).toHaveTitle('Colecciones · Cocotta');
     const row = page.getByRole('link', { name: new RegExp(`^${name} @\\S+ 1 receta$`) });
+    // D-COLLECTIONPHOTO: the photo of its recipe, which arrives, and not the plates of one without it.
+    const photo = row.locator('img');
+    await photo.scrollIntoViewIfNeeded();
+    await expect(photo).not.toHaveAttribute('src', /plate-stack/);
+    await expect
+      .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
     await row.click();
     await expect(page).toHaveURL(`${WEB_URL}/collections/${collection}`);
     await expect(page.getByRole('link', { name: /^Pan de cada día/ })).toBeVisible();

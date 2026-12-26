@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { ProfileUnavailableView, ProfileView, ProfileWaitingView } from './profile-view';
 import type { RecipePages } from './use-recipe-pages';
+import { PLAIN_PHOTO } from './stories-data';
 
 // The public profile (u1 and u2 of M4), in each of its states. `pnpm test:stories` passes axe over each
 // one in the four themes.
@@ -61,9 +62,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const collections = [
-  { id: '1', name: 'Para el horno', recipeCount: 5 },
-  { id: '2', name: 'Lo que cocino cuando no queda nada en la nevera', recipeCount: 12 },
-  { id: '3', name: 'Meriendas de domingo', recipeCount: 1 },
+  { id: '1', name: 'Para el horno', recipeCount: 5, photo: PLAIN_PHOTO },
+  {
+    id: '2',
+    name: 'Lo que cocino cuando no queda nada en la nevera',
+    recipeCount: 12,
+    photo: null,
+  },
+  { id: '3', name: 'Meriendas de domingo', recipeCount: 1, photo: PLAIN_PHOTO },
 ];
 
 /** u1, without collections, so without tabs. */

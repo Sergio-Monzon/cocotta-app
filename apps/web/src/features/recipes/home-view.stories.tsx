@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { HomeView } from './home-view';
 import type { PublicRecipeSummary } from './recipes';
+import { PLAIN_PHOTO } from './stories-data';
 
 // The home page, Explorar (D-EXPLORETABS), in each of its states. `pnpm test:stories` passes axe over each one in
 // the four themes.
@@ -40,14 +41,15 @@ const RECIPES = {
 };
 const COLLECTIONS = {
   collections: [
-    { id: 'c1', name: 'Para el horno', alias: 'marta_cocina', recipeCount: 5 },
+    { id: 'c1', name: 'Para el horno', alias: 'marta_cocina', recipeCount: 5, photo: PLAIN_PHOTO },
     {
       id: 'c2',
       name: 'Lo que cocino cuando no queda nada en la nevera',
       alias: 'lamesadelosdomingosfelix',
       recipeCount: 12,
+      photo: PLAIN_PHOTO,
     },
-    { id: 'c3', name: 'Meriendas de domingo', alias: 'dani_fogones', recipeCount: 1 },
+    { id: 'c3', name: 'Meriendas de domingo', alias: 'dani_fogones', recipeCount: 1, photo: null },
   ],
   status: 'ready' as const,
   onMore: () => undefined,

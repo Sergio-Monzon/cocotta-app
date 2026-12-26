@@ -2631,6 +2631,7 @@ export interface operations {
                             id: string;
                             name: string;
                             recipeCount: number;
+                            photo: string | null;
                             alias: string;
                         }[];
                         next: string | null;
@@ -2725,6 +2726,7 @@ export interface operations {
                             id: string;
                             name: string;
                             recipeCount: number;
+                            photo: string | null;
                         }[];
                     };
                 };

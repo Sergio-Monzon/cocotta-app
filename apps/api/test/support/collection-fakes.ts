@@ -7,22 +7,24 @@ import type {
 import type {
   PublicCollection,
   PublicCollections,
+  PublicCollectionSummary,
 } from '../../src/collections/application/ports/public-collections.js';
 
 /** The public collections, in memory, each one with some public recipe, and the cursors asked for. */
 export const fakePublicCollections = (
-  collections: readonly PublicCollection[] = [],
+  collections: readonly (PublicCollection & Pick<PublicCollectionSummary, 'photoKey'>)[] = [],
   next: string | null = null,
 ): PublicCollections & { readonly asked: (string | undefined)[] } => ({
   asked: [],
   newest(after) {
     this.asked.push(after);
     return Promise.resolve({
-      collections: collections.map(({ id, alias, name, recipeCount }) => ({
+      collections: collections.map(({ id, alias, name, recipeCount, photoKey }) => ({
         id,
         alias,
         name,
         recipeCount,
+        photoKey,
       })),
       next,
     });
@@ -32,7 +34,7 @@ export const fakePublicCollections = (
     Promise.resolve(
       collections
         .filter((collection) => collection.alias === alias)
-        .map(({ id, name, recipeCount }) => ({ id, name, recipeCount })),
+        .map(({ id, name, recipeCount, photoKey }) => ({ id, name, recipeCount, photoKey })),
     ),
 });
 

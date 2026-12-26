@@ -179,6 +179,7 @@ describe('the public profile of an alias', () => {
           id: `c${String(at + 1)}`,
           name: `Colección ${String(at + 1)}`,
           recipeCount: at + 1,
+          photo: null,
         })),
       });
     const BOTH = { ...WELL, [COLLECTIONS]: collections(5) };

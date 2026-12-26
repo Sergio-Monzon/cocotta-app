@@ -22,6 +22,12 @@ const OVEN = {
   recipeCount: 5,
 };
 
+/** One with no photo in its recipes. */
+const PLAIN = { ...OVEN, id: '00000000-0000-4000-8000-000000000003', name: 'Sin foto' };
+
+const PHOTO_KEY = 'a3b8f1c2-1111-4111-8111-000000000001';
+const LINK = `https://storage.example/${PHOTO_KEY}/small.webp?signed`;
+
 const NEXT = `1798040000000000_${OVEN.id}`;
 
 describe('the public collections', () => {
@@ -31,7 +37,13 @@ describe('the public collections', () => {
 
   beforeEach(async () => {
     recipes = fakePublicRecipes([], null, undefined, ['marta_cocina']);
-    collections = fakePublicCollections([OVEN], NEXT);
+    collections = fakePublicCollections(
+      [
+        { ...OVEN, photoKey: PHOTO_KEY },
+        { ...PLAIN, photoKey: null },
+      ],
+      NEXT,
+    );
     const moduleRef = await testingAppModule({
       publicRecipes: recipes,
       publicCollections: collections,
@@ -67,7 +79,10 @@ describe('the public collections', () => {
     const response = await get('/public/profiles/Marta_Cocina/collections');
     expect(response.headers['cache-control']).toBe('no-store');
     expect(publicCollectionListResponseSchema.parse(response.json())).toEqual({
-      collections: [{ id: OVEN.id, name: OVEN.name, recipeCount: 5 }],
+      collections: [
+        { id: OVEN.id, name: OVEN.name, recipeCount: 5, photo: LINK },
+        { id: PLAIN.id, name: PLAIN.name, recipeCount: 5, photo: null },
+      ],
     });
     for (const alias of ['nadie', 'no vale']) {
       const none = await get(`/public/profiles/${encodeURIComponent(alias)}/collections`);
@@ -81,7 +96,10 @@ describe('the public collections', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(publicCollectionPageResponseSchema.strict().parse(response.json())).toEqual({
-      collections: [{ id: OVEN.id, alias: 'marta_cocina', name: OVEN.name, recipeCount: 5 }],
+      collections: [
+        { id: OVEN.id, alias: 'marta_cocina', name: OVEN.name, recipeCount: 5, photo: LINK },
+        { id: PLAIN.id, alias: 'marta_cocina', name: PLAIN.name, recipeCount: 5, photo: null },
+      ],
       next: NEXT,
     });
     expect((await get(`/public/collections?after=${NEXT}`)).statusCode).toBe(200);

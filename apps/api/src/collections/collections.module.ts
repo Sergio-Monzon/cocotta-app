@@ -42,8 +42,9 @@ import { SaveInCollections } from './application/use-cases/save-in-collections.j
     },
     {
       provide: ReadPublicCollections,
-      useFactory: (collections: PublicCollections) => new ReadPublicCollections(collections),
-      inject: [PUBLIC_COLLECTIONS],
+      useFactory: (collections: PublicCollections, views: RecipeViews) =>
+        new ReadPublicCollections(collections, views),
+      inject: [PUBLIC_COLLECTIONS, RecipeViews],
     },
     {
       provide: ListMyCollections,

@@ -199,6 +199,8 @@ export interface PublicCollectionsView {
 export interface PublicCollectionRecipesView {
   collection_id: string;
   recipe_id: string;
+  /** Only for the order. */
+  added_at: Date;
 }
 
 export interface Database {
