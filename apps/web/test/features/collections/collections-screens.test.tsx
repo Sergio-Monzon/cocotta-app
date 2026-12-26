@@ -1,5 +1,5 @@
 import type { CollectionCoverPageResponse, CollectionListResponse } from '@cocotta/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearCollectionNotice } from '../../../src/features/collections/collection-handover';
@@ -768,5 +768,25 @@ describe('the recipe that represents a collection (T7i)', () => {
     await heading('Editar la colección');
     expect(section()).not.toBeNull();
     expect(sent(THEIRS)).toHaveLength(1);
+  });
+
+  it('says that it is not there, and no failure before, when they answer first', async () => {
+    let answerCollection: (response: Response) => void = () => undefined;
+    const { sent } = openAt(EDIT, {
+      [THEIRS]: () =>
+        new Promise((resolve) => {
+          answerCollection = resolve;
+        }),
+      [COVERS]: refusal('COLLECTION_NOT_FOUND', 404),
+    });
+    await waitFor(() => {
+      expect(sent(COVERS)).toHaveLength(1);
+    });
+    // Time for the answer to reach the page.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+
+    answerCollection(await refusal('COLLECTION_NOT_FOUND', 404)(new Request('http://api.test')));
+    expect(await heading('Colección no disponible')).toBeDefined();
   });
 });

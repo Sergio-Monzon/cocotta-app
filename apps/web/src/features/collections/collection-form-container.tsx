@@ -151,7 +151,9 @@ export function EditCollectionContainer({
   const screen = () => {
     if (load.kind === 'missing') return <CollectionUnavailableView />;
     if (load.kind !== 'loaded' || covers.first === undefined) {
-      const failed = load.kind === 'failed' || covers.status === 'failed';
+      // Without the collection there are no covers either: only its own answer says that it is not there.
+      const failed =
+        load.kind === 'failed' || (load.kind === 'loaded' && covers.status === 'failed');
       return (
         <CollectionWaitingView
           status={failed ? 'failed' : retried ? 'retrying' : 'loading'}
