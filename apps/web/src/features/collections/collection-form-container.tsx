@@ -6,15 +6,18 @@ import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { usePages, type PageOf } from '../recipes/use-pages';
 import { CollectionFormView, type FormFailure } from './collection-form-view';
 import { handOverCollection } from './collection-handover';
 import { collectionHref, COOKBOOK_PATH, openedFromCollection } from './collection-routes';
 import {
   deleteCollection,
   loadCollection,
+  loadCovers,
   saveCollection,
   type CollectionOutcome,
 } from './collections';
+import type { Cover } from './cover-sheet';
 import { CollectionUnavailableView, CollectionWaitingView } from './collection-view';
 
 interface NewCollectionContainerProps {
@@ -84,10 +87,21 @@ export function EditCollectionContainer({
   id: string;
 }) {
   const [, navigate] = useLocation();
-  const [load, setLoad] = useState<CollectionOutcome | { readonly kind: 'loading' | 'retrying' }>({
+  const [load, setLoad] = useState<CollectionOutcome | { readonly kind: 'loading' }>({
     kind: 'loading',
   });
   const [attempt, setAttempt] = useState(0);
+  // The recipes that can represent it arrive with it, so that nothing moves what is being read.
+  const covers = usePages<Cover, PageOf<Cover>>(
+    `covers:${id}`,
+    async (after) => {
+      const page = await loadCovers({ client, reportError }, id, after);
+      // A list of pages calls recipes what it has.
+      return page && { recipes: page.covers, next: page.next };
+    },
+    false,
+  );
+  const [retried, setRetried] = useState(false);
   const { working, failure, setFailure, run } = useFormAction();
 
   useEffect(() => {
@@ -100,9 +114,9 @@ export function EditCollectionContainer({
     };
   }, [client, reportError, id, attempt]);
 
-  function save(fields: CollectionFields) {
+  function save(fields: CollectionFields, cover?: string) {
     void run(
-      () => saveCollection({ client, reportError }, id, fields),
+      () => saveCollection({ client, reportError }, id, { ...fields, cover }),
       (outcome) => {
         if (outcome.kind === 'failed') {
           setFailure({ action: 'save', ...outcome.failure });
@@ -136,13 +150,18 @@ export function EditCollectionContainer({
 
   const screen = () => {
     if (load.kind === 'missing') return <CollectionUnavailableView />;
-    if (load.kind !== 'loaded') {
+    if (load.kind !== 'loaded' || covers.first === undefined) {
+      const failed = load.kind === 'failed' || covers.status === 'failed';
       return (
         <CollectionWaitingView
-          status={load.kind}
+          status={failed ? 'failed' : retried ? 'retrying' : 'loading'}
           onRetry={() => {
-            setLoad({ kind: 'retrying' });
-            setAttempt((count) => count + 1);
+            setRetried(true);
+            if (load.kind === 'failed') {
+              setLoad({ kind: 'loading' });
+              setAttempt((count) => count + 1);
+            }
+            if (covers.status === 'failed') covers.onRetry();
           }}
         />
       );
@@ -151,6 +170,7 @@ export function EditCollectionContainer({
     return (
       <CollectionFormView
         editing={collection}
+        covers={covers}
         working={working}
         failure={failure}
         onSubmit={save}
@@ -163,7 +183,9 @@ export function EditCollectionContainer({
   return (
     <>
       {screen()}
-      <ArrivalHeard arrived={load.kind === 'loaded' || load.kind === 'missing'} />
+      <ArrivalHeard
+        arrived={load.kind === 'missing' || (load.kind === 'loaded' && covers.first !== undefined)}
+      />
     </>
   );
 }

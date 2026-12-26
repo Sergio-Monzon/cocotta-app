@@ -94,7 +94,11 @@ export function api(answers: Record<string, Answer>) {
 
 /** The screens of the collections of whoever is signed in, from `path`. */
 export function openAt(path: string, answers: Record<string, Answer>) {
-  const { client, reportError, ...rest } = api(answers);
+  const { client, reportError, ...rest } = api({
+    // No recipe can represent it, unless the test says so.
+    'GET /collections/dinners/covers': json({ covers: [], next: null }),
+    ...answers,
+  });
   const deps = { client, reportError };
   const location = memoryLocation({ path, record: true });
   render(

@@ -2,12 +2,14 @@
 // resolves and never rejects: the screen says what failed with the texts of the catalog, and only a bug,
 // an answer outside the contract, goes to Sentry, with its code alone.
 import {
+  collectionCoverPageResponseSchema,
   collectionListResponseSchema,
   collectionResponseSchema,
   publicCollectionListResponseSchema,
   publicCollectionPageResponseSchema,
   publicCollectionResponseSchema,
   recipeCollectionsResponseSchema,
+  type CollectionCoverPageResponse,
   type CollectionListResponse,
   type CollectionRequest,
   type CollectionResponse,
@@ -15,6 +17,7 @@ import {
   type PublicCollectionPageResponse,
   type PublicCollectionResponse,
   type RecipeCollectionsResponse,
+  type ReplaceCollectionRequest,
   type SaveInCollectionsRequest,
 } from '@cocotta/contracts';
 
@@ -135,6 +138,21 @@ export async function loadCollection(
   return { kind: answer.code === NOT_FOUND ? 'missing' : 'failed' };
 }
 
+/** A page of the recipes that can represent a collection of whoever is signed in, or nothing if it failed. */
+export async function loadCovers(
+  { client, reportError }: Dependencies,
+  id: string,
+  after: string | undefined,
+): Promise<CollectionCoverPageResponse | undefined> {
+  const query = after === undefined ? {} : { after };
+  const answer = await answerOf(
+    reportError,
+    client.GET('/collections/{id}/covers', { params: { path: { id }, query } }),
+    collectionCoverPageResponseSchema,
+  );
+  return answer.ok ? answer.body : undefined;
+}
+
 export type PublicCollectionOutcome =
   | { readonly kind: 'loaded'; readonly collection: PublicCollectionResponse }
   /** Nobody can see it: it is private or has no public recipe, it was deleted or it never was (ADR-0019). */
@@ -195,11 +213,13 @@ export type SaveCollectionOutcome =
   | { readonly kind: 'missing' }
   | { readonly kind: 'failed'; readonly failure: CollectionFailure };
 
-/** Creates a collection, or changes the whole of the one with that `id` (UXP-4). */
+/**
+ * Creates a collection, or changes the whole of the one with that `id` (UXP-4). Only one that is there
+ * can have a recipe chosen for its photo.
+ */
 export async function saveCollection(
   { client, reportError }: Dependencies,
-  id: string | undefined,
-  collection: CollectionRequest,
+  ...[id, collection]: [undefined, CollectionRequest] | [string, ReplaceCollectionRequest]
 ): Promise<SaveCollectionOutcome> {
   const answer = await answerOf(
     reportError,
