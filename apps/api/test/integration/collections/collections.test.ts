@@ -803,7 +803,11 @@ describe('the collections, on a real Postgres', () => {
       await save(bread, { add: [theirs] }, 'bea');
       await save(bread, { add: [quick, oven] });
 
-      expect((await get('/public/profiles/ana')).json()).toEqual({ alias: 'ana', recipeCount: 0 });
+      expect((await get('/public/profiles/ana')).json()).toEqual({
+        alias: 'ana',
+        avatar: { kind: 'initial' },
+        recipeCount: 0,
+      });
       expect((await get('/public/profiles/ana/collections')).json()).toMatchObject({
         collections: [{ id: oven }, { id: quick }],
       });

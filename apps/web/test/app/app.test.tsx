@@ -564,6 +564,7 @@ describe('App', () => {
                   onboardingAnswer,
                   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
                   accessibility: null,
+                  avatar: { kind: 'initial' },
                 }),
               )
             : new Promise(() => undefined),
@@ -704,6 +705,7 @@ describe('App', () => {
             onboardingAnswer: 'gusto',
             aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
             accessibility: null,
+            avatar: { kind: 'initial' },
           }),
         ),
       );
@@ -771,6 +773,7 @@ describe('App', () => {
       onboardingAnswer: 'gusto',
       aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
       accessibility: null,
+      avatar: { kind: 'initial' },
     };
 
     it('opens c13 from «Borrar la cuenta» of Ajustes, and then c14 with «Continuar»', async () => {
@@ -911,6 +914,7 @@ describe('App', () => {
                   onboardingAnswer: null,
                   aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
                   accessibility: null,
+                  avatar: { kind: 'initial' },
                 })
               : Response.json({ status: 'ok' }),
           ),
@@ -992,6 +996,7 @@ describe('App', () => {
                 onboardingAnswer: 'gusto',
                 aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
                 accessibility: null,
+                avatar: { kind: 'initial' },
               })
             : Response.json({ status: 'ok' }),
         ),
@@ -1062,6 +1067,7 @@ describe('App', () => {
                 onboardingAnswer: 'gusto',
                 aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
                 accessibility,
+                avatar: { kind: 'initial' },
               })
             : Response.json({ status: 'ok' }),
         );
@@ -1313,6 +1319,7 @@ describe('App', () => {
             onboardingAnswer: 'gusto',
             aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
             accessibility: null,
+            avatar: { kind: 'initial' },
           }),
         ),
       );

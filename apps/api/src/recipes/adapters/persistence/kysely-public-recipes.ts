@@ -2,8 +2,10 @@ import type { Allergen } from '@cocotta/domain';
 import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 
+import { storedAvatarOf } from '../../../shared/avatars/avatar.js';
 import type { Database } from '../../../shared/database/database.js';
 import type {
+  PublicProfile,
   PublicRecipe,
   PublicRecipeFilter,
   PublicRecipePage,
@@ -13,7 +15,7 @@ import { comesAfter, microsOf, PAGE_LIMIT, pageOf } from '../../../shared/databa
 import { UUID } from '../../../shared/database/uuid.js';
 
 /**
- * The port on the views `public_recipes` and `public_recipe_ingredients`, and on no table: what is
+ * The port on the views `public_recipes`, `public_recipe_ingredients` and `public_profiles`, and on no table: what is
  * private is not in them (ADR-0018 § 1). Each recipe comes with its ingredients in one statement, which
  * sees one instant: with two, a recipe that becomes private in between would arrive with no
  * ingredients, and so with no allergens.
@@ -65,7 +67,9 @@ export class KyselyPublicRecipes implements PublicRecipes {
     if (!UUID.test(id)) return undefined;
     const row = await this.db
       .selectFrom('public_recipes as recipe')
-      .selectAll()
+      .leftJoin('public_profiles as author', 'author.alias', 'recipe.alias')
+      .selectAll('recipe')
+      .select(['author.avatar_drawing', 'author.photo_key as author_photo_key'])
       .select((eb) =>
         jsonArrayFrom(
           eb
@@ -76,12 +80,19 @@ export class KyselyPublicRecipes implements PublicRecipes {
             .orderBy('line.position'),
         ).as('lines'),
       )
-      .where('id', '=', id)
+      .where('recipe.id', '=', id)
       .executeTakeFirst();
     if (row === undefined) return undefined;
     return {
       id: row.id,
       alias: row.alias,
+      avatar:
+        row.alias === null
+          ? null
+          : storedAvatarOf({
+              avatar_drawing: row.avatar_drawing,
+              photo_key: row.author_photo_key,
+            }),
       title: row.title,
       steps: row.steps,
       servings: row.servings,
@@ -114,15 +125,13 @@ export class KyselyPublicRecipes implements PublicRecipes {
     return count;
   }
 
-  async hasCollections(alias: string): Promise<boolean> {
+  async profile(alias: string): Promise<PublicProfile | undefined> {
     const row = await this.db
-      .selectFrom('public_collections as collection')
-      .innerJoin('public_collection_recipes as saved', 'saved.collection_id', 'collection.id')
-      .select('collection.id')
-      .where('collection.alias', '=', alias)
-      .limit(1)
+      .selectFrom('public_profiles')
+      .select(['avatar_drawing', 'photo_key', 'recipe_count'])
+      .where('alias', '=', alias)
       .executeTakeFirst();
-    return row !== undefined;
+    return row && { avatar: storedAvatarOf(row), recipeCount: row.recipe_count };
   }
 }
 

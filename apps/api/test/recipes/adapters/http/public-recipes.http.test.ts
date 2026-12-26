@@ -33,6 +33,7 @@ const bread = { ...line, name: 'pan de mi pueblo', linked: false, contains: [] }
 const RECIPE: PublicRecipe = {
   id: ID,
   alias: 'marta_cocina',
+  avatar: { kind: 'drawing', drawing: 'lemon' },
   title: 'Croquetas',
   steps: ['Remueve.'],
   servings: 6,
@@ -81,6 +82,7 @@ describe('/public, what anyone reads', () => {
       expect(response.json()).toEqual({
         id: ID,
         alias: 'marta_cocina',
+        avatar: { kind: 'drawing', drawing: 'lemon' },
         title: 'Croquetas',
         steps: ['Remueve.'],
         servings: 6,
@@ -97,9 +99,27 @@ describe('/public, what anyone reads', () => {
 
     it('answers one whose account was deleted, with no alias', async () => {
       await app?.close();
-      await start([{ ...RECIPE, alias: null }]);
+      await start([{ ...RECIPE, alias: null, avatar: null }]);
 
-      expect((await get(`/public/recipes/${ID}`)).json()).toMatchObject({ alias: null });
+      expect((await get(`/public/recipes/${ID}`)).json()).toMatchObject({
+        alias: null,
+        avatar: null,
+      });
+    });
+
+    it('answers a link to the photo of who published it, and never its name alone', async () => {
+      await app?.close();
+      await start([{ ...RECIPE, avatar: { kind: 'photo', photoKey: 'a-face' } }]);
+      const avatar = {
+        kind: 'photo',
+        photo: 'https://storage.example/a-face/small.webp?signed',
+      };
+
+      const recipe = (await get(`/public/recipes/${ID}`)).json<{ avatar: unknown }>();
+      const profile = (await get('/public/profiles/marta_cocina')).json<{ avatar: unknown }>();
+
+      expect(recipe.avatar).toEqual(avatar);
+      expect(profile.avatar).toEqual(avatar);
     });
 
     it.each(['00000000-0000-4000-8000-000000000009', 'not-an-id'])(
@@ -293,7 +313,11 @@ describe('/public, what anyone reads', () => {
       const response = await get('/public/profiles/MARTA_cocina');
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ alias: 'marta_cocina', recipeCount: 1 });
+      expect(response.json()).toEqual({
+        alias: 'marta_cocina',
+        avatar: { kind: 'drawing', drawing: 'lemon' },
+        recipeCount: 1,
+      });
       publicProfileResponseSchema.parse(response.json());
     });
 

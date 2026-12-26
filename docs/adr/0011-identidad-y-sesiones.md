@@ -424,7 +424,8 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   | Ruta | Acceso | Para qué |
   | --- | --- | --- |
   | `GET /me` | `signed-in` (`@AllowUnverifiedEmail()`) | La cuenta, también con el correo sin verificar: la web sabe así que tiene que enseñar c7 |
-  | `PATCH /me` | `verified` | La zona horaria, la respuesta de 17a y las elecciones de ACC-1, cada una por su lado |
+  | `PATCH /me` | `verified` | La zona horaria, la respuesta de 17a, las elecciones de ACC-1 y la imagen de la persona, cada una por su lado |
+  | `PUT /me/photo` | `verified` | Una foto propia como imagen de la persona ([ADR-0016](0016-fotos-de-las-recetas.md) § 5, [ADR-0018](0018-recetas-publicas.md)) |
   | `PATCH /me/alias` | `fresh-session` (`@RequireFreshSession()`) | El alias, una vez cada 30 días, con el anterior retirado para siempre (ADR-0013 § 7) |
   | `DELETE /me` | `recent-sign-in` (`@RequireRecentSignIn()`) | Borrar la cuenta, con la contraseña escrita otra vez justo antes («Borrar la cuenta») |
 

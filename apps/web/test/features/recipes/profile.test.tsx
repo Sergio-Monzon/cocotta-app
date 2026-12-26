@@ -37,7 +37,7 @@ const json =
   () =>
     Promise.resolve(Response.json(body, { status }));
 const WELL: Record<string, Answer> = {
-  [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 2 }),
+  [PROFILE]: json({ alias: 'marta_cocina', avatar: { kind: 'initial' }, recipeCount: 2 }),
   [RECIPES]: json({ recipes: [recipe('1'), recipe('2')], next: null }),
   [COLLECTIONS]: json({ collections: [] }),
 };
@@ -101,7 +101,11 @@ describe('the public profile of an alias', () => {
     const alias = 'ñoquis_de.lucia1';
     const { requests } = open(
       {
-        [`GET /public/profiles/${encodeURIComponent(alias)}`]: json({ alias, recipeCount: 1 }),
+        [`GET /public/profiles/${encodeURIComponent(alias)}`]: json({
+          alias,
+          avatar: { kind: 'initial' },
+          recipeCount: 1,
+        }),
         [`GET /public/profiles/${encodeURIComponent(alias)}/collections`]: json({
           collections: [],
         }),
@@ -185,7 +189,7 @@ describe('the public profile of an alias', () => {
     const BOTH = { ...WELL, [COLLECTIONS]: collections(5) };
     const ONLY_COLLECTIONS = {
       ...WELL,
-      [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 0 }),
+      [PROFILE]: json({ alias: 'marta_cocina', avatar: { kind: 'initial' }, recipeCount: 0 }),
       [RECIPES]: json({ recipes: [], next: null }),
       [COLLECTIONS]: collections(1),
     };

@@ -201,7 +201,7 @@ describe('/recipes/{id}/photo', () => {
     expect((error as Error).cause).toBeUndefined();
   });
 
-  // Fastify knows the types of a body for the whole server, and only this route takes a file.
+  // Fastify knows the types of a body for the whole server, and only the two of a photo take a file.
   it.each([
     ['POST', '/accounts'],
     ['POST', '/recipes'],

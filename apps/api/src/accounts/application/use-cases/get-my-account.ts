@@ -6,9 +6,11 @@ import {
 } from '@cocotta/domain';
 
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
+import { avatarViewOf, type AvatarView } from '../../../shared/avatars/avatar.js';
 import type { Clock } from '../../../shared/clock/clock.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
+import type { AccountPhotos } from '../ports/account-photos.js';
 import type {
   AccessibilityChoices,
   AccountSettings,
@@ -35,6 +37,8 @@ export interface MyAccount {
   aliasChange: AliasChangeWindow;
   /** `null` until the first sign-in gives the account those of the device (D-ACCSYNC). */
   accessibility: AccessibilityChoices | null;
+  /** D-AVATAR. */
+  avatar: AvatarView;
 }
 
 /**
@@ -42,11 +46,12 @@ export interface MyAccount {
  * force, and the next change of alias is counted in it, without writing anything: the next change of
  * zone settles the row (`changeTimeZone`).
  */
-export function myAccountOf(
+export async function myAccountOf(
   settings: AccountSettings,
   emailVerified: boolean,
   now: Date,
-): MyAccount {
+  photos: Pick<AccountPhotos, 'linkTo'>,
+): Promise<MyAccount> {
   const { timeZone, pending } = settleTimeZone(settings.timeZone, now);
   return {
     alias: settings.alias,
@@ -56,6 +61,7 @@ export function myAccountOf(
     onboardingAnswer: settings.onboardingAnswer,
     aliasChange: aliasChangeWindow({ lastChangedAt: settings.aliasChangedAt, timeZone, now }),
     accessibility: settings.accessibility,
+    avatar: await avatarViewOf(settings.avatar, (photoKey) => photos.linkTo(photoKey)),
   };
 }
 
@@ -64,10 +70,11 @@ export async function readMyAccount(
   store: AccountSettingsStore,
   account: SignedInAccount,
   now: Date,
+  photos: Pick<AccountPhotos, 'linkTo'>,
 ): Promise<MyAccount> {
   const settings = await store.read(account.id);
   if (settings === undefined) throw new CodedError(CODES.ACCOUNT_NOT_FOUND);
-  return myAccountOf(settings, account.emailVerified, now);
+  return myAccountOf(settings, account.emailVerified, now, photos);
 }
 
 /**
@@ -79,9 +86,10 @@ export class GetMyAccount {
   constructor(
     private readonly store: AccountSettingsStore,
     private readonly clock: Clock,
+    private readonly photos: AccountPhotos,
   ) {}
 
   execute(account: SignedInAccount): Promise<MyAccount> {
-    return readMyAccount(this.store, account, this.clock.now());
+    return readMyAccount(this.store, account, this.clock.now(), this.photos);
   }
 }

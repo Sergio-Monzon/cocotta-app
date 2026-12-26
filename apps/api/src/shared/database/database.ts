@@ -2,6 +2,8 @@ import type { Allergen, Difficulty, Unit } from '@cocotta/domain';
 import { Kysely, PostgresDialect, type ColumnType, type Generated } from 'kysely';
 import { Pool, types, type CustomTypesConfig } from 'pg';
 
+import type { AvatarDrawing } from '../avatars/avatar.js';
+
 // The tables that Kysely knows about, one per migration that creates a table. A query against any
 // other table does not compile. A new table, or a new column, joins this type with its migration,
 // and `test/integration/database/schema.test.ts` fails until both say the same.
@@ -41,6 +43,10 @@ export interface AccountsTable {
   onboarding_answer: OnboardingAnswer | null;
   /** None until the first sign-in takes those of the device (D-ACCSYNC). */
   accessibility_preferences: AccessibilityPreferences | null;
+  /** One of our drawings (D-AVATAR). With neither this nor a photo, the initial of the alias. */
+  avatar_drawing: AvatarDrawing | null;
+  /** The random name of the photo of the person, never together with a drawing (ADR-0016). */
+  photo_key: string | null;
   /** Only the README account has it, and then nothing can delete the row (D-DELETE). */
   deletion_protected: Generated<boolean>;
   created_at: Generated<Date>;
@@ -187,6 +193,14 @@ export interface PublicRecipeIngredientsView {
   may_contain: Allergen[];
 }
 
+/** The view of the people that anyone can read about, who published something (ADR-0018). */
+export interface PublicProfilesView {
+  alias: string;
+  avatar_drawing: AvatarDrawing | null;
+  photo_key: string | null;
+  recipe_count: number;
+}
+
 /** The view of what anyone can read of a collection (ADR-0019). Nothing writes to it. */
 export interface PublicCollectionsView {
   id: string;
@@ -219,6 +233,7 @@ export interface Database {
   photo_uploads: PhotoUploadsTable;
   public_collection_recipes: PublicCollectionRecipesView;
   public_collections: PublicCollectionsView;
+  public_profiles: PublicProfilesView;
   public_recipe_ingredients: PublicRecipeIngredientsView;
   public_recipes: PublicRecipesView;
   recipe_ingredients: RecipeIngredientsTable;

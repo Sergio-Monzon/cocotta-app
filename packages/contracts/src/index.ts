@@ -1,3 +1,5 @@
+export { AVATAR_DRAWINGS, avatarChoiceSchema, avatarSchema } from './accounts/avatar.js';
+export type { Avatar, AvatarChoice, AvatarDrawing } from './accounts/avatar.js';
 export {
   accessibilityChoicesSchema,
   changeAliasRequestSchema,

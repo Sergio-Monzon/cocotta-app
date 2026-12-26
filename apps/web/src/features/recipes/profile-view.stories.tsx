@@ -49,7 +49,7 @@ const meta = {
     ),
   ],
   args: {
-    profile: { alias: 'marta_cocina', recipeCount: 12 },
+    profile: { alias: 'marta_cocina', avatar: { kind: 'initial' }, recipeCount: 12 },
     collections: [],
     pages: { ...pages, onMore: nothing },
     inCollections: false,
@@ -91,7 +91,7 @@ export const ViewFocused: Story = {
 /** Whoever published no recipe, but has a public collection of others'. */
 export const OnlyCollections: Story = {
   args: {
-    profile: { alias: 'marta_cocina', recipeCount: 0 },
+    profile: { alias: 'marta_cocina', avatar: { kind: 'initial' }, recipeCount: 0 },
     collections: collections.slice(1, 2),
   },
 };

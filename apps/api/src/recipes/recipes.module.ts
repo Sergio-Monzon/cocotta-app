@@ -144,8 +144,9 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
     },
     {
       provide: GetPublicProfile,
-      useFactory: (recipes: PublicRecipes) => new GetPublicProfile(recipes),
-      inject: [PUBLIC_RECIPES],
+      useFactory: (recipes: PublicRecipes, views: RecipeViews) =>
+        new GetPublicProfile(recipes, views),
+      inject: [PUBLIC_RECIPES, RecipeViews],
     },
     {
       provide: DeleteRecipe,
@@ -187,9 +188,9 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
       inject: [RECIPE_REPOSITORY, EmptyPhotoBin],
     },
   ],
-  // The first, for deleting an account, which leaves the photos of its recipes behind. The second, for
-  // the collections, which show the same cards.
-  exports: [EmptyPhotoBin, RecipeViews],
+  // The first two, for the photo of a person and for deleting an account, which leaves the photos of its
+  // recipes behind. The third, also for the collections, which show the same cards.
+  exports: [EmptyPhotoBin, ReceivePhoto, RecipeViews],
 })
 export class RecipesModule implements OnModuleInit {
   constructor(private readonly host: HttpAdapterHost<FastifyAdapter>) {}

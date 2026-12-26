@@ -267,6 +267,73 @@
                         "textScale"
                       ],
                       "additionalProperties": false
+                    },
+                    "avatar": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "initial"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "drawing"
+                              ]
+                            },
+                            "drawing": {
+                              "type": "string",
+                              "enum": [
+                                "tomato",
+                                "lemon",
+                                "avocado",
+                                "broccoli",
+                                "onion",
+                                "carrot",
+                                "pumpkin",
+                                "chef_hat"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "drawing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "photo"
+                              ]
+                            },
+                            "photo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "photo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -276,7 +343,8 @@
                     "pendingTimeZone",
                     "onboardingAnswer",
                     "aliasChange",
-                    "accessibility"
+                    "accessibility",
+                    "avatar"
                   ],
                   "additionalProperties": false
                 }
@@ -388,6 +456,54 @@
                       "textScale"
                     ],
                     "additionalProperties": false
+                  },
+                  "avatar": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "initial"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "drawing"
+                            ]
+                          },
+                          "drawing": {
+                            "type": "string",
+                            "enum": [
+                              "tomato",
+                              "lemon",
+                              "avocado",
+                              "broccoli",
+                              "onion",
+                              "carrot",
+                              "pumpkin",
+                              "chef_hat"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "drawing"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -397,7 +513,7 @@
         },
         "responses": {
           "200": {
-            "description": "The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. A body with no field changes nothing.",
+            "description": "The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. An image takes the place of the one that the person had, and deletes its photo. A body with no field changes nothing.",
             "content": {
               "application/json": {
                 "schema": {
@@ -503,6 +619,73 @@
                         "textScale"
                       ],
                       "additionalProperties": false
+                    },
+                    "avatar": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "initial"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "drawing"
+                              ]
+                            },
+                            "drawing": {
+                              "type": "string",
+                              "enum": [
+                                "tomato",
+                                "lemon",
+                                "avocado",
+                                "broccoli",
+                                "onion",
+                                "carrot",
+                                "pumpkin",
+                                "chef_hat"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "drawing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "photo"
+                              ]
+                            },
+                            "photo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "photo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -512,7 +695,8 @@
                     "pendingTimeZone",
                     "onboardingAnswer",
                     "aliasChange",
-                    "accessibility"
+                    "accessibility",
+                    "avatar"
                   ],
                   "additionalProperties": false
                 }
@@ -618,6 +802,304 @@
           },
           "503": {
             "description": "Identity Platform did not answer when asked to delete the user, so nothing was deleted (IDENTITY_PROVIDER_UNAVAILABLE), or this instance was already running the two deletions it takes at once (ACCOUNT_DELETION_BUSY). Trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/me/photo": {
+      "put": {
+        "operationId": "MeController_setPhoto",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account with its new photo, in place of the image that it had. Only one copy is kept, with no metadata, and the link to it works for an hour at most (D-PHOTOS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "pendingTimeZone": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "startsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onboardingAnswer": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "gusto",
+                        "diario"
+                      ]
+                    },
+                    "aliasChange": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "firstAllowedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "firstAllowedOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "accessibility": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "light",
+                            "dark"
+                          ]
+                        },
+                        "contrast": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "normal",
+                            "more"
+                          ]
+                        },
+                        "motion": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "full",
+                            "reduce"
+                          ]
+                        },
+                        "textScale": {
+                          "type": "number",
+                          "enum": [
+                            1,
+                            1.25,
+                            1.5,
+                            1.75,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "contrast",
+                        "motion",
+                        "textScale"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "avatar": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "initial"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "drawing"
+                              ]
+                            },
+                            "drawing": {
+                              "type": "string",
+                              "enum": [
+                                "tomato",
+                                "lemon",
+                                "avocado",
+                                "broccoli",
+                                "onion",
+                                "carrot",
+                                "pumpkin",
+                                "chef_hat"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "drawing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "photo"
+                              ]
+                            },
+                            "photo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "photo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "alias",
+                    "emailVerified",
+                    "timeZone",
+                    "pendingTimeZone",
+                    "onboardingAnswer",
+                    "aliasChange",
+                    "accessibility",
+                    "avatar"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The photo has more than 10 MB (PHOTO_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The image is cut or broken, or too much to open (PHOTO_UNREADABLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account already stored 100 photos in the last 24 hours, with those of its recipes (PHOTOS_DAILY_FULL, D-RATELIMIT). `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the photos it takes at once (PHOTO_BUSY). The image stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified.",
             "content": {
               "application/json": {
                 "schema": {
@@ -768,6 +1250,73 @@
                         "textScale"
                       ],
                       "additionalProperties": false
+                    },
+                    "avatar": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "initial"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "drawing"
+                              ]
+                            },
+                            "drawing": {
+                              "type": "string",
+                              "enum": [
+                                "tomato",
+                                "lemon",
+                                "avocado",
+                                "broccoli",
+                                "onion",
+                                "carrot",
+                                "pumpkin",
+                                "chef_hat"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "drawing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "photo"
+                              ]
+                            },
+                            "photo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "photo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -777,7 +1326,8 @@
                     "pendingTimeZone",
                     "onboardingAnswer",
                     "aliasChange",
-                    "accessibility"
+                    "accessibility",
+                    "avatar"
                   ],
                   "additionalProperties": false
                 }
@@ -1682,6 +2232,74 @@
                     "alias": {
                       "nullable": true,
                       "type": "string"
+                    },
+                    "avatar": {
+                      "nullable": true,
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "initial"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "drawing"
+                              ]
+                            },
+                            "drawing": {
+                              "type": "string",
+                              "enum": [
+                                "tomato",
+                                "lemon",
+                                "avocado",
+                                "broccoli",
+                                "onion",
+                                "carrot",
+                                "pumpkin",
+                                "chef_hat"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "drawing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "photo"
+                              ]
+                            },
+                            "photo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "photo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1696,7 +2314,8 @@
                     "ingredients",
                     "allergens",
                     "photo",
-                    "alias"
+                    "alias",
+                    "avatar"
                   ],
                   "additionalProperties": false
                 }
@@ -1754,12 +2373,80 @@
                     "alias": {
                       "type": "string"
                     },
+                    "avatar": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "initial"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "drawing"
+                              ]
+                            },
+                            "drawing": {
+                              "type": "string",
+                              "enum": [
+                                "tomato",
+                                "lemon",
+                                "avocado",
+                                "broccoli",
+                                "onion",
+                                "carrot",
+                                "pumpkin",
+                                "chef_hat"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "drawing"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "photo"
+                              ]
+                            },
+                            "photo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "photo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
                     "recipeCount": {
                       "type": "number"
                     }
                   },
                   "required": [
                     "alias",
+                    "avatar",
                     "recipeCount"
                   ],
                   "additionalProperties": false

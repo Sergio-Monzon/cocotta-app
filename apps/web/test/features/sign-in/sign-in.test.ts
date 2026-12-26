@@ -26,6 +26,7 @@ function account(emailVerified = true, onboardingAnswer: 'gusto' | null = 'gusto
     onboardingAnswer,
     aliasChange: { allowed: true, firstAllowedOn: '2026-12-03' },
     accessibility: null,
+    avatar: { kind: 'initial' },
   };
 }
 

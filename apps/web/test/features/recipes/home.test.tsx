@@ -67,6 +67,7 @@ const me = (onboardingAnswer: string | null) =>
     onboardingAnswer,
     aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
     accessibility: null,
+    avatar: { kind: 'initial' },
   });
 const WELL: Record<string, Answer> = {
   [LATEST]: list(slow),

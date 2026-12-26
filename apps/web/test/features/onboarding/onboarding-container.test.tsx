@@ -54,6 +54,7 @@ const SAVED = {
   onboardingAnswer: 'diario',
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 /** An answer that the test gives when it says, with `resolve`. */

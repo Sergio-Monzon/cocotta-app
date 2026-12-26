@@ -7,23 +7,32 @@ import {
   type UpdateMeRequest,
 } from '@cocotta/contracts';
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   HttpStatus,
   Patch,
+  Put,
   SerializeOptions,
   StandardSchemaSerializerInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
+  ApiConsumes,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
+  ApiPayloadTooLargeResponse,
+  ApiRequestTimeoutResponse,
   ApiServiceUnavailableResponse,
+  ApiTooManyRequestsResponse,
+  ApiUnprocessableEntityResponse,
+  ApiUnsupportedMediaTypeResponse,
 } from '@nestjs/swagger';
 
 import {
@@ -34,10 +43,12 @@ import {
 import { CurrentAccount } from '../../../shared/auth/current-account.decorator.js';
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { ContractBody } from '../../../shared/http/contract-body.js';
+import { photoUpload } from '../../../shared/http/photo-body.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { ChangeAlias } from '../../application/use-cases/change-alias.js';
 import { DeleteMyAccount } from '../../application/use-cases/delete-my-account.js';
 import { GetMyAccount } from '../../application/use-cases/get-my-account.js';
+import { SetMyPhoto } from '../../application/use-cases/set-my-photo.js';
 import { UpdateMyAccount } from '../../application/use-cases/update-my-account.js';
 
 /**
@@ -56,6 +67,7 @@ export class MeController {
     private readonly updateMyAccount: UpdateMyAccount,
     private readonly changeAliasOf: ChangeAlias,
     private readonly deleteMyAccount: DeleteMyAccount,
+    private readonly setMyPhoto: SetMyPhoto,
   ) {}
 
   // The one route that an unverified email may call: it tells the web to show c7 (D-PASSWORD).
@@ -75,7 +87,8 @@ export class MeController {
     description:
       'The account after the change. A new zone counts from the next local day, so it waits as ' +
       '`pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the ' +
-      'account had. A body with no field changes nothing.',
+      'account had. An image takes the place of the one that the person had, and deletes its photo. A ' +
+      'body with no field changes nothing.',
     standardSchema: meResponseSchema,
   })
   @ApiBadRequestResponse({
@@ -89,6 +102,52 @@ export class MeController {
     @ContractBody(updateMeRequestSchema) changes: UpdateMeRequest,
   ): Promise<MeResponse> {
     return this.updateMyAccount.execute(account, changes);
+  }
+
+  // The image is the whole body, as that of a recipe (ADR-0016). To take it out, the person chooses their
+  // initial or a drawing with `PATCH /me`.
+  @Put('photo')
+  @ApiConsumes('application/octet-stream')
+  @ApiBody({ required: true, schema: { type: 'string', format: 'binary' } })
+  @ApiOkResponse({
+    description:
+      'The account with its new photo, in place of the image that it had. Only one copy is kept, with ' +
+      'no metadata, and the link to it works for an hour at most (D-PHOTOS).',
+    standardSchema: meResponseSchema,
+  })
+  @ApiPayloadTooLargeResponse({
+    description: 'The photo has more than 10 MB (PHOTO_TOO_LARGE).',
+    schema: API_ERROR,
+  })
+  @ApiRequestTimeoutResponse({
+    description: 'The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE).',
+    schema: API_ERROR,
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      'The account already stored 100 photos in the last 24 hours, with those of its recipes ' +
+      '(PHOTOS_DAILY_FULL, D-RATELIMIT). `Retry-After` says in how many seconds the next place frees.',
+    schema: API_ERROR,
+  })
+  @ApiUnsupportedMediaTypeResponse({
+    description:
+      'The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED).',
+    schema: API_ERROR,
+  })
+  @ApiUnprocessableEntityResponse({
+    description: 'The image is cut or broken, or too much to open (PHOTO_UNREADABLE).',
+    schema: API_ERROR,
+  })
+  // The guard adds its own 503, when the token could not be verified.
+  @ApiServiceUnavailableResponse({
+    description:
+      'The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving ' +
+      'the photos it takes at once (PHOTO_BUSY). The image stays as it was, and trying again later can ' +
+      'work.',
+    schema: API_ERROR,
+  })
+  setPhoto(@CurrentAccount() account: SignedInAccount, @Body() body: unknown): Promise<MeResponse> {
+    return this.setMyPhoto.execute(account, photoUpload(body));
   }
 
   // The old alias is retired for good, so the guard also asks Identity Platform whether the session

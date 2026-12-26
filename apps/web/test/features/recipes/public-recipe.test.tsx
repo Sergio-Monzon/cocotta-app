@@ -46,8 +46,12 @@ const SHARED = {
   photo: null,
   ingredients: [line, { ...line, name: 'salsa de soja', contains: ['soybeans', 'gluten'] }],
   allergens: { status: 'declared', allergens: ['gluten', 'soybeans'] },
-} satisfies Omit<PublicRecipeResponse, 'alias'>;
-const POLLO: PublicRecipeResponse = { ...SHARED, alias: 'dani_fogones' };
+} satisfies Omit<PublicRecipeResponse, 'alias' | 'avatar'>;
+const POLLO: PublicRecipeResponse = {
+  ...SHARED,
+  alias: 'dani_fogones',
+  avatar: { kind: 'initial' },
+};
 const MINE: RecipeResponse = { ...SHARED, published: true };
 
 type Answer = () => Promise<Response>;

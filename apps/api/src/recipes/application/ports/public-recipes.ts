@@ -1,10 +1,13 @@
 import type { Allergen, Difficulty } from '@cocotta/domain';
 
+import type { StoredAvatar } from '../../../shared/avatars/avatar.js';
 import type { StoredLine, StoredRecipe } from './recipe-repository.js';
 
 /** A published recipe. Its account is not here: only the alias, or null if it was deleted. */
 export interface PublicRecipe extends Omit<StoredRecipe, 'published'> {
   readonly alias: string | null;
+  /** The image of its author, or null if the account was deleted (D-AVATAR). */
+  readonly avatar: StoredAvatar | null;
 }
 
 /** A published recipe as its card shows it, with what its allergens come from. */
@@ -34,6 +37,12 @@ export interface PublicRecipeFilter {
   readonly after?: string | undefined;
 }
 
+/** Who published something, as their page shows them (COM-1). */
+export interface PublicProfile {
+  readonly avatar: StoredAvatar;
+  readonly recipeCount: number;
+}
+
 export interface PublicRecipePage {
   readonly recipes: readonly PublicRecipeSummary[];
   /** Where the next page starts, or null if this is the last one. */
@@ -51,8 +60,11 @@ export interface PublicRecipes {
   find(id: string): Promise<PublicRecipe | undefined>;
   /** How many there are in every page together. */
   count(filter: Omit<PublicRecipeFilter, 'after'>): Promise<number>;
-  /** Whether an alias has a public collection with some public recipe, also of other people. */
-  hasCollections(alias: string): Promise<boolean>;
+  /**
+   * Of an alias with a public recipe, or with a public collection that has one, also of other people.
+   * `undefined` for any other.
+   */
+  profile(alias: string): Promise<PublicProfile | undefined>;
 }
 
 export const PUBLIC_RECIPES = Symbol('PUBLIC_RECIPES');

@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | `GET /public/recipes` | Las publicadas, las más recientes primero, de 20 en 20. Con `maxMinutes`, las que están listas en ese tiempo, para «Recetas rápidas»; con `alias`, las de una persona, para su perfil; y con `after`, la página siguiente | 200, 400 |
 | `GET /public/recipes/{id}` | Una publicada | 200, 404 |
-| `GET /public/profiles/{alias}` | El alias y cuántas recetas ha publicado. El avatar se añade con los dibujos y la foto propia; hasta entonces es la inicial, que la web saca del alias | 200, 404 |
+| `GET /public/profiles/{alias}` | El alias, su imagen y cuántas recetas ha publicado | 200, 404 |
 
 - **404, el mismo siempre:** para una receta privada, una que no existe y un identificador mal escrito. En el perfil, para un alias que no existe, uno retirado, el de una cuenta borrada y el de quien no ha publicado nada (COM-1). Desde ADR-0019, una colección pública con alguna receta pública también cuenta. Así nadie averigua qué hay detrás. Su código es `PROFILE_NOT_FOUND`.
 - **Cada tarjeta dice todos los alérgenos declarados, por su nombre, y «Puede haber más» si Cocotta no conoce algún ingrediente** (D-CARDALLERGENS, PO, 24/12/2026). Va una receta por fila, con la foto pequeña, para que quepan los catorce. Cuántos ingredientes no conoce lo dice la receta. Una lista recortada, como «gluten, huevo y 3 más», queda descartada: quien busca «leche» no la ve y sigue adelante. Si no hay ninguno declarado y se conocen todos, no dice nada: lo dice la receta, con «No quiere decir que no lleve ninguno.» (PO, 24/12/2026).
@@ -97,6 +97,17 @@ Cambia lo que decía ADR-0015, que los guardaba para toda la receta (D-INGALLERG
   - **El texto no filtra alérgenos, y la pantalla no lo avisa** (PO, 24/12/2026). El campo dice que busca por título o ingrediente, y la tarjeta de una receta con gluten lo dice.
   - **Que un alérgeno dependa de la marca se dice en la hoja de los filtros y en cada receta,** en la línea del ingrediente, y no sobre los resultados (PO, 24/12/2026).
   - **Límites conocidos:** no corrige errores al escribir, no busca trozos de palabra ni sinónimos, y algún plural cambia de raíz: «nuez» no encuentra «nueces».
+
+### 9. La imagen de cada persona (T8)
+
+Es la inicial del alias, uno de nuestros ocho dibujos o una foto propia (D-AVATAR).
+
+- **La API dice cuál de las tres es,** con un nombre (`initial`, `drawing` o `photo`), y no con campos vacíos. La inicial no se guarda: la web la saca del alias. De un dibujo viaja su nombre, y el dibujo está en la web.
+- **Se cambia en `/me`** ([ADR-0011](0011-identidad-y-sesiones.md)): `PATCH /me` para la inicial o un dibujo, y `PUT /me/photo` para una foto. Quitar la foto es elegir otra imagen.
+- **Sale en la página de una receta pública y en el perfil,** siempre junto al alias. Las tarjetas de las listas no la llevan.
+- **Solo se ve la de quien ha publicado algo.** La página pregunta a una vista nueva, `public_profiles`, con las personas que tienen una receta pública, o una colección pública con alguna. De las demás no sale ni el alias ni la imagen. Si alguien vuelve privado todo lo suyo, su imagen deja de salir en la siguiente petición.
+- **Con la cuenta borrada no hay imagen:** la receta pública que queda dice «Usuario eliminado», y la foto se borra (§ 5).
+- **Riesgo aceptado, el mismo que en las recetas:** cualquiera puede poner una foto con la cuenta del README, y no hay moderación.
 
 ## Alternativas descartadas
 

@@ -1,7 +1,9 @@
 import type { AccountTimeZone } from '@cocotta/domain';
 
+import type { StoredAvatar } from '../../../shared/avatars/avatar.js';
+
 // What `/me` reads and changes of an account, as its use cases see it (ADR-0004, ADR-0011): its
-// alias, its time zone, the answer of the onboarding and the choices of ACC-1, and its deletion
+// alias, its image, its time zone, the answer of the onboarding and the choices of ACC-1, and its deletion
 // (`DELETE /me`). Each change goes
 // through a transaction that locks the row first, so that two of them on the same account wait for
 // each other. Nothing here names Kysely or SQL, so `application` stays free of them.
@@ -34,6 +36,8 @@ export interface AccountSettings {
   onboardingAnswer: OnboardingAnswer | null;
   /** `null` until the first sign-in gives the account those of the device (D-ACCSYNC). */
   accessibility: AccessibilityChoices | null;
+  /** D-AVATAR. */
+  avatar: StoredAvatar;
   /**
    * The README account, which anyone may use: its alias never changes (D-READMEALIAS), and nothing
    * deletes it (D-DELETE). The column is `deletion_protected`. Never shown in `GET /me`.
@@ -56,6 +60,8 @@ export interface AccountSettingsChanges {
   onboardingAnswer?: OnboardingAnswer;
   /** Replaces the four choices that the account had, if any. */
   accessibility?: AccessibilityChoices;
+  /** In place of the one it had, whose photo is noted to delete it in the same transaction (ADR-0016). */
+  avatar?: StoredAvatar;
 }
 
 /** What a change of `/me` does inside its transaction. */

@@ -67,6 +67,7 @@ function account(emailVerified: boolean, onboardingAnswer: 'gusto' | null = 'gus
     onboardingAnswer,
     aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
     accessibility: null,
+    avatar: { kind: 'initial' },
   };
 }
 

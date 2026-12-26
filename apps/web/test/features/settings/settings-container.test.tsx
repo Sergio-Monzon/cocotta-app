@@ -42,6 +42,7 @@ const ACCOUNT = {
   onboardingAnswer: 'diario',
   aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 /** The public profile of an account that has published nothing. */
@@ -216,7 +217,7 @@ describe('SettingsContainer', () => {
     const title = () => screen.getByRole('heading', { level: 1 });
 
     it('is the title once it arrives, with its initial and the way to the public profile', async () => {
-      const published = { alias: 'maria', recipeCount: 2 };
+      const published = { alias: 'maria', avatar: { kind: 'initial' }, recipeCount: 2 };
       await openSettings(undefined, () => Promise.resolve(Response.json(published)));
 
       const link = await screen.findByRole('link', { name: 'Ver tu perfil público' });

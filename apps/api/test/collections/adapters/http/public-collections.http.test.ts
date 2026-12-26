@@ -123,6 +123,7 @@ describe('the public collections', () => {
     expect(response.statusCode).toBe(200);
     expect(publicProfileResponseSchema.parse(response.json())).toEqual({
       alias: 'marta_cocina',
+      avatar: { kind: 'initial' },
       recipeCount: 0,
     });
     expect((await get('/public/profiles/nadie')).statusCode).toBe(404);
