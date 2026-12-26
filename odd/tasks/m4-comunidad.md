@@ -212,3 +212,5 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Elecciones técnicas:** lo que recibía la foto de una receta es ahora una pieza común, `ReceivePhoto`, así que los límites se comparten; de la foto de una persona se guarda solo la copia pequeña; y la columna `photo_key` de la cuenta usa el disparador que ya había. Motivos en ADR-0016 § 5 y ADR-0018.
   - **Quién la ve:** la vista `public_profiles` solo tiene a quien ha publicado algo. De los demás no sale nada.
   - **Rojo y verde:** 41 pruebas en rojo antes del código. Nueve mutaciones, y a cada una la caza alguna prueba.
+  - **Comprobado:** 4.571 pruebas y 99,02 % de cobertura. La primera pasada dio 156 fallos en la web: a las cuentas de ejemplo de sus pruebas les faltaba la imagen.
+  - **Revisión:** la nativa pide revisar por riesgo alto, pero el cambio no cabe en ella (`lens_context_budget_exceeded`) y no llega a empezar. En su lugar, `code-review` en nivel medio, sin problemas importantes, y `security-review`, sin problemas graves ni medios.
