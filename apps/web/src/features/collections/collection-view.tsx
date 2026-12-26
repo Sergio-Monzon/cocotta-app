@@ -19,6 +19,7 @@ import { Facts } from '../recipes/recipe-facts';
 import { FROM_COOKBOOK_STATE, recipeHref } from '../recipes/recipe-routes';
 import { useListReturn } from '../recipes/use-list-return';
 import type { MorePages } from '../recipes/use-pages';
+import { CHECK_COLLECTION_STATE, signInHref } from '../sign-in/return-path';
 import { editCollectionHref, FROM_COLLECTION_STATE } from './collection-routes';
 import { WhoSeesIt } from './collection-row';
 import styles from './collections.module.css';
@@ -333,9 +334,11 @@ export function CollectionWaitingView({ status, onRetry }: CollectionWaitingView
 
 /**
  * What takes the place of a collection that is not there (c12 of M4). One that never was, a deleted one
- * and one of someone else say the same, so that nobody learns which of the three it is (ADR-0019).
+ * and a private one of someone else say the same, so that nobody learns which of the three it is
+ * (ADR-0019). Without a session it may be the person's own, so with `signInFor`, the address to come back
+ * to, it offers signing in first, as a recipe does.
  */
-export function CollectionUnavailableView() {
+export function CollectionUnavailableView({ signInFor }: { signInFor?: string | undefined }) {
   return (
     <div className={styles.screen}>
       <div className={styles.group}>
@@ -343,9 +346,28 @@ export function CollectionUnavailableView() {
           <FormattedMessage id="coleccion.no_disponible.titulo" />
         </ScreenTitle>
         <p className={styles.lead}>
-          <FormattedMessage id="receta.no_disponible.texto" />
+          <FormattedMessage
+            id={
+              signInFor === undefined
+                ? 'receta.no_disponible.texto'
+                : 'receta.no_disponible.texto.sin_sesion'
+            }
+          />
         </p>
-        <ButtonLink href="/" labelId="receta.no_disponible.accion" size="detail" />
+        {signInFor !== undefined && (
+          <ButtonLink
+            href={signInHref(signInFor)}
+            labelId="sesion.iniciar.boton"
+            size="detail"
+            state={CHECK_COLLECTION_STATE}
+          />
+        )}
+        <ButtonLink
+          href="/"
+          labelId="receta.no_disponible.accion"
+          variant={signInFor === undefined ? 'primary' : 'secondary'}
+          size="detail"
+        />
       </div>
     </div>
   );

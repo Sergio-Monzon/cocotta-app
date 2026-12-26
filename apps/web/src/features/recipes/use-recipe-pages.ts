@@ -21,6 +21,8 @@ export interface RecipePages extends MorePages {
 interface Query {
   /** Only those of this alias. */
   readonly alias?: string | undefined;
+  /** Only those of the public collection with this id. */
+  readonly collection?: string | undefined;
   /** Only those ready in these minutes or fewer. */
   readonly maxMinutes?: number | undefined;
   readonly search?: RecipeSearch | undefined;
@@ -35,13 +37,13 @@ interface Options extends Query {
 
 /** The public recipes that `query` chooses. */
 export function useRecipePages({ client, reportError, ...query }: Options): RecipePages {
-  const { alias, maxMinutes, search } = query;
+  const { alias, collection, maxMinutes, search } = query;
   const { recipes, last, status, onMore, onRetry } = usePages<
     PublicRecipeSummary,
     PublicRecipePage & { readonly total?: number }
   >(JSON.stringify(query), (after) =>
     search === undefined
-      ? loadPublicRecipes({ client, reportError }, { after, alias, maxMinutes })
+      ? loadPublicRecipes({ client, reportError }, { after, alias, collection, maxMinutes })
       : searchPublicRecipes(
           { client, reportError },
           { ...search, ...(after === undefined ? {} : { after }) },

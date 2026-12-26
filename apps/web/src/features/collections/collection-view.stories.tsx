@@ -89,7 +89,13 @@ export const Empty: Story = {
   args: { collection: { ...DINNERS, recipeCount: 0, recipes: [] } },
 };
 
+/** c12, with a session. */
 export const Unavailable: Story = { render: () => <CollectionUnavailableView /> };
+
+/** c12, without one: it may be the person's own. */
+export const UnavailableSignedOut: Story = {
+  render: () => <CollectionUnavailableView signInFor="/collections/1" />,
+};
 
 export const Failed: Story = {
   render: () => <CollectionWaitingView status="failed" onRetry={() => undefined} />,

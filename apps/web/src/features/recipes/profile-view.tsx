@@ -11,12 +11,21 @@ import type { RecipePages } from './use-recipe-pages';
 
 interface ProfileViewProps {
   profile: PublicProfileResponse;
+  /** Their public collections, if any. */
+  collections?: ReactNode;
   /** The recipes that the person published. */
   children: ReactNode;
 }
 
-/** The public profile of an alias (u1 of M4): its initial, the alias and its recipes. No followers. */
-export function ProfileView({ profile: { alias, recipeCount }, children }: ProfileViewProps) {
+/**
+ * The public profile of an alias (u1 and c10 of M4): its initial, the alias, its collections and its
+ * recipes. Whoever only has collections has a profile too (ADR-0019 § 4). No followers.
+ */
+export function ProfileView({
+  profile: { alias, recipeCount },
+  collections,
+  children,
+}: ProfileViewProps) {
   return (
     <div className={styles.screen}>
       <div className={styles.person}>
@@ -30,12 +39,15 @@ export function ProfileView({ profile: { alias, recipeCount }, children }: Profi
           </p>
         </div>
       </div>
-      <section className={styles.section}>
-        <h2 className={styles.heading}>
-          <FormattedMessage id="perfil.recetas" />
-        </h2>
-        {children}
-      </section>
+      {collections}
+      {recipeCount > 0 && (
+        <section className={styles.section}>
+          <h2 className={styles.heading}>
+            <FormattedMessage id="perfil.recetas" />
+          </h2>
+          {children}
+        </section>
+      )}
     </div>
   );
 }

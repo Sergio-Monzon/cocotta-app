@@ -123,3 +123,102 @@ test('creates a collection, changes it and deletes it', async ({ page, request }
   await expect(page.getByRole('link', { name: /Para el horno/ })).toHaveCount(0);
   await expect(page.getByText('hemos borrado «Para el horno»')).toBeVisible();
 });
+
+// c10 to c12: one address for everyone, and only what anyone can see.
+test('shares a public collection, until it is private again', async ({
+  page,
+  request,
+  browser,
+}) => {
+  const account = await signUpOnboarded(request);
+  const author = await recipesOf(request, account);
+  const shown = await author.create({ title: 'Empanada que se ve' });
+  await author.publish(shown);
+  const hidden = await author.create({ title: 'Empanada que no se ve' });
+  await signIn(page, account);
+  for (const [id, fill] of [
+    [shown, true],
+    [hidden, false],
+  ] as const) {
+    await page.goto(`/recipes/${id}`);
+    await page.getByRole('button', { name: 'Guardar en una colección' }).click();
+    const sheet = page.getByRole('dialog');
+    if (fill) {
+      await sheet.getByLabel('Nombre').fill('Para el horno');
+      await sheet.getByRole('button', { name: 'Crear y guardar' }).click();
+    } else {
+      await sheet.getByRole('checkbox', { name: /Para el horno/ }).check();
+      await sheet.getByRole('button', { name: 'Guardar cambios' }).click();
+    }
+    await expect(page.getByText('guardada en «Para el horno».')).toBeVisible();
+  }
+  await page.goto('/cookbook');
+  await page.getByRole('link', { name: /Para el horno/ }).click();
+  await expect(title(page)).toHaveText('Para el horno');
+  const address = page.url();
+
+  const visitor = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+  await visitor.goto(address);
+  await expect(title(visitor)).toHaveText('Colección no disponible');
+  const signInLink = visitor.getByRole('main').getByRole('link', { name: 'Iniciar sesión' });
+  await expect(signInLink).toBeVisible();
+
+  const publishAs = async (name: 'Pública' | 'Privada') => {
+    await page.goto(address);
+    await page.getByRole('link', { name: 'Editar la colección' }).click();
+    await page.getByRole('radio', { name }).check();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByText('colección guardada.')).toBeVisible();
+  };
+  await publishAs('Pública');
+
+  await visitor.goto(`/@${account.alias}`);
+  const row = visitor.getByRole('link', { name: /Para el horno/ });
+  await expect(row).toContainText('1 receta');
+  await row.click();
+  await expect(title(visitor)).toBeFocused();
+  await expect(visitor).toHaveURL(address);
+  await expect(visitor.getByRole('link', { name: /Empanada que se ve/ })).toBeVisible();
+  await expect(visitor.getByText('Empanada que no se ve')).toHaveCount(0);
+  await visitor.getByRole('button', { name: 'Volver' }).click();
+  await expect(row).toBeFocused();
+
+  // Someone else who is signed in sees the same one, and nothing to change it with.
+  await signIn(visitor, await signUpOnboarded(request));
+  await visitor.goto(address);
+  await expect(title(visitor)).toHaveText('Para el horno');
+  await expect(visitor.getByRole('link', { name: 'Editar la colección' })).toHaveCount(0);
+
+  await publishAs('Privada');
+  await visitor.reload();
+  await expect(title(visitor)).toHaveText('Colección no disponible');
+  await expect(signInLink).toHaveCount(0);
+  await visitor.context().close();
+});
+
+test('signs in from a collection that is not available, and comes back to it', async ({
+  page,
+  request,
+}) => {
+  const account = await signUpOnboarded(request);
+  await signIn(page, account);
+  await page.goto('/collections/new');
+  await page.getByLabel('Nombre').fill('Solo mía');
+  await page.getByRole('button', { name: 'Crear la colección' }).click();
+  await expect(title(page)).toHaveText('Solo mía');
+  const address = page.url();
+  await page.context().clearCookies();
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) if (name) indexedDB.deleteDatabase(name);
+    localStorage.clear();
+  });
+
+  await page.goto(address);
+  await page.getByRole('main').getByRole('link', { name: 'Iniciar sesión' }).click();
+  await expect(
+    page.getByText('Al entrar, comprobaremos si puedes ver la colección.'),
+  ).toBeVisible();
+  await signInWith(page, account);
+  await expect(page).toHaveURL(address);
+  await expect(title(page)).toHaveText('Solo mía');
+});

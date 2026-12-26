@@ -1377,7 +1377,31 @@ describe('App', () => {
       expect(back().getAttribute('href')).toBe('/collections/dinners');
     });
 
-    it.each(['/collections/new', '/collections/one', '/collections/one/edit'])(
+    // ADR-0019 § 4: the same address for everyone.
+    it('opens one without a session, whose «Volver» goes home', async () => {
+      await renderSignedOutAt('/collections/one');
+
+      await screen.findByText(/cargando la colección/);
+      expect(window.location.pathname).toBe('/collections/one');
+      expect(back().getAttribute('href')).toBe('/');
+      const header = within(screen.getByRole('banner'));
+      expect(header.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+        '/sign-in?next=%2Fcollections%2Fone',
+      );
+    });
+
+    it('goes back to the profile that opened it', async () => {
+      await renderSignedInAt('/collections/one', true);
+      act(() => {
+        window.history.replaceState(FROM_CARD_STATE, '', '/collections/one');
+      });
+
+      expect(
+        within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' }),
+      ).toBeDefined();
+    });
+
+    it.each(['/collections/new', '/collections/one/edit'])(
       'sends whoever is signed out from %s to c1, with the way back to it',
       async (path) => {
         await renderSignedOutAt(path);
@@ -1439,6 +1463,14 @@ describe('App', () => {
     it('says that a collection is of «Recetario»', async () => {
       await renderSignedInAt('/collections/one', true);
       expect(open()).toBe('Recetario');
+    });
+
+    it('says that one that a profile opens is of «Explorar»', async () => {
+      await renderSignedInAt('/collections/one', true);
+      act(() => {
+        window.history.replaceState(FROM_CARD_STATE, '', '/collections/one');
+      });
+      expect(open()).toBe('Explorar');
     });
 
     it.each([

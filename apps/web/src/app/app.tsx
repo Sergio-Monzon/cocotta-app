@@ -109,9 +109,9 @@ const CookbookContainer = lazy(() =>
     default: module.CookbookContainer,
   })),
 );
-const CollectionContainer = lazy(() =>
-  import('../features/collections/collection-container').then((module) => ({
-    default: module.CollectionContainer,
+const CollectionPage = lazy(() =>
+  import('../features/collections/collection-page').then((module) => ({
+    default: module.CollectionPage,
   })),
 );
 const NewCollectionContainer = lazy(() =>
@@ -215,6 +215,12 @@ function RecipeBack() {
   return <CardBack fallback={signedOut ? '/' : RECIPES_PATH} />;
 }
 
+/** The same, of a collection: from anywhere else, to «Tu recetario». */
+function CollectionBack() {
+  const signedOut = useSession().status === 'signed-out';
+  return <CardBack fallback={signedOut ? '/' : COOKBOOK_PATH} />;
+}
+
 /** «Volver» of what hangs from «Tu recetario», which only whoever is signed in has. */
 function CookbookBack() {
   if (useSession().status !== 'signed-in') return null;
@@ -255,7 +261,9 @@ export function App({ apiClient, session, reportError }: AppProps) {
                     <CookbookBack />
                   </Route>
                 ))}
-                <Route path={COLLECTION_PATH}>{({ id }) => id !== 'new' && <CookbookBack />}</Route>
+                <Route path={COLLECTION_PATH}>
+                  {({ id }) => id !== 'new' && <CollectionBack />}
+                </Route>
                 <Route path={EDIT_COLLECTION_PATH}>
                   {({ id }) => (
                     <IconLink href={collectionHref(id)} name="atras" labelId="comun.volver" />
@@ -403,16 +411,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             </RequireSession>
                           )}
                         </Route>
+                        {/* It needs no session, as the page of a recipe: whoever did not make it sees it
+                            if it is public (ADR-0019 § 4). */}
                         <Route path={COLLECTION_PATH}>
                           {({ id }) => (
-                            <RequireSession>
-                              <CollectionContainer
-                                key={id}
-                                id={id}
-                                client={apiClient}
-                                reportError={reportError}
-                              />
-                            </RequireSession>
+                            <CollectionPage id={id} client={apiClient} reportError={reportError} />
                           )}
                         </Route>
                         {/* «Mis recetas» (G2 § 16). The page of a recipe, below, needs no session: whoever did

@@ -1,5 +1,5 @@
 import type { PublicRecipeListResponse } from '@cocotta/contracts';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -18,6 +18,7 @@ import { settle } from '../../shared/session/fake-identity';
 
 const PROFILE = 'GET /public/profiles/marta_cocina';
 const RECIPES = 'GET /public/recipes?alias=marta_cocina';
+const COLLECTIONS = 'GET /public/profiles/marta_cocina/collections';
 
 const recipe = (id: string): PublicRecipeListResponse['recipes'][number] => ({
   id,
@@ -38,6 +39,7 @@ const json =
 const WELL: Record<string, Answer> = {
   [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 2 }),
   [RECIPES]: json({ recipes: [recipe('1'), recipe('2')], next: null }),
+  [COLLECTIONS]: json({ collections: [] }),
 };
 
 function open(answers: Record<string, Answer>, path = '/@marta_cocina') {
@@ -104,12 +106,15 @@ describe('the public profile of an alias', () => {
     const { requests } = open(
       {
         [`GET /public/profiles/${encodeURIComponent(alias)}`]: json({ alias, recipeCount: 1 }),
+        [`GET /public/profiles/${encodeURIComponent(alias)}/collections`]: json({
+          collections: [],
+        }),
         [`GET /public/recipes?alias=${encodeURIComponent(alias)}`]: WELL[RECIPES] as Answer,
       },
       profileHref(alias),
     );
     expect(await title()).toBe(`@${alias}`);
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
   });
 
   // Some apps encode the «@» of a link that they send.
@@ -152,6 +157,98 @@ describe('the public profile of an alias', () => {
 
     expect(await screen.findByRole('link', { name: /^Receta 3/ })).toBeDefined();
     expect(requests.filter((one) => one === RECIPES)).toHaveLength(1);
+  });
+
+  it('asks again for its recipes too, when nothing could load', async () => {
+    const offline: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
+    const answers = { ...WELL, [PROFILE]: offline, [RECIPES]: offline };
+    open(answers);
+    const again = await screen.findByRole('button', { name: 'Reintentar' });
+
+    Object.assign(answers, WELL);
+    fireEvent.click(again);
+
+    expect(await screen.findByRole('link', { name: /^Receta 1/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
+  // c10
+  describe('its public collections', () => {
+    const collections = (count: number) =>
+      json({
+        collections: Array.from({ length: count }, (_, at) => ({
+          id: `c${String(at + 1)}`,
+          name: `Colección ${String(at + 1)}`,
+          recipeCount: at + 1,
+        })),
+      });
+    const rows = () =>
+      within(screen.getByRole('list', { name: 'Colecciones' })).getAllByRole('link');
+
+    it('come before its recipes, each one with how many it has', async () => {
+      open({ ...WELL, [COLLECTIONS]: collections(3) });
+
+      await title();
+      expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
+        'Colecciones',
+        'Recetas',
+      ]);
+      expect(rows().map((one) => [one.getAttribute('href'), one.textContent])).toEqual([
+        ['/collections/c1', 'Colección 1 1 receta'],
+        ['/collections/c2', 'Colección 2 2 recetas'],
+        ['/collections/c3', 'Colección 3 3 recetas'],
+      ]);
+      expect(screen.queryByRole('button', { name: 'Ver todas las colecciones' })).toBeNull();
+    });
+
+    it('do not show when there is none', async () => {
+      open(WELL);
+
+      await title();
+      expect(screen.queryByRole('heading', { name: 'Colecciones' })).toBeNull();
+    });
+
+    it('are three, and all of them on request, with the focus on the first new one', async () => {
+      open({ ...WELL, [COLLECTIONS]: collections(5) });
+
+      await title();
+      expect(rows()).toHaveLength(3);
+      const all = screen.getByRole('button', { name: 'Ver todas las colecciones' });
+      all.focus();
+      fireEvent.click(all);
+
+      expect(rows()).toHaveLength(5);
+      expect(document.activeElement).toBe(rows()[3]);
+      expect(screen.queryByRole('button', { name: 'Ver todas las colecciones' })).toBeNull();
+    });
+
+    it('are as they were for whoever comes back from one, with the focus on it', async () => {
+      const answers = { ...WELL, [COLLECTIONS]: collections(5) };
+      open(answers);
+      await title();
+      fireEvent.click(screen.getByRole('button', { name: 'Ver todas las colecciones' }));
+      fireEvent.click(rows()[4] as HTMLElement);
+      cleanup();
+
+      open(answers);
+
+      await title();
+      expect(rows()).toHaveLength(5);
+      expect(document.activeElement).toBe(rows()[4]);
+    });
+
+    it('are the profile of whoever published no recipe', async () => {
+      open({
+        ...WELL,
+        [PROFILE]: json({ alias: 'marta_cocina', recipeCount: 0 }),
+        [RECIPES]: json({ recipes: [], next: null }),
+        [COLLECTIONS]: collections(1),
+      });
+
+      await title();
+      expect(rows()).toHaveLength(1);
+      expect(screen.queryByRole('heading', { name: 'Recetas' })).toBeNull();
+    });
   });
 
   // u2: it never was, it was deleted, it changed its alias, or it published nothing.
@@ -199,8 +296,12 @@ describe('the public profile of an alias', () => {
   it.each([
     ['the profile', PROFILE],
     ['its recipes', RECIPES],
+    ['its collections', COLLECTIONS],
   ])('reports an answer outside the contract of %s, and nothing of it', async (_name, broken) => {
-    const { reportError } = open({ ...WELL, [broken]: json({ alias: 7, recipes: 'x' }) });
+    const { reportError } = open({
+      ...WELL,
+      [broken]: json({ alias: 7, recipes: 'x', collections: 'x' }),
+    });
 
     expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
