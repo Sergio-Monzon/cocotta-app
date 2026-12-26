@@ -1,7 +1,6 @@
-import type { CollectionFields } from '@cocotta/domain';
-
 import type {
   CollectedRecipe,
+  CollectionReplacement,
   CollectionRepository,
 } from '../../src/collections/application/ports/collection-repository.js';
 import type {
@@ -42,14 +41,14 @@ export const fakePublicCollections = (
 export function fakeCollectionRepository(
   cards: Readonly<Record<string, NonNullable<CollectedRecipe['recipe']>>> = {},
 ) {
-  const rows = new Map<string, CollectionFields & { accountId: string; recipes: string[] }>();
+  const rows = new Map<string, CollectionReplacement & { accountId: string; recipes: string[] }>();
   const own = (accountId: string, id: string) => {
     const row = rows.get(id);
     return row?.accountId === accountId ? row : undefined;
   };
   const newestOf = (accountId: string) =>
     [...rows.entries()].filter(([, row]) => row.accountId === accountId).reverse();
-  const create = (accountId: string, collection: CollectionFields, recipes: string[] = []) => {
+  const create = (accountId: string, collection: CollectionReplacement, recipes: string[] = []) => {
     const id = `00000000-0000-4000-8000-${String(rows.size + 1).padStart(12, '0')}`;
     rows.set(id, { ...collection, accountId, recipes });
     return id;
@@ -89,12 +88,28 @@ export function fakeCollectionRepository(
         },
       );
     },
+    // The order is the adapter's, which the integration tests check.
+    covers: (accountId, id) => {
+      const row = own(accountId, id);
+      return Promise.resolve(
+        row && {
+          covers: row.recipes.flatMap((recipe) => {
+            const card = cards[recipe];
+            if (!card?.published || card.photoKey === null) return [];
+            return [{ id: recipe, title: card.title, alias: card.alias, photoKey: card.photoKey }];
+          }),
+          next: null,
+        },
+      );
+    },
     // As if each was created just now: it counts a whole day.
     createdInLastDay: (accountId) => Promise.resolve(newestOf(accountId).map(() => 86_400)),
     create: (accountId, collection) => Promise.resolve(create(accountId, collection)),
-    replace: (accountId, id, collection) => {
+    replace: (accountId, id, { cover, ...collection }) => {
       const row = own(accountId, id);
-      if (row !== undefined) rows.set(id, { ...row, ...collection });
+      if (row !== undefined) {
+        rows.set(id, { ...row, ...collection, ...(cover === undefined ? {} : { cover }) });
+      }
       return Promise.resolve(row !== undefined);
     },
     delete: (accountId, id) => Promise.resolve(own(accountId, id) !== undefined && rows.delete(id)),

@@ -142,6 +142,8 @@ export interface CollectionsTable {
   description: Generated<string>;
   is_public: Generated<boolean>;
   created_at: Generated<Date>;
+  /** The recipe that its owner chose for its photo. It may no longer be in it, or be there at all. */
+  cover_recipe_id: string | null;
 }
 
 /** The recipes that each collection keeps. */
@@ -201,6 +203,8 @@ export interface PublicCollectionRecipesView {
   recipe_id: string;
   /** Only for the order. */
   added_at: Date;
+  /** Whether its owner chose it for the photo of the collection. Only for the order too. */
+  is_cover: boolean;
 }
 
 export interface Database {
