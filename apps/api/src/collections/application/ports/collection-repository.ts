@@ -26,6 +26,26 @@ export interface StoredCollection extends CollectionSummary {
   readonly next: string | null;
 }
 
+/** A recipe that can represent a collection: public, and with a photo. */
+export interface CollectionCover {
+  readonly id: string;
+  readonly title: string;
+  /** Of its author, or null once that account was deleted. */
+  readonly alias: string | null;
+  readonly photoKey: string;
+}
+
+export interface CollectionCoverPage {
+  /** The one that represents it now first, chosen or not, and then the last one saved first. */
+  readonly covers: readonly CollectionCover[];
+  readonly next: string | null;
+}
+
+/** What replaces a collection. Without `cover`, the recipe that was chosen for its photo stays. */
+export interface CollectionReplacement extends CollectionFields {
+  readonly cover?: string | undefined;
+}
+
 /** What changes for a recipe, all of it at once. */
 export interface CollectionChanges {
   readonly add: readonly string[];
@@ -47,11 +67,16 @@ export interface CollectionRepository {
   ): Promise<(CollectionSummary & { readonly hasRecipe: boolean })[]>;
   /** With the first page of its recipes, or the one that starts at the `next` of the page before. */
   find(accountId: string, id: string, after?: string): Promise<StoredCollection | undefined>;
+  /** The recipes that can represent it, page by page, or nothing if the account has no such collection. */
+  covers(accountId: string, id: string, after?: string): Promise<CollectionCoverPage | undefined>;
   /** In how many seconds each one created in the last 24 hours stops counting, soonest first. */
   createdInLastDay(accountId: string): Promise<readonly number[]>;
   create(accountId: string, collection: CollectionFields): Promise<string>;
-  /** False if the account has no such collection. */
-  replace(accountId: string, id: string, collection: CollectionFields): Promise<boolean>;
+  /**
+   * False if the account has no such collection. A `cover` that cannot represent it is kept as well, and
+   * does not count: nobody learns from it whether that recipe exists.
+   */
+  replace(accountId: string, id: string, collection: CollectionReplacement): Promise<boolean>;
   /** Its recipes stay. False if the account has no such collection. */
   delete(accountId: string, id: string): Promise<boolean>;
   /**

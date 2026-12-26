@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CollectionsController_covers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes/{id}/collections": {
         parameters: {
             query?: never;
@@ -2288,11 +2304,13 @@ export interface operations {
                     name: string;
                     description: string;
                     public: boolean;
+                    /** Format: uuid */
+                    cover?: string;
                 };
             };
         };
         responses: {
-            /** @description The collection with its new name, description and visibility. */
+            /** @description The collection with its new name, description and visibility. A `cover` is the recipe whose photo represents it while it is in the collection, is public and has a photo. Without it, the one that there was stays. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2403,6 +2421,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has no such collection (COLLECTION_NOT_FOUND). One of someone else answers the same, so nobody learns that it exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CollectionsController_covers: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipes of a collection of the account that can represent it, twenty at most: the public ones with a photo. The one that does it now comes first, chosen or not, and then the last one saved first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        covers: {
+                            id: string;
+                            title: string;
+                            alias: string | null;
+                            photo: string;
+                        }[];
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description The query is not the one of the contract (REQUEST_QUERY_INVALID). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
             /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
             401: {

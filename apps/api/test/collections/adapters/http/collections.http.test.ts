@@ -1,4 +1,5 @@
 import {
+  collectionCoverPageResponseSchema,
   collectionListResponseSchema,
   collectionResponseSchema,
   recipeCollectionsResponseSchema,
@@ -120,6 +121,53 @@ describe('the collections of the session', () => {
     expect((await call('GET', `/collections/${id}`)).json()).toMatchObject(next);
   });
 
+  // T7i: the recipe that represents it.
+  it('keeps the recipe chosen for its photo until another one is chosen', async () => {
+    const id = await newCollection();
+    const put = (changes: object) => call('PUT', `/collections/${id}`, { ...BODY, ...changes });
+
+    expect((await put({ cover: RECIPE })).statusCode).toBe(200);
+    expect(tables.rows.get(id)).toMatchObject({ name: BODY.name, cover: RECIPE });
+    // Without it, the one that was chosen stays.
+    expect((await put({ name: 'Los domingos' })).statusCode).toBe(200);
+    expect(tables.rows.get(id)).toMatchObject({ name: 'Los domingos', cover: RECIPE });
+
+    for (const cover of ['croquetas', null]) {
+      expect((await put({ cover })).json()).toEqual({
+        statusCode: 400,
+        code: 'REQUEST_BODY_INVALID',
+      });
+    }
+    // A new one has no recipes to choose from.
+    const created = await call('POST', '/collections', { ...BODY, cover: RECIPE });
+    expect(created.json()).toEqual({ statusCode: 400, code: 'REQUEST_BODY_INVALID' });
+  });
+
+  it('lists the recipes that can represent it, each one with its photo', async () => {
+    const id = await newCollection();
+    await save({ add: [id] });
+
+    const response = await call('GET', `/collections/${id}/covers`);
+
+    expect(response.statusCode).toBe(200);
+    expect(collectionCoverPageResponseSchema.parse(response.json())).toEqual({
+      covers: [
+        {
+          id: RECIPE,
+          title: 'Croquetas',
+          alias: 'bea',
+          photo: expect.stringContaining('croquetas') as string,
+        },
+      ],
+      next: null,
+    });
+    const refused = await call('GET', `/collections/${id}/covers?after=ayer`);
+    expect([refused.statusCode, refused.json()]).toEqual([
+      400,
+      { statusCode: 400, code: 'REQUEST_QUERY_INVALID' },
+    ]);
+  });
+
   it('deletes it', async () => {
     const id = await newCollection();
 
@@ -135,6 +183,7 @@ describe('the collections of the session', () => {
       for (const response of [
         await call('GET', `/collections/${other}`),
         await call('PUT', `/collections/${other}`, BODY),
+        await call('GET', `/collections/${other}/covers`),
         await call('DELETE', `/collections/${other}`),
         await save({ add: [other] }),
         await save({ remove: [other] }),

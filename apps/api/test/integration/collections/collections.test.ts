@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  collectionCoverPageResponseSchema,
   collectionListResponseSchema,
   collectionResponseSchema,
   publicCollectionListResponseSchema,
@@ -272,7 +273,8 @@ describe('the collections, on a real Postgres', () => {
     for (const id of [theirs, UNKNOWN, 'nothing']) {
       for (const response of [
         await call('GET', `/collections/${id}`),
-        await call('PUT', `/collections/${id}`, BODY),
+        await call('PUT', `/collections/${id}`, { ...BODY, cover: bread }),
+        await call('GET', `/collections/${id}/covers`),
         await call('DELETE', `/collections/${id}`),
         // The other one is its own, and nothing changes in it either.
         await save(bread, { add: [mine, id] }),
@@ -356,6 +358,84 @@ describe('the collections, on a real Postgres', () => {
     expect(
       (await call('GET', `/collections/${id}?after=${first.next ?? ''}`, undefined, 'bea')).json(),
     ).toEqual({ statusCode: 404, code: 'COLLECTION_NOT_FOUND' });
+  });
+
+  // T7i: which recipes can represent it, the one that does it now first.
+  it('lists the public recipes with a photo, the one that represents it first', async () => {
+    const id = await newCollection();
+    const secret = randomUUID();
+    const recipes = {
+      first: await newRecipe({ title: 'La primera', photo: randomUUID() }),
+      own: await newRecipe({ title: 'La mía', of: ANA, photo: randomUUID() }),
+      last: await newRecipe({ title: 'La última', photo: randomUUID() }),
+    };
+    const never = [
+      await newRecipe({ title: 'Sin foto' }),
+      await newRecipe({ title: 'Un secreto', of: ANA, published: false, photo: secret }),
+    ];
+    const outside = await newRecipe({ title: 'De otra', photo: randomUUID() });
+    for (const recipe of [...never, ...Object.values(recipes)]) await save(recipe, { add: [id] });
+    const covers = async () => {
+      const response = await call('GET', `/collections/${id}/covers`);
+      expect(response.body).not.toContain(secret);
+      const page = collectionCoverPageResponseSchema.parse(response.json());
+      expect(page.next).toBeNull();
+      return page.covers.map(({ title, alias }) => [title, alias]);
+    };
+    const choose = async (cover: string) => {
+      const response = await call('PUT', `/collections/${id}`, { ...BODY, cover });
+      expect(response.statusCode).toBe(200);
+    };
+    const [first, own, last] = [
+      ['La primera', 'bea'],
+      ['La mía', 'ana'],
+      ['La última', 'bea'],
+    ];
+
+    // Nobody chose: the first one saved, and then the last one saved first, as the collection does.
+    expect(await covers()).toEqual([first, last, own]);
+    await choose(recipes.own);
+    expect(await covers()).toEqual([own, last, first]);
+    // One that cannot represent it is as none: neither an error nor a word of whether it exists.
+    for (const cover of [...never, outside, UNKNOWN]) {
+      await choose(cover);
+      expect(await covers()).toEqual([first, last, own]);
+    }
+  });
+
+  it('goes through every page of them once, also when the chosen one is an old one', async () => {
+    const { db } = started();
+    const id = await newCollection();
+    const kept = [];
+    for (let index = 0; index < 45; index += 1) {
+      kept.push(await newRecipe({ title: `Receta ${String(index)}`, photo: randomUUID() }));
+    }
+    await db
+      .insertInto('collection_recipes')
+      .values(
+        kept.map((recipe, index) => ({
+          collection_id: id,
+          recipe_id: recipe,
+          added_at: sql<Date>`${`2026-12-23 10:00:00.${String(Math.floor(index / 3)).padStart(6, '0')}+00`}::timestamptz`,
+        })),
+      )
+      .execute();
+    for (const cover of [undefined, kept[7]]) {
+      await call('PUT', `/collections/${id}`, { ...BODY, ...(cover && { cover }) });
+      const pages = [];
+      let after = '';
+      do {
+        const page = collectionCoverPageResponseSchema.parse(
+          (await call('GET', `/collections/${id}/covers${after}`)).json(),
+        );
+        pages.push(page.covers.map((one) => one.id));
+        after = page.next === null ? '' : `?after=${page.next}`;
+      } while (after !== '');
+
+      expect(pages.map(({ length }) => length)).toEqual([20, 20, 5]);
+      expect(new Set(pages.flat())).toEqual(new Set(kept));
+      if (cover !== undefined) expect(pages[0]?.[0]).toBe(cover);
+    }
   });
 
   it('deletes a collection and none of its recipes', async () => {
@@ -634,6 +714,49 @@ describe('the collections, on a real Postgres', () => {
 
       await db.deleteFrom('recipes').where('title', '=', 'La última').execute();
       expect(await photos()).toBeNull();
+    });
+
+    it('shows the photo of the recipe that its owner chose, while anyone can see it', async () => {
+      const { db } = started();
+      const photos = { early: randomUUID(), chosen: randomUUID(), other: randomUUID() };
+      const recipes = {
+        early: await newRecipe({ title: 'La primera', photo: photos.early }),
+        chosen: await newRecipe({ title: 'La elegida', photo: photos.chosen }),
+        other: await newRecipe({ title: 'La última', photo: photos.other }),
+      };
+      const id = await newCollection({ public: true });
+      for (const recipe of Object.values(recipes)) await save(recipe, { add: [id] });
+      const photo = async () => {
+        const { body } = await get('/public/collections');
+        // Nobody else learns which one was chosen, nor that one was.
+        expect(body).not.toContain(recipes.chosen);
+        return publicCollectionListResponseSchema.parse(JSON.parse(body)).collections[0]?.photo;
+      };
+      const change = (values: { published_at?: Date | null; photo_key?: string | null }) =>
+        db.updateTable('recipes').set(values).where('id', '=', recipes.chosen).execute();
+      const put = (changes: object) =>
+        call('PUT', `/collections/${id}`, { ...BODY, public: true, ...changes });
+
+      await put({ cover: recipes.chosen });
+      expect(await photo()).toContain(photos.chosen);
+      // Changing something else keeps it.
+      await put({ name: 'Los domingos' });
+      expect(await photo()).toContain(photos.chosen);
+
+      // Private, with no photo or taken out, the first one saved comes back, and so does it afterwards.
+      await change({ published_at: null });
+      expect(await photo()).toContain(photos.early);
+      await change({ published_at: new Date(), photo_key: null });
+      expect(await photo()).toContain(photos.early);
+      await change({ photo_key: photos.chosen });
+      expect(await photo()).toContain(photos.chosen);
+      await save(recipes.chosen, { remove: [id] });
+      expect(await photo()).toContain(photos.early);
+      await save(recipes.chosen, { add: [id] });
+      expect(await photo()).toContain(photos.chosen);
+
+      await db.deleteFrom('recipes').where('id', '=', recipes.chosen).execute();
+      expect(await photo()).toContain(photos.early);
     });
 
     it('goes through every page of them once, although others come and go meanwhile', async () => {

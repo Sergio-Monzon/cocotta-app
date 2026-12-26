@@ -1,15 +1,19 @@
 import {
+  collectionCoverPageResponseSchema,
   collectionListResponseSchema,
   collectionRequestSchema,
   collectionResponseSchema,
   pageQuerySchema,
   recipeCollectionsResponseSchema,
+  replaceCollectionRequestSchema,
   saveInCollectionsRequestSchema,
+  type CollectionCoverPageResponse,
   type CollectionListResponse,
   type CollectionRequest,
   type CollectionResponse,
   type PageQuery,
   type RecipeCollectionsResponse,
+  type ReplaceCollectionRequest,
   type SaveInCollectionsRequest,
 } from '@cocotta/contracts';
 import {
@@ -43,6 +47,7 @@ import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { CreateCollection } from '../../application/use-cases/create-collection.js';
 import { DeleteCollection } from '../../application/use-cases/delete-collection.js';
 import { GetMyCollection } from '../../application/use-cases/get-my-collection.js';
+import { ListCollectionCovers } from '../../application/use-cases/list-collection-covers.js';
 import { ListMyCollections } from '../../application/use-cases/list-my-collections.js';
 import { ReplaceCollection } from '../../application/use-cases/replace-collection.js';
 import { SaveInCollections } from '../../application/use-cases/save-in-collections.js';
@@ -57,6 +62,10 @@ const NOT_FOUND = {
   description:
     'The account has no such collection (COLLECTION_NOT_FOUND). One of someone else answers the ' +
     'same, so nobody learns that it exists.',
+  schema: API_ERROR,
+};
+const QUERY_INVALID = {
+  description: 'The query is not the one of the contract (REQUEST_QUERY_INVALID).',
   schema: API_ERROR,
 };
 const DAILY_FULL = {
@@ -76,6 +85,7 @@ export class CollectionsController {
   constructor(
     private readonly listMyCollections: ListMyCollections,
     private readonly getMyCollection: GetMyCollection,
+    private readonly listCollectionCovers: ListCollectionCovers,
     private readonly createCollection: CreateCollection,
     private readonly replaceCollection: ReplaceCollection,
     private readonly deleteCollection: DeleteCollection,
@@ -114,10 +124,7 @@ export class CollectionsController {
       'nothing but its id, so that it can be taken out.',
     standardSchema: collectionResponseSchema,
   })
-  @ApiBadRequestResponse({
-    description: 'The query is not the one of the contract (REQUEST_QUERY_INVALID).',
-    schema: API_ERROR,
-  })
+  @ApiBadRequestResponse(QUERY_INVALID)
   @ApiNotFoundResponse(NOT_FOUND)
   read(
     @CurrentAccount() account: SignedInAccount,
@@ -127,9 +134,31 @@ export class CollectionsController {
     return this.getMyCollection.execute(account, id, after);
   }
 
+  @Get('collections/:id/covers')
+  @SerializeOptions({ schema: collectionCoverPageResponseSchema })
+  @ApiOkResponse({
+    description:
+      'The recipes of a collection of the account that can represent it, twenty at most: the public ' +
+      'ones with a photo. The one that does it now comes first, chosen or not, and then the last one ' +
+      'saved first.',
+    standardSchema: collectionCoverPageResponseSchema,
+  })
+  @ApiBadRequestResponse(QUERY_INVALID)
+  @ApiNotFoundResponse(NOT_FOUND)
+  covers(
+    @CurrentAccount() account: SignedInAccount,
+    @Param('id') id: string,
+    @ContractQuery(pageQuerySchema) { after }: PageQuery,
+  ): Promise<CollectionCoverPageResponse> {
+    return this.listCollectionCovers.execute(account, id, after);
+  }
+
   @Put('collections/:id')
   @ApiOkResponse({
-    description: 'The collection with its new name, description and visibility.',
+    description:
+      'The collection with its new name, description and visibility. A `cover` is the recipe whose ' +
+      'photo represents it while it is in the collection, is public and has a photo. Without it, the ' +
+      'one that there was stays.',
     standardSchema: collectionResponseSchema,
   })
   @ApiBadRequestResponse(INVALID)
@@ -137,7 +166,7 @@ export class CollectionsController {
   replace(
     @CurrentAccount() account: SignedInAccount,
     @Param('id') id: string,
-    @ContractBody(collectionRequestSchema) collection: CollectionRequest,
+    @ContractBody(replaceCollectionRequestSchema) collection: ReplaceCollectionRequest,
   ): Promise<CollectionResponse> {
     return this.replaceCollection.execute(account, id, collection);
   }

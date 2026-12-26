@@ -20,6 +20,7 @@ import {
 import { CreateCollection } from './application/use-cases/create-collection.js';
 import { DeleteCollection } from './application/use-cases/delete-collection.js';
 import { GetMyCollection } from './application/use-cases/get-my-collection.js';
+import { ListCollectionCovers } from './application/use-cases/list-collection-covers.js';
 import { ListMyCollections } from './application/use-cases/list-my-collections.js';
 import { ReadPublicCollections } from './application/use-cases/read-public-collections.js';
 import { ReplaceCollection } from './application/use-cases/replace-collection.js';
@@ -55,6 +56,12 @@ import { SaveInCollections } from './application/use-cases/save-in-collections.j
       provide: GetMyCollection,
       useFactory: (collections: CollectionRepository, views: RecipeViews) =>
         new GetMyCollection(collections, views),
+      inject: [COLLECTION_REPOSITORY, RecipeViews],
+    },
+    {
+      provide: ListCollectionCovers,
+      useFactory: (collections: CollectionRepository, views: RecipeViews) =>
+        new ListCollectionCovers(collections, views),
       inject: [COLLECTION_REPOSITORY, RecipeViews],
     },
     {

@@ -14,6 +14,15 @@ export const collectionRequestSchema = z.strictObject({
   public: z.boolean(),
 });
 
+/** The body of `PUT /collections/{id}`. */
+export const replaceCollectionRequestSchema = collectionRequestSchema.extend({
+  /**
+   * The recipe whose photo represents it (T7i), which counts while it is in the collection, is public and
+   * has a photo. Without it, nobody chose now, and the one that there was stays.
+   */
+  cover: z.uuid().optional(),
+});
+
 const collectionShape = {
   id: z.string(),
   name: z.string(),
@@ -43,6 +52,24 @@ export const collectionResponseSchema = z.object({
           published: z.boolean(),
         })
         .nullable(),
+    }),
+  ),
+  next: nextSchema,
+});
+
+/**
+ * The recipes that can represent a collection, page by page: the public ones with a photo. The one that
+ * does it now comes first, chosen or not, and then the last one saved first.
+ */
+export const collectionCoverPageResponseSchema = z.object({
+  covers: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      /** Null once the account of its author was deleted. */
+      alias: z.string().nullable(),
+      /** The small copy. The link expires (ADR-0016). */
+      photo: z.string(),
     }),
   ),
   next: nextSchema,
@@ -101,6 +128,8 @@ export const publicCollectionPageResponseSchema = z.object({
 });
 
 export type CollectionRequest = z.infer<typeof collectionRequestSchema>;
+export type ReplaceCollectionRequest = z.infer<typeof replaceCollectionRequestSchema>;
+export type CollectionCoverPageResponse = z.infer<typeof collectionCoverPageResponseSchema>;
 export type CollectionListResponse = z.infer<typeof collectionListResponseSchema>;
 export type CollectionResponse = z.infer<typeof collectionResponseSchema>;
 export type RecipeCollectionsResponse = z.infer<typeof recipeCollectionsResponseSchema>;

@@ -56,7 +56,7 @@ export class KyselyPublicCollections implements PublicCollections {
     };
   }
 
-  /** With the photo of the first recipe saved, among the public ones that have one. */
+  /** With the photo of the recipe chosen for it, or of the first one saved, among the public ones with one. */
   private pictured() {
     return this.counted().select((eb) =>
       eb
@@ -65,6 +65,7 @@ export class KyselyPublicCollections implements PublicCollections {
         .select('recipe.photo_key')
         .whereRef('saved.collection_id', '=', 'collection.id')
         .where('recipe.photo_key', 'is not', null)
+        .orderBy('saved.is_cover', 'desc')
         .orderBy('saved.added_at')
         .orderBy('saved.recipe_id')
         .limit(1)

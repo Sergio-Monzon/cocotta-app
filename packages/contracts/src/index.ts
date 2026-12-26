@@ -14,6 +14,7 @@ export type {
 export { signUpRequestSchema, signUpResponseSchema } from './accounts/sign-up.js';
 export type { SignUpRequest, SignUpResponse } from './accounts/sign-up.js';
 export {
+  collectionCoverPageResponseSchema,
   collectionListResponseSchema,
   collectionRequestSchema,
   collectionResponseSchema,
@@ -21,9 +22,11 @@ export {
   publicCollectionPageResponseSchema,
   publicCollectionResponseSchema,
   recipeCollectionsResponseSchema,
+  replaceCollectionRequestSchema,
   saveInCollectionsRequestSchema,
 } from './collections/collections.js';
 export type {
+  CollectionCoverPageResponse,
   CollectionListResponse,
   CollectionRequest,
   CollectionResponse,
@@ -31,6 +34,7 @@ export type {
   PublicCollectionPageResponse,
   PublicCollectionResponse,
   RecipeCollectionsResponse,
+  ReplaceCollectionRequest,
   SaveInCollectionsRequest,
 } from './collections/collections.js';
 export { API_ERROR_CODES, apiErrorSchema } from './errors/api-error.js';
