@@ -11,6 +11,11 @@ export type ButtonSize = 'min' | 'detail' | 'cook';
 interface CommonProps {
   /** The id in the catalog of what the button does. */
   labelId: MessageId;
+  /**
+   * The id in the catalog of a longer accessible name, which starts with the text (WCAG 2.5.3), for one
+   * whose text needs what is around it, as «Ver más» does.
+   */
+  nameId?: MessageId | undefined;
   /** The values of an ICU message, such as `{ ultimo: 'si' }` in `cocinar.siguiente`. */
   values?: Record<string, string | number>;
   /** Decorative: the label already says what the button does. */
@@ -44,6 +49,7 @@ export type ButtonProps = CommonProps & VariantProps;
 /** A button of G2, with its text from the catalog and the focus ring of G1 in every theme. */
 export function Button({
   labelId,
+  nameId,
   values,
   icon,
   iconPosition = 'start',
@@ -72,6 +78,7 @@ export function Button({
       ref={ref}
       type={type}
       className={className}
+      aria-label={nameId === undefined ? undefined : intl.formatMessage({ id: nameId })}
       aria-disabled={inactive || undefined}
       aria-describedby={describedBy}
       onClick={inactive ? onInactiveClick : onClick}

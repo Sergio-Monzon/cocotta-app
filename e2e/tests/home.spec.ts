@@ -5,7 +5,7 @@ import { API_URL, HEALTH_URL, WEB_URL, whileServiceIsStopped } from '../support/
 import { answeredHome, HOME_FAILURE, PUBLIC_RECIPES_URL } from '../support/home';
 import { recipesOf } from '../support/recipes';
 
-// The home page and its two blocks (D-HOMEBLOCKS), against the API of Compose.
+// The home page, Explorar, with its two tabs (D-EXPLORETABS), against the API of Compose.
 test.describe('the home page', () => {
   test('shows to anyone what was published, and opens it and the whole list', async ({
     page,
@@ -22,14 +22,12 @@ test.describe('the home page', () => {
     await page.goto('/');
 
     expect((await answer).status()).toBe(200);
-    const latest = page.getByRole('region', { name: 'Novedades' });
+    const latest = page.getByRole('region', { name: 'Recetas' });
     // The author is over the photo, and is heard after the title.
     const card = latest.getByRole('link', {
       name: new RegExp(`^${title} @\\S+ 15 min Dificultad: Difícil Contiene: leche`),
     });
     await expect(card).toBeVisible();
-    // Whatever else is published, no recipe is in the two blocks.
-    await expect(page.getByRole('link', { name: title })).toHaveCount(1);
 
     // Coming back leaves the person on the recipe that they opened, also before its screen has loaded.
     for (const waits of [false, true]) {
@@ -45,17 +43,59 @@ test.describe('the home page', () => {
     }
 
     await page.goto('/explore/quick');
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Rápidas');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+      'Recetas rápidas',
+    );
     await expect(page.getByRole('link', { name: title })).toBeVisible();
 
     await owner.unpublish(id);
     await page.reload();
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Rápidas');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+      'Recetas rápidas',
+    );
     await expect(page.getByText('cargando recetas')).toHaveCount(0);
     await expect(page.getByRole('link', { name: title })).toHaveCount(0);
   });
 
-  test('puts what is quick first for whoever cooks every day', async ({ page, request }) => {
+  test('has the public collections in another tab, and goes back from it to the recipes', async ({
+    page,
+    request,
+  }) => {
+    const owner = await recipesOf(request, await signUpVerified(request));
+    const recipe = await owner.create({ title: 'Pan de cada día' });
+    await owner.publish(recipe);
+    const name = `Para el horno ${String(Date.now())}`;
+    const collection = await owner.collect({ name, recipe });
+
+    await page.goto('/search');
+    await page.getByRole('link', { name: 'Explorar' }).click();
+    const tabs = page.getByRole('navigation', { name: 'Explorar' });
+    await tabs.getByRole('link', { name: 'Colecciones' }).click();
+    await expect(page).toHaveURL(`${WEB_URL}/explore/collections`);
+    await expect(page).toHaveTitle('Colecciones · Cocotta');
+    const row = page.getByRole('link', { name: new RegExp(`^${name} @\\S+ 1 receta$`) });
+    await row.click();
+    await expect(page).toHaveURL(`${WEB_URL}/collections/${collection}`);
+    await expect(page.getByRole('link', { name: /^Pan de cada día/ })).toBeVisible();
+
+    await page.goBack();
+    await expect(row).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(`${WEB_URL}/`);
+    await expect(tabs.getByRole('link', { name: 'Recetas' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(`${WEB_URL}/search`);
+
+    // Without its only public recipe, nobody else sees it.
+    await owner.unpublish(recipe);
+    await page.goto(`/collections/${collection}`);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).not.toHaveText(name);
+  });
+
+  test('offers what is quick to whoever cooks every day', async ({ page, request }) => {
     const account = await signUpVerified(request);
     const owner = await recipesOf(request, account);
     const ids = [
@@ -70,7 +110,11 @@ test.describe('the home page', () => {
     await page.getByRole('main').getByRole('button', { name: 'Continuar' }).click();
 
     await expect(page).toHaveURL(`${WEB_URL}/`);
-    await expect(answeredHome(page)).toHaveText(['Rápidas', 'Novedades']);
+    const link = page.getByRole('main').getByRole('link', { name: 'Recetas rápidas' });
+    await link.click();
+    await expect(page).toHaveURL(`${WEB_URL}/explore/quick`);
+    await expect(page.getByRole('link', { name: /^Ensalada rápida/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Guiso lento/ })).toHaveCount(0);
 
     for (const id of ids) await owner.unpublish(id);
   });

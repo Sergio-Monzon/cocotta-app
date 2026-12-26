@@ -5,12 +5,14 @@ import {
   collectionListResponseSchema,
   collectionResponseSchema,
   publicCollectionListResponseSchema,
+  publicCollectionPageResponseSchema,
   publicCollectionResponseSchema,
   recipeCollectionsResponseSchema,
   type CollectionListResponse,
   type CollectionRequest,
   type CollectionResponse,
   type PublicCollectionListResponse,
+  type PublicCollectionPageResponse,
   type PublicCollectionResponse,
   type RecipeCollectionsResponse,
   type SaveInCollectionsRequest,
@@ -135,7 +137,7 @@ export async function loadCollection(
 
 export type PublicCollectionOutcome =
   | { readonly kind: 'loaded'; readonly collection: PublicCollectionResponse }
-  /** Nobody can see it: it is private, it was deleted or it never was (ADR-0019). */
+  /** Nobody can see it: it is private or has no public recipe, it was deleted or it never was (ADR-0019). */
   | { readonly kind: 'missing' }
   | { readonly kind: 'failed' };
 
@@ -170,6 +172,22 @@ export async function loadPublicCollectionsOf(
     publicCollectionListResponseSchema,
   );
   return answer.ok ? answer.body.collections : undefined;
+}
+
+/** A page of the public collections of everyone, the last one created first, or nothing if it failed. */
+export async function loadPublicCollections(
+  { client, reportError }: Dependencies,
+  after: string | undefined,
+): Promise<PublicCollectionPageResponse | undefined> {
+  const answer = await answerOf(
+    reportError,
+    client.GET('/public/collections', {
+      params: { query: after === undefined ? {} : { after } },
+      signal: publicDeadline(),
+    }),
+    publicCollectionPageResponseSchema,
+  );
+  return answer.ok ? answer.body : undefined;
 }
 
 export type SaveCollectionOutcome =

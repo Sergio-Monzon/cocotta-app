@@ -23,7 +23,7 @@ export function PublicCollectionView({
   pages,
 }: PublicCollectionViewProps) {
   // Between the two requests, the last one can stop being public.
-  const empty = recipeCount === 0 || (pages.status === 'ready' && pages.recipes.length === 0);
+  const empty = pages.status === 'ready' && pages.recipes.length === 0;
   return (
     <div className={styles.screen}>
       <div className={styles.group}>

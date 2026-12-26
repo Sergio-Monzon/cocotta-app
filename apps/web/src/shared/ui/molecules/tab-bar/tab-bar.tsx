@@ -25,6 +25,8 @@ interface TabBarProps {
   current: Tab | undefined;
   /** Where each tab goes, a path of the app that the page knows. */
   hrefs: Readonly<Record<Tab, string>>;
+  /** A tab is about to open here, and not in another tab of the browser. */
+  onOpen?: (tab: Tab) => void;
 }
 
 /**
@@ -52,7 +54,7 @@ function hrefOf(
  * tab with no destination, which can only arrive untyped, throws `TAB_BAR_TAB_UNKNOWN` or
  * `TAB_BAR_HREF_MISSING`.
  */
-export function TabBar({ current, hrefs }: TabBarProps) {
+export function TabBar({ current, hrefs, onOpen }: TabBarProps) {
   const intl = useIntl();
   if (current !== undefined && !Object.hasOwn(TABS, current)) {
     throw new CodedError(CODES.TAB_BAR_TAB_UNKNOWN);
@@ -64,6 +66,7 @@ export function TabBar({ current, hrefs }: TabBarProps) {
           <li key={tab}>
             <RouteLink
               href={hrefOf(hrefs, tab)}
+              onClick={() => onOpen?.(tab as Tab)}
               aria-current={tab === current ? 'page' : undefined}
               className={styles.tab}
             >

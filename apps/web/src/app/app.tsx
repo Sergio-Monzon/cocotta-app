@@ -27,6 +27,7 @@ import {
   EDIT_RECIPE_PATH,
   EDIT_RECIPE_PATHS,
   EXPLORE_LATEST_PATH,
+  EXPLORE_PATH,
   EXPLORE_QUICK_PATH,
   NEW_RECIPE_PATHS,
   PROFILE_PATH,
@@ -130,9 +131,9 @@ const RecipePage = lazy(() =>
     default: module.RecipePage,
   })),
 );
-const ExploreContainer = lazy(() =>
-  import('../features/recipes/explore-container').then((module) => ({
-    default: module.ExploreContainer,
+const QuickRecipesContainer = lazy(() =>
+  import('../features/recipes/quick-recipes-container').then((module) => ({
+    default: module.QuickRecipesContainer,
   })),
 );
 const SearchContainer = lazy(() =>
@@ -250,7 +251,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 <Route path={RECIPE_PATH}>
                   <RecipeBack />
                 </Route>
-                {[PROFILE_PATH, EXPLORE_LATEST_PATH, EXPLORE_QUICK_PATH].map((path) => (
+                {[PROFILE_PATH, EXPLORE_QUICK_PATH].map((path) => (
                   <Route key={String(path)} path={path}>
                     <CardBack fallback="/" />
                   </Route>
@@ -298,8 +299,14 @@ export function App({ apiClient, session, reportError }: AppProps) {
                   >
                     <UnverifiedEmailGate>
                       <Switch>
-                        <Route path="/">
-                          <HomeContainer client={apiClient} reportError={reportError} />
+                        <Route path={EXPLORE_PATH}>
+                          {({ view }) => (
+                            <HomeContainer
+                              inCollections={view !== undefined}
+                              client={apiClient}
+                              reportError={reportError}
+                            />
+                          )}
                         </Route>
                         <Route path={SIGN_IN_PATH}>
                           <GuestRoute>
@@ -464,22 +471,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             <RecipePage id={id} client={apiClient} reportError={reportError} />
                           )}
                         </Route>
-                        {/* The whole of each list of the home page, which «Ver más» opens. */}
                         <Route path={EXPLORE_LATEST_PATH}>
-                          <ExploreContainer
-                            key="latest"
-                            list="latest"
-                            client={apiClient}
-                            reportError={reportError}
-                          />
+                          <Redirect to="/" replace />
                         </Route>
                         <Route path={EXPLORE_QUICK_PATH}>
-                          <ExploreContainer
-                            key="quick"
-                            list="quick"
-                            client={apiClient}
-                            reportError={reportError}
-                          />
+                          <QuickRecipesContainer client={apiClient} reportError={reportError} />
                         </Route>
                         {/* b1 of M4, for anyone. What it searches is never in the address (ADR-0018 § 8). */}
                         <Route path={SEARCH_PATH}>

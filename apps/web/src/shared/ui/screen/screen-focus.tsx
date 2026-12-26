@@ -73,7 +73,7 @@ export function ScreenInPlace({ children }: { children: ReactNode }) {
 }
 
 interface ScreenTitleProps {
-  /** The home page, whose tab keeps the name of the app alone, «Cocotta» (D-T10TEXTS). */
+  /** The home page, whose tab keeps the name of the app alone, «Cocotta» (D-T10TEXTS), without `tabName`. */
   home?: boolean;
   /** What the tab of the browser says instead of the title, on a part of the screen with its own address. */
   tabName?: string | undefined;
@@ -109,7 +109,7 @@ export function ScreenTitle({ home = false, tabName, children }: ScreenTitleProp
   // catalog through a component. The text is read from the page: the title holds any node. A title
   // with no text yet leaves the tab with the name that it had, never « · Cocotta».
   useLayoutEffect(() => {
-    if (home) {
+    if (home && tabName === undefined) {
       document.title = intl.formatMessage({ id: 'app.name' });
       return;
     }

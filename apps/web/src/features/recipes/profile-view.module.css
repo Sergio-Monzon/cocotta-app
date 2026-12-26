@@ -42,43 +42,7 @@
   letter-spacing: var(--cc-typography-body-letter-spacing);
 }
 
-.views,
-.view {
+.views {
   display: grid;
   gap: var(--cc-space-stack-lg);
-}
-
-.view {
-  border-radius: var(--cc-radius-control);
-}
-
-/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
-.view:focus-visible {
-  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
-  outline-offset: var(--cc-focus-offset);
-}
-
-[data-contrast='more'] .view:focus-visible {
-  outline-width: var(--cc-focus-width-contrast-more);
-}
-
-/* Read aloud and not seen. */
-.heard {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.heading {
-  margin: 0;
-  color: var(--cc-color-text-primary);
-  font-family: var(--cc-typography-h3-font-family);
-  font-size: var(--cc-typography-h3-font-size);
-  font-weight: var(--cc-typography-h3-font-weight);
-  line-height: var(--cc-typography-h3-line-height);
-  letter-spacing: var(--cc-typography-h3-letter-spacing);
 }

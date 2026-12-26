@@ -3,38 +3,37 @@ import { FormattedMessage } from 'react-intl';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
-import { EXPLORE_LISTS, type ExploreList } from './home-blocks';
-import { QuickNote } from './home-view';
+import { HOME_RECIPES_TEXTS } from './home-view';
 import styles from './home-view.module.css';
+import { QUICK_MINUTES } from './recipe-routes';
 import { RecipePagesView } from './recipe-pages-view';
 import { useRecipePages } from './use-recipe-pages';
 
-interface ExploreContainerProps {
-  /** Which list the address asks for. */
-  list: ExploreList;
+interface QuickRecipesContainerProps {
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
 }
 
-/** The whole of a list that the home page starts, which «Ver más» opens. */
-export function ExploreContainer({ list, client, reportError }: ExploreContainerProps) {
-  const { titleId, maxMinutes } = EXPLORE_LISTS[list];
-  const pages = useRecipePages({ client, reportError, maxMinutes });
+/** «Recetas rápidas», which Explorar offers to whoever cooks every day (D-EXPLORETABS). */
+export function QuickRecipesContainer({ client, reportError }: QuickRecipesContainerProps) {
+  const pages = useRecipePages({ client, reportError, maxMinutes: QUICK_MINUTES });
   return (
     <div className={styles.screen}>
       <div>
         <ScreenTitle>
-          <FormattedMessage id={titleId} />
+          <FormattedMessage id="explorar.rapidas" />
         </ScreenTitle>
-        {list === 'quick' && <QuickNote />}
+        <p className={styles.note}>
+          <FormattedMessage id="explorar.rapidas.ayuda" values={{ n: QUICK_MINUTES }} />
+        </p>
       </div>
       {pages.status === 'ready' && pages.recipes.length === 0 && (
         <p className={styles.lead}>
           <FormattedMessage id="explorar.vacia.titulo" />
         </p>
       )}
-      <RecipePagesView pages={pages} byline />
+      <RecipePagesView pages={pages} byline texts={HOME_RECIPES_TEXTS} />
     </div>
   );
 }

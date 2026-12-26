@@ -40,7 +40,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7d — Las colecciones públicas en la web, c10 a c12 (S7). Ruta: directa. Commit `dba3ce6`, y el de «Reintentar» (L68). En rama propia, sobre la del #114 (L67).
 - [x] T7e — Las recetas de una colección propia y «Mis recetas», de 20 en 20 con «Ver más», en la API y en la web (S7, L63). Ruta: directa. En otro PR, después del #113 (L65).
 - [x] T7g — El perfil con dos pestañas, «Recetas» y «Colecciones» (S7; L71 y L72). Ruta: directa. En la rama de T7d.
-- [ ] T7f — Explorar con dos pestañas, «Recetas» y «Colecciones», y la lista de todas las colecciones públicas en la API: el segundo camino a una colección (S4 y S7; WCAG 2.4.5, AA; L73). Ruta: directa. Espera el boceto, valorado por el equipo y aprobado por el PO.
+- [x] T7f — Explorar con dos pestañas, «Recetas» y «Colecciones», y la lista de todas las colecciones públicas en la API: el segundo camino a una colección (S4 y S7; WCAG 2.4.5, AA; L73). Ruta: directa. Boceto aprobado por el PO (L78).
 - [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
 
 **Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
@@ -184,3 +184,9 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Cambios:** fuera el título «Recetas», que repetía la pestaña; «Recetas rápidas», igual en el enlace y en su página; y «Ver más» al final de las dos listas. Las colecciones, la más nueva primero (8-0).
   - **Decidido por el PO:** en Explorar, «Atrás» desde «Colecciones» vuelve a «Recetas», una sola vez; el perfil se queda como está. El equipo se dividía: 3 solo en Explorar, 3 también en el perfil, 2 en ninguno.
   - **Por aprobar:** el boceto con sus textos, y que una colección pública sin recetas públicas no la vea nadie más, tampoco con su enlace (7-1). Su texto bajo «Pública»: «Cuando tenga alguna receta pública, la verá cualquiera, con tu alias.»
+- **L78** · 2026-12-25 · **El PO aprueba el boceto de Explorar con sus textos, y que una colección pública sin recetas públicas solo la vea su dueño.** «Sí, apruebo el boceto con sus textos y lo de la colección. Pero en los bocetos las colecciones tienen una imagen de 3 platos. Esa imagen de donde se ha sacado y cuando se pone?». Es un dibujo nuestro, hecho en código con los colores de los platos vacíos, y es el mismo para todas las colecciones.
+  - **Estudio aparte, pedido por el PO:** cómo se representa una colección en webs de comida y en redes, con 10 exploradores, 5 de diseño y 3 de accesibilidad, en otra conversación. T7f sigue con la pila de platos y la imagen puede cambiar después.
+  - **Textos nuevos, por aprobar:** «cargando colecciones…» y «no hemos podido cargar las colecciones. Vuelve a intentarlo.», al pedir más.
+  - **Encontrado al mirar la página real:** con el texto al 200 % en 320 px, un alias largo sacaba 98 px de la página. Corregido, con su prueba.
+  - **Comprobado:** 4.526 pruebas, con cobertura 99,1 % y 97,09 % de ramas; extremo a extremo entero, 303; y las historias con axe en los cuatro temas, 1.715. En rojo antes: las de la portada nueva y la del alias, que medía 418 px en una pantalla de 320.
+- **L79** · 2026-12-25 · **Resultado del estudio sobre la imagen de una colección,** por decidir por el PO. Notas medias de los ocho evaluadores: P, la pila de hoy, 7,1; S, una foto de una receta pública sobre una pila, 6,5; R, la pila en un marco, 6,1; Q, un solo plato si hay una receta, 6,0. Los ocho recomiendan P ahora y S cuando haya fotos; proponen como señal que la mitad de las 20 primeras colecciones de Explorar tenga una. Descartadas: mosaico, imagen subida, foto sola y sin imagen.

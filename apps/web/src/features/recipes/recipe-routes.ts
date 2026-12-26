@@ -116,9 +116,21 @@ export function recipeHref(id: string): string {
   return `${RECIPES_PATH}/${encodeURIComponent(id)}`;
 }
 
-/** The whole of «Novedades» and of «Rápidas», the two lists of the home page (D-HOMEBLOCKS). */
+/**
+ * The home page, Explorar, as a pattern for the router, with the address of each of its two tabs
+ * (D-EXPLORETABS): one route, so that going from one to the other keeps what each one has.
+ */
+export const EXPLORE_PATH = /^\/(?:explore\/(?<view>collections)\/?)?$/iu;
+
+/** The address of its tab «Colecciones». */
+export const EXPLORE_COLLECTIONS_PATH = '/explore/collections';
+
+/** The whole of «Novedades» until D-EXPLORETABS. The home page has it now. */
 export const EXPLORE_LATEST_PATH = '/explore/latest';
+
+/** «Recetas rápidas», which are ready in these minutes or fewer (S4). */
 export const EXPLORE_QUICK_PATH = '/explore/quick';
+export const QUICK_MINUTES = 30;
 
 /** Searching the public recipes (b1 of M4). What someone searches is never in the address (ADR-0018 § 8). */
 export const SEARCH_PATH = '/search';
@@ -140,8 +152,9 @@ export function profileCollectionsHref(alias: string): string {
   return `${profileHref(alias)}/collections`;
 }
 
-/** The two tabs of a profile are one screen. Any other address is a screen of its own. */
+/** The two tabs of the home page are one screen, and those of a profile. Any other address is its own. */
 export function screenOf(path: string): string {
+  if (EXPLORE_PATH.test(path)) return '/';
   const alias = PROFILE_PATH.exec(path)?.groups?.alias;
   return alias === undefined ? path : `/@${alias}`;
 }

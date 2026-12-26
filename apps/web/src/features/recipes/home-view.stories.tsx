@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
-import type { HomeBlock } from './home-blocks';
 import { HomeView } from './home-view';
 import type { PublicRecipeSummary } from './recipes';
 
-// The home page (h1 to h3 of M4), in each of its states. `pnpm test:stories` passes axe over each one in
+// The home page, Explorar (D-EXPLORETABS), in each of its states. `pnpm test:stories` passes axe over each one in
 // the four themes.
 
 const recipe = (
@@ -28,23 +27,31 @@ const recipe = (
   unknownIngredients,
 });
 
-const LATEST: HomeBlock = {
-  list: 'latest',
+const RECIPES = {
   recipes: [
     recipe('1', 'Tarta de queso tostada', 'marta_cocina', 70),
     recipe('2', 'Tomate y calabacín al horno', 'lucia.guisa', 45),
-    recipe('3', 'Crema de calabaza asada', 'abuela_rosa', 40),
-    recipe('4', 'Pizza casera de beicon', 'marta_cocina', 50),
-  ],
-  more: true,
-};
-const QUICK: HomeBlock = {
-  list: 'quick',
-  recipes: [
     recipe('5', 'Pollo con quinoa y brócoli', 'dani_fogones', 25),
     recipe('6', 'Gazpacho de la huerta', null, 15, 1),
   ],
-  more: false,
+  status: 'ready' as const,
+  onMore: () => undefined,
+  onRetry: () => undefined,
+};
+const COLLECTIONS = {
+  collections: [
+    { id: 'c1', name: 'Para el horno', alias: 'marta_cocina', recipeCount: 5 },
+    {
+      id: 'c2',
+      name: 'Lo que cocino cuando no queda nada en la nevera',
+      alias: 'lamesadelosdomingosfelix',
+      recipeCount: 12,
+    },
+    { id: 'c3', name: 'Meriendas de domingo', alias: 'dani_fogones', recipeCount: 1 },
+  ],
+  status: 'ready' as const,
+  onMore: () => undefined,
+  onRetry: () => undefined,
 };
 
 const meta = {
@@ -58,24 +65,48 @@ const meta = {
       </ScreenFocus>
     ),
   ],
-  args: { blocks: [LATEST, QUICK], signedIn: false, onRetry: () => undefined },
+  args: {
+    recipes: RECIPES,
+    collections: COLLECTIONS,
+    inCollections: false,
+    offersQuick: false,
+    signedIn: false,
+  },
 } satisfies Meta<typeof HomeView>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** h1 */
-export const LatestFirst: Story = {};
+/** The tab «Recetas». */
+export const Recipes: Story = {};
 
-/** h2 */
-export const QuickFirst: Story = { args: { blocks: [QUICK, LATEST], signedIn: true } };
+/** For whoever cooks every day. */
+export const WithTheQuickOnes: Story = { args: { offersQuick: true, signedIn: true } };
+
+/** The tab «Colecciones». */
+export const Collections: Story = { args: { inCollections: true } };
+
+export const CollectionsFailedToGoOn: Story = {
+  args: {
+    inCollections: true,
+    collections: { ...COLLECTIONS, status: 'failed', onMore: undefined },
+  },
+};
+
+export const WithoutCollections: Story = {
+  args: { collections: { ...COLLECTIONS, collections: [] } },
+};
 
 /** h3 */
-export const Empty: Story = { args: { blocks: [], signedIn: true } };
+export const Empty: Story = { args: { recipes: { ...RECIPES, recipes: [] }, signedIn: true } };
 
-export const EmptySignedOut: Story = { args: { blocks: [] } };
+export const EmptySignedOut: Story = { args: { recipes: { ...RECIPES, recipes: [] } } };
 
-export const Loading: Story = { args: { blocks: 'loading' } };
+export const Loading: Story = {
+  args: { waiting: { status: 'loading', onRetry: () => undefined } },
+};
 
-export const Failed: Story = { args: { blocks: 'failed', signedIn: true } };
+export const Failed: Story = {
+  args: { waiting: { status: 'failed', onRetry: () => undefined }, signedIn: true },
+};

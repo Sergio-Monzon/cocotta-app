@@ -66,6 +66,21 @@ export async function recipesOf(request: APIRequestContext, { email, password }:
       const response = await request.delete(`${API_URL}/recipes/${id}/publication`, { headers });
       expect(response.status()).toBe(204);
     },
+    /** A new public collection with one recipe in it. */
+    async collect({ name, recipe }: { name: string; recipe: string }): Promise<string> {
+      const created = await request.post(`${API_URL}/collections`, {
+        headers,
+        data: { name, description: '', public: true },
+      });
+      expect(created.status()).toBe(201);
+      const { id } = (await created.json()) as { id: string };
+      const saved = await request.patch(`${API_URL}/recipes/${recipe}/collections`, {
+        headers,
+        data: { add: [id], remove: [] },
+      });
+      expect(saved.status()).toBe(200);
+      return id;
+    },
     async setPhoto(id: string): Promise<void> {
       const response = await request.put(`${API_URL}/recipes/${id}/photo`, {
         headers: { ...headers, 'content-type': 'image/png' },

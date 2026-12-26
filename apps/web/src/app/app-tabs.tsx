@@ -7,7 +7,7 @@ import {
   NEW_COLLECTION_PATH,
 } from '../features/collections/collection-routes';
 import {
-  EXPLORE_LATEST_PATH,
+  EXPLORE_PATH,
   EXPLORE_QUICK_PATH,
   NEW_RECIPE_PATH,
   openedFromCard,
@@ -33,8 +33,7 @@ const HREFS = {
 
 /** The tab of each address that has the bar. The first one that matches counts. */
 const TABS: readonly (readonly [NonNullable<RouteProps['path']>, Tab | 'none' | 'by-origin'])[] = [
-  ['/', 'explore'],
-  [EXPLORE_LATEST_PATH, 'explore'],
+  [EXPLORE_PATH, 'explore'],
   [EXPLORE_QUICK_PATH, 'explore'],
   [PROFILE_PATH, 'explore'],
   [SEARCH_PATH, 'search'],
@@ -73,7 +72,14 @@ export function AppTabs() {
   if (tab === 'none') return null;
   return (
     <div className={styles.tabs}>
-      <TabBar current={tab === 'by-origin' ? tabByOrigin(status, state) : tab} hrefs={HREFS} />
+      <TabBar
+        current={tab === 'by-origin' ? tabByOrigin(status, state) : tab}
+        hrefs={HREFS}
+        onOpen={(opened) => {
+          // From one of its own tabs there is no change of screen, whose title would do it.
+          if (opened === 'explore' && EXPLORE_PATH.test(path)) window.scrollTo(0, 0);
+        }}
+      />
     </div>
   );
 }
