@@ -50,12 +50,6 @@
   margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
 }
 
-/* The button under the rows, whose last line would touch it. */
-.all {
-  display: grid;
-  margin-block-start: var(--cc-space-stack-sm);
-}
-
 /* The first row of all has a line above it too. */
 .first {
   border-block-start: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
@@ -96,6 +90,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Rows without a line between them. */
+.spaced {
+  display: grid;
+  gap: var(--cc-space-stack-lg);
 }
 
 /* A recipe of the collection: its photo, what it is and «Quitar», which goes under it if it does not fit. */

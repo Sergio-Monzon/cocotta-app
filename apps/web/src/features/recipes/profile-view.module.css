@@ -18,6 +18,13 @@
   align-items: flex-start;
 }
 
+/* As large as in the sketch, so that the alias and the list are not far. */
+[data-text-scale='compact'] .person > :first-child {
+  width: 64px;
+  height: 64px;
+  font-size: 32px;
+}
+
 .about {
   display: grid;
   gap: var(--cc-space-stack-2xs);
@@ -35,9 +42,35 @@
   letter-spacing: var(--cc-typography-body-letter-spacing);
 }
 
-.section {
+.views,
+.view {
   display: grid;
   gap: var(--cc-space-stack-lg);
+}
+
+.view {
+  border-radius: var(--cc-radius-control);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.view:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .view:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* Read aloud and not seen. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .heading {

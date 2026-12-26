@@ -34,6 +34,7 @@ import {
   recipeHref,
   RECIPES_PATH,
   REVIEW_RECIPE_PATH,
+  screenOf,
   SEARCH_PATH,
   stepOf,
 } from '../features/recipes/recipe-routes';
@@ -238,7 +239,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
     <AppIntlProvider>
       <SessionProvider session={session}>
         <Router aroundNav={replaceSamePage}>
-          <ScreenFocus>
+          <ScreenFocus screenOf={screenOf}>
             <div className={styles.page}>
               {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
                   session and «Accesibilidad» (G2 § 15, c16). */}
@@ -486,10 +487,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         </Route>
                         {/* The public profile of an alias, for anyone (ADR-0018 § 7). */}
                         <Route path={PROFILE_PATH}>
-                          {({ alias = '' }) => (
+                          {({ alias = '', view }) => (
                             <ProfileContainer
                               key={alias}
                               alias={alias}
+                              inCollections={view !== undefined}
                               client={apiClient}
                               reportError={reportError}
                             />

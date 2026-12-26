@@ -138,7 +138,8 @@ const STATES = [
         }),
       );
       await page.goto('/@marta_cocina');
-      await expect(page.getByText('5 recetas publicadas')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Recetas (5)' })).toBeVisible();
+      await page.getByRole('link', { name: 'Colecciones (1)' }).click();
       await expect(page.getByRole('link', { name: /Para el horno/ })).toBeVisible();
     },
   },

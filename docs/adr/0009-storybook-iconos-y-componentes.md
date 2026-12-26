@@ -17,7 +17,7 @@
 | Catálogo de componentes | Storybook 11, con el constructor de React y Vite, en `apps/web/.storybook/`. Sus paquetes suben juntos, en un grupo propio de Dependabot |
 | Iconos generales | `lucide-react`, con versión exacta y solo los iconos que se usan |
 | Iconos propios | Los 19 SVG de G1 copiados byte a byte en `shared/ui/atoms/icon/own/`, y dibujados en línea en `own-icons.tsx` |
-| Componentes | `Icon`, `IconButton`, `Button`, `Link`, `Checkbox` y `AllergenTag` en `shared/ui/atoms/`, y `Status`, `TextField`, `Switch`, `OnboardingOptions`, `RadioGroup`, `TabBar`, `Dialog`, `Sheet` y `Toast` en `shared/ui/molecules/` |
+| Componentes | `Icon`, `IconButton`, `Button`, `Link`, `Checkbox` y `AllergenTag` en `shared/ui/atoms/`, y `Status`, `TextField`, `Switch`, `OnboardingOptions`, `RadioGroup`, `TabBar`, `ViewTabs`, `Dialog`, `Sheet` y `Toast` en `shared/ui/molecules/` |
 | Diálogo y hoja | El `<dialog>` nativo del navegador, abierto con `showModal()`, sin biblioteca ni trampa de foco propia |
 | Cobertura | Cuentan las pruebas de Testing Library de `apps/web/test/shared/ui`. Las historias no cuentan |
 | Accesibilidad por componente | axe en cada historia y en los cuatro temas, en Chromium, sobre la compilación estática de Storybook: `pnpm test:stories` |

@@ -1,9 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
-import { ProfileCollections } from '../collections/profile-collections';
 import { ProfileUnavailableView, ProfileView, ProfileWaitingView } from './profile-view';
-import { RecipePagesView } from './recipe-pages-view';
 import type { RecipePages } from './use-recipe-pages';
 
 // The public profile (u1 and u2 of M4), in each of its states. `pnpm test:stories` passes axe over each
@@ -51,38 +49,36 @@ const meta = {
   ],
   args: {
     profile: { alias: 'marta_cocina', recipeCount: 12 },
-    children: <RecipePagesView pages={{ ...pages, onMore: nothing }} byline={false} />,
+    collections: [],
+    pages: { ...pages, onMore: nothing },
+    inCollections: false,
   },
-  argTypes: { children: { control: false } },
+  argTypes: { pages: { control: false } },
 } satisfies Meta<typeof ProfileView>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** u1 */
-export const Published: Story = {};
-
 const collections = [
   { id: '1', name: 'Para el horno', recipeCount: 5 },
-  { id: '2', name: 'Meriendas de domingo', recipeCount: 1 },
-  { id: '3', name: 'Lo que cocino cuando no queda nada en la nevera', recipeCount: 12 },
+  { id: '2', name: 'Lo que cocino cuando no queda nada en la nevera', recipeCount: 12 },
+  { id: '3', name: 'Meriendas de domingo', recipeCount: 1 },
 ];
 
-/** c10 */
-export const WithCollections: Story = {
-  args: { collections: <ProfileCollections collections={collections} recipesShown={2} /> },
-};
+/** u1, without collections, so without tabs. */
+export const Published: Story = {};
 
-/** c10, with more than three. */
-export const WithManyCollections: Story = {
-  args: {
-    collections: (
-      <ProfileCollections
-        collections={[...collections, { id: '4', name: 'Navidad', recipeCount: 8 }]}
-        recipesShown={2}
-      />
-    ),
+/** D-PROFILETABS */
+export const InRecipes: Story = { args: { collections } };
+
+export const InCollections: Story = { args: { collections, inCollections: true } };
+
+/** Where the focus goes when the person changes the tab with the keyboard. */
+export const ViewFocused: Story = {
+  args: { collections, inCollections: true },
+  play: ({ canvas }) => {
+    canvas.getByRole('region').focus();
   },
 };
 
@@ -90,23 +86,26 @@ export const WithManyCollections: Story = {
 export const OnlyCollections: Story = {
   args: {
     profile: { alias: 'marta_cocina', recipeCount: 0 },
-    collections: <ProfileCollections collections={collections.slice(0, 1)} recipesShown={0} />,
+    collections: collections.slice(1, 2),
+  },
+};
+
+/** The compact mode of G2 § 12: without the drawings, and one tab under the other. */
+export const Compact: Story = {
+  args: { collections, inCollections: true },
+  beforeEach: () => {
+    document.documentElement.dataset.textScale = 'compact';
+    return () => {
+      delete document.documentElement.dataset.textScale;
+    };
   },
 };
 
 export const BringingMore: Story = {
-  args: {
-    children: (
-      <RecipePagesView pages={{ ...pages, status: 'loading', onMore: nothing }} byline={false} />
-    ),
-  },
+  args: { pages: { ...pages, status: 'loading', onMore: nothing } },
 };
 
-export const MoreFailed: Story = {
-  args: {
-    children: <RecipePagesView pages={{ ...pages, status: 'failed' }} byline={false} />,
-  },
-};
+export const MoreFailed: Story = { args: { pages: { ...pages, status: 'failed' } } };
 
 export const Loading: Story = {
   render: () => <ProfileWaitingView pages={{ recipes: [], status: 'loading', onRetry: nothing }} />,

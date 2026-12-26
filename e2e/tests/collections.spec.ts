@@ -173,6 +173,15 @@ test('shares a public collection, until it is private again', async ({
   await publishAs('Pública');
 
   await visitor.goto(`/@${account.alias}`);
+  // Its two tabs are one entry of the history (D-PROFILETABS).
+  const entries = await visitor.evaluate(() => window.history.length);
+  const tab = visitor.getByRole('link', { name: 'Colecciones (1)' });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-current', 'page');
+  await expect(visitor.getByRole('region', { name: 'Colecciones (1)' })).toBeFocused();
+  await expect(visitor).toHaveURL(`/@${account.alias}/collections`);
+  await expect(visitor).toHaveTitle(`Colecciones de @${account.alias} · Cocotta`);
+  expect(await visitor.evaluate(() => window.history.length)).toBe(entries);
   const row = visitor.getByRole('link', { name: /Para el horno/ });
   await expect(row).toContainText('1 receta');
   await row.click();
@@ -182,6 +191,7 @@ test('shares a public collection, until it is private again', async ({
   await expect(visitor.getByText('Empanada que no se ve')).toHaveCount(0);
   await visitor.getByRole('button', { name: 'Volver' }).click();
   await expect(row).toBeFocused();
+  await expect(tab).toHaveAttribute('aria-current', 'page');
 
   // Someone else who is signed in sees the same one, and nothing to change it with.
   await signIn(visitor, await signUpOnboarded(request));

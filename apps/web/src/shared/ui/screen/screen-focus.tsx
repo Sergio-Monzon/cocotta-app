@@ -25,14 +25,24 @@ interface ScreenChanges {
 
 const ScreenChangesContext = createContext<ScreenChanges | null>(null);
 
+interface ScreenFocusProps {
+  /**
+   * The same path for every address of one screen, such as the two tabs of a profile: going from one to
+   * another is no change of screen. Without it, each address is a screen.
+   */
+  screenOf?: ((path: string) => string) | undefined;
+  children: ReactNode;
+}
+
 /**
  * Counts the changes of screen, so that each `ScreenTitle` knows whether it arrived with the first
  * load or after a navigation (ADR-0012). It goes inside the router and around every screen. It lives
  * in `shared/ui`, not in `app/`, so that the template of a form page and the screens of `features/`
  * can use the title without importing from the app.
  */
-export function ScreenFocus({ children }: { children: ReactNode }) {
-  const [path] = useLocation();
+export function ScreenFocus({ screenOf = (path) => path, children }: ScreenFocusProps) {
+  const [address] = useLocation();
+  const path = screenOf(address);
   const [seen, setSeen] = useState({ path, count: 0 });
   // A new path is a change of screen. React allows this update while it renders: it renders again
   // at once, before anything reaches the page.
@@ -65,6 +75,8 @@ export function ScreenInPlace({ children }: { children: ReactNode }) {
 interface ScreenTitleProps {
   /** The home page, whose tab keeps the name of the app alone, «Cocotta» (D-T10TEXTS). */
   home?: boolean;
+  /** What the tab of the browser says instead of the title, on a part of the screen with its own address. */
+  tabName?: string | undefined;
   children: ReactNode;
 }
 
@@ -78,7 +90,7 @@ interface ScreenTitleProps {
  * It also names the tab of the browser after the screen, with its own text, as
  * «{pantalla} · Cocotta» (`app.titulo_pestana`, WCAG 2.4.2), so that every screen gets it.
  */
-export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
+export function ScreenTitle({ home = false, tabName, children }: ScreenTitleProps) {
   const { count, firstScreen } = useScreenChanges();
   const inPlace = useContext(InPlaceContext);
   const intl = useIntl();
@@ -101,7 +113,7 @@ export function ScreenTitle({ home = false, children }: ScreenTitleProps) {
       document.title = intl.formatMessage({ id: 'app.name' });
       return;
     }
-    const text = title.current?.textContent.trim();
+    const text = tabName ?? title.current?.textContent.trim();
     if (!text) return;
     document.title = intl.formatMessage({ id: 'app.titulo_pestana' }, { pantalla: text });
   });

@@ -469,7 +469,7 @@ test.describe('the recipes of an account', () => {
     await expect(page).toHaveURL(`${WEB_URL}/${alias}`);
     await expect(title(page)).toHaveText(alias);
     await expect(title(page)).toBeFocused();
-    await expect(page.getByText('1 receta publicada')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recetas (1)' })).toBeVisible();
     const card = page.getByRole('link', {
       name: 'Croquetas de jamón 4 h 30 min Dificultad: Difícil Contiene: leche. Puede haber más',
       exact: true,
