@@ -328,6 +328,39 @@ describe('Tu imagen', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Tu imagen' })).toBeDefined();
     });
 
+    it('sends the image of before after one that was stopped, which may have been saved', async () => {
+      const { sent } = await open({ kind: 'initial' }, () => new Promise(() => undefined));
+      await withPhoto();
+      press('Guardar');
+      await waitFor(() => {
+        expect(sent()).toHaveLength(1);
+      });
+      press('Volver');
+      await screen.findByRole('heading', { level: 1, name: 'Tu imagen' });
+
+      press('Guardar');
+
+      await waitFor(() => {
+        expect(sent()).toHaveLength(2);
+      });
+    });
+
+    it('sends the image of before after one whose answer was lost', async () => {
+      const { sent } = await open({ kind: 'initial' }, () => Promise.reject(new TypeError('lost')));
+      fireEvent.click(radio('Limón'));
+      press('Guardar');
+      await waitFor(() => {
+        expect(alert()).toContain('no hemos podido guardar tu imagen');
+      });
+      fireEvent.click(radio('Tu inicial'));
+
+      press('Guardar');
+
+      await waitFor(() => {
+        expect(sent()).toHaveLength(2);
+      });
+    });
+
     it('sends it once with two presses at the same time', async () => {
       const { sent } = await open({ kind: 'initial' }, () => new Promise(() => undefined));
       await withPhoto();

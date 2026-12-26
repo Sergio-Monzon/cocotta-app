@@ -66,6 +66,8 @@ export function ChangeAvatarContainer({ client, reportError, step }: ChangeAvata
   const [saving, setSaving] = useState(false);
   // One save at a time. A ref, so that two presses before React renders still save once.
   const request = useRef<AbortController>(undefined);
+  // The API may have saved an image whose answer did not arrive, so the one of the account is not sure.
+  const unsure = useRef(false);
   const urls = useRef<string[]>([]);
   const returning = useRef(false);
   const onScreen = useOnScreen();
@@ -123,6 +125,7 @@ export function ChangeAvatarContainer({ client, reportError, step }: ChangeAvata
     if (request.current !== undefined) return;
     const mine = new AbortController();
     request.current = mine;
+    unsure.current = true;
     setSaving(true);
     setFailure(undefined);
     const refusal = await send(mine.signal);
@@ -191,7 +194,8 @@ export function ChangeAvatarContainer({ client, reportError, step }: ChangeAvata
       }}
       onChoosePhoto={choosePhoto}
       onSave={() => {
-        if (chosen === undefined || chosen === now || chosen === 'photo') {
+        const unchanged = chosen === now && !unsure.current;
+        if (chosen === undefined || unchanged || chosen === 'photo') {
           leave();
           return;
         }
