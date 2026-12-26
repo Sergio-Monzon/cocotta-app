@@ -5505,6 +5505,10 @@
                           "recipeCount": {
                             "type": "number"
                           },
+                          "photo": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "alias": {
                             "type": "string"
                           }
@@ -5513,6 +5517,7 @@
                           "id",
                           "name",
                           "recipeCount",
+                          "photo",
                           "alias"
                         ],
                         "additionalProperties": false
@@ -5669,12 +5674,17 @@
                           },
                           "recipeCount": {
                             "type": "number"
+                          },
+                          "photo": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "recipeCount"
+                          "recipeCount",
+                          "photo"
                         ],
                         "additionalProperties": false
                       }

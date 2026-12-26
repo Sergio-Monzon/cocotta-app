@@ -3,6 +3,7 @@ import { FormattedMessage } from 'react-intl';
 import { Link as RouteLink } from 'wouter';
 
 import { Icon } from '../../shared/ui/atoms/icon/icon';
+import { useLostPhoto } from '../recipes/lost-photo';
 import { Fact, Facts } from '../recipes/recipe-facts';
 import styles from './collection-row.module.css';
 import plates from './plate-stack.svg?no-inline';
@@ -23,8 +24,11 @@ interface CollectionRowProps {
   count?: number | undefined;
   /** Who sees it. Absent where everything is public. */
   isPublic?: boolean;
-  /** Among the collections of others: with a pile of plates, and no line under it. */
-  drawn?: boolean;
+  /**
+   * Among the collections of others: the photo of one of its recipes, or `null` if none has one. With it
+   * the row has a picture, and no line under it.
+   */
+  photo?: string | null;
 }
 
 /**
@@ -39,16 +43,16 @@ export function CollectionRow({
   alias,
   count,
   isPublic,
-  drawn = false,
+  photo,
 }: CollectionRowProps) {
   return (
     <RouteLink
       href={href}
       state={state}
       onClick={onOpen}
-      className={[styles.row, drawn && styles.drawn].filter(Boolean).join(' ')}
+      className={[styles.row, photo !== undefined && styles.pictured].filter(Boolean).join(' ')}
     >
-      {drawn && <img src={plates} alt="" className={styles.plates} />}
+      {photo !== undefined && <Picture photo={photo} />}
       <span className={styles.about}>
         <span className={styles.name}>{name}</span>
         {alias !== undefined && (
@@ -80,6 +84,29 @@ export function CollectionRow({
       </span>
       <Icon name="chevron-right" />
     </RouteLink>
+  );
+}
+
+/**
+ * The photo on a pile, or a pile of plates without one or if it does not load (D-COLLECTIONPHOTO). An
+ * adornment: the name says which collection it is, so a photo that is lost needs no words either.
+ */
+function Picture({ photo }: { photo: string | null }) {
+  const { lost, onBroken } = useLostPhoto(photo);
+  return photo === null || lost ? (
+    <img src={plates} alt="" className={styles.plates} />
+  ) : (
+    <span className={styles.pile}>
+      <img
+        src={photo}
+        alt=""
+        // Its link is signed: the ones that nobody gets to see are not asked for (ADR-0016).
+        loading="lazy"
+        decoding="async"
+        onError={onBroken}
+        className={styles.photo}
+      />
+    </span>
   );
 }
 

@@ -77,7 +77,8 @@ export class RecipeViews {
     };
   }
 
-  private async smallPhoto(photoKey: string | null): Promise<string | null> {
+  /** The link to the small copy, for a list. */
+  async smallPhoto(photoKey: string | null): Promise<string | null> {
     return photoKey === null ? null : this.storage.signedUrl(photoFiles(photoKey).small);
   }
 

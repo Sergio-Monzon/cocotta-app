@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   collectionListResponseSchema,
   collectionResponseSchema,
+  publicCollectionListResponseSchema,
   publicCollectionPageResponseSchema,
   publicRecipeListResponseSchema,
   recipeCollectionsResponseSchema,
@@ -100,7 +101,13 @@ describe('the collections, on a real Postgres', () => {
     of = BEA,
     title = 'Pan',
     published = true,
-  }: { of?: string; title?: string; published?: boolean } = {}): Promise<string> {
+    photo = null,
+  }: {
+    of?: string;
+    title?: string;
+    published?: boolean;
+    photo?: string | null;
+  } = {}): Promise<string> {
     const { db } = started();
     const { id } = await db
       .insertInto('recipes')
@@ -111,6 +118,7 @@ describe('the collections, on a real Postgres', () => {
         difficulty: 'easy',
         total_minutes: 90,
         published_at: published ? new Date() : null,
+        photo_key: photo,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
@@ -504,7 +512,7 @@ describe('the collections, on a real Postgres', () => {
       });
       expect((await titles(id)).sort()).toEqual(['De Ana', 'De Bea']);
       expect((await get('/public/profiles/ana/collections')).json()).toEqual({
-        collections: [{ id, name: BODY.name, recipeCount: 2 }],
+        collections: [{ id, name: BODY.name, recipeCount: 2, photo: null }],
       });
       // Its owner still sees the four.
       expect(await read(id)).toMatchObject({ recipeCount: 4 });
@@ -578,11 +586,54 @@ describe('the collections, on a real Postgres', () => {
 
       expect((await get('/public/collections')).json()).toEqual({
         collections: [
-          { id: theirs, alias: 'bea', name: 'De Bea', recipeCount: 1 },
-          { id: quick, alias: 'ana', name: BODY.name, recipeCount: 1 },
+          { id: theirs, alias: 'bea', name: 'De Bea', recipeCount: 1, photo: null },
+          { id: quick, alias: 'ana', name: BODY.name, recipeCount: 1, photo: null },
         ],
         next: null,
       });
+    });
+
+    // D-COLLECTIONPHOTO: the photo of the first recipe saved, among the public ones that have one.
+    it('shows the photo of the first recipe saved, and never that of a private one', async () => {
+      const { db } = started();
+      const [hidden, early, late] = [randomUUID(), randomUUID(), randomUUID()];
+      const recipes = [
+        await newRecipe({ title: 'Un secreto', of: ANA, published: false, photo: hidden }),
+        await newRecipe({ title: 'Sin foto' }),
+        await newRecipe({ title: 'La primera con foto', photo: early }),
+        await newRecipe({ title: 'La última', photo: late }),
+      ];
+      const id = await newCollection({ public: true });
+      for (const recipe of recipes) await save(recipe, { add: [id] });
+      const photos = async () => {
+        const [everyone, ofAna] = await Promise.all(
+          ['/public/collections', '/public/profiles/ana/collections'].map(async (url) => {
+            const { body } = await get(url);
+            expect(body).not.toContain(hidden);
+            return publicCollectionListResponseSchema.parse(JSON.parse(body)).collections[0]?.photo;
+          }),
+        );
+        expect(ofAna).toBe(everyone);
+        return everyone;
+      };
+      const hide = (title: string) =>
+        db.updateTable('recipes').set({ published_at: null }).where('title', '=', title).execute();
+
+      expect(await photos()).toContain(early);
+
+      // Published again it is the newest in every list, and here still the first one saved.
+      await db
+        .updateTable('recipes')
+        .set({ published_at: new Date(Date.now() + 60_000) })
+        .where('title', '=', 'La primera con foto')
+        .execute();
+      expect(await photos()).toContain(early);
+
+      await hide('La primera con foto');
+      expect(await photos()).toContain(late);
+
+      await db.deleteFrom('recipes').where('title', '=', 'La última').execute();
+      expect(await photos()).toBeNull();
     });
 
     it('goes through every page of them once, although others come and go meanwhile', async () => {
