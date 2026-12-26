@@ -1,5 +1,6 @@
 import {
   publicCollectionListResponseSchema,
+  publicCollectionPageResponseSchema,
   publicCollectionResponseSchema,
   publicProfileResponseSchema,
 } from '@cocotta/contracts';
@@ -21,15 +22,19 @@ const OVEN = {
   recipeCount: 5,
 };
 
+const NEXT = `1798040000000000_${OVEN.id}`;
+
 describe('the public collections', () => {
   let app: NestFastifyApplication;
   let recipes: ReturnType<typeof fakePublicRecipes>;
+  let collections: ReturnType<typeof fakePublicCollections>;
 
   beforeEach(async () => {
     recipes = fakePublicRecipes([], null, undefined, ['marta_cocina']);
+    collections = fakePublicCollections([OVEN], NEXT);
     const moduleRef = await testingAppModule({
       publicRecipes: recipes,
-      publicCollections: fakePublicCollections([OVEN]),
+      publicCollections: collections,
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
@@ -69,6 +74,31 @@ describe('the public collections', () => {
       expect([none.statusCode, none.json()]).toEqual([200, { collections: [] }]);
     }
   });
+
+  it('lists those of everyone, each one with its alias, and where the next page starts', async () => {
+    const response = await get('/public/collections');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(publicCollectionPageResponseSchema.strict().parse(response.json())).toEqual({
+      collections: [{ id: OVEN.id, alias: 'marta_cocina', name: OVEN.name, recipeCount: 5 }],
+      next: NEXT,
+    });
+    expect((await get(`/public/collections?after=${NEXT}`)).statusCode).toBe(200);
+    expect(collections.asked).toEqual([undefined, NEXT]);
+  });
+
+  it.each(['after=ayer', 'after=1798040000000000_not-an-id', 'alias=ana'])(
+    'refuses %s, and asks nothing',
+    async (query) => {
+      const response = await get(`/public/collections?${query}`);
+      expect([response.statusCode, response.json()]).toEqual([
+        400,
+        { statusCode: 400, code: 'REQUEST_QUERY_INVALID' },
+      ]);
+      expect(collections.asked).toEqual([]);
+    },
+  );
 
   it('gives a profile to who has only a public collection', async () => {
     const response = await get('/public/profiles/marta_cocina');

@@ -88,6 +88,12 @@ export const publicCollectionListResponseSchema = z.object({
   collections: z.array(z.object(publicCollectionShape)),
 });
 
+/** Those of everyone, as Explorar lists them, with the alias of the owner of each one (ADR-0019 § 4). */
+export const publicCollectionPageResponseSchema = z.object({
+  collections: z.array(z.object({ ...publicCollectionShape, alias: z.string() })),
+  next: nextSchema,
+});
+
 export type CollectionRequest = z.infer<typeof collectionRequestSchema>;
 export type CollectionListResponse = z.infer<typeof collectionListResponseSchema>;
 export type CollectionResponse = z.infer<typeof collectionResponseSchema>;
@@ -95,3 +101,4 @@ export type RecipeCollectionsResponse = z.infer<typeof recipeCollectionsResponse
 export type SaveInCollectionsRequest = z.infer<typeof saveInCollectionsRequestSchema>;
 export type PublicCollectionResponse = z.infer<typeof publicCollectionResponseSchema>;
 export type PublicCollectionListResponse = z.infer<typeof publicCollectionListResponseSchema>;
+export type PublicCollectionPageResponse = z.infer<typeof publicCollectionPageResponseSchema>;

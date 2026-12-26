@@ -1,7 +1,11 @@
 import {
+  pageQuerySchema,
   publicCollectionListResponseSchema,
+  publicCollectionPageResponseSchema,
   publicCollectionResponseSchema,
+  type PageQuery,
   type PublicCollectionListResponse,
+  type PublicCollectionPageResponse,
   type PublicCollectionResponse,
 } from '@cocotta/contracts';
 import {
@@ -13,9 +17,10 @@ import {
   StandardSchemaSerializerInterceptor,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiNotFoundResponse, ApiOkResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiNotFoundResponse, ApiOkResponse } from '@nestjs/swagger';
 
 import { Public } from '../../../shared/auth/access.js';
+import { ContractQuery } from '../../../shared/http/contract-query.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { ReadPublicCollections } from '../../application/use-cases/read-public-collections.js';
 
@@ -30,6 +35,24 @@ export class PublicCollectionsController {
   constructor(private readonly collections: ReadPublicCollections) {}
 
   @Public()
+  @Get('collections')
+  @Header('Cache-Control', 'no-store')
+  @SerializeOptions({ schema: publicCollectionPageResponseSchema })
+  @ApiOkResponse({
+    description:
+      'The public collections of everyone that have some public recipe, the last one created first ' +
+      'and twenty at most, with where the next page starts.',
+    standardSchema: publicCollectionPageResponseSchema,
+  })
+  @ApiBadRequestResponse({
+    description: 'The query is not the one of the contract (REQUEST_QUERY_INVALID).',
+    schema: API_ERROR,
+  })
+  newest(@ContractQuery(pageQuerySchema) query: PageQuery): Promise<PublicCollectionPageResponse> {
+    return this.collections.newest(query.after);
+  }
+
+  @Public()
   @Get('collections/:id')
   @Header('Cache-Control', 'no-store')
   @SerializeOptions({ schema: publicCollectionResponseSchema })
@@ -41,8 +64,8 @@ export class PublicCollectionsController {
   })
   @ApiNotFoundResponse({
     description:
-      'Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, a deleted one and ' +
-      'one that never was answer the same.',
+      'Nobody can see such a collection (COLLECTION_NOT_FOUND). A private one, one with no public ' +
+      'recipe, a deleted one and one that never was answer the same.',
     schema: API_ERROR,
   })
   read(@Param('id') id: string): Promise<PublicCollectionResponse> {

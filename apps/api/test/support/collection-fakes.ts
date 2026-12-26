@@ -9,10 +9,24 @@ import type {
   PublicCollections,
 } from '../../src/collections/application/ports/public-collections.js';
 
-/** The public collections, in memory, each one with some public recipe. */
+/** The public collections, in memory, each one with some public recipe, and the cursors asked for. */
 export const fakePublicCollections = (
   collections: readonly PublicCollection[] = [],
-): PublicCollections => ({
+  next: string | null = null,
+): PublicCollections & { readonly asked: (string | undefined)[] } => ({
+  asked: [],
+  newest(after) {
+    this.asked.push(after);
+    return Promise.resolve({
+      collections: collections.map(({ id, alias, name, recipeCount }) => ({
+        id,
+        alias,
+        name,
+        recipeCount,
+      })),
+      next,
+    });
+  },
   find: (id) => Promise.resolve(collections.find((collection) => collection.id === id)),
   list: (alias) =>
     Promise.resolve(
