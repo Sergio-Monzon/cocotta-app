@@ -27,12 +27,10 @@ import {
   type RecipeDraft,
 } from './recipe-draft';
 import styles from './recipe-form-view.module.css';
+import { PhotoInput } from './photo-input';
 import type { PhotoErrorId } from './recipes';
 import { AllergensAnnouncement, asksForAllergens, ToldAllergens } from './told-allergens';
 import type { WaitValues } from './wait-values';
-
-/** What the API takes (D-PHOTOS). Asked for by their names, so that an iPhone gives a JPEG. */
-export const PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** A place of the form that can take the focus when it opens, instead of its title. */
 export type FormPlace = 'ingredients-title' | 'photo';
@@ -477,8 +475,7 @@ interface PhotoProps {
 }
 
 /**
- * The photo (rc7), which is seen before it is sent. The browser's own field for a file has a text that
- * the catalog does not write, so a button opens it and the field stays out of sight and of the way.
+ * The photo (rc7), which is seen before it is sent.
  *
  * Almost nobody would say what it shows, or would repeat the title, so only whoever wants to is asked.
  * Until then its name is the one of the page of the recipe.
@@ -521,18 +518,7 @@ function Photo({
       <p id={labelTextId} className={styles.label}>
         <FormattedMessage id="receta.form.foto" />
       </p>
-      <input
-        ref={file}
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        hidden
-        onChange={(event) => {
-          const chosen = event.target.files?.[0];
-          // So that choosing the same file again, after an error, is a change too.
-          event.target.value = '';
-          if (chosen !== undefined) onChoose(chosen);
-        }}
-      />
+      <PhotoInput ref={file} onChoose={onChoose} />
       {src !== null && (
         <RecipePhoto
           src={src}
