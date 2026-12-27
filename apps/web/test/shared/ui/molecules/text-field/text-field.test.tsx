@@ -142,6 +142,12 @@ describe('TextField', () => {
     expect(input.hasAttribute('placeholder')).toBe(false);
   });
 
+  it('is described by a text of the page before its own ones', () => {
+    const { input } = renderField(<TextField {...DETAILS} aria-describedby="title" />);
+
+    expect(input.getAttribute('aria-describedby')).toMatch(/^title \S+-help$/);
+  });
+
   it('shows the text that it holds, and tells the page what is written', () => {
     const onChange = vi.fn();
     const { input } = renderField(

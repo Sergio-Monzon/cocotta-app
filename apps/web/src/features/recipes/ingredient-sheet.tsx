@@ -1,9 +1,10 @@
 import { RECIPE_LIMITS } from '@cocotta/domain';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
 import { Button } from '../../shared/ui/atoms/button/button';
+import { LinkButton } from '../../shared/ui/atoms/link-button/link-button';
 import { Combobox, type ComboboxOption } from '../../shared/ui/molecules/combobox/combobox';
 import { SelectField } from '../../shared/ui/molecules/select-field/select-field';
 import { Sheet } from '../../shared/ui/molecules/sheet/sheet';
@@ -64,9 +65,14 @@ interface IngredientSheetProps {
 
 /**
  * The sheet that adds an ingredient or changes one (G2 § 16, rc10 and rc11): first, which one, with
- * the search of the curated list; then, how much. What is not in the list can be used as it is, and
- * the sheet says that nobody will know its allergens. A text that names an ingredient of the list is
- * that ingredient (D-ALLERGENLOCK). The page gives it another `key` each time it opens.
+ * the search of the curated list; then, how much. What is not in the list can be used as it is
+ * written, and its author can say its allergens in the form. A text that names an ingredient of the
+ * list is that ingredient (D-ALLERGENLOCK).
+ *
+ * What an ingredient has is in its name, because its allergens come out of it and never out of its note:
+ * «pan con nueces» is an ingredient of its own. «Cambiar» goes back to the search with the name written,
+ * to complete it, and keeps the rest (T6e of M4). The page gives the sheet another `key` each time it
+ * opens.
  */
 export function IngredientSheet({ open, editing, search, onSave, onClose }: IngredientSheetProps) {
   const [chosen, setChosen] = useState<Chosen | undefined>(editing);
@@ -75,16 +81,31 @@ export function IngredientSheet({ open, editing, search, onSave, onClose }: Ingr
   const [unit, setUnit] = useState<Unit | ''>(editing?.unit ?? '');
   const [note, setNote] = useState(editing?.note ?? '');
   const [errorId, setErrorId] = useState<QuantityErrorId>();
+  const [changing, setChanging] = useState(false);
+  const titleId = useId();
+  const title = useRef<HTMLHeadingElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
 
   // The focus follows the step: the sheet takes it to its title when it opens, and from then on each
-  // step takes it to its first field.
+  // step takes it to its first field, after what is written there. Back from «Cambiar», it goes to the
+  // title, which says the new name, and the rest is written already.
   const step = chosen === undefined ? 'search' : 'amount';
   useEffect(() => {
-    if (opened.current) content.current?.querySelector('input')?.focus();
-    opened.current = true;
-  }, [step]);
+    if (!opened.current) {
+      opened.current = true;
+      return;
+    }
+    if (step === 'amount' && changing) {
+      title.current?.focus();
+      return;
+    }
+    const field = content.current?.querySelector('input');
+    field?.focus();
+    field?.setSelectionRange(field.value.length, field.value.length);
+  }, [step, changing]);
+
+  const name = asTitle(chosen?.name ?? '');
 
   function save(another: boolean) {
     if (chosen === undefined) return;
@@ -111,17 +132,15 @@ export function IngredientSheet({ open, editing, search, onSave, onClose }: Ingr
     );
   }
 
+  const searchTitleId = changing ? 'ingrediente.cambiar.titulo' : 'ingrediente.anadir';
   return (
     <Sheet
       open={open}
       // The sentence of an ingredient alone is its name.
-      titleId={chosen === undefined ? 'ingrediente.anadir' : 'ingrediente.linea'}
-      titleValues={{
-        forma: 'solo',
-        ingrediente: asTitle(chosen?.name ?? ''),
-        cantidad: '',
-        unidad: '',
-      }}
+      titleId={chosen !== undefined ? 'ingrediente.linea' : searchTitleId}
+      titleValues={{ forma: 'solo', ingrediente: name, cantidad: '', unidad: '' }}
+      titleRef={title}
+      titleElementId={titleId}
       onClose={onClose}
       actions={
         chosen !== undefined && (
@@ -152,12 +171,14 @@ export function IngredientSheet({ open, editing, search, onSave, onClose }: Ingr
           <IngredientSearch text={text} onText={setText} search={search} onChoose={setChosen} />
         ) : (
           <>
-            <div>
-              <Button
-                variant="neutral"
-                labelId="ingrediente.elegir_otro"
+            <div className={styles.change}>
+              <LinkButton
+                labelId="ingrediente.cambiar"
+                nameId="ingrediente.cambiar.a11y"
+                values={{ ingrediente: name }}
                 onClick={() => {
                   setText(chosen.name);
+                  setChanging(true);
                   setChosen(undefined);
                 }}
               />
@@ -170,6 +191,8 @@ export function IngredientSheet({ open, editing, search, onSave, onClose }: Ingr
                 onChange={setQuantity}
                 // «Al gusto» takes no quantity.
                 inactive={unit === 'to_taste'}
+                // It takes the focus as soon as one is chosen, and nothing else would say which.
+                aria-describedby={titleId}
                 {...(errorId === undefined ? {} : { errorId })}
               />
               <SelectField
@@ -192,6 +215,9 @@ export function IngredientSheet({ open, editing, search, onSave, onClose }: Ingr
             </div>
             <TextField
               labelId="ingrediente.nota"
+              // Only for one of the list: the allergens of any other are not known yet, and the search
+              // for recipes without some already leaves it out.
+              {...(chosen.linked ? { helpId: 'ingrediente.nota.ayuda' } : {})}
               value={note}
               onChange={setNote}
               maxLength={RECIPE_LIMITS.ingredientNote}
@@ -269,8 +295,8 @@ function IngredientSearch({ text, onText, search, onChoose }: IngredientSearchPr
   if (asItIs) {
     options.push({
       key: 'as-it-is',
-      text: intl.formatMessage({ id: 'ingrediente.tal_cual' }, { texto: name }),
-      note: intl.formatMessage({ id: 'ingrediente.tal_cual.nota' }),
+      text: intl.formatMessage({ id: 'ingrediente.usar' }, { texto: name }),
+      note: intl.formatMessage({ id: 'ingrediente.usar.nota' }),
     });
   }
   const notice =
@@ -280,7 +306,6 @@ function IngredientSearch({ text, onText, search, onChoose }: IngredientSearchPr
     <>
       <Combobox
         labelId="ingrediente.campo"
-        helpId="ingrediente.buscar.ayuda"
         value={text}
         onChange={onText}
         maxLength={RECIPE_LIMITS.ingredientName}

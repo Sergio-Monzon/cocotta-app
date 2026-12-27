@@ -17,8 +17,6 @@ export interface ComboboxOption {
 interface ComboboxProps {
   /** The id in the catalog of its label, which is its accessible name. */
   labelId: MessageId;
-  /** The id of the help text under it, which describes it. */
-  helpId?: MessageId;
   /** What is written. */
   value: string;
   onChange: (value: string) => void;
@@ -40,7 +38,6 @@ interface ComboboxProps {
  */
 export function Combobox({
   labelId,
-  helpId,
   value,
   onChange,
   options,
@@ -95,7 +92,6 @@ export function Combobox({
           aria-expanded={open}
           aria-controls={open ? `${id}-list` : undefined}
           aria-activedescendant={at === -1 ? undefined : optionId(at)}
-          aria-describedby={helpId === undefined ? undefined : `${id}-help`}
           className={fieldStyles.input}
           value={value}
           maxLength={maxLength}
@@ -107,11 +103,6 @@ export function Combobox({
           onKeyDown={onKeyDown}
         />
       </div>
-      {helpId !== undefined && (
-        <p id={`${id}-help`} className={fieldStyles.help}>
-          {intl.formatMessage({ id: helpId })}
-        </p>
-      )}
       <p role="status" className={fieldStyles.hiddenLabel}>
         {announcement}
       </p>

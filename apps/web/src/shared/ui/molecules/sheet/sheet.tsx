@@ -52,6 +52,8 @@ interface SheetProps {
   titleValues?: Record<string, string | number>;
   /** The title itself, for a page that takes the focus to it when what the sheet holds changes. */
   titleRef?: RefObject<HTMLHeadingElement | null>;
+  /** The `id` of the title in the page, for what the title also describes. */
+  titleElementId?: string;
   /**
    * The id in the catalog of a note under its title, in `body-sm`, which describes it, such as the
    * note of the settings sheet (G2 § 14).
@@ -89,6 +91,7 @@ export function Sheet({
   titleId,
   titleValues,
   titleRef,
+  titleElementId,
   descriptionId,
   onClose,
   children,
@@ -116,7 +119,7 @@ export function Sheet({
     title.current?.focus();
   });
 
-  const titleTextId = `${id}-title`;
+  const titleTextId = titleElementId ?? `${id}-title`;
   const descriptionTextId = `${id}-description`;
   const sheet = () => dialog.current as HTMLDialogElement;
 

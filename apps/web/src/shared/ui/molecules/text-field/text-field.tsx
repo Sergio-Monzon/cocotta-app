@@ -157,6 +157,8 @@ interface CommonProps {
    * For an alias or a new password, it can only lower the limit of the kind, never raise it.
    */
   maxLength?: number;
+  /** The id of a text of the page that describes it too, read before its help and its error. */
+  'aria-describedby'?: string;
 }
 
 export type TextFieldProps = CommonProps & ValueProps;
@@ -231,6 +233,7 @@ export function TextField({
   value,
   defaultValue,
   onChange,
+  'aria-describedby': alsoDescribedBy,
 }: TextFieldProps) {
   const intl = useIntl();
   const id = useId();
@@ -249,6 +252,7 @@ export function TextField({
   const errorTextId = `${id}-error`;
   // The help text and then the error, in the order that they are read on the screen.
   const describedBy = [
+    alsoDescribedBy,
     helpId === undefined ? undefined : helpTextId,
     errorId === undefined ? undefined : errorTextId,
   ].filter(Boolean);

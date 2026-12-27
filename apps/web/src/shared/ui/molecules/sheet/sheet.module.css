@@ -142,9 +142,14 @@
   touch-action: none;
 }
 
-/* The title, in the `h2` role of G1 § 4, as the board's `.f-h2`. */
+/*
+ * The title, in the `h2` role of G1 § 4, as the board's `.f-h2`. A word that does not fit breaks, so
+ * that it never takes the close button out of the screen (WCAG 1.4.4).
+ */
 .title {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   font-family: var(--cc-typography-h2-font-family);
   font-size: var(--cc-typography-h2-font-size);
   font-weight: var(--cc-typography-h2-font-weight);
@@ -155,6 +160,24 @@
     'SOFT' 100,
     'WONK' 0;
   font-optical-sizing: auto;
+}
+
+/*
+ * With large text, a title that does not fit next to the button takes the whole line, and the button
+ * goes above it, at the end: next to it, many words would break. One that does not fit even so breaks
+ * with a hyphen, where the browser has them. The title still goes first for who does not see it.
+ */
+[data-text-scale='compact'] .header {
+  flex-wrap: wrap-reverse;
+  row-gap: 0;
+}
+
+[data-text-scale='compact'] .header > button {
+  margin-inline-start: auto;
+}
+
+[data-text-scale='compact'] .title {
+  hyphens: auto;
 }
 
 /* G1 § 3.5, on the title, which takes the focus when the sheet opens (D-SHEETFOCUS). */

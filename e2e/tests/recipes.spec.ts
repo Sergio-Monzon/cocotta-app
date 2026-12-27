@@ -165,7 +165,7 @@ test.describe('the recipes of an account', () => {
     // Cocotta does not know this one, so the person says what it has (D-INGALLERGENS).
     await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
     await field.fill('preparado de la abuela');
-    await sheet.getByRole('option', { name: /^Usar «preparado de la abuela» tal cual/ }).click();
+    await sheet.getByRole('option', { name: /^Usar «preparado de la abuela»/ }).click();
     await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
     await expect(sheet).toBeHidden();
     await page.getByRole('button', { name: 'Indicar alérgenos de preparado de la abuela' }).click();
@@ -242,6 +242,76 @@ test.describe('the recipes of an account', () => {
           ),
       )
       .toEqual([true, true]);
+  });
+
+  // What an ingredient has is in its name (T6e): a bread with nuts is not «pan» with a note. «Cambiar»
+  // takes the person back to complete it, and stays in its place on the screen with any name.
+  test('completes the name of an ingredient, which the list does not know then', async ({
+    page,
+    request,
+  }) => {
+    await signIn(page, await signUpVerified(request));
+    await page.goto('/recipes/new');
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    const sheet = page.getByRole('dialog');
+    const field = sheet.getByRole('combobox', { name: 'Ingrediente' });
+    const change = sheet.getByRole('button', { name: /^Cambiar ingrediente: / });
+    const place = async () => {
+      await sheet.evaluate((one) =>
+        Promise.all(one.getAnimations({ subtree: true }).map((move) => move.finished)),
+      );
+      return change.boundingBox();
+    };
+
+    await field.fill('pan');
+    await sheet.getByRole('option', { name: 'Pan', exact: true }).click();
+    await expect(sheet.getByText('¿Lleva otro alimento? Cambia el ingrediente.')).toBeVisible();
+    await sheet.getByLabel('Cantidad (opcional)').fill('2');
+    const short = await place();
+
+    await change.click();
+    await expect(sheet.getByRole('heading', { name: 'Cambiar ingrediente' })).toBeVisible();
+    await expect(field).toBeFocused();
+    await page.keyboard.type(' con nueces');
+    await expect(field).toHaveValue('pan con nueces');
+    // Three that look like it at most, and what is written, in sight.
+    await expect(sheet.getByRole('option')).toHaveCount(4);
+    await expect(sheet.getByRole('option').last()).toHaveText(
+      'Usar «pan con nueces»Luego podrás indicar sus alérgenos',
+    );
+    await expect(sheet.getByRole('option').last()).toBeInViewport({ ratio: 1 });
+    await sheet.getByRole('option').last().click();
+    await expect(sheet.getByRole('heading', { name: 'Pan con nueces' })).toBeFocused();
+    await sheet.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Indicar alérgenos de pan con nueces' }),
+    ).toBeVisible();
+
+    // One with a name of several lines, of the list too, so that the rest of the sheet is the same.
+    await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+    await field.fill('gambas fermentadas coreanas');
+    await sheet.getByRole('option', { name: /^Gambas fermentadas coreanas/ }).click();
+    const title = await sheet.getByRole('heading').boundingBox();
+    expect(await place()).toEqual(short);
+    expect(title?.height).toBeGreaterThan(50);
+
+    // With the text at 200 %, a word that takes the whole line breaks, and the way out stays in sight.
+    const close = sheet.getByRole('button', { name: 'Cerrar' });
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    // As the app marks it, the button leaves the whole line to a title that does not fit next to it.
+    await page.evaluate(() => {
+      document.documentElement.dataset['textScale'] = 'compact';
+    });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    const [above, under] = [
+      await close.boundingBox(),
+      await sheet.getByRole('heading').boundingBox(),
+    ];
+    expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual(under?.y ?? 0);
   });
 
   // D-PUBLISHFLOW, with the history of a real browser: nothing is public until the button that says it,
