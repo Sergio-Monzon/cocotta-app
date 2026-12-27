@@ -595,7 +595,7 @@ const STATES = [
       await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
       await page.getByRole('dialog').getByRole('combobox').fill('manteca');
       await page.getByRole('option').first().click();
-      await expect(page.getByText('¿Lleva otro alimento? Cambia el nombre.')).toBeVisible();
+      await expect(page.getByText('¿Lleva otro alimento? Cambia el ingrediente.')).toBeVisible();
       await atRest(page);
     },
   },

@@ -205,7 +205,7 @@ describe('how much of it (rc11)', () => {
     press('Añadir un ingrediente');
     await choose('leche', /^Leche/);
     const note = () => within(sheet()).getByLabelText('Nota (opcional)');
-    const help = within(sheet()).getByText('¿Lleva otro alimento? Cambia el nombre.');
+    const help = within(sheet()).getByText('¿Lleva otro alimento? Cambia el ingrediente.');
     expect(note().getAttribute('aria-describedby')).toBe(help.id);
 
     fireEvent.click(inSheet('Cambiar ingrediente: Leche'));

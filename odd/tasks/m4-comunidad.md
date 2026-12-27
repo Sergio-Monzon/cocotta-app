@@ -233,3 +233,4 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Descartado:** que una nota que nombre un alérgeno quite la receta del filtro, propuesto por accesibilidad (ADR-0018 § 3).
   - **Comprobado:** 4.623 pruebas y 98,99 % de cobertura, antes de mover la X, que solo cambia estilos; después, 315 de 315 de extremo a extremo, con Edge, y el catálogo entero, 1.769 de 1.769, en los cuatro temas.
   - **Revisión:** evaluación nativa del primer commit, riesgo medio, sin revisión pendiente. `code-review` en nivel medio de ese mismo código, sin problemas importantes.
+- **L90** · 2026-12-27 · **La ayuda de la nota se queda,** porque es lo único que avisa donde se comete el error. El PO cambia su texto: «en vez de decirle cambia el nombre debería de indicar cambia el ingrediente». Dice lo mismo que el título al que lleva, «Cambiar ingrediente».

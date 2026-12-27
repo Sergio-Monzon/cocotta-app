@@ -265,7 +265,7 @@ test.describe('the recipes of an account', () => {
 
     await field.fill('pan');
     await sheet.getByRole('option', { name: 'Pan', exact: true }).click();
-    await expect(sheet.getByText('¿Lleva otro alimento? Cambia el nombre.')).toBeVisible();
+    await expect(sheet.getByText('¿Lleva otro alimento? Cambia el ingrediente.')).toBeVisible();
     await sheet.getByLabel('Cantidad (opcional)').fill('2');
     const short = await place();
 

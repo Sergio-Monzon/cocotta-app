@@ -274,7 +274,7 @@
   "ingrediente.linea": "{forma, select, unidad {<b>{cantidad} {unidad}</b> de {ingrediente}} cantidad {<b>{cantidad}</b> {ingrediente}} gusto {{ingrediente} al gusto} other {{ingrediente}}}",
   "ingrediente.no_vinculado": "No vinculado: no cuenta en la nutrición",
   "ingrediente.nota": "Nota (opcional)",
-  "ingrediente.nota.ayuda": "¿Lleva otro alimento? Cambia el nombre.",
+  "ingrediente.nota.ayuda": "¿Lleva otro alimento? Cambia el ingrediente.",
   "ingrediente.quitar.a11y": "Quitar {ingrediente}",
   "ingrediente.resultados.a11y": "{n, plural, =0 {Ningún ingrediente de la lista} one {# ingrediente} other {# ingredientes}}",
   "ingrediente.tambien": "También «{nombre}»",
