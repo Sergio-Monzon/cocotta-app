@@ -296,11 +296,22 @@ test.describe('the recipes of an account', () => {
     expect(title?.height).toBeGreaterThan(50);
 
     // With the text at 200 %, a word that takes the whole line breaks, and the way out stays in sight.
+    const close = sheet.getByRole('button', { name: 'Cerrar' });
     await page.setViewportSize({ width: 360, height: 760 });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
-    await expect(sheet.getByRole('button', { name: 'Cerrar' })).toBeInViewport({ ratio: 1 });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    // As the app marks it, the button leaves the whole line to a title that does not fit next to it.
+    await page.evaluate(() => {
+      document.documentElement.dataset['textScale'] = 'compact';
+    });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    const [above, under] = [
+      await close.boundingBox(),
+      await sheet.getByRole('heading').boundingBox(),
+    ];
+    expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual(under?.y ?? 0);
   });
 
   // D-PUBLISHFLOW, with the history of a real browser: nothing is public until the button that says it,

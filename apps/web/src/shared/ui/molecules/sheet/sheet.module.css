@@ -162,7 +162,20 @@
   font-optical-sizing: auto;
 }
 
-/* With large text many words do not fit, and a hyphen tells that they go on. */
+/*
+ * With large text, a title that does not fit next to the button takes the whole line, and the button
+ * goes above it, at the end: next to it, many words would break. One that does not fit even so breaks
+ * with a hyphen, where the browser has them. The title still goes first for who does not see it.
+ */
+[data-text-scale='compact'] .header {
+  flex-wrap: wrap-reverse;
+  row-gap: 0;
+}
+
+[data-text-scale='compact'] .header > button {
+  margin-inline-start: auto;
+}
+
 [data-text-scale='compact'] .title {
   hyphens: auto;
 }
