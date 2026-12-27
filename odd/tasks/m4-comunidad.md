@@ -231,3 +231,5 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Encontrado al mirarlo:** con el texto al 200 %, una palabra larga del título sacaba la X de la pantalla, en cualquier hoja. Desde el 150 %, si el título no cabe junto a la X, la X va encima, a la derecha, y el título ocupa la línea entera; solo se parte la palabra que ni así quepa. Diseño y accesibilidad lo prefieren (9 y 9) a partir la palabra al lado de la X (3 y 4). En rojo antes.
   - **Rojo y verde:** dos pruebas de la API y nueve de la web en rojo antes del código. Siete reglas rotas a propósito, y todas las detecta alguna prueba.
   - **Descartado:** que una nota que nombre un alérgeno quite la receta del filtro, propuesto por accesibilidad (ADR-0018 § 3).
+  - **Comprobado:** 4.623 pruebas y 98,99 % de cobertura, antes de mover la X, que solo cambia estilos; después, 315 de 315 de extremo a extremo, con Edge, y el catálogo entero, 1.769 de 1.769, en los cuatro temas.
+  - **Revisión:** evaluación nativa del primer commit, riesgo medio, sin revisión pendiente. `code-review` en nivel medio de ese mismo código, sin problemas importantes.
