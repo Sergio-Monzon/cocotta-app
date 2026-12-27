@@ -4,13 +4,14 @@ Aplicación web de recetas en comunidad: publicar con alias, explorar y buscar, 
 
 ## Estado
 
-**Hitos M0, M1, M2 y M3 cerrados.** La demo pública, con la versión `v0.4.1`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene:
+**Hitos M0, M1, M2, M3 y M4 cerrados.** La demo pública, con la versión `v0.5.0`, está en [cocotta.pages.dev](https://cocotta.pages.dev). Hoy tiene:
 
-- **Recetas privadas:** crear, ver, editar y borrar, con foto, dificultad y una lista de 905 ingredientes que declara sola los alérgenos. La lista está declarada, no verificada por ninguna persona experta.
+- **Recetas:** crear, editar y borrar, con foto, dificultad y una lista de 905 ingredientes que declara sola los alérgenos. La lista está declarada, no verificada por ninguna persona experta. Son privadas hasta que su autor las publica con su alias.
+- **La comunidad:** explorar, buscar y filtrar por tiempo, dificultad y alérgenos, también sin cuenta; el perfil público de cada alias, con su imagen; y colecciones privadas o públicas.
 - **Cuentas con invitación:** alta, verificación del correo, inicio de sesión, contraseña olvidada, Ajustes y borrado de la cuenta.
 - **Accesibilidad:** cuatro temas y ajustes que siguen a la persona en cada dispositivo.
 
-Publicar recetas y explorar las de otras personas llega en M4. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
+Marcar las recetas cocinadas y cocinar con temporizadores llega en M5. Lo que se ha hecho en cada hito, con sus decisiones y sus pruebas, está en [`odd/tasks/`](odd/tasks/).
 
 ## Cuenta de prueba
 
