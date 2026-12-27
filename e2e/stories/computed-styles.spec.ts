@@ -2915,3 +2915,25 @@ test('gives the photo of a collection and the plates the same place, and none to
   await expect(photo).toBeHidden();
   await expect(plates).toBeHidden();
 });
+
+// T7i: two recipes in each row, and with very large text one, with a photo that leaves room for more.
+test('shows the recipes to choose from in two columns, and in one in compact', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openStory(page, 'features-collectionform--choosing-photo', THEMES[0]);
+  await expectStill(page);
+  const covers = page.getByRole('dialog').getByRole('listitem').getByRole('button');
+  const photo = covers.first().locator('img');
+  const topOf = async (index: number) => (await covers.nth(index).boundingBox())?.y;
+  const { width = 0, height = 1 } = (await photo.boundingBox()) ?? {};
+  expect(width).toBeCloseTo(height, 0);
+  await expect(covers.first()).toBeFocused();
+  expect(await topOf(1)).toBe(await topOf(0));
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.textScale = 'compact';
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(await photo.boundingBox()).toMatchObject({ width: 120, height: 120 });
+  expect(await topOf(1)).toBeGreaterThan((await topOf(0)) ?? 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

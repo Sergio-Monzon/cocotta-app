@@ -15,19 +15,28 @@ interface LinkButtonProps {
   /** The values of both messages. */
   values?: Record<string, string>;
   onClick: () => void;
+  /** The id of the text that describes it, such as what it would change. */
+  'aria-describedby'?: string | undefined;
 }
 
 /**
  * A button that G2 draws as a link, such as «Indicar alérgenos» in the row of an ingredient (G2 § 0.2):
  * it acts and goes nowhere, so it is a `<button>`. It takes the rules of `Link`, not a copy of them.
  */
-export function LinkButton({ labelId, nameId, values, onClick }: LinkButtonProps) {
+export function LinkButton({
+  labelId,
+  nameId,
+  values,
+  onClick,
+  'aria-describedby': describedBy,
+}: LinkButtonProps) {
   const intl = useIntl();
   return (
     <button
       type="button"
       className={[linkStyles.link, styles.button].join(' ')}
       aria-label={intl.formatMessage({ id: nameId }, values)}
+      aria-describedby={describedBy}
       onClick={onClick}
     >
       {intl.formatMessage({ id: labelId }, values)}
