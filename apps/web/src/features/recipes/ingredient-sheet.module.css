@@ -4,6 +4,17 @@
   gap: var(--cc-space-stack-lg);
 }
 
+/*
+ * «Cambiar», always under the name and at its start: the sheet grows up from the bottom of the page, so
+ * there it stays in its place with any name. It takes back the gap of the sheet above it and half of the
+ * one below, so that it reads as of the name and not of the quantity, and the padding of a link, to
+ * start where the name does.
+ */
+.change {
+  margin-block: calc(-1 * var(--cc-space-stack-md)) calc(-1 * var(--cc-space-stack-sm));
+  margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
+}
+
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

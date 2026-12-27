@@ -588,6 +588,17 @@ const STATES = [
       await atRest(page);
     },
   },
+  {
+    name: 'how much of an ingredient (rc11)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/recipes/new');
+      await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+      await page.getByRole('dialog').getByRole('combobox').fill('manteca');
+      await page.getByRole('option').first().click();
+      await expect(page.getByText('¿Lleva otro alimento? Cambia el nombre.')).toBeVisible();
+      await atRest(page);
+    },
+  },
 ] as const;
 
 /** The sheet moves in, and axe measures the contrast once it rests. */

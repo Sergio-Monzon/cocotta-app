@@ -33,7 +33,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T6b — Buscar y filtrar en la web, b1 a b8 (S4 y S5; ADR-0012). Ruta: directa. Commits `c354fd0` y `94ee600`.
 - [x] T6c — `judgment-day` del filtro de alérgenos, en la API y en la web, una ronda (S5). Aprobado (L50).
 - [x] T6d — Menos mensajes en la búsqueda, 10 palabras y el encabezado (L53 y L54). Commits `a4abc46` y `bb62f83`.
-- [ ] T6e — Las notas de los ingredientes en el filtro de alérgenos (L50). Espera al PO.
+- [x] T6e — Lo que lleva un ingrediente, en su nombre y nunca en la nota (S5, D-INGNAME, L89). Ruta: directa.
 - [x] T7a — Las colecciones propias en la API (S7 y S9; ADR-0019). Ruta: directa. Riesgo alto: permisos, porque decide qué recetas de otras personas se enseñan. Commit `ca54ba3`.
 - [x] T7b — Las colecciones públicas en la API: la de otra persona y las de un perfil (S7 y S9; c10 a c12). Ruta: directa. Riesgo alto, por lo mismo. Commit `c075d05`.
 - [x] T7c — Las colecciones propias en la web, c1 a c9 (S7). Ruta: directa. Commits `79124da`, `2e9077c`, `acda723` y `3401517`, y el de «Reintentar» (L62).
@@ -223,3 +223,11 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **De extremo a extremo:** 307 de 310 a la primera. Dos pruebas no contaban con «Tu imagen» en Ajustes, y la nueva pulsaba un texto que tapa su botón de opción. Corregidas, pasan los cinco archivos afectados, 43 de 43.
   - **Revisión:** evaluación nativa, riesgo medio, sin revisión pendiente. `code-review` medio encontró un fallo importante, ya corregido con dos pruebas que fallaban antes: si la respuesta de un envío se perdía, o «Volver» lo cortaba cuando la API ya tenía la foto, volver a la imagen de antes no enviaba nada y la nueva se quedaba. Tras un envío sin éxito, «Guardar» envía siempre lo elegido.
   - **Seguridad:** `security-review` de la web, sin hallazgos altos ni medios.
+- **2026-12-27** · El PO fusiona los PR #123 y #124 (T8a y T8b).
+- **L89** · 2026-12-27 · **T6e, lo que lleva un ingrediente (D-INGNAME),** en `feat/m4-ingredient-names`. Claude propuso que el filtro leyera las notas. El PO: «La cosa de que ponga pan y en las notas con nueces no debería de ser así. El usuario debería poner pan con nueces […] por lo que se ponga en las notas alguna anotación como con nueces no debería de afectar, porque debería de tratarse como un ingrediente aparte, un ingrediente nuevo».
+  - **Con la lista real:** «pan con nueces» daba siete parecidos, y lo escrito salía el último, fuera de la vista. La ayuda decía «Escribe y elige uno de la lista.», y nada explicaba para qué es la nota.
+  - **Aprobado por el PO,** tras seis rondas con diseño y accesibilidad («Sí, apruebo el boceto con sus textos»; `M4_nota_ingrediente` de la bóveda): tres parecidos como mucho; «Usar «…»», porque «El tal cual me parece demasiado informal»; el enlace «Cambiar» en lugar del botón «Elegir otro»; la ayuda de la nota, solo con un ingrediente de la lista; y el buscador, sin ayuda.
+  - **Dónde va «Cambiar»:** el PO pidió «evitar que baile». Siempre debajo del nombre, a la izquierda. La hoja crece desde abajo, así que no se mueve en la pantalla con ningún nombre; junto a la X sí lo haría. Lo eligen los dos, y lo mide una prueba en el navegador.
+  - **Encontrado al mirarlo:** con el texto al 200 %, una palabra larga del título sacaba la X de la pantalla, en cualquier hoja. Ahora la palabra se parte. En rojo antes.
+  - **Rojo y verde:** dos pruebas de la API y nueve de la web en rojo antes del código. Siete reglas rotas a propósito, y todas las detecta alguna prueba.
+  - **Descartado:** que una nota que nombre un alérgeno quite la receta del filtro, propuesto por accesibilidad (ADR-0018 § 3).

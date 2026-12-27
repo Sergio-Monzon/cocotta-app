@@ -434,14 +434,14 @@ describe('the allergens of an ingredient (D-INGALLERGENS and D-ALLERGENDOUBT)', 
     fireEvent.click(inSheet('Guardar'));
 
     press('Cambiar pan candeal');
-    fireEvent.click(inSheet('Elegir otro'));
+    fireEvent.click(inSheet('Cambiar ingrediente: Pan candeal'));
     await choose('pan de candeal', /^Usar/);
     fireEvent.click(inSheet('Guardar'));
     expect(screen.getByText('Lleva gluten, según tú')).toBeDefined();
 
     // Cocotta knows the ones of the milk: nothing said of the bread is of it.
     press('Cambiar pan de candeal');
-    fireEvent.click(inSheet('Elegir otro'));
+    fireEvent.click(inSheet('Cambiar ingrediente: Pan de candeal'));
     await choose('leche', /^Leche/);
     fireEvent.click(inSheet('Guardar'));
     expect(screen.queryByText(/según tú/)).toBeNull();

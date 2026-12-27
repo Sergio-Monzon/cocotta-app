@@ -17,7 +17,6 @@ const meta = {
   ],
   args: {
     labelId: 'ingrediente.campo',
-    helpId: 'ingrediente.buscar.ayuda',
     value: 'manteca',
     onChange: () => undefined,
     onChoose: () => undefined,
@@ -29,7 +28,6 @@ const meta = {
   },
   argTypes: {
     labelId: { control: false },
-    helpId: { control: false },
     onChange: { control: false },
     onChoose: { control: false },
   },

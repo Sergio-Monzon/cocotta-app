@@ -52,6 +52,7 @@ Vocabulario:
   2. los que empiezan por el texto;
   3. los que tienen una palabra que empieza por él;
   4. los que se le parecen, por si hay un error al escribir (`pg_trgm`, a partir de 0,3).
+- **Si solo hay parecidos, da tres como mucho** (D-INGNAME, 27/12/2026). La opción de usar lo escrito va siempre detrás, y con siete parecidos no se veía. Con una errata, el ingrediente bueno sale el primero en los casos probados. No va delante, porque «harnia de trigo» perdería el gluten de la harina.
 - **«Manteca» ofrece la de cerdo y la mantequilla,** que lleva leche y es lo que significa en Argentina. Es la razón de ese 0,3: con 0,5 se pierde, y una prueba lo comprueba.
 - **No usa `unaccent`,** como decía el plan: la clave ya llega sin tildes desde el dominio, con la misma regla que vincula los ingredientes.
 - **Corregir la lista corrige también las recetas guardadas.** Un disparador vuelve a enlazar sus líneas cuando un nombre entra en la lista o pasa a otro ingrediente. Si un nombre se quita, sus líneas conservan el ingrediente y sus alérgenos.
