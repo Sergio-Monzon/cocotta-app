@@ -19,6 +19,7 @@ const SAVED = {
   onboardingAnswer: 'diario',
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 const answers = {

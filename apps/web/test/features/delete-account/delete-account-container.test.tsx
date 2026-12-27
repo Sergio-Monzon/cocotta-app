@@ -26,6 +26,7 @@ const ACCOUNT = {
   onboardingAnswer: 'diario',
   aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 const OFFLINE = 'sin conexión. Lo que has escrito sigue aquí';

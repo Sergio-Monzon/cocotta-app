@@ -131,6 +131,7 @@ describe('/me, the account of the session', () => {
         aliasChange: { allowed: false, firstAllowedOn: '2026-12-30' },
         // D-ACCSYNC: none until the first sign-in takes those of the device.
         accessibility: null,
+        avatar: { kind: 'initial' },
       });
       expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
     });
@@ -251,6 +252,19 @@ describe('/me, the account of the session', () => {
       expect(tables.steps).toEqual(['read']);
     });
 
+    it('changes the image for one of our drawings, and leaves the rest as it was', async () => {
+      const avatar = { kind: 'drawing', drawing: 'chef_hat' };
+
+      const response = await send('PATCH', 'bea-verified', { avatar });
+
+      expect(response.statusCode).toBe(200);
+      expect(meResponseSchema.parse(response.json())).toMatchObject({
+        alias: 'bea_horno',
+        onboardingAnswer: 'gusto',
+        avatar,
+      });
+    });
+
     it('answers 400 with its own code to a zone that is not IANA', async () => {
       const { tables } = await start();
 
@@ -280,6 +294,9 @@ describe('/me, the account of the session', () => {
       ['only some of the choices of ACC-1', { accessibility: { theme: 'dark' } }],
       ['a field beyond the choices of ACC-1', { accessibility: { ...LIGHT, v: 1 } }],
       ['choices of ACC-1 that are null', { accessibility: null }],
+      ['a drawing that is not one of ours', { avatar: { kind: 'drawing', drawing: 'pepper' } }],
+      ['the photo of someone else', { avatar: { kind: 'photo', photo: 'https://a.example' } }],
+      ['no image', { avatar: null }],
     ])('answers 400 to a body with %s, and changes nothing', async (_name, body) => {
       const { tables } = await start();
 

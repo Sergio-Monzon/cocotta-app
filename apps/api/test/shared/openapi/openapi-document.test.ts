@@ -185,6 +185,28 @@ describe('createOpenApiDocument', () => {
     expect(update?.responses).toHaveProperty('403');
   });
 
+  it('describes PUT /me/photo with a file, the account and every refusal', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const photo = document.paths['/me/photo']?.put;
+
+    expect(photo?.requestBody).toMatchObject({
+      required: true,
+      content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    });
+    expect(photo?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: meResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    for (const status of ['403', '408', '413', '415', '422', '429', '503']) {
+      expect(photo?.responses[status]).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+  });
+
   // D-FRESHSESSION: the change of alias says that a revoked session is refused too.
   it('describes PATCH /me/alias with its contract, its conflicts and a fresh session', async () => {
     const document = await createOpenApiDocument(documentedApi());

@@ -18,7 +18,7 @@ interface Shown {
 export type RecipeView = Omit<StoredRecipe, 'photoKey' | 'addedAllergens'> & Shown;
 
 /** A published recipe, for anyone (ADR-0018). */
-export type PublicRecipeView = Omit<PublicRecipe, 'photoKey' | 'addedAllergens'> & Shown;
+export type PublicRecipeView = Omit<PublicRecipe, 'photoKey' | 'addedAllergens' | 'avatar'> & Shown;
 
 /** The card of a published recipe. */
 export interface PublicRecipeSummaryView extends Omit<
@@ -41,12 +41,12 @@ export class RecipeViews {
   constructor(private readonly storage: ObjectStorage) {}
 
   recipe(recipe: StoredRecipe): Promise<RecipeView>;
-  recipe(recipe: PublicRecipe): Promise<PublicRecipeView>;
+  recipe(recipe: Omit<PublicRecipe, 'avatar'>): Promise<PublicRecipeView>;
   async recipe({
     photoKey,
     addedAllergens,
     ...recipe
-  }: StoredRecipe | PublicRecipe): Promise<RecipeView | PublicRecipeView> {
+  }: StoredRecipe | Omit<PublicRecipe, 'avatar'>): Promise<RecipeView | PublicRecipeView> {
     const ingredients = giveToUnknown(recipe.ingredients, addedAllergens);
     return {
       ...recipe,

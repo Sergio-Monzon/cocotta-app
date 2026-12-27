@@ -65,6 +65,7 @@ const ME: MeResponse = {
   onboardingAnswer: 'diario',
   aliasChange: { allowed: true, firstAllowedOn: '2026-11-01' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 export type Answer = (request: Request) => Promise<Response>;

@@ -1,10 +1,12 @@
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
+import { storedAvatarOf } from '../../../shared/avatars/avatar.js';
 import type {
   AccessibilityPreferences,
   AccountsTable,
   Database,
 } from '../../../shared/database/database.js';
+import { keepPhoto } from '../../../shared/database/keep-photo.js';
 import type {
   AccessibilityChoices,
   AccountSettings,
@@ -26,6 +28,8 @@ const COLUMNS = [
   'pending_time_zone_starts_on',
   'onboarding_answer',
   'accessibility_preferences',
+  'avatar_drawing',
+  'photo_key',
   'deletion_protected',
 ] as const;
 
@@ -68,6 +72,7 @@ function settingsOf(row: SettingsRow | undefined): AccountSettings | undefined {
     },
     onboardingAnswer: row.onboarding_answer,
     accessibility: choicesOf(row.accessibility_preferences),
+    avatar: storedAvatarOf(row),
     protected: row.deletion_protected,
   };
 }
@@ -115,13 +120,14 @@ class KyselyAccountSettingsTransaction implements AccountSettingsTransaction {
 
   async update(
     id: string,
-    { alias, timeZone, onboardingAnswer, accessibility }: AccountSettingsChanges,
+    { alias, timeZone, onboardingAnswer, accessibility, avatar }: AccountSettingsChanges,
   ): Promise<void> {
     // A new alias points the account to its new key, which `reserveAliasKey` has just inserted, and
     // leaves the old one in `alias_keys`, retired (ADR-0013 § 6). A new zone writes its three columns
     // together, so the checks of the table always see the zone and its pending change as the domain
     // left them. The choices of ACC-1 replace the whole value, in the shape v1 that the device keeps
-    // (ADR-0010); `pg` sends the object as JSON. `updated_at` moves by itself (T3).
+    // (ADR-0010); `pg` sends the object as JSON. An image writes its two columns together, and the
+    // trigger of the table discards the photo that was there. `updated_at` moves by itself (T3).
     await this.transaction
       .updateTable('accounts')
       .set({
@@ -139,9 +145,16 @@ class KyselyAccountSettingsTransaction implements AccountSettingsTransaction {
         ...(accessibility === undefined
           ? {}
           : { accessibility_preferences: storedOf(accessibility) }),
+        ...(avatar === undefined
+          ? {}
+          : {
+              avatar_drawing: avatar.kind === 'drawing' ? avatar.drawing : null,
+              photo_key: avatar.kind === 'photo' ? avatar.photoKey : null,
+            }),
       })
       .where('id', '=', id)
       .execute();
+    if (avatar?.kind === 'photo') await keepPhoto(this.transaction, avatar.photoKey);
   }
 
   async delete(id: string): Promise<void> {

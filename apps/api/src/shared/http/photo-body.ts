@@ -1,15 +1,15 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Readable } from 'node:stream';
 
-import { CodedError } from '../../../shared/errors/coded-error.js';
-import { CODES } from '../../../shared/errors/codes.js';
+import { CodedError } from '../errors/coded-error.js';
+import { CODES } from '../errors/codes.js';
 
 type FastifyServer = ReturnType<
   ReturnType<NestFastifyApplication['getHttpAdapter']>['getInstance']
 >;
 
-/** The one route that takes a file, as Fastify writes it. */
-const PHOTO_ROUTE = '/recipes/:id/photo';
+/** The routes that take a file, as Fastify writes them. */
+const PHOTO_ROUTES: readonly (string | undefined)[] = ['/recipes/:id/photo', '/me/photo'];
 
 /** What the web sends, and what another client could: the content decides the format, not this. */
 const PHOTO_TYPES = ['application/octet-stream', /^image\//] as const;
@@ -23,7 +23,7 @@ const PHOTO_TYPES = ['application/octet-stream', /^image\//] as const;
 export function acceptPhotoBodies(server: FastifyServer): void {
   for (const type of PHOTO_TYPES) {
     server.addContentTypeParser(type, (request, payload, done) => {
-      if (request.routeOptions.url === PHOTO_ROUTE) done(null, payload);
+      if (PHOTO_ROUTES.includes(request.routeOptions.url)) done(null, payload);
       else done(new CodedError(CODES.CONTENT_TYPE_UNSUPPORTED));
     });
   }

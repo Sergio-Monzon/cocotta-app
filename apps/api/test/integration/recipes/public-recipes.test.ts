@@ -152,6 +152,7 @@ describe('/public, on a real Postgres', () => {
     expect(response.json()).toEqual({
       id,
       alias: 'ana',
+      avatar: { kind: 'initial' },
       title: 'Croquetas',
       steps: ['Remueve.'],
       servings: null,
@@ -232,6 +233,7 @@ describe('/public, on a real Postgres', () => {
 
     expect((await get(`/public/recipes/${id}`)).json()).toMatchObject({
       alias: null,
+      avatar: null,
       photo: { small: expect.stringContaining(PHOTO) as string },
     });
     expect((await list()).recipes).toMatchObject([{ id, alias: null }]);
@@ -253,6 +255,7 @@ describe('/public, on a real Postgres', () => {
     expect(await titles('?alias=Anita')).toEqual(['De Ana']);
     expect((await get('/public/profiles/anita')).json()).toEqual({
       alias: 'anita',
+      avatar: { kind: 'initial' },
       recipeCount: 1,
     });
     expect(await titles('?alias=ana')).toEqual([]);
@@ -265,7 +268,40 @@ describe('/public, on a real Postgres', () => {
     await insert();
     await insert({ published: null });
 
-    expect((await get('/public/profiles/ana')).json()).toEqual({ alias: 'ana', recipeCount: 2 });
+    expect((await get('/public/profiles/ana')).json()).toEqual({
+      alias: 'ana',
+      avatar: { kind: 'initial' },
+      recipeCount: 2,
+    });
+  });
+
+  it('shows the image that a person has now, in their recipes and in their profile', async () => {
+    await people();
+    const id = await insert();
+    const change = (row: { avatar_drawing: 'carrot' | null; photo_key: string | null }) =>
+      started().db.updateTable('accounts').set(row).where('id', '=', ANA).execute();
+    const shown = async () => [
+      (await get(`/public/recipes/${id}`)).json<{ avatar: unknown }>().avatar,
+      (await get('/public/profiles/ana')).json<{ avatar: unknown }>().avatar,
+    ];
+
+    await change({ avatar_drawing: 'carrot', photo_key: null });
+    expect(await shown()).toEqual(Array(2).fill({ kind: 'drawing', drawing: 'carrot' }));
+
+    await change({ avatar_drawing: null, photo_key: PHOTO });
+    const photo = expect.stringContaining(`${PHOTO}/small.webp`) as string;
+    expect(await shown()).toEqual(Array(2).fill({ kind: 'photo', photo }));
+  });
+
+  // Their photo is only for who they show their cooking to (ADR-0018 § 1).
+  it('shows nothing of a person who has published nothing', async () => {
+    await people();
+    await insert({ published: null });
+    const { db } = started();
+    await db.updateTable('accounts').set({ photo_key: PHOTO }).where('id', '=', ANA).execute();
+
+    expect((await get('/public/profiles/ana')).statusCode).toBe(404);
+    expect(await db.selectFrom('public_profiles').selectAll().execute()).toEqual([]);
   });
 
   it('says in each card its allergens, and how many ingredients it does not know', async () => {

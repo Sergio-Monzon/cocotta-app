@@ -3,6 +3,8 @@ import type { Kysely } from 'kysely';
 
 import { CLOCK, type Clock, systemClock } from '../shared/clock/clock.js';
 import { EmptyPhotoBin } from '../recipes/application/use-cases/empty-photo-bin.js';
+import { ReceivePhoto } from '../recipes/application/use-cases/receive-photo.js';
+import { RecipeViews } from '../recipes/application/use-cases/recipe-view.js';
 import { RecipesModule } from '../recipes/recipes.module.js';
 import type { Database } from '../shared/database/database.js';
 import { DATABASE } from '../shared/database/database.module.js';
@@ -32,6 +34,7 @@ import { AuthenticateAccount } from './application/use-cases/authenticate-accoun
 import { ChangeAlias } from './application/use-cases/change-alias.js';
 import { DeleteMyAccount } from './application/use-cases/delete-my-account.js';
 import { GetMyAccount } from './application/use-cases/get-my-account.js';
+import { SetMyPhoto } from './application/use-cases/set-my-photo.js';
 import { SignUp } from './application/use-cases/sign-up.js';
 import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
 
@@ -41,7 +44,8 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
  * the global modules of `AppModule.forRoot`, so this module imports neither.
  */
 @Module({
-  // Deleting an account also deletes the files of its photos.
+  // The photo of a person goes the same way as that of a recipe, and deleting an account also deletes
+  // the files of all of them.
   imports: [RecipesModule],
   controllers: [AccountsController, MeController],
   providers: [
@@ -64,10 +68,18 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
     { provide: ACCOUNT_IDS, useValue: randomAccountIds },
     {
       provide: ACCOUNT_PHOTOS,
-      useFactory: (bin: EmptyPhotoBin): AccountPhotos => ({
+      useFactory: (
+        bin: EmptyPhotoBin,
+        photos: ReceivePhoto,
+        views: RecipeViews,
+      ): AccountPhotos => ({
+        // The small copy only: the image is never shown bigger than that.
+        receive: (accountId, upload, keep) => photos.execute(accountId, upload, ['small'], keep),
+        linkTo: (photoKey) => views.smallPhoto(photoKey),
+        deleteReplaced: () => bin.execute(),
         deleteLeftFiles: () => bin.execute({ whole: true }),
       }),
-      inject: [EmptyPhotoBin],
+      inject: [EmptyPhotoBin, ReceivePhoto, RecipeViews],
     },
     { provide: CLOCK, useValue: systemClock },
     {
@@ -90,18 +102,27 @@ import { UpdateMyAccount } from './application/use-cases/update-my-account.js';
     },
     {
       provide: GetMyAccount,
-      useFactory: (store: AccountSettingsStore, clock: Clock) => new GetMyAccount(store, clock),
-      inject: [ACCOUNT_SETTINGS_STORE, CLOCK],
+      useFactory: (store: AccountSettingsStore, clock: Clock, photos: AccountPhotos) =>
+        new GetMyAccount(store, clock, photos),
+      inject: [ACCOUNT_SETTINGS_STORE, CLOCK, ACCOUNT_PHOTOS],
     },
     {
       provide: UpdateMyAccount,
-      useFactory: (store: AccountSettingsStore, clock: Clock) => new UpdateMyAccount(store, clock),
-      inject: [ACCOUNT_SETTINGS_STORE, CLOCK],
+      useFactory: (store: AccountSettingsStore, clock: Clock, photos: AccountPhotos) =>
+        new UpdateMyAccount(store, clock, photos),
+      inject: [ACCOUNT_SETTINGS_STORE, CLOCK, ACCOUNT_PHOTOS],
     },
     {
       provide: ChangeAlias,
-      useFactory: (store: AccountSettingsStore, clock: Clock) => new ChangeAlias(store, clock),
-      inject: [ACCOUNT_SETTINGS_STORE, CLOCK],
+      useFactory: (store: AccountSettingsStore, clock: Clock, photos: AccountPhotos) =>
+        new ChangeAlias(store, clock, photos),
+      inject: [ACCOUNT_SETTINGS_STORE, CLOCK, ACCOUNT_PHOTOS],
+    },
+    {
+      provide: SetMyPhoto,
+      useFactory: (store: AccountSettingsStore, clock: Clock, photos: AccountPhotos) =>
+        new SetMyPhoto(store, clock, photos),
+      inject: [ACCOUNT_SETTINGS_STORE, CLOCK, ACCOUNT_PHOTOS],
     },
     {
       provide: DeleteMyAccount,

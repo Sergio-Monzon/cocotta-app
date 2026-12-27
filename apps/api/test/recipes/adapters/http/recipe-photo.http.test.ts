@@ -6,7 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { photoUpload } from '../../../../src/recipes/adapters/http/photo-body.js';
+import { photoUpload } from '../../../../src/shared/http/photo-body.js';
 import { CodedError } from '../../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
@@ -201,7 +201,7 @@ describe('/recipes/{id}/photo', () => {
     expect((error as Error).cause).toBeUndefined();
   });
 
-  // Fastify knows the types of a body for the whole server, and only this route takes a file.
+  // Fastify knows the types of a body for the whole server, and only the two of a photo take a file.
   it.each([
     ['POST', '/accounts'],
     ['POST', '/recipes'],

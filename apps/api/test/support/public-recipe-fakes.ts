@@ -20,7 +20,12 @@ export function fakePublicRecipes(
       asked.push(filter);
       return Promise.resolve({ recipes, next });
     },
-    hasCollections: (alias) => Promise.resolve(collectors.includes(alias)),
+    profile: (alias) => {
+      const theirs = recipes.filter((recipe) => recipe.alias === alias);
+      if (theirs.length === 0 && !collectors.includes(alias)) return Promise.resolve(undefined);
+      const avatar = theirs[0]?.avatar ?? { kind: 'initial' };
+      return Promise.resolve({ avatar, recipeCount: theirs.length });
+    },
     find: (id) => Promise.resolve(recipes.find((recipe) => recipe.id === id)),
     count: (filter) => {
       counted.push(filter);

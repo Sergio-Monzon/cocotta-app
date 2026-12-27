@@ -210,6 +210,7 @@ describe('/me, against Postgres and the Auth emulator', () => {
         aliasChange: { allowed: false, firstAllowedOn: '2026-12-31' },
         // D-ACCSYNC: none until the first sign-in takes those of the device.
         accessibility: null,
+        avatar: { kind: 'initial' },
       });
       expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
       expectNothingOf(person, response.body);

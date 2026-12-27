@@ -23,6 +23,7 @@ const meta = {
     recipe: {
       id: '1',
       alias: 'dani_fogones',
+      avatar: { kind: 'initial' },
       title: 'Pollo con quinoa y brócoli',
       steps: ['Lava la quinoa y cuécela 15 minutos.', 'Saltea el pollo con el brócoli.'],
       servings: 2,
@@ -75,6 +76,7 @@ export const DeletedAuthor: Story = {
     recipe: {
       ...meta.args.recipe,
       alias: null,
+      avatar: null,
       ingredients: [{ ...line, name: 'tomates', quantity: 1, unit: 'kg' }],
       allergens: { status: 'not_declared' },
     },

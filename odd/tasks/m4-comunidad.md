@@ -43,7 +43,9 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
 - [x] T7f — Explorar con dos pestañas, «Recetas» y «Colecciones», y la lista de todas las colecciones públicas en la API: el segundo camino a una colección (S4 y S7; WCAG 2.4.5, AA; L73). Ruta: directa. Boceto aprobado por el PO (L78).
 - [x] T7h — La foto de una colección en Explorar y en los perfiles, sobre una pila (S7; L80). Ruta: directa.
 - [x] T7i — Elegir la receta que representa la colección, en la API y en la web (S7; L81 a L84). Ruta: directa. Boceto aprobado por el PO (L83).
-- [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`), API y web.
+- [ ] T8 — El avatar (S6, D-AVATAR; `M4_avatar`). Ruta: directa, en dos tramos.
+  - [x] T8a — La API: la inicial, un dibujo o una foto propia en `/me`, y la imagen en el perfil y en la receta pública.
+  - [ ] T8b — La web: elegirla, la foto propia y dónde se ve.
 
 **Después de M4,** fuera de este hito: un buscador para las recetas guardadas (L64).
 
@@ -205,3 +207,10 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Comprobado:** 4.541 pruebas (cobertura 99,01 %, ramas 97,13 %), 308 de extremo a extremo y 1.725 de las historias, con axe en los cuatro temas. Una de las historias, la medida nueva de las dos columnas, falló en la batería entera porque medía con la hoja todavía subiendo. Ahora espera a que se pare: pasa 60 veces seguidas con carga, y su archivo entero, 273.
 - **L85** · 2026-12-26 · **Revisión del tramo de T7f, T7h y T7i** (`438693b..7b27245`). La nativa no pudo empezar: el tramo pasa del tamaño que admite, y no creó ninguna autoridad. En su lugar, `code-review` en nivel medio, con una segunda pasada. Un fallo, corregido con su prueba en rojo antes: al editar una colección ya borrada podía salir un error de carga antes de «Colección no disponible».
 - **L86** · 2026-12-26 · **La rama se reparte en siete PR encadenados.** El PO: «Son muchas lineas de revisión. es posible dividirlos en pr encadenados?», y después: «Sí, sube las ramas y abre todos los pr encadenados. Para que los vaya revisando todos a mi ritmo». Cada uno apunta a la rama del anterior y el primero, a `develop`; al fusionar uno, el siguiente pasa a apuntar a `develop`. Ramas y último commit: `feat/m4-collections-1-public` (`9c8f5ea`), `-2-profile-tabs` (`89fd106`), `-3-list-api` (`e230358`), `-4-explore-tabs` (`e2c522b`), `-5-photo` (`1893423`), `-6-cover-api` (`152a51a`) y `-7-cover-web`.
+- **L87** · 2026-12-26 · **T8a, la API del avatar.** El PO: «Mientras sigo revisando y mergeando vamos a ir avanzando a la siguiente fase». Sale de la última rama de las colecciones; GitHub ha rehecho las de los PR al fusionar el primero, con el mismo contenido.
+  - **Rutas:** `PATCH /me` gana la imagen (la inicial o un dibujo) y `PUT /me/photo` recibe una foto. `GET /me`, el perfil público y la receta pública dicen cuál es. Las tarjetas de las listas no la llevan, como en el boceto.
+  - **Elecciones técnicas:** lo que recibía la foto de una receta es ahora una pieza común, `ReceivePhoto`, así que los límites se comparten; de la foto de una persona se guarda solo la copia pequeña; y la columna `photo_key` de la cuenta usa el disparador que ya había. Motivos en ADR-0016 § 5 y ADR-0018.
+  - **Quién la ve:** la vista `public_profiles` solo tiene a quien ha publicado algo. De los demás no sale nada.
+  - **Rojo y verde:** 41 pruebas en rojo antes del código. Nueve mutaciones, y a cada una la caza alguna prueba.
+  - **Comprobado:** 4.571 pruebas y 99,02 % de cobertura. La primera pasada dio 156 fallos en la web: a las cuentas de ejemplo de sus pruebas les faltaba la imagen.
+  - **Revisión:** la nativa pide revisar por riesgo alto, pero el cambio no cabe en ella (`lens_context_budget_exceeded`) y no llega a empezar. En su lugar, `code-review` en nivel medio, sin problemas importantes, y `security-review`, sin problemas graves ni medios.

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { avatarChoiceSchema, avatarSchema } from './avatar.js';
+
 // The account of whoever is signed in, `/me` (ADR-0011). Every route reads the account from the
 // session, never from the path or the body, so no request can name another account.
 
@@ -57,6 +59,7 @@ export const meResponseSchema = z.object({
    * (D-ACCSYNCAPI).
    */
   accessibility: accessibilityChoicesSchema.nullable(),
+  avatar: avatarSchema,
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
@@ -73,6 +76,8 @@ export const updateMeRequestSchema = z.strictObject({
   onboardingAnswer: z.enum(ONBOARDING_ANSWERS).optional(),
   /** All four, which replace those that the account had (D-ACCSYNC, D-ACCSYNCAPI). */
   accessibility: accessibilityChoicesSchema.optional(),
+  /** The initial or one of our drawings. It deletes the photo that the person had, if any (D-AVATAR). */
+  avatar: avatarChoiceSchema.optional(),
 });
 
 export type UpdateMeRequest = z.infer<typeof updateMeRequestSchema>;

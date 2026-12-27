@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AccountPhotos } from '../../../src/accounts/application/ports/account-photos.js';
 import type { AccountSettingsStore } from '../../../src/accounts/application/ports/account-settings-store.js';
 import { DeleteMyAccount } from '../../../src/accounts/application/use-cases/delete-my-account.js';
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
 import {
+  fakeAccountPhotos,
   fakeAccountSettingsStore,
   keyOf,
   settingsOf,
@@ -22,16 +22,6 @@ const ANA_SESSION: SignedInAccount = {
   signedInAt: new Date('2026-12-08T10:00:00Z'),
 };
 
-/** The files that the account leaves behind, which write their step. */
-function fakePhotos(steps: string[]) {
-  return {
-    deleteLeftFiles: vi.fn((): Promise<void> => {
-      steps.push('files');
-      return Promise.resolve();
-    }),
-  } satisfies AccountPhotos;
-}
-
 function start({
   protectedAccount = false,
   deleteUser,
@@ -45,7 +35,7 @@ function start({
     steps,
   );
   const identity = fakeSignUpIdentity(steps, deleteUser === undefined ? {} : { deleteUser });
-  const photos = fakePhotos(steps);
+  const photos = fakeAccountPhotos(steps);
   return {
     steps,
     tables,

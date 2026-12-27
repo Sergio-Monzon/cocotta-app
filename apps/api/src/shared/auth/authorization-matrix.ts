@@ -29,8 +29,11 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // The account of the session, also with the email not verified yet: it tells the web to show the
   // screen that asks for it (D-PASSWORD).
   { method: 'GET', path: '/me', access: 'signed-in' },
-  // The zone and the answer of 17a, which Ajustes changes (D-TZ, D-ONBOARDINGAJUSTES).
+  // What Ajustes changes: the zone, the answer of 17a, the choices of ACC-1 and the image of the person
+  // (D-TZ, D-ONBOARDINGAJUSTES, D-ACCSYNCAPI, D-AVATAR). A photo of their own is a file, so it has its
+  // own route.
   { method: 'PATCH', path: '/me', access: 'verified' },
+  { method: 'PUT', path: '/me/photo', access: 'verified' },
   // The alias, whose old one is retired for good: a session that was not revoked (D-FRESHSESSION).
   { method: 'PATCH', path: '/me/alias', access: 'fresh-session' },
   // Deleting the account, which nothing undoes: a session that was not revoked and a sign-in of 5
@@ -39,8 +42,8 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // The curated list of ingredients, the same for everyone and about no one. Only whoever writes a
   // recipe needs it, so it is not public (ADR-0015).
   { method: 'GET', path: '/ingredients', access: 'verified' },
-  // What was published, which anyone reads with no session (D-PUBLICREAD, ADR-0018). They ask two views
-  // that hold no private recipe and nothing of an account but its alias.
+  // What was published, which anyone reads with no session (D-PUBLICREAD, ADR-0018). They ask views
+  // that hold no private recipe, and of an account only its alias and its image.
   { method: 'GET', path: '/public/recipes', access: 'public' },
   // A search. It changes nothing: it is a POST so that the filters go in its body (ADR-0018 § 8).
   { method: 'POST', path: '/public/recipes/search', access: 'public' },

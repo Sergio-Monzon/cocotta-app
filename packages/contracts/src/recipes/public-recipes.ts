@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { avatarSchema } from '../accounts/avatar.js';
 import { cursorSchema, nextSchema } from '../page.js';
 import { ALLERGEN_IDS } from './ingredients.js';
 import { allergenDeclarationSchema, DIFFICULTY_IDS, recipeResponseSchema } from './recipes.js';
@@ -73,13 +74,16 @@ export const recipeSearchResponseSchema = publicRecipeListResponseSchema.extend(
 });
 
 /** A public recipe as anyone sees it (r1 and r3). It never says which account it is from. */
-export const publicRecipeResponseSchema = recipeResponseSchema
-  .omit({ published: true })
-  .extend({ alias: authorSchema });
+export const publicRecipeResponseSchema = recipeResponseSchema.omit({ published: true }).extend({
+  alias: authorSchema,
+  /** The image of who published it, or null if that account was deleted. */
+  avatar: avatarSchema.nullable(),
+});
 
 /** The public profile of an alias (u1): only of who has published a recipe or a collection. */
 export const publicProfileResponseSchema = z.object({
   alias: z.string(),
+  avatar: avatarSchema,
   recipeCount: z.number(),
 });
 

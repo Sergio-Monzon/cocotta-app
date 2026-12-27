@@ -47,6 +47,7 @@ import { CurrentAccount } from '../../../shared/auth/current-account.decorator.j
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import { ContractBody } from '../../../shared/http/contract-body.js';
 import { ContractQuery } from '../../../shared/http/contract-query.js';
+import { photoUpload } from '../../../shared/http/photo-body.js';
 import { API_ERROR } from '../../../shared/openapi/authorization.js';
 import { CreateRecipe } from '../../application/use-cases/create-recipe.js';
 import { DeleteRecipe } from '../../application/use-cases/delete-recipe.js';
@@ -57,7 +58,6 @@ import { RemoveRecipePhoto } from '../../application/use-cases/remove-recipe-pho
 import { ReplaceRecipe } from '../../application/use-cases/replace-recipe.js';
 import { SetRecipePhoto } from '../../application/use-cases/set-recipe-photo.js';
 import { UnpublishRecipe } from '../../application/use-cases/unpublish-recipe.js';
-import { photoUpload } from './photo-body.js';
 
 const INVALID = {
   description:

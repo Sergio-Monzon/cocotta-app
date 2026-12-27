@@ -170,7 +170,7 @@ const STATES = [
                   { id: 'oven', name: 'Para el horno', recipeCount: 5, photo: PHOTO_URL },
                 ],
               }
-            : { alias: 'marta_cocina', recipeCount: 5 },
+            : { alias: 'marta_cocina', avatar: { kind: 'initial' }, recipeCount: 5 },
         }),
       );
       await page.goto('/@marta_cocina');
@@ -716,6 +716,7 @@ const UNVERIFIED_ACCOUNT = {
   // Any date: the contract asks for one, and c7 never shows it. Fixed, so the answer is the same.
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-04' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 /**

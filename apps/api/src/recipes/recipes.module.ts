@@ -7,8 +7,8 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from '../shared/database/database.js';
 import { DATABASE } from '../shared/database/database.module.js';
+import { acceptPhotoBodies } from '../shared/http/photo-body.js';
 import { IngredientsController } from './adapters/http/ingredients.controller.js';
-import { acceptPhotoBodies } from './adapters/http/photo-body.js';
 import { PublicController } from './adapters/http/public.controller.js';
 import { RecipesController } from './adapters/http/recipes.controller.js';
 import { SharpImageProcessor } from './adapters/images/sharp-image-processor.js';
@@ -37,6 +37,7 @@ import { ListMyRecipes } from './application/use-cases/list-my-recipes.js';
 import { ListPublicRecipes } from './application/use-cases/list-public-recipes.js';
 import { SearchPublicRecipes } from './application/use-cases/search-public-recipes.js';
 import { PublishRecipe } from './application/use-cases/publish-recipe.js';
+import { ReceivePhoto } from './application/use-cases/receive-photo.js';
 import { RecipeViews } from './application/use-cases/recipe-view.js';
 import { RemoveRecipePhoto } from './application/use-cases/remove-recipe-photo.js';
 import { ReplaceRecipe } from './application/use-cases/replace-recipe.js';
@@ -143,8 +144,9 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
     },
     {
       provide: GetPublicProfile,
-      useFactory: (recipes: PublicRecipes) => new GetPublicProfile(recipes),
-      inject: [PUBLIC_RECIPES],
+      useFactory: (recipes: PublicRecipes, views: RecipeViews) =>
+        new GetPublicProfile(recipes, views),
+      inject: [PUBLIC_RECIPES, RecipeViews],
     },
     {
       provide: DeleteRecipe,
@@ -163,25 +165,21 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
       inject: [RECIPE_REPOSITORY],
     },
     {
-      provide: SetRecipePhoto,
+      provide: ReceivePhoto,
       useFactory: (
-        recipes: RecipeRepository,
         discarded: DiscardedPhotos,
         images: ImageProcessor,
         storage: ObjectStorage,
         bin: EmptyPhotoBin,
-        views: RecipeViews,
         uploads: PhotoUploads,
-      ) => new SetRecipePhoto(recipes, discarded, images, storage, bin, views, randomUUID, uploads),
-      inject: [
-        RECIPE_REPOSITORY,
-        DISCARDED_PHOTOS,
-        IMAGE_PROCESSOR,
-        OBJECT_STORAGE,
-        EmptyPhotoBin,
-        RecipeViews,
-        PHOTO_UPLOADS,
-      ],
+      ) => new ReceivePhoto(discarded, images, storage, bin, randomUUID, uploads),
+      inject: [DISCARDED_PHOTOS, IMAGE_PROCESSOR, OBJECT_STORAGE, EmptyPhotoBin, PHOTO_UPLOADS],
+    },
+    {
+      provide: SetRecipePhoto,
+      useFactory: (recipes: RecipeRepository, receive: ReceivePhoto, views: RecipeViews) =>
+        new SetRecipePhoto(recipes, receive, views),
+      inject: [RECIPE_REPOSITORY, ReceivePhoto, RecipeViews],
     },
     {
       provide: RemoveRecipePhoto,
@@ -190,9 +188,9 @@ import { UnpublishRecipe } from './application/use-cases/unpublish-recipe.js';
       inject: [RECIPE_REPOSITORY, EmptyPhotoBin],
     },
   ],
-  // The first, for deleting an account, which leaves the photos of its recipes behind. The second, for
-  // the collections, which show the same cards.
-  exports: [EmptyPhotoBin, RecipeViews],
+  // The first two, for the photo of a person and for deleting an account, which leaves the photos of its
+  // recipes behind. The third, also for the collections, which show the same cards.
+  exports: [EmptyPhotoBin, ReceivePhoto, RecipeViews],
 })
 export class RecipesModule implements OnModuleInit {
   constructor(private readonly host: HttpAdapterHost<FastifyAdapter>) {}

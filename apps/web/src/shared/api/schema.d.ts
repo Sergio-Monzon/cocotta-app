@@ -52,6 +52,22 @@ export interface paths {
         patch: operations["MeController_update"];
         trace?: never;
     };
+    "/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MeController_setPhoto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/alias": {
         parameters: {
             query?: never;
@@ -484,6 +500,19 @@ export interface operations {
                             /** @enum {number} */
                             textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
                         } | null;
+                        avatar: {
+                            /** @enum {string} */
+                            kind: "initial";
+                        } | {
+                            /** @enum {string} */
+                            kind: "drawing";
+                            /** @enum {string} */
+                            drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                        } | {
+                            /** @enum {string} */
+                            kind: "photo";
+                            photo: string;
+                        };
                     };
                 };
             };
@@ -593,11 +622,20 @@ export interface operations {
                         /** @enum {number} */
                         textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
                     };
+                    avatar?: {
+                        /** @enum {string} */
+                        kind: "initial";
+                    } | {
+                        /** @enum {string} */
+                        kind: "drawing";
+                        /** @enum {string} */
+                        drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                    };
                 };
             };
         };
         responses: {
-            /** @description The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. A body with no field changes nothing. */
+            /** @description The account after the change. A new zone counts from the next local day, so it waits as `pendingTimeZone` until then. The choices of ACC-1 come whole, and replace those that the account had. An image takes the place of the one that the person had, and deletes its photo. A body with no field changes nothing. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -629,6 +667,19 @@ export interface operations {
                             /** @enum {number} */
                             textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
                         } | null;
+                        avatar: {
+                            /** @enum {string} */
+                            kind: "initial";
+                        } | {
+                            /** @enum {string} */
+                            kind: "drawing";
+                            /** @enum {string} */
+                            drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                        } | {
+                            /** @enum {string} */
+                            kind: "photo";
+                            photo: string;
+                        };
                     };
                 };
             };
@@ -669,6 +720,141 @@ export interface operations {
                 };
             };
             /** @description Identity Platform did not answer, so the token could not be verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    MeController_setPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The account with its new photo, in place of the image that it had. Only one copy is kept, with no metadata, and the link to it works for an hour at most (D-PHOTOS). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alias: string;
+                        emailVerified: boolean;
+                        timeZone: string;
+                        pendingTimeZone: {
+                            timeZone: string;
+                            /** Format: date */
+                            startsOn: string;
+                        } | null;
+                        /** @enum {string|null} */
+                        onboardingAnswer: "gusto" | "diario" | null;
+                        aliasChange: {
+                            allowed: boolean;
+                            /** Format: date */
+                            firstAllowedOn: string;
+                        };
+                        accessibility: {
+                            /** @enum {string} */
+                            theme: "system" | "light" | "dark";
+                            /** @enum {string} */
+                            contrast: "system" | "normal" | "more";
+                            /** @enum {string} */
+                            motion: "system" | "full" | "reduce";
+                            /** @enum {number} */
+                            textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
+                        } | null;
+                        avatar: {
+                            /** @enum {string} */
+                            kind: "initial";
+                        } | {
+                            /** @enum {string} */
+                            kind: "drawing";
+                            /** @enum {string} */
+                            drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                        } | {
+                            /** @enum {string} */
+                            kind: "photo";
+                            photo: string;
+                        };
+                    };
+                };
+            };
+            /** @description No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account has not verified its email yet (D-PASSWORD). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The photo stopped arriving (PHOTO_UPLOAD_INCOMPLETE). */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The photo has more than 10 MB (PHOTO_TOO_LARGE). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The content is not a JPEG, a PNG or a WebP, whatever its type says (PHOTO_FORMAT_UNSUPPORTED). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The image is cut or broken, or too much to open (PHOTO_UNREADABLE). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The account already stored 100 photos in the last 24 hours, with those of its recipes (PHOTOS_DAILY_FULL, D-RATELIMIT). `Retry-After` says in how many seconds the next place frees. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The storage did not answer (PHOTO_STORAGE_UNAVAILABLE), or this instance was already receiving the photos it takes at once (PHOTO_BUSY). The image stays as it was, and trying again later can work. Or Identity Platform did not answer, so the token could not be verified. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -726,6 +912,19 @@ export interface operations {
                             /** @enum {number} */
                             textScale: 1 | 1.25 | 1.5 | 1.75 | 2;
                         } | null;
+                        avatar: {
+                            /** @enum {string} */
+                            kind: "initial";
+                        } | {
+                            /** @enum {string} */
+                            kind: "drawing";
+                            /** @enum {string} */
+                            drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                        } | {
+                            /** @enum {string} */
+                            kind: "photo";
+                            photo: string;
+                        };
                     };
                 };
             };
@@ -1042,6 +1241,19 @@ export interface operations {
                             small: string;
                         } | null;
                         alias: string | null;
+                        avatar: ({
+                            /** @enum {string} */
+                            kind: "initial";
+                        } | {
+                            /** @enum {string} */
+                            kind: "drawing";
+                            /** @enum {string} */
+                            drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                        } | {
+                            /** @enum {string} */
+                            kind: "photo";
+                            photo: string;
+                        }) | null;
                     };
                 };
             };
@@ -1084,6 +1296,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         alias: string;
+                        avatar: {
+                            /** @enum {string} */
+                            kind: "initial";
+                        } | {
+                            /** @enum {string} */
+                            kind: "drawing";
+                            /** @enum {string} */
+                            drawing: "tomato" | "lemon" | "avocado" | "broccoli" | "onion" | "carrot" | "pumpkin" | "chef_hat";
+                        } | {
+                            /** @enum {string} */
+                            kind: "photo";
+                            photo: string;
+                        };
                         recipeCount: number;
                     };
                 };

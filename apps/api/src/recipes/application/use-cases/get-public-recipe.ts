@@ -1,3 +1,4 @@
+import { avatarViewOf, type AvatarView } from '../../../shared/avatars/avatar.js';
 import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
 import type { PublicRecipes } from '../ports/public-recipes.js';
@@ -10,9 +11,14 @@ export class GetPublicRecipe {
     private readonly views: RecipeViews,
   ) {}
 
-  async execute(id: string): Promise<PublicRecipeView> {
-    const recipe = await this.recipes.find(id);
-    if (recipe === undefined) throw new CodedError(CODES.RECIPE_NOT_FOUND);
-    return this.views.recipe(recipe);
+  async execute(id: string): Promise<PublicRecipeView & { avatar: AvatarView | null }> {
+    const found = await this.recipes.find(id);
+    if (found === undefined) throw new CodedError(CODES.RECIPE_NOT_FOUND);
+    const { avatar, ...recipe } = found;
+    return {
+      ...(await this.views.recipe(recipe)),
+      avatar:
+        avatar === null ? null : await avatarViewOf(avatar, (key) => this.views.smallPhoto(key)),
+    };
   }
 }
