@@ -234,3 +234,40 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   - **Comprobado:** 4.623 pruebas y 98,99 % de cobertura, antes de mover la X, que solo cambia estilos; después, 315 de 315 de extremo a extremo, con Edge, y el catálogo entero, 1.769 de 1.769, en los cuatro temas.
   - **Revisión:** evaluación nativa del primer commit, riesgo medio, sin revisión pendiente. `code-review` en nivel medio de ese mismo código, sin problemas importantes.
 - **L90** · 2026-12-27 · **La ayuda de la nota se queda,** porque es lo único que avisa donde se comete el error. El PO cambia su texto: «en vez de decirle cambia el nombre debería de indicar cambia el ingrediente». Dice lo mismo que el título al que lleva, «Cambiar ingrediente».
+- **2026-12-27** · T6e, en el PR [#126](https://github.com/Sergio-Monzon/cocotta-app/pull/126), a la espera del PO.
+- **L91** · 2026-12-27 · **El PO aprueba los textos de las colecciones que faltaban y «Deshacer» al quitar una receta** (L58): «Sí, apruebo los textos y lo de «Deshacer»». Son los de cargar, guardar, quitar, el límite diario, «Al entrar, comprobaremos si puedes ver la colección.», «Colecciones de @{alias}» y los nombres para el lector de pantalla. Ninguno cambia.
+- **L92** · 2026-12-27 · **El PO acepta ADR-0019:** «Sí, acepto ADR-0019», con lo que eligió Claude a la vista: la referencia y no una copia, el hueco de una receta que ya no se ve, que su dueño los cuente, los límites de 80 y 300 caracteres, que borrar la cuenta borre sus colecciones y el perfil de quien solo tiene una colección.
+- **L93** · 2026-12-27 · **`security-review` de cierre de M4,** con un revisor independiente (Opus 5.6), solo de lectura, sobre `4704344..da369ca`. Sin hallazgos altos ni medios: nada privado sale por lo público, cada escritura lleva la cuenta en su consulta, no queda nada de una cuenta borrada salvo lo que el PO aceptó, y ningún dato se salta el filtro de alérgenos.
+  - **No comprobado:** el revisor solo leyó código, sin ejecutar nada; tampoco vio la demo desplegada, R2, Identity Platform ni Sentry.
+  - **Un hallazgo bajo, corregido:** la búsqueda de una persona, con los alérgenos que excluye, seguía en el historial de la pestaña al cerrar sesión, y «Atrás» se la enseñaba a la siguiente. Ahora cada búsqueda es de su cuenta (ADR-0012). Una hecha sin sesión se la queda la primera cuenta que entra.
+  - **Rojo y verde:** siete pruebas en rojo antes, dos de ellas por un fallo de la primera versión del arreglo, que perdía el foco. Cuatro reglas rotas a propósito, y las cuatro las detecta alguna prueba.
+- **L94** · 2026-12-28 · **Las medidas de M4,** comparadas con el cierre de M3:
+  - **La CI,** con las 114 ejecuciones de `CI` del 23 al 27/12/2026, contando solo los trabajos que terminaron bien:
+
+    | Trabajo | M3, mediana | M4, mediana | M4, extremos | M4, mediana de las 5 últimas |
+    | --- | --- | --- | --- | --- |
+    | `Quality gates` (68) | 5 min 54 s | 5 min 25 s | de 4 min 22 s a 7 min 49 s | 4 min 57 s |
+    | `End-to-end` (45) | 9 min 41 s | 12 min 15 s | de 8 min 27 s a 14 min 40 s | 12 min 49 s |
+    | `Component catalog` (41) | 8 min 15 s | 11 min 51 s | de 8 min 31 s a 14 min 53 s | 13 min 29 s |
+    | `Dependency vulnerabilities` (46) | 22 s | 22 s | de 16 s a 42 s | 23 s |
+
+  - **Los recorridos y el catálogo tardan más** porque hay más: M3 cerró con 232 y 1.279, y el catálogo tiene ahora 1.769.
+  - **Las pruebas,** en el equipo del PO: `pnpm test:coverage` sobre `8e4c96e`, 229 archivos y 4.631 pruebas, con 98,99 % de sentencias, 97,18 % de ramas, 99,63 % de funciones y 99,61 % de líneas. M3 cerró con 203 y 3.931. Los recorridos, sobre el mismo código, 316 de 316. El catálogo, 1.769 de 1.769, es del PR #126: después no ha cambiado ningún componente.
+  - **El tamaño:** 421 archivos, con 35.890 líneas añadidas y 3.936 quitadas desde `v0.4.1`, contando pruebas y lo generado. Nueve migraciones.
+  - **Las horas del PO** (D-MEASURE), con su regla de 3 h al día salvo viernes y sábados: del 23 al 27/12/2026 son 5 días de calendario y 3 de trabajo, unas **9 h**, frente a 3,5-5 semanas previstas. Hubo trabajo también el viernes 25 y el sábado 26, así que la cifra real es mayor y la confirma él.
+  - **Sin medir:** Lighthouse y el peso de la web, que esperan al despliegue.
+- **L95** · 2026-12-28 · **Los criterios, uno por uno,** con la prueba de cada uno localizada de nuevo:
+
+  | Spec | Veredicto | La prueba |
+  | --- | --- | --- |
+  | S1 · Alcance | Cumplido | Publicar, perfil, Explorar, búsqueda, colecciones y tarjeta sin foto, sin recortar nada. La cubren los recorridos `home`, `recipes`, `search` y `collections` |
+  | S2 · Láminas antes que código | Cumplido | Cada boceto, aprobado por el PO tras pasar por diseño y accesibilidad. Los últimos textos, en L91 |
+  | S3 · Publicar | Cumplido | «needs the box, and stays private without it» y «needs the box if they change, and saves nothing without it» (`publish-recipe.test.ts`), el flujo en `publish-flow.test.tsx`, y `noindex` en `pages-headers.test.ts` |
+  | S4 · Explorar y buscar | Cumplido, con un cambio aprobado | «asks for the text and every filter at once» y «goes through every page once» (`public-recipes.test.ts`). La portada son dos pestañas en vez de dos bloques (D-EXPLORETABS) |
+  | S5 · Alérgenos | Cumplido, con un límite aceptado | «leaves out what has the allergen, and what nobody knows whether it has it», y `judgment-day` aprobado (L50). Límite: el filtro no lee las notas (D-INGNAME) |
+  | S6 · Perfil público | Cumplido | «shows the image that a person has now, in their recipes and in their profile» y `my-photo.test.ts`: sin metadatos, y se borra con la cuenta |
+  | S7 · Colecciones | Cumplido | `collections.test.ts`: «deletes a collection and none of its recipes» y «leaves a hole, with nothing of it, for what its author hides or deletes» |
+  | S8 · Borrar la cuenta | Cumplido | «keeps the recipe of a deleted account, with its photo and with no alias» y «leaves the key of its alias in the table, retired» |
+  | S9 · Seguridad | Cumplido | «never shows a private recipe, in any route» y «never shows a private one, in any route», la matriz, y la revisión de L93 |
+  | S10 · Legal | Abierto, como estaba previsto | P-42 y P-45 a P-50 siguen sin respuesta, y nadie real entra en la demo |
+  | La demo `v0.5.0` | Pendiente | Espera al PR de `develop` a `main` |

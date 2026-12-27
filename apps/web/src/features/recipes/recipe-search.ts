@@ -18,6 +18,16 @@ export function searchState(search: RecipeSearch) {
   return { recipeSearch: search };
 }
 
+/**
+ * The account whose search an entry of the history has. Its entries stay in the tab when it signs out,
+ * and nobody else may see them. The screen writes it as soon as an account is there; a search made
+ * without a session is of nobody yet.
+ */
+export function searchedBy(state: unknown): string | undefined {
+  if (typeof state !== 'object' || state === null || !('searchedBy' in state)) return undefined;
+  return String(state.searchedBy);
+}
+
 const { text, maxMinutes, difficulties, excludedAllergens } = recipeSearchRequestSchema.shape;
 
 /** What `schema` can read of `value`, or nothing. */

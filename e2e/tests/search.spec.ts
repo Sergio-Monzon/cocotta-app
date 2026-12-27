@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signUpVerified } from '../support/accounts';
+import { signInWith, signUpOnboarded, signUpVerified } from '../support/accounts';
 import { WEB_URL } from '../support/environment';
 import { recipesOf } from '../support/recipes';
 
@@ -63,4 +63,32 @@ test('finds what it asks for, leaves out an allergen, and comes back as it was',
   await expect(page.getByRole('button', { name: 'Quitar el filtro: Hasta 30 min' })).toBeFocused();
 
   for (const id of ids) await owner.unpublish(id);
+});
+
+// What someone leaves out can say something about their health, and the entries of the history stay in
+// the tab when they sign out (ADR-0012).
+test('shows nothing of a search to who comes next in the same tab', async ({ page, request }) => {
+  const account = await signUpOnboarded(request);
+  await page.goto('/sign-in');
+  await signInWith(page, account);
+  await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
+  const tabs = page.getByRole('navigation', { name: 'Principal' });
+  await tabs.getByRole('link', { name: 'Buscar' }).click();
+  await page.getByRole('button', { name: 'Filtros' }).click();
+  await page.getByRole('checkbox', { name: 'gluten' }).click();
+  await page.getByRole('button', { name: 'Ver recetas' }).click();
+  const chip = page.getByRole('button', { name: 'Quitar el filtro: Excluir gluten' });
+  await expect(chip).toBeVisible();
+  // It is still theirs after they load the page again, once the page knows who is there.
+  await page.reload();
+  await expect(chip).toBeVisible();
+
+  await tabs.getByRole('link', { name: 'Perfil' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(`${WEB_URL}/sign-in`);
+  await page.goBack();
+
+  await expect(page).toHaveURL(`${WEB_URL}/search`);
+  await expect(page.getByRole('button', { name: 'Filtros', exact: true })).toBeVisible();
+  await expect(chip).toHaveCount(0);
 });

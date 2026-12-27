@@ -1,6 +1,6 @@
 # ADR-0019 · Las colecciones: dónde está cada receta, y nunca una copia
 
-**Estado:** propuesta · **Fecha:** 2026-12-24 · **Decide:** Product Owner · **Registro:** M4 (T7), con el boceto `M4_colecciones` y sus textos, aprobados por el PO el 23/12/2026; lo que sigue son elecciones técnicas de Claude · **Completa:** [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0017](0017-limites-de-peticiones-y-cuotas.md) y [ADR-0018](0018-recetas-publicas.md)
+**Estado:** aceptada el 2026-12-27 · **Fecha:** 2026-12-24 · **Decide:** Product Owner · **Registro:** M4 (T7), con el boceto `M4_colecciones` y sus textos, aprobados por el PO el 23/12/2026; lo que sigue son elecciones técnicas de Claude, que el PO aceptó · **Completa:** [ADR-0015](0015-recetas-ingredientes-y-alergenos.md), [ADR-0017](0017-limites-de-peticiones-y-cuotas.md) y [ADR-0018](0018-recetas-publicas.md)
 
 ## Contexto
 

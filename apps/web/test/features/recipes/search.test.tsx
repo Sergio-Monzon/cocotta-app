@@ -11,8 +11,9 @@ import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { createSession } from '../../../src/shared/session/session';
+import { SessionProvider } from '../../../src/shared/session/session-provider';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
-import { fakeIdentity, settle } from '../../shared/session/fake-identity';
+import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
 // Searching the public recipes (b1 to b8 of M4, MKT-2, S5): what it asks for, what it says and where
 // the focus goes.
@@ -42,21 +43,37 @@ let addresses: string[];
 let answer: Answer;
 let reportError: ReturnType<typeof vi.fn<ReportHandledError>>;
 
-async function open(first: Answer = found('ab', 34)) {
+/** Opens the screen for who has the account `uid`, or no session, once the page knows it. */
+async function open(first: Answer = found('ab', 34), uid?: string) {
+  const page = await openUnknown(first);
+  await page.know(uid);
+  return page;
+}
+
+async function openUnknown(first: Answer = found('ab', 34)) {
   answer = first;
-  const session = createSession(() => Promise.resolve(fakeIdentity().auth));
+  const identity = fakeIdentity();
+  const session = createSession(() => Promise.resolve(identity.auth));
   const client = createApiClient('http://api.test', session);
   const { unmount } = render(
     <AppIntlProvider>
-      <Router>
-        <ScreenFocus>
-          <SearchContainer client={client} reportError={reportError} />
-        </ScreenFocus>
-      </Router>
+      <SessionProvider session={session}>
+        <Router>
+          <ScreenFocus>
+            <SearchContainer client={client} reportError={reportError} />
+          </ScreenFocus>
+        </Router>
+      </SessionProvider>
     </AppIntlProvider>,
   );
   await act(settle);
-  return { unmount };
+  const know = async (uid?: string) => {
+    act(() => {
+      identity.emit(uid === undefined ? null : fakeUser({ uid }));
+    });
+    await act(settle);
+  };
+  return { unmount, know };
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -398,5 +415,90 @@ describe('searching the public recipes', () => {
 
     expect(reportError).toHaveBeenCalledWith(new CodedError(CODES.API_CONTRACT_MISMATCH));
     expect(button('Reintentar')).toBeDefined();
+  });
+});
+
+// What someone leaves out can say something about their health (ADR-0018 § 8), and the entries of the
+// history stay in the tab when they sign out.
+describe('whose search it is', () => {
+  /** Searches with the account `uid`, or without a session, and leaves the screen. */
+  async function searchAs(uid?: string) {
+    const { unmount } = await open(found('ab', 34), uid);
+    write('calabaza');
+    await filterBy('gluten');
+    expect(last()).toEqual({ text: 'calabaza', excludedAllergens: ['gluten'] });
+    unmount();
+    bodies = [];
+  }
+
+  it.each([
+    ['another account', 'uid-b'],
+    ['whoever has no session', undefined],
+  ])('shows nothing of the search of an account to %s', async (_, uid) => {
+    await searchAs('uid-a');
+    await open(found('ab', 34), uid);
+
+    expect(bodies).toEqual([{}]);
+    expect(field().value).toBe('');
+    expect(chips()).toEqual([]);
+  });
+
+  it('lets the next person search from there, without losing the focus', async () => {
+    await searchAs('uid-a');
+    await open(found('ab', 34), 'uid-b');
+    write('lentejas');
+    await press(button('Buscar'));
+
+    expect(last()).toEqual({ text: 'lentejas' });
+    expect(document.activeElement).toBe(button('Buscar'));
+  });
+
+  it('keeps the search of an account for that account', async () => {
+    await searchAs('uid-a');
+    await open(found('ab', 34), 'uid-a');
+
+    expect(bodies).toEqual([{ text: 'calabaza', excludedAllergens: ['gluten'] }]);
+    expect(field().value).toBe('calabaza');
+  });
+
+  it('keeps the search made without a session for who signs in, and only for them', async () => {
+    await searchAs();
+    const { unmount } = await open(found('ab', 34), 'uid-a');
+    expect(field().value).toBe('calabaza');
+    unmount();
+    bodies = [];
+    await open();
+
+    expect(bodies).toEqual([{}]);
+    expect(field().value).toBe('');
+  });
+
+  it('asks for nothing until it knows whose it is, so that no recipe left out shows up', async () => {
+    await searchAs('uid-a');
+    const { know } = await openUnknown();
+    expect(bodies).toEqual([]);
+    expect(screen.queryByRole('heading')).toBeNull();
+    await know('uid-a');
+
+    expect(bodies).toEqual([{ text: 'calabaza', excludedAllergens: ['gluten'] }]);
+  });
+
+  it('forgets what its person was writing when they sign out in another tab', async () => {
+    const { know } = await open(found('ab', 34), 'uid-a');
+    write('sin gluten');
+    await know('uid-b');
+
+    expect(field().value).toBe('');
+  });
+
+  it('forgets it on the screen when its person signs out in another tab', async () => {
+    const { know } = await open(found('ab', 34), 'uid-a');
+    write('calabaza');
+    await filterBy('gluten');
+    await know();
+
+    expect(last()).toEqual({});
+    expect(field().value).toBe('');
+    expect(chips()).toEqual([]);
   });
 });
