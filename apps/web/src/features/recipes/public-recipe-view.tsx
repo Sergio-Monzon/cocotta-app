@@ -1,4 +1,4 @@
-import type { PublicRecipeResponse } from '@cocotta/contracts';
+import type { Avatar as Image, PublicRecipeResponse } from '@cocotta/contracts';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
@@ -28,7 +28,7 @@ export function PublicRecipeView({
   return (
     <div className={screen.screen}>
       <RecipeReading recipe={recipe} nothingDeclared={<AllergenTag kind="none" />}>
-        <Author alias={recipe.alias} />
+        <Author alias={recipe.alias} avatar={recipe.avatar} />
         {collections}
       </RecipeReading>
     </div>
@@ -39,7 +39,7 @@ export function PublicRecipeView({
  * Who published a recipe, with the way to their profile. The account of who published it may be deleted:
  * the recipe stays, and says so instead of a name (D-KEEPPHOTOS).
  */
-function Author({ alias }: { alias: string | null }) {
+function Author({ alias, avatar }: { alias: string | null; avatar: Image | null }) {
   if (alias === null) {
     return (
       <p className={screen.lead}>
@@ -49,7 +49,7 @@ function Author({ alias }: { alias: string | null }) {
   }
   return (
     <div className={styles.author}>
-      <Avatar alias={alias} />
+      <Avatar alias={alias} avatar={avatar ?? { kind: 'initial' }} />
       <Link
         href={profileHref(alias)}
         labelId="perfil.alias"

@@ -28,6 +28,7 @@ import { CodedError } from '../../shared/errors/coded-error';
 import { CODES } from '../../shared/errors/codes';
 import type { MessageId } from '../../shared/i18n/message-ids';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { photoBody, photoRefusalOf, type PhotoFaultId } from './photo-file';
 import { retryAfterOf } from './wait-values';
 import type { FoundIngredient } from './recipe-draft';
 
@@ -359,16 +360,10 @@ export async function unpublishRecipe(
   return isMissing(reply) ? 'missing' : 'failed';
 }
 
-/** Why a photo was not stored or taken out: the first three are about the photo itself. */
-export type PhotoErrorId = Extract<
-  MessageId,
-  | 'receta.form.foto.error.formato'
-  | 'receta.form.foto.error.tamano'
-  | 'receta.form.foto.error.abrir'
-  | 'receta.form.foto.error.cuota'
-  | 'receta.form.foto.error.subir'
-  | 'receta.form.foto.error.quitar'
->;
+/** Why the photo of a recipe was not stored or taken out. */
+export type PhotoErrorId =
+  | PhotoFaultId
+  | Extract<MessageId, 'receta.form.foto.error.subir' | 'receta.form.foto.error.quitar'>;
 
 /** Why a photo was not stored or taken out, with the seconds of `Retry-After` if the API said them. */
 export interface PhotoRefusal {
@@ -376,19 +371,9 @@ export interface PhotoRefusal {
   readonly retryAfter?: number | undefined;
 }
 
-/** The text of each refusal of the API that is about the photo itself (ADR-0016). */
-const PHOTO_REFUSALS: Partial<Record<string, PhotoErrorId>> = {
-  PHOTO_FORMAT_UNSUPPORTED: 'receta.form.foto.error.formato',
-  PHOTO_TOO_LARGE: 'receta.form.foto.error.tamano',
-  PHOTO_UNREADABLE: 'receta.form.foto.error.abrir',
-  // Not about the photo, but the photo field is where the person sees it (D-RATELIMIT).
-  PHOTOS_DAILY_FULL: 'receta.form.foto.error.cuota',
-};
-
 /**
  * Gives a saved recipe its photo, or takes out the one it has with `null`. Gives back why not, or
- * nothing. The file goes as it is, as the whole body: the API makes its own copies of it, without what
- * it hides (D-PHOTOS).
+ * nothing.
  */
 export async function savePhoto(
   { client }: Dependencies,
@@ -401,18 +386,13 @@ export async function savePhoto(
       ? client.DELETE('/recipes/{id}/photo', { params })
       : client.PUT('/recipes/{id}/photo', {
           params,
-          // The contract can only say that it is binary, which the types read as a text.
-          body: photo as unknown as string,
-          bodySerializer: (body) => body as unknown as File,
-          headers: { 'content-type': 'application/octet-stream' },
-          // What matters is that it was stored: the page of the recipe asks for its links.
-          parseAs: 'stream',
+          ...photoBody(photo),
         })
   ).catch(() => undefined);
   if (reply?.response.ok === true) return undefined;
   if (photo === null) return { errorId: 'receta.form.foto.error.quitar' };
   return {
-    errorId: PHOTO_REFUSALS[apiErrorCode(reply?.error)] ?? 'receta.form.foto.error.subir',
+    errorId: photoRefusalOf(reply?.error) ?? 'receta.form.foto.error.subir',
     retryAfter: reply === undefined ? undefined : retryAfterOf(reply.response),
   };
 }

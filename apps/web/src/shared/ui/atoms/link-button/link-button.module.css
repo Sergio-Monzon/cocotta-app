@@ -5,3 +5,10 @@
   text-align: start;
   cursor: pointer;
 }
+
+/* As the text around it, with no underline: it does nothing now. */
+.button.inactive {
+  color: var(--cc-color-text-secondary);
+  text-decoration-line: none;
+  cursor: default;
+}

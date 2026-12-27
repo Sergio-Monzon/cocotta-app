@@ -18,7 +18,8 @@ import {
   type Purpose,
   type RecipeDraft,
 } from './recipe-draft';
-import { PHOTO_TYPES, RecipeFormView, type FormPlace } from './recipe-form-view';
+import { photoFaultOf } from './photo-file';
+import { RecipeFormView, type FormPlace } from './recipe-form-view';
 import { announceRecipeChange, handOverRecipe, type RecipeNotice } from './recipe-handover';
 import { RecipeReviewView } from './recipe-review-view';
 import {
@@ -58,9 +59,6 @@ type Photo =
   | { readonly kind: 'none' }
   | { readonly kind: 'stored'; readonly src: string }
   | { readonly kind: 'chosen'; readonly src: string; readonly file: File };
-
-/** D-PHOTOS. The API checks it again, by its content. */
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 /** What is wrong with the photo itself, which the person puts right in the form. */
 const PHOTO_FAULTS: readonly PhotoErrorId[] = [
@@ -240,16 +238,9 @@ export function RecipeEditor({
   }
 
   function choosePhoto(file: File) {
-    // Some devices do not know the type of a file, and then the API decides.
-    if (file.type !== '' && !PHOTO_TYPES.includes(file.type)) {
-      setPhotoErrorId('receta.form.foto.error.formato');
-      return;
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoErrorId('receta.form.foto.error.tamano');
-      return;
-    }
-    setPhotoErrorId(undefined);
+    const fault = photoFaultOf(file);
+    setPhotoErrorId(fault);
+    if (fault !== undefined) return;
     // What was said of the one that the person took out is not said of this one.
     const another = photo.kind === 'none' && removed.current;
     setPhoto({ kind: 'chosen', src: URL.createObjectURL(file), file });

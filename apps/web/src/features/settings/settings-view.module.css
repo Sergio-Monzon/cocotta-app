@@ -23,6 +23,23 @@
   min-height: var(--cc-size-touch-min);
 }
 
+/* «Tu imagen» and the way to change it, one at each end (a1 of M4). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cc-space-stack-2xs) var(--cc-space-stack-md);
+}
+
+/* What has just been done, above the page and as wide as it (`form-page.module.css`). */
+.done {
+  width: calc(100% - 2 * var(--cc-space-gutter));
+  max-width: var(--cc-form-max-width);
+  margin-block-end: var(--cc-space-stack-lg);
+  margin-inline: auto;
+}
+
 .section {
   margin: 0;
   color: var(--cc-color-text-primary);

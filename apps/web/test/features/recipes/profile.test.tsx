@@ -97,6 +97,15 @@ describe('the public profile of an alias', () => {
     expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
   });
 
+  it('shows the image that the person chose', async () => {
+    const photo = 'https://p.example/marta';
+    const avatar = { kind: 'photo', photo };
+    open({ ...WELL, [PROFILE]: json({ alias: 'marta_cocina', avatar, recipeCount: 2 }) });
+
+    await title();
+    expect(document.querySelector('[aria-hidden="true"] > img')?.getAttribute('src')).toBe(photo);
+  });
+
   it('reads the address of any alias that can exist', async () => {
     const alias = 'ñoquis_de.lucia1';
     const { requests } = open(

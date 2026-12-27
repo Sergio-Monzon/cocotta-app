@@ -38,6 +38,7 @@ test.describe('Ajustes and signing out', () => {
     await expect(screenTitle(page)).toBeFocused();
     await expect(page).toHaveTitle(/^@\S+ · Cocotta$/);
     await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText([
+      'Tu imagen',
       'Alias',
       '¿Cómo sueles cocinar?',
       'Zona horaria',
