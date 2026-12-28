@@ -13,6 +13,7 @@ import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { SessionStatus } from '../../../src/shared/session/session';
 import { createSession } from '../../../src/shared/session/session';
 import { SessionProvider } from '../../../src/shared/session/session-provider';
+import { keepSignedInMark } from '../../../src/shared/session/signed-in-mark';
 import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 import { clearPageStyles, rulesOf, stylePage } from '../../shared/ui/page-styles';
 
@@ -108,7 +109,24 @@ describe('SessionSlotContainer', () => {
     expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(href);
   });
 
+  // Where nobody has signed in, the SDK arrives last, and there is nobody to wait for (ADR-0011).
+  it('offers to sign in at once on a device where nobody has', () => {
+    keepSignedInMark(false);
+    const session = createSession(() => Promise.resolve(fakeIdentity().auth));
+    render(
+      <AppIntlProvider>
+        <SessionProvider session={session}>
+          <SessionSlotContainer />
+        </SessionProvider>
+      </AppIntlProvider>,
+    );
+
+    expect(session.state().status).toBe('unknown');
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toBeDefined();
+  });
+
   it('follows the session of the page', async () => {
+    keepSignedInMark(true);
     const identity = fakeIdentity();
     const session = createSession(() => Promise.resolve(identity.auth));
     render(

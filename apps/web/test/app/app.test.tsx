@@ -18,6 +18,7 @@ import { CodedError } from '../../src/shared/errors/coded-error';
 import { CODES } from '../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../src/shared/session/session';
+import { keepSignedInMark } from '../../src/shared/session/signed-in-mark';
 import type { AccessibilityChoices } from '../../src/shared/preferences/accessibility-preferences';
 import {
   deferred,
@@ -138,6 +139,7 @@ describe('App', () => {
   // place of «Iniciar sesión» or «Perfil» empty, and afterwards fills it.
   describe('in the header, with the session', () => {
     it('keeps the place of the session empty while the page does not know it', () => {
+      keepSignedInMark(true);
       renderAt('/');
 
       const actions = homeLink().nextElementSibling;

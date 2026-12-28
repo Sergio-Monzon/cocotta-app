@@ -64,10 +64,11 @@ describe('SessionProvider', () => {
     expect(shown()).toBe('unknown');
   });
 
-  it('loads the SDK once the page is on screen', () => {
+  it('loads the SDK once the page is on screen', async () => {
     const load = vi.fn(() => new Promise<SessionIdentity>(() => undefined));
 
     renderWith(load);
+    await afterTheFirstPaint();
 
     expect(load).toHaveBeenCalledOnce();
   });

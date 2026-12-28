@@ -216,6 +216,31 @@ El servicio lee `cocotta-database-url-pooled:latest`. Cloud Run resuelve la vers
 - **Control, en la primera versión:** contra Compose, con un umbral de rendimiento de 90, el mismo comando termina con 1 y dice qué categoría falla.
 - **Solo se mide contra Pages.** Con los umbrales de ahora, la web de Compose (77 en rendimiento) no pasaría, porque nginx sirve el JavaScript sin comprimir. Lighthouse solo corre en la CI, después de desplegar.
 
+### Lo que la portada pide primero
+
+**El problema (28/12/2026).** El despliegue de `v0.5.0` salió bien, pero Lighthouse dio 72, 82 y 82 en rendimiento. La portada de M4 enseña las recetas y las colecciones, y no las pedía hasta tener todo su JavaScript; a la vez se descargaban el SDK de la sesión, Sentry y una fuente de 121 kB. Lighthouse exagera cada petición, porque simula HTTP/1 aunque Pages sirve HTTP/3, pero el orden era malo para cualquiera con una red lenta. El umbral no se toca.
+
+**Lo que cambia,** sin tocar el diseño ni los textos:
+
+1. **Las listas se piden al principio.** `public/theme.js`, que ya se ejecuta antes que nada, anuncia al navegador las dos peticiones de la portada con `<link rel="preload">`. La página las pide igual que siempre y recibe esa misma respuesta. Está ahí, y no en un archivo propio, porque un archivo más costaba casi lo que se ganaba.
+2. **La sesión espera donde nadie la ha iniciado** ([ADR-0011](0011-identidad-y-sesiones.md#cuándo-llega-el-sdk-28122026)).
+3. **Sentry espera siempre** ([ADR-0006](0006-observabilidad.md)). Los dos esperan a `pageLoaded()` (`src/shared/page/page-loaded.ts`): los archivos de la página y, en la portada, las listas y sus fotos; o a que la persona haga algo; o 3 s.
+4. **La fuente de los títulos** pesa la cuarta parte ([ADR-0002](0002-frontend-react-vite-pwa.md)).
+5. **El registro del _service worker_** va con `defer`, así que no retrasa el primer pintado.
+
+**Las medidas,** con el mismo Lighthouse en local, HTTPS con HTTP/1.1 y la API simulada:
+
+| Portada     | Antes | Después |
+| ----------- | ----- | ------- |
+| Sin recetas | 86    | 94      |
+| Con fotos   | 85    | 93      |
+
+En la CI, la versión anterior midió 82 donde este banco da 86.
+
+**Lo protege `e2e/tests/first-load.spec.ts`:** cada lista se pide una sola vez y antes de que se ejecute el JavaScript, otra página no las pide, y el SDK llega después de las listas. Si una dirección cambia en la página y no en `theme.js`, la prueba falla, porque el navegador pediría cada lista dos veces.
+
+**Probado y descartado:** anunciar también las fuentes, que no mejora; cargar las dos partes del SDK a la vez, que lo deja en 136 kB en lugar de 80; y anunciar las listas con etiquetas en el HTML, que las pediría en todas las páginas.
+
 ## Sin configuración
 
 `Deploy settings` comprueba las variables y el secreto antes de nada. Desde M2, también `FIREBASE_WEB_API_KEY`:
