@@ -237,6 +237,8 @@ El servicio lee `cocotta-database-url-pooled:latest`. Cloud Run resuelve la vers
 
 En la CI, la versión anterior midió 82 donde este banco da 86.
 
+**En la demo** (ejecución 52369623182, el despliegue de `v0.5.0`): 79, 92 y 92, con una mediana de **92**. La primera pasada tuvo 0,6 s de bloqueo, frente a menos de 0,04 en las otras; probablemente sea el ejecutor al arrancar, y no se ha comprobado. La demo no tenía todavía ninguna receta pública, así que falta el dato con fotos: en local son uno o dos puntos menos.
+
 **Lo protege `e2e/tests/first-load.spec.ts`:** cada lista se pide una sola vez y antes de que se ejecute el JavaScript, otra página no las pide, y el SDK llega después de las listas. Si una dirección cambia en la página y no en `theme.js`, la prueba falla, porque el navegador pediría cada lista dos veces.
 
 **Probado y descartado:** anunciar también las fuentes, que no mejora; cargar las dos partes del SDK a la vez, que lo deja en 136 kB en lugar de 80; y anunciar las listas con etiquetas en el HTML, que las pediría en todas las páginas.
