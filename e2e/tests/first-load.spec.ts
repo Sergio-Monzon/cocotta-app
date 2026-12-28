@@ -84,7 +84,12 @@ test('the session arrives after the lists where nobody has signed in, and at onc
   await signIn.click();
   await signInWith(page, account);
   await expectAnsweredHome(page);
+  requests.length = 0;
   await page.reload();
   await expectAnsweredHome(page);
   await expect(signIn).toHaveCount(0);
+  await expect.poll(sdk).toBeGreaterThan(0);
+  // Also with a session: the page asks for the lists before it knows it, so without its token.
+  const lists = requests.filter((each) => each === RECIPES || each === COLLECTIONS);
+  expect(lists.sort()).toEqual([COLLECTIONS, RECIPES]);
 });
