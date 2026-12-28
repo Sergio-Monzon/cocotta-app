@@ -82,7 +82,7 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 - **Con la marca,** el SDK se carga como antes. **Sin ella,** espera a `pageLoaded()`, y mientras tanto la cabecera ya ofrece «Iniciar sesión» y la portada no espera a saber si ofrece recetas rápidas.
 - **No decide nada más.** La sesión sigue siendo lo que dice el SDK: las rutas que la necesitan esperan a saberla, y los permisos los comprueba la API. Quien ponga la marca a mano solo consigue que el SDK se cargue antes.
 - **Si el almacenamiento no se puede leer,** se espera como con la marca. Si el SDK no llega, por ejemplo sin red, la marca se queda.
-- **Límite:** quien ya tenía la sesión abierta antes de esta versión no tiene la marca, y ve «Iniciar sesión» un momento, una sola vez por dispositivo.
+- **Límite:** quien ya tenía la sesión abierta antes de esta versión no tiene la marca, y ve «Iniciar sesión» un momento y se queda sin el enlace a las recetas rápidas en esa visita a la portada, una sola vez por dispositivo.
 
 ## El token en `Authorization`, sin cookies
 

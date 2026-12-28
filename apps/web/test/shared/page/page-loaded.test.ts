@@ -93,14 +93,17 @@ describe('pageLoaded', () => {
     expect(done).toHaveBeenCalledOnce();
   });
 
-  // Whoever goes to sign in at once needs the SDK there.
-  it.each(['pointerdown', 'keydown'])('does not wait any longer after a %s', async (type) => {
-    readyState('interactive');
-    const done = follow();
+  // Whoever goes to sign in at once needs the SDK there. A screen reader may only send the click.
+  it.each(['pointerdown', 'keydown', 'click'])(
+    'does not wait any longer after a %s',
+    async (type) => {
+      readyState('interactive');
+      const done = follow();
 
-    document.body.dispatchEvent(new Event(type, { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(0);
+      document.body.dispatchEvent(new Event(type, { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(0);
 
-    expect(done).toHaveBeenCalledOnce();
-  });
+      expect(done).toHaveBeenCalledOnce();
+    },
+  );
 });

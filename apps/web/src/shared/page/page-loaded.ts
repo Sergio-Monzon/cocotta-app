@@ -12,10 +12,13 @@ function documentLoaded(): Promise<unknown> {
   });
 }
 
-/** Resolves when the person starts doing something, which may need what waits. */
+/**
+ * Resolves when the person starts doing something, which may need what waits. A screen reader may send a
+ * click alone.
+ */
 function personActs(): Promise<unknown> {
   return new Promise((resolve) => {
-    for (const type of ['pointerdown', 'keydown']) {
+    for (const type of ['pointerdown', 'keydown', 'click']) {
       window.addEventListener(type, resolve, { once: true, capture: true });
     }
   });
