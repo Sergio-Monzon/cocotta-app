@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -10,12 +10,9 @@ const require = createRequire(import.meta.url);
 const STYLES = join(import.meta.dirname, '../../../src/shared/styles');
 const FONTS_CSS = readFileSync(join(STYLES, 'fonts.css'), 'utf8');
 
-/** The tokens of G1, as `packages/tokens` keeps them. */
+/** The tokens of G1, from their source: the CI runs these tests before it builds the package. */
 const TYPOGRAPHY = readFileSync(
-  join(
-    dirname(require.resolve('@cocotta/tokens/surface-colors.json')),
-    '../tokens/typography.json',
-  ),
+  join(import.meta.dirname, '../../../../../packages/tokens/tokens/typography.json'),
   'utf8',
 );
 
