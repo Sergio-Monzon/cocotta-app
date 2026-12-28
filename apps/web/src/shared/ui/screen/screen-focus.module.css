@@ -12,11 +12,6 @@
   font-weight: var(--cc-typography-h1-font-weight);
   line-height: var(--cc-typography-h1-line-height);
   letter-spacing: var(--cc-typography-h1-letter-spacing);
-  /* The soft, non-quirky cut of the serif (G1). These axes are not tokens. */
-  font-variation-settings:
-    'SOFT' 100,
-    'WONK' 0;
-  font-optical-sizing: auto;
 }
 
 /*

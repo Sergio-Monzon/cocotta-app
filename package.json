@@ -31,6 +31,7 @@
     "build:storybook": "pnpm tokens:build && pnpm --filter @cocotta/web run build-storybook",
     "build:api": "pnpm --filter @cocotta/api... run build",
     "build:web": "pnpm --filter @cocotta/web... run build",
+    "fonts:build": "node tools/build-title-font.mjs",
     "tokens:build": "pnpm --filter @cocotta/tokens run build",
     "openapi:generate": "pnpm build:api && pnpm --filter @cocotta/api run openapi:generate",
     "openapi:check": "pnpm build:api && pnpm --filter @cocotta/api run openapi:check",
@@ -65,6 +66,7 @@
     "lint-staged": "17.7.0",
     "prettier": "3.10.3",
     "stylelint": "18.2.0",
+    "subset-font": "2.10.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"

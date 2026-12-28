@@ -1,14 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 // Vite resolves each `url()` of `fonts.css` from the installed packages, and so does this test.
 const require = createRequire(import.meta.url);
 
-const FONTS_CSS = readFileSync(
-  join(import.meta.dirname, '../../../src/shared/styles/fonts.css'),
+const STYLES = join(import.meta.dirname, '../../../src/shared/styles');
+const FONTS_CSS = readFileSync(join(STYLES, 'fonts.css'), 'utf8');
+
+/** The tokens of G1, as `packages/tokens` keeps them. */
+const TYPOGRAPHY = readFileSync(
+  join(
+    dirname(require.resolve('@cocotta/tokens/surface-colors.json')),
+    '../tokens/typography.json',
+  ),
   'utf8',
 );
 
@@ -17,6 +24,7 @@ const FAMILIES = { 'Alacena Serif': 'fraunces', Figtree: 'figtree' } as const;
 
 interface Face {
   family: string;
+  weight: string;
   src: string;
   subset: string;
   unicodeRange: string;
@@ -29,8 +37,9 @@ function faces(css: string): Face[] {
     const src = /url\('([^']+)'\)/.exec(body)?.[1] ?? '';
     return {
       family: value('font-family').replaceAll("'", ''),
+      weight: value('font-weight'),
       src,
-      subset: /-(latin(?:-ext)?)-/.exec(src)?.[1] ?? '',
+      subset: /-(latin(?:-ext)?)[-.]/.exec(src)?.[1] ?? '',
       unicodeRange: value('unicode-range'),
     };
   });
@@ -81,18 +90,41 @@ describe('fonts.css', () => {
     }
   });
 
-  it('points Alacena Serif at Fraunces as published, with all its axes, and Figtree at its weights', () => {
+  // `tools/test/title-font.test.mjs` checks what is in these files.
+  it('points Alacena Serif at its own cut of Fraunces, and Figtree at its weights', () => {
     const files = Object.fromEntries(
       declared.map((face) => [`${face.family} ${face.subset}`, face.src]),
     );
 
     expect(files).toEqual({
-      'Alacena Serif latin': '@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2',
-      'Alacena Serif latin-ext':
-        '@fontsource-variable/fraunces/files/fraunces-latin-ext-full-normal.woff2',
+      'Alacena Serif latin': './fonts/alacena-serif-latin.woff2',
+      'Alacena Serif latin-ext': './fonts/alacena-serif-latin-ext.woff2',
       'Figtree latin': '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2',
       'Figtree latin-ext': '@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2',
     });
-    for (const src of Object.values(files)) expect(() => require.resolve(src)).not.toThrow();
+    for (const src of Object.values(files)) {
+      expect(() =>
+        src.startsWith('.') ? readFileSync(join(STYLES, src)) : require.resolve(src),
+      ).not.toThrow();
+    }
+  });
+
+  // The file has one weight, so the browser would make up any other one.
+  it('has the only weight that G1 gives to the titles', () => {
+    const { font, typography } = JSON.parse(TYPOGRAPHY) as {
+      font: { weight: Record<string, { $value: number }> };
+      typography: Record<string, { $value: { fontFamily: string; fontWeight: string } }>;
+    };
+    const weights = Object.values(typography)
+      .filter(({ $value }) => $value.fontFamily === '{font.family.heading}')
+      .map(
+        ({ $value }) => font.weight[$value.fontWeight.slice('{font.weight.'.length, -1)]?.$value,
+      );
+
+    expect(weights.length).toBeGreaterThan(0);
+    expect([...new Set(weights)]).toEqual([600]);
+    expect(
+      declared.filter(({ family }) => family === 'Alacena Serif').map(({ weight }) => weight),
+    ).toEqual(['600', '600']);
   });
 });
