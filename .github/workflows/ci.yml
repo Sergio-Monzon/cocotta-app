@@ -284,6 +284,20 @@ jobs:
         # what those packages ship, and each project counts against the free plan (ADR-0005).
         run: snyk test --all-projects --exclude=packages,e2e --severity-threshold=high
 
+      # `apps/api/.snyk` lets one vulnerability of node-fetch pass because it had no fixed version. This
+      # fails on the first Monday that there is a new one, so that the exception goes (ADR-0005).
+      - name: Has node-fetch published a new version?
+        if: github.event_name == 'schedule' && !cancelled()
+        env:
+          FLAGGED: 3.3.2
+        run: |
+          latest=$(npm view node-fetch dist-tags.latest)
+          if [ "$latest" != "$FLAGGED" ]; then
+            echo "::error title=node-fetch $latest is out::See whether it fixes SNYK-JS-NODEFETCH-24785707, upgrade, and remove its exception from apps/api/.snyk and this step."
+            exit 1
+          fi
+          echo "node-fetch is still at $FLAGGED, so the exception stays."
+
   deploy-settings:
     name: Deploy settings
     # Only a push to `main` deploys, and only after the three gates above (ADR-0007).

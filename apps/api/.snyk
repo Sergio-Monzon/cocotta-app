@@ -1,0 +1,15 @@
+# Vulnerabilities that the CI lets pass, each one with its reason and its last day (ADR-0005). Every
+# other one still stops it.
+version: v1.25.0
+ignore:
+  # Uncaught exception on a redirect whose address carries credentials: the server that is called can
+  # stop the process. Published on 2026-12-28 with no fixed version. The API only reaches node-fetch
+  # when google-auth-library asks Google for its credentials, so nobody else chooses who is called.
+  # Accepted by the PO on 2026-12-28 (D-NODEFETCH). Every Monday the CI looks for a new version, and
+  # fails when there is one: upgrade then, and take this and that step away.
+  SNYK-JS-NODEFETCH-24785707:
+    - firebase-admin > google-auth-library > gaxios > node-fetch:
+        reason: No fixed version. The API only calls Google with it (D-NODEFETCH, ADR-0005)
+        created: 2026-12-28T00:00:00.000Z
+        expires: 2027-01-27T00:00:00.000Z
+patch: {}
