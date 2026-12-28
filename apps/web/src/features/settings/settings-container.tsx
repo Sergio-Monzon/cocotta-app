@@ -15,10 +15,12 @@ import {
   markChangeAliasOpenedFromSettings,
   peekSavedAlias,
 } from '../change-alias/alias-state';
+import { clearSavedAvatar, peekSavedAvatar } from '../change-avatar/avatar-state';
 import {
   DELETE_ACCOUNT_PATH,
   DELETION_FROM_SETTINGS_STATE,
 } from '../delete-account/delete-account-route';
+import { loadProfile } from '../recipes/recipes';
 import { useSignOut } from '../session/use-sign-out';
 import { SIGN_IN_PATH, SIGNED_OUT_STATE } from '../sign-in/return-path';
 import { deviceZone } from '../sign-up/device-zone';
@@ -83,16 +85,35 @@ export function SettingsContainer({
   // The alias that c11 saved, handed over in memory, read once so that «Hecho:» stays while the page
   // is open. Then it is let go, so that a later visit of c10 never says it again.
   const [aliasDone] = useState(peekSavedAlias);
+  const [avatarDone] = useState(peekSavedAvatar);
   useEffect(() => {
     clearSavedAlias();
+    clearSavedAvatar();
   }, []);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // «Hecho:» arrives one render after the account, so that its live region is already on the page,
   // empty, when the message goes in, and a screen reader announces it.
   const [aliasShown, setAliasShown] = useState<string>();
+  const [avatarShown, setAvatarShown] = useState(false);
   useEffect(() => {
-    if (load.status === 'loaded' && aliasDone !== undefined) setAliasShown(aliasDone);
-  }, [load.status, aliasDone]);
+    if (load.status !== 'loaded') return;
+    if (aliasDone !== undefined) setAliasShown(aliasDone);
+    setAvatarShown(avatarDone);
+  }, [load.status, aliasDone, avatarDone]);
+  // Its own request, after the account: nothing else waits for it, and a failure only leaves its place
+  // empty.
+  const alias = load.status === 'loaded' ? load.account.alias : undefined;
+  const [hasProfile, setHasProfile] = useState<boolean>();
+  useEffect(() => {
+    if (alias === undefined) return;
+    let current = true;
+    void loadProfile({ client, reportError }, alias).then(({ kind }) => {
+      if (current && kind !== 'failed') setHasProfile(kind === 'loaded');
+    });
+    return () => {
+      current = false;
+    };
+  }, [client, reportError, alias]);
   const [answer, setAnswer] = useState<AnswerState>({});
   const [zone, setZone] = useState<ZoneState>({ saving: false });
   // The zone of the device is read once, as c4 does, so that the screen does not change by itself.
@@ -165,6 +186,8 @@ export function SettingsContainer({
     const { account: me } = load;
     account = {
       alias: me.alias,
+      avatar: me.avatar,
+      avatarDone: avatarShown,
       aliasChange: me.aliasChange,
       aliasDone: aliasShown,
       answer: answer.choosing ?? me.onboardingAnswer ?? undefined,
@@ -186,6 +209,7 @@ export function SettingsContainer({
       leaving={leaving}
       failed={failed}
       account={account}
+      hasProfile={hasProfile}
       loadFailureId={load.status === 'failed' ? load.errorId : undefined}
       onChangeAlias={markChangeAliasOpenedFromSettings}
       onDeleteAccount={() => {

@@ -1,0 +1,36 @@
+/* The same legend and help line as `RadioGroup`, next to which it goes in a sheet. G1 tokens only. */
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  padding: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+.help {
+  margin: 0;
+  margin-top: var(--cc-space-stack-2xs);
+  color: var(--cc-color-text-secondary);
+  font-family: var(--cc-typography-caption-font-family);
+  font-size: var(--cc-typography-caption-font-size);
+  font-weight: var(--cc-typography-caption-font-weight);
+  line-height: var(--cc-typography-caption-line-height);
+  letter-spacing: var(--cc-typography-caption-letter-spacing);
+}
+
+/* As many columns as fit, in rem, so one when the text is large. */
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: var(--cc-space-stack-md);
+  margin-top: var(--cc-space-stack-xs);
+}

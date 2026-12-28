@@ -4,7 +4,12 @@ export { ALIAS_CHANGE_INTERVAL_DAYS, aliasChangeWindow } from './alias/alias-cha
 export type { AliasChangeInput, AliasChangeWindow } from './alias/alias-change.js';
 export { ALIAS_MAX_LENGTH, ALIAS_MIN_LENGTH, parseAliasFormat } from './alias/alias-format.js';
 export type { AliasFormatResult, AliasFormatViolation } from './alias/alias-format.js';
-export { allergenReasons, ALLERGENS, declareAllergens } from './allergens/allergens.js';
+export {
+  allergenReasons,
+  ALLERGENS,
+  declareAllergens,
+  giveToUnknown,
+} from './allergens/allergens.js';
 export type {
   Allergen,
   AllergenDeclaration,
@@ -12,9 +17,16 @@ export type {
   AllergenSources,
   IngredientAllergens,
 } from './allergens/allergens.js';
+export { COLLECTION_LIMITS, parseCollection } from './collection/collection.js';
+export type {
+  CollectionFields,
+  CollectionResult,
+  CollectionViolation,
+} from './collection/collection.js';
 export { EMAIL_LOCAL_PART_MAX_LENGTH, EMAIL_MAX_LENGTH, parseEmail } from './email/email.js';
 export type { EmailResult, EmailViolation } from './email/email.js';
 export { ingredientKey } from './ingredient/ingredient-key.js';
+export { recipeSearchWords } from './recipe/recipe-search.js';
 export {
   checkInvitation,
   INVITATION_VALIDITY_HOURS,
@@ -47,6 +59,8 @@ export type {
   PasswordContext,
   PasswordViolation,
 } from './password/password-policy.js';
+export { needsAllergenReview, publicationGaps } from './recipe/publication.js';
+export type { PublicationGap, ReviewedLine } from './recipe/publication.js';
 export { DIFFICULTIES, parseRecipe, RECIPE_LIMITS, UNITS } from './recipe/recipe.js';
 export type {
   Difficulty,

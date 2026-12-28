@@ -2,7 +2,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { refuseTheSession, signInWith, uniqueId } from '../support/accounts';
-import { API_URL, EMULATOR_SIGN_UP_URL, HEALTH_URL, WEB_URL } from '../support/environment';
+import { API_URL, EMULATOR_SIGN_UP_URL, WEB_URL } from '../support/environment';
+import { answeredHome, PUBLIC_RECIPES_URL } from '../support/home';
+import { PHOTO } from '../support/recipes';
 import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
 
 // The four themes of G1, reached the way a person reaches them: through the preferences of the
@@ -15,32 +17,202 @@ const THEMES = [
   { name: 'dark 7:1', colorScheme: 'dark', contrast: 'more', enhanced: true },
 ] as const;
 
-// Each state of the page has its own colors, so each one is checked. The API's answer is held back
-// or refused here only to show a state: what those states mean is tested in `api-status.spec.ts`.
+/** A photo in the storage of Compose, which `publish` gives. */
+const PHOTO_URL = 'http://127.0.0.1:9000/recipe-photos/axe.png';
+
+/** A public recipe, as the API lists it. */
+const recipe = (
+  id: string,
+  title: string,
+  unknownIngredients = 0,
+  photo: string | null = null,
+) => ({
+  id,
+  title,
+  alias: unknownIngredients > 0 ? null : 'marta_cocina',
+  totalMinutes: 25,
+  difficulty: 'easy',
+  photo,
+  allergens:
+    unknownIngredients > 0
+      ? { status: 'not_declared' }
+      : { status: 'declared', allergens: ['gluten', 'milk'] },
+  unknownIngredients,
+});
+
+/** Answers the public lists for the API: what the page shows cannot depend on what is published. */
+async function publish(page: Page, recipes: readonly object[], next: string | null = null) {
+  await page.route(PHOTO_URL, (route) => route.fulfill({ contentType: 'image/png', body: PHOTO }));
+  await page.route(/\/public\/recipes(\?|$)/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: { recipes, next },
+    }),
+  );
+  await page.route(/\/public\/collections(\?|$)/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': WEB_URL },
+      json: {
+        collections: [
+          {
+            id: 'c1',
+            name: 'Para el horno',
+            alias: 'marta_cocina',
+            recipeCount: 5,
+            photo: PHOTO_URL,
+          },
+          {
+            id: 'c2',
+            name: 'Meriendas de domingo',
+            alias: 'dani_fogones',
+            recipeCount: 1,
+            photo: null,
+          },
+        ],
+        next,
+      },
+    }),
+  );
+}
+
+const PUBLISHED = [
+  recipe('1', 'Tarta de queso tostada', 0, PHOTO_URL),
+  recipe('2', 'Gazpacho de la huerta', 1),
+  recipe('3', 'Crema de calabaza asada'),
+  recipe('4', 'Pizza casera de beicon'),
+  recipe('5', 'Pollo con quinoa y brócoli'),
+];
+
+// Each state of the page has its own colors, so each one is checked. The API's answer is held back,
+// refused or given here only to show a state: what those states mean is tested in `home.spec.ts`.
 const STATES = [
   {
-    name: 'checking',
+    name: 'bringing the recipes of the home page',
     async reach(page: Page) {
-      await page.route(HEALTH_URL, () => {
+      await page.route(/\/public\/recipes/, () => {
         // Never answers, so the page stays in this state while axe looks at it.
       });
       await page.goto('/');
-      await expect(page.getByRole('status')).toContainText('comprobando');
+      await expect(page.getByRole('status')).toContainText('cargando recetas');
     },
   },
   {
-    name: 'answered',
+    name: 'showing the home page (h1)',
     async reach(page: Page) {
+      await publish(page, PUBLISHED);
       await page.goto('/');
-      await expect(page.getByRole('status')).toContainText('la API responde');
+      await expect(answeredHome(page)).toHaveText('Recetas');
     },
   },
   {
-    name: 'failed',
+    name: 'showing the collections of the home page (D-EXPLORETABS)',
     async reach(page: Page) {
-      await page.route(HEALTH_URL, (route) => route.abort('connectionrefused'));
+      await publish(page, PUBLISHED, 'more');
+      await page.goto('/explore/collections');
+      await expect(page.getByRole('button', { name: 'Ver más colecciones' })).toBeVisible();
+    },
+  },
+  {
+    name: 'showing the home page with nothing published (h3)',
+    async reach(page: Page) {
+      await publish(page, []);
+      await page.goto('/');
+      await expect(answeredHome(page)).toHaveText('Todavía no hay recetas');
+    },
+  },
+  {
+    name: 'on the home page, with its failure',
+    async reach(page: Page) {
+      await page.route(/\/public\/recipes/, (route) => route.abort('connectionrefused'));
       await page.goto('/');
       await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    name: 'on the whole of a list',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED, 'more');
+      await page.goto('/explore/quick');
+      await expect(page.getByRole('button', { name: 'Ver más' })).toBeVisible();
+    },
+  },
+  {
+    name: 'searching, with filters (b4)',
+    async reach(page: Page) {
+      await page.route(/\/public\/recipes\/search$/, (route) =>
+        route.fulfill({
+          headers: {
+            'access-control-allow-origin': WEB_URL,
+            'access-control-allow-headers': 'content-type',
+          },
+          json: { recipes: PUBLISHED.slice(2), next: null, total: 3 },
+        }),
+      );
+      await page.goto('/search');
+      await page.getByRole('button', { name: 'Filtros' }).click();
+      await page.getByRole('checkbox', { name: 'gluten' }).click();
+      await page.getByRole('button', { name: 'Ver recetas' }).click();
+      await expect(
+        page.getByRole('button', { name: 'Quitar el filtro: Excluir gluten' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'on the profile of an alias (u1)',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED);
+      await page.route(/\/public\/profiles\//, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': WEB_URL },
+          json: route.request().url().endsWith('/collections')
+            ? {
+                collections: [
+                  { id: 'oven', name: 'Para el horno', recipeCount: 5, photo: PHOTO_URL },
+                ],
+              }
+            : { alias: 'marta_cocina', avatar: { kind: 'initial' }, recipeCount: 5 },
+        }),
+      );
+      await page.goto('/@marta_cocina');
+      await expect(page.getByRole('link', { name: 'Recetas (5)' })).toBeVisible();
+      await page.getByRole('link', { name: 'Colecciones (1)' }).click();
+      await expect(page.getByRole('link', { name: /Para el horno/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'on a public collection of someone else (c11)',
+    async reach(page: Page) {
+      await publish(page, PUBLISHED);
+      await page.route(/\/public\/collections\/oven$/, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': WEB_URL },
+          json: {
+            id: 'oven',
+            name: 'Para el horno',
+            alias: 'marta_cocina',
+            description: 'Lo que hago los domingos.',
+            recipeCount: 1,
+          },
+        }),
+      );
+      await page.goto('/collections/oven');
+      await expect(page.getByText('Lo que hago los domingos.')).toBeVisible();
+    },
+  },
+  {
+    name: 'on a collection that is not available (c12)',
+    async reach(page: Page) {
+      await page.goto('/collections/6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f');
+      await expect(
+        page.getByRole('main').getByRole('link', { name: 'Iniciar sesión' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'on the profile of an alias that has none (u2)',
+    async reach(page: Page) {
+      await page.goto('/@nadie_nunca');
+      await expect(page.getByRole('heading', { name: 'Perfil no disponible' })).toBeVisible();
     },
   },
   // c1, «Iniciar sesión» (G2 § 15), at rest and in its states c2 and c3. Its behavior is tested in
@@ -261,8 +433,8 @@ const STATES = [
       await answerReadmeOnboarding();
       await page.goto('/sign-in');
       await signInWith(page, await readmeCredentials());
-      await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
-      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ajustes');
+      await page.getByRole('link', { name: 'Perfil', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
     },
   },
   // 17a, 17b (G2 § 4). Their behavior is tested in `onboarding.spec.ts`; here, only what each
@@ -298,8 +470,8 @@ const STATES = [
   {
     name: 'with the session expired (c15)',
     async reach(page: Page) {
-      // The status of the API, asked with the token on the home page, answers 401.
-      await page.route(HEALTH_URL, (route) =>
+      // The public recipes, asked with the token on the home page, answer 401.
+      await page.route(PUBLIC_RECIPES_URL, (route) =>
         route.request().headers().authorization === undefined
           ? route.continue()
           : refuseTheSession(route),
@@ -350,8 +522,58 @@ const STATES = [
     name: 'in the form of a recipe, with what is missing (rc7 to rc9)',
     async reach(page: Page) {
       await reachRecipes(page, '/recipes/new');
-      await page.getByRole('button', { name: 'Guardar la receta' }).click();
+      await page.getByRole('button', { name: 'Revisar y publicar' }).click();
       await expect(page.getByLabel('Título')).toBeFocused();
+    },
+  },
+  {
+    name: 'in the review of a recipe, with the box missing (D-PUBLISHFLOW)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}/review`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Revisar la receta');
+      await page.getByRole('button', { name: 'Publicar receta' }).click();
+      await expect(page.getByRole('checkbox')).toBeFocused();
+    },
+  },
+  // The collections (c1 to c9 of M4), whose behavior is tested in `collections.spec.ts`.
+  {
+    name: 'in «Tu recetario» (c1)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/cookbook');
+      await expect(page.getByRole('link', { name: /Cenas rápidas/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'in a collection (c7)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/collections/dinners');
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2);
+    },
+  },
+  {
+    name: 'changing a collection (c8)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/collections/dinners/edit');
+      await expect(page.getByLabel('Nombre')).toHaveValue('Cenas rápidas');
+    },
+  },
+  {
+    name: 'choosing the recipe that represents a collection (T7i)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/collections/dinners/edit');
+      await page.getByRole('radio', { name: 'Pública' }).check();
+      await page.getByRole('button', { name: 'Cambiar la foto' }).click();
+      await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
+      await atRest(page);
+    },
+  },
+  {
+    name: 'choosing the collections of a recipe (c5)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}`);
+      await page.getByRole('button', { name: 'Guardada en 1 colección' }).click();
+      await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(1);
+      await atRest(page);
     },
   },
   {
@@ -363,15 +585,30 @@ const STATES = [
       await field.fill('manteca');
       await expect(page.getByRole('option')).toHaveCount(3);
       await field.press('ArrowDown');
-      // The sheet moves in, and axe measures the contrast once it rests.
-      await page
-        .getByRole('dialog')
-        .evaluate((sheet) =>
-          Promise.all(sheet.getAnimations({ subtree: true }).map((move) => move.finished)),
-        );
+      await atRest(page);
+    },
+  },
+  {
+    name: 'how much of an ingredient (rc11)',
+    async reach(page: Page) {
+      await reachRecipes(page, '/recipes/new');
+      await page.getByRole('button', { name: 'Añadir un ingrediente' }).click();
+      await page.getByRole('dialog').getByRole('combobox').fill('manteca');
+      await page.getByRole('option').first().click();
+      await expect(page.getByText('¿Lleva otro alimento? Cambia el ingrediente.')).toBeVisible();
+      await atRest(page);
     },
   },
 ] as const;
+
+/** The sheet moves in, and axe measures the contrast once it rests. */
+async function atRest(page: Page): Promise<void> {
+  await page
+    .getByRole('dialog')
+    .evaluate((sheet) =>
+      Promise.all(sheet.getAnimations({ subtree: true }).map((move) => move.finished)),
+    );
+}
 
 /** A recipe as the API gives it, made up, with a declared allergen and an ingredient to look at. */
 const RECIPE = {
@@ -383,7 +620,6 @@ const RECIPE = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: [],
   ingredients: [
     {
       name: 'leche',
@@ -393,10 +629,12 @@ const RECIPE = {
       linked: true,
       contains: ['milk'],
       mayContain: [],
+      addedAllergens: [],
     },
   ],
   allergens: { status: 'declared', allergens: ['milk'] },
   photo: null,
+  published: false,
 };
 
 /**
@@ -405,11 +643,45 @@ const RECIPE = {
  */
 async function reachRecipes(page: Page, path: string): Promise<void> {
   const { id, title, totalMinutes, difficulty } = RECIPE;
-  const row = { id, title, totalMinutes, difficulty, hasSteps: true, photo: null };
+  const row = { id, title, totalMinutes, difficulty, hasSteps: true, photo: null, published: true };
+  const dinners = { id: 'dinners', name: 'Cenas rápidas', public: false, recipeCount: 2 };
   const found = { matchedName: null, contains: [], mayContain: [] };
   const answers: Record<string, object> = {
-    '/recipes': { recipes: [row, { ...row, id: 'other', hasSteps: false }] },
+    '/recipes': {
+      recipes: [row, { ...row, id: 'other', hasSteps: false, published: false }],
+      next: null,
+      total: 2,
+    },
     [`/recipes/${id}`]: RECIPE,
+    [`/recipes/${id}/collections`]: { collections: [{ ...dinners, hasRecipe: true }] },
+    '/collections': { collections: [dinners] },
+    '/collections/dinners': {
+      ...dinners,
+      description: 'Para los martes.',
+      recipes: [
+        {
+          id,
+          recipe: {
+            ...{ title, totalMinutes, difficulty },
+            alias: 'marta_cocina',
+            photo: null,
+            allergens: RECIPE.allergens,
+            unknownIngredients: 1,
+            own: true,
+            published: false,
+          },
+        },
+        { id: 'gone', recipe: null },
+      ],
+      next: null,
+    },
+    '/collections/dinners/covers': {
+      covers: [
+        { id, title, alias: 'marta_cocina', photo: `${WEB_URL}/favicon.ico` },
+        { id: 'other', title: 'Pisto', alias: null, photo: `${WEB_URL}/favicon.ico` },
+      ],
+      next: null,
+    },
     '/ingredients': {
       ingredients: [
         { ...found, name: 'Manteca de cerdo' },
@@ -440,7 +712,7 @@ async function reachDeletion(page: Page): Promise<void> {
   await page.goto('/sign-in');
   await signInWith(page, await readmeCredentials());
   await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
-  await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+  await page.getByRole('link', { name: 'Perfil', exact: true }).click();
   await page.getByRole('main').getByRole('link', { name: 'Borrar la cuenta' }).click();
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
 }
@@ -455,6 +727,7 @@ const UNVERIFIED_ACCOUNT = {
   // Any date: the contract asks for one, and c7 never shows it. Fixed, so the answer is the same.
   aliasChange: { allowed: false, firstAllowedOn: '2027-01-04' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
 
 /**

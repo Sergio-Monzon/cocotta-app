@@ -146,6 +146,20 @@ describe('FormPage', () => {
       expect(follows(lead, screen.getByRole('button', { name: 'First' }))).toBe(true);
     });
 
+    it('is the one of the screen itself when its message has marks of its own', () => {
+      renderScreen(
+        <FormPage
+          titleId="moderacion.reportar"
+          titleValues={{ tipo: 'receta' }}
+          lead={<strong>@marta</strong>}
+        >
+          {THREE_GROUPS}
+        </FormPage>,
+      );
+
+      expect(screen.getByText('@marta').parentElement?.className).toBe(styles.lead);
+    });
+
     it('is left out when the screen has none', () => {
       const { container } = renderScreen(<ReportPage lead={false}>{THREE_GROUPS}</ReportPage>);
 

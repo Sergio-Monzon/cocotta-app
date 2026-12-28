@@ -5,6 +5,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from 'react';
 import { useIntl } from 'react-intl';
@@ -49,6 +50,10 @@ interface SheetProps {
   /** The id in the catalog of its title, which names it. */
   titleId: MessageId;
   titleValues?: Record<string, string | number>;
+  /** The title itself, for a page that takes the focus to it when what the sheet holds changes. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
+  /** The `id` of the title in the page, for what the title also describes. */
+  titleElementId?: string;
   /**
    * The id in the catalog of a note under its title, in `body-sm`, which describes it, such as the
    * note of the settings sheet (G2 § 14).
@@ -63,6 +68,11 @@ interface SheetProps {
   children: ReactNode;
   /** Its buttons, at the end, one under the other, such as «Enviar reporte». */
   actions?: ReactNode;
+  /**
+   * Keeps `actions` in sight at the foot while the rest scrolls, for a sheet longer than a phone (b3 of
+   * M4). With large text or on a very low screen they scroll too, so that they do not cover the rest.
+   */
+  pinnedActions?: boolean;
 }
 
 /**
@@ -80,15 +90,19 @@ export function Sheet({
   open,
   titleId,
   titleValues,
+  titleRef,
+  titleElementId,
   descriptionId,
   onClose,
   children,
   actions,
+  pinnedActions = false,
 }: SheetProps) {
   const intl = useIntl();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const ownTitle = useRef<HTMLHeadingElement>(null);
+  const title = titleRef ?? ownTitle;
   const drag = useRef<Drag | null>(null);
   /** Whether the press that may end in a click on the scrim started on the scrim. */
   const fromScrim = useRef(false);
@@ -105,7 +119,7 @@ export function Sheet({
     title.current?.focus();
   });
 
-  const titleTextId = `${id}-title`;
+  const titleTextId = titleElementId ?? `${id}-title`;
   const descriptionTextId = `${id}-description`;
   const sheet = () => dialog.current as HTMLDialogElement;
 
@@ -202,7 +216,13 @@ export function Sheet({
           )}
           {children}
         </div>
-        {actions !== undefined && <div className={styles.actions}>{actions}</div>}
+        {actions !== undefined && (
+          <div
+            className={[styles.actions, pinnedActions && styles.pinned].filter(Boolean).join(' ')}
+          >
+            {actions}
+          </div>
+        )}
       </div>
     </dialog>
   );

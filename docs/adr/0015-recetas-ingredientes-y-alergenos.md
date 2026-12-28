@@ -20,7 +20,7 @@ Vocabulario:
 
 ### 1. La receta
 
-- **Se guarda a medias:** solo exige un título y un ingrediente, y no hay un estado «borrador» (D-RECIPELIMITS). Al publicar, M4 exigirá también los pasos, la dificultad y la declaración de alérgenos.
+- **Se guarda a medias:** solo exige un título y un ingrediente, y no hay un estado «borrador» (D-RECIPELIMITS). Al publicar se exigen también los pasos, la dificultad y revisar los alérgenos ([ADR-0018 § 2](0018-recetas-publicas.md#2-publicar)).
 - **Los límites** están en `RECIPE_LIMITS` (`packages/domain/src/recipe/recipe.ts`), y `parseRecipe` da todos los fallos a la vez, cada uno con su sitio.
 - **Cada ingrediente** lleva nombre, cantidad, unidad y nota, por separado (D-INGLINE). Así se podrán sumar en una lista de la compra.
 - **La dificultad la elige la persona** (D-DIFFICULTYAUTHOR). «Fácil» puede no significar lo mismo para todas; una frase por nivel lo reduce.
@@ -28,7 +28,7 @@ Vocabulario:
 
 ### 2. Los alérgenos
 
-- **Los de un ingrediente vinculado se declaran solos, y nadie los quita** (D-ALLERGENLOCK). Si sobran, es que el ingrediente es otro, como harina de maíz. La persona añade los que falten.
+- **Los de un ingrediente vinculado se declaran solos, y nadie los quita** (D-ALLERGENLOCK). Si sobran, es que el ingrediente es otro, como harina de maíz. La persona indica los de cada ingrediente que la lista no conoce ([ADR-0018 § 3](0018-recetas-publicas.md#3-los-alérgenos-de-un-ingrediente-desconocido), D-INGALLERGENS).
 - **La regla está en el dominio** (`declareAllergens`), y la API la aplica. La web solo la enseña.
 - **No declarar no es «no tiene»:** son dos estados con nombre propio, sin ningún `false` que se pueda leer mal.
 - **«Según la marca» no declara nada** (D-INGLABEL) **ni penaliza la receta** (D-BRANDNOTE, decisión del PO del 19/12/2026): depende del producto que compra cada persona.
@@ -52,6 +52,7 @@ Vocabulario:
   2. los que empiezan por el texto;
   3. los que tienen una palabra que empieza por él;
   4. los que se le parecen, por si hay un error al escribir (`pg_trgm`, a partir de 0,3).
+- **Si solo hay parecidos, da tres como mucho** (D-INGNAME, 27/12/2026). La opción de usar lo escrito va siempre detrás, y con siete parecidos no se veía. Con una errata, el ingrediente bueno sale el primero en los casos probados. No va delante, porque «harnia de trigo» perdería el gluten de la harina.
 - **«Manteca» ofrece la de cerdo y la mantequilla,** que lleva leche y es lo que significa en Argentina. Es la razón de ese 0,3: con 0,5 se pierde, y una prueba lo comprueba.
 - **No usa `unaccent`,** como decía el plan: la clave ya llega sin tildes desde el dominio, con la misma regla que vincula los ingredientes.
 - **Corregir la lista corrige también las recetas guardadas.** Un disparador vuelve a enlazar sus líneas cuando un nombre entra en la lista o pasa a otro ingrediente. Si un nombre se quita, sus líneas conservan el ingrediente y sus alérgenos.
@@ -71,13 +72,13 @@ Vocabulario:
 
 ### 5. La API de las recetas
 
-| Ruta                   | Qué hace                                           | Estados propios |
-| ---------------------- | -------------------------------------------------- | --------------- |
-| `GET /recipes`         | Todas las de la cuenta, la última guardada primero | 200             |
-| `POST /recipes`        | Crea una                                           | 201, 400        |
-| `GET /recipes/{id}`    | La lee, con los alérgenos que da hoy la lista      | 200, 404        |
-| `PUT /recipes/{id}`    | La sustituye entera                                | 200, 400, 404   |
-| `DELETE /recipes/{id}` | La borra para siempre                              | 204, 404        |
+| Ruta | Qué hace | Estados propios |
+| --- | --- | --- |
+| `GET /recipes` | Las de la cuenta, la última guardada primero, de 20 en 20 (ADR-0019) | 200, 400 |
+| `POST /recipes` | Crea una | 201, 400 |
+| `GET /recipes/{id}` | La lee, con los alérgenos que da hoy la lista | 200, 404 |
+| `PUT /recipes/{id}` | La sustituye entera | 200, 400, 404 |
+| `DELETE /recipes/{id}` | La borra para siempre | 204, 404 |
 
 - **Todas piden sesión y el correo verificado.** La cuenta sale de la sesión, nunca de la petición.
 - **404 `RECIPE_NOT_FOUND`,** el mismo para una receta de otra persona, una que no existe y un identificador mal escrito. Así nadie averigua si existe una ajena.
@@ -85,8 +86,8 @@ Vocabulario:
 - **La petición no puede decir qué alérgenos tiene un ingrediente** ni si está vinculado: un campo de más responde 400.
 - **Guardar empieza por el `UPDATE`,** que bloquea la fila. Otra versión guardada a la vez espera, y nunca se mezclan los ingredientes de las dos.
 - **`PUT` entra en CORS** (ADR-0002).
-- **Sin tope de recetas por cuenta** (D-NORECIPECAP, decisión del PO del 20/12/2026). La revisión de seguridad de M3 propuso 500, porque la cuenta del README es pública y un guion podría llenar el gigabyte de Neon. El PO lo rechaza: el remedio va por límites de peticiones y avisos de gasto, no por un tope que también notaría una persona. La lista no tiene páginas: con 500 recetas tarda unos 100 ms.
-- **Borrar la cuenta borra sus recetas,** que en M3 son todas privadas (`ON DELETE CASCADE`). M4 decide qué pasa con las públicas (D-DELETE).
+- **Sin tope de recetas por cuenta** (D-NORECIPECAP, decisión del PO del 20/12/2026). La revisión de seguridad de M3 propuso 500, porque la cuenta del README es pública y un guion podría llenar el gigabyte de Neon. El PO lo rechaza: el remedio va por límites de peticiones y avisos de gasto, no por un tope que también notaría una persona. La lista no tenía páginas: con 500 recetas tardaba unos 100 ms. Desde M4 va de 20 en 20, porque lo que pesaba era el largo de la página (ADR-0019).
+- **Borrar la cuenta borra sus recetas privadas.** Las públicas se quedan, sin cuenta ([ADR-0018 § 5](0018-recetas-publicas.md#5-borrar-la-cuenta)).
 
 ### 6. Lo que no se guardó (D-FORMRECOVERY)
 
@@ -117,7 +118,7 @@ Vocabulario:
 - **Cambiar `ingredientKey` pide una migración** que vuelva a calcular las claves guardadas.
 - **Letras de otro alfabeto que parecen latinas** dejan el ingrediente sin vincular. Solo ocurre a propósito, y la ficha lo enseña como texto libre.
 - **Un ingrediente de texto libre no declara nada,** y la web lo avisa en el formulario y en la ficha: «Contiene: leche» solo, junto a un pan que nadie conoce, se leería como la lista entera (D-ALLERGENDOUBT, decisión del PO del 19/12/2026).
-  - Las casillas para marcar alérgenos solo se ofrecen con algún ingrediente fuera de la lista.
+  - Desde M4, los alérgenos se indican en cada ingrediente fuera de la lista, y no para toda la receta (ADR-0018 § 3).
   - El aviso no se va aunque la persona marque algo: eso suma lo que ella sabe y no confirma nada.
   - En M4, el filtro «Excluir alérgenos» no enseñará recetas con ingredientes fuera de la lista.
 - **Dos pestañas con la misma receta:** gana la última que guarda. Se acepta, porque solo la edita una persona.

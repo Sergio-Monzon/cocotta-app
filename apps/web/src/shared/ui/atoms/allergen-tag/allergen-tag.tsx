@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useIntl, type IntlShape } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
@@ -45,12 +46,17 @@ const SPICE_LEVELS = {
 export type SpiceLevel = keyof typeof SPICE_LEVELS;
 
 /** What the tag says, as G2 § 10 draws it. */
-export type AllergenTagProps =
+export type AllergenTagProps = {
+  /** Only its icon and its text, without its box nor its band: for a list, where several are together. */
+  plain?: boolean;
+} & (
   | {
       /** «Contiene: {lista}», with the allergens that the recipe declares, as 23a. */
       kind: 'contains';
       /** At least one, in the order that the page gives. */
       allergens: readonly Allergen[];
+      /** «… Puede haber más», in the card of a recipe with an ingredient that Cocotta does not know. */
+      more?: boolean;
     }
   | {
       /** «Sin alérgenos declarados por quien publicó la receta», as 23d, in the same neutral form. */
@@ -59,16 +65,21 @@ export type AllergenTagProps =
       unpublished?: boolean;
     }
   | {
+      /** «No sabemos si lleva alérgenos», when nothing is declared and some ingredient is unknown. */
+      kind: 'unknown';
+    }
+  | {
       /** «Picante: {n}», the spice of the recipe (D-SPICE). */
       kind: 'spice';
       level: SpiceLevel;
-    };
+    }
+);
 
 /** The icon, the band and the text that a tag draws. */
 interface Drawing {
   icon: IconName;
   band: string | undefined;
-  text: string;
+  text: ReactNode;
 }
 
 /**
@@ -76,7 +87,10 @@ interface Drawing {
  * such as a control of Storybook or data, and throws its coded error for what it does not know.
  */
 const KINDS = {
-  contains(intl: IntlShape, { allergens }: { allergens?: readonly unknown[] }): Drawing {
+  contains(
+    intl: IntlShape,
+    { allergens, more }: { allergens?: readonly unknown[]; more?: unknown },
+  ): Drawing {
     if (allergens === undefined || allergens.length === 0) {
       throw new CodedError(CODES.ALLERGEN_TAG_WITHOUT_ALLERGENS);
     }
@@ -91,7 +105,10 @@ const KINDS = {
     return {
       icon: 'alergeno',
       band: styles.allergen,
-      text: intl.formatMessage({ id: 'alergenos.contiene' }, { lista }),
+      text: intl.formatMessage(
+        { id: more === true ? 'alergenos.contiene.mas' : 'alergenos.contiene' },
+        { lista, mas: (words: ReactNode) => <span className={styles.more}>{words}</span> },
+      ),
     };
   },
   none(intl: IntlShape, { unpublished }: { unpublished?: unknown }): Drawing {
@@ -101,6 +118,13 @@ const KINDS = {
       text: intl.formatMessage({
         id: unpublished === true ? 'receta.alergenos.ninguno' : 'alergenos.ninguno',
       }),
+    };
+  },
+  unknown(intl: IntlShape): Drawing {
+    return {
+      icon: 'alergeno',
+      band: styles.allergen,
+      text: intl.formatMessage({ id: 'alergenos.sin_saber' }),
     };
   },
   spice(intl: IntlShape, { level }: { level?: unknown }): Drawing {
@@ -130,8 +154,17 @@ export function AllergenTag(props: AllergenTagProps) {
     allergens?: readonly unknown[];
     level?: unknown;
     unpublished?: unknown;
+    more?: unknown;
   } = props;
   const { icon, band, text } = KINDS[props.kind](intl, loose);
+  if (props.plain === true) {
+    return (
+      <span className={styles.plain}>
+        <Icon name={icon} />
+        <span>{text}</span>
+      </span>
+    );
+  }
   return (
     <span className={styles.tag}>
       <span className={[styles.band, band].join(' ')} aria-hidden="true" />

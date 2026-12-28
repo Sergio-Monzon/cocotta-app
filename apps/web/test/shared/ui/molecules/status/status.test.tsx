@@ -77,7 +77,7 @@ describe('Status', () => {
   // G2 § 0.5: the node of the live region is on the page before its text changes, so a screen reader
   // announces the change. Also when an error follows a polite message in the same place.
   it('puts a message that arrives later in a live region that was already on the page', () => {
-    const { rerender } = renderStatus('info', <FormattedMessage id="api.estado.cargando" />);
+    const { rerender } = renderStatus('info', <FormattedMessage id="explorar.cargando" />);
     const alert = screen.getByRole('alert');
 
     rerender(
@@ -100,6 +100,25 @@ describe('Status', () => {
 
     expect(() => renderStatus(unknown, RECEIVED)).toThrow(CodedError);
     expect(() => renderStatus(unknown, RECEIVED)).toThrow(CODES.STATUS_TONE_UNKNOWN);
+  });
+
+  // One that another place of the page has just said would be heard twice.
+  it('shows a quiet message outside the live regions, and announces it once it is not', () => {
+    const status = (quiet: boolean) => (
+      <AppIntlProvider>
+        <Status tone="error" quiet={quiet}>
+          <FormattedMessage id="onboarding.error" />
+        </Status>
+      </AppIntlProvider>
+    );
+    const { rerender } = render(status(true));
+    expect(screen.getByText(/elige una opción para continuar/)).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toBe('');
+    expect(screen.getByRole('status').textContent).toBe('');
+
+    rerender(status(false));
+
+    expect(screen.getByRole('alert').textContent).toBe('Error: elige una opción para continuar.');
   });
 
   it('gives its message the id that a button points to', () => {

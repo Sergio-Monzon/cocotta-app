@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 
 import { HEALTH_URL, WEB_URL } from '../support/environment';
+import { expectAnsweredHome, PUBLIC_RECIPES_URL } from '../support/home';
 
 // Same machine, another port, so another origin, and one that `compose.yaml` does not list. The
 // port is fixed so that the origin can be named: adding it to the allowlist must fail this test.
@@ -36,13 +37,13 @@ async function startOutsideOrigin(): Promise<{ url: string; close: () => Promise
 // (ADR-0002). Only a browser can show this: `curl` reads the answer from anywhere.
 test.describe('CORS in the browser', () => {
   test("lets the web's own origin read the answer", async ({ page }) => {
-    const answer = page.waitForResponse(HEALTH_URL, { timeout: 30_000 });
+    const answer = page.waitForResponse(PUBLIC_RECIPES_URL, { timeout: 30_000 });
 
     await page.goto('/');
 
     // The API names the exact origin of the web, never a wildcard.
     expect((await answer).headers()['access-control-allow-origin']).toBe(WEB_URL);
-    await expect(page.getByRole('status')).toHaveText('Hecho: la API responde: ok.');
+    await expectAnsweredHome(page);
   });
 
   test('stops a page from another origin from reading the answer', async ({ page }) => {

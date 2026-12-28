@@ -8,21 +8,41 @@ import {
 } from '../features/accessibility-settings/accessibility-settings-container';
 import { createAccessibilitySheetOpener } from '../features/accessibility-settings/accessibility-sheet-opener';
 import { createAccessibilitySync } from '../features/accessibility-sync/accessibility-sync';
-import { ApiStatusContainer } from '../features/api-status/api-status-container';
 import { CHANGE_ALIAS_PATH } from '../features/change-alias/alias-state';
+import { AVATAR_PATH, AVATAR_PATHS } from '../features/change-avatar/avatar-state';
 import {
   CONFIRM_DELETION_PATH,
   DELETE_ACCOUNT_PATH,
 } from '../features/delete-account/delete-account-route';
 import { EmailLinkRoute } from '../features/email-action/email-link-route';
 import {
+  COLLECTION_PATH,
+  collectionHref,
+  COOKBOOK_PATH,
+  EDIT_COLLECTION_PATH,
+  NEW_COLLECTION_PATH,
+} from '../features/collections/collection-routes';
+import { CardBack } from '../features/recipes/card-back';
+import { HomeContainer } from '../features/recipes/home-container';
+import {
   EDIT_RECIPE_PATH,
-  NEW_RECIPE_PATH,
+  EDIT_RECIPE_PATHS,
+  EXPLORE_LATEST_PATH,
+  EXPLORE_PATH,
+  EXPLORE_QUICK_PATH,
+  NEW_RECIPE_PATHS,
+  PROFILE_PATH,
   RECIPE_PATH,
   recipeHref,
   RECIPES_PATH,
+  REVIEW_RECIPE_PATH,
+  screenOf,
+  SEARCH_PATH,
+  stepOf,
 } from '../features/recipes/recipe-routes';
+import { ReviewBack } from '../features/recipes/review-back';
 import { SessionSlotContainer } from '../features/session/session-slot-container';
+import { SignedOutTabView } from '../features/session/signed-out-tab-view';
 import {
   AUTH_ACTION_PATH,
   ONBOARDING_PATH,
@@ -37,9 +57,9 @@ import { AppIntlProvider } from '../shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../shared/observability/report-errors';
 import type { Session } from '../shared/session/session';
 import { SessionProvider, useSession } from '../shared/session/session-provider';
-import { ButtonLink } from '../shared/ui/atoms/button-link/button-link';
 import { IconLink } from '../shared/ui/atoms/icon-link/icon-link';
-import { ScreenFocus, ScreenTitle } from '../shared/ui/screen/screen-focus';
+import { ScreenFocus } from '../shared/ui/screen/screen-focus';
+import { AppTabs } from './app-tabs';
 import styles from './app.module.css';
 import { ExpiredSessionGate, GuestRoute, RequireSession, UnverifiedEmailGate } from './route-guard';
 
@@ -87,9 +107,49 @@ const MyRecipesContainer = lazy(() =>
     default: module.MyRecipesContainer,
   })),
 );
-const RecipeContainer = lazy(() =>
-  import('../features/recipes/recipe-container').then((module) => ({
-    default: module.RecipeContainer,
+const CookbookContainer = lazy(() =>
+  import('../features/collections/cookbook-container').then((module) => ({
+    default: module.CookbookContainer,
+  })),
+);
+const CollectionPage = lazy(() =>
+  import('../features/collections/collection-page').then((module) => ({
+    default: module.CollectionPage,
+  })),
+);
+const NewCollectionContainer = lazy(() =>
+  import('../features/collections/collection-form-container').then((module) => ({
+    default: module.NewCollectionContainer,
+  })),
+);
+const EditCollectionContainer = lazy(() =>
+  import('../features/collections/collection-form-container').then((module) => ({
+    default: module.EditCollectionContainer,
+  })),
+);
+const RecipePage = lazy(() =>
+  import('../features/recipes/recipe-page').then((module) => ({
+    default: module.RecipePage,
+  })),
+);
+const QuickRecipesContainer = lazy(() =>
+  import('../features/recipes/quick-recipes-container').then((module) => ({
+    default: module.QuickRecipesContainer,
+  })),
+);
+const SearchContainer = lazy(() =>
+  import('../features/recipes/search-container').then((module) => ({
+    default: module.SearchContainer,
+  })),
+);
+const ProfileContainer = lazy(() =>
+  import('../features/recipes/profile-container').then((module) => ({
+    default: module.ProfileContainer,
+  })),
+);
+const ChangeAvatarContainer = lazy(() =>
+  import('../features/change-avatar/change-avatar-container').then((module) => ({
+    default: module.ChangeAvatarContainer,
   })),
 );
 const NewRecipeContainer = lazy(() =>
@@ -154,10 +214,31 @@ function HeaderAccessibility(props: Omit<AccessibilitySettingsContainerProps, 'w
   return <AccessibilitySettingsContainer {...props} withAccount={signedIn} />;
 }
 
-/** The way to «Mis recetas» from the home page, with a session, until M4 brings the tab bar (§ 16). */
-function HomeRecipes() {
+/**
+ * «Volver» of the page of a recipe: to the card that opened it or, from anywhere else, to «Mis recetas»,
+ * or home for whoever has none.
+ */
+function RecipeBack() {
+  const signedOut = useSession().status === 'signed-out';
+  return <CardBack fallback={signedOut ? '/' : RECIPES_PATH} />;
+}
+
+/** The same, of a collection: from anywhere else, to «Tu recetario». */
+function CollectionBack() {
+  const signedOut = useSession().status === 'signed-out';
+  return <CardBack fallback={signedOut ? '/' : COOKBOOK_PATH} />;
+}
+
+/** «Volver» of what hangs from «Tu recetario», which only whoever is signed in has. */
+function CookbookBack() {
   if (useSession().status !== 'signed-in') return null;
-  return <ButtonLink href={RECIPES_PATH} labelId="recetas.titulo" icon="book" size="detail" />;
+  return <IconLink href={COOKBOOK_PATH} name="atras" labelId="comun.volver" />;
+}
+
+/** «Volver» of «Tu imagen», to «Perfil», and of «Tu foto», to «Tu imagen». */
+function AvatarBack({ onPhoto }: { onPhoto: boolean }) {
+  if (useSession().status !== 'signed-in') return null;
+  return <CardBack fallback={onPhoto ? AVATAR_PATH : SETTINGS_PATH} />;
 }
 
 export function App({ apiClient, session, reportError }: AppProps) {
@@ -171,25 +252,45 @@ export function App({ apiClient, session, reportError }: AppProps) {
     <AppIntlProvider>
       <SessionProvider session={session}>
         <Router aroundNav={replaceSamePage}>
-          <ScreenFocus>
+          <ScreenFocus screenOf={screenOf}>
             <div className={styles.page}>
               {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
-                  session and «Accesibilidad» (G2 § 15, c16). On Ajustes, «Volver» at the top left
-                  (G2 § 15, c10), which goes to the screen above, home while Perfil has nothing
-                  else (D-SETTINGSMIN): a fixed place, so a link and not a button. */}
+                  session and «Accesibilidad» (G2 § 15, c16). */}
               <header className={styles.header}>
-                <Route path={SETTINGS_PATH}>
-                  <IconLink href="/" name="atras" labelId="comun.volver" />
-                </Route>
-                {/* And on the page of a recipe and on a new one, which goes to «Mis recetas» (G2
-                    § 16, rc4 and rc7), and on the form that changes one, which goes to its page. */}
+                {/* «Volver», on what is under a tab: on the page of a recipe and on a new one, which
+                    goes to «Mis recetas» (G2 § 16, rc4 and rc7), and on the form that changes one,
+                    which goes to its page. The review goes back to the screen that opened it. */}
                 <Route path={RECIPE_PATH}>
-                  <IconLink href={RECIPES_PATH} name="atras" labelId="comun.volver" />
+                  <RecipeBack />
+                </Route>
+                {[PROFILE_PATH, EXPLORE_QUICK_PATH].map((path) => (
+                  <Route key={String(path)} path={path}>
+                    <CardBack fallback="/" />
+                  </Route>
+                ))}
+                {/* What hangs from «Tu recetario» goes back to it, and the form that changes a
+                    collection, to its page. */}
+                {[RECIPES_PATH, NEW_COLLECTION_PATH].map((path) => (
+                  <Route key={path} path={path}>
+                    <CookbookBack />
+                  </Route>
+                ))}
+                <Route path={COLLECTION_PATH}>
+                  {({ id }) => id !== 'new' && <CollectionBack />}
+                </Route>
+                <Route path={EDIT_COLLECTION_PATH}>
+                  {({ id }) => (
+                    <IconLink href={collectionHref(id)} name="atras" labelId="comun.volver" />
+                  )}
                 </Route>
                 <Route path={EDIT_RECIPE_PATH}>
                   {({ id }) => (
                     <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
                   )}
+                </Route>
+                <Route path={REVIEW_RECIPE_PATH}>{({ id }) => <ReviewBack id={id} />}</Route>
+                <Route path={AVATAR_PATHS}>
+                  {({ step }) => <AvatarBack onPhoto={step !== undefined} />}
                 </Route>
                 <RouteLink href="/" className={styles.home}>
                   <FormattedMessage id="app.name" />
@@ -213,14 +314,14 @@ export function App({ apiClient, session, reportError }: AppProps) {
                   >
                     <UnverifiedEmailGate>
                       <Switch>
-                        <Route path="/">
-                          <div className={styles.screen}>
-                            <ScreenTitle home>
-                              <FormattedMessage id="app.name" />
-                            </ScreenTitle>
-                            <HomeRecipes />
-                            <ApiStatusContainer client={apiClient} reportError={reportError} />
-                          </div>
+                        <Route path={EXPLORE_PATH}>
+                          {({ view }) => (
+                            <HomeContainer
+                              inCollections={view !== undefined}
+                              client={apiClient}
+                              reportError={reportError}
+                            />
+                          )}
                         </Route>
                         <Route path={SIGN_IN_PATH}>
                           <GuestRoute>
@@ -272,11 +373,11 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             )}
                           </EmailLinkRoute>
                         </Route>
-                        {/* c10, Perfil › Ajustes, which «Perfil» opens (D-SETTINGSMIN): only an
+                        {/* c10 and u3, which the tab «Perfil» opens: only an
                             account whose email is verified gets past `UnverifiedEmailGate`. It
                             opens the sheet of the header, never one of its own (D-ACCSYNC). */}
                         <Route path={SETTINGS_PATH}>
-                          <RequireSession>
+                          <RequireSession signedOut={<SignedOutTabView path={SETTINGS_PATH} />}>
                             <SettingsContainer
                               client={apiClient}
                               reportError={reportError}
@@ -287,6 +388,19 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         {/* c11, which «Cambiar el alias» of c10 opens, also in the account of the README,
                             whose change the API refuses when it is saved (D-READMEALIASWEB). Without
                             «Volver» in the header: G2 draws «Cancelar» for the way back. */}
+                        {/* a2 to a5 of M4, one route, so that what is checked and the photo stay from
+                            one to the other. */}
+                        <Route path={AVATAR_PATHS}>
+                          {({ step }) => (
+                            <RequireSession>
+                              <ChangeAvatarContainer
+                                client={apiClient}
+                                reportError={reportError}
+                                step={step}
+                              />
+                            </RequireSession>
+                          )}
+                        </Route>
                         <Route path={CHANGE_ALIAS_PATH}>
                           <RequireSession>
                             <ChangeAliasContainer client={apiClient} reportError={reportError} />
@@ -309,11 +423,41 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             />
                           </RequireSession>
                         </Route>
-                        {/* «Mis recetas» and the page of a recipe (G2 § 16), which only their author
-                            sees: the API answers the same to a recipe of someone else as to one that
-                            never was. */}
-                        <Route path={RECIPES_PATH}>
+                        {/* «Tu recetario» (c1 of M4), which the tab «Recetario» opens. */}
+                        <Route path={COOKBOOK_PATH}>
+                          <RequireSession signedOut={<SignedOutTabView path={COOKBOOK_PATH} />}>
+                            <CookbookContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        {/* Before the page of a collection, whose pattern would take it for an id. */}
+                        <Route path={NEW_COLLECTION_PATH}>
                           <RequireSession>
+                            <NewCollectionContainer client={apiClient} reportError={reportError} />
+                          </RequireSession>
+                        </Route>
+                        <Route path={EDIT_COLLECTION_PATH}>
+                          {({ id }) => (
+                            <RequireSession>
+                              <EditCollectionContainer
+                                key={id}
+                                id={id}
+                                client={apiClient}
+                                reportError={reportError}
+                              />
+                            </RequireSession>
+                          )}
+                        </Route>
+                        {/* It needs no session, as the page of a recipe: whoever did not make it sees it
+                            if it is public (ADR-0019 § 4). */}
+                        <Route path={COLLECTION_PATH}>
+                          {({ id }) => (
+                            <CollectionPage id={id} client={apiClient} reportError={reportError} />
+                          )}
+                        </Route>
+                        {/* «Mis recetas» (G2 § 16). The page of a recipe, below, needs no session: whoever did
+                            not write it sees it if it is public (ADR-0018 § 7). */}
+                        <Route path={RECIPES_PATH}>
+                          <RequireSession signedOut={<SignedOutTabView path={RECIPES_PATH} />}>
                             <MyRecipesContainer
                               client={apiClient}
                               reportError={reportError}
@@ -321,22 +465,28 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             />
                           </RequireSession>
                         </Route>
-                        {/* Before the page of a recipe, whose pattern would take it for an id. */}
-                        <Route path={NEW_RECIPE_PATH}>
-                          <RequireSession>
-                            <NewRecipeContainer
-                              client={apiClient}
-                              reportError={reportError}
-                              accountId={session.accountId}
-                            />
-                          </RequireSession>
+                        {/* Before the page of a recipe, whose pattern would take it for an id. The
+                            form and its review are one route, so that what is written stays from one
+                            to the other (D-PUBLISHFLOW). */}
+                        <Route path={NEW_RECIPE_PATHS}>
+                          {({ step }) => (
+                            <RequireSession>
+                              <NewRecipeContainer
+                                step={stepOf(step)}
+                                client={apiClient}
+                                reportError={reportError}
+                                accountId={session.accountId}
+                              />
+                            </RequireSession>
+                          )}
                         </Route>
-                        <Route path={EDIT_RECIPE_PATH}>
-                          {({ id }) => (
+                        <Route path={EDIT_RECIPE_PATHS}>
+                          {({ id = '', step }) => (
                             <RequireSession>
                               <EditRecipeContainer
                                 key={id}
                                 id={id}
+                                step={stepOf(step)}
                                 client={apiClient}
                                 reportError={reportError}
                                 accountId={session.accountId}
@@ -346,16 +496,29 @@ export function App({ apiClient, session, reportError }: AppProps) {
                         </Route>
                         <Route path={RECIPE_PATH}>
                           {({ id }) => (
-                            <RequireSession>
-                              {/* By its id, so that another recipe starts from nothing. */}
-                              <RecipeContainer
-                                key={id}
-                                id={id}
-                                client={apiClient}
-                                reportError={reportError}
-                                accountId={session.accountId}
-                              />
-                            </RequireSession>
+                            <RecipePage id={id} client={apiClient} reportError={reportError} />
+                          )}
+                        </Route>
+                        <Route path={EXPLORE_LATEST_PATH}>
+                          <Redirect to="/" replace />
+                        </Route>
+                        <Route path={EXPLORE_QUICK_PATH}>
+                          <QuickRecipesContainer client={apiClient} reportError={reportError} />
+                        </Route>
+                        {/* b1 of M4, for anyone. What it searches is never in the address (ADR-0018 § 8). */}
+                        <Route path={SEARCH_PATH}>
+                          <SearchContainer client={apiClient} reportError={reportError} />
+                        </Route>
+                        {/* The public profile of an alias, for anyone (ADR-0018 § 7). */}
+                        <Route path={PROFILE_PATH}>
+                          {({ alias = '', view }) => (
+                            <ProfileContainer
+                              key={alias}
+                              alias={alias}
+                              inCollections={view !== undefined}
+                              client={apiClient}
+                              reportError={reportError}
+                            />
                           )}
                         </Route>
                         {/* 17a, the question of onboarding (D-ONBOARDINGROUTE): only an account
@@ -386,6 +549,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                 </Suspense>
               </main>
             </div>
+            <AppTabs />
           </ScreenFocus>
         </Router>
       </SessionProvider>

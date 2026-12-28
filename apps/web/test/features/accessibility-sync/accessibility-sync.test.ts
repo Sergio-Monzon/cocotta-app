@@ -43,6 +43,7 @@ function account(accessibility: AccessibilityChoices | null) {
     onboardingAnswer: 'gusto',
     aliasChange: { allowed: true, firstAllowedOn: '2026-12-03' },
     accessibility,
+    avatar: { kind: 'initial' },
   };
 }
 

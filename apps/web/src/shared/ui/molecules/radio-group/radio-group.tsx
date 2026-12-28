@@ -1,9 +1,10 @@
 import { useId } from 'react';
-import { useIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CodedError } from '../../../errors/coded-error';
 import { CODES } from '../../../errors/codes';
 import type { MessageId } from '../../../i18n/message-ids';
+import { Status } from '../status/status';
 import styles from './radio-group.module.css';
 
 /** One option of the group: its value for the page, and its text from the catalog. */
@@ -23,12 +24,19 @@ interface RadioGroupProps<Value extends string | number> {
   legendId: MessageId;
   /** The id of the help line under the legend, which describes the group. */
   helpId?: MessageId | undefined;
+  /**
+   * The id of what is wrong, such as that the page needs one chosen. It describes the group: no option
+   * of it is wrong.
+   */
+  errorId?: MessageId | undefined;
   /** The options, in the order in which G2 gives them. */
   options: readonly RadioOption<Value>[];
   /** The value of the chosen option, which the page keeps; `undefined` while there is none. */
   value: Value | undefined;
   /** Receives the value of the option that a press or an arrow key chooses. */
   onChange: (value: Value) => void;
+  /** Puts the options in as many columns as fit, for short ones, such as the times of a search. */
+  columns?: boolean | undefined;
 }
 
 /**
@@ -43,9 +51,11 @@ interface RadioGroupProps<Value extends string | number> {
 export function RadioGroup<Value extends string | number>({
   legendId,
   helpId,
+  errorId,
   options,
   value,
   onChange,
+  columns = false,
 }: RadioGroupProps<Value>) {
   const intl = useIntl();
   const id = useId();
@@ -57,11 +67,16 @@ export function RadioGroup<Value extends string | number>({
     return text;
   });
   const helpTextId = `${id}-help`;
+  const errorTextId = `${id}-error`;
+  const describedBy = [
+    helpId === undefined ? undefined : helpTextId,
+    errorId === undefined ? undefined : errorTextId,
+  ].filter((one) => one !== undefined);
 
   return (
     <fieldset
       className={styles.group}
-      aria-describedby={helpId === undefined ? undefined : helpTextId}
+      aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
     >
       <legend className={styles.legend}>{intl.formatMessage({ id: legendId })}</legend>
       {helpId !== undefined && (
@@ -69,7 +84,7 @@ export function RadioGroup<Value extends string | number>({
           {intl.formatMessage({ id: helpId })}
         </p>
       )}
-      <div className={styles.options}>
+      <div className={[styles.options, columns && styles.columns].filter(Boolean).join(' ')}>
         {options.map((option, index) => (
           <label key={String(option.value)} className={styles.option}>
             <input
@@ -96,6 +111,11 @@ export function RadioGroup<Value extends string | number>({
             </span>
           </label>
         ))}
+      </div>
+      <div className={errorId === undefined ? undefined : styles.error}>
+        <Status tone="error" id={errorTextId}>
+          {errorId !== undefined && <FormattedMessage id={errorId} />}
+        </Status>
       </div>
     </fieldset>
   );

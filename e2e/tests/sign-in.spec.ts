@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { API_URL, EMULATOR_SIGN_UP_URL, WEB_URL } from '../support/environment';
 import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
+import { expectAnsweredHome } from '../support/home';
 
 // c1, «Iniciar sesión» (G2 § 15), with the web SDK against the Auth emulator of Compose and the API.
 // No service worker: these tests are about the screen and the session, and the worker has its own.
@@ -66,8 +67,8 @@ test.describe('Signing in', () => {
     await expect(
       page.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' }),
     ).toHaveCount(0);
-    // The home page asks for the status of the API with the token too, so it is preflighted.
-    await expect(page.getByRole('status')).toHaveText('Hecho: la API responde: ok.');
+    // The home page asks for its recipes with the token too, so they are preflighted.
+    await expectAnsweredHome(page);
 
     // ADR-0002 and T14: with a session, each request carries `Authorization`, which is no simple
     // header, so the browser asks first. Without `Access-Control-Max-Age` it keeps the answer 5 s.

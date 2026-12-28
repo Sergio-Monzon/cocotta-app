@@ -1,0 +1,58 @@
+/* The two views of a page, as tabs (sketch `M4_perfil`). The bars of 4 and 6 px are of the sketch, and
+   everything else is a G1 token. */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  border-block-end: var(--cc-border-width-hairline) solid var(--cc-color-border-subtle);
+}
+
+/* The bar of the open one goes over the line. */
+.tab {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--cc-size-touch-detail);
+  margin-block-end: calc(-1 * var(--cc-border-width-hairline));
+  border: 0 solid transparent;
+  border-block-end-width: 4px;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-font-weight-semibold);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+  text-align: center;
+  text-decoration-line: none;
+}
+
+.tab[aria-current='page'] {
+  border-color: var(--cc-color-brand-primary-text);
+  color: var(--cc-color-brand-primary-text);
+  font-weight: var(--cc-font-weight-extrabold);
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.tab:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .tab:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* With large text, one under the other, and the bar at the start of its line. */
+[data-text-scale='compact'] .tabs {
+  grid-template-columns: 1fr;
+  border-block-end: 0;
+}
+
+[data-text-scale='compact'] .tab {
+  justify-content: flex-start;
+  margin-block-end: 0;
+  padding-inline-start: var(--cc-space-stack-md);
+  border-block-end-width: 0;
+  border-inline-start-width: 6px;
+  text-align: start;
+}

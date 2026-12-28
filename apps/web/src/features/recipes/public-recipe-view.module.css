@@ -1,0 +1,7 @@
+/* Who published a recipe (r1 of M4). All of its values are G1 tokens. */
+.author {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  min-width: 0;
+}

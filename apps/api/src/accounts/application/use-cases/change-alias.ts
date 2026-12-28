@@ -6,6 +6,7 @@ import { CodedError } from '../../../shared/errors/coded-error.js';
 import { CODES } from '../../../shared/errors/codes.js';
 import type { AccountSettingsStore, NewAlias } from '../ports/account-settings-store.js';
 import { aliasError } from './alias-error.js';
+import type { AccountPhotos } from '../ports/account-photos.js';
 import { myAccountOf, type MyAccount } from './get-my-account.js';
 
 /**
@@ -33,6 +34,7 @@ export class ChangeAlias {
   constructor(
     private readonly store: AccountSettingsStore,
     private readonly clock: Clock,
+    private readonly photos: AccountPhotos,
   ) {}
 
   async execute(account: SignedInAccount, written: string): Promise<MyAccount> {
@@ -44,7 +46,7 @@ export class ChangeAlias {
       if (settings === undefined) throw new CodedError(CODES.ACCOUNT_NOT_FOUND);
       if (settings.protected) throw new CodedError(CODES.ACCOUNT_PROTECTED);
       const now = this.clock.now();
-      const current = myAccountOf(settings, account.emailVerified, now);
+      const current = await myAccountOf(settings, account.emailVerified, now, this.photos);
       if (alias.alias === settings.alias) return current;
       if (!current.aliasChange.allowed) throw new CodedError(CODES.ALIAS_CHANGE_TOO_SOON);
       if (!(await transaction.reserveAliasKey(alias.key))) {
@@ -57,6 +59,7 @@ export class ChangeAlias {
         { ...settings, alias: changed.alias, aliasChangedAt: now },
         account.emailVerified,
         now,
+        this.photos,
       );
     });
   }

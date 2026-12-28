@@ -13,6 +13,11 @@ import {
   peekSavedAlias,
   wasChangeAliasOpenedFromSettings,
 } from '../../../src/features/change-alias/alias-state';
+import {
+  clearSavedAvatar,
+  handOverSavedAvatar,
+  peekSavedAvatar,
+} from '../../../src/features/change-avatar/avatar-state';
 import { openedFromSettings } from '../../../src/features/delete-account/delete-account-route';
 import { arrivedSignedOut } from '../../../src/features/sign-in/return-path';
 import { deviceZone } from '../../../src/features/sign-up/device-zone';
@@ -42,7 +47,11 @@ const ACCOUNT = {
   onboardingAnswer: 'diario',
   aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
   accessibility: null,
+  avatar: { kind: 'initial' },
 };
+
+/** The public profile of an account that has published nothing. */
+const NO_PROFILE = { statusCode: 404, code: 'PROFILE_NOT_FOUND' };
 
 const OFFLINE = 'sin conexión. Lo que has escrito sigue aquí';
 const SERVER = 'algo ha fallado por nuestra parte. Vuelve a intentarlo en un rato.';
@@ -55,9 +64,14 @@ function deviceIs(id: string, name = 'hora del dispositivo') {
 type Answer = (request: Request) => Promise<Response>;
 
 /** Ajustes at its address, as the app has it: behind `RequireSession`, with a verified person. */
-async function openSettings(answer: Answer = () => Promise.resolve(Response.json(ACCOUNT))) {
+async function openSettings(
+  answer: Answer = () => Promise.resolve(Response.json(ACCOUNT)),
+  profile: Answer = () => Promise.resolve(Response.json(NO_PROFILE, { status: 404 })),
+) {
   const fetch = vi.fn<Answer>(answer);
-  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('fetch', (request: Request) =>
+    request.url.endsWith('/public/profiles/maria') ? profile(request) : fetch(request),
+  );
   const identity = fakeIdentity();
   const session = createSession(() => Promise.resolve(identity.auth));
   const client = createApiClient('http://api.test', session);
@@ -125,11 +139,11 @@ describe('SettingsContainer', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows «Ajustes» and its section «Cuenta», with «Cerrar sesión» and its help', async () => {
+  it('shows its section «Cuenta», with «Cerrar sesión» and its help', async () => {
     await openSettings();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeDefined();
-    const section = screen.getByRole('heading', { level: 2, name: 'Cuenta' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Perfil' })).toBeDefined();
+    const section = screen.getByRole('heading', { level: 3, name: 'Cuenta' });
     const help = screen.getByText(
       'Solo en este dispositivo: en los demás, la sesión sigue abierta.',
     );
@@ -191,9 +205,11 @@ describe('SettingsContainer', () => {
   it('shows its sections in the order of G2, once the account has arrived', async () => {
     await openSettings();
 
-    await screen.findByText('@maria');
+    await screen.findByRole('heading', { level: 1, name: '@maria' });
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      '@maria',
       'Ajustes',
+      'Tu imagen',
       'Alias',
       '¿Cómo sueles cocinar?',
       'Zona horaria',
@@ -202,10 +218,57 @@ describe('SettingsContainer', () => {
     ]);
   });
 
+  // u3 and u4 of M4: whose settings they are, on top.
+  describe('the alias on top', () => {
+    const title = () => screen.getByRole('heading', { level: 1 });
+
+    it('is the title once it arrives, with its initial and the way to the public profile', async () => {
+      const published = { alias: 'maria', avatar: { kind: 'initial' }, recipeCount: 2 };
+      await openSettings(undefined, () => Promise.resolve(Response.json(published)));
+
+      const link = await screen.findByRole('link', { name: 'Ver tu perfil público' });
+      expect(link.getAttribute('href')).toBe('/@maria');
+      expect(title().textContent).toBe('@maria');
+      expect(document.title).toBe('@maria · Cocotta');
+      expect(screen.queryByText(/Tendrás perfil público/)).toBeNull();
+    });
+
+    it('says when there will be a public profile, with no link to one that is not there', async () => {
+      await openSettings();
+
+      await screen.findByText('Tendrás perfil público cuando publiques una receta.');
+      expect(screen.queryByRole('link', { name: 'Ver tu perfil público' })).toBeNull();
+    });
+
+    it('says neither when it cannot know, and the rest stays', async () => {
+      await openSettings(undefined, () => Promise.resolve(Response.json({}, { status: 500 })));
+
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
+      await act(settle);
+      expect(screen.queryByText(/perfil público/)).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Zona horaria' })).toBeDefined();
+    });
+
+    it('is «Perfil» while the account has not arrived, and the same title keeps the focus', async () => {
+      let arrive: (response: Response) => void = () => undefined;
+      await openSettings(() => new Promise((resolve) => (arrive = resolve)));
+      const before = title();
+      expect(before.textContent).toBe('Perfil');
+      before.focus();
+      await act(settle);
+
+      arrive(Response.json(ACCOUNT));
+
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
+      expect(document.activeElement).toBe(title());
+      expect(title()).toBe(before);
+    });
+  });
+
   it('asks for the account with GET /me, and only once', async () => {
     const { fetch } = await openSettings();
 
-    await screen.findByText('@maria');
+    await screen.findByRole('heading', { level: 1, name: '@maria' });
     expect(fetch).toHaveBeenCalledOnce();
     const request = fetch.mock.calls[0]?.[0];
     expect(request?.method).toBe('GET');
@@ -218,6 +281,7 @@ describe('SettingsContainer', () => {
     await openSettings(() => new Promise(() => undefined));
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'Perfil',
       'Ajustes',
       'Cuenta',
     ]);
@@ -231,6 +295,7 @@ describe('SettingsContainer', () => {
       await screen.findByText(OFFLINE, { exact: false });
       expect(within(shownAlert()).getByText('Error:')).toBeDefined();
       expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+        'Perfil',
         'Ajustes',
         'Cuenta',
       ]);
@@ -273,7 +338,7 @@ describe('SettingsContainer', () => {
     it('shows it with its «@», and «Cambiar el alias», a link to c11, when it can change', async () => {
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       const link = screen.getByRole('link', { name: 'Cambiar el alias' });
       expect(link.getAttribute('href')).toBe('/settings/alias');
       expect(screen.queryByText(/Podrás volver a cambiarlo/)).toBeNull();
@@ -294,6 +359,40 @@ describe('SettingsContainer', () => {
     });
   });
 
+  // a1 and a3 of M4 (D-AVATAR).
+  describe('the image', () => {
+    afterEach(() => {
+      clearSavedAvatar();
+    });
+
+    it('shows the one that they have, and the way to change it, which says what it changes', async () => {
+      await openSettings(() =>
+        Promise.resolve(
+          Response.json({ ...ACCOUNT, avatar: { kind: 'photo', photo: 'https://p.example/mine' } }),
+        ),
+      );
+
+      const link = await screen.findByRole('link', { name: 'Cambiar tu imagen' });
+      expect(link.textContent).toBe('Cambiar');
+      expect(link.getAttribute('href')).toBe('/settings/image');
+      expect(document.querySelector('img')?.getAttribute('src')).toBe('https://p.example/mine');
+      expect(screen.queryByText(/hemos cambiado tu imagen/)).toBeNull();
+    });
+
+    it('says once that it was changed, before the alias', async () => {
+      handOverSavedAvatar();
+      await openSettings();
+
+      const done = (await screen.findByText('hemos cambiado tu imagen.')).closest(
+        '[role="status"]',
+      ) as HTMLElement;
+      expect(done.textContent).toBe('Hecho: hemos cambiado tu imagen.');
+      const title = screen.getByRole('heading', { level: 1, name: '@maria' });
+      expect(done.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(peekSavedAvatar()).toBe(false);
+    });
+  });
+
   // G2 § 15, c10 and c11: once c11 saved the alias, c10 opens with «Hecho:» and the new alias, which
   // are handed over in memory and never in the address or the history.
   describe('after c11 saved the alias', () => {
@@ -311,7 +410,7 @@ describe('SettingsContainer', () => {
         '[role="status"]',
       );
       expect(done?.textContent).toBe('Hecho: ahora tu alias es @marta.');
-      expect(screen.getByText('@marta')).toBeDefined();
+      expect(screen.getAllByText('@marta')).toHaveLength(2);
       expect(peekSavedAlias()).toBeUndefined();
       expect(location.state).toBeNull();
       expect(location.history).toEqual(['/settings']);
@@ -357,7 +456,7 @@ describe('SettingsContainer', () => {
     it('is a link to c13, last in the page, after «Cerrar sesión» and its help', async () => {
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       const help = screen.getByText(
         'Solo en este dispositivo: en los demás, la sesión sigue abierta.',
       );
@@ -376,7 +475,7 @@ describe('SettingsContainer', () => {
 
     it('opens c13 as a new entry, marked as opened from Ajustes, when it is followed', async () => {
       const { location, fetch } = await openSettings();
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(deleteLink());
 
@@ -392,7 +491,7 @@ describe('SettingsContainer', () => {
       ['another button', { button: 1 }],
     ])('leaves %s to the browser, which opens it elsewhere', async (_name, init) => {
       const { location } = await openSettings();
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(deleteLink(), init);
 
@@ -405,7 +504,7 @@ describe('SettingsContainer', () => {
     it('says nothing of it when c10 opens any other way', async () => {
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(screen.queryByText(/ahora tu alias es/)).toBeNull();
     });
   });
@@ -420,7 +519,7 @@ describe('SettingsContainer', () => {
     it('shows its question, its help and the two options of 17a, with the saved one chosen', async () => {
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(screen.getByRole('radiogroup', { name: '¿Cómo sueles cocinar?' })).toBeDefined();
       expect(screen.getByText('Así ponemos primero lo que más te sirve.')).toBeDefined();
       expect(radio(DAILY).getAttribute('aria-checked')).toBe('true');
@@ -433,7 +532,7 @@ describe('SettingsContainer', () => {
         Promise.resolve(Response.json({ ...ACCOUNT, onboardingAnswer: null })),
       );
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(radio(GUSTO).getAttribute('aria-checked')).toBe('false');
       expect(radio(DAILY).getAttribute('aria-checked')).toBe('false');
     });
@@ -446,7 +545,7 @@ describe('SettingsContainer', () => {
           return Response.json({ ...ACCOUNT, onboardingAnswer: 'gusto' });
         }),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(radio(GUSTO));
 
@@ -459,7 +558,7 @@ describe('SettingsContainer', () => {
 
     it('saves nothing when the option that is chosen is pressed again', async () => {
       const { fetch } = await openSettings();
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(radio(DAILY));
       await act(settle);
@@ -470,7 +569,7 @@ describe('SettingsContainer', () => {
 
     it('keeps the options inactive while it saves, and saves once', async () => {
       const { fetch } = await openSettings(api(() => new Promise(() => undefined)));
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(radio(GUSTO));
       fireEvent.click(radio(DAILY));
@@ -484,7 +583,7 @@ describe('SettingsContainer', () => {
 
     it('goes back to the saved option and says there is no connection when it cannot save', async () => {
       await openSettings(api(() => Promise.reject(new TypeError('Failed to fetch'))));
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(radio(GUSTO));
 
@@ -501,7 +600,7 @@ describe('SettingsContainer', () => {
           onboardingAnswer: null,
         }),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(radio(GUSTO));
 
@@ -517,7 +616,7 @@ describe('SettingsContainer', () => {
           Promise.resolve(Response.json({ ...ACCOUNT, onboardingAnswer: answers.shift() })),
         ),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(radio(GUSTO));
       await screen.findByText('hemos guardado tu respuesta.');
@@ -537,7 +636,7 @@ describe('SettingsContainer', () => {
     it('shows the zone of the account with its identifier and its name, and its help', async () => {
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(screen.getByText(/^Europe\/Madrid \(.+\)$/)).toBeDefined();
       expect(
         screen.getByText('Cocotta la usa para saber cuándo empieza y termina tu día.'),
@@ -547,7 +646,7 @@ describe('SettingsContainer', () => {
     it('offers nothing when the device has the same zone', async () => {
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(useDevice()).toBeNull();
     });
 
@@ -558,7 +657,7 @@ describe('SettingsContainer', () => {
         Promise.resolve(Response.json({ ...ACCOUNT, timeZone: 'Asia/Calcutta' })),
       );
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(useDevice()).toBeNull();
     });
 
@@ -566,7 +665,7 @@ describe('SettingsContainer', () => {
       deviceIs('Atlantic/Canary', 'hora de Europa occidental');
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }).textContent).toBe(
         'Usar la de este dispositivo: Atlantic/Canary (hora de Europa occidental)',
       );
@@ -584,7 +683,7 @@ describe('SettingsContainer', () => {
           });
         }),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
 
@@ -624,7 +723,7 @@ describe('SettingsContainer', () => {
           });
         }),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
       const gusto = () =>
@@ -652,7 +751,7 @@ describe('SettingsContainer', () => {
           ),
         ),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       const button = screen.getByRole('button', { name: /^Usar la de este dispositivo/ });
       button.focus();
 
@@ -671,7 +770,7 @@ describe('SettingsContainer', () => {
         Promise.resolve(Response.json({ ...ACCOUNT, timeZone: 'Mars/Olympus' })),
       );
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(useDevice()).toBeNull();
     });
 
@@ -679,7 +778,7 @@ describe('SettingsContainer', () => {
       deviceIs('Mars/Olympus');
       await openSettings();
 
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(useDevice()).not.toBeNull();
     });
 
@@ -716,7 +815,7 @@ describe('SettingsContainer', () => {
     it('keeps the button, inactive, while it saves, and sends once', async () => {
       deviceIs('Atlantic/Canary');
       const { fetch } = await openSettings(api(() => new Promise(() => undefined)));
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
@@ -734,7 +833,7 @@ describe('SettingsContainer', () => {
     it('says there is no connection, and keeps the button, when it cannot save', async () => {
       deviceIs('Atlantic/Canary');
       await openSettings(api(() => Promise.reject(new TypeError('Failed to fetch'))));
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
 
@@ -746,7 +845,7 @@ describe('SettingsContainer', () => {
     it('says that something failed on our side when the API refuses it', async () => {
       deviceIs('Atlantic/Canary');
       await openSettings(api(() => Promise.resolve(Response.json({}, { status: 400 }))));
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
 
@@ -759,7 +858,7 @@ describe('SettingsContainer', () => {
       const { reportError } = await openSettings(
         api(() => Promise.resolve(Response.json({ alias: 'maria' }))),
       );
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
 
       fireEvent.click(screen.getByRole('button', { name: /^Usar la de este dispositivo/ }));
 
@@ -773,7 +872,7 @@ describe('SettingsContainer', () => {
   describe('accessibility', () => {
     it('shows its help and opens the sheet of the page, telling it which button asked', async () => {
       const { opened } = await openSettings();
-      await screen.findByText('@maria');
+      await screen.findByRole('heading', { level: 1, name: '@maria' });
       expect(
         screen.getByText(
           'Tamaño del texto, contraste, movimiento y tema. Se guardan en tu cuenta y te siguen a cada dispositivo en el que inicies sesión.',

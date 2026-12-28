@@ -40,7 +40,7 @@ describe('looking for an ingredient (rc10)', () => {
     const options = await within(sheet()).findAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([
       'Jamón cocidoTambién «Jamón york»',
-      'Usar «jamón» tal cualNo sabremos qué alérgenos lleva',
+      'Usar «jamón»Luego podrás indicar sus alérgenos',
     ]);
     expect(within(sheet()).getByText('1 ingrediente')).toBeDefined();
   });
@@ -83,7 +83,11 @@ describe('looking for an ingredient (rc10)', () => {
     const { reportError } = openForm('/recipes/new', { 'GET /ingredients': answer });
     press('Añadir un ingrediente');
     lookFor('pan candeal');
-    expect(await within(sheet()).findByText(/no hemos podido buscar/)).toBeDefined();
+    expect(
+      await within(sheet()).findByText(
+        /no hemos podido buscar\. Puedes usar lo que has escrito\.$/,
+      ),
+    ).toBeDefined();
     fireEvent.click(within(sheet()).getByRole('option', { name: /^Usar «pan candeal»/ }));
     fireEvent.click(inSheet('Añadir'));
 
@@ -151,12 +155,79 @@ describe('how much of it (rc11)', () => {
     fireEvent.click(inSheet('Añadir'));
     expect(screen.getByText('leche al gusto')).toBeDefined();
 
-    press('Guardar la receta');
+    press('Guardar como privada');
     await waitFor(() => {
       expect(sent[0]?.body).toMatchObject({
         ingredients: [{ name: 'leche', quantity: null, unit: 'to_taste', note: '' }],
       });
     });
+  });
+
+  // What it has is in its name: «pan con nueces» is an ingredient of its own, and never a bread with a
+  // note, which nothing reads to know its allergens (T6e).
+  it('changes the name to say what else it has, and keeps the rest', async () => {
+    const { sent } = openForm('/recipes/new');
+    write('Título', 'Torrijas');
+    press('Añadir un ingrediente');
+    await choose('leche', /^Leche/);
+    writeInSheet(QUANTITY, '2');
+    writeInSheet('Unidad', 'l');
+    writeInSheet('Nota (opcional)', 'del día anterior');
+
+    const change = inSheet('Cambiar ingrediente: Leche');
+    expect(change.textContent).toBe('Cambiar');
+    fireEvent.click(change);
+
+    expect(within(sheet()).getByRole('heading', { name: 'Cambiar ingrediente' })).toBeDefined();
+    const field = within(sheet()).getByRole<HTMLInputElement>('combobox');
+    expect(document.activeElement).toBe(field);
+    // After what is written, to go on writing.
+    expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['leche', 5, 5]);
+
+    await choose('leche con nueces', /^Usar «leche con nueces»/);
+    // The title says what was chosen, and the keyboard of a phone stays away.
+    expect(document.activeElement).toBe(
+      within(sheet()).getByRole('heading', { name: 'Leche con nueces' }),
+    );
+    fireEvent.click(inSheet('Añadir'));
+    press('Guardar como privada');
+    await waitFor(() => {
+      expect(sent[0]?.body).toMatchObject({
+        ingredients: [
+          { name: 'leche con nueces', quantity: 2, unit: 'l', note: 'del día anterior' },
+        ],
+      });
+    });
+  });
+
+  it('says in the note where to write what else it has, only for one of the list', async () => {
+    openForm('/recipes/new');
+    press('Añadir un ingrediente');
+    await choose('leche', /^Leche/);
+    const note = () => within(sheet()).getByLabelText('Nota (opcional)');
+    const help = within(sheet()).getByText('¿Lleva otro alimento? Cambia el ingrediente.');
+    expect(note().getAttribute('aria-describedby')).toBe(help.id);
+
+    fireEvent.click(inSheet('Cambiar ingrediente: Leche'));
+    await choose('pan candeal', /^Usar/);
+
+    expect(within(sheet()).queryByText(/¿Lleva otro alimento\?/)).toBeNull();
+    expect(note().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('says with the quantity, which takes the focus, of what it is', async () => {
+    openForm('/recipes/new');
+    press('Añadir un ingrediente');
+    expect(within(sheet()).getByRole('heading', { name: 'Añadir un ingrediente' })).toBeDefined();
+    await choose('leche', /^Leche/);
+
+    const field = within(sheet()).getByLabelText(QUANTITY);
+    expect(document.activeElement).toBe(field);
+    const title = within(sheet()).getByRole('heading', { name: 'Leche' });
+    expect(field.getAttribute('aria-describedby')).toBe(title.id);
+
+    fireEvent.click(inSheet('Añadir y buscar otro'));
+    expect(within(sheet()).getByRole('heading', { name: 'Añadir un ingrediente' })).toBeDefined();
   });
 
   it('adds one and goes on to look for another', async () => {
@@ -196,7 +267,7 @@ describe('the ingredients of the recipe (rc7)', () => {
     expect(within(sheet()).getByLabelText<HTMLInputElement>(QUANTITY).value).toBe('1');
     expect(within(sheet()).queryByRole('button', { name: 'Añadir y buscar otro' })).toBeNull();
 
-    fireEvent.click(inSheet('Elegir otro'));
+    fireEvent.click(inSheet('Cambiar ingrediente: Leche'));
     expect(within(sheet()).getByRole<HTMLInputElement>('combobox').value).toBe('leche');
     await choose('harina', /^Harina/);
     fireEvent.click(inSheet('Guardar'));

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 
 import { TextField } from './text-field';
 import styles from './text-field.stories.module.css';
@@ -164,6 +165,15 @@ export const Alias: Story = {
     helpId: 'cuenta.campo.alias.ayuda',
     lowercase: true,
     defaultValue: 'Cocina.Ñandú',
+  },
+};
+
+/** b2 of M4: the button that empties it, while it holds something. */
+export const Search: Story = {
+  args: { ...ACCOUNT, kind: 'search', labelId: 'buscar.campo' },
+  render: function Searching(args) {
+    const [text, setText] = useState('calabaza');
+    return <TextField {...args} defaultValue={undefined} value={text} onChange={setText} />;
   },
 };
 

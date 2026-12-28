@@ -6,7 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { photoUpload } from '../../../../src/recipes/adapters/http/photo-body.js';
+import { photoUpload } from '../../../../src/shared/http/photo-body.js';
 import { CodedError } from '../../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../../src/shared/errors/codes.js';
 import { fakeAccounts, fakeIdentity, identityOf } from '../../../support/fakes.js';
@@ -22,14 +22,13 @@ const MB = 1024 * 1024;
 
 const RECIPE = {
   title: 'Croquetas',
-  ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
+  ingredients: [{ name: 'leche', quantity: null, unit: null, note: '', addedAllergens: [] }],
   steps: [],
   servings: null,
   activeMinutes: null,
   totalMinutes: null,
   difficulty: null,
   photoAlt: '',
-  addedAllergens: [],
 };
 
 describe('/recipes/{id}/photo', () => {
@@ -202,7 +201,7 @@ describe('/recipes/{id}/photo', () => {
     expect((error as Error).cause).toBeUndefined();
   });
 
-  // Fastify knows the types of a body for the whole server, and only this route takes a file.
+  // Fastify knows the types of a body for the whole server, and only the two of a photo take a file.
   it.each([
     ['POST', '/accounts'],
     ['POST', '/recipes'],

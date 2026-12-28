@@ -2,7 +2,7 @@
 // it by props from the container of its feature (ADR-0004).
 import { createApiClient } from '../../../api/client'; // lint-control: @typescript-eslint/no-restricted-imports
 import type { HealthResponse } from '../../../api/client'; // lint-control: @typescript-eslint/no-restricted-imports
-import { ApiStatusContainer } from '../../../../features/api-status/api-status-container'; // lint-control: @typescript-eslint/no-restricted-imports
+import { HomeContainer } from '../../../../features/recipes/home-container'; // lint-control: @typescript-eslint/no-restricted-imports
 import { healthResponseSchema } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
 import type { HealthResponse as Contract } from '@cocotta/contracts'; // lint-control: @typescript-eslint/no-restricted-imports
 import createClient from 'openapi-fetch'; // lint-control: @typescript-eslint/no-restricted-imports
@@ -12,7 +12,7 @@ import { CodedError } from '../../../errors/coded-error';
 
 export const imported = [
   createApiClient,
-  ApiStatusContainer,
+  HomeContainer,
   healthResponseSchema,
   createClient,
   captureException,

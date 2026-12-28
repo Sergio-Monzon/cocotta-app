@@ -94,3 +94,13 @@
   letter-spacing: var(--cc-typography-card-title-letter-spacing);
   overflow-wrap: anywhere;
 }
+
+/* That the photo did not load, for whoever does not see its place. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

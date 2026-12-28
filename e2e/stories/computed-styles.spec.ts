@@ -313,6 +313,7 @@ for (const theme of THEMES) {
       for (const [id, role, properties] of [
         ['atoms-button--secondary', 'button', ['color', 'border-top-color']],
         ['atoms-link--default', 'link', ['color']],
+        ['atoms-linkbutton--default', 'button', ['color']],
       ] as const) {
         await openStory(page, id, theme);
         const control = page.getByRole(role);
@@ -1243,30 +1244,22 @@ for (const theme of THEMES) {
       );
     });
 
-    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» or
-    // «Perfil» in the header is already there, empty, at the touch size, so that the header does not
-    // move when the session is known. «Iniciar sesión» fills it at least that tall, and «Perfil»
-    // exactly, as a header icon button.
-    test('keeps the place of the session at the touch size while it is empty', async ({ page }) => {
-      await openStory(page, 'features-sessionslot--unknown', theme);
-      const touch = await pxOf(page, '--cc-size-touch-min');
+    // G2 § 15, c16 and ADR-0011: before the page knows the session, the place of «Iniciar sesión» in
+    // the header is already there, empty, at the touch size, so that the header does not move when the
+    // session is known. With a session it stays so: the way to Ajustes is a tab (M4).
+    for (const status of ['unknown', 'signed-in']) {
+      test(`keeps the place of the session, empty, at the touch size: ${status}`, async ({
+        page,
+      }) => {
+        await openStory(page, `features-sessionslot--${status}`, theme);
+        const touch = await pxOf(page, '--cc-size-touch-min');
 
-      const place = page.locator('#storybook-root > *').first();
+        const place = page.locator('#storybook-root > *').first();
 
-      expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
-      await expect(place.locator('*')).toHaveCount(0);
-    });
-
-    test('fills the place of the session with «Perfil», at the touch size', async ({ page }) => {
-      await openStory(page, 'features-sessionslot--signed-in', theme);
-      const touch = await pxOf(page, '--cc-size-touch-min');
-
-      const place = await boxOf(page.locator('#storybook-root > *').first());
-      const profile = await boxOf(page.getByRole('link', { name: 'Perfil' }));
-
-      expect(profile).toMatchObject({ width: touch, height: touch });
-      expect(place).toMatchObject({ width: touch, height: touch });
-    });
+        expect(await boxOf(place)).toMatchObject({ width: touch, height: touch });
+        await expect(place.locator('*')).toHaveCount(0);
+      });
+    }
 
     test('fills the place of the session with «Iniciar sesión», at least at the touch size', async ({
       page,
@@ -2884,4 +2877,63 @@ test.describe('the toast', () => {
     await expect(toastOf(page)).toHaveAttribute('hidden', '');
     expect(await style(toastOf(page), 'display')).toBe('none');
   });
+});
+
+// D-EXPLORETABS: the alias of whose collection it is can be 24 characters with no space.
+test('keeps a long alias of a collection in the page at 320 px, with the text at 200 %', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openStory(page, 'features-home--collections', THEMES[0]);
+  await page.evaluate(() => {
+    document.documentElement.dataset.textScale = 'compact';
+    document.documentElement.style.fontSize = '200%';
+  });
+
+  await expect(page.getByText('@lamesadelosdomingosfelix')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+// D-COLLECTIONPHOTO: nothing moves when a photo fails, because the plates take the same place.
+test('gives the photo of a collection and the plates the same place, and none to them in compact', async ({
+  page,
+}) => {
+  await openStory(page, 'features-home--collections', THEMES[0]);
+  const rows = page.getByRole('listitem').getByRole('link');
+  const photo = rows.first().locator('img');
+  const plates = rows.last().locator('img');
+  expect(await plates.getAttribute('src')).not.toBe(await photo.getAttribute('src'));
+
+  expect(await photo.locator('..').boundingBox()).toMatchObject({ width: 72, height: 80 });
+  expect(await photo.boundingBox()).toMatchObject({ width: 72, height: 72 });
+  expect(await plates.boundingBox()).toMatchObject({ width: 72, height: 80 });
+  expect(await style(photo, 'border-top-width')).toBe('1px');
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.textScale = 'compact';
+  });
+  await expect(photo).toBeHidden();
+  await expect(plates).toBeHidden();
+});
+
+// T7i: two recipes in each row, and with very large text one, with a photo that leaves room for more.
+test('shows the recipes to choose from in two columns, and in one in compact', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openStory(page, 'features-collectionform--choosing-photo', THEMES[0]);
+  await expectStill(page);
+  const covers = page.getByRole('dialog').getByRole('listitem').getByRole('button');
+  const photo = covers.first().locator('img');
+  const topOf = async (index: number) => (await covers.nth(index).boundingBox())?.y;
+  const { width = 0, height = 1 } = (await photo.boundingBox()) ?? {};
+  expect(width).toBeCloseTo(height, 0);
+  await expect(covers.first()).toBeFocused();
+  expect(await topOf(1)).toBe(await topOf(0));
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.textScale = 'compact';
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(await photo.boundingBox()).toMatchObject({ width: 120, height: 120 });
+  expect(await topOf(1)).toBeGreaterThan((await topOf(0)) ?? 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

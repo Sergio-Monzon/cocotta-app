@@ -7,6 +7,7 @@ import { EmptyPhotoBin } from '../../../src/recipes/application/use-cases/empty-
 import { GetMyRecipe } from '../../../src/recipes/application/use-cases/get-my-recipe.js';
 import { RecipeViews } from '../../../src/recipes/application/use-cases/recipe-view.js';
 import { RemoveRecipePhoto } from '../../../src/recipes/application/use-cases/remove-recipe-photo.js';
+import { ReceivePhoto } from '../../../src/recipes/application/use-cases/receive-photo.js';
 import { SetRecipePhoto } from '../../../src/recipes/application/use-cases/set-recipe-photo.js';
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
@@ -81,14 +82,13 @@ async function setUp() {
   let keys = 0;
   const recipe = {
     title: 'Croquetas',
-    ingredients: [{ name: 'leche', quantity: null, unit: null, note: '' }],
+    ingredients: [{ name: 'leche', quantity: null, unit: null, note: '', addedAllergens: [] }],
     steps: [],
     servings: null,
     activeMinutes: null,
     totalMinutes: null,
     difficulty: null,
     photoAlt: '',
-    addedAllergens: [],
   };
   const recipeOf = async (account: SignedInAccount) =>
     (await new CreateRecipe(repository, views).execute(account, recipe)).id;
@@ -106,16 +106,18 @@ async function setUp() {
     emptyBin,
     set: new SetRecipePhoto(
       repository,
-      bin.discarded,
-      images,
-      storage,
-      emptyBin,
+      new ReceivePhoto(
+        bin.discarded,
+        images,
+        storage,
+        emptyBin,
+        () => {
+          keys += 1;
+          return `key-${String(keys)}`;
+        },
+        uploads,
+      ),
       views,
-      () => {
-        keys += 1;
-        return `key-${String(keys)}`;
-      },
-      uploads,
     ),
     uploads,
     uploadsOf: (account: SignedInAccount) => counts.get(account.id)?.length ?? 0,

@@ -11,7 +11,7 @@ function renderChips() {
         allergens={[
           { allergen: 'milk', ingredients: ['mantequilla', 'nata'] },
           { allergen: 'nuts', ingredients: ['nueces'] },
-          { allergen: 'celery', ingredients: [] },
+          { allergen: 'celery', ingredients: ['caldo'] },
         ]}
       />
     </AppIntlProvider>,
@@ -91,13 +91,5 @@ describe('AllergenChips', () => {
     expect(scrolled.mock.contexts).toEqual([chip('leche')]);
     fireEvent.click(chip('leche'));
     expect(scrolled).toHaveBeenCalledOnce();
-  });
-
-  it('says that the author added the one that no ingredient surely has', () => {
-    renderChips();
-    fireEvent.click(chip('apio'));
-    expect(told('apio')).toBe(
-      'Lo añadió quien escribió la receta. No sabemos qué ingrediente lo lleva.',
-    );
   });
 });

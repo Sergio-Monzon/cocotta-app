@@ -7,6 +7,7 @@ La licencia MIT cubre el código. No cubre la marca.
 | Código fuente | Licencia MIT (véase `LICENSE`) |
 | Nombre «Cocotta», logotipo, mascota e identidad visual | Todos los derechos reservados. No están cubiertos por la licencia MIT |
 | Iconos propios de la identidad visual (`apps/web/src/shared/ui/atoms/icon/own/`, y su dibujo en `own-icons.tsx`) | Todos los derechos reservados, como el resto de la identidad visual. No están cubiertos por la licencia MIT |
+| Dibujos propios de los platos vacíos y de las imágenes de perfil (`drawings/`, en `apps/web/src/shared/ui/atoms/recipe-photo/` y en `apps/web/src/shared/ui/atoms/avatar/`), y la pila de platos (`apps/web/src/features/collections/plate-stack.svg`) | Todos los derechos reservados, como el resto de la identidad visual. No están cubiertos por la licencia MIT |
 | Iconos de la aplicación, con el símbolo de Cocotta (`apps/web/public/icons/`, `favicon.ico` y `apple-touch-icon.png`) | Todos los derechos reservados. No están cubiertos por la licencia MIT |
 | Iconos de Lucide | Conservan su propia licencia, ISC (copiada en `licenses/lucide-ISC.txt` de la web) |
 | Fuentes tipográficas | Conservan su propia licencia, SIL Open Font License (OFL) |

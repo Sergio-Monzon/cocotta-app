@@ -1,3 +1,4 @@
+import type { Allergen } from '@cocotta/domain';
 import { describe, expect, it } from 'vitest';
 
 import { CreateRecipe } from '../../../src/recipes/application/use-cases/create-recipe.js';
@@ -22,13 +23,19 @@ const signedIn = (id: string): SignedInAccount => ({
 });
 const ANA = signedIn('ana');
 const BEA = signedIn('bea');
-const line = (name: string) => ({ name, quantity: null, unit: null, note: '' });
+const line = (name: string, addedAllergens: readonly Allergen[] = []) => ({
+  name,
+  quantity: null,
+  unit: null,
+  note: '',
+  addedAllergens,
+});
 
 function croquetas(changes: Partial<RecipeInput> = {}): RecipeInput {
   return {
     title: ' Croquetas  de jamón ',
     ingredients: [
-      { name: 'Leche', quantity: 1, unit: 'l', note: '' },
+      { ...line('Leche'), quantity: 1, unit: 'l' },
       line('HARINA de trigo'),
       line('Pan de mi pueblo'),
     ],
@@ -38,7 +45,6 @@ function croquetas(changes: Partial<RecipeInput> = {}): RecipeInput {
     totalMinutes: null,
     difficulty: null,
     photoAlt: '',
-    addedAllergens: [],
     ...changes,
   };
 }
@@ -110,7 +116,7 @@ describe('a private recipe (UXP-1)', () => {
     await expect(get.execute(BEA, recipe.id)).rejects.toThrow(NOT_FOUND);
     await expect(replace.execute(BEA, recipe.id, croquetas())).rejects.toThrow(NOT_FOUND);
     await expect(remove.execute(BEA, recipe.id)).rejects.toThrow(NOT_FOUND);
-    expect(await list.execute(BEA)).toEqual([]);
+    expect(await list.execute(BEA)).toEqual({ recipes: [], next: null, total: 0 });
     expect(await get.execute(ANA, recipe.id)).toEqual(recipe);
   });
 
@@ -128,7 +134,7 @@ describe('a private recipe (UXP-1)', () => {
     const { create, list } = recipes();
     await create.execute(ANA, croquetas({ totalMinutes: 270, difficulty: 'hard' }));
 
-    expect(await list.execute(ANA)).toEqual([
+    expect((await list.execute(ANA)).recipes).toEqual([
       {
         id: expect.any(String) as string,
         title: 'Croquetas de jamón',
@@ -136,6 +142,7 @@ describe('a private recipe (UXP-1)', () => {
         difficulty: 'hard',
         hasSteps: false,
         photo: null,
+        published: false,
       },
     ]);
   });
@@ -143,14 +150,23 @@ describe('a private recipe (UXP-1)', () => {
 
 describe('the allergens of a recipe (D-ALLERGENLOCK)', () => {
   it('are those of its listed ingredients, written in any way, and those that the author adds', async () => {
-    const recipe = await recipes().create.execute(ANA, croquetas({ addedAllergens: ['celery'] }));
+    const recipe = await recipes().create.execute(
+      ANA,
+      croquetas({
+        ingredients: [line('Leche'), line('HARINA de trigo'), line('Preparado', ['celery'])],
+      }),
+    );
 
     expect(recipe.allergens).toEqual({
       status: 'declared',
       allergens: ['gluten', 'milk', 'celery'],
     });
-    expect(recipe.addedAllergens).toEqual(['celery']);
     expect(recipe.ingredients.map(({ linked }) => linked)).toEqual([true, true, false]);
+    expect(recipe.ingredients.map(({ addedAllergens }) => addedAllergens)).toEqual([
+      [],
+      [],
+      ['celery'],
+    ]);
   });
 
   it('are not declared, rather than none, when nothing brings any', async () => {
@@ -172,14 +188,56 @@ describe('the allergens of a recipe (D-ALLERGENLOCK)', () => {
   it('are kept once each, in the order of Annex II', async () => {
     const recipe = await recipes().create.execute(
       ANA,
-      croquetas({ addedAllergens: ['celery', 'eggs', 'celery'] }),
+      croquetas({
+        ingredients: [line('Pan de mi pueblo', ['celery', 'eggs', 'celery']), line('Salsa')],
+      }),
     );
 
-    expect(recipe.addedAllergens).toEqual(['eggs', 'celery']);
+    expect(recipe.ingredients[0]?.addedAllergens).toEqual(['eggs', 'celery']);
+    expect(recipe.allergens).toEqual({ status: 'declared', allergens: ['eggs', 'celery'] });
   });
 });
 
-// The account of the README is public: it must not fill the database of everyone (D-RATELIMIT).
+// Until v0.4.1, the author added them to the whole recipe (ADR-0018 § 3).
+describe('the allergens that a recipe of before has as a whole (D-INGALLERGENS)', () => {
+  /** As v0.4.1 left it: no request can write them any more. */
+  async function readOld(ingredients: RecipeInput['ingredients']) {
+    const { rows, create, get } = recipes();
+    const { id } = await create.execute(ANA, croquetas({ ingredients }));
+    const row = rows.get(id);
+    if (row === undefined) throw new Error('No recipe.');
+    rows.set(id, { ...row, recipe: { ...row.recipe, addedAllergens: ['nuts', 'celery'] } });
+    return get.execute(ANA, id);
+  }
+  const added = ({ ingredients }: Awaited<ReturnType<typeof readOld>>) =>
+    ingredients.map(({ addedAllergens }) => addedAllergens);
+
+  it('are of its unknown ingredient, with the ones that it already had', async () => {
+    const recipe = await readOld([line('Leche'), line('Pan de mi pueblo', ['gluten', 'nuts'])]);
+
+    expect(added(recipe)).toEqual([[], ['gluten', 'nuts', 'celery']]);
+    expect(recipe.allergens).toEqual({
+      status: 'declared',
+      allergens: ['gluten', 'milk', 'nuts', 'celery'],
+    });
+    expect(recipe).not.toHaveProperty('addedAllergens');
+  });
+
+  // Nobody knows whose they are, and one that is missing does more harm than one too many.
+  it('are of each one with several', async () => {
+    const recipe = await readOld([line('Pan de mi pueblo'), line('Leche'), line('Salsa')]);
+
+    expect(added(recipe)).toEqual([['nuts', 'celery'], [], ['nuts', 'celery']]);
+  });
+
+  it('go away with the unknown ingredients: the list says the ones of the others', async () => {
+    const recipe = await readOld([line('Leche')]);
+
+    expect(added(recipe)).toEqual([[]]);
+    expect(recipe.allergens).toEqual({ status: 'declared', allergens: ['milk'] });
+  });
+});
+
 describe('how many recipes an account creates in a day', () => {
   it('takes 50, refuses one more without saving it, and gives a place back for one deleted', async () => {
     const { create, list, remove } = recipes();
@@ -192,7 +250,7 @@ describe('how many recipes an account creates in a day', () => {
       code: CODES.RECIPES_DAILY_FULL,
       seconds: 86_400,
     });
-    expect(await list.execute(ANA)).toHaveLength(50);
+    expect((await list.execute(ANA)).recipes).toHaveLength(50);
     await expect(create.execute(BEA, croquetas())).resolves.toBeDefined();
 
     await remove.execute(ANA, ids[0] ?? '');

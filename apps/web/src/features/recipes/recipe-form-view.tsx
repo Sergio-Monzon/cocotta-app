@@ -1,13 +1,10 @@
-import { ALLERGENS, allergenReasons, RECIPE_LIMITS } from '@cocotta/domain';
+import { RECIPE_LIMITS } from '@cocotta/domain';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { MessageId } from '../../shared/i18n/message-ids';
-import { allergenNameId } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { Button } from '../../shared/ui/atoms/button/button';
-import { Checkbox } from '../../shared/ui/atoms/checkbox/checkbox';
 import { IconButton } from '../../shared/ui/atoms/icon-button/icon-button';
-import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { DurationField } from '../../shared/ui/molecules/duration-field/duration-field';
 import { RadioGroup } from '../../shared/ui/molecules/radio-group/radio-group';
@@ -15,28 +12,36 @@ import { Status } from '../../shared/ui/molecules/status/status';
 import { TextArea } from '../../shared/ui/molecules/text-area/text-area';
 import { TextField } from '../../shared/ui/molecules/text-field/text-field';
 import { FormPage, FormPageGroup } from '../../shared/ui/templates/form-page/form-page';
-import { DoubtsSummary, IngredientNote, unconfirmed } from './allergen-doubts';
+import { IngredientNote } from './allergen-doubts';
+import { IngredientAllergensSheet } from './ingredient-allergens-sheet';
 import { IngredientLine } from './ingredient-line';
 import { IngredientSheet, type SearchIngredients } from './ingredient-sheet';
 import {
   DRAFT_FIELDS,
+  gapsOf,
   isWritten,
   newKey,
-  type Allergen,
   type DraftErrors,
   type DraftIngredient,
+  type Purpose,
   type RecipeDraft,
 } from './recipe-draft';
 import styles from './recipe-form-view.module.css';
+import { PhotoInput } from './photo-input';
 import type { PhotoErrorId } from './recipes';
+import { AllergensAnnouncement, asksForAllergens, ToldAllergens } from './told-allergens';
 import type { WaitValues } from './wait-values';
 
-/** What the API takes (D-PHOTOS). Asked for by their names, so that an iPhone gives a JPEG. */
-export const PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+/** A place of the form that can take the focus when it opens, instead of its title. */
+export type FormPlace = 'ingredients-title' | 'photo';
 
 interface RecipeFormViewProps {
   /** Whether it changes a saved recipe or writes a new one. */
   editing: boolean;
+  /** Whether anyone can see the recipe as it is saved. */
+  isPublic: boolean;
+  /** Where the review sends the person, if it is not to the start. */
+  place?: FormPlace | undefined;
   draft: RecipeDraft;
   onChange: (draft: RecipeDraft) => void;
   /** Goes back to the saved recipe, while the form goes on by itself with changes that are not saved. */
@@ -44,21 +49,30 @@ interface RecipeFormViewProps {
   /** The photo that the recipe will have, or `null`. */
   photoSrc: string | null;
   photoErrorId?: PhotoErrorId | undefined;
+  /** The person had chosen a photo, which this browser never keeps. */
+  photoLost: boolean;
   onChoosePhoto: (file: File) => void;
   onRemovePhoto: () => void;
   onBrokenPhoto: () => void;
-  /** What is wrong, once the person tried to save it. */
+  /** What is wrong, once the person tried to save it or to publish it. */
   errors: DraftErrors;
-  /** How many times the person tried to save it with something wrong: each one moves the focus. */
+  /** How many times the person tried it with something wrong: each one moves the focus. */
   refusals: number;
-  saving: boolean;
+  /** What they pressed then, which the errors name. */
+  purpose: Purpose;
+  /** It is being saved: nothing that sends it does anything. */
+  working: boolean;
   /** Why it could not be saved, although nothing in it was wrong. */
   failureId?: MessageId | undefined;
   /** When a quota of a day has a place again, for the texts that say it (ADR-0017). */
   waitValues?: WaitValues | undefined;
   search: SearchIngredients;
+  /** Whether what changed in a public recipe has to be reviewed before it is saved. */
+  needsReview: boolean;
+  /** Saves it as it is seen now, or goes on to the review if it needs one. */
   onSave: () => void;
-  onCancel: () => void;
+  /** Goes on to the review, to publish it. */
+  onReview: () => void;
 }
 
 /** The sheet of the ingredients: closed, to add one, or to change one. */
@@ -69,42 +83,70 @@ interface SheetState {
   readonly editing?: DraftIngredient | undefined;
 }
 
+/** The sheet of the allergens of an ingredient, once it has opened. */
+interface AllergensSheetState {
+  readonly open: boolean;
+  readonly key: number;
+  readonly ingredient: DraftIngredient;
+}
+
 /**
- * The form of a recipe (G2 § 16, rc7 to rc9), to write one and to change it. Only the title and one
- * ingredient are needed, and everything that is wrong shows at once, under its field.
+ * The form of a recipe (G2 § 16, rc7 to rc9, and D-PUBLISHFLOW), to write one and to change it. Only the
+ * title and one ingredient are needed to save it, and the steps and the difficulty too to publish it:
+ * what is missing for that is said once, under the buttons. Everything that is wrong shows at once,
+ * under its field. Who sees the recipe is decided with the button that is pressed at the end.
  *
  * Adding, moving or taking out a line never loses the focus: it goes to that line, to the next one or
  * to the button that adds one. Each place that can take it has a name in `data-focus`.
  */
 export function RecipeFormView({
   editing,
+  isPublic,
+  place,
   draft,
   onChange,
   onDiscardChanges,
   photoSrc,
   photoErrorId,
+  photoLost,
   onChoosePhoto,
   onRemovePhoto,
   onBrokenPhoto,
   errors,
   refusals,
-  saving,
+  purpose,
+  working,
   failureId,
   waitValues,
   search,
+  needsReview,
   onSave,
-  onCancel,
+  onReview,
 }: RecipeFormViewProps) {
   const form = useRef<HTMLFormElement>(null);
   const nextFocus = useRef<string>(undefined);
+  const missingId = useId();
+  const noteId = useId();
   const [sheet, setSheet] = useState<SheetState>({ open: false, key: 0 });
+  const [allergensSheet, setAllergensSheet] = useState<AllergensSheetState>();
+  /** The last ingredient whose allergens the person changed, for who does not see its row. */
+  const [changedKey, setChangedKey] = useState<string>();
 
   const wrong = DRAFT_FIELDS.filter((field) => errors[field] !== undefined);
   const firstWrong = wrong[0];
+  // Two steps can be empty, and one that says something is enough.
+  const firstStep = draft.steps[0];
   useEffect(() => {
-    if (refusals > 0 && firstWrong !== undefined) focusOn(form.current, firstWrong);
-    // Only when the person tries to save it: writing in a field must not move the focus.
+    if (refusals === 0 || firstWrong === undefined) return;
+    const step = firstWrong === 'steps' && firstStep !== undefined;
+    focusOn(form.current, step ? `step-${firstStep.key}` : firstWrong);
+    // Only when the person tries it: writing in a field must not move the focus.
   }, [refusals]);
+  // After the title, which takes the focus of each screen that opens.
+  useLayoutEffect(() => {
+    if (place !== undefined) focusOn(form.current, place);
+    // Only as it opens.
+  }, []);
   // With the change that asked for it, and not after the paint: an effect still waiting from the paint
   // before would find the place missing, and nobody would take the focus there.
   useLayoutEffect(() => {
@@ -116,9 +158,17 @@ export function RecipeFormView({
   const set = (changes: Partial<RecipeDraft>) => {
     onChange({ ...draft, ...changes });
   };
-  const goTo = (place: string) => {
-    nextFocus.current = place;
+  const goTo = (next: string) => {
+    nextFocus.current = next;
   };
+
+  const gaps = isPublic ? [] : gapsOf(draft);
+  // Each error says it already.
+  const saysMissing =
+    gaps.length > 0 && errors.steps === undefined && errors.difficulty === undefined;
+  const onlyWrong = wrong.length === 1 && firstWrong !== undefined ? errors[firstWrong] : undefined;
+  const failed = failureId !== undefined || firstWrong !== undefined;
+  const saysNote = isPublic && !needsReview;
 
   return (
     <form
@@ -126,10 +176,13 @@ export function RecipeFormView({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!saving) onSave();
+        if (!working) onSave();
       }}
     >
-      <FormPage titleId={editing ? 'receta.form.editar' : 'recetas.nueva'}>
+      <FormPage
+        titleId={editing ? 'receta.form.editar' : 'recetas.nueva'}
+        leadId={isPublic ? undefined : 'receta.form.privada'}
+      >
         {onDiscardChanges !== undefined && (
           <FormPageGroup>
             <Status tone="info">
@@ -161,6 +214,7 @@ export function RecipeFormView({
           <Photo
             src={photoSrc}
             errorId={photoErrorId}
+            lost={photoLost}
             waitValues={waitValues}
             title={draft.title}
             alt={draft.photoAlt}
@@ -184,6 +238,10 @@ export function RecipeFormView({
           onEdit={(ingredient) => {
             setSheet(({ key }) => ({ open: true, key: key + 1, editing: ingredient }));
           }}
+          onAllergens={(ingredient) => {
+            setAllergensSheet((now) => ({ open: true, key: (now?.key ?? 0) + 1, ingredient }));
+          }}
+          changedKey={changedKey}
           onRemove={(index) => {
             const ingredients = draft.ingredients.filter((_, at) => at !== index);
             goTo(
@@ -192,59 +250,109 @@ export function RecipeFormView({
             set({ ingredients });
           }}
         />
-        <Steps draft={draft} set={set} goTo={goTo} />
+        <Steps draft={draft} set={set} goTo={goTo} errorId={errors.steps} />
+        <FormPageGroup>
+          <div data-focus="difficulty">
+            <RadioGroup
+              legendId="receta.form.dificultad"
+              errorId={errors.difficulty}
+              value={
+                draft.difficulty === null && !isPublic ? 'none' : (draft.difficulty ?? undefined)
+              }
+              onChange={(chosen) => {
+                set({ difficulty: chosen === 'none' ? null : chosen });
+              }}
+              options={[
+                {
+                  value: 'easy',
+                  labelId: 'receta.dificultad.facil',
+                  helpId: 'receta.form.dificultad.facil',
+                },
+                {
+                  value: 'medium',
+                  labelId: 'receta.dificultad.media',
+                  helpId: 'receta.form.dificultad.media',
+                },
+                {
+                  value: 'hard',
+                  labelId: 'receta.dificultad.dificil',
+                  helpId: 'receta.form.dificultad.dificil',
+                },
+                // A public one always says it.
+                ...(isPublic
+                  ? []
+                  : [
+                      { value: 'none' as const, labelId: 'receta.form.dificultad.quitar' as const },
+                    ]),
+              ]}
+            />
+          </div>
+        </FormPageGroup>
         <Numbers draft={draft} set={set} errors={errors} />
         <FormPageGroup>
-          <RadioGroup
-            legendId="receta.form.dificultad"
-            value={draft.difficulty === null ? 'none' : draft.difficulty}
-            onChange={(chosen) => {
-              set({ difficulty: chosen === 'none' ? null : chosen });
-            }}
-            options={[
-              {
-                value: 'easy',
-                labelId: 'receta.dificultad.facil',
-                helpId: 'receta.form.dificultad.facil',
-              },
-              {
-                value: 'medium',
-                labelId: 'receta.dificultad.media',
-                helpId: 'receta.form.dificultad.media',
-              },
-              {
-                value: 'hard',
-                labelId: 'receta.dificultad.dificil',
-                helpId: 'receta.form.dificultad.dificil',
-              },
-              { value: 'none', labelId: 'receta.form.dificultad.quitar' },
-            ]}
-          />
-        </FormPageGroup>
-        <Allergens draft={draft} set={set} />
-        <FormPageGroup>
-          <Status tone={failureId !== undefined || firstWrong !== undefined ? 'error' : 'info'}>
-            {saving ? (
+          {/* One thing wrong is said again here, beside the button that the person pressed. */}
+          <Status
+            tone={failed && !working ? 'error' : 'info'}
+            quiet={!working && failureId === undefined && onlyWrong !== undefined}
+          >
+            {working ? (
               <FormattedMessage id="receta.form.guardando" />
             ) : failureId !== undefined ? (
               <FormattedMessage id={failureId} values={{ ...waitValues }} />
             ) : (
               firstWrong !== undefined && (
-                // One thing wrong is said again here, beside the button that the person pressed.
                 <FormattedMessage
                   id={
-                    (wrong.length === 1 ? errors[firstWrong] : undefined) ??
-                    'receta.form.error.campos'
+                    onlyWrong ??
+                    (purpose === 'publish'
+                      ? 'receta.publicar.error.campos'
+                      : 'receta.form.error.campos')
                   }
                 />
               )
             )}
           </Status>
-          <Button type="submit" size="detail" labelId="receta.form.guardar" inactive={saving} />
-          <Button variant="neutral" labelId="comun.cancelar" onClick={onCancel} />
-          <p className={styles.help}>
-            <FormattedMessage id="receta.form.guardar.nota" />
-          </p>
+          {isPublic ? (
+            <Button
+              type="submit"
+              size="detail"
+              labelId={needsReview ? 'receta.revisar.cambios' : 'receta.form.guardar'}
+              inactive={working}
+              aria-describedby={saysNote ? noteId : undefined}
+            />
+          ) : (
+            <>
+              {/* Not the one that Intro presses: that one never lets anybody see the recipe. */}
+              <Button
+                size="detail"
+                labelId="receta.revisar"
+                inactive={working}
+                aria-describedby={saysMissing ? missingId : undefined}
+                onClick={onReview}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                labelId={editing ? 'receta.form.guardar' : 'receta.form.guardar.privada'}
+                inactive={working}
+              />
+            </>
+          )}
+          {saysNote && (
+            <p id={noteId} className={styles.help}>
+              <FormattedMessage id="receta.form.guardar.nota" />
+            </p>
+          )}
+          {saysMissing && (
+            <p id={missingId} className={styles.help}>
+              <FormattedMessage
+                id="receta.form.falta"
+                values={{
+                  falta: gaps.length > 1 ? 'todo' : gaps[0] === 'steps' ? 'pasos' : 'dificultad',
+                }}
+              />
+            </p>
+          )}
         </FormPageGroup>
       </FormPage>
       <IngredientSheet
@@ -265,14 +373,37 @@ export function RecipeFormView({
           setSheet(({ key }) => ({ open: another, key: another ? key + 1 : key }));
         }}
       />
+      {allergensSheet !== undefined && (
+        <IngredientAllergensSheet
+          key={allergensSheet.key}
+          open={allergensSheet.open}
+          ingredient={allergensSheet.ingredient}
+          onClose={() => {
+            setAllergensSheet({ ...allergensSheet, open: false });
+          }}
+          onSave={(addedAllergens) => {
+            const changed = { ...allergensSheet.ingredient, addedAllergens };
+            // Its button goes away with the last one of an ingredient that the list knows now.
+            if (!asksForAllergens(changed)) goTo(`edit-${changed.key}`);
+            set({
+              ingredients: draft.ingredients.map((line) =>
+                line.key === changed.key ? changed : line,
+              ),
+            });
+            setChangedKey(changed.key);
+            setAllergensSheet({ ...allergensSheet, open: false });
+          }}
+        />
+      )}
     </form>
   );
 }
 
-/** Gives the focus to the field of the place with that name, or to its first button if it has none. */
+/** Gives the focus to the field of the place with that name, to its first button or to itself. */
 function focusOn(form: HTMLFormElement | null, place: string): void {
-  const at = form?.querySelector(`[data-focus="${place}"]`);
-  (at?.querySelector<HTMLElement>('input, textarea') ?? at?.querySelector('button'))?.focus();
+  const at = form?.querySelector<HTMLElement>(`[data-focus="${place}"]`);
+  const field = at?.querySelector<HTMLElement>('input:not([type="file"]), textarea');
+  (field ?? at?.querySelector('button') ?? at)?.focus();
 }
 
 /**
@@ -303,10 +434,23 @@ function useRevealed<Place extends HTMLElement>(initially: boolean) {
 const errorOf = (errorId: MessageId | undefined) => (errorId === undefined ? {} : { errorId });
 
 /** A section of the form, with its title. */
-function Section({ titleId, children }: { titleId: MessageId; children: ReactNode }) {
+function Section({
+  titleId,
+  place,
+  children,
+}: {
+  titleId: MessageId;
+  /** The name of its title, for one that can take the focus. */
+  place?: FormPlace;
+  children: ReactNode;
+}) {
   return (
     <FormPageGroup>
-      <h2 className={styles.heading}>
+      <h2
+        className={styles.heading}
+        data-focus={place}
+        tabIndex={place === undefined ? undefined : -1}
+      >
         <FormattedMessage id={titleId} />
       </h2>
       {children}
@@ -317,6 +461,8 @@ function Section({ titleId, children }: { titleId: MessageId; children: ReactNod
 interface PhotoProps {
   src: string | null;
   errorId: PhotoErrorId | undefined;
+  /** The one that the person chose before is lost, and nothing else. */
+  lost: boolean;
   waitValues: WaitValues | undefined;
   /** The title of the recipe, which names the photo until its author says what it shows. */
   title: string;
@@ -329,8 +475,7 @@ interface PhotoProps {
 }
 
 /**
- * The photo (rc7), which is seen before it is sent. The browser's own field for a file has a text that
- * the catalog does not write, so a button opens it and the field stays out of sight and of the way.
+ * The photo (rc7), which is seen before it is sent.
  *
  * Almost nobody would say what it shows, or would repeat the title, so only whoever wants to is asked.
  * Until then its name is the one of the page of the recipe.
@@ -338,6 +483,7 @@ interface PhotoProps {
 function Photo({
   src,
   errorId,
+  lost,
   waitValues,
   title,
   alt,
@@ -348,6 +494,13 @@ function Photo({
 }: PhotoProps) {
   const intl = useIntl();
   const labelTextId = useId();
+  const errorTextId = useId();
+  const lostTextId = useId();
+  // One render after the form, so that its live region is there before the message goes in.
+  const [saysLost, setSaysLost] = useState(false);
+  useEffect(() => {
+    setSaysLost(lost);
+  }, [lost]);
   const { revealed, setRevealed, place, reveal } = useRevealed<HTMLDivElement>(alt !== '');
   // The photo that the description was written for: another one asks to look at it again.
   const [described, setDescribed] = useState(src);
@@ -365,18 +518,7 @@ function Photo({
       <p id={labelTextId} className={styles.label}>
         <FormattedMessage id="receta.form.foto" />
       </p>
-      <input
-        ref={file}
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        hidden
-        onChange={(event) => {
-          const chosen = event.target.files?.[0];
-          // So that choosing the same file again, after an error, is a change too.
-          event.target.value = '';
-          if (chosen !== undefined) onChoose(chosen);
-        }}
-      />
+      <PhotoInput ref={file} onChoose={onChoose} />
       {src !== null && (
         <RecipePhoto
           src={src}
@@ -385,12 +527,20 @@ function Photo({
           onBroken={onBroken}
         />
       )}
+      {src === null && (
+        <p className={styles.help}>
+          <FormattedMessage id="receta.form.foto.sin" />
+        </p>
+      )}
       {/* One button all along, so that it keeps the focus when the first photo comes. */}
       <div className={src === null ? styles.wide : styles.columns}>
         <div data-focus="photo" className={styles.wide}>
           <Button
             variant="secondary"
             labelId={src === null ? 'receta.form.foto.elegir' : 'receta.form.foto.cambiar'}
+            aria-describedby={
+              errorId !== undefined ? errorTextId : saysLost ? lostTextId : undefined
+            }
             onClick={() => file.current?.click()}
           />
         </div>
@@ -411,8 +561,11 @@ function Photo({
           <FormattedMessage id="receta.form.foto.ayuda" />
         </p>
       )}
-      <Status tone="error">
+      <Status tone="error" id={errorTextId}>
         {errorId !== undefined && <FormattedMessage id={errorId} values={{ ...waitValues }} />}
+      </Status>
+      <Status tone="info" id={lostTextId}>
+        {saysLost && <FormattedMessage id="receta.form.foto.perdida" />}
       </Status>
       <Status tone="info">{changed && <FormattedMessage id="receta.form.foto.cambiada" />}</Status>
       {src !== null &&
@@ -448,15 +601,29 @@ interface IngredientsProps {
   errorId: MessageId | undefined;
   onAdd: () => void;
   onEdit: (ingredient: DraftIngredient) => void;
+  onAllergens: (ingredient: DraftIngredient) => void;
+  /** The ingredient whose allergens the person has just changed. */
+  changedKey: string | undefined;
   onRemove: (index: number) => void;
 }
 
-/** The ingredients, each one as a sentence, with the buttons that change it and take it out (rc7). */
-function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsProps) {
+/**
+ * The ingredients, each one as a sentence, with the buttons that change it and take it out (rc7), and the
+ * one that says the allergens of an ingredient that the list does not know (i1 of M4).
+ */
+function Ingredients({
+  draft,
+  errorId,
+  onAdd,
+  onEdit,
+  onAllergens,
+  changedKey,
+  onRemove,
+}: IngredientsProps) {
   const full = draft.ingredients.length >= RECIPE_LIMITS.ingredients;
   const [refused, setRefused] = useState(false);
   return (
-    <Section titleId="receta.ingredientes">
+    <Section titleId="receta.ingredientes" place="ingredients-title">
       {draft.ingredients.length > 0 && (
         // A list without marks is no list for VoiceOver unless it says so.
         <ul role="list" className={styles.list}>
@@ -470,6 +637,7 @@ function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsPro
                 />
                 {ingredient.note !== '' && <p className={styles.help}>{ingredient.note}</p>}
                 <IngredientNote linked={ingredient.linked} mayContain={ingredient.mayContain} />
+                <ToldAllergens ingredient={ingredient} onTell={onAllergens} />
               </div>
               <span data-focus={`edit-${ingredient.key}`}>
                 <IconButton
@@ -493,6 +661,7 @@ function Ingredients({ draft, errorId, onAdd, onEdit, onRemove }: IngredientsPro
           ))}
         </ul>
       )}
+      <AllergensAnnouncement ingredient={draft.ingredients.find(({ key }) => key === changedKey)} />
       <Status tone={errorId === undefined ? 'info' : 'error'}>
         {errorId !== undefined ? (
           <FormattedMessage id={errorId} />
@@ -524,8 +693,10 @@ interface PartProps {
 }
 
 /** The steps, which go up, go down or go away with the buttons beside their label (rc8). */
-function Steps({ draft, set, goTo }: PartProps) {
+function Steps({ draft, set, goTo, errorId }: PartProps & { errorId: MessageId | undefined }) {
   const { steps } = draft;
+  const errorTextId = useId();
+  const describedBy = errorId === undefined ? undefined : errorTextId;
   const full = steps.length >= RECIPE_LIMITS.steps;
   const [notice, setNotice] = useState<{ textId: MessageId; n: number }>();
 
@@ -593,6 +764,7 @@ function Steps({ draft, set, goTo }: PartProps) {
               }
               value={step.text}
               maxLength={RECIPE_LIMITS.step}
+              errorTextId={index === 0 ? describedBy : undefined}
               onChange={(text) => {
                 set({ steps: steps.map((now) => (now.key === step.key ? { ...now, text } : now)) });
               }}
@@ -603,11 +775,15 @@ function Steps({ draft, set, goTo }: PartProps) {
       <Status tone={notice?.textId === 'receta.form.paso.movido' ? 'success' : 'info'}>
         {notice !== undefined && <FormattedMessage id={notice.textId} values={{ n: notice.n }} />}
       </Status>
+      <Status tone="error" id={errorTextId}>
+        {errorId !== undefined && <FormattedMessage id={errorId} />}
+      </Status>
       <div data-focus="steps" className={styles.wide}>
         <Button
           variant="secondary"
           icon="plus"
           labelId="receta.form.paso.anadir"
+          aria-describedby={steps.length === 0 ? describedBy : undefined}
           inactive={full}
           onClick={() => {
             const step = { key: newKey(), text: '' };
@@ -625,22 +801,41 @@ function Steps({ draft, set, goTo }: PartProps) {
 }
 
 /**
- * The times and the servings (rc8). One question is enough for most recipes, so the time spent cooking
+ * The times and the servings (rc8), only for whoever wants to say them. One question is enough for most recipes, so the time spent cooking
  * shows only to whoever asks for it, or when the recipe already has it.
  */
 function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: DraftErrors }) {
-  const { totalTime, activeTime } = draft;
+  const { totalTime, activeTime, servings } = draft;
+  const written = isWritten(totalTime) || isWritten(activeTime) || servings.trim() !== '';
+  const whole = useRevealed<HTMLDivElement>(written);
   const { revealed, setRevealed, place, reveal } = useRevealed<HTMLDivElement>(
     isWritten(activeTime),
   );
+  const keepOpen = () => {
+    // Emptied, they stay to write in.
+    whole.setRevealed(true);
+  };
+  if (!whole.revealed && !written) {
+    return (
+      <FormPageGroup>
+        <Button
+          variant="secondary"
+          icon="plus"
+          labelId="receta.form.tiempo.anadir"
+          onClick={whole.reveal}
+        />
+      </FormPageGroup>
+    );
+  }
   return (
     <Section titleId="receta.form.tiempo">
-      <div data-focus="totalTime">
+      <div ref={whole.place} data-focus="totalTime">
         <DurationField
           legendId="receta.form.tiempo.total"
           helpId="receta.form.tiempo.total.ayuda"
           value={totalTime}
           onChange={(time) => {
+            keepOpen();
             set({ totalTime: time });
           }}
           {...errorOf(errors.totalTime)}
@@ -655,6 +850,7 @@ function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: Dra
             onChange={(time) => {
               // Emptied, it stays to write in.
               setRevealed(true);
+              keepOpen();
               set({ activeTime: time });
             }}
             {...errorOf(errors.activeTime)}
@@ -672,105 +868,14 @@ function Numbers({ draft, set, errors }: Omit<PartProps, 'goTo'> & { errors: Dra
         <TextField
           kind="count"
           labelId="receta.form.raciones"
-          value={draft.servings}
-          onChange={(servings) => {
-            set({ servings });
+          value={servings}
+          onChange={(text) => {
+            keepOpen();
+            set({ servings: text });
           }}
           {...errorOf(errors.servings)}
         />
       </div>
-    </Section>
-  );
-}
-
-/**
- * The allergens (rc9). Those of the ingredients are a list with a lock and not checkboxes, because
- * nobody can take them out (D-ALLERGENLOCK): whoever uses another product changes the ingredient. The
- * rest are checkboxes, none of them checked in advance, and only while there is something that nobody
- * can confirm.
- */
-function Allergens({ draft, set }: Omit<PartProps, 'goTo'>) {
-  const intl = useIntl();
-  const { ingredients, addedAllergens } = draft;
-  const { revealed, place, reveal } = useRevealed<HTMLFieldSetElement>(addedAllergens.length > 0);
-  const fixed = allergenReasons(ingredients);
-  const isFixed = (allergen: Allergen) => fixed.some((reason) => reason.allergen === allergen);
-  const nameOf = (allergen: Allergen) => intl.formatMessage({ id: allergenNameId(allergen) });
-  // Nobody is asked about allergens that the list already knows (D-ALLERGENDOUBT). What the person
-  // marked stays within reach, also the last one that they take out: it can be a mistake.
-  const [touched, setTouched] = useState(false);
-  const helpTextId = useId();
-  const offered = unconfirmed(ingredients) > 0 || addedAllergens.length > 0 || touched;
-  if (fixed.length === 0 && !offered) return null;
-
-  return (
-    <Section titleId="receta.form.alergenos">
-      {fixed.length > 0 && (
-        <div>
-          <h3 className={styles.label}>
-            <FormattedMessage id="receta.form.alergenos.fijos" />
-          </h3>
-          <ul role="list" className={styles.list}>
-            {fixed.map(({ allergen, ingredients: names }) => (
-              <li key={allergen} className={styles.fixed}>
-                <Icon name="lock" />
-                <div className={styles.text}>
-                  <p className={styles.allergen}>{nameOf(allergen)}</p>
-                  <p className={styles.help}>
-                    <FormattedMessage
-                      id="receta.form.alergenos.motivo"
-                      values={{ ingredientes: intl.formatList(names, { type: 'conjunction' }) }}
-                    />
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className={styles.help}>
-            <FormattedMessage id="receta.form.alergenos.fijos.ayuda" />
-          </p>
-        </div>
-      )}
-      <DoubtsSummary
-        ingredients={ingredients}
-        declared={fixed.length > 0 || addedAllergens.length > 0}
-        live
-      />
-      {offered &&
-        (revealed ? (
-          <div>
-            <fieldset ref={place} aria-describedby={helpTextId} className={styles.others}>
-              <legend className={styles.label}>
-                <FormattedMessage id="receta.form.alergenos.otros" />
-              </legend>
-              {ALLERGENS.filter((allergen) => !isFixed(allergen)).map((allergen) => (
-                <Checkbox
-                  key={allergen}
-                  labelId={allergenNameId(allergen)}
-                  checked={addedAllergens.includes(allergen)}
-                  onChange={(checked) => {
-                    setTouched(true);
-                    set({
-                      addedAllergens: checked
-                        ? [...addedAllergens, allergen]
-                        : addedAllergens.filter((added) => added !== allergen),
-                    });
-                  }}
-                />
-              ))}
-            </fieldset>
-            <p id={helpTextId} className={styles.help}>
-              <FormattedMessage id="receta.form.alergenos.otros.ayuda" />
-            </p>
-          </div>
-        ) : (
-          <Button
-            variant="neutral"
-            icon="plus"
-            labelId="receta.form.alergenos.otros"
-            onClick={reveal}
-          />
-        ))}
     </Section>
   );
 }

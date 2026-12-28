@@ -10,6 +10,7 @@ import { SettingsView, type SettingsAccount } from './settings-view';
 /** An account with an answer, that can change its alias, and the same zone as its device. */
 const ACCOUNT: SettingsAccount = {
   alias: 'maria',
+  avatar: { kind: 'initial' },
   aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
   answer: 'diario',
   answerSaving: false,
@@ -53,6 +54,20 @@ type Story = StoryObj<typeof meta>;
 
 /** c10: «Alias», «¿Cómo sueles cocinar?», «Zona horaria», «Accesibilidad» and «Cuenta». */
 export const AtRest: Story = {};
+
+/** a3 of M4: the image has just been changed. */
+export const ImageChanged: Story = {
+  args: {
+    account: { ...ACCOUNT, avatar: { kind: 'drawing', drawing: 'tomato' }, avatarDone: true },
+    hasProfile: true,
+  },
+};
+
+/** u3 of M4: with something published. */
+export const WithProfile: Story = { args: { hasProfile: true } };
+
+/** u4: with nothing published. */
+export const WithoutProfile: Story = { args: { hasProfile: false } };
 
 /** Until the account arrives only the title and «Cuenta» show, so that there is always a way out. */
 export const Loading: Story = { args: { account: undefined } };

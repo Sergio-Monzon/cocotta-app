@@ -1,0 +1,69 @@
+/* The card of a public recipe (h1 to h4 of the sketches of M4; D-CARDALLERGENS). All of its values are G1
+   tokens. */
+.cards {
+  display: grid;
+  gap: var(--cc-space-stack-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+  padding: var(--cc-space-inset-card);
+  border: var(--cc-border-width-card) solid var(--cc-color-card-border);
+  border-radius: var(--cc-card-radius);
+  background: var(--cc-color-surface-raised);
+  box-shadow: var(--cc-elevation-card);
+  color: var(--cc-color-text-primary);
+  text-decoration-line: none;
+  overflow-wrap: anywhere;
+}
+
+.card:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.card:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .card:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* Its photo and what it is, which goes under the photo before a word has to break. */
+.recipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--cc-space-stack-sm) var(--cc-space-stack-md);
+}
+
+.text {
+  display: grid;
+  flex: 1 1 6.5rem;
+  gap: var(--cc-space-stack-2xs);
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--cc-typography-card-title-font-family);
+  font-size: var(--cc-typography-card-title-font-size);
+  font-weight: var(--cc-typography-card-title-font-weight);
+  line-height: var(--cc-typography-card-title-line-height);
+  letter-spacing: var(--cc-typography-card-title-letter-spacing);
+}
+
+/* Read aloud and not seen. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

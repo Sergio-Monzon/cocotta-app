@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -54,6 +57,35 @@ describe('G1 · T-7, the card without a photo', () => {
 
     expect(ratios.filter(([, value]) => !(value >= 13))).toEqual([]);
     expect(ratios).toHaveLength(4);
+  });
+});
+
+// D-NOPHOTO: the author of a recipe without a photo is read over the cloth of its plate, also where the scrim is thinnest of all the places where the text may start (G1 § 7.2).
+describe('the author over the cloth of an empty plate', () => {
+  const drawings = join(
+    import.meta.dirname,
+    '../../apps/web/src/shared/ui/atoms/recipe-photo/drawings',
+  );
+  const colors = readdirSync(drawings)
+    .filter((file) => file.startsWith('cloth-'))
+    .flatMap((file) => readFileSync(join(drawings, file), 'utf8').match(/#[0-9A-F]{6}/g));
+
+  it('reaches 7:1 on every color in the themes that ask for it, and 4.5:1 in the others', () => {
+    const below = Object.entries(readThemes()).flatMap(([theme, resolve]) => {
+      const start = resolve('photo.scrim.start');
+      const depth =
+        (resolve('photo.caption.guard-top-min') - start) / (resolve('photo.scrim.full') - start);
+      const scrim = resolve('color.scrim.photo');
+      const alpha = Math.floor(Number.parseInt(scrim.slice(7), 16) * depth);
+      const veil = scrim.slice(0, 7) + alpha.toString(16).padStart(2, '0');
+      return colors
+        .map((color) => ratio(resolve('color.photo.caption-on-photo'), over(veil, color)))
+        .filter((value) => !(value >= (isHighContrast(theme) ? 7 : 4.5)))
+        .map((value) => [theme, value]);
+    });
+
+    expect(colors).toHaveLength(6);
+    expect(below).toEqual([]);
   });
 });
 

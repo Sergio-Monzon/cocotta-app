@@ -1,170 +1,130 @@
 import type { RecipeResponse } from '@cocotta/contracts';
-import { allergenReasons } from '@cocotta/domain';
-import { useId } from 'react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { FormattedMessage } from 'react-intl';
 
+import type { MessageId } from '../../shared/i18n/message-ids';
 import { AllergenTag } from '../../shared/ui/atoms/allergen-tag/allergen-tag';
 import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { Button } from '../../shared/ui/atoms/button/button';
-import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
-import { AllergenChips } from '../../shared/ui/molecules/allergen-chips/allergen-chips';
+import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { Dialog } from '../../shared/ui/molecules/dialog/dialog';
 import { Status } from '../../shared/ui/molecules/status/status';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
-import { DoubtsSummary, IngredientNote } from './allergen-doubts';
-import { IngredientLine } from './ingredient-line';
-import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
-import { editRecipeHref, FROM_RECIPE_STATE, RECIPES_PATH } from './recipe-routes';
+import type { RecipeNotice } from './recipe-handover';
+import { RecipeReading } from './recipe-reading';
+import { editRecipeHref, FROM_RECIPE_STATE, RECIPES_PATH, reviewHref } from './recipe-routes';
 import styles from './recipe-view.module.css';
-import type { RecipeErrorId } from './recipes';
+
+/** What the page can do with the recipe, besides opening its form: each asks first (rc6). */
+export type RecipeAction = 'delete' | 'unpublish';
+
+/** What is said under the buttons. */
+export interface RecipeOutcomeText {
+  readonly tone: 'error' | 'success';
+  readonly textId: MessageId;
+}
 
 interface RecipeViewProps {
   recipe: RecipeResponse;
-  /** The form just saved it, to say so. */
-  justSaved: boolean;
-  /** Whether the dialog that confirms the deletion is open (rc6). */
-  confirming: boolean;
-  /** The recipe is being deleted: a second press does nothing. */
-  deleting: boolean;
-  /** Why it could not be deleted, under the button. */
-  errorId?: RecipeErrorId | undefined;
-  onAskDelete: () => void;
+  /** Keeping it in the collections of its author. */
+  collections?: ReactNode;
+  /** What was just done with it, to say so once, under the title. */
+  notice?: RecipeNotice | 'unpublished' | undefined;
+  /** What the open dialog asks about. */
+  confirming?: RecipeAction | undefined;
+  /** What is being done: the buttons do nothing meanwhile. */
+  working?: RecipeAction | undefined;
+  /** How the last one that a button did ended, when the page stays as it was. */
+  outcome?: RecipeOutcomeText | undefined;
+  onAsk: (action: RecipeAction) => void;
+  /** The dialog closes, and nothing changes. */
   onKeep: () => void;
   onDelete: () => void;
+  onUnpublish: () => void;
+  onCopyLink: () => void;
 }
 
+const NOTICES = {
+  saved: 'receta.guardada',
+  published: 'receta.publicada',
+  unpublished: 'receta.despublicada',
+} as const satisfies Record<string, MessageId>;
+
 /**
- * The page of a recipe of one's own (G2 § 16, rc4 and rc5), and the dialog that deletes it (rc6). What
- * it declares comes with its note: Cocotta checked nothing, and nothing declared does not mean that
- * there is nothing in it (LEG-3 and ACC-3).
+ * The page of a recipe of one's own (G2 § 16, rc4 and rc5), and the dialogs that delete it (rc6) and
+ * make it private again. Who sees it goes first, with the buttons for it at the end (D-PUBLISHFLOW).
  */
 export function RecipeView({
   recipe,
-  justSaved,
+  collections,
+  notice,
   confirming,
-  deleting,
-  errorId,
-  onAskDelete,
+  working,
+  outcome,
+  onAsk,
   onKeep,
   onDelete,
+  onUnpublish,
+  onCopyLink,
 }: RecipeViewProps) {
-  const intl = useIntl();
-  const id = useId();
-  const { title, steps, servings, activeMinutes, totalMinutes, difficulty, allergens } = recipe;
-  const unfinished = steps.length === 0;
-  const declared = allergens.status === 'declared';
-  const reasons = allergenReasons(recipe.ingredients);
-  const hasFacts = [servings, activeMinutes, totalMinutes, difficulty].some(
-    (fact) => fact !== null,
-  );
+  const { title, published } = recipe;
+  const publica = published ? 'si' : 'no';
+  const busy = working !== undefined;
+  const screen = useRef<HTMLDivElement>(null);
+  // The button that made it private goes away, and what it did is said under the title.
+  useLayoutEffect(() => {
+    if (notice === 'unpublished') screen.current?.querySelector('h1')?.focus();
+  }, [notice]);
+  const unfinished = recipe.steps.length === 0;
   return (
-    <div className={styles.screen}>
-      <div className={styles.group}>
-        <RecipePhoto
-          src={recipe.photo?.large ?? null}
-          alt={
-            recipe.photoAlt === ''
-              ? intl.formatMessage({ id: 'receta.foto.alt' }, { titulo: title })
-              : recipe.photoAlt
-          }
-          size="detail"
-        />
-        <ScreenTitle>{title}</ScreenTitle>
+    <div ref={screen} className={styles.screen}>
+      <RecipeReading
+        recipe={recipe}
+        nothingDeclared={<AllergenTag kind="none" unpublished />}
+        unfinished={
+          unfinished && (
+            <Status tone="info">
+              <FormattedMessage id="receta.sin_pasos" />
+            </Status>
+          )
+        }
+      >
         {/* Its live region is on the page before the message goes in, so that it is announced. */}
-        <div className={justSaved ? undefined : styles.silent}>
-          <Status tone="success">{justSaved && <FormattedMessage id="receta.guardada" />}</Status>
-        </div>
-        <Facts>
-          <Fact icon="lock">
-            <FormattedMessage id="receta.privada" />
-          </Fact>
-        </Facts>
-        {hasFacts && (
-          <Facts strong>
-            {difficulty !== null && <DifficultyFact level={difficulty} />}
-            {totalMinutes !== null && (
-              <Fact icon="tiempo">
-                <FormattedMessage
-                  id="receta.tiempo.total"
-                  values={{ duracion: durationOf(intl, totalMinutes) }}
-                />
-              </Fact>
-            )}
-            {/* The same time twice would only make one wonder what tells them apart. */}
-            {activeMinutes !== null && activeMinutes !== totalMinutes && (
-              <Fact icon="tiempo">
-                <FormattedMessage
-                  id="receta.tiempo.activo"
-                  values={{ duracion: durationOf(intl, activeMinutes) }}
-                />
-              </Fact>
-            )}
-            {servings !== null && (
-              <Fact icon="raciones">
-                <FormattedMessage id="receta.raciones" values={{ n: servings }} />
-              </Fact>
-            )}
-          </Facts>
-        )}
-        {unfinished && (
-          <Status tone="info">
-            <FormattedMessage id="receta.sin_pasos" />
+        <div className={notice === undefined ? styles.silent : undefined}>
+          <Status tone="success">
+            {notice !== undefined && <FormattedMessage id={NOTICES[notice]} />}
           </Status>
-        )}
-        <div className={styles.allergens}>
-          {declared ? (
-            <AllergenChips
-              allergens={allergens.allergens.map((allergen) => ({
-                allergen,
-                ingredients:
-                  reasons.find((reason) => reason.allergen === allergen)?.ingredients ?? [],
-              }))}
-            />
-          ) : (
-            <AllergenTag kind="none" unpublished />
-          )}
-          <DoubtsSummary ingredients={recipe.ingredients} declared={declared} />
-          <p className={styles.note}>
-            <FormattedMessage
-              id={declared ? 'receta.alergenos.nota' : 'receta.alergenos.ninguno.nota'}
-            />
-          </p>
         </div>
-      </div>
-      <hr className={styles.rule} />
-      <section className={styles.section}>
-        <h2 id={`${id}-ingredients`} className={styles.heading}>
-          <FormattedMessage id="receta.ingredientes" />
-        </h2>
-        {/* A list without marks is no list for VoiceOver unless it says so. */}
-        <ul role="list" aria-labelledby={`${id}-ingredients`} className={styles.list}>
-          {recipe.ingredients.map((line, position) => (
-            <li key={position} className={styles.ingredient}>
-              <span>
-                <IngredientLine name={line.name} quantity={line.quantity} unit={line.unit} />
-              </span>
-              {line.note !== '' && <span className={styles.note}>{line.note}</span>}
-              <IngredientNote linked={line.linked} mayContain={line.mayContain} />
-            </li>
-          ))}
-        </ul>
-      </section>
-      {!unfinished && (
-        <section className={styles.section}>
-          <h2 id={`${id}-steps`} className={styles.heading}>
-            <FormattedMessage id="receta.pasos" />
-          </h2>
-          <ol role="list" aria-labelledby={`${id}-steps`} className={styles.list}>
-            {steps.map((step, position) => (
-              <li key={position} className={styles.step}>
-                <span className={styles.number}>{position + 1}</span>
-                <span className={styles.text}>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+        <div className={styles.visibility}>
+          <Icon name={published ? 'globe' : 'lock'} />
+          <div>
+            <p className={styles.who}>
+              <FormattedMessage id="receta.visibilidad" values={{ publica }} />
+            </p>
+            <p className={styles.note}>
+              <FormattedMessage id="receta.visibilidad.ayuda" values={{ publica }} />
+            </p>
+          </div>
+        </div>
+        {collections}
+      </RecipeReading>
       <div className={styles.actions}>
+        {published && (
+          <Button
+            variant="secondary"
+            labelId="receta.copiar"
+            inactive={busy}
+            onClick={onCopyLink}
+          />
+        )}
+        {!published && !unfinished && (
+          <ButtonLink
+            href={reviewHref(recipe.id)}
+            labelId="receta.revisar"
+            size="detail"
+            state={FROM_RECIPE_STATE}
+          />
+        )}
         <ButtonLink
           href={editRecipeHref(recipe.id)}
           labelId={unfinished ? 'receta.completar' : 'receta.editar'}
@@ -173,19 +133,47 @@ export function RecipeView({
           size={unfinished ? 'detail' : 'min'}
           state={FROM_RECIPE_STATE}
         />
+        {published && (
+          <Button
+            variant="secondary"
+            labelId="receta.despublicar"
+            inactive={busy}
+            onClick={() => {
+              onAsk('unpublish');
+            }}
+          />
+        )}
         <Button
           variant="neutral"
           labelId="receta.borrar"
-          inactive={deleting}
-          onClick={onAskDelete}
+          inactive={busy}
+          onClick={() => {
+            onAsk('delete');
+          }}
         />
-        <Status tone={errorId === undefined ? 'info' : 'error'}>
-          {errorId !== undefined && <FormattedMessage id={errorId} />}
-          {deleting && <FormattedMessage id="receta.borrar.enviando" />}
+        <Status tone={busy ? 'info' : (outcome?.tone ?? 'info')}>
+          {busy ? (
+            <FormattedMessage
+              id={working === 'delete' ? 'receta.borrar.enviando' : 'receta.despublicar.enviando'}
+            />
+          ) : (
+            outcome !== undefined && <FormattedMessage id={outcome.textId} />
+          )}
         </Status>
       </div>
       <Dialog
-        open={confirming}
+        open={confirming === 'unpublish'}
+        titleId="receta.despublicar.titulo"
+        cancelId="comun.cancelar"
+        onCancel={onKeep}
+        confirmId="receta.despublicar"
+        onConfirm={onUnpublish}
+        stacked
+      >
+        <FormattedMessage id="receta.despublicar.texto" />
+      </Dialog>
+      <Dialog
+        open={confirming === 'delete'}
         titleId="receta.borrar.titulo"
         titleValues={{ titulo: title }}
         cancelId="receta.borrar.conservar"
@@ -205,7 +193,7 @@ export function RecipeView({
 }
 
 interface RecipeNoticeViewProps {
-  /** Still arriving, not readable, or not a recipe of this account. */
+  /** Still arriving, not readable, or, in its form, not a recipe of this account. */
   status: 'loading' | 'failed' | 'missing';
   onRetry: () => void;
 }

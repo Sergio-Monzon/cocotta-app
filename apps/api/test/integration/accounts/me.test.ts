@@ -210,6 +210,7 @@ describe('/me, against Postgres and the Auth emulator', () => {
         aliasChange: { allowed: false, firstAllowedOn: '2026-12-31' },
         // D-ACCSYNC: none until the first sign-in takes those of the device.
         accessibility: null,
+        avatar: { kind: 'initial' },
       });
       expect(meResponseSchema.safeParse(response.json()).success).toBe(true);
       expectNothingOf(person, response.body);
@@ -716,6 +717,29 @@ describe('/me, against Postgres and the Auth emulator', () => {
       expectNothingOf(ana, response.body);
       // Its token no longer opens a session: the row is gone (ADR-0011).
       expect((await call('GET', '/me', ana.token)).statusCode).toBe(401);
+    });
+
+    // D-KEEPPHOTOS: nothing in the row leads back to the person.
+    it('leaves a public recipe behind with no account, and answers 204', async () => {
+      const ana = await personSignedIn('ana', MINUTE);
+      const { db } = started();
+      const { id } = await db
+        .insertInto('recipes')
+        .values({
+          account_id: await idOf(ana),
+          title: 'Croquetas',
+          steps: ['Mezclar'],
+          difficulty: 'easy',
+          published_at: new Date(),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+
+      expect((await call('DELETE', '/me', ana.token)).statusCode).toBe(204);
+
+      const left = await db.selectFrom('recipes').select(['id', 'account_id']).execute();
+      expect(left).toEqual([{ id, account_id: null }]);
+      await db.deleteFrom('recipes').execute();
     });
 
     // Nothing listens where this test says that the photos are (`NO_PHOTO_STORAGE`).

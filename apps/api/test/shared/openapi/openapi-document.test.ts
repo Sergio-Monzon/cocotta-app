@@ -1,12 +1,29 @@
 import {
   apiErrorSchema,
   changeAliasRequestSchema,
+  collectionCoverPageResponseSchema,
+  collectionListResponseSchema,
+  collectionRequestSchema,
+  collectionResponseSchema,
   healthResponseSchema,
   ingredientSearchResponseSchema,
   meResponseSchema,
+  publicCollectionListResponseSchema,
+  publicCollectionPageResponseSchema,
+  publicCollectionResponseSchema,
+  publicProfileResponseSchema,
+  publicRecipeListResponseSchema,
+  publicRecipeResponseSchema,
+  publishRecipeRequestSchema,
+  recipeCollectionsResponseSchema,
+  replaceCollectionRequestSchema,
   recipeListResponseSchema,
   recipeRequestSchema,
   recipeResponseSchema,
+  recipeSearchRequestSchema,
+  recipeSearchResponseSchema,
+  replaceRecipeRequestSchema,
+  saveInCollectionsRequestSchema,
   signUpRequestSchema,
   signUpResponseSchema,
   updateMeRequestSchema,
@@ -168,6 +185,28 @@ describe('createOpenApiDocument', () => {
     expect(update?.responses).toHaveProperty('403');
   });
 
+  it('describes PUT /me/photo with a file, the account and every refusal', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const photo = document.paths['/me/photo']?.put;
+
+    expect(photo?.requestBody).toMatchObject({
+      required: true,
+      content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    });
+    expect(photo?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: meResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
+    for (const status of ['403', '408', '413', '415', '422', '429', '503']) {
+      expect(photo?.responses[status]).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+  });
+
   // D-FRESHSESSION: the change of alias says that a revoked session is refused too.
   it('describes PATCH /me/alias with its contract, its conflicts and a fresh session', async () => {
     const document = await createOpenApiDocument(documentedApi());
@@ -276,6 +315,7 @@ describe('createOpenApiDocument', () => {
     const document = await createOpenApiDocument(documentedApi());
     const recipes = document.paths['/recipes'];
     const recipe = document.paths['/recipes/{id}'];
+    const publication = document.paths['/recipes/{id}/publication'];
     const json = (schema: typeof recipeResponseSchema | typeof recipeListResponseSchema) => ({
       content: {
         'application/json': {
@@ -288,21 +328,154 @@ describe('createOpenApiDocument', () => {
     expect(recipes?.post?.responses['201']).toMatchObject(json(recipeResponseSchema));
     expect(recipe?.get?.responses['200']).toMatchObject(json(recipeResponseSchema));
     expect(recipe?.put?.responses['200']).toMatchObject(json(recipeResponseSchema));
-    for (const operation of [recipes?.post, recipe?.put]) {
+    expect(publication?.put?.responses['200']).toMatchObject(json(recipeResponseSchema));
+    for (const [operation, request] of [
+      [recipes?.post, recipeRequestSchema],
+      [recipe?.put, replaceRecipeRequestSchema],
+      [publication?.put, publishRecipeRequestSchema],
+    ] as const) {
       expect(operation?.requestBody).toMatchObject({
         content: {
           'application/json': {
-            schema: recipeRequestSchema['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+            schema: request['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
           },
         },
       });
       expect(operation?.responses['400']).toBeDefined();
     }
-    for (const operation of [recipe?.get, recipe?.put, recipe?.delete]) {
+    for (const operation of [recipe?.put, publication?.put]) {
+      expect(operation?.responses['409']).toMatchObject({
+        content: { 'application/json': { schema: ERROR } },
+      });
+    }
+    for (const operation of [
+      recipe?.get,
+      recipe?.put,
+      recipe?.delete,
+      publication?.put,
+      publication?.delete,
+    ]) {
       expect(operation?.responses['404']).toMatchObject({
         content: { 'application/json': { schema: ERROR } },
       });
     }
+  });
+
+  it('describes the collections of the session with their contracts and their errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    for (const [method, path, response, request, statuses] of [
+      ['get', '/collections', collectionListResponseSchema, undefined, []],
+      ['post', '/collections', collectionResponseSchema, collectionRequestSchema, ['400']],
+      ['get', '/collections/{id}', collectionResponseSchema, undefined, ['400', '404']],
+      [
+        'put',
+        '/collections/{id}',
+        collectionResponseSchema,
+        replaceCollectionRequestSchema,
+        ['400', '404'],
+      ],
+      [
+        'get',
+        '/collections/{id}/covers',
+        collectionCoverPageResponseSchema,
+        undefined,
+        ['400', '404'],
+      ],
+      ['delete', '/collections/{id}', undefined, undefined, ['404']],
+      ['get', '/recipes/{id}/collections', recipeCollectionsResponseSchema, undefined, []],
+      [
+        'patch',
+        '/recipes/{id}/collections',
+        recipeCollectionsResponseSchema,
+        saveInCollectionsRequestSchema,
+        ['400', '404'],
+      ],
+    ] as const) {
+      const operation = document.paths[path]?.[method];
+      const right = method === 'post' ? '201' : method === 'delete' ? '204' : '200';
+      expect(Object.keys(operation?.responses ?? {}).sort(), `${method} ${path}`).toEqual(
+        [right, ...statuses, '401', '403', '429', '503'].sort(),
+      );
+      if (response !== undefined) {
+        expect(operation?.responses[right]).toMatchObject({
+          content: {
+            'application/json': {
+              schema: response['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+            },
+          },
+        });
+      }
+      if (request !== undefined) {
+        expect(operation?.requestBody).toMatchObject({
+          content: {
+            'application/json': {
+              schema: request['~standard'].jsonSchema.input({ target: 'openapi-3.0' }),
+            },
+          },
+        });
+      }
+    }
+  });
+
+  it('describes what anyone reads, with no token and its own errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    for (const [path, schema, statuses] of [
+      ['/public/recipes', publicRecipeListResponseSchema, ['200', '400', '429']],
+      ['/public/recipes/{id}', publicRecipeResponseSchema, ['200', '404', '429']],
+      ['/public/profiles/{alias}', publicProfileResponseSchema, ['200', '404', '429']],
+      ['/public/profiles/{alias}/collections', publicCollectionListResponseSchema, ['200', '429']],
+      ['/public/collections', publicCollectionPageResponseSchema, ['200', '400', '429']],
+      ['/public/collections/{id}', publicCollectionResponseSchema, ['200', '404', '429']],
+    ] as const) {
+      const operation = document.paths[path]?.get;
+      expect(operation?.security).toEqual([]);
+      expect(operation?.responses['200']).toMatchObject({
+        content: {
+          'application/json': {
+            schema: schema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+          },
+        },
+      });
+      expect(Object.keys(operation?.responses ?? {}).sort()).toEqual(statuses);
+    }
+    expect(document.paths['/public/recipes']?.get?.parameters).toMatchObject([
+      { name: 'maxMinutes', in: 'query', required: false, schema: { type: 'string' } },
+      { name: 'alias', in: 'query', required: false },
+      { name: 'collection', in: 'query', required: false },
+      { name: 'after', in: 'query', required: false },
+    ]);
+    expect(document.paths['/public/collections']?.get?.parameters).toMatchObject([
+      { name: 'after', in: 'query', required: false },
+    ]);
+  });
+
+  it('describes the search, whose filters go in the body and never in the address', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+    const search = document.paths['/public/recipes/search']?.post;
+
+    expect(search?.security).toEqual([]);
+    expect(search?.parameters ?? []).toEqual([]);
+    expect(search?.requestBody).toMatchObject({
+      content: {
+        'application/json': {
+          schema: recipeSearchRequestSchema['~standard'].jsonSchema.input({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(search?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: recipeSearchResponseSchema['~standard'].jsonSchema.output({
+            target: 'openapi-3.0',
+          }),
+        },
+      },
+    });
+    expect(Object.keys(search?.responses ?? {}).sort()).toEqual(['200', '400', '429']);
   });
 
   // D-RATELIMIT: any route but /health refuses whoever sends too much, with or without a session.

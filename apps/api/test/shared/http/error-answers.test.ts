@@ -21,9 +21,18 @@ const EXPECTED: Record<string, number> = {
   // A recipe (ADR-0015): one that breaks a rule, and one that is not there, or is not yours.
   RECIPE_INVALID: 400,
   RECIPE_NOT_FOUND: 404,
+  // A public profile (ADR-0018).
+  PROFILE_NOT_FOUND: 404,
+  // A collection of recipes (ADR-0019).
+  COLLECTION_INVALID: 400,
+  COLLECTION_NOT_FOUND: 404,
+  RECIPE_NOT_PUBLISHABLE: 409,
+  ALLERGENS_NOT_REVIEWED: 409,
+  RECIPE_CHANGED: 409,
   REQUESTS_TOO_FAST: 429,
   RECIPES_DAILY_FULL: 429,
   PHOTOS_DAILY_FULL: 429,
+  COLLECTIONS_DAILY_FULL: 429,
   // A file for a route that takes none, and the photo of a recipe (ADR-0016).
   CONTENT_TYPE_UNSUPPORTED: 415,
   PHOTO_FORMAT_UNSUPPORTED: 415,

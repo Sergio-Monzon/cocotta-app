@@ -209,3 +209,43 @@ describe('Checkbox', () => {
     ).toBe('var(--cc-focus-width-contrast-more)');
   });
 });
+
+// «He revisado los ingredientes y los alérgenos» (D-ALLERGENCHECK): the page says what is wrong.
+describe('Checkbox with an error', () => {
+  it('says that it is not valid, and is described by the text of the page', () => {
+    const checkbox = renderCheckbox(
+      <Checkbox labelId="receta.revisar.casilla" errorTextId="why" />,
+    );
+
+    expect(checkbox.getAttribute('aria-invalid')).toBe('true');
+    expect(checkbox.getAttribute('aria-describedby')).toBe('why');
+    expect(declared('.checkbox[aria-invalid="true"] .box')?.getPropertyValue('border-color')).toBe(
+      'var(--cc-color-status-error-border)',
+    );
+  });
+
+  it('says neither without one', () => {
+    const checkbox = renderCheckbox(<Checkbox labelId="receta.revisar.casilla" />);
+
+    expect(checkbox.hasAttribute('aria-invalid')).toBe(false);
+    expect(checkbox.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('is described by its help, out of its name, and also by its error', () => {
+    const checkbox = renderCheckbox(
+      <>
+        <Checkbox
+          labelId="alergeno.frutos_de_cascara"
+          helpId="buscar.filtros.alergenos.frutos_de_cascara"
+          errorTextId="why"
+        />
+        <p id="why">Mal</p>
+      </>,
+    );
+
+    expect(screen.getByRole('checkbox', { name: 'frutos de cáscara' })).toBe(checkbox);
+    const [help = '', error] = (checkbox.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(document.getElementById(help)?.textContent).toBe('nueces, almendras…');
+    expect(error).toBe('why');
+  });
+});

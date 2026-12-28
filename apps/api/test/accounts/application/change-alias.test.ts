@@ -6,6 +6,7 @@ import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
 import {
+  fakeAccountPhotos,
   fakeAccountSettingsStore,
   keyOf,
   settingsOf,
@@ -38,7 +39,10 @@ function start(
   }: { accounts?: Record<string, AccountSettings>; retired?: string[] } = {},
 ) {
   const tables = fakeAccountSettingsStore(accounts, [], { retired });
-  return { tables, changeAlias: new ChangeAlias(tables.store, fixedClock(now)) };
+  return {
+    tables,
+    changeAlias: new ChangeAlias(tables.store, fixedClock(now), fakeAccountPhotos()),
+  };
 }
 
 // `PATCH /me/alias` (ADR-0013 § 7, D-ALIASCHANGE, D-ALIASFREQ, D-ALIASFIRST).

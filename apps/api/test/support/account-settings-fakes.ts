@@ -1,6 +1,7 @@
 import { parseAlias } from '@cocotta/domain';
 import { vi } from 'vitest';
 
+import type { AccountPhotos } from '../../src/accounts/application/ports/account-photos.js';
 import type {
   AccountSettings,
   AccountSettingsStore,
@@ -21,6 +22,7 @@ export function settingsOf(alias: string, changes: Partial<AccountSettings> = {}
     timeZone: { timeZone: 'Europe/Madrid', pending: null },
     onboardingAnswer: null,
     accessibility: null,
+    avatar: { kind: 'initial' },
     protected: false,
     ...changes,
   };
@@ -66,7 +68,7 @@ export function fakeAccountSettingsStore(
         draft.aliasKeys.add(key);
         return Promise.resolve(true);
       },
-      update: (id, { alias, timeZone, onboardingAnswer, accessibility }) => {
+      update: (id, { alias, timeZone, onboardingAnswer, accessibility, avatar }) => {
         steps.push('update');
         const row = draft.rows.get(id);
         if (row === undefined) return Promise.reject(new Error('The fake has no such row.'));
@@ -76,6 +78,7 @@ export function fakeAccountSettingsStore(
           ...(timeZone === undefined ? {} : { timeZone }),
           ...(onboardingAnswer === undefined ? {} : { onboardingAnswer }),
           ...(accessibility === undefined ? {} : { accessibility }),
+          ...(avatar === undefined ? {} : { avatar }),
         });
         return Promise.resolve();
       },
@@ -117,4 +120,19 @@ export function fakeAccountSettingsStore(
     account: (id: string) => tables.rows.get(id),
     aliasKeys: () => [...tables.aliasKeys],
   };
+}
+
+/** The photos of the people, with a storage that always answers. Each cleaning writes its step. */
+export function fakeAccountPhotos(steps: string[] = []) {
+  const step = (name: string) =>
+    vi.fn((): Promise<void> => {
+      steps.push(name);
+      return Promise.resolve();
+    });
+  return {
+    receive: (_accountId, _upload, keep) => keep('a-key'),
+    linkTo: (photoKey) => Promise.resolve(`https://storage.example/${photoKey}?signed`),
+    deleteReplaced: step('replaced file'),
+    deleteLeftFiles: step('files'),
+  } satisfies AccountPhotos;
 }

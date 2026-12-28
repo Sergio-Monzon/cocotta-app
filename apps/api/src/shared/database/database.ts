@@ -2,6 +2,8 @@ import type { Allergen, Difficulty, Unit } from '@cocotta/domain';
 import { Kysely, PostgresDialect, type ColumnType, type Generated } from 'kysely';
 import { Pool, types, type CustomTypesConfig } from 'pg';
 
+import type { AvatarDrawing } from '../avatars/avatar.js';
+
 // The tables that Kysely knows about, one per migration that creates a table. A query against any
 // other table does not compile. A new table, or a new column, joins this type with its migration,
 // and `test/integration/database/schema.test.ts` fails until both say the same.
@@ -41,6 +43,10 @@ export interface AccountsTable {
   onboarding_answer: OnboardingAnswer | null;
   /** None until the first sign-in takes those of the device (D-ACCSYNC). */
   accessibility_preferences: AccessibilityPreferences | null;
+  /** One of our drawings (D-AVATAR). With neither this nor a photo, the initial of the alias. */
+  avatar_drawing: AvatarDrawing | null;
+  /** The random name of the photo of the person, never together with a drawing (ADR-0016). */
+  photo_key: string | null;
   /** Only the README account has it, and then nothing can delete the row (D-DELETE). */
   deletion_protected: Generated<boolean>;
   created_at: Generated<Date>;
@@ -79,21 +85,24 @@ export interface IngredientNamesTable {
   name: string;
 }
 
-/** The recipes of each account, all private in M3 (ADR-0015). */
+/** The recipes (ADR-0015). */
 export interface RecipesTable {
   id: Generated<string>;
-  account_id: string;
+  /** Empty only in a public recipe whose account was deleted (D-DELETE). */
+  account_id: string | null;
   title: string;
   steps: Generated<string[]>;
   servings: number | null;
   active_minutes: number | null;
   total_minutes: number | null;
   difficulty: Difficulty | null;
-  /** Only the ones that the author adds: those of the ingredients are read from the list. */
+  /** Those of a recipe of before v0.5.0. Now each unknown ingredient has its own (ADR-0018 § 3). */
   added_allergens: Generated<Allergen[]>;
   photo_alt: Generated<string>;
   /** The random name of the two files of its photo, if it has one (ADR-0016). */
   photo_key: string | null;
+  /** Since when it is public, or empty if it is private (ADR-0018). */
+  published_at: Date | null;
   created_at: Generated<Date>;
   /** A trigger moves it on every update. */
   updated_at: Generated<Date>;
@@ -127,16 +136,106 @@ export interface RecipeIngredientsTable {
   quantity: ColumnType<string | null, number | null | undefined, number | null>;
   unit: Unit | null;
   note: Generated<string>;
+  /** What the author says that it has. What the list knows is never here. */
+  added_allergens: Generated<Allergen[]>;
+}
+
+/** The collections of recipes of each account (ADR-0019). */
+export interface CollectionsTable {
+  id: Generated<string>;
+  account_id: string;
+  name: string;
+  description: Generated<string>;
+  is_public: Generated<boolean>;
+  created_at: Generated<Date>;
+  /** The recipe that its owner chose for its photo. It may no longer be in it, or be there at all. */
+  cover_recipe_id: string | null;
+}
+
+/** The recipes that each collection keeps. */
+export interface CollectionRecipesTable {
+  collection_id: string;
+  /** It may name a recipe that is no longer there: its row stays, so that the collection says it. */
+  recipe_id: string;
+  added_at: Generated<Date>;
+}
+
+/** The view of what anyone can read of a recipe (ADR-0018). Nothing writes to it. */
+export interface PublicRecipesView {
+  id: string;
+  /** Empty once the account of its author was deleted. */
+  alias: string | null;
+  title: string;
+  steps: string[];
+  servings: number | null;
+  active_minutes: number | null;
+  total_minutes: number | null;
+  difficulty: Difficulty | null;
+  added_allergens: Allergen[];
+  photo_alt: string;
+  photo_key: string | null;
+  /** Only for the order and its cursor, the one place where an answer carries it. */
+  published_at: Date;
+}
+
+/** The view of the lines of those recipes, with what the list says of each. Nothing writes to it. */
+export interface PublicRecipeIngredientsView {
+  recipe_id: string;
+  position: number;
+  name: string;
+  /** A number, because it is only read inside JSON (`KyselyPublicRecipes`). */
+  quantity: number | null;
+  unit: Unit | null;
+  note: string;
+  added_allergens: Allergen[];
+  linked: boolean;
+  contains: Allergen[];
+  may_contain: Allergen[];
+}
+
+/** The view of the people that anyone can read about, who published something (ADR-0018). */
+export interface PublicProfilesView {
+  alias: string;
+  avatar_drawing: AvatarDrawing | null;
+  photo_key: string | null;
+  recipe_count: number;
+}
+
+/** The view of what anyone can read of a collection (ADR-0019). Nothing writes to it. */
+export interface PublicCollectionsView {
+  id: string;
+  alias: string;
+  name: string;
+  description: string;
+  /** Only for the order. */
+  created_at: Date;
+}
+
+/** The view of which public recipes each public collection has. Nothing writes to it. */
+export interface PublicCollectionRecipesView {
+  collection_id: string;
+  recipe_id: string;
+  /** Only for the order. */
+  added_at: Date;
+  /** Whether its owner chose it for the photo of the collection. Only for the order too. */
+  is_cover: boolean;
 }
 
 export interface Database {
   accounts: AccountsTable;
   alias_keys: AliasKeysTable;
+  collection_recipes: CollectionRecipesTable;
+  collections: CollectionsTable;
   discarded_photos: DiscardedPhotosTable;
   ingredient_names: IngredientNamesTable;
   ingredients: IngredientsTable;
   invitations: InvitationsTable;
   photo_uploads: PhotoUploadsTable;
+  public_collection_recipes: PublicCollectionRecipesView;
+  public_collections: PublicCollectionsView;
+  public_profiles: PublicProfilesView;
+  public_recipe_ingredients: PublicRecipeIngredientsView;
+  public_recipes: PublicRecipesView;
   recipe_ingredients: RecipeIngredientsTable;
   recipes: RecipesTable;
 }

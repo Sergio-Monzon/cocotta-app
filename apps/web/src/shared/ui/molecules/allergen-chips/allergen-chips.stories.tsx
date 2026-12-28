@@ -10,10 +10,10 @@ const meta = {
   component: AllergenChips,
   args: {
     allergens: [
-      { allergen: 'gluten', ingredients: ['harina de trigo'] },
+      { allergen: 'gluten', ingredients: ['harina de trigo', 'preparado de la abuela'] },
       { allergen: 'eggs', ingredients: ['huevos'] },
       { allergen: 'milk', ingredients: ['mantequilla', 'nata'] },
-      { allergen: 'nuts', ingredients: [] },
+      { allergen: 'nuts', ingredients: ['nueces'] },
     ],
   },
 } satisfies Meta<typeof AllergenChips>;
@@ -34,13 +34,6 @@ const press = (index: number) => (root: ParentNode) => {
 export const Open: Story = {
   play: ({ canvasElement }) => {
     press(2)(canvasElement);
-  },
-};
-
-/** The one that its author added. */
-export const AddedByItsAuthor: Story = {
-  play: ({ canvasElement }) => {
-    press(3)(canvasElement);
   },
 };
 

@@ -28,3 +28,15 @@ if (!Object.hasOwn(dialog, 'showModal')) {
     },
   });
 }
+
+// jsdom has no layout, so it has no `ResizeObserver` either: nothing on its page ever changes size.
+if (!('ResizeObserver' in globalThis)) {
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+}

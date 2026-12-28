@@ -28,18 +28,22 @@ function Page() {
   return (
     <RecipeFormView
       editing={false}
+      isPublic={false}
       draft={draft}
       onChange={setDraft}
       photoSrc={null}
+      photoLost={false}
       onChoosePhoto={vi.fn()}
       onRemovePhoto={vi.fn()}
       onBrokenPhoto={vi.fn()}
       errors={{}}
       refusals={0}
-      saving={false}
+      purpose="save"
+      working={false}
+      needsReview={false}
       search={() => Promise.resolve([])}
       onSave={vi.fn()}
-      onCancel={vi.fn()}
+      onReview={vi.fn()}
     />
   );
 }

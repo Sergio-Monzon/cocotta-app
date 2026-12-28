@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { clearSavedRecipe } from '../../../src/features/recipes/recipe-handover';
+import { clearRecipeNotice } from '../../../src/features/recipes/recipe-handover';
 import { draftOf } from '../../../src/features/recipes/recipe-draft';
 import { keepUnsaved, unsavedRecipes } from '../../../src/features/recipes/unsaved-recipes';
 import { addMilk, ANA, button, ID, json, openForm, press, SAVED, write } from './recipe-form-page';
@@ -20,7 +20,7 @@ const revoke = vi.fn();
 beforeEach(() => {
   localStorage.clear();
   revoke.mockClear();
-  clearSavedRecipe();
+  clearRecipeNotice();
   localStorage.clear();
   vi.stubGlobal('scrollTo', vi.fn());
   // jsdom has neither.
@@ -61,6 +61,21 @@ describe('choosing a photo', () => {
 
     expect(opened).toHaveBeenCalledOnce();
     expect(field?.accept).toBe('image/jpeg,image/png,image/webp');
+  });
+
+  // D-NOPHOTO: before the button, so that it is read before deciding.
+  it('says how the recipe looks without one, only while it has none', () => {
+    openForm('/recipes/new');
+    const help = screen.getByText(
+      'Si no añades una foto, tu receta se verá con el dibujo de un plato vacío.',
+    );
+    expect(
+      help.compareDocumentPosition(button('Elegir una foto')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    choose(jpeg());
+
+    expect(help.isConnected).toBe(false);
   });
 
   // Whoever does not see it knows that it is there, also before saying anything of it.
@@ -179,7 +194,7 @@ describe('saving a recipe with its photo', () => {
     const { sent, location } = await newRecipe();
     choose(jpeg('the bytes'));
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     await screen.findByText(/receta guardada\./);
     expect(sent.map(({ key }) => key)).toEqual(['POST /recipes', `PUT ${PHOTO}`]);
@@ -189,7 +204,7 @@ describe('saving a recipe with its photo', () => {
 
   it('sends no photo when there is none to change', async () => {
     const { sent } = await newRecipe();
-    press('Guardar la receta');
+    press('Guardar como privada');
     await screen.findByText(/receta guardada\./);
     expect(sent).toHaveLength(1);
   });
@@ -202,14 +217,14 @@ describe('saving a recipe with its photo', () => {
         (fails ? json({ statusCode: 503, code: 'PHOTO_BUSY' }, 503) : json(SAVED))(request),
     });
     choose(jpeg());
-    press('Guardar la receta');
+    press('Guardar como privada');
     expect(
       await screen.findByText(/la receta está guardada, pero la foto no se ha podido subir/),
     ).toBeDefined();
     expect(photo()).toBe(PREVIEW);
 
     fails = false;
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     await screen.findByText(/receta guardada\./);
     expect(sent.map(({ key }) => key)).toEqual([
@@ -218,17 +233,6 @@ describe('saving a recipe with its photo', () => {
       `PUT /recipes/${ID}`,
       `PUT ${PHOTO}`,
     ]);
-  });
-
-  it('goes to the recipe, and not to the list, when the person gives up the photo', async () => {
-    const { location } = await newRecipe({ [`PUT ${PHOTO}`]: json({}, 503) });
-    choose(jpeg());
-    press('Guardar la receta');
-    await screen.findByText(/la foto no se ha podido subir/);
-
-    press('Cancelar');
-
-    expect(location.history).toEqual([`/recipes/${ID}`]);
   });
 
   it.each([
@@ -240,7 +244,7 @@ describe('saving a recipe with its photo', () => {
     await newRecipe({ [`PUT ${PHOTO}`]: json({ statusCode: status, code }, status) });
     choose(jpeg());
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(await screen.findByText(text)).toBeDefined();
     expect(screen.getByText(/la receta está guardada/)).toBeDefined();
@@ -257,7 +261,7 @@ describe('saving a recipe with its photo', () => {
     });
     choose(jpeg());
 
-    press('Guardar la receta');
+    press('Guardar como privada');
 
     expect(await screen.findByText(/Podrás subir otra a partir de las 11:00\./)).toBeDefined();
     vi.useRealTimers();
@@ -266,7 +270,7 @@ describe('saving a recipe with its photo', () => {
   it('says it when there is no network for the photo', async () => {
     await newRecipe({ [`PUT ${PHOTO}`]: () => Promise.reject(new TypeError('x')) });
     choose(jpeg());
-    press('Guardar la receta');
+    press('Guardar como privada');
     expect(await screen.findByText(/la foto no se ha podido subir/)).toBeDefined();
   });
 });

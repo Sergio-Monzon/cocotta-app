@@ -106,6 +106,8 @@ describe('migrations, on a real Postgres', () => {
     expect(await rowCounts(connected())).toEqual({
       accounts: 0,
       alias_keys: 0,
+      collection_recipes: 0,
+      collections: 0,
       discarded_photos: 0,
       ingredient_names: list.flatMap(({ name, otherNames }) => [name, ...otherNames]).length,
       ingredients: list.length,
@@ -183,6 +185,58 @@ describe('migrations, on a real Postgres', () => {
 
     await migrateUp(databaseUrl);
     expect(await saved()).toEqual([{ name: 'leche', ingredient_id: 'leche' }]);
+  });
+
+  // ADR-0018 § 3: neither way loses what an author said of an ingredient.
+  it('takes the allergens of each ingredient back to its recipe on the way down', async () => {
+    await migrateUp(databaseUrl);
+    await insertAccount(connected(), { id: 'ana-uid', alias: 'ana' });
+    const { id } = await connected()
+      .insertInto('recipes')
+      .values({ account_id: 'ana-uid', title: 'Sopa', added_allergens: ['nuts'] })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await connected()
+      .insertInto('recipe_ingredients')
+      .values(
+        (['gluten', 'milk'] as const).map((allergen, position) => ({
+          recipe_id: id,
+          position,
+          name: allergen,
+          name_key: allergen,
+          added_allergens: [allergen, 'nuts' as const],
+        })),
+      )
+      .execute();
+
+    await migrateDownBefore('add-allergens-of-each-ingredient', databaseUrl);
+
+    const { added_allergens: added } = await connected()
+      .selectFrom('recipes')
+      .select('added_allergens')
+      .executeTakeFirstOrThrow();
+    expect(added.toSorted()).toEqual(['gluten', 'milk', 'nuts']);
+  });
+
+  // ADR-0018 § 5: before it, every recipe had an account and went with it.
+  it('takes the public recipes back to private ones, without those that nobody has', async () => {
+    await migrateUp(databaseUrl);
+    await insertAccount(connected(), { id: 'ana-uid', alias: 'ana' });
+    const recipe = { steps: ['Mezclar'], difficulty: 'easy' as const, published_at: new Date() };
+    await connected()
+      .insertInto('recipes')
+      .values([
+        { ...recipe, title: 'De Ana', account_id: 'ana-uid' },
+        { ...recipe, title: 'De nadie', account_id: null },
+      ])
+      .execute();
+    const titles = () => connected().selectFrom('recipes').select('title').execute();
+
+    await migrateDownBefore('publish-recipes', databaseUrl);
+
+    expect(await titles()).toEqual([{ title: 'De Ana' }]);
+    await connected().deleteFrom('accounts').execute();
+    expect(await titles()).toEqual([]);
   });
 
   it('applies again after going down', async () => {

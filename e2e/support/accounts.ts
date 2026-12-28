@@ -166,6 +166,20 @@ export async function signInWith(
 }
 
 /**
+ * Opens Ajustes with the tab «Perfil», as a person does. A new account is first asked the question of
+ * onboarding, which has no tab bar: it leaves it by the header, which saves nothing (ADR-0012).
+ */
+export async function openProfileTab(page: Page): Promise<void> {
+  const tab = page.getByRole('link', { name: 'Perfil', exact: true });
+  const question = page.getByRole('heading', { level: 1, name: '¿Cómo sueles cocinar?' });
+  await expect(tab.or(question)).toBeVisible();
+  if (await question.isVisible()) {
+    await page.getByRole('banner').getByRole('link', { name: 'Cocotta' }).click();
+  }
+  await tab.click();
+}
+
+/**
  * Answers a request to the API as the API would answer 401 `ACCOUNT_NOT_FOUND`, with the header of
  * CORS that lets the page read it. Only to reach c15 where no request of the page would get a 401
  * on its own: what a real 401 does is tested with an account deleted here.
@@ -217,6 +231,17 @@ export async function onboardingAnswerOf(
   });
   expect(me.ok()).toBe(true);
   return ((await me.json()) as { onboardingAnswer: unknown }).onboardingAnswer;
+}
+
+/** A verified account that already answered the question of onboarding, so signing in brings it back. */
+export async function signUpOnboarded(request: APIRequestContext): Promise<TestAccount> {
+  const account = await signUpVerified(request);
+  const saved = await request.patch(`${API_URL}/me`, {
+    headers: { authorization: `Bearer ${await idTokenOf(request, account)}` },
+    data: { onboardingAnswer: 'gusto' },
+  });
+  expect(saved.ok()).toBe(true);
+  return account;
 }
 
 /** An ID token of the emulator for an account, as the web SDK gets one when it signs in. */

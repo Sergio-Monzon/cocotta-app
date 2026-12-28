@@ -17,7 +17,7 @@
 | Catálogo de componentes | Storybook 11, con el constructor de React y Vite, en `apps/web/.storybook/`. Sus paquetes suben juntos, en un grupo propio de Dependabot |
 | Iconos generales | `lucide-react`, con versión exacta y solo los iconos que se usan |
 | Iconos propios | Los 19 SVG de G1 copiados byte a byte en `shared/ui/atoms/icon/own/`, y dibujados en línea en `own-icons.tsx` |
-| Componentes | `Icon`, `IconButton`, `Button`, `Link`, `Checkbox` y `AllergenTag` en `shared/ui/atoms/`, y `Status`, `TextField`, `Switch`, `OnboardingOptions`, `RadioGroup`, `TabBar`, `Dialog`, `Sheet` y `Toast` en `shared/ui/molecules/` |
+| Componentes | `Icon`, `IconButton`, `Button`, `Link`, `Checkbox` y `AllergenTag` en `shared/ui/atoms/`, y `Status`, `TextField`, `Switch`, `OnboardingOptions`, `RadioGroup`, `TabBar`, `ViewTabs`, `Dialog`, `Sheet` y `Toast` en `shared/ui/molecules/` |
 | Diálogo y hoja | El `<dialog>` nativo del navegador, abierto con `showModal()`, sin biblioteca ni trampa de foco propia |
 | Cobertura | Cuentan las pruebas de Testing Library de `apps/web/test/shared/ui`. Las historias no cuentan |
 | Accesibilidad por componente | axe en cada historia y en los cuatro temas, en Chromium, sobre la compilación estática de Storybook: `pnpm test:stories` |
@@ -297,7 +297,7 @@ T4 y T5 dejaron nueve preguntas sobre valores que G1 y G2 no daban, y el PO las 
 | D-OVERLAYBORDER | **El borde de la hoja y del diálogo:** en oscuro, la hoja casi no se separa del velo | El token semántico `color.overlay.border`, alias de `surface.raised` en los dos temas claros (no se ve, como en el tablero) y `ref.color.neutral.48` y `.62` en oscuro y en oscuro con 7:1, y `overlay.border-width`, 1,5 px. Sus pares frente al velo sobre el lienzo y frente a la hoja: 3,65:1 y 3,02:1 en oscuro, 6,52:1 y 5,84:1 con 7:1 |
 | D-SHEETTALL | **La hoja con el texto grande** | Con `e` ≥ 1,5 sigue la regla del diálogo: llega como mucho a 12 pt (`space.stack-md`) de arriba, su contenido se desplaza, los botones van al final y el foco inicial, al título. Texto de G2 |
 | D-TABCOMPACT | **La barra de pestañas en el modo compacto** | Con `e` ≥ 1,5, las etiquetas se ocultan a la vista y siguen siendo el nombre accesible; quedan los iconos de 24 y la barra indicadora |
-| D-CARDALLERGEN | **La línea de alérgenos de la tarjeta de receta** | Espera a M3. Solo se construye la etiqueta suelta |
+| D-CARDALLERGEN | **La línea de alérgenos de la tarjeta de receta** | Esperó a M4: `AllergenTag` con `plain`, sin marco ni banda ([ADR-0018](0018-recetas-publicas.md), D-CARDALLERGENS) |
 | D-OVERLAYMOTION | **El movimiento de la hoja, el diálogo y el aviso** | La hoja sube desde abajo, con `duration.slow` al entrar y `base` al salir; el diálogo y el aviso se funden y suben `distance.screen-enter`, con `base` al entrar y `fast` al salir; todo con `easing.standard`. Con movimiento reducido, un fundido de 150 ms o nada, como dan los tokens. Texto de G2 |
 | D-SAFEAREA | **El borde de abajo del dispositivo** | Debajo de la hoja, `stack-lg` más `env(safe-area-inset-bottom)`; debajo de la barra de pestañas, `stack-xs` más `env(safe-area-inset-bottom)` |
 | D-TABSTATE | **Los estados de una pestaña:** el tablero rellena el icono de la abierta con un trazo de 2 | El icono de la abierta mantiene el trazo de 1,75, sin relleno. Pasar el puntero y pulsar no cambian el color, como en el neutro, y al pulsar se hunde 1 px. Toda pestaña tiene el anillo de foco. La abierta se distingue por la barra indicadora, el peso 800 y `aria-current="page"` |
@@ -324,6 +324,18 @@ T4 y T5 dejaron nueve preguntas sobre valores que G1 y G2 no daban, y el PO las 
 - **Un título que el catálogo deja vacío lanza `FORM_PAGE_TITLE_EMPTY`:** la pantalla tendría un `h1` sin nombre al que llevar el foco.
 - **`ScreenTitle` y `ScreenFocus` pasan de `app/` a `shared/ui/screen/`,** porque una plantilla de `shared/ui` y las pantallas de `features/` no importan de `app/` ([ADR-0012](0012-rutas-de-la-web.md)).
 - **Sus historias se ven a pantalla completa** (`layout: 'fullscreen'`), como una página. `e2e/stories/computed-styles.spec.ts` mide en Chromium el ancho de la columna, que esté centrada, el margen en una pantalla de 320 px y las separaciones.
+
+## Ampliación del 23/12/2026: el plato de una receta sin foto (D-NOPHOTO)
+
+Una receta sin foto subía su título al hueco de la imagen (G1, R-6, y MKT-5), y su tarjeta parecía de otro tipo. El PO pidió una imagen de Cocotta en ese hueco, y aprobó el boceto `M4_sin_foto`.
+
+- **Un plato vacío, visto desde arriba:** seis platos por tres manteles, 18 dibujos nuestros. El centro es siempre crema: con otro color parecería comida.
+- **Ni útiles de cocina ni platos llenos.** Encima de un título, un útil parece decir cómo se hace la receta, y un plato lleno, qué lleva.
+- **El plato sale del identificador de la receta** (`empty-plates.ts`), con un _hash_: una cuenta que convierte un texto en un número, siempre el mismo. Parece al azar, y cada receta enseña el mismo plato en todas las pantallas y a todo el mundo. No se guarda nada, y también lo tienen las recetas de antes. Añadir un dibujo o cambiar su orden cambia el plato de casi todas.
+- **Es un adorno:** el lector de pantalla no lo lee. La ficha escribe debajo «Sin foto».
+- **Si la foto existe y no carga, el plato no sale,** porque diría que no la hay. Sale un icono con «No hemos podido cargar la foto.», escrito en la ficha y al editar, y solo para el lector de pantalla, tras el título, en las tarjetas y las listas.
+- **Nunca es la foto del plato en los datos estructurados** (MKT-5).
+- **Son archivos SVG, no texto dentro del JavaScript:** la política de la página no admite imágenes `data:` ([ADR-0014](0014-politica-de-seguridad-de-contenido.md)). De ahí el `?no-inline`, que impide a Vite incrustarlos.
 
 ## Fuentes
 

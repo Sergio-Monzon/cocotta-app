@@ -6,7 +6,11 @@ import { UpdateMyAccount } from '../../../src/accounts/application/use-cases/upd
 import type { SignedInAccount } from '../../../src/shared/auth/signed-in-account.js';
 import { CodedError } from '../../../src/shared/errors/coded-error.js';
 import { CODES } from '../../../src/shared/errors/codes.js';
-import { fakeAccountSettingsStore, settingsOf } from '../../support/account-settings-fakes.js';
+import {
+  fakeAccountPhotos,
+  fakeAccountSettingsStore,
+  settingsOf,
+} from '../../support/account-settings-fakes.js';
 import { fixedClock } from '../../support/sign-up-fakes.js';
 
 const ANA = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
@@ -38,9 +42,11 @@ describe('GetMyAccount', () => {
       }),
     });
 
-    const account = await new GetMyAccount(tables.store, fixedClock(NOW)).execute(
-      signedIn(ANA, false),
-    );
+    const account = await new GetMyAccount(
+      tables.store,
+      fixedClock(NOW),
+      fakeAccountPhotos(),
+    ).execute(signedIn(ANA, false));
 
     expect(account).toEqual({
       alias: 'ana_cocina',
@@ -52,6 +58,8 @@ describe('GetMyAccount', () => {
       aliasChange: { allowed: false, firstAllowedOn: '2026-12-30' },
       // D-ACCSYNC: none until the first sign-in takes those of the device.
       accessibility: null,
+      // D-AVATAR: until the person chooses another one.
+      avatar: { kind: 'initial' },
     });
   });
 
@@ -61,7 +69,11 @@ describe('GetMyAccount', () => {
       [ANA]: settingsOf('ana_cocina', { accessibility: DARK_AND_LARGE }),
     });
 
-    const account = await new GetMyAccount(tables.store, fixedClock(NOW)).execute(signedIn(ANA));
+    const account = await new GetMyAccount(
+      tables.store,
+      fixedClock(NOW),
+      fakeAccountPhotos(),
+    ).execute(signedIn(ANA));
 
     expect(account.accessibility).toEqual(DARK_AND_LARGE);
   });
@@ -77,7 +89,9 @@ describe('GetMyAccount', () => {
       }),
     });
     const at = (iso: string) =>
-      new GetMyAccount(tables.store, fixedClock(new Date(iso))).execute(signedIn(ANA));
+      new GetMyAccount(tables.store, fixedClock(new Date(iso)), fakeAccountPhotos()).execute(
+        signedIn(ANA),
+      );
 
     await expect(at('2026-12-02T22:59:59.999Z')).resolves.toMatchObject({
       timeZone: 'Europe/Madrid',
@@ -103,7 +117,11 @@ describe('GetMyAccount', () => {
       }),
     });
 
-    const account = await new GetMyAccount(tables.store, fixedClock(NOW)).execute(signedIn(ANA));
+    const account = await new GetMyAccount(
+      tables.store,
+      fixedClock(NOW),
+      fakeAccountPhotos(),
+    ).execute(signedIn(ANA));
 
     expect(account.aliasChange).toEqual({ allowed: false, firstAllowedOn: '2026-12-30' });
   });
@@ -113,7 +131,7 @@ describe('GetMyAccount', () => {
       [ANA]: settingsOf('ana_cocina'),
       [BEA]: settingsOf('bea_horno'),
     });
-    const me = new GetMyAccount(tables.store, fixedClock(NOW));
+    const me = new GetMyAccount(tables.store, fixedClock(NOW), fakeAccountPhotos());
 
     await expect(me.execute(signedIn(BEA))).resolves.toMatchObject({ alias: 'bea_horno' });
     expect(tables.store.read).toHaveBeenCalledExactlyOnceWith(BEA);
@@ -121,7 +139,11 @@ describe('GetMyAccount', () => {
 
   // Deleted after the guard let the request through: as the guard would have answered.
   it('refuses an account whose row is gone', async () => {
-    const me = new GetMyAccount(fakeAccountSettingsStore().store, fixedClock(NOW));
+    const me = new GetMyAccount(
+      fakeAccountSettingsStore().store,
+      fixedClock(NOW),
+      fakeAccountPhotos(),
+    );
 
     await expect(me.execute(signedIn(ANA))).rejects.toThrow(
       new CodedError(CODES.ACCOUNT_NOT_FOUND),
@@ -134,7 +156,8 @@ describe('GetMyAccount', () => {
 describe('UpdateMyAccount', () => {
   function start(accounts: Record<string, AccountSettings> = { [ANA]: settingsOf('ana_cocina') }) {
     const tables = fakeAccountSettingsStore(accounts);
-    return { tables, update: new UpdateMyAccount(tables.store, fixedClock(NOW)) };
+    const photos = fakeAccountPhotos(tables.steps);
+    return { tables, update: new UpdateMyAccount(tables.store, fixedClock(NOW), photos) };
   }
 
   it('schedules a new zone from the next local day, and keeps today in the zone in force', async () => {

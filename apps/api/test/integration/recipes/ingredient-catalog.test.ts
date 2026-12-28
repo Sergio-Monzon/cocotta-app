@@ -151,6 +151,19 @@ describe('the curated list, on a real Postgres', () => {
       expect((await namesFor('choriso'))[0]).toBe('Chorizo curado');
     });
 
+    // They go before what the person wrote, which has to stay in sight (T6e).
+    it.each([
+      ['harnia de trigo', 'Harina de trigo'],
+      ['cebolla picada', 'Cebolla'],
+      ['mantequila', 'Mantequilla'],
+      ['huebos', 'Huevo'],
+      ['leche fria', 'Leche'],
+    ])('gives three at most for «%s», with the right one first', async (text, right) => {
+      const names = await namesFor(text);
+      expect(names).toHaveLength(3);
+      expect(names[0]).toBe(right);
+    });
+
     it('names each ingredient once, and ten at most', async () => {
       const names = await namesFor('a');
       expect(names).toHaveLength(10);

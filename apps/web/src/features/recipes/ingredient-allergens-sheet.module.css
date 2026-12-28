@@ -1,0 +1,11 @@
+/* As many columns as fit, and one when the text is large. All of its values are G1 tokens. */
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: var(--cc-space-stack-md);
+}
+
+/* The catalog writes the names inside a sentence, in lower case. Alone, they start like any text. */
+.boxes > button > span:last-child::first-letter {
+  text-transform: uppercase;
+}

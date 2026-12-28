@@ -4,8 +4,15 @@ import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  FROM_CARD_STATE,
+  FROM_COOKBOOK_STATE,
+  FROM_RECIPE_STATE,
+  FROM_SEARCH_STATE,
+} from '../../src/features/recipes/recipe-routes';
 import { App } from '../../src/app/app';
 import styles from '../../src/app/app.module.css';
+import homeStyles from '../../src/features/recipes/home-view.module.css';
 import { createApiClient } from '../../src/shared/api/client';
 import { CodedError } from '../../src/shared/errors/coded-error';
 import { CODES } from '../../src/shared/errors/codes';
@@ -22,13 +29,14 @@ import {
 import { clearPageStyles, stylePage } from '../shared/ui/page-styles';
 
 /**
- * The rules of the page, without their comments, whose token names, such as `space.gutter`, would
- * read as classes to `stylePage`.
+ * The rules of a module of `src`, without their comments, whose token names, such as
+ * `space.gutter`, would read as classes to `stylePage`.
  */
-const APP_CSS = readFileSync(
-  join(import.meta.dirname, '../../src/app/app.module.css'),
-  'utf8',
-).replaceAll(/\/\*[\s\S]*?\*\//g, '');
+const cssOf = (file: string) =>
+  readFileSync(join(import.meta.dirname, '../../src', file), 'utf8').replaceAll(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
 
 /** Opens the app at `path` once its SDK has said that no one is signed in. */
 async function renderSignedOutAt(path: string) {
@@ -62,7 +70,7 @@ async function renderSignedInAt(path: string, emailVerified: boolean) {
  * start, empty, so the test waits for the failure's text, not for the region (G2 § 0.5).
  */
 async function failureShown(): Promise<string | null> {
-  await screen.findByText(/no hemos podido conectar/);
+  await screen.findByText(/no hemos podido cargar las recetas/);
   return screen.getByRole('alert').textContent;
 }
 
@@ -556,6 +564,7 @@ describe('App', () => {
                   onboardingAnswer,
                   aliasChange: { allowed: false, firstAllowedOn: '2027-01-03' },
                   accessibility: null,
+                  avatar: { kind: 'initial' },
                 }),
               )
             : new Promise(() => undefined),
@@ -696,6 +705,7 @@ describe('App', () => {
             onboardingAnswer: 'gusto',
             aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
             accessibility: null,
+            avatar: { kind: 'initial' },
           }),
         ),
       );
@@ -713,8 +723,54 @@ describe('App', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
 
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      await screen.findByRole('heading', { level: 1, name: /^(Perfil|@maria)$/ });
       expect(window.location.pathname).toBe('/settings');
+    });
+
+    // a1 to a3 of M4: «Volver» in the header, and never a link that leaves «Perfil» twice.
+    it('opens «Tu imagen» from «Perfil», and goes back with «Volver»', async () => {
+      const identity = fakeIdentity();
+      renderAt(
+        '/settings',
+        createSession(() => Promise.resolve(identity.auth)),
+        () =>
+          Promise.resolve(
+            Response.json({
+              alias: 'maria',
+              emailVerified: true,
+              timeZone: 'Europe/Madrid',
+              pendingTimeZone: null,
+              onboardingAnswer: 'gusto',
+              aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
+              accessibility: null,
+              avatar: { kind: 'initial' },
+            }),
+          ),
+      );
+      await act(settle);
+      act(() => {
+        identity.emit(fakeUser());
+      });
+      fireEvent.click(await screen.findByRole('link', { name: 'Cambiar tu imagen' }));
+
+      const title = await screen.findByRole('heading', { level: 1, name: 'Tu imagen' });
+      expect(window.location.pathname).toBe('/settings/image');
+      expect(document.activeElement).toBe(title);
+      expect(document.title).toBe('Tu imagen · Cocotta');
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' }));
+
+      await screen.findByRole('heading', { level: 1, name: /^(Perfil|@maria)$/ });
+      expect(window.location.pathname).toBe('/settings');
+    });
+
+    it('sends whoever is signed out from «Tu imagen» to c1, with no «Volver»', async () => {
+      await renderSignedOutAt('/settings/image');
+
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/sign-in?next=%2Fsettings%2Fimage',
+      );
     });
 
     // D-PASSWORD: an account whose email is not verified only sees c7, also instead of c11.
@@ -763,6 +819,7 @@ describe('App', () => {
       onboardingAnswer: 'gusto',
       aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
       accessibility: null,
+      avatar: { kind: 'initial' },
     };
 
     it('opens c13 from «Borrar la cuenta» of Ajustes, and then c14 with «Continuar»', async () => {
@@ -903,6 +960,7 @@ describe('App', () => {
                   onboardingAnswer: null,
                   aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
                   accessibility: null,
+                  avatar: { kind: 'initial' },
                 })
               : Response.json({ status: 'ok' }),
           ),
@@ -934,7 +992,7 @@ describe('App', () => {
 
       renewal.resolve(undefined);
 
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      await screen.findByRole('heading', { level: 1, name: /^(Perfil|@maria)$/ });
       expect(window.location.pathname).toBe('/settings');
     });
 
@@ -984,6 +1042,7 @@ describe('App', () => {
                 onboardingAnswer: 'gusto',
                 aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
                 accessibility: null,
+                avatar: { kind: 'initial' },
               })
             : Response.json({ status: 'ok' }),
         ),
@@ -1054,6 +1113,7 @@ describe('App', () => {
                 onboardingAnswer: 'gusto',
                 aliasChange: { allowed: true, firstAllowedOn: '2026-12-07' },
                 accessibility,
+                avatar: { kind: 'initial' },
               })
             : Response.json({ status: 'ok' }),
         );
@@ -1141,35 +1201,27 @@ describe('App', () => {
     });
   });
 
-  // G2 § 16: the recipes of whoever is signed in, which the home page opens until M4 brings the tab bar.
+  // G2 § 16: the recipes of whoever is signed in.
   describe('at the recipes', () => {
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
     });
 
-    it('offers «Mis recetas» at home only with a session', async () => {
-      const identity = fakeIdentity();
-      renderAt(
-        '/',
-        createSession(() => Promise.resolve(identity.auth)),
-      );
-      await act(settle);
-      const link = () => screen.queryByRole('link', { name: 'Mis recetas' });
-      expect(link()).toBeNull();
-      act(() => {
-        identity.emit(null);
-      });
-      expect(link()).toBeNull();
+    it('opens «Tu recetario» from its tab, and «Mis recetas» from it, which goes back to it', async () => {
+      const back = () => within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' });
+      await renderSignedInAt('/', true);
 
-      act(() => {
-        identity.emit(fakeUser());
-      });
-      fireEvent.click(link() as HTMLElement);
+      fireEvent.click(screen.getByRole('link', { name: 'Recetario' }));
+      const cookbook = await screen.findByRole('heading', { level: 1, name: 'Tu recetario' });
+      expect(window.location.pathname).toBe('/cookbook');
+      expect(document.activeElement).toBe(cookbook);
+      expect(back()).toBeNull();
+      fireEvent.click(screen.getByRole('link', { name: 'Mis recetas' }));
 
       const title = await screen.findByRole('heading', { level: 1, name: 'Mis recetas' });
       expect(window.location.pathname).toBe('/recipes');
       expect(document.activeElement).toBe(title);
-      expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
+      expect(back()?.getAttribute('href')).toBe('/cookbook');
     });
 
     it('opens the page of a recipe, whose «Volver» goes to «Mis recetas»', async () => {
@@ -1180,6 +1232,38 @@ describe('App', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Mis recetas' });
       expect(window.location.pathname).toBe('/recipes');
+    });
+
+    // ADR-0018 § 7: the same address for everyone.
+    it('opens the page of a recipe without a session, whose «Volver» goes home', async () => {
+      await renderSignedOutAt('/recipes/one');
+
+      await screen.findByText(/cargando la receta/);
+      expect(window.location.pathname).toBe('/recipes/one');
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/');
+    });
+
+    it('goes back to where the card was when a card opened it', async () => {
+      await renderSignedInAt('/recipes/one', true);
+      act(() => {
+        window.history.replaceState(FROM_CARD_STATE, '', '/recipes/one');
+      });
+      const goBack = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' }));
+
+      expect(goBack).toHaveBeenCalledOnce();
+      goBack.mockRestore();
+    });
+
+    it('opens a public profile without a session, whose «Volver» goes home', async () => {
+      await renderSignedOutAt('/@marta_cocina');
+
+      await screen.findByText(/cargando recetas/);
+      expect(window.location.pathname).toBe('/@marta_cocina');
+      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+      expect(back.getAttribute('href')).toBe('/');
     });
 
     it('opens the form of a new recipe, and not the page of one called «new»', async () => {
@@ -1198,11 +1282,39 @@ describe('App', () => {
       expect(back.getAttribute('href')).toBe('/recipes/one');
     });
 
+    // D-PUBLISHFLOW: the review of a recipe goes back to the screen that opened it.
+    describe('its review', () => {
+      const back = () => within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' });
+
+      it('goes back in the history to the screen that opened it', async () => {
+        await renderSignedInAt('/recipes/one', true);
+        act(() => {
+          window.history.pushState(FROM_RECIPE_STATE, '', '/recipes/one/review');
+        });
+        const goBack = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+
+        fireEvent.click(back());
+
+        expect(goBack).toHaveBeenCalledOnce();
+        goBack.mockRestore();
+      });
+
+      it('goes to the page of the recipe when nothing of the app opened it', async () => {
+        await renderSignedInAt('/recipes/one/review', true);
+        await screen.findByText(/cargando la receta/);
+        const entries = window.history.length;
+
+        fireEvent.click(back());
+
+        expect(window.location.pathname).toBe('/recipes/one');
+        expect(window.history).toHaveLength(entries);
+      });
+    });
+
     it.each([
-      ['/recipes', '/sign-in?next=%2Frecipes'],
       ['/recipes/new', '/sign-in?next=%2Frecipes%2Fnew'],
       ['/recipes/one/edit', '/sign-in?next=%2Frecipes%2Fone%2Fedit'],
-      ['/recipes/one', '/sign-in?next=%2Frecipes%2Fone'],
+      ['/recipes/one/review', '/sign-in?next=%2Frecipes%2Fone%2Freview'],
     ])('sends whoever is signed out from %s to c1, with the way back to it', async (path, to) => {
       await renderSignedOutAt(path);
 
@@ -1211,36 +1323,22 @@ describe('App', () => {
     });
   });
 
-  // G2 § 15, c10 and c16, as D-SETTINGSMIN leaves them in T10: «Perfil» in the header opens Ajustes
-  // at `/settings`, loaded apart, with «Volver» in the header; only for an account whose email is
-  // verified.
+  // G2 § 15, c10, and u3 of M4: the tab «Perfil» opens Ajustes at `/settings`, loaded apart, only for
+  // an account whose email is verified.
   describe('at Ajustes', () => {
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
     });
 
-    it('opens from «Perfil» in the header, with the focus on its title and «Volver» at the left', async () => {
+    it('opens from the tab «Perfil», with the focus on its title and no «Volver»', async () => {
       await renderSignedInAt('/', true);
 
-      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Perfil' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Perfil' }));
 
-      const title = await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
+      const title = await screen.findByRole('heading', { level: 1, name: 'Perfil' });
       expect(window.location.pathname).toBe('/settings');
       expect(document.activeElement).toBe(title);
-      expect(document.title).toBe('Ajustes · Cocotta');
-      const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
-      expect(back.getAttribute('href')).toBe('/');
-      expect(back.nextElementSibling).toBe(homeLink());
-    });
-
-    it('goes home with «Volver», which then leaves the header', async () => {
-      await renderSignedInAt('/settings', true);
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
-
-      fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' }));
-
-      expect(window.location.pathname).toBe('/');
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
+      expect(document.title).toBe('Perfil · Cocotta');
       expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Volver' })).toBeNull();
     });
 
@@ -1250,16 +1348,7 @@ describe('App', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Revisa tu correo' });
       expect(window.location.pathname).toBe('/verify-email');
-      expect(screen.queryByRole('heading', { level: 1, name: 'Ajustes' })).toBeNull();
-    });
-
-    it('sends whoever is signed out to c1, with the way back to Ajustes', async () => {
-      await renderSignedOutAt('/settings');
-
-      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
-      expect(`${window.location.pathname}${window.location.search}`).toBe(
-        '/sign-in?next=%2Fsettings',
-      );
+      expect(screen.queryByRole('heading', { name: 'Ajustes' })).toBeNull();
     });
 
     // D-ACCSYNC: Ajustes opens the one sheet of the header, and the focus goes back to its button.
@@ -1276,6 +1365,7 @@ describe('App', () => {
             onboardingAnswer: 'gusto',
             aliasChange: { allowed: true, firstAllowedOn: '2026-12-01' },
             accessibility: null,
+            avatar: { kind: 'initial' },
           }),
         ),
       );
@@ -1303,14 +1393,210 @@ describe('App', () => {
 
     it('signs out on this device, and c1 says so', async () => {
       const identity = await renderSignedInAt('/settings', true);
-      await screen.findByRole('heading', { level: 1, name: 'Ajustes' });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
       await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
       await screen.findByText('has cerrado la sesión en este dispositivo.', { exact: false });
       expect(identity.auth.signOut).toHaveBeenCalledOnce();
       expect(`${window.location.pathname}${window.location.search}`).toBe('/sign-in');
+    });
+  });
+
+  // c1 to c9 of M4: the collections of whoever is signed in.
+  describe('at the collections', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+    const back = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Volver' });
+
+    it('opens one, whose «Volver» goes to «Tu recetario»', async () => {
+      await renderSignedInAt('/collections/dinners', true);
+
+      await screen.findByText(/cargando la colección/);
+      expect(back().getAttribute('href')).toBe('/cookbook');
+    });
+
+    it('opens the form of a new one, and not the page of one called «new»', async () => {
+      await renderSignedInAt('/collections/new', true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Nueva colección' });
+      expect(back().getAttribute('href')).toBe('/cookbook');
+    });
+
+    it('goes back from its form to its page', async () => {
+      await renderSignedInAt('/collections/dinners/edit', true);
+
+      await screen.findByText(/cargando la colección/);
+      expect(back().getAttribute('href')).toBe('/collections/dinners');
+    });
+
+    // ADR-0019 § 4: the same address for everyone.
+    it('opens one without a session, whose «Volver» goes home', async () => {
+      await renderSignedOutAt('/collections/one');
+
+      await screen.findByText(/cargando la colección/);
+      expect(window.location.pathname).toBe('/collections/one');
+      expect(back().getAttribute('href')).toBe('/');
+      const header = within(screen.getByRole('banner'));
+      expect(header.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+        '/sign-in?next=%2Fcollections%2Fone',
+      );
+    });
+
+    it('goes back to the profile that opened it', async () => {
+      await renderSignedInAt('/collections/one', true);
+      act(() => {
+        window.history.replaceState(FROM_CARD_STATE, '', '/collections/one');
+      });
+
+      expect(
+        within(screen.getByRole('banner')).getByRole('button', { name: 'Volver' }),
+      ).toBeDefined();
+    });
+
+    it.each(['/collections/new', '/collections/one/edit'])(
+      'sends whoever is signed out from %s to c1, with the way back to it',
+      async (path) => {
+        await renderSignedOutAt(path);
+
+        await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' });
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          `/sign-in?next=${encodeURIComponent(path)}`,
+        );
+      },
+    );
+  });
+
+  // The tab bar (D-NAVKEYS): in every screen of the four tabs, with a session or without it, and never
+  // while the person writes a recipe, enters their account or changes it.
+  describe('the tab bar', () => {
+    beforeEach(() => {
+      vi.stubGlobal('scrollTo', vi.fn());
+    });
+    const bar = () => screen.queryByRole('navigation', { name: 'Principal' });
+    const open = () => bar()?.querySelector('[aria-current="page"]')?.textContent;
+
+    it.each([
+      ['/', 'Explorar'],
+      ['/explore/collections', 'Explorar'],
+      ['/explore/quick', 'Explorar'],
+      ['/@marta', 'Explorar'],
+      ['/recipes/one', 'Explorar'],
+      ['/search', 'Buscar'],
+      ['/cookbook', 'Recetario'],
+      ['/recipes', 'Recetario'],
+      ['/settings', 'Perfil'],
+    ])('at %s, without a session, says that %s is open', async (path, tab) => {
+      await renderSignedOutAt(path);
+
+      expect(open()).toBe(tab);
+    });
+
+    // The home page has all of «Novedades» since D-EXPLORETABS.
+    it('takes the old address of «Novedades» to the home page', async () => {
+      await renderSignedOutAt('/explore/latest');
+
+      expect(window.location.pathname).toBe('/');
+      expect(open()).toBe('Explorar');
+    });
+
+    it.each(['/', '/explore/collections'])(
+      'goes to the top of Explorar from %s, and to its recipes',
+      async (path) => {
+        await renderSignedOutAt(path);
+        const scrollTo = vi.fn();
+        vi.stubGlobal('scrollTo', scrollTo);
+
+        fireEvent.click(within(bar() as HTMLElement).getByRole('link', { name: 'Explorar' }));
+
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+        expect(window.location.pathname).toBe('/');
+      },
+    );
+
+    // As «Volver» of the header, which goes to the same place.
+    it('says that a recipe is of «Recetario» with a session, unless a card opened it', async () => {
+      await renderSignedInAt('/recipes/one', true);
+      expect(open()).toBe('Recetario');
+
+      act(() => {
+        window.history.pushState(FROM_CARD_STATE, '', '/recipes/two');
+      });
+      expect(open()).toBe('Explorar');
+
+      act(() => {
+        window.history.pushState(FROM_SEARCH_STATE, '', '/recipes/three');
+      });
+      expect(open()).toBe('Buscar');
+
+      act(() => {
+        window.history.pushState(FROM_COOKBOOK_STATE, '', '/recipes/four');
+      });
+      expect(open()).toBe('Recetario');
+    });
+
+    it('says that a collection is of «Recetario»', async () => {
+      await renderSignedInAt('/collections/one', true);
+      expect(open()).toBe('Recetario');
+    });
+
+    it('says that one that a profile opens is of «Explorar»', async () => {
+      await renderSignedInAt('/collections/one', true);
+      act(() => {
+        window.history.replaceState(FROM_CARD_STATE, '', '/collections/one');
+      });
+      expect(open()).toBe('Explorar');
+    });
+
+    it.each([
+      '/recipes/new',
+      '/recipes/one/edit',
+      '/collections/new',
+      '/collections/one/edit',
+      '/settings/alias',
+      '/settings/image',
+    ])('is not there at %s', async (path) => {
+      await renderSignedInAt(path, true);
+
+      expect(bar()).toBeNull();
+    });
+
+    it.each(['/sign-in', '/sign-up', '/reset-password'])('is not there at %s', async (path) => {
+      await renderSignedOutAt(path);
+
+      expect(bar()).toBeNull();
+    });
+
+    it('comes after the content, and goes to each screen without loading the page', async () => {
+      await renderSignedOutAt('/');
+      const place = screen.getByRole('main').compareDocumentPosition(bar() as HTMLElement);
+      expect(place & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const stays = fireEvent.click(screen.getByRole('link', { name: 'Buscar' }));
+
+      expect(stays).toBe(false);
+      expect(window.location.pathname).toBe('/search');
+      const title = await screen.findByRole('heading', { level: 1, name: 'Buscar' });
+      expect(document.activeElement).toBe(title);
+    });
+
+    // s1 of M4: nobody is sent away from a tab that they have just pressed.
+    it.each([
+      ['Recetario', '/cookbook'],
+      ['Perfil', '/settings'],
+    ])('without a session, «%s» offers signing in and coming back to it', async (tab, path) => {
+      await renderSignedOutAt('/');
+
+      fireEvent.click(screen.getByRole('link', { name: tab }));
+
+      const title = screen.getByRole('heading', { level: 1, name: 'Tu recetario' });
+      expect(document.activeElement).toBe(title);
+      expect(window.location.pathname).toBe(path);
+      expect(screen.getByText('Inicia sesión para guardar y publicar tus recetas.')).toBeDefined();
+      // The only one: the header does not say it too.
+      expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+        `/sign-in?next=${encodeURIComponent(path)}`,
+      );
     });
   });
 
@@ -1371,7 +1657,7 @@ describe('App', () => {
 
   // G2 § 15, «Medidas de la página» (D-FORMLAYOUT): a form page has `space.gutter` on each side, as
   // its template gives it. The page around it adds none, so a phone shows one gutter and not two;
-  // the header and the home page take theirs from the page.
+  // the header takes its own from the page, and the home page from its styles.
   describe('with its gutters', () => {
     const TOKENS = {
       'space.gutter': '16px',
@@ -1382,7 +1668,8 @@ describe('App', () => {
 
     beforeEach(() => {
       vi.stubGlobal('scrollTo', vi.fn());
-      stylePage(APP_CSS, styles, TOKENS);
+      stylePage(cssOf('app/app.module.css'), styles, TOKENS);
+      stylePage(cssOf('features/recipes/home-view.module.css'), homeStyles, TOKENS);
     });
 
     afterEach(clearPageStyles);
@@ -1408,7 +1695,9 @@ describe('App', () => {
 
       const header = getComputedStyle(screen.getByRole('banner'));
       const home = getComputedStyle(
-        screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement,
+        screen
+          .getByRole('heading', { level: 1 })
+          .closest(`.${String(homeStyles.screen)}`) as Element,
       );
       expect([header.paddingLeft, header.paddingRight]).toEqual(['16px', '16px']);
       expect([home.paddingLeft, home.paddingRight]).toEqual(['16px', '16px']);
@@ -1424,11 +1713,11 @@ describe('App', () => {
     render(<App apiClient={createApiClient('http://api.test')} session={unknownSession()} />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cocotta');
-    expect(await failureShown()).toContain('no hemos podido conectar');
+    expect(await failureShown()).toContain('no hemos podido cargar las recetas');
     expect(screen.getByRole('main')).toBeDefined();
   });
 
-  it('hands its reporter of errors to the status of the API', async () => {
+  it('hands its reporter of errors to the home page', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(Response.json({ status: 'down' }))),

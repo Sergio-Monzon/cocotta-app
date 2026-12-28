@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 
 import { AccountsModule } from './accounts/accounts.module.js';
 import { SessionGuard } from './accounts/adapters/http/session.guard.js';
+import { CollectionsModule } from './collections/collections.module.js';
 import {
   ACCOUNT_REQUEST_LIMITER,
   PER_ACCOUNT_PER_MINUTE,
@@ -30,7 +31,7 @@ export interface AppSettings {
  * document reads, without running any provider, and the tests give it stand-ins for both.
  */
 @Module({
-  imports: [HealthModule, AccountsModule, RecipesModule],
+  imports: [HealthModule, AccountsModule, RecipesModule, CollectionsModule],
   providers: [
     // Every route of every module, also those of a test, asks for a session with a verified email
     // unless it says otherwise: it denies by default (ADR-0011).

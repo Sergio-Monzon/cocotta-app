@@ -1,4 +1,6 @@
-import { recipeResponseSchema } from '@cocotta/contracts';
+import { randomUUID } from 'node:crypto';
+
+import { recipeResponseSchema, type RecipeListResponse } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
@@ -20,10 +22,16 @@ const BEA = 'bea-uid';
 const BODY = {
   title: 'Croquetas de jamón',
   ingredients: [
-    { name: 'leche', quantity: 1, unit: 'l', note: '' },
-    { name: 'HARINA de trigo', quantity: 0.29, unit: 'kg', note: 'tamizada' },
-    { name: 'Pan de mi pueblo', quantity: null, unit: null, note: '' },
-    { name: 'sal', quantity: null, unit: 'to_taste', note: '' },
+    { name: 'leche', quantity: 1, unit: 'l', note: '', addedAllergens: [] },
+    { name: 'HARINA de trigo', quantity: 0.29, unit: 'kg', note: 'tamizada', addedAllergens: [] },
+    {
+      name: 'Pan de mi pueblo',
+      quantity: null,
+      unit: null,
+      note: '',
+      addedAllergens: ['celery'],
+    },
+    { name: 'sal', quantity: null, unit: 'to_taste', note: '', addedAllergens: [] },
   ],
   steps: ['Derrite.\n\nRemueve.', 'Fríe, «sin prisa»; con \\ y {llaves}.'],
   servings: 6,
@@ -31,7 +39,6 @@ const BODY = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: ['celery'],
 };
 
 describe('/recipes, on a real Postgres', () => {
@@ -91,6 +98,17 @@ describe('/recipes, on a real Postgres', () => {
     expect(response.statusCode).toBe(201);
     return recipeResponseSchema.parse(response.json());
   }
+  /** Until Postgres says that a query waits for a transaction that is still open. */
+  async function someoneWaits(): Promise<void> {
+    await expect
+      .poll(async () => {
+        const { rows } = await sql<{ waiting: number }>`
+          select count(*)::int as waiting from pg_locks where not granted
+        `.execute(started().db);
+        return rows[0]?.waiting;
+      })
+      .toBeGreaterThan(0);
+  }
   const read = async (id: string) =>
     recipeResponseSchema.parse((await call('GET', `/recipes/${id}`)).json());
 
@@ -108,6 +126,7 @@ describe('/recipes, on a real Postgres', () => {
       ],
       allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
       photo: null,
+      published: false,
     });
     expect(await read(recipe.id)).toEqual(recipe);
   });
@@ -121,7 +140,6 @@ describe('/recipes, on a real Postgres', () => {
       activeMinutes: null,
       totalMinutes: null,
       difficulty: null,
-      addedAllergens: [],
     };
 
     expect(await newRecipe(halfway)).toMatchObject({
@@ -131,7 +149,10 @@ describe('/recipes, on a real Postgres', () => {
   });
 
   it('changes the allergens of every recipe when the list is corrected (ADR-0015)', async () => {
-    const { id } = await newRecipe({ ...BODY, ingredients: [BODY.ingredients[3]] });
+    const { id } = await newRecipe({
+      ...BODY,
+      ingredients: [{ ...BODY.ingredients[3], addedAllergens: ['celery'] }],
+    });
     const { db } = started();
 
     await db
@@ -155,13 +176,18 @@ describe('/recipes, on a real Postgres', () => {
     const { id } = await newRecipe({
       ...BODY,
       ingredients: [
-        { ...BODY.ingredients[2], name: 'Pan  Candeal,' },
-        { ...BODY.ingredients[2], name: 'pan de hogaza' },
+        { ...BODY.ingredients[2], name: 'Pan  Candeal,', addedAllergens: ['nuts'] },
+        { ...BODY.ingredients[2], name: 'pan de hogaza', addedAllergens: [] },
         BODY.ingredients[0],
       ],
-      addedAllergens: [],
     });
     expect((await read(id)).ingredients[0]).toMatchObject({ linked: false, contains: [] });
+    // Of the whole recipe, as v0.4.1 left it. The bread is still in it, so they stay with it too.
+    await db
+      .updateTable('recipes')
+      .set({ added_allergens: ['fish'] })
+      .where('id', '=', id)
+      .execute();
 
     await db
       .insertInto('ingredients')
@@ -175,11 +201,20 @@ describe('/recipes, on a real Postgres', () => {
     try {
       const now = await read(id);
       expect(now.ingredients).toMatchObject([
-        { name: 'Pan Candeal,', linked: true, contains: ['gluten'] },
-        { name: 'pan de hogaza', linked: false },
-        { name: 'leche', linked: true, contains: ['milk'] },
+        // What its author said stays, beside what the list says now (ADR-0018 § 3).
+        {
+          name: 'Pan Candeal,',
+          linked: true,
+          contains: ['gluten'],
+          addedAllergens: ['fish', 'nuts'],
+        },
+        { name: 'pan de hogaza', linked: false, addedAllergens: ['fish'] },
+        { name: 'leche', linked: true, contains: ['milk'], addedAllergens: [] },
       ]);
-      expect(now.allergens).toEqual({ status: 'declared', allergens: ['gluten', 'milk'] });
+      expect(now.allergens).toEqual({
+        status: 'declared',
+        allergens: ['gluten', 'fish', 'milk', 'nuts'],
+      });
     } finally {
       await db.deleteFrom('recipes').execute();
       await db.deleteFrom('ingredient_names').where('key', '=', 'pan candeal').execute();
@@ -219,7 +254,6 @@ describe('/recipes, on a real Postgres', () => {
       const { id, allergens } = await newRecipe({
         ...BODY,
         ingredients: [{ ...BODY.ingredients[0], name: 'Prueba de nombre' }],
-        addedAllergens: [],
       });
       expect(allergens).toEqual({ status: 'declared', allergens: ['gluten'] });
 
@@ -260,7 +294,6 @@ describe('/recipes, on a real Postgres', () => {
     const { ingredients, allergens } = await newRecipe({
       ...BODY,
       ingredients: [{ ...BODY.ingredients[0], name: 'le\u00adche' }],
-      addedAllergens: [],
     });
     expect(ingredients[0]).toMatchObject({ name: 'leche', linked: true });
     expect(allergens).toEqual({ status: 'declared', allergens: ['milk'] });
@@ -287,19 +320,40 @@ describe('/recipes, on a real Postgres', () => {
     const response = await call('PUT', `/recipes/${id}`, {
       ...BODY,
       title: 'Croquetas',
-      ingredients: [BODY.ingredients[2], BODY.ingredients[0]],
+      // Without what the author said before of the bread.
+      ingredients: [{ ...BODY.ingredients[2], addedAllergens: [] }, BODY.ingredients[0]],
       steps: [],
-      addedAllergens: [],
     });
 
     expect(response.statusCode).toBe(200);
     expect(await read(id)).toEqual(response.json());
     expect(await read(id)).toMatchObject({
       title: 'Croquetas',
-      ingredients: [{ name: 'Pan de mi pueblo' }, { name: 'leche' }],
+      ingredients: [{ name: 'Pan de mi pueblo', addedAllergens: [] }, { name: 'leche' }],
       steps: [],
       allergens: { status: 'declared', allergens: ['milk'] },
     });
+  });
+
+  // ADR-0018 § 3. They stay where v0.4.1 wrote them until their author saves the recipe.
+  it('gives the allergens of a whole recipe to its unknown ingredient, and saves them there', async () => {
+    const { db } = started();
+    const { id } = await newRecipe();
+    await db
+      .updateTable('recipes')
+      .set({ added_allergens: ['nuts'] })
+      .where('id', '=', id)
+      .execute();
+
+    const { ingredients, allergens } = await read(id);
+    expect(ingredients[2]?.addedAllergens).toEqual(['nuts', 'celery']);
+    expect(allergens).toMatchObject({ allergens: ['gluten', 'milk', 'nuts', 'celery'] });
+
+    await call('PUT', `/recipes/${id}`, BODY);
+    expect((await read(id)).ingredients[2]?.addedAllergens).toEqual(['celery']);
+    expect(
+      await db.selectFrom('recipes').select('added_allergens').where('id', '=', id).execute(),
+    ).toEqual([{ added_allergens: [] }]);
   });
 
   it('never mixes two versions that the same account saves at once', async () => {
@@ -318,6 +372,45 @@ describe('/recipes, on a real Postgres', () => {
     const { title, ingredients } = await read(id);
     expect(ingredients).toHaveLength(20);
     expect(new Set(ingredients.map(({ name }) => `Versión ${name}`))).toEqual(new Set([title]));
+  });
+
+  // T7e: the same pages as the public lists.
+  it('goes through every page once, although a recipe is saved and another deleted meanwhile', async () => {
+    const { db } = started();
+    // Several at the same instant and others a microsecond apart, as in the public list.
+    const saved = await db
+      .insertInto('recipes')
+      .values(
+        Array.from({ length: 45 }, (_, index) => ({
+          account_id: ANA,
+          title: `Receta ${String(index)}`,
+          steps: [],
+          updated_at: sql<Date>`${`2026-12-23 10:00:00.${String(Math.floor(index / 3)).padStart(6, '0')}+00`}::timestamptz`,
+        })),
+      )
+      .returning('id')
+      .execute();
+    await newRecipe(BODY, 'bea');
+    const page = async (after?: string | null) =>
+      (await call('GET', `/recipes${after ? `?after=${after}` : ''}`)).json<RecipeListResponse>();
+
+    const first = await page();
+    expect(first).toMatchObject({ total: 45 });
+    expect(first.recipes).toHaveLength(20);
+    await newRecipe();
+    // The one where the next page starts can go.
+    await call('DELETE', `/recipes/${first.recipes.at(-1)?.id ?? ''}`);
+    const second = await page(first.next);
+    const third = await page(second.next);
+
+    expect(third).toMatchObject({ next: null, total: 45 });
+    const seen = [first, second, third].flatMap(({ recipes }) => recipes.map(({ id }) => id));
+    expect(seen).toHaveLength(45);
+    expect(new Set(seen)).toEqual(new Set(saved.map(({ id }) => id)));
+    expect((await call('GET', '/recipes?after=ayer')).json()).toEqual({
+      statusCode: 400,
+      code: 'REQUEST_QUERY_INVALID',
+    });
   });
 
   it('lists the recipes of the account, the last one saved first', async () => {
@@ -350,7 +443,11 @@ describe('/recipes, on a real Postgres', () => {
         expect(response.statusCode).toBe(404);
         expect(response.json()).toEqual({ statusCode: 404, code: 'RECIPE_NOT_FOUND' });
       }
-      expect((await call('GET', '/recipes', undefined, 'bea')).json()).toEqual({ recipes: [] });
+      expect((await call('GET', '/recipes', undefined, 'bea')).json()).toEqual({
+        recipes: [],
+        next: null,
+        total: 0,
+      });
       expect(await read(recipe.id)).toEqual(recipe);
     });
   });
@@ -373,14 +470,225 @@ describe('/recipes, on a real Postgres', () => {
     expect(rows).toEqual([{ left: 0 }]);
   });
 
-  it('goes with its account (D-DELETE): the recipes of M3 are all private', async () => {
+  describe('publishing (UXP-2, ADR-0018)', () => {
+    const reviewOf = (ingredients: typeof BODY.ingredients) => ({
+      allergensReviewed: true,
+      ingredients: ingredients.map(({ name, note, addedAllergens }) => ({
+        name,
+        note,
+        savedAllergens: addedAllergens,
+        addedAllergens,
+      })),
+    });
+    const REVIEW = reviewOf(BODY.ingredients);
+    const publish = (id: string, body: object = REVIEW, token = 'ana') =>
+      call('PUT', `/recipes/${id}/publication`, body, token);
+    const publishedAt = (id: string) =>
+      started()
+        .db.selectFrom('recipes')
+        .select('published_at')
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow()
+        .then((row) => row.published_at);
+
+    it('publishes with the allergens of that moment, and hides it again', async () => {
+      const { id } = await newRecipe();
+      const [milk, flour, bread, salt] = REVIEW.ingredients;
+
+      const response = await publish(id, {
+        ...REVIEW,
+        ingredients: [milk, flour, { ...bread, addedAllergens: ['nuts', 'celery'] }, salt],
+      });
+
+      expect(response.statusCode).toBe(200);
+      const recipe = await read(id);
+      expect(recipe.published).toBe(true);
+      expect(recipe.ingredients.map(({ addedAllergens }) => addedAllergens)).toEqual([
+        [],
+        [],
+        ['nuts', 'celery'],
+        [],
+      ]);
+      expect((await call('DELETE', `/recipes/${id}/publication`)).statusCode).toBe(204);
+      expect((await read(id)).published).toBe(false);
+    });
+
+    it('says in the list which ones are public', async () => {
+      await newRecipe({ ...BODY, title: 'Privada' });
+      const { id } = await newRecipe({ ...BODY, title: 'Pública' });
+      await publish(id);
+
+      const list = (await call('GET', '/recipes')).json<RecipeListResponse>();
+
+      expect(new Map(list.recipes.map(({ title, published }) => [title, published]))).toEqual(
+        new Map([
+          ['Privada', false],
+          ['Pública', true],
+        ]),
+      );
+    });
+
+    it('keeps the instant of the first time while it stays public, and takes a new one later', async () => {
+      const { id } = await newRecipe();
+      await publish(id);
+      const first = await publishedAt(id);
+
+      await publish(id);
+      expect(await publishedAt(id)).toEqual(first);
+
+      await call('DELETE', `/recipes/${id}/publication`);
+      await publish(id);
+      expect((await publishedAt(id))?.getTime()).toBeGreaterThan(first?.getTime() ?? Infinity);
+    });
+
+    // A recipe of v0.4.1 has its allergens in the whole recipe: what is reviewed takes their place.
+    it('leaves no allergen of the whole recipe behind', async () => {
+      const { db } = started();
+      const { id } = await newRecipe();
+      await db
+        .updateTable('recipes')
+        .set({ added_allergens: ['fish'] })
+        .where('id', '=', id)
+        .execute();
+      expect((await read(id)).allergens).toMatchObject({
+        allergens: ['gluten', 'fish', 'milk', 'celery'],
+      });
+
+      // The recipe gives them to its unknown ingredient, so the author has them in front.
+      const [milk, flour, bread, salt] = REVIEW.ingredients;
+      const seen = { ...bread, savedAllergens: ['fish', 'celery'] };
+      expect((await publish(id)).json()).toMatchObject({ code: 'RECIPE_CHANGED' });
+      await publish(id, { ...REVIEW, ingredients: [milk, flour, seen, salt] });
+
+      expect((await read(id)).allergens).toMatchObject({ allergens: ['gluten', 'milk', 'celery'] });
+    });
+
+    it('answers each refusal with its code, and changes nothing', async () => {
+      const { id } = await newRecipe();
+      const { id: halfway } = await newRecipe({ ...BODY, steps: [] });
+
+      for (const [target, body, code] of [
+        [id, { ...REVIEW, allergensReviewed: false }, 'ALLERGENS_NOT_REVIEWED'],
+        [id, { ...REVIEW, ingredients: REVIEW.ingredients.slice(1) }, 'RECIPE_CHANGED'],
+        [halfway, REVIEW, 'RECIPE_NOT_PUBLISHABLE'],
+      ] as const) {
+        const response = await publish(target, body);
+        expect(response.json()).toEqual({ statusCode: 409, code });
+        expect(await publishedAt(target)).toBeNull();
+      }
+    });
+
+    it('does not exist for another account, public or not', async () => {
+      const { id } = await newRecipe();
+
+      expect((await publish(id, REVIEW, 'bea')).statusCode).toBe(404);
+      await publish(id);
+      const url = `/recipes/${id}/publication`;
+      expect((await call('DELETE', url, undefined, 'bea')).statusCode).toBe(404);
+      expect((await call('GET', `/recipes/${id}`, undefined, 'bea')).statusCode).toBe(404);
+      expect((await read(id)).published).toBe(true);
+      for (const method of ['PUT', 'DELETE'] as const) {
+        const response = await call(method, '/recipes/not-an-id/publication', REVIEW);
+        expect(response.statusCode).toBe(404);
+      }
+    });
+
+    it('saves a public recipe only with the box, if its ingredients change', async () => {
+      const { id } = await newRecipe();
+      await publish(id);
+      const other = { ...BODY, ingredients: [{ ...BODY.ingredients[0], name: 'nata' }] };
+
+      expect((await call('PUT', `/recipes/${id}`, { ...BODY, title: 'Otra' })).statusCode).toBe(
+        200,
+      );
+      const refused = await call('PUT', `/recipes/${id}`, other);
+      expect(refused.json()).toEqual({ statusCode: 409, code: 'ALLERGENS_NOT_REVIEWED' });
+      expect((await read(id)).ingredients).toHaveLength(4);
+      const saved = await call('PUT', `/recipes/${id}`, { ...other, allergensReviewed: true });
+      expect(saved.json()).toMatchObject({ published: true, ingredients: [{ name: 'nata' }] });
+    });
+
+    // The rules look at the recipe that they are about to change: with no lock, publishing would look
+    // at the one of before, and make public an ingredient that nobody reviewed.
+    it('waits for another version that is being saved, and then looks at that one', async () => {
+      const { db } = started();
+      const { id } = await newRecipe();
+
+      let publishing: ReturnType<typeof publish> | undefined;
+      await db.transaction().execute(async (trx) => {
+        await trx.updateTable('recipes').set({ title: 'Otra' }).where('id', '=', id).execute();
+        await trx
+          .updateTable('recipe_ingredients')
+          .set({ name: 'nueces', name_key: 'nueces' })
+          .where('recipe_id', '=', id)
+          .where('position', '=', 0)
+          .execute();
+        publishing = publish(id);
+        await someoneWaits();
+      });
+
+      expect((await publishing)?.json()).toEqual({ statusCode: 409, code: 'RECIPE_CHANGED' });
+      expect((await read(id)).published).toBe(false);
+    });
+  });
+
+  // D-DELETE and D-KEEPPHOTOS: a public recipe stays whole, and belongs to nobody.
+  it('stays without its account if it is public, with its photo, and goes if it is private', async () => {
     const { db } = started();
     await insertAccount(db, { id: 'eva-uid', alias: 'eva' });
-    await db.insertInto('recipes').values({ account_id: 'eva-uid', title: 'De Eva' }).execute();
+    const [kept, gone] = [randomUUID(), randomUUID()];
+    await db
+      .insertInto('recipes')
+      .values([
+        {
+          account_id: 'eva-uid',
+          title: 'Pública',
+          steps: ['Mezclar'],
+          difficulty: 'easy',
+          photo_key: kept,
+          published_at: new Date(),
+        },
+        { account_id: 'eva-uid', title: 'Privada', photo_key: gone },
+      ])
+      .execute();
 
     await db.deleteFrom('accounts').where('id', '=', 'eva-uid').execute();
 
-    expect(await db.selectFrom('recipes').select('title').execute()).toEqual([]);
+    expect(
+      await db.selectFrom('recipes').select(['title', 'account_id', 'photo_key']).execute(),
+    ).toEqual([{ title: 'Pública', account_id: null, photo_key: kept }]);
+    expect(await db.selectFrom('discarded_photos').select('key').execute()).toEqual([
+      { key: gone },
+    ]);
+    await db.deleteFrom('recipes').execute();
+    await db.deleteFrom('discarded_photos').execute();
+  });
+
+  // The deletion of the account waits for the change to end, and then finds a private recipe.
+  it('goes with its account if it was becoming private at that moment', async () => {
+    const { db } = started();
+    await insertAccount(db, { id: 'iria-uid', alias: 'iria' });
+    const { id } = await db
+      .insertInto('recipes')
+      .values({
+        account_id: 'iria-uid',
+        title: 'De Iria',
+        steps: ['Mezclar'],
+        difficulty: 'easy',
+        published_at: new Date(),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    let deletion: Promise<unknown> | undefined;
+    await db.transaction().execute(async (trx) => {
+      await trx.updateTable('recipes').set({ published_at: null }).where('id', '=', id).execute();
+      deletion = db.deleteFrom('accounts').where('id', '=', 'iria-uid').execute();
+      await someoneWaits();
+    });
+    await deletion;
+
+    expect(await db.selectFrom('recipes').select('id').execute()).toEqual([]);
   });
 
   describe('the tables', () => {
@@ -391,6 +699,9 @@ describe('/recipes, on a real Postgres', () => {
       ['recipes_total_minutes_range', { total_minutes: 10_081 }],
       ['recipes_total_not_less_than_active', { active_minutes: 30, total_minutes: 29 }],
       ['recipes_difficulty_known', { difficulty: 'impossible' as never }],
+      ['recipes_private_has_account', { account_id: null }],
+      ['recipes_public_is_whole', { published_at: new Date(), difficulty: 'easy' as const }],
+      ['recipes_public_is_whole', { published_at: new Date(), steps: ['Mezclar'] }],
       ['recipes_added_allergens_known', { added_allergens: ['lactose' as never] }],
     ])('refuse by %s what no rule allows', async (constraint, values) => {
       await expect(
@@ -407,6 +718,7 @@ describe('/recipes, on a real Postgres', () => {
       ['recipe_ingredients_unit_known', { quantity: 1, unit: 'handful' as never }],
       ['recipe_ingredients_unit_with_quantity', { unit: 'g' as const }],
       ['recipe_ingredients_unit_with_quantity', { quantity: 1, unit: 'to_taste' as const }],
+      ['recipe_ingredients_added_allergens_known', { added_allergens: ['lactose' as never] }],
     ])('refuse by %s a line that no rule allows', async (constraint, values) => {
       const { id } = await newRecipe();
       await expect(

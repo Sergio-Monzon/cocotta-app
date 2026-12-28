@@ -1,14 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_URL, HEALTH_URL } from '../support/environment';
-
-const ANSWERED = 'Hecho: la API responde: ok.';
-const FAILURE = 'Error: no hemos podido conectar con la API.';
+import { API_URL } from '../support/environment';
+import {
+  answeredHome,
+  expectAnsweredHome,
+  HOME_FAILURE,
+  PUBLIC_RECIPES_URL,
+} from '../support/home';
 
 /** Loads the page and waits until the service worker is active and in control of it. */
 async function loadUntilServiceWorkerControls(page: Page) {
   await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText(ANSWERED);
+  await expectAnsweredHome(page);
   await expect
     .poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state))
     .toBe('activated');
@@ -38,10 +41,10 @@ test.describe('service worker', () => {
   test('activates, and neither stores nor answers requests to the API', async ({ page }) => {
     await loadUntilServiceWorkerControls(page);
 
-    const apiAnswer = page.waitForResponse(HEALTH_URL);
+    const apiAnswer = page.waitForResponse(PUBLIC_RECIPES_URL);
     const shell = await page.reload();
     const apiResponse = await apiAnswer;
-    await expect(page.getByRole('status')).toHaveText(ANSWERED);
+    await expectAnsweredHome(page);
 
     const cached = await cachedUrls(page);
     const paths = cached.map((url) => new URL(url).pathname);
@@ -63,15 +66,15 @@ test.describe('service worker', () => {
     await loadUntilServiceWorkerControls(page);
     // A real answer under the worker, which is exactly what must not come back once offline.
     await page.reload();
-    await expect(page.getByRole('status')).toHaveText(ANSWERED);
+    await expectAnsweredHome(page);
 
     await context.setOffline(true);
     const shell = await page.reload();
 
     expect(shell?.fromServiceWorker()).toBe(true);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cocotta');
-    await expect(page.getByRole('alert')).toContainText(FAILURE);
-    await expect(page.getByText('la API responde')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText(HOME_FAILURE);
+    await expect(answeredHome(page)).toHaveCount(0);
   });
 
   // ADR-0012: a deep link, such as the link of an email, opens the app with no network too. The

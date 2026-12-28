@@ -188,7 +188,7 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 
 ## El _guard_
 
-Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health` y el alta. Para todo lo demás, en este orden:
+Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se marca con `@Public()`: `/health`, el alta y, desde M4, lo publicado ([ADR-0018](0018-recetas-publicas.md)). Para todo lo demás, en este orden:
 
 1. Sin `Authorization: Bearer`, **401**.
 2. Si `verifyIdToken` no lo acepta, **401**. En una ruta con `@RequireFreshSession()` o `@RequireRecentSignIn()`, la verificación lleva `checkRevoked`, y una sesión revocada también es un **401** (D-FRESHSESSION).
@@ -201,7 +201,7 @@ Global y que niega por defecto (Plan del TFM, «Autorización»). Lo público se
 
 - **`SessionGuard`** (`accounts/adapters/http/session.guard.ts`) es el _guard_ global: `AppModule` lo registra con `APP_GUARD`, así que delante de cada ruta de cada módulo, también de las rutas de una prueba. Los pasos 2 y 3 son el caso de uso `AuthenticateAccount`, que llama a `verifyIdToken` con el token y con `checkRevoked` solo si la ruta lo pide, y busca la fila con el puerto `AccountRepository` y su adaptador de Kysely.
 - **Cada ruta dice lo que pide** con un decorador de `shared/auth/access.ts`:
-  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Solo `/health` y el alta.
+  - `@Public()`: cualquiera, y el _guard_ ni siquiera lee la cabecera. Solo `/health`, el alta y las rutas de `/public` (ADR-0018).
   - `@AllowUnverifiedEmail()`: sesión, con el correo verificado o sin verificar. Solo `GET /me` (T7).
   - Sin decorador: sesión y correo verificado. Es lo que niega por defecto.
   - `@RequireFreshSession()`: sesión, correo verificado y una sesión que Identity Platform dice que no se revocó, preguntado en esa misma petición (D-FRESHSESSION, más abajo).
@@ -424,7 +424,8 @@ Sin esto, el alta se deshacía y ese usuario se quedaba sin cuenta aquí: el _gu
   | Ruta | Acceso | Para qué |
   | --- | --- | --- |
   | `GET /me` | `signed-in` (`@AllowUnverifiedEmail()`) | La cuenta, también con el correo sin verificar: la web sabe así que tiene que enseñar c7 |
-  | `PATCH /me` | `verified` | La zona horaria, la respuesta de 17a y las elecciones de ACC-1, cada una por su lado |
+  | `PATCH /me` | `verified` | La zona horaria, la respuesta de 17a, las elecciones de ACC-1 y la imagen de la persona, cada una por su lado |
+  | `PUT /me/photo` | `verified` | Una foto propia como imagen de la persona ([ADR-0016](0016-fotos-de-las-recetas.md) § 5, [ADR-0018](0018-recetas-publicas.md)) |
   | `PATCH /me/alias` | `fresh-session` (`@RequireFreshSession()`) | El alias, una vez cada 30 días, con el anterior retirado para siempre (ADR-0013 § 7) |
   | `DELETE /me` | `recent-sign-in` (`@RequireRecentSignIn()`) | Borrar la cuenta, con la contraseña escrita otra vez justo antes («Borrar la cuenta») |
 
@@ -708,7 +709,7 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 - **`DELETE /me` responde 204, sin cuerpo,** y no lleva cuerpo en la petición. El caso de uso, `DeleteMyAccount`, hace en una sola transacción, por este orden:
   1. bloquea la fila (`lock`, `SELECT … FOR UPDATE`). Sin fila, `ACCOUNT_NOT_FOUND` (401), como el _guard_ cuando ya no la encuentra: así acaba la segunda de dos peticiones a la vez;
   2. con `deletion_protected`, 403 `ACCOUNT_PROTECTED`, sin tocar nada ni llamar a Identity Platform;
-  3. borra la fila, y con ella sus recetas. La base de datos apunta sola sus fotos, en la misma transacción (ADR-0016, M3). No toca `alias_keys`: la clave del alias se queda, retirada (ADR-0013 § 6);
+  3. borra la fila, y con ella sus recetas privadas; las públicas se quedan enteras y sin cuenta ([ADR-0018 § 5](0018-recetas-publicas.md#5-borrar-la-cuenta)). La base de datos apunta sola las fotos que se van, en la misma transacción (ADR-0016, M3). No toca `alias_keys`: la clave del alias se queda, retirada (ADR-0013 § 6);
   4. llama a `deleteUser`. Si Identity Platform falla, todo se deshace y responde su error: 503 `IDENTITY_PROVIDER_UNAVAILABLE` si no respondió, o 500 con otro fallo. **`IDENTITY_USER_NOT_FOUND` no es un fallo:** el usuario ya no existe, como tras borrarlo en la consola, y deshacer dejaría una fila que nadie puede usar ni borrar por la API, porque ningún token suyo se acepta ya;
   5. confirma. **Solo después se borran del almacén los archivos de sus fotos** (`AccountPhotos`), porque un almacén no puede deshacer: si falla, la cuenta ya está borrada, la respuesta es 204 y los archivos siguen apuntados para el próximo intento. Si la confirmación falla con el usuario ya borrado, responde 500 con `ACCOUNT_DELETION_NOT_COMMITTED`, que llega a Sentry con su código y nada más, sin el `uid` (D-SENTRY). La fila se queda sin usuario: nadie puede entrar con ella, y se borra a mano con el procedimiento de la [guía](../despliegue.md#m2-13-los-usuarios-y-las-filas-sueltos). Su alias queda retirado, como en cualquier borrado. Puede quedar igual con un 503 `IDENTITY_PROVIDER_UNAVAILABLE` del paso 5, si Identity Platform borró al usuario y su respuesta se perdió: la transacción se deshace y la fila vuelve. Ese código tiene casi siempre causas inocentes, y la guía dice cómo distinguirlo.
 - **`deleteUser` no lleva plazo:** escribe, y abandonada podría borrar después (D-VERIFYDEADLINE).

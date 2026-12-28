@@ -23,7 +23,6 @@ function renderField(options = OPTIONS) {
         <form onSubmit={onSubmit}>
           <Combobox
             labelId="ingrediente.campo"
-            helpId="ingrediente.buscar.ayuda"
             value={value}
             onChange={setValue}
             options={shown}
@@ -59,13 +58,11 @@ function marked(): string | undefined {
 }
 
 describe('Combobox (G2 § 16, rc10)', () => {
-  it('has its list, its help and its announcement, with nothing marked', () => {
+  it('has its list and its announcement, with nothing marked', () => {
     renderField();
 
     expect(field().getAttribute('aria-expanded')).toBe('true');
     expect(field().getAttribute('aria-controls')).toBe(screen.getByRole('listbox').id);
-    const help = document.getElementById(field().getAttribute('aria-describedby') ?? '');
-    expect(help?.textContent).toBe('Escribe y elige uno de la lista.');
     expect(screen.getByRole('status').textContent).toBe('2 ingredientes');
     expect(screen.getAllByRole('option')[1]?.textContent).toBe('MantequillaTambién «manteca»');
     expect(marked()).toBeUndefined();

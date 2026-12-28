@@ -1,5 +1,5 @@
 import type { RecipeListResponse, RecipeResponse } from '@cocotta/contracts';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -28,7 +28,6 @@ const CROQUETAS: RecipeResponse = {
   totalMinutes: 270,
   difficulty: 'hard',
   photoAlt: '',
-  addedAllergens: ['celery'],
   ingredients: [
     line({ name: 'leche', quantity: 1, unit: 'l', linked: true, contains: ['milk'] }),
     line({
@@ -42,10 +41,11 @@ const CROQUETAS: RecipeResponse = {
     line({ name: 'ajo', quantity: 2, unit: 'clove', linked: true }),
     line({ name: 'huevos', quantity: 1000, linked: true }),
     line({ name: 'sal', unit: 'to_taste', linked: true }),
-    line({ name: 'Pan de mi pueblo' }),
+    line({ name: 'Pan de mi pueblo', addedAllergens: ['celery'] }),
   ],
   allergens: { status: 'declared', allergens: ['gluten', 'milk', 'celery'] },
   photo: { large: 'https://photos.test/large.webp', small: 'https://photos.test/small.webp' },
+  published: false,
 };
 
 const LENTEJAS: RecipeResponse = {
@@ -56,10 +56,10 @@ const LENTEJAS: RecipeResponse = {
   activeMinutes: null,
   totalMinutes: null,
   difficulty: null,
-  addedAllergens: [],
   ingredients: [line({ name: 'Laurel' })],
   allergens: { status: 'not_declared' },
   photo: null,
+  published: false,
 };
 
 const LIST: RecipeListResponse = {
@@ -71,6 +71,7 @@ const LIST: RecipeListResponse = {
       difficulty: 'hard',
       hasSteps: true,
       photo: 'https://photos.test/small.webp',
+      published: true,
     },
     {
       id: 'other',
@@ -79,8 +80,11 @@ const LIST: RecipeListResponse = {
       difficulty: null,
       hasSteps: false,
       photo: null,
+      published: false,
     },
   ],
+  next: null,
+  total: 2,
 };
 
 function line(
@@ -94,6 +98,7 @@ function line(
     linked: false,
     contains: [],
     mayContain: [],
+    addedAllergens: [],
     ...changes,
   };
 }
@@ -110,7 +115,7 @@ function open(path: string, answers: Record<string, Answer>) {
   vi.stubGlobal(
     'fetch',
     vi.fn((request: Request) => {
-      const key = `${request.method} ${new URL(request.url).pathname}`;
+      const key = `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`;
       requests.push(key);
       const answer = answers[key];
       if (answer === undefined) throw new Error(`No answer for ${key}`);
@@ -182,11 +187,10 @@ describe('«Mis recetas» (rc1 and rc2)', () => {
     expect(screen.queryByText(/Todavía no has guardado/)).toBeNull();
   });
 
-  it('asks to write the first one when there is none, and says that only you see them', async () => {
-    open('/recipes', { 'GET /recipes': json({ recipes: [] }) });
+  it('asks to write the first one when there is none', async () => {
+    open('/recipes', { 'GET /recipes': json({ recipes: [], next: null, total: 0 }) });
 
     expect(await screen.findByText(/Todavía no has guardado ninguna/)).toBeDefined();
-    expect(screen.getByText('Solo tú ves tus recetas.')).toBeDefined();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
@@ -217,6 +221,81 @@ describe('«Mis recetas» (rc1 and rc2)', () => {
     expect(await screen.findByRole('list')).toBeDefined();
     expect(screen.queryByText(/no hemos podido cargar/)).toBeNull();
     expect(requests).toHaveLength(2);
+  });
+
+  // T7e: as the public lists do.
+  const next = '1798000000000000_6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
+  const FIRST = json({ ...LIST, next, total: 3 });
+  const SECOND = json({
+    recipes: [{ ...LIST.recipes[1], id: 'third', title: 'Pisto' }],
+    next: null,
+    total: 3,
+  });
+
+  it('brings more on request, with the focus on the first new one', async () => {
+    open('/recipes', { 'GET /recipes': FIRST, [`GET /recipes?after=${next}`]: SECOND });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+
+    const added = await screen.findByRole('link', { name: /^Pisto/ });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(document.activeElement).toBe(added);
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
+  });
+
+  it('keeps what it has when more could not come, and tries only that again', async () => {
+    const answers: Record<string, Answer> = {
+      'GET /recipes': FIRST,
+      [`GET /recipes?after=${next}`]: json({}, 500),
+    };
+    const { requests } = open('/recipes', answers);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    expect(await screen.findByText(/no hemos podido cargar las recetas/)).toBeDefined();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    answers[`GET /recipes?after=${next}`] = SECOND;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('link', { name: /^Pisto/ })).toBeDefined();
+    expect(requests.filter((one) => one === 'GET /recipes')).toHaveLength(1);
+  });
+
+  it('comes back from a recipe with as many as it had, on the one that was opened', async () => {
+    const answers = { 'GET /recipes': FIRST, [`GET /recipes?after=${next}`]: SECOND };
+    open('/recipes', answers);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    fireEvent.click(await screen.findByRole('link', { name: /^Pisto/ }));
+    cleanup();
+
+    open('/recipes', answers);
+
+    const opened = await screen.findByRole('link', { name: /^Pisto/ });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(document.activeElement).toBe(opened);
+  });
+});
+
+// D-NOPHOTO: the plate says nothing, and a photo that does not load is told after the title.
+describe('the photo of each row of «Mis recetas»', () => {
+  it('is an empty plate for a recipe without one', async () => {
+    open('/recipes', { 'GET /recipes': json(LIST) });
+    const row = await screen.findByRole('link', { name: /^Lentejas de mi abuela/ });
+
+    expect(row.querySelectorAll('img')).toHaveLength(2);
+    expect(row.textContent).not.toContain('foto');
+  });
+
+  it('is told after the title when it does not load', async () => {
+    open('/recipes', { 'GET /recipes': json(LIST) });
+    const row = await screen.findByRole('link', { name: /^Croquetas de jamón/ });
+    fireEvent.error(row.querySelector('img') as HTMLImageElement);
+
+    expect(
+      screen.getByRole('link', {
+        name: /^Croquetas de jamón ?No hemos podido cargar la foto\. ?4 h 30 min/,
+      }),
+    ).toBe(row);
+    expect(row.querySelector('img')).toBeNull();
   });
 });
 
@@ -358,7 +437,7 @@ describe('the page of a recipe (rc4 and rc5)', () => {
   });
 
   // D-ALLERGENCHIPS: the question that each one answers.
-  it('tells which ingredients have the allergen that is pressed, and which its author added', async () => {
+  it('tells which ingredients have the allergen that is pressed', async () => {
     open(`/recipes/${ID}`, { [`GET /recipes/${ID}`]: json(CROQUETAS) });
     const chips = within(await screen.findByRole('list', { name: 'Contiene' }));
 
@@ -367,8 +446,29 @@ describe('the page of a recipe (rc4 and rc5)', () => {
     expect(screen.getByText(/^Ingredientes con leche:/).textContent).toBe(
       'Ingredientes con leche: leche.',
     );
-    fireEvent.click(chips.getByRole('button', { name: 'apio' }));
-    expect(screen.getByText(/^Lo añadió quien escribió la receta\./)).toBeDefined();
+  });
+
+  // D-INGALLERGENS. Who said each one is in the note of all of them: beside an ingredient, it would read
+  // as pointing at a person.
+  it('names together the ingredients that the list knows and the ones that it does not', async () => {
+    const ingredients = [
+      line({ name: 'galletas', linked: true, contains: ['gluten'] }),
+      line({ name: 'preparado de la abuela', addedAllergens: ['gluten', 'nuts'] }),
+    ];
+    const allergens = { status: 'declared', allergens: ['gluten', 'nuts'] };
+    open(`/recipes/${ID}`, {
+      [`GET /recipes/${ID}`]: json({ ...CROQUETAS, ingredients, allergens }),
+    });
+
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(await screen.findByRole('button', { name: 'gluten' }));
+    expect(screen.getByText(/^Ingredientes con gluten:/).textContent).toBe(
+      'Ingredientes con gluten: galletas y preparado de la abuela.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'frutos de cáscara' }));
+    expect(screen.getByText(/^Ingredientes con frutos de cáscara:/).textContent).toBe(
+      'Ingredientes con frutos de cáscara: preparado de la abuela.',
+    );
   });
 
   // What depends on the brand is of the product that each person buys, and never counts against the
@@ -397,12 +497,11 @@ describe('the page of a recipe (rc4 and rc5)', () => {
   it('says the same of a recipe that never was and of someone else’s', async () => {
     const { reportError } = open('/recipes/other', {
       'GET /recipes/other': json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404),
+      'GET /public/recipes/other': json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404),
     });
 
-    expect((await title()).textContent).toBe('No encontramos esta receta');
-    expect(screen.getByRole('link', { name: 'Ir a mis recetas' }).getAttribute('href')).toBe(
-      '/recipes',
-    );
+    expect((await title()).textContent).toBe('Receta no disponible');
+    expect(screen.getByRole('link', { name: 'Ver otras recetas' }).getAttribute('href')).toBe('/');
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -443,7 +542,7 @@ describe('deleting a recipe (rc6)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conservarla' }));
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(requests).toEqual([read]);
+    expect(requests).toEqual([read, `${read}/collections`]);
   });
 
   it('does not speak of a photo that the recipe does not have', async () => {
@@ -460,7 +559,7 @@ describe('deleting a recipe (rc6)', () => {
     const { location } = open(`/recipes/${ID}`, {
       [read]: json(CROQUETAS),
       [remove]: answer,
-      'GET /recipes': json({ recipes: [] }),
+      'GET /recipes': json({ recipes: [], next: null, total: 0 }),
     });
 
     confirm(await askToDelete());
@@ -484,7 +583,7 @@ describe('deleting a recipe (rc6)', () => {
     const { requests } = open(`/recipes/${ID}`, {
       [read]: json(CROQUETAS),
       [remove]: () => new Promise((resolve) => (finish = resolve)),
-      'GET /recipes': json({ recipes: [] }),
+      'GET /recipes': json({ recipes: [], next: null, total: 0 }),
     });
     confirm(await askToDelete());
 

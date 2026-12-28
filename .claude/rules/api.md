@@ -60,7 +60,7 @@ paths:
 ## Autorización
 
 - **Un _guard_ global deniega por defecto** (`SessionGuard`, ADR-0011): toda ruta pide una sesión cuya cuenta existe aquí y con el correo verificado (`verified`), salvo que diga otra cosa con un decorador de `shared/auth/access.ts`. Son los cinco niveles de la matriz:
-  - `@Public()` (`public`): sin sesión. Solo `/health` y el alta.
+  - `@Public()` (`public`): sin sesión. Solo `/health`, el alta y lo publicado, bajo `/public` (ADR-0018).
   - `@AllowUnverifiedEmail()` (`signed-in`): sesión, con el correo sin verificar. Solo `GET /me`.
   - Sin decorador (`verified`): sesión y correo verificado.
   - `@RequireFreshSession()` (`fresh-session`): lo mismo, y además el _guard_ pregunta a Identity Platform si la sesión se revocó (`checkRevoked`). Una revocada responde 401 `IDENTITY_TOKEN_REVOKED`. Solo para lo que no tiene vuelta atrás: `PATCH /me/alias` (D-FRESHSESSION). Cuesta una petición más a Google en cada uso, así que una ruta nueva no lo lleva sin un motivo escrito en ADR-0011.
@@ -74,10 +74,14 @@ paths:
 
 ## Recetas (ADR-0015)
 
-- **La lista decide qué es cada ingrediente:** la petición trae el nombre, y el adaptador lo vincula al guardar por su clave (`ingredientKey`). Ninguna petición dice qué alérgenos tiene un ingrediente ni si está vinculado. La fila guarda también esa clave, y el _trigger_ `link_saved_recipes` vincula lo ya guardado cuando un nombre entra en la lista.
-- **Los alérgenos de los ingredientes nunca se guardan en la receta:** se leen de la lista en cada lectura y los junta `declareAllergens`. Solo se guardan los que añade la persona.
+- **La lista decide qué es cada ingrediente:** la petición trae el nombre, y el adaptador lo vincula al guardar por su clave (`ingredientKey`). Ninguna petición dice si un ingrediente está vinculado, ni le quita los alérgenos que le da la lista: solo puede sumar los que indica la persona (`addedAllergens` de cada línea, D-INGALLERGENS). La fila guarda también esa clave, y el _trigger_ `link_saved_recipes` vincula lo ya guardado cuando un nombre entra en la lista.
+- **Los alérgenos de los ingredientes nunca se guardan en la receta:** se leen de la lista en cada lectura y los junta `declareAllergens`. Solo se guardan los que indica la persona, en la línea de su ingrediente. Los de una receta anterior, que valían para toda ella, los da `giveToUnknown` a sus ingredientes desconocidos al leerla (ADR-0018 § 3).
 - **Cada método de `RecipeRepository` recibe la cuenta,** y la receta de otra persona responde el mismo 404 que una que no existe.
+- **Una receta es pública si `published_at` tiene fecha** (ADR-0018). Quien cambie una bloquea antes su fila y comprueba lo guardado, nunca lo que cree la web. Solo una pública puede quedarse sin cuenta, y lo decide la base de datos al borrarla.
+- **Una colección guarda el identificador de cada receta, nunca una copia** (ADR-0019). Qué recetas ve su dueño lo decide solo `visibleTo`, al guardar y al enseñar: lo público y lo suyo. La fila de una receta borrada se queda a propósito, sin clave foránea, y `cover_recipe_id` tampoco la tiene: la receta elegida cuenta solo mientras está dentro, es pública y tiene foto. El orden que la elige está en `KyselyPublicCollections` y en `covers()`, y tiene que ser el mismo.
+- **Lo que lee cualquiera sale solo de las vistas** `public_recipes`, `public_recipe_ingredients`, `public_collections` y `public_collection_recipes`, por los puertos `PublicRecipes` y `PublicCollections`, nunca de una tabla: lo privado no está ahí, así que una consulta nueva no puede enseñarlo. Una columna entra en la vista solo si cualquiera puede verla. Lo que alguien busca va en el cuerpo, nunca en la dirección, que queda en los registros del servidor (ADR-0018 § 8). Cada ruta de `/public` responde con `Cache-Control: no-store`, y lo que no se puede ver responde siempre el mismo 404 (ADR-0018 § 1).
 - **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.
+- **Una lista que puede crecer va por páginas de 20,** con las piezas de `shared/database/pages.ts` y `pageQuerySchema` del contrato: el cursor lleva el instante y el identificador de la última fila vista, y las dos columnas se ordenan de mayor a menor.
 
 ## Migraciones y semillas
 
@@ -104,7 +108,7 @@ paths:
 - No uses `keepMetadata()`, `keepExif()` ni `withMetadata()`, porque conservan metadatos.
 - `sharp` también elimina por defecto la orientación del EXIF: aplícala antes de escribir o la foto saldrá girada.
 - Se guardan detrás de `ObjectStorage` y se sirven con URL firmadas, que nunca se guardan ni se registran: quien tiene una ve la foto.
-- **La foto llega como un flujo sin leer** (`photo-body.ts`), porque Fastify leería el cuerpo antes del _guard_. Se lee solo después de comprobar de quién es la receta, con su límite, y lo que sobra de una rechazada se descarta.
+- **La foto llega como un flujo sin leer** (`photo-body.ts`), porque Fastify leería el cuerpo antes del _guard_. Se lee solo después de comprobar de quién es la receta, con su límite, y lo que sobra de una rechazada se descarta. Toda foto, de una receta o de una persona, entra por `ReceivePhoto`, que lleva los límites; una ruta nueva se añade a `PHOTO_ROUTES`.
 - **Un cambio en cómo se abre una imagen se mide** en la imagen de la API con 512 MB, con fotos progresivas y varias seguidas: el tamaño del archivo no dice cuánta memoria ocupa (ADR-0016).
 - **El formato lo decide el contenido,** con la lista de `SharpImageProcessor`, antes de que `libvips` vea la imagen. Ni la extensión ni el tipo de la petición cuentan.
 - **Ningún código borra del almacén por su cuenta:** la base de datos apunta en `discarded_photos` la foto que se queda sin dueño, en la misma transacción, y `EmptyPhotoBin` la borra después, sin fallar nunca (ADR-0016).

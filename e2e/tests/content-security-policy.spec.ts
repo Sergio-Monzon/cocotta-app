@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signInWith } from '../support/accounts';
 import { API_URL, EMULATOR_URL, WEB_URL } from '../support/environment';
 import { answerReadmeOnboarding, readmeCredentials } from '../support/readme-account';
+import { expectAnsweredHome } from '../support/home';
 
 // The content security policy of the web (ADR-0014, D-CSP), against the Compose build: the <meta>
 // that the build writes, the three headers of nginx, and no violation on the screens that exist.
@@ -128,8 +129,8 @@ test.describe('What the browser blocks', () => {
     const violations = await recordViolations(page);
 
     await page.goto('/');
-    // The status of the API, from another origin (`connect-src`), with the fonts and the styles.
-    await expect(page.getByRole('status')).toHaveText('Hecho: la API responde: ok.');
+    // The recipes of the API, from another origin (`connect-src`), with the fonts and the styles.
+    await expectAnsweredHome(page);
     // The worker, registered by `registerSW.js` (`script-src` and `worker-src`).
     await expect
       .poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state))
@@ -156,14 +157,14 @@ test.describe('What the browser blocks', () => {
       await signInWith(page, await readmeCredentials());
       await expect(page).toHaveURL(HOME);
 
-      await page.getByRole('banner').getByRole('link', { name: 'Perfil' }).click();
+      await page.getByRole('link', { name: 'Perfil', exact: true }).click();
       await expect(page).toHaveURL(`${WEB_URL}/settings`);
-      await expect(screenTitle(page)).toHaveText('Ajustes');
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
 
       // The SDK reads the session from IndexedDB and asks the emulator for the person again.
       await page.reload();
-      await expect(screenTitle(page)).toHaveText('Ajustes');
-      await expect(page.getByRole('banner').getByRole('link', { name: 'Perfil' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Perfil', exact: true })).toBeVisible();
 
       expect(violations).toEqual([]);
     });

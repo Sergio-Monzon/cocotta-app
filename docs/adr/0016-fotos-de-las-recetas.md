@@ -29,7 +29,7 @@
 | La instancia ya está recibiendo ocho fotos, o dos de esa cuenta | 503 `PHOTO_BUSY` |
 | El almacén no responde | 503 `PHOTO_STORAGE_UNAVAILABLE`, y la receta se queda con la foto que tenía |
 
-- **Solo esa ruta acepta un archivo.** Fastify conoce los tipos de un cuerpo para todo el servidor, así que las demás lo rechazan con 415 `CONTENT_TYPE_UNSUPPORTED`.
+- **Solo esa ruta y `PUT /me/photo` aceptan un archivo.** Fastify conoce los tipos de un cuerpo para todo el servidor, así que las demás lo rechazan con 415 `CONTENT_TYPE_UNSUPPORTED`.
 - **El formato se mira en el contenido,** no en lo que dice la petición ni en el nombre del archivo.
 - **Recibe ocho a la vez como mucho, y abre una.** Las demás esperan su turno. Medido el 19/12/2026 en la imagen de la API con 512 MB, los de la demo, y ocho subidas a la vez: con dos imágenes abiertas, los PNG de 50 megapíxeles llegaban al límite; con una, las ocho tardan unos 4 s.
 - **Dos por cuenta, y 2 minutos para llegar.** La sesión del README es pública: sin esto, una sola cuenta enviando un byte cada tanto dejaría a todos sin subir fotos. Los 2 minutos son una foto de 10 MB con mala conexión, y valen para cualquier petición de la API.
@@ -44,7 +44,7 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 - **Lo apunta la propia base de datos,** con un disparador (_trigger_), así que ninguna consulta se lo puede olvidar, tampoco la que borra una cuenta.
 - **Una tabla de pendientes,** `discarded_photos`. Al cambiar o borrar una foto, una receta o una cuenta, el nombre del archivo entra en ella **en la misma transacción**.
 - **Después de confirmar,** la API borra el archivo y lo quita de la tabla. Si falla, se queda apuntado, y se reintenta la próxima vez que alguien guarde o borre una foto o borre una receta. No al arrancar: despertaría la base de datos de Neon en cada arranque en frío. La limpieza nocturna de M6 cubrirá el resto.
-- **Al borrar una cuenta,** se borran todas sus fotos antes de responder, y no solo diez, como en los demás cambios.
+- **Al borrar una cuenta,** se borran todas las fotos de sus recetas privadas antes de responder, y no solo diez, como en los demás cambios.
 - **Si el almacén falla,** el registro dice qué contestó, sin el nombre del archivo ni la clave: una clave mal puesta y una caída se arreglan de forma distinta.
 - **Así se resuelve el aviso de M2:** nada se borra del almacén antes de que Identity Platform confirme, y una vuelta atrás no pierde ninguna foto.
 - **Al subir una nueva,** se apunta como pendiente para una hora después, antes de guardarla, y se borra la nota al enlazarla con la receta. Si la API se cae en medio, el archivo también se limpia.
@@ -63,6 +63,14 @@ Borrar en la base de datos y en el almacén no puede ser una sola operación: so
 - **El cubo de R2** se crea con jurisdicción de la UE, que no se puede cambiar después. Su clave solo puede leer y escribir en ese cubo. Lo crea el PO (T9).
 - **Una redirección del almacén se trata como un fallo:** podría llevar la foto a otro sitio. Y los avisos que salen hacia Sentry no llevan el nombre del archivo.
 - **El enlace es el mismo durante un cuarto de hora,** para que el navegador guarde la foto y no la pida cada vez que se abre la lista. Por eso dura entre 45 minutos y 1 hora.
+
+### 5. La foto de una persona (T8 de M4)
+
+La foto propia de una persona (D-AVATAR, [ADR-0018](0018-recetas-publicas.md)) entra por `PUT /me/photo` y sigue el mismo camino, con la misma pieza, `ReceivePhoto`: los mismos rechazos, los mismos límites a la vez y al día, contados junto con los de las recetas, y los mismos enlaces que caducan. Cambian tres cosas:
+
+- **Se guarda una sola copia,** la de 480 px. La imagen nunca se enseña más grande, y de una cara se guarda lo mínimo.
+- **No se recorta al guardarla.** El círculo y el recorte por el centro los pone la web.
+- **La nota de borrado sale de la cuenta.** La columna de `accounts` se llama `photo_key`, como la de `recipes`, para que sirva el mismo disparador. Cambiarla por otra foto, un dibujo o la inicial, y borrar la cuenta, apunta el archivo en la misma transacción.
 
 ## Alternativas descartadas
 

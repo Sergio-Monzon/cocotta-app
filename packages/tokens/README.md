@@ -59,7 +59,7 @@ Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos
 | `brand.json` | No | Son metadatos y rutas de activos. Nada lo referencia, y G1 lo deja fuera del CSS. El nombre llega por la clave `app.name` del catálogo |
 | `semantic/reserve/*` | No | Es el color de reserva, pendiente de firma. Solo se aplicaría con una marca de compilación que todavía no hace falta |
 
-`component/og-image.json` entra aunque hoy no lo use nadie: está en la lista de G1, y ADR-0002 hace en CSS la tarjeta tipográfica de las recetas sin foto.
+`component/og-image.json` entra aunque hoy no lo use nadie: está en la lista de G1. Tampoco se usan ya los tokens del título de `photo.placeholder`: las recetas sin foto llevan un plato vacío (D-NOPHOTO, ADR-0009).
 
 ## Límites
 

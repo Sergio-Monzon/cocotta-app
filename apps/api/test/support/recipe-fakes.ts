@@ -24,7 +24,9 @@ export function fakeRecipeRepository({
     return {
       ...recipe,
       id,
+      addedAllergens: [],
       photoKey: rows.get(id)?.recipe.photoKey ?? null,
+      published: rows.get(id)?.recipe.published ?? false,
       steps: [...recipe.steps],
       ingredients: recipe.ingredients.map(({ key, ...line }) => ({
         ...line,
@@ -52,11 +54,35 @@ export function fakeRecipeRepository({
       Promise.resolve(
         [...rows.values()].filter((row) => row.accountId === accountId).map(() => 86_400),
       ),
-    replace: (accountId, id, recipe) => {
-      if (own(accountId, id) === undefined) return Promise.resolve(undefined);
+    // Async, so that a check that throws is a rejection, as on Postgres.
+    replace: async (accountId, id, recipe, check) => {
+      const saved = own(accountId, id);
+      if (saved === undefined) return Promise.resolve(undefined);
+      check(saved);
       const row = { accountId, recipe: stored(id, recipe) };
       rows.set(id, row);
       return Promise.resolve(row.recipe);
+    },
+    publish: async (accountId, id, review) => {
+      const saved = own(accountId, id);
+      if (saved === undefined) return Promise.resolve(undefined);
+      const added = review(saved);
+      const recipe = {
+        ...saved,
+        published: true,
+        ingredients: saved.ingredients.map((line, index) => ({
+          ...line,
+          addedAllergens: [...(added[index] ?? [])],
+        })),
+      };
+      rows.set(id, { accountId, recipe });
+      return Promise.resolve(recipe);
+    },
+    unpublish: (accountId, id) => {
+      const recipe = own(accountId, id);
+      if (recipe === undefined) return Promise.resolve(false);
+      rows.set(id, { accountId, recipe: { ...recipe, published: false } });
+      return Promise.resolve(true);
     },
     setPhoto: (accountId, id, photoKey) => {
       const recipe = own(accountId, id);
@@ -68,19 +94,20 @@ export function fakeRecipeRepository({
       return Promise.resolve(changed);
     },
     find: (accountId, id) => Promise.resolve(own(accountId, id)),
-    list: (accountId) =>
-      Promise.resolve(
-        [...rows.values()]
-          .filter((row) => row.accountId === accountId)
-          .map(({ recipe }) => ({
-            id: recipe.id,
-            title: recipe.title,
-            totalMinutes: recipe.totalMinutes,
-            difficulty: recipe.difficulty,
-            hasSteps: recipe.steps.length > 0,
-            photoKey: recipe.photoKey,
-          })),
-      ),
+    list: (accountId) => {
+      const recipes = [...rows.values()]
+        .filter((row) => row.accountId === accountId)
+        .map(({ recipe }) => ({
+          id: recipe.id,
+          title: recipe.title,
+          totalMinutes: recipe.totalMinutes,
+          difficulty: recipe.difficulty,
+          hasSteps: recipe.steps.length > 0,
+          photoKey: recipe.photoKey,
+          published: recipe.published,
+        }));
+      return Promise.resolve({ recipes, next: null, total: recipes.length });
+    },
     delete: (accountId, id) => {
       const recipe = own(accountId, id);
       if (recipe === undefined) return Promise.resolve(false);

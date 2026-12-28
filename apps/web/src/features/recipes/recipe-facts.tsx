@@ -9,7 +9,7 @@ import styles from './recipe-facts.module.css';
 type Difficulty = NonNullable<RecipeResponse['difficulty']>;
 
 /** Each level with its own icon of G1 and its name (D-DIFFICULTYAUTHOR). */
-const DIFFICULTIES = {
+export const DIFFICULTIES = {
   easy: { icon: 'dificultad-facil', nameId: 'receta.dificultad.facil' },
   medium: { icon: 'dificultad-media', nameId: 'receta.dificultad.media' },
   hard: { icon: 'dificultad-dificil', nameId: 'receta.dificultad.dificil' },

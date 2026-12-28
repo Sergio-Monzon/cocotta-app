@@ -1,0 +1,53 @@
+/*
+ * A filter that is on (b4 of M4), drawn as the neutral button: its border and its text, with a cross
+ * after it. All of its values are G1 tokens.
+ */
+.chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-stack-sm);
+  min-height: var(--cc-size-touch-min);
+  margin: 0;
+  padding: var(--cc-space-stack-xs) var(--cc-space-stack-md);
+  border: var(--cc-border-width-control) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* `Icon` measures 1 em. */
+.icon {
+  display: flex;
+  flex: none;
+  font-size: var(--cc-icon-size-xs);
+}
+
+/* D-CONTROLSTATES: the borders of a control on hover and when pressed, when it also sinks 1 px. */
+@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--cc-color-control-border-hover);
+  }
+}
+
+.chip:active {
+  border-color: var(--cc-color-control-border-pressed);
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* G1 § 3.5: a ring with a gap that shows the surface, 3 px wide in the two 7:1 themes. */
+.chip:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .chip:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}

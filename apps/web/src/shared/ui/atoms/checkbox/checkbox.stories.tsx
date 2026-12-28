@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { FormattedMessage } from 'react-intl';
 
+import { Status } from '../../molecules/status/status';
 import { Checkbox, type CheckboxProps } from './checkbox';
 import styles from './checkbox.stories.module.css';
 
 /** What a story sets: the state that the page starts with, which a press then changes. */
-type PageArgs = Pick<CheckboxProps, 'labelId' | 'values' | 'inactive'> & { checked?: boolean };
+type PageArgs = Pick<CheckboxProps, 'labelId' | 'values' | 'inactive' | 'errorTextId'> & {
+  checked?: boolean;
+};
 
 /** As a page holds it: pressing it checks it, or unchecks it. */
 function AsOnAPage({ checked: initial = false, ...args }: PageArgs) {
@@ -57,5 +61,18 @@ export const OnSurfaces: Story = {
         <AsOnAPage {...args} />
       </div>
     </div>
+  ),
+};
+
+/** Not checked when the page needs it. The page says why, and gives the id of that text. */
+export const WithError: Story = {
+  args: { labelId: 'receta.revisar.casilla', errorTextId: 'checkbox-error' },
+  render: (args) => (
+    <>
+      <AsOnAPage {...args} />
+      <Status tone="error" id="checkbox-error">
+        <FormattedMessage id="receta.revisar.casilla.error" />
+      </Status>
+    </>
   ),
 };

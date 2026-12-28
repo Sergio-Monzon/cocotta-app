@@ -8,20 +8,24 @@ import {
   ArrowDown,
   ArrowUp,
   Book,
+  Bookmark,
   Check,
   ChevronDown,
+  ChevronRight,
   CircleCheck,
   Compass,
-  CookingPot,
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
+  Image,
   Info,
   Lock,
   OctagonX,
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   TriangleAlert,
@@ -54,12 +58,13 @@ export const LUCIDE_ICONS = {
   // written (D-PASSWORDEYE).
   eye: Eye,
   'eye-off': EyeOff,
-  // The recipes (G2 § 16): a new one, one to change or to finish, one that only its author sees, and
-  // the place of a photo that it does not have.
+  // The recipes (G2 § 16): a new one, one to change or to finish, one that only its author sees, one
+  // that anyone can see, and the place of a photo that did not load.
   plus: Plus,
   pencil: Pencil,
   lock: Lock,
-  'cooking-pot': CookingPot,
+  globe: Globe,
+  image: Image,
   // Its form: moving a step, taking out a step or an ingredient, one that the list does not know, and
   // the mark of a field that opens a list.
   'arrow-up': ArrowUp,
@@ -69,6 +74,11 @@ export const LUCIDE_ICONS = {
   // An ingredient whose label has to be read, because it depends on its brand (D-ALLERGENDOUBT).
   tag: Tag,
   'chevron-down': ChevronDown,
+  // The button that opens the filters of the search (b1 of M4).
+  'sliders-horizontal': SlidersHorizontal,
+  // The collections (c1 and c4 of M4): a row that opens another screen, and keeping a recipe.
+  'chevron-right': ChevronRight,
+  bookmark: Bookmark,
 } satisfies Record<string, LucideIcon>;
 
 export type LucideIconName = keyof typeof LUCIDE_ICONS;

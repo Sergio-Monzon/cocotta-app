@@ -4,7 +4,7 @@ import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import type { DraftIngredient, RecipeDraft } from './recipe-draft';
 import { RecipeFormView } from './recipe-form-view';
 
-// The form of a recipe (G2 § 16, rc7 to rc9) in each of its states. `pnpm test:stories` passes axe over
+// The form of a recipe (G2 § 16, rc7 to rc9, and D-PUBLISHFLOW) in each of its states. `pnpm test:stories` passes axe over
 // each one in the four themes.
 
 /** A drawing inside the address itself, so that the stories ask no one for a photo. */
@@ -20,6 +20,7 @@ const ingredient = (key: string, changes: Partial<DraftIngredient>): DraftIngred
   linked: true,
   contains: [],
   mayContain: [],
+  addedAllergens: [],
   ...changes,
 });
 
@@ -32,7 +33,6 @@ const EMPTY: RecipeDraft = {
   activeTime: { hours: '', minutes: '' },
   servings: '',
   difficulty: undefined,
-  addedAllergens: [],
 };
 
 const WHOLE: RecipeDraft = {
@@ -43,6 +43,7 @@ const WHOLE: RecipeDraft = {
     ingredient('2', { name: 'mantequilla', quantity: 100, unit: 'g', contains: ['milk'] }),
     ingredient('3', { name: 'jamón cocido', quantity: 150, unit: 'g', mayContain: ['soybeans'] }),
     ingredient('4', { name: 'Pan de mi pueblo', note: 'Del día anterior', linked: false }),
+    ingredient('5', { name: 'preparado de la abuela', linked: false, addedAllergens: ['gluten'] }),
   ],
   steps: [
     { key: 'a', text: 'Derrite la mantequilla y rehoga el jamón un par de minutos.' },
@@ -53,7 +54,6 @@ const WHOLE: RecipeDraft = {
   activeTime: { hours: '1', minutes: '15' },
   servings: '6',
   difficulty: 'hard',
-  addedAllergens: ['celery'],
 };
 
 const meta = {
@@ -69,17 +69,21 @@ const meta = {
   ],
   args: {
     editing: false,
+    isPublic: false,
     draft: WHOLE,
     photoSrc: null,
+    photoLost: false,
     errors: {},
     refusals: 0,
-    saving: false,
+    purpose: 'save',
+    working: false,
+    needsReview: false,
     onChoosePhoto: () => undefined,
     onRemovePhoto: () => undefined,
     onBrokenPhoto: () => undefined,
     onChange: () => undefined,
     onSave: () => undefined,
-    onCancel: () => undefined,
+    onReview: () => undefined,
     search: () =>
       Promise.resolve([
         { name: 'Manteca de cerdo', matchedName: null, contains: [], mayContain: [] },
@@ -89,7 +93,7 @@ const meta = {
   argTypes: {
     onChange: { control: false },
     onSave: { control: false },
-    onCancel: { control: false },
+    onReview: { control: false },
     search: { control: false },
     onChoosePhoto: { control: false },
     onRemovePhoto: { control: false },
@@ -101,10 +105,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A new one, with nothing written: nothing is chosen and nothing is wrong. */
+/** A new one, with nothing written: nothing is wrong, and it says once what it lacks to be public. */
 export const Empty: Story = { args: { draft: EMPTY } };
 
-/** rc7 to rc9: allergens that nobody can take out, a label to read and an unknown ingredient. */
+/** rc7 to rc9: a label to read, and two ingredients that Cocotta does not know. */
 export const Whole: Story = { args: { editing: true, photoSrc: DRAWING } };
 
 /** What its author says of the photo, and only one time: 45 minutes. */
@@ -120,9 +124,17 @@ export const Described: Story = {
   },
 };
 
-/** It goes on by itself with what was not saved, as after loading the page again. */
+/** It goes on by itself with what was not saved, as after loading the page again, less the photo. */
 export const Resumed: Story = {
-  args: { editing: true, photoSrc: DRAWING, onDiscardChanges: () => undefined },
+  args: { editing: true, photoLost: true, onDiscardChanges: () => undefined },
+};
+
+/** Anyone sees it already: it says so beside the button that saves it. */
+export const Public: Story = { args: { editing: true, isPublic: true, photoSrc: DRAWING } };
+
+/** Its ingredients changed, so it goes on to the review before it is saved. */
+export const PublicToReview: Story = {
+  args: { editing: true, isPublic: true, needsReview: true },
 };
 
 /** The recipe is saved, and its photo is not. */
@@ -144,9 +156,12 @@ export const Wrong: Story = {
       servings: '99',
     },
     refusals: 1,
+    purpose: 'publish',
     errors: {
-      title: 'receta.form.error.titulo',
-      ingredients: 'receta.form.error.ingredientes',
+      title: 'receta.publicar.error.titulo',
+      ingredients: 'receta.publicar.error.ingredientes',
+      steps: 'receta.publicar.error.pasos',
+      difficulty: 'receta.publicar.error.dificultad',
       totalTime: 'receta.form.tiempo.total.error',
       activeTime: 'receta.form.tiempo.activo.error',
       servings: 'receta.form.raciones.error',
@@ -154,7 +169,17 @@ export const Wrong: Story = {
   },
 };
 
-export const Saving: Story = { args: { saving: true } };
+/** One thing wrong, said again beside the buttons. */
+export const OneWrong: Story = {
+  args: {
+    draft: { ...WHOLE, difficulty: null },
+    refusals: 1,
+    purpose: 'publish',
+    errors: { difficulty: 'receta.publicar.error.dificultad' },
+  },
+};
+
+export const Saving: Story = { args: { working: true } };
 
 export const NotSaved: Story = { args: { failureId: 'comun.error_servidor' } };
 
@@ -166,6 +191,13 @@ const pressIn = (root: ParentNode, text: string) => {
 export const LookingForOne: Story = {
   play: ({ canvasElement }) => {
     pressIn(canvasElement, 'Añadir un ingrediente');
+  },
+};
+
+/** p3b of M4: which allergens has an ingredient that Cocotta does not know, with what was said of it. */
+export const AllergensOfOne: Story = {
+  play: ({ canvasElement }) => {
+    pressIn(canvasElement, 'Cambiar alérgenos');
   },
 };
 
