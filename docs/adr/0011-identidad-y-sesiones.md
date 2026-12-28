@@ -44,7 +44,7 @@ Vocabulario:
 
 - **Un solo módulo de la web lo importa con `import()`,** como `main.tsx` hace con Sentry (ADR-0006), así que Vite lo saca a un trozo aparte. ESLint impide importarlo en otro sitio, con su control negativo, como ya hace con `@sentry/*`.
 - **Con `initializeAuth`, no `getAuth`.** La documentación dice que `initializeAuth` sirve «para reducir el tamaño» cuando no se usan `signInWithPopup` ni `signInWithRedirect`, y aquí no se usan. Se le da `indexedDBLocalPersistence`, la primera de las tres que usa `getAuth` por defecto, sin el resolvedor de ventanas emergentes.
-- **Cuándo se carga:** al entrar en una ruta que necesita la sesión y, en cualquier otra, después del primer pintado, para saber si hay sesión sin retrasar la página. La cabecera reserva el hueco de 44 × 44 de «Iniciar sesión» o «Perfil» (G2 § 15, c16) hasta saberlo. T10 lo mide con Lighthouse.
+- **Cuándo se carga:** al entrar en una ruta que necesita la sesión y, en cualquier otra, después del primer pintado, para saber si hay sesión sin retrasar la página. La cabecera reserva el hueco de 44 × 44 de «Iniciar sesión» o «Perfil» (G2 § 15, c16) hasta saberlo. T10 lo mide con Lighthouse. Desde el 28/12/2026 espera más donde nadie ha iniciado sesión («Cuándo llega el SDK», más abajo).
 - **Se descarta la API REST de Identity Toolkit sin SDK.** No pesaría casi nada, pero habría que escribir y mantener lo que el SDK ya resuelve: guardar la sesión, renovar el token, avisar a otras pestañas y aplicar los códigos de los enlaces.
 
 ### Cómo lo carga la web (T10.4)
@@ -75,6 +75,15 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 - **La CI de `main`** compila la web para la demo pública, así que necesita la clave y el proyecto de Identity Platform, sin el emulador. Desde T14 salen de dos variables de GitHub: `FIREBASE_WEB_API_KEY`, obligatoria, y `GCP_PROJECT_ID`, porque Identity Platform está en el mismo proyecto que la API ([ADR-0007](0007-despliegue.md#enmienda-del-15122026-identity-platform-m2-t14)).
 - **Los correos, en español:** el cargador fija `auth.languageCode = 'es'` al crear `Auth` (T14.1), el idioma de la interfaz, y el SDK lo envía en cada petición. Sin él no enviaba ninguno.
 
+### Cuándo llega el SDK (28/12/2026)
+
+- **El problema:** el SDK son tres archivos, y se descargaban a la vez que la portada también para quien nunca ha tenido cuenta ([ADR-0007](0007-despliegue.md#lo-que-la-portada-pide-primero)).
+- **Una marca en el dispositivo,** `cocotta.session` en `localStorage` (`src/shared/session/signed-in-mark.ts`). La sesión la pone cuando el SDK dice que hay alguien y la quita cuando dice que no. Vale `1`: no dice quién, ni lleva el correo, el alias o el token.
+- **Con la marca,** el SDK se carga como antes. **Sin ella,** espera a `pageLoaded()`, y mientras tanto la cabecera ya ofrece «Iniciar sesión» y la portada no espera a saber si ofrece recetas rápidas.
+- **No decide nada más.** La sesión sigue siendo lo que dice el SDK: las rutas que la necesitan esperan a saberla, y los permisos los comprueba la API. Quien ponga la marca a mano solo consigue que el SDK se cargue antes.
+- **Si el almacenamiento no se puede leer,** se espera como con la marca. Si el SDK no llega, por ejemplo sin red, la marca se queda.
+- **Límite:** quien ya tenía la sesión abierta antes de esta versión no tiene la marca, y ve «Iniciar sesión» un momento y se queda sin el enlace a las recetas rápidas en esa visita a la portada, una sola vez por dispositivo.
+
 ## El token en `Authorization`, sin cookies
 
 - **La web pide el token de ID al SDK antes de cada petición** (`getIdToken()`). El SDK lo da de su caché o lo renueva cuando caduca, y la web lo envía en `Authorization: Bearer <token>`.
@@ -84,7 +93,7 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
 ### Cómo lo envía la web (T10.5)
 
 - **El estado de la sesión** (`apps/web/src/shared/session/session.ts`) es pequeño y cerrado: `unknown` hasta que el SDK responde, `signed-out` o `signed-in`, con `emailVerified` y `expired`. Las pantallas lo leen con `useSession()`. Nada guarda el token: el cliente se lo pide al SDK en cada petición.
-- **Cuándo se carga el SDK:** `main.tsx` crea una sola sesión con el cargador, y crearla no carga nada. `SessionProvider` empieza a seguirla en un efecto, después del primer render, así que la página no espera al SDK.
+- **Cuándo se carga el SDK:** `main.tsx` crea una sola sesión con el cargador, y crearla no carga nada. `SessionProvider` empieza a seguirla en un efecto, después del primer render, así que la página no espera al SDK. Donde nadie ha iniciado sesión, llega más tarde («Cuándo llega el SDK», más arriba).
 - **Cómo la sigue:** con el método `onIdTokenChanged` del `Auth` que da el cargador. Avisa al iniciar y al cerrar sesión y con cada token nuevo, y empieza por la sesión que el SDK encuentra en IndexedDB. Desde el 16/12/2026 dice también si el token se ha quedado atrás («El token que se queda atrás», más abajo). Es un método de un objeto del SDK, como `getIdToken` del `User`, así que no entra ninguna función nueva en el `import()` del cargador: la función `onIdTokenChanged` de `firebase/auth` solo llama a ese método (`@firebase/auth` 1.13.11).
 - **Sin el SDK:** con `IDENTITY_SDK_UNAVAILABLE`, la página sigue sin sesión, con «Iniciar sesión», y no informa de nada. Con `IDENTITY_SDK_START_FAILED` hace lo mismo y además informa a Sentry de ese código, una sola vez, también con el doble efecto de `StrictMode`.
 - **El token en cada petición** (`shared/api/session-middleware.ts`, un _middleware_ de openapi-fetch):
@@ -102,7 +111,7 @@ Las lee `buildDefines` al compilar, con `readIdentityConfig` (`apps/web/src/shar
   - `scrubBreadcrumb` rehace cada miga con esos tres datos, sin parámetros, así que tampoco saldría una cabecera que el SDK añadiera. Una prueba lo comprueba con un token centinela;
   - `dataCollection` tiene `httpHeaders: false`;
   - además, openapi-fetch se queda con el `fetch` que encuentra al crear el cliente, antes de que Sentry cargue y envuelva `fetch`, así que hoy las peticiones del cliente ni siquiera dejan miga. Nada depende de eso.
-- **La cabecera (c16):** `features/session/` reserva el hueco de 44 × 44 a la izquierda de «Accesibilidad» desde el primer pintado, vacío mientras la sesión es `unknown`. Sin sesión, enlaza «Iniciar sesión» a `/sign-in`, que hasta T10.6 lleva a la portada. Con sesión, enseña «Perfil», el enlace de icono que abre Ajustes desde T10.6b (D-SETTINGSMIN). El hueco crece hacia la izquierda, así que nada más se mueve.
+- **La cabecera (c16):** `features/session/` reserva el hueco de 44 × 44 a la izquierda de «Accesibilidad» desde el primer pintado, vacío mientras la sesión es `unknown` en un dispositivo donde alguien la ha iniciado. Sin sesión, enlaza «Iniciar sesión» a `/sign-in`, que hasta T10.6 lleva a la portada. Con sesión, enseña «Perfil», el enlace de icono que abre Ajustes desde T10.6b (D-SETTINGSMIN). El hueco crece hacia la izquierda, así que nada más se mueve.
 - **CORS:** sin sesión, `GET /health` sigue siendo una petición simple, sin pregunta previa. Con sesión, cada petición lleva `Authorization`, que no es una cabecera simple, así que el navegador pregunta antes. Sin `Access-Control-Max-Age`, guarda esa respuesta 5 s, como dice el estándar Fetch. T10.5 no puede contarlas por pantalla, porque no hay pantallas con sesión ni Docker: las cuenta la e2e de T10.6. Con el tiempo de ida y vuelta real, medido el 15/12/2026, la cabecera no se fija ([ADR-0002](0002-frontend-react-vite-pwa.md#medida-del-15122026-sin-access-control-max-age)).
 
 ### Cómo inicia sesión la web (T10.6a)

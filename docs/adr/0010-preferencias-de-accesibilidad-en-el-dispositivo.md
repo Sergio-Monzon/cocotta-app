@@ -33,6 +33,8 @@
    - aplica el tamaño a la letra raíz una sola vez (G1 § 4);
    - mantiene `<meta name="theme-color">` con la superficie del tema que se ve.
 
+   Desde el 28/12/2026, el mismo archivo pide además las listas de la portada, en una función aparte que no toca las preferencias ([ADR-0007](0007-despliegue.md#lo-que-la-portada-pide-primero)).
+
    La hoja de ajustes guarda la elección y vuelve a aplicar los atributos sin recargar ni volver a montar la página (E5 § 1.4).
 
 5. **El contrato de los atributos** es el del README de los tokens de G1. Lo sigue el código de la web y sustituye al «`more` o ausente» y al «`reduce` o ausente» de E5 § 1.4:

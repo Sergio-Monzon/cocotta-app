@@ -63,7 +63,7 @@ Los archivos de `tokens/` son copias de G1, versión del 20/10/2026, con los dos
 
 ## Límites
 
-- `fontVariationSettings` no sale como variable, como pide G1. La web escribe aparte los ejes de la serif.
+- `fontVariationSettings` no sale como variable, como pide G1. La web no los escribe: ya van dentro de su corte de la serif ([ADR-0002](../../docs/adr/0002-frontend-react-vite-pwa.md)).
 - Las pruebas de G1 que necesitan componentes, la mascota o la app nativa todavía no existen. Están en la tabla siguiente.
 
 ## Pruebas de G1

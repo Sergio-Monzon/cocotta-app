@@ -211,3 +211,32 @@
     clearPending: clearPending,
   });
 })();
+
+// Asks for the lists of the home page while the JavaScript of the app is still on its way, so that the
+// page has them sooner (ADR-0007). It has nothing to do with the theme: it is here because this is the
+// only file that runs that early, and one more file would cost the page more than what this saves. The
+// policy of the page refuses inline scripts (ADR-0014).
+//
+// It only tells the browser to go for them: the page asks for them as always, and gets these answers. For
+// that, the addresses must be the ones that the page asks for, which `e2e/tests/first-load.spec.ts`
+// checks. `window.cocottaEarlyLists` resolves once both are here, or have failed: what the home page does
+// not need waits for it (`src/shared/page/page-loaded.ts`).
+(function () {
+  var script = document.currentScript;
+  var api = script && script.getAttribute('data-api');
+  if (!api || window.location.pathname !== '/') return;
+  var lists = ['/public/recipes', '/public/collections'].map(function (path) {
+    var link = document.createElement('link');
+    link.rel = 'preload';
+    link.setAttribute('as', 'fetch');
+    // As `fetch` does without credentials, or the browser would ask again.
+    link.crossOrigin = 'anonymous';
+    link.href = api.replace(/\/$/, '') + path;
+    var here = new Promise(function (resolve) {
+      link.onload = link.onerror = resolve;
+    });
+    document.head.appendChild(link);
+    return here;
+  });
+  window.cocottaEarlyLists = Promise.all(lists);
+})();
