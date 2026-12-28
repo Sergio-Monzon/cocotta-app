@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CodedError } from '../../../src/shared/errors/coded-error';
 import { CODES } from '../../../src/shared/errors/codes';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { createSession, type IdentityUser } from '../../../src/shared/session/session';
+import { mayBeSignedIn, keepSignedInMark } from '../../../src/shared/session/signed-in-mark';
 import { deferred, FAKE_EMAIL, fakeIdentity, fakeUser, settle } from './fake-identity';
 
 /** A session that follows `identity` once its SDK has loaded. */
@@ -736,6 +737,66 @@ describe('createSession', () => {
       await expect(session.applyVerificationCode(CODE)).rejects.toMatchObject({
         code: CODES.IDENTITY_SDK_UNAVAILABLE,
       });
+    });
+  });
+
+  // What the next page load knows before the SDK arrives (ADR-0011).
+  describe('the mark that it leaves on the device', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      window.localStorage.clear();
+    });
+
+    it('is there while someone is signed in, and goes when the SDK says that no one is', async () => {
+      const { identity } = await following();
+
+      identity.emit(fakeUser({ emailVerified: false }));
+      expect(mayBeSignedIn()).toBe(true);
+
+      identity.emit(null);
+      expect(mayBeSignedIn()).toBe(false);
+    });
+
+    it('comes with the sign-in and goes with the sign-out, before the SDK tells its listener', async () => {
+      const { session } = await following();
+
+      await session.signIn(FAKE_EMAIL, 'a password');
+      expect(mayBeSignedIn()).toBe(true);
+
+      await session.signOut();
+      expect(mayBeSignedIn()).toBe(false);
+    });
+
+    it('stays when the SDK never arrived, which says nothing of the session', async () => {
+      keepSignedInMark(true);
+      const session = createSession(() =>
+        Promise.reject(new CodedError(CODES.IDENTITY_SDK_UNAVAILABLE)),
+      );
+
+      session.follow();
+      await settle();
+
+      expect(session.state()).toEqual({ status: 'signed-out' });
+      expect(mayBeSignedIn()).toBe(true);
+    });
+
+    it('decides whether the SDK waits for the page to load', async () => {
+      vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+      const load = vi.fn(() => Promise.resolve(fakeIdentity().auth));
+
+      keepSignedInMark(true);
+      createSession(load).follow();
+      await settle();
+      expect(load).toHaveBeenCalledOnce();
+
+      keepSignedInMark(false);
+      createSession(load).follow();
+      await settle();
+      expect(load).toHaveBeenCalledOnce();
+
+      window.dispatchEvent(new Event('load'));
+      await settle();
+      expect(load).toHaveBeenCalledTimes(2);
     });
   });
 

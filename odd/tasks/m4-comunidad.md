@@ -270,4 +270,14 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   | S8 · Borrar la cuenta | Cumplido | «keeps the recipe of a deleted account, with its photo and with no alias» y «leaves the key of its alias in the table, retired» |
   | S9 · Seguridad | Cumplido | «never shows a private recipe, in any route» y «never shows a private one, in any route», la matriz, y la revisión de L93 |
   | S10 · Legal | Abierto, como estaba previsto | P-42 y P-45 a P-50 siguen sin respuesta, y nadie real entra en la demo |
-  | La demo `v0.5.0` | Pendiente | Espera al PR de `develop` a `main` |
+  | La demo `v0.5.0` | Pendiente | Espera al despliegue en verde (L96) |
+
+- **L96** · 2026-12-28 · **La portada llega antes,** porque Lighthouse paró el final del despliegue de `v0.5.0`: 72, 82 y 82 en rendimiento, frente a 90. La API y la web sí se desplegaron. El umbral no se toca (OK del PO a los cuatro cambios y a instalar `subset-font`):
+  - las listas de la portada se piden desde `theme.js`, antes que el JavaScript ([ADR-0007](../../docs/adr/0007-despliegue.md#lo-que-la-portada-pide-primero));
+  - el SDK de la sesión espera donde nadie la ha iniciado, con la marca `cocotta.session` ([ADR-0011](../../docs/adr/0011-identidad-y-sesiones.md#cuándo-llega-el-sdk-28122026)), y Sentry espera siempre (ADR-0006);
+  - la fuente de los títulos pasa de 121 kB a 33 kB (ADR-0002), con el visto bueno de diseño (9) y de accesibilidad (9,5);
+  - el registro del _service worker_ va con `defer`.
+
+  **Medido en local:** sin recetas, de 86 a 94; con fotos, de 85 a 93. La CI dio 82 donde el banco da 86, así que con fotos el margen es corto. **Comprobado:** once mutaciones y las once fallan; con otra forma de pedir las listas, el navegador las pide dos veces y la e2e lo ve; a 320 px, con el texto al 200 % y con más espacio entre letras, ningún título largo de tarjeta o de pantalla se corta. En las tarjetas alguna palabra salta de línea, y ampliadas tienen el trazo algo más grueso, porque ahora llevan la forma suave de G1. **Las puertas:** e2e 319 de 319, catálogo 1.769 de 1.769 y 4.661 pruebas con un 99 % de sentencias. **La revisión de seguridad** no encuentra nada; de ella sale que un clic suelto, como el de un lector de pantalla, también acaba la espera. **Pendiente:** el PR a `develop`, otro a `main`, y el tag `v0.5.0` sobre el despliegue en verde.
+
+- **L97** · 2026-12-28 · **Un aviso de `node-fetch` paraba todos los PR** (D-NODEFETCH), también la ejecución semanal de `develop`: SNYK-JS-NODEFETCH-24785707, publicado hoy y sin corrección. El PO aprueba ignorar solo ese aviso, «con la diferencia de que se revise cada lunes de la semana hasta que suban la corrección». Está en [ADR-0005](../../docs/adr/0005-puertas-de-calidad.md#snyk). Además, una prueba de L96 leía los tokens compilados, que la CI no tiene al probar: ahora los lee de su fuente.

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSession } from '../../shared/session/session-provider';
+import { mayBeSignedIn } from '../../shared/session/signed-in-mark';
 import { useCollectionPages } from '../collections/use-collection-pages';
 import { loadAccount } from '../settings/settings';
 import { HomeView } from './home-view';
@@ -89,15 +90,19 @@ function waitingFor(
 /**
  * Whether the quick recipes have a link: for whoever cooks every day, if there are any (D-EXPLORETABS).
  * It is `undefined` until it is known, and then it never changes, so that the link does not push the
- * recipes down under the eyes of the person.
+ * recipes down under the eyes of the person. Where nobody has signed in, there is nobody to wait for.
  */
 function useQuickOffer({ client, reportError }: Dependencies): boolean | undefined {
   const { status } = useSession();
-  const [offers, setOffers] = useState<boolean>();
+  const [offers, setOffers] = useState(() =>
+    status === 'unknown' && !mayBeSignedIn() ? false : undefined,
+  );
+  const decided = offers !== undefined;
 
   useEffect(() => {
+    if (decided) return;
     const decide = (offered: boolean) => {
-      setOffers((decided) => decided ?? offered);
+      setOffers(offered);
     };
     if (status === 'signed-out') {
       decide(false);
@@ -123,6 +128,6 @@ function useQuickOffer({ client, reportError }: Dependencies): boolean | undefin
       current = false;
       clearTimeout(deadline);
     };
-  }, [client, reportError, status]);
+  }, [client, decided, reportError, status]);
   return offers;
 }

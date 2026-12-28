@@ -16,6 +16,7 @@ import { CODES } from '../../../src/shared/errors/codes';
 import { AppIntlProvider } from '../../../src/shared/i18n/app-intl-provider';
 import type { ReportHandledError } from '../../../src/shared/observability/report-errors';
 import { createSession, type SessionIdentity } from '../../../src/shared/session/session';
+import { keepSignedInMark } from '../../../src/shared/session/signed-in-mark';
 import { SessionProvider } from '../../../src/shared/session/session-provider';
 import { ScreenFocus } from '../../../src/shared/ui/screen/screen-focus';
 import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
@@ -77,12 +78,14 @@ const WELL: Record<string, Answer> = {
 };
 
 async function open(
-  who: 'in' | 'out' | 'unknown',
+  /** `stranger` is `unknown` on a device where nobody has signed in. */
+  who: 'in' | 'out' | 'unknown' | 'stranger',
   answers: Record<string, Answer>,
   /** Without it, the address that is open. */
   path?: string,
 ) {
   if (path !== undefined) window.history.pushState(null, '', path);
+  keepSignedInMark(who === 'in' || who === 'unknown');
   const requests: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -103,7 +106,7 @@ async function open(
   );
   const identity = fakeIdentity();
   const session = createSession(() =>
-    who === 'unknown'
+    who === 'unknown' || who === 'stranger'
       ? new Promise<SessionIdentity>(() => undefined)
       : Promise.resolve(identity.auth),
   );
@@ -132,7 +135,7 @@ async function open(
     </AppIntlProvider>,
   );
   await act(settle);
-  if (who !== 'unknown') {
+  if (who === 'in' || who === 'out') {
     act(() => {
       identity.emit(who === 'in' ? fakeUser() : null);
     });
@@ -370,6 +373,15 @@ describe('the home page', () => {
 
       expect(quickLink()).toBeNull();
       expect(shown('Receta')).toBe('abcdef');
+    });
+
+    // The SDK takes a while, and there is nobody to wait for (ADR-0011).
+    it('waits for nobody on a device where no one has signed in', async () => {
+      const { requests } = await open('stranger', WELL, HOME);
+
+      expect(shown('Receta')).toBe('abcdef');
+      expect(quickLink()).toBeNull();
+      expect(requests.sort()).toEqual([COLLECTIONS, LATEST]);
     });
 
     it('holds the recipes until it is known, so that nothing moves them, but not forever', async () => {

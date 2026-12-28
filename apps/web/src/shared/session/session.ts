@@ -9,6 +9,8 @@
 import { CodedError } from '../errors/coded-error';
 import { CODES } from '../errors/codes';
 import type { ReportHandledError } from '../observability/report-errors';
+import { pageLoaded } from '../page/page-loaded';
+import { keepSignedInMark, mayBeSignedIn } from './signed-in-mark';
 
 /**
  * What the page knows of the session. `unknown` lasts until the SDK has answered, after the first
@@ -205,6 +207,7 @@ export function createSession(
     emailVerified: boolean = person?.emailVerified ?? false,
   ): void {
     latest = person;
+    keepSignedInMark(person !== null);
     if (person === null) {
       user = undefined;
       show(SIGNED_OUT);
@@ -276,7 +279,8 @@ export function createSession(
     follow() {
       let following = true;
       let stop: (() => void) | undefined;
-      loadIdentity().then(
+      // Where nobody has signed in, the SDK has little to say, so it lets the page load first.
+      (mayBeSignedIn() ? loadIdentity() : pageLoaded().then(loadIdentity)).then(
         (identity) => {
           if (!following) return;
           stop = identity.onIdTokenChanged((person, tokenIsStale) => {

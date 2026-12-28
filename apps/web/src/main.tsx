@@ -17,6 +17,7 @@ import { CODES } from './shared/errors/codes';
 import { readIdentityConfig } from './shared/identity/identity-config';
 import { createIdentityLoader } from './shared/identity/identity-loader';
 import { startErrorReporting } from './shared/observability/report-errors';
+import { pageLoaded } from './shared/page/page-loaded';
 import { createSession } from './shared/session/session';
 
 const container = document.getElementById('root');
@@ -25,8 +26,11 @@ if (container === null) throw new CodedError(CODES.ROOT_ELEMENT_MISSING);
 // Only a build with a DSN has Sentry in it (ADR-0006). Without one, the build writes an empty text
 // here, knows that the condition is false, and leaves out the import and the chunk it would load.
 // That is why this condition stays here, next to the `import()`, and not in a tested function.
+// The chunk waits for the page to load, and the errors meanwhile wait for it.
 const reporter = import.meta.env.VITE_SENTRY_DSN
-  ? startErrorReporting(import.meta.env, () => import('./shared/observability/sentry'))
+  ? startErrorReporting(import.meta.env, () =>
+      pageLoaded().then(() => import('./shared/observability/sentry')),
+    )
   : undefined;
 
 // One session for the page (ADR-0011). Creating it loads nothing: the SDK arrives after the first

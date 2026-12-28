@@ -48,7 +48,7 @@ function readCompactFromScale(): string {
   return String(value);
 }
 
-/** Fills in the values of `index.html` that come from the catalog and the tokens. */
+/** Fills in the values of `index.html` that come from the catalog, the tokens and the settings. */
 function fillIndexHtml(values: Record<string, string>): Plugin {
   return {
     name: 'cocotta:fill-index-html',
@@ -98,6 +98,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       fillIndexHtml({
         APP_NAME: name,
+        API_BASE_URL: JSON.parse(define['import.meta.env.VITE_API_BASE_URL'] ?? '""') as string,
         SURFACE_LIGHT: surface.light,
         SURFACE_DARK: surface.dark,
         COMPACT_FROM_SCALE: readCompactFromScale(),
@@ -108,8 +109,9 @@ export default defineConfig(({ command, mode }) => {
       copyLicenses(),
       VitePWA({
         registerType: 'autoUpdate',
-        // `registerSW.js` as a file, not inline: the policy refuses every inline script (ADR-0014).
-        injectRegister: 'script',
+        // `registerSW.js` as a file, not inline: the policy refuses every inline script (ADR-0014). And
+        // deferred, so that the first paint does not wait for it (ADR-0007).
+        injectRegister: 'script-defer',
         manifest: {
           name,
           short_name: name,
@@ -139,7 +141,7 @@ export default defineConfig(({ command, mode }) => {
         },
         workbox: {
           // The new worker takes over at once and controls the open page. The plugin only turns
-          // these on by itself with `injectRegister: 'auto'`, and the policy needs `'script'`.
+          // these on by itself with `injectRegister: 'auto'`, and the policy needs a file.
           clientsClaim: true,
           skipWaiting: true,
           // Only the app shell, so the page opens with no network. There is no `runtimeCaching` on
@@ -148,7 +150,7 @@ export default defineConfig(({ command, mode }) => {
           globPatterns: ['**/*.{js,css,html,woff2}'],
           // Without the `latin-ext` fonts: the interface text is Spanish, and what could need them,
           // names and recipes, comes from the API, which never shows offline. Precaching them would
-          // add about 114 KiB to every install. Online, the browser fetches them when a page shows
+          // add about 37 KiB to every install. Online, the browser fetches them when a page shows
           // one of their characters, and keeps them a year, like every file in `/assets`.
           globIgnores: ['**/*-latin-ext-*.woff2'],
           // The license texts open as they are. Any other address gets the app shell.
