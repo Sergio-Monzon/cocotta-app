@@ -1,11 +1,21 @@
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { LONGEST_TIMER_SECONDS, stepTimes } from '../../src/timers/step-times.js';
+import {
+  LONGEST_TIMER_SECONDS,
+  stepTimes,
+  stepTimesWhileWriting,
+} from '../../src/timers/step-times.js';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 
-const read = (text: string) => stepTimes(text).map(({ seconds }) => seconds);
+/** The seconds that each time prepares, and the longest of a range next to it. */
+function read(text: string, reader = stepTimes) {
+  return reader(text).map(({ seconds, longestSeconds }) =>
+    seconds === longestSeconds ? seconds : [seconds, longestSeconds],
+  );
+}
 
 // ADR-0020 § 2: the time of a step is read from its text.
 describe('the times of a step', () => {
@@ -78,6 +88,24 @@ describe('the times of a step', () => {
     expect(read('Cuece dieciséis minutos'.normalize('NFD'))).toEqual([16 * MINUTE]);
   });
 
+  // The food can stay longer, but not less: the shortest is the one that the timer prepares.
+  it.each([
+    ['Hornea de 40 a 45 minutos.', [[40 * MINUTE, 45 * MINUTE]]],
+    ['Cuece entre 35 y 40 minutos.', [[35 * MINUTE, 40 * MINUTE]]],
+    ['Cuece entre los 30 y los 40 minutos.', [[30 * MINUTE, 40 * MINUTE]]],
+    ['al horno 35-40 min a 180', [[35 * MINUTE, 40 * MINUTE]]],
+    ['Reduce la salsa: 8 o 10 minutos.', [[8 * MINUTE, 10 * MINUTE]]],
+    ['Déjalo siete u ocho minutos.', [[7 * MINUTE, 8 * MINUTE]]],
+    ['Entre 1 h y 1 h 30.', [[HOUR, 90 * MINUTE]]],
+    ['Deja levar de 1 h 30 a 2 h.', [[90 * MINUTE, 2 * HOUR]]],
+    ['Entre tres cuartos de hora y una hora.', [[45 * MINUTE, HOUR]]],
+    ['Fríe minuto y medio o dos minutos.', [[90, 2 * MINUTE]]],
+    ['al vapor cinco minutitos o seis, entero', [[5 * MINUTE, 6 * MINUTE]]],
+    ['De 3 a 6 horas en la nevera.', [[3 * HOUR, 6 * HOUR]]],
+  ])('reads both ends of %j', (text, times) => {
+    expect(read(text)).toEqual(times);
+  });
+
   it.each([
     ['Sofríe el ajo 2 minutos y cocina 15 minutos más.', [2 * MINUTE, 15 * MINUTE]],
     ['Hornea 20 minutos a 220 °C, baja y hornea otros 25 minutos.', [20 * MINUTE, 25 * MINUTE]],
@@ -85,6 +113,27 @@ describe('the times of a step', () => {
     ['Hornea 1 hora y 2 horas de reposo.', [HOUR, 2 * HOUR]],
   ])('reads each time of %j, in its order', (text, times) => {
     expect(read(text)).toEqual(times);
+  });
+
+  // ADR-0020 § 2: these are not something to wait for from now on.
+  it.each([
+    'Remueve cada 5 minutos.',
+    'Remueve cada 5 o 10 minutos.',
+    'Remueve de 5 en 5 minutos.',
+    'En los últimos 5 minutos, añade el perejil.',
+    'Los primeros diez minutos no abras el horno.',
+    'Cuando falten 10 minutos, quítale la tapa.',
+    'Aguanta bien hasta 4 horas en la nevera.',
+    'Saca la mantequilla 30 minutos antes de empezar.',
+    'Sácala 1 hora antes.',
+    'Échalo 5 minutos antes del final.',
+    'Cuece la pasta un minuto menos de lo que diga el paquete.',
+    'Hazlo en menos de 5 minutos.',
+    'Calcula 20 minutos por kilo.',
+    'Calcula 20 minutos por cada 500 g.',
+    'Prepáralo con 2 horas de antelación.',
+  ])('offers nothing for %j', (text) => {
+    expect(read(text)).toEqual([]);
   });
 
   it.each([
@@ -104,10 +153,18 @@ describe('the times of a step', () => {
 
   // A timer that is missing is put by hand; a wrong one burns the food.
   it.each([
+    'Confita unos veintipocos minutos.',
+    'Cuece treinta y pico minutos.',
+    'Cuece ciento veinte minutos.',
+    'Cuece 200 10 minutos.',
     'Cuece 1/3 hora.',
     'Cuece 10,15 minutos.',
+    'Cuece 1:30 minutos.',
     "Cuece 30'' y sirve.",
+    'Cuece 1 hora y 10 o 15 minutos.',
     'Cuece 1 h 30 huevos.',
+    'Cuece 15 o 10 minutos.',
+    'Cuece 1 hora o 30 minutos.',
     'Cuece 0 minutos.',
   ])('offers nothing when it does not understand all of %j', (text) => {
     expect(read(text)).toEqual([]);
@@ -121,6 +178,9 @@ describe('the times of a step', () => {
     ['Fríe 5 minutos y medio vaso de vino.', [5 * MINUTE]],
     ['Cuece 1 hora y media taza de agua.', [HOUR]],
     ['Cuece 1 hora y un cuarto de limón.', [HOUR]],
+    ['Hornea 30 minutos a 180 grados.', [30 * MINUTE]],
+    ['Fríe 5 minutos o 2 veces.', [5 * MINUTE]],
+    ['Fríe 5 minutos o 6 veces.', [5 * MINUTE]],
   ])('does not take for time what comes after it in %j', (text, times) => {
     expect(read(text)).toEqual(times);
   });
@@ -134,9 +194,63 @@ describe('the times of a step', () => {
 
   it.each([
     ['Hornea 40 minutos, sin abrir.', ['40 minutos']],
+    ['Hornea de 40 a 45 minutos.', ['40 a 45 minutos']],
     ['Sofríe 2 min y cuece hora y media.', ['2 min', 'hora y media']],
     ['🍞 Déjalo dieciséis minutos'.normalize('NFD'), ['dieciséis minutos'.normalize('NFD')]],
   ])('says where each time of %j is written', (text, written) => {
     expect(stepTimes(text).map(({ start, end }) => text.slice(start, end))).toEqual(written);
+  });
+
+  it('gives times in their order, that never overlap and that a timer can hold', async () => {
+    const word = fc.constantFrom(
+      ...'1 2 30 45 1/2 ½ un una dos treinta cinco y o a de entre cada media medio cuarto cuartos'.split(
+        ' ',
+      ),
+      ..."hora horas h minuto minutos min m segundos par pico menos antes por kilo - , . : ' vaso".split(
+        ' ',
+      ),
+    );
+    await fc.assert(
+      fc.property(fc.array(word, { maxLength: 14 }), fc.constantFrom(' ', ''), (words, gap) => {
+        const text = words.join(gap);
+        let after = 0;
+        for (const { start, end, seconds, longestSeconds } of stepTimes(text)) {
+          expect(start).toBeGreaterThanOrEqual(after);
+          expect(end).toBeGreaterThan(start);
+          expect(end).toBeLessThanOrEqual(text.length);
+          expect(seconds).toBeGreaterThan(0);
+          expect(seconds).toBeLessThanOrEqual(LONGEST_TIMER_SECONDS);
+          expect(Number.isInteger(seconds)).toBe(true);
+          expect(longestSeconds).toBeGreaterThanOrEqual(seconds);
+          after = end;
+        }
+      }),
+      { numRuns: 1000 },
+    );
+  });
+});
+
+// ADR-0020 § 2: the last word does not count until it is finished, so that nothing comes and goes.
+describe('the times of a step that is being written', () => {
+  it.each([
+    ['Bate 4 h', []],
+    ['Bate 4 huevos', []],
+    ['Cuece 40 min', []],
+    ['Cuece 40 min ', [40 * MINUTE]],
+    ['Cuece 40 min.', [40 * MINUTE]],
+    ['Cuece 40 minuto', [40 * MINUTE]],
+    ['Cuece 40 minutos', [40 * MINUTE]],
+    ['Cuece 1 hora y 1', [HOUR]],
+    ['Cuece 1 hora y media', [HOUR]],
+    ['Cuece 1 hora y media ', [90 * MINUTE]],
+    ["Asa 45'", [45 * MINUTE]],
+    ['Reposa 15 minutos antes ', [15 * MINUTE]],
+    ['Reposa 15 minutos antes de cor', [15 * MINUTE]],
+    ['Reposa 15 minutos antes de cortar.', [15 * MINUTE]],
+    ['Sácalo 15 minutos antes de empezar.', []],
+    ['Sácalo 15 minutos antes.', []],
+    ['', []],
+  ])('reads %j as far as it is finished', (text, times) => {
+    expect(read(text, stepTimesWhileWriting)).toEqual(times);
   });
 });
