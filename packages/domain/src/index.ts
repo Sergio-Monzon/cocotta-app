@@ -70,6 +70,8 @@ export type {
   RecipeViolation,
   Unit,
 } from './recipe/recipe.js';
+export { LONGEST_TIMER_SECONDS, stepTimes } from './timers/step-times.js';
+export type { StepTime } from './timers/step-times.js';
 export { addDays, localDateOf } from './time-zone/local-date.js';
 export type { LocalDate } from './time-zone/local-date.js';
 export {
