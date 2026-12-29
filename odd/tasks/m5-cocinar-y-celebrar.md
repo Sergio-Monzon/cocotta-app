@@ -9,7 +9,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M5, 3,5-4,5 
 - **S1 · Alcance** (Plan § 2). «"Cocinar ahora" paso a paso, con varios temporizadores (G2-N12), aviso visual y sonoro, _wake lock_ y el modo compacto al 200 %», marcar y quitar la marca, el contador, las insignias por nivel y la cocotte en web. Fuera: la voz (ACC-5), los comentarios (COM-4), la racha (GRW-1) y la mascota en móvil. Si aprieta el plazo, se quitan las insignias. «"Cocinar ahora" y la cocotte no se tocan».
 - **S2 · Láminas antes que código.** G2 dibuja la aplicación completa, con racha, comentarios y voz, que el TFM no tiene. Hay que volver a dibujar el final de «Cocinar ahora» y las dos celebraciones sin ellos, con sus textos. **Pendiente.**
 - **S3 · «Cocinar ahora»** (ACC-4). Un paso por pantalla. Al cambiar de paso, el lector de pantalla dice su número y su contenido. La pantalla no se apaga mientras está abierto. Hereda los ajustes de accesibilidad y, desde el 150 % de texto, usa el modo compacto (G2 § 12).
-- **S4 · Los temporizadores** (PO-22.1). Uno por paso y varios a la vez. Avanzar no para ninguno. Los de otros pasos se apilan en el pie, dos como mucho, y la lista enseña los demás. Suena uno cada vez, hasta «Parar aviso», y se puede alargar antes y después de que termine. **Pendiente: de dónde salen sus minutos.** La receta guarda los pasos como texto, sin ningún tiempo.
+- **S4 · Los temporizadores** (PO-22.1). Uno por paso y varios a la vez. Avanzar no para ninguno. Los de otros pasos se apilan en el pie, dos como mucho, y la lista enseña los demás. Suena uno cada vez, hasta «Parar aviso», y se puede alargar antes y después de que termine. Sus minutos **se leen del texto del paso y se enseñan a quien escribe** (L4 y [ADR-0020](../../docs/adr/0020-temporizadores.md)): la receta no guarda ningún dato nuevo. El temporizador sale preparado y nunca arranca solo.
 - **S5 · El límite de la web.** Un navegador no puede asegurar que suene un temporizador con la pantalla bloqueada o en otra aplicación. La hora de fin se guarda, así que al volver el tiempo es correcto y se avisa de lo que terminó. La interfaz no promete más que eso.
 - **S6 · Marcar como cocinada** (COM-3, PO-22.1). Hace falta sesión. Una marca por receta y día, con el día de la zona horaria de la cuenta, y 15 al día como máximo. La API decide, y rechaza lo demás.
 - **S7 · Quitar la marca** (PO-23.A). Sin plazo mientras sea el mismo día, y 30 minutos más tras la medianoche. La marca se retira y no se borra: sigue contando para el tope de 15, y para nada más.
@@ -23,12 +23,12 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M5, 3,5-4,5 
 
 El orden es provisional hasta que el PO responda.
 
-- [ ] T1 — Las decisiones del PO y los ADR: los temporizadores y las marcas (S4, S6 a S9 y S11). Ruta: directa.
+- [ ] T1 — Las decisiones del PO y los ADR: los temporizadores (hecho, L4) y las marcas (S4, S6 a S9 y S11). Ruta: directa.
 - [ ] T2 — Los bocetos y los textos, con diseño, accesibilidad y la aprobación del PO (S2, S3 y S10). Ruta: directa.
 - [ ] T3 — El dominio de las marcas: el día, el tope, la celebración y los niveles (S6 a S9). Ruta: directa. Riesgo alto: es la regla que lleva `judgment-day`.
 - [ ] T4 — Marcar y quitar en la API, con su migración (S6 a S9 y S11). Ruta: directa. Riesgo alto: datos guardados, permisos y dos peticiones a la vez.
-- [ ] T5 — El dominio de los temporizadores (S4 y S5). Ruta: directa.
-- [ ] T6 — «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
+- [ ] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa.
+- [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
 - [ ] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa.
 - [ ] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa.
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
@@ -44,3 +44,11 @@ El orden es provisional hasta que el PO responda.
   - **La voz queda fuera,** y ocupa una fila en cada paso de las láminas.
   - **La espera de 48 horas** del contador frena granjas de cuentas. En la demo se entra con invitación, y quien la pruebe no vería subir el número.
 - **L3** · 2026-12-28 · **Un estudio aparte para los minutos de los temporizadores** (S4), a petición del PO: «me gustaría que desplegaras 5 agentes de diseño y 3 de accesibilidad con distintos puntos de vista que evalúen qué opción sería la más viable y cómo montarla también, en cuanto a cómo puede afectar mínimamente al usuario, pero maximizar el resultado a la persona a la que va a hacer la receta». Compara leerlos del texto del paso y pedirlos en el formulario. «Son recetas de prueba que luego se pueden eliminar y […] lo que importa son las nuevas recetas». Va en otra conversación, y su resultado llega aquí solo cuando el PO lo apruebe allí. Hasta entonces, T5 y T6 esperan.
+- **L4** · 2026-12-29 · **Los minutos se leen del texto y se enseñan a quien escribe.** El PO lo aprobó en la conversación del estudio: «Se acepta la C con las 2 sugerencias» (quitar la franja «ya ha sonado» de los otros pasos y poner el nombre de la olla también con letra grande) y, ya sin hueco reservado bajo cada paso, «Lo apruebo». He leído las dos frases en esa conversación.
+  - **Notas de los ocho agentes:** leerlo sin enseñarlo 7,8; pedirlo en el formulario 4,4; leerlo y enseñarlo **8,9**. La línea que sale al leer el tiempo, 8,8, frente a 7,4 del hueco fijo. Las dos, por unanimidad.
+  - **Descartado:** leerlo sin enseñarlo, porque quien escribe no ve un error de lectura; pedirlo, porque es escribir el tiempo dos veces y puede contradecir el texto. Con ello se pierde el aviso propio («saca la tarta del horno»): al terminar se muestra la frase del paso.
+  - **El lector del estudio** acertó 35 de 42 tiempos en pasos que no conocía, y ninguna cifra fue inventada. Los pasos los escribió Claude, no personas.
+  - **Sin ver uno a uno por el PO:** «y 1 más», los nombres accesibles, los anuncios y la alerta al terminar. Se le enseñan con T6.
+  - **Antes de publicar:** un Android y un iPhone reales, con corrector, dictado y letra al 200 %; NVDA, VoiceOver y TalkBack; y recetas escritas por personas. Si se pierden toques al salir la línea, se vuelve al hueco fijo.
+  - **Sin decidir:** un «Deshacer» al quitar un paso, porque la papelera lo borra sin preguntar.
+  - **Bocetos:** `M5_temporizadores` (la opción C y los casos comunes) y `M5_temporizadores_hueco` (la G), en la bóveda.
