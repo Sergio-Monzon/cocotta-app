@@ -49,6 +49,14 @@ export {
 } from './invitation/invitation-code.js';
 export type { InvitationCodeResult } from './invitation/invitation-code.js';
 export {
+  canWithdrawMark,
+  CONTRIBUTION_LEVELS,
+  contributionLevel,
+  decideMark,
+  MAX_MARKS_PER_DAY,
+} from './marks/marks.js';
+export type { Celebration, MarkDecision, MarkFacts, MarkRefusal } from './marks/marks.js';
+export {
   checkPassword,
   PASSWORD_CONTEXT_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
@@ -85,7 +93,7 @@ export {
   timersByEnd,
 } from './timers/timer.js';
 export type { PausedTimer, RunningTimer, Timer } from './timers/timer.js';
-export { addDays, localDateOf } from './time-zone/local-date.js';
+export { addDays, localDateOf, startOfWeek } from './time-zone/local-date.js';
 export type { LocalDate } from './time-zone/local-date.js';
 export {
   changeTimeZone,

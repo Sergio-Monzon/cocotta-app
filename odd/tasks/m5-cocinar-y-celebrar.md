@@ -14,7 +14,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M5, 3,5-4,5 
 - **S6 · Marcar como cocinada** (COM-3, PO-22.1). Hace falta sesión. Una marca por receta y día, con el día de la zona horaria de la cuenta, y 15 al día como máximo. La API decide, y rechaza lo demás.
 - **S7 · Quitar la marca** (PO-23.A). Sin plazo mientras sea el mismo día, y 30 minutos más tras la medianoche. La marca se retira y no se borra: sigue contando para el tope de 15, y para nada más.
 - **S8 · La celebración** (PO-8, PO-18 y PO-23.B). La API responde si es completa o breve, en este orden: volver a marcar ese día una receta cuya marca se quitó, breve; alcanzar un nivel, completa; «Cocino a diario», completa solo en la primera marca de la semana; y los demás, completa en la primera de la semana y en cada receta nueva. La semana va de lunes a domingo.
-- **S9 · Contador e insignias** (COM-2 y COM-3). «{n} personas la han cocinado» cuenta personas distintas, sin su autor. Las aportaciones son las recetas cocinadas por primera vez y las publicadas. Niveles con 5, 25 y 100. **Pendiente:** si se mantiene la espera de 48 horas de las cuentas nuevas.
+- **S9 · Contador e insignias** (COM-2 y COM-3). «{n} personas la han cocinado» cuenta personas distintas, sin su autor. Las aportaciones son las recetas cocinadas por primera vez y las publicadas. Niveles con 5, 25 y 100. La marca de una cuenta nueva suma en el momento: la espera de 48 horas de COM-3 **se quita ahora y se vuelve a poner al final del todo** (L6, T12).
 - **S10 · La cocotte** (BRD-1). Las poses y el movimiento de la prueba de concepto, sin JavaScript de animación. Es decorativa, termina siempre en su pose fija y, con «reducir movimiento», solo se ve la pose. No sale en un paso con un alérgeno, ni donde falte sitio, ni en las pantallas serias. Trae también el saludo 17c, que M2 dejó para aquí.
 - **S11 · Seguridad y datos.** Las marcas de una persona son suyas: nadie ve qué ha cocinado otra. Una receta privada solo la marca su dueño. Cada endpoint va en la matriz, con su prueba con otra cuenta. Falta decidir en el ADR qué pasa con las marcas al borrar la cuenta, al borrar la receta y al volverla privada. Lleva `judgment-day`, una ronda, en la regla de las marcas.
 - **S12 · Legal.** P-42 y P-45 a P-50 siguen abiertos, y nadie real entra en la demo.
@@ -25,7 +25,7 @@ El orden es provisional hasta que el PO responda.
 
 - [ ] T1 — Las decisiones del PO y los ADR: los temporizadores (hecho, L4) y las marcas (S4, S6 a S9 y S11). Ruta: directa.
 - [ ] T2 — Los bocetos y los textos, con diseño, accesibilidad y la aprobación del PO (S2, S3 y S10). Ruta: directa.
-- [ ] T3 — El dominio de las marcas: el día, el tope, la celebración y los niveles (S6 a S9). Ruta: directa. Riesgo alto: es la regla que lleva `judgment-day`.
+- [x] T3 — El dominio de las marcas: el día, el tope, la celebración y los niveles (S6 a S9). Ruta: directa. Riesgo alto: es la regla que lleva `judgment-day`. Commit `feat(domain)` de las marcas, en `feat/m5-marks-rules` (L7).
 - [ ] T4 — Marcar y quitar en la API, con su migración (S6 a S9 y S11). Ruta: directa. Riesgo alto: datos guardados, permisos y dos peticiones a la vez.
 - [x] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa. Commits: `feat(domain)` del lector, en dos partes, y de la cuenta, en `feat/m5-timers-reader`, `feat/m5-timers-reader-ranges` y `feat/m5-timers-count` (L5).
 - [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
@@ -34,6 +34,7 @@ El orden es provisional hasta que el PO responda.
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
 - [ ] T10 — El saludo 17c (S10). Ruta: directa.
 - [ ] T11 — El cierre: `judgment-day` de las marcas, medidas y la versión `v0.6.0`. Ruta: directa.
+- [ ] T12 — **Volver a poner la espera de 48 horas** en el contador público (S9), al final del todo y antes de abrir Cocotta al público. La marca se guarda igual desde el primer momento, y solo tarda en contar. Pendiente también en la bóveda (P-53). Ruta: directa.
 
 ## Log
 
@@ -57,3 +58,8 @@ El orden es provisional hasta que el PO responda.
   - **Se deja de leer a propósito** «otros 5», sin unidad: «añade otros 2» pueden ser huevos.
   - **Al escribir letra a letra,** en 7 de los 154 pasos sale un tiempo y luego se va, casi siempre por «menos» o «antes de empezar», que llegan después.
   - **La cuenta** (`timer.ts`) guarda la hora de fin. Un temporizador que ya suena no se puede pausar, solo parar, y al alargarlo cuenta desde ese momento.
+- **L6** · 2026-12-29 · **Sin la espera de 48 horas, por ahora.** El PO: «Sí, quitamos la espera de 48 horas» y «Pero anota que la hemos quitado para que al final del todo la volvamos a poner». Frena granjas de cuentas, y en la demo se entra con invitación. Quien la pruebe con una cuenta recién creada vería que el número no sube. Volver a ponerla es T12.
+- **L7** · 2026-12-29 · **El dominio de las marcas (T3),** en `packages/domain/src/marks/`. Pruebas primero en rojo; al terminar, 720 del dominio en verde y cobertura del 100 %. Rompí siete reglas a propósito (el tope, el orden, los niveles, los 30 minutos…), y cada una la detecta al menos una prueba.
+  - **No se guarda qué celebración salió.** La primera marca de la semana siempre se celebra como tal, así que basta con saber si hubo alguna desde el lunes, también quitada.
+  - **El orden de los rechazos:** primero «ya está marcada» y después el tope del día.
+  - **«Solo tras haber abierto la receta»** (COM-3) no se comprueba en la API: el botón está en la ficha, y saberlo obligaría a guardar qué recetas mira cada persona.
