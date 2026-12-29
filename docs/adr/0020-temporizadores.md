@@ -45,6 +45,7 @@
 | --- | --- | --- |
 | Leer el tiempo sin enseñarlo | 7,8 | Quien escribe no se entera de que se ha leído mal |
 | Pedir el tiempo en el formulario | 4,4 | Hay que escribirlo dos veces, y las dos pueden contradecirse |
+| Que el autor pueda quitar un tiempo mal leído | Sin nota | Añade un botón a cada tiempo y un dato a la receta, para un error que molesta poco: el temporizador nunca arranca solo. Queda como mejora, según lo que pase al probarlo con personas |
 | Reservar siempre el hueco de la línea | 7,4 | 30 píxeles vacíos en cada paso sin tiempo, y 80 con letra grande |
 
 La elegida tiene un 8,9, y sacar la línea solo al leer un tiempo, un 8,8. Las notas son la media de ocho agentes: cinco de diseño y tres de accesibilidad.
