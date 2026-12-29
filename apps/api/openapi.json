@@ -6549,6 +6549,125 @@
         ],
         "security": []
       }
+    },
+    "/recipes/{id}/marks": {
+      "post": {
+        "operationId": "MarksController_mark",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The mark of today, in the time zone of the account, how the web celebrates it and the level that it reaches, if any.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "celebration": {
+                      "type": "string",
+                      "enum": [
+                        "complete",
+                        "brief"
+                      ]
+                    },
+                    "level": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "celebration",
+                    "level"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session that the API accepts: no bearer token, one that Identity Platform does not accept, or no account here with its uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account has not verified its email yet (D-PASSWORD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The recipe is neither public nor of the account (RECIPE_NOT_FOUND), or it does not exist, which answers the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account already marked this recipe today (RECIPE_ALREADY_MARKED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account already made its 15 marks of the day, also counting the withdrawn ones (MARKS_DAILY_FULL). Its next day starts at midnight in its time zone. Or too many requests in a minute from this account or this address (REQUESTS_TOO_FAST). `Retry-After` says in how many seconds to try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity Platform did not answer, so the token could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Marks"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "info": {
@@ -6590,10 +6709,12 @@
               "RECIPE_NOT_PUBLISHABLE",
               "ALLERGENS_NOT_REVIEWED",
               "RECIPE_CHANGED",
+              "RECIPE_ALREADY_MARKED",
               "REQUESTS_TOO_FAST",
               "RECIPES_DAILY_FULL",
               "PHOTOS_DAILY_FULL",
               "COLLECTIONS_DAILY_FULL",
+              "MARKS_DAILY_FULL",
               "CONTENT_TYPE_UNSUPPORTED",
               "PHOTO_FORMAT_UNSUPPORTED",
               "PHOTO_TOO_LARGE",

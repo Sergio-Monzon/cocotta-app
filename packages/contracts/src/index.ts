@@ -41,6 +41,8 @@ export type {
 } from './collections/collections.js';
 export { API_ERROR_CODES, apiErrorSchema } from './errors/api-error.js';
 export type { ApiError, ApiErrorCode } from './errors/api-error.js';
+export { markResponseSchema } from './marks/marks.js';
+export type { MarkResponse } from './marks/marks.js';
 export { pageQuerySchema } from './page.js';
 export type { PageQuery } from './page.js';
 export { healthResponseSchema } from './health/health-response.js';

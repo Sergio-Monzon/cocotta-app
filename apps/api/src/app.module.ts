@@ -12,6 +12,7 @@ import {
 import { IdentityModule } from './accounts/adapters/identity/identity.module.js';
 import type { IdentitySettings } from './accounts/adapters/identity/identity-settings.js';
 import { HealthModule } from './health/health.module.js';
+import { MarksModule } from './marks/marks.module.js';
 import type { PhotoStorageSettings } from './recipes/adapters/storage/photo-storage-settings.js';
 import { PhotoStorageModule } from './recipes/photo-storage.module.js';
 import { RecipesModule } from './recipes/recipes.module.js';
@@ -31,7 +32,7 @@ export interface AppSettings {
  * document reads, without running any provider, and the tests give it stand-ins for both.
  */
 @Module({
-  imports: [HealthModule, AccountsModule, RecipesModule, CollectionsModule],
+  imports: [HealthModule, AccountsModule, RecipesModule, CollectionsModule, MarksModule],
   providers: [
     // Every route of every module, also those of a test, asks for a session with a verified email
     // unless it says otherwise: it denies by default (ADR-0011).
