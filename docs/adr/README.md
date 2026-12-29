@@ -25,7 +25,7 @@ Un **ADR** guarda una decisión técnica con su contexto, las alternativas que s
 | [ADR-0017](0017-limites-de-peticiones-y-cuotas.md) | Los límites de peticiones y las cuotas diarias: en la API, en memoria y en la base de datos | aceptada | 2026-12-21 | M3, D-RATELIMIT |
 | [ADR-0018](0018-recetas-publicas.md) | Lo público: quién lo lee, cómo se publica una receta y qué queda al borrar la cuenta | aceptada | 2026-12-23 | M4, D-PUBLICREAD, D-READMEPUBLISH, D-ALLERGENCHECK, D-INGALLERGENS, D-KEEPPHOTOS, D-AVATAR, D-HOMEBLOCKS |
 | [ADR-0019](0019-colecciones.md) | Las colecciones: dónde está cada receta, y nunca una copia | aceptada | 2026-12-24 | M4, `M4_colecciones` |
-| [ADR-0020](0020-temporizadores.md) | Los temporizadores: el tiempo se lee del texto del paso y se enseña a quien escribe | propuesta | 2026-12-29 | M5, `M5_temporizadores` |
+| [ADR-0020](0020-temporizadores.md) | Los temporizadores: el tiempo se lee del texto del paso y se enseña a quien escribe | aceptada | 2026-12-29 | M5, `M5_temporizadores` |
 
 ## Referencias
 

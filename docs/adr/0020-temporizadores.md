@@ -1,6 +1,6 @@
 # ADR-0020 · Los temporizadores: el tiempo se lee del texto del paso
 
-**Estado:** propuesta · **Fecha:** 2026-12-29 · **Decide:** Product Owner · **Registro:** M5 (T5 y T6), con los bocetos `M5_temporizadores` y `M5_temporizadores_hueco`, aprobados por el PO el 29/12/2026; las elecciones técnicas de § 2 y § 4 son de Claude y esperan su aceptación · **Completa:** [ADR-0015](0015-recetas-ingredientes-y-alergenos.md)
+**Estado:** aceptada el 2026-12-29 · **Fecha:** 2026-12-29 · **Decide:** Product Owner · **Registro:** M5 (T5 y T6), con los bocetos `M5_temporizadores` y `M5_temporizadores_hueco`, aprobados por el PO el 29/12/2026; las elecciones técnicas de § 2 y § 4 son de Claude, y el PO las aceptó ese mismo día · **Completa:** [ADR-0015](0015-recetas-ingredientes-y-alergenos.md)
 
 ## Contexto
 
