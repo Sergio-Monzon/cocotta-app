@@ -44,6 +44,11 @@ type AllergenDeclaration =
 - `parseRecipe` ordena los textos, comprueba los límites de D-RECIPELIMITS y da todos los fallos a la vez, cada uno con su sitio. Una receta privada se guarda a medias: solo pide el título y un ingrediente.
 - La dificultad la elige la persona (D-DIFFICULTYAUTHOR). Nada la calcula.
 
+## Temporizadores
+
+- **El tiempo de un paso sale solo de `stepTimes`** (ADR-0020), también en la web: el formulario, la ficha y «Cocinar ahora» leen lo mismo. La receta no lo guarda.
+- **Lo que no se entiende entero no da nada.** Un temporizador que falta se pone a mano; uno equivocado quema la comida. Una regla nueva del lector lleva también su caso contrario: «hora y media» y «1 hora y media taza».
+
 ## Pruebas
 
 - Salen de la especificación y citan su regla en el nombre, por ejemplo `PO-22.1`. No repiten la implementación.
