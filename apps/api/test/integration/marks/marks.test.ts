@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { markResponseSchema } from '@cocotta/contracts';
+import { markResponseSchema, todaysMarkResponseSchema } from '@cocotta/contracts';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type Kysely } from 'kysely';
@@ -72,10 +72,10 @@ describe('the marks, on a real Postgres', () => {
     await sql`truncate alias_keys cascade`.execute(started().db);
   });
 
-  const call = (recipe: string, token = 'ana') =>
+  const call = (method: 'GET' | 'POST' | 'DELETE', path: string, token = 'ana') =>
     started().app.inject({
-      method: 'POST',
-      url: `/recipes/${recipe}/marks`,
+      method,
+      url: `/recipes/${path}`,
       headers: { authorization: `Bearer ${token}` },
     });
   async function newRecipe({ of = BEA, published = true } = {}): Promise<string> {
@@ -93,10 +93,12 @@ describe('the marks, on a real Postgres', () => {
     return id;
   }
   async function mark(recipe: string, token = 'ana') {
-    const response = await call(recipe, token);
+    const response = await call('POST', `${recipe}/marks`, token);
     expect(response.statusCode, response.body).toBe(201);
     return markResponseSchema.parse(response.json());
   }
+  const today = async (recipe: string, token = 'ana') =>
+    todaysMarkResponseSchema.parse((await call('GET', `${recipe}/marks`, token)).json()).day;
   const rows = () =>
     started()
       .db.selectFrom('recipe_marks')
@@ -104,13 +106,44 @@ describe('the marks, on a real Postgres', () => {
       .orderBy('day')
       .execute();
 
-  it('saves the mark on the day of the account', async () => {
+  it('saves the mark, finds it and withdraws it without deleting its row', async () => {
     const bread = await newRecipe();
 
     expect(await mark(bread)).toEqual({ day: TODAY, celebration: 'complete', level: null });
-    expect(await rows()).toEqual([
-      { account_id: ANA, recipe_id: bread, day: TODAY, created_at: NOON, withdrawn_at: null },
-    ]);
+    expect(await today(bread)).toBe(TODAY);
+    const row = { account_id: ANA, recipe_id: bread, day: TODAY, created_at: NOON };
+    expect(await rows()).toEqual([{ ...row, withdrawn_at: null }]);
+
+    now = new Date('2027-01-13T12:00:00Z');
+    expect((await call('DELETE', `${bread}/marks/${TODAY}`)).statusCode).toBe(204);
+    expect(await today(bread)).toBeNull();
+    expect(await rows()).toEqual([{ ...row, withdrawn_at: now }]);
+  });
+
+  it('keeps the first instant of a withdrawal when it is asked for twice', async () => {
+    const bread = await newRecipe();
+    await mark(bread);
+    await call('DELETE', `${bread}/marks/${TODAY}`);
+    now = new Date('2027-01-13T12:00:00Z');
+
+    expect((await call('DELETE', `${bread}/marks/${TODAY}`)).statusCode).toBe(204);
+
+    expect(await rows()).toMatchObject([{ withdrawn_at: NOON }]);
+  });
+
+  it('counts the withdrawn ones for the marks of the day, and for nothing else', async () => {
+    const bread = await newRecipe();
+    for (let time = 0; time < 15; time += 1) {
+      // The first one is the first of the week. The rest come after withdrawing it.
+      expect((await mark(bread)).celebration).toBe(time === 0 ? 'complete' : 'brief');
+      await call('DELETE', `${bread}/marks/${TODAY}`);
+    }
+
+    const full = await call('POST', `${bread}/marks`);
+    expect(full.json()).toEqual({ statusCode: 429, code: 'MARKS_DAILY_FULL' });
+
+    now = new Date('2027-01-13T23:00:00Z');
+    expect(await mark(bread)).toMatchObject({ day: '2027-01-14', celebration: 'complete' });
   });
 
   it.each([
@@ -140,6 +173,7 @@ describe('the marks, on a real Postgres', () => {
     now = new Date('2027-01-13T03:00:00Z');
 
     expect(await mark(bread)).toMatchObject({ day: '2027-01-12' });
+    expect(await today(bread)).toBe('2027-01-12');
   });
 
   it('counts for the level each recipe cooked once, and the ones that are public now', async () => {
@@ -169,19 +203,77 @@ describe('the marks, on a real Postgres', () => {
       const secret = await newRecipe({ published: false });
 
       for (const recipe of [secret, randomUUID(), 'not-an-id']) {
-        const refused = await call(recipe);
+        const refused = await call('POST', `${recipe}/marks`);
         expect(refused.json()).toEqual({ statusCode: 404, code: 'RECIPE_NOT_FOUND' });
+        expect(await today(recipe)).toBeNull();
       }
       expect(await rows()).toEqual([]);
       expect(await mark(secret, 'bea')).toMatchObject({ day: TODAY });
     });
+
+    it('never shows nor withdraws the mark of another account', async () => {
+      const bread = await newRecipe();
+      await mark(bread);
+
+      expect(await today(bread, 'bea')).toBeNull();
+      expect((await call('DELETE', `${bread}/marks/${TODAY}`, 'bea')).statusCode).toBe(204);
+      expect(await today(bread)).toBe(TODAY);
+      // Nor do they count for the marks of the other one.
+      expect(await mark(bread, 'bea')).toMatchObject({ celebration: 'complete' });
+    });
+
+    it('withdraws a mark of a recipe that its author has made private since', async () => {
+      const bread = await newRecipe();
+      await mark(bread);
+      await started().db.updateTable('recipes').set({ published_at: null }).execute();
+
+      // Still there, so that it can be withdrawn.
+      expect(await today(bread)).toBe(TODAY);
+      expect((await call('DELETE', `${bread}/marks/${TODAY}`)).statusCode).toBe(204);
+      expect(await today(bread)).toBeNull();
+    });
   });
+
+  it('withdraws until half an hour after midnight, and only the day that was asked for', async () => {
+    const bread = await newRecipe();
+    await mark(bread);
+    now = new Date('2027-01-13T23:10:00Z');
+    await mark(bread);
+
+    now = new Date('2027-01-13T23:30:00Z');
+    expect((await call('DELETE', `${bread}/marks/${TODAY}`)).json()).toEqual({
+      statusCode: 409,
+      code: 'MARK_DAY_OVER',
+    });
+    now = new Date('2027-01-13T23:29:00Z');
+    expect((await call('DELETE', `${bread}/marks/${TODAY}`)).statusCode).toBe(204);
+
+    expect(await rows()).toMatchObject([
+      { day: TODAY, withdrawn_at: now },
+      { day: '2027-01-14', withdrawn_at: null },
+    ]);
+  });
+
+  it.each(['2027-02-31', '9999-99-99', 'tomorrow', '9999-99-9%00'])(
+    'finds nothing to withdraw on %s, which is no day',
+    async (day) => {
+      const bread = await newRecipe();
+      await mark(bread);
+
+      expect((await call('DELETE', `${bread}/marks/${day}`)).statusCode).toBe(204);
+      expect((await call('DELETE', `not-an-id/marks/${day}`)).statusCode).toBe(204);
+      expect(await today(bread)).toBe(TODAY);
+    },
+  );
 
   describe('at once', () => {
     it('saves one of two marks of the same recipe', async () => {
       const bread = await newRecipe();
 
-      const answers = await Promise.all([call(bread), call(bread)]);
+      const answers = await Promise.all([
+        call('POST', `${bread}/marks`),
+        call('POST', `${bread}/marks`),
+      ]);
 
       expect(answers.map(({ statusCode }) => statusCode).sort()).toEqual([201, 409]);
       expect(await rows()).toHaveLength(1);
@@ -196,7 +288,7 @@ describe('the marks, on a real Postgres', () => {
         .where('id', '=', ANA)
         .execute();
 
-      const answers = await Promise.all(recipes.map((recipe) => call(recipe)));
+      const answers = await Promise.all(recipes.map((recipe) => call('POST', `${recipe}/marks`)));
 
       expect(answers.filter(({ statusCode }) => statusCode === 201)).toHaveLength(15);
       expect(answers.filter(({ statusCode }) => statusCode === 429)).toHaveLength(3);

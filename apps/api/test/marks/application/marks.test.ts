@@ -2,6 +2,8 @@ import type { AccountTimeZone } from '@cocotta/domain';
 import { describe, expect, it } from 'vitest';
 
 import { MarkRecipe } from '../../../src/marks/application/use-cases/mark-recipe.js';
+import { ReadTodaysMark } from '../../../src/marks/application/use-cases/read-todays-mark.js';
+import { WithdrawMark } from '../../../src/marks/application/use-cases/withdraw-mark.js';
 import { COOK, fakeMarkStore, type FakeMark } from '../../support/mark-fakes.js';
 import { fixedClock } from '../../support/sign-up-fakes.js';
 
@@ -99,5 +101,63 @@ describe('MarkRecipe', () => {
     await expect(mark(tables)).rejects.toMatchObject({ code });
 
     expect(tables.steps).not.toContain('add');
+  });
+});
+
+describe('WithdrawMark', () => {
+  const withdraw = (tables: ReturnType<typeof fakeMarkStore>, day: string, now: string) =>
+    new WithdrawMark(tables.store, fixedClock(new Date(now))).execute(ANA, SOUP, day);
+
+  it.each([
+    ['the same day', '2027-01-13T22:59:00Z'],
+    ['half an hour after midnight', '2027-01-13T23:29:59Z'],
+  ])('withdraws it %s, and keeps its row', async (_name, now) => {
+    const tables = fakeMarkStore({ marks: [markOf(SOUP, TODAY)] });
+
+    await withdraw(tables, TODAY, now);
+
+    expect(tables.rows).toEqual([markOf(SOUP, TODAY, true)]);
+    expect(tables.steps).toEqual(['lock', 'withdraw']);
+  });
+
+  it('works again when there is nothing left to withdraw', async () => {
+    const tables = fakeMarkStore({ marks: [markOf(SOUP, TODAY, true)] });
+
+    await expect(withdraw(tables, TODAY, NOON.toISOString())).resolves.toBeUndefined();
+  });
+
+  it('refuses one of a day that is over', async () => {
+    const tables = fakeMarkStore({ marks: [markOf(SOUP, TODAY)] });
+
+    await expect(withdraw(tables, TODAY, '2027-01-13T23:30:00Z')).rejects.toMatchObject({
+      code: 'MARK_DAY_OVER',
+    });
+    expect(tables.rows).toEqual([markOf(SOUP, TODAY)]);
+  });
+
+  it('refuses an account that was just deleted', async () => {
+    await expect(
+      withdraw(fakeMarkStore({ account: null }), TODAY, NOON.toISOString()),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_NOT_FOUND' });
+  });
+});
+
+describe('ReadTodaysMark', () => {
+  const read = (tables: ReturnType<typeof fakeMarkStore>) =>
+    new ReadTodaysMark(tables.store, fixedClock(NOON)).execute(ANA, SOUP);
+
+  it.each([
+    ['the one of today', markOf(SOUP, TODAY), TODAY],
+    ['nothing from yesterday', markOf(SOUP, '2027-01-12'), null],
+    ['nothing once it was withdrawn', markOf(SOUP, TODAY, true), null],
+    ['nothing of another recipe', markOf('stew', TODAY), null],
+  ])('finds %s', async (_name, mark, day) => {
+    expect(await read(fakeMarkStore({ marks: [mark] }))).toEqual({ day });
+  });
+
+  it('refuses an account that was just deleted', async () => {
+    await expect(read(fakeMarkStore({ account: null }))).rejects.toMatchObject({
+      code: 'ACCOUNT_NOT_FOUND',
+    });
   });
 });

@@ -27,6 +27,7 @@ import {
   saveInCollectionsRequestSchema,
   signUpRequestSchema,
   signUpResponseSchema,
+  todaysMarkResponseSchema,
   updateMeRequestSchema,
 } from '@cocotta/contracts';
 import { Controller, Delete, Get, Module, Patch } from '@nestjs/common';
@@ -362,28 +363,30 @@ describe('createOpenApiDocument', () => {
     }
   });
 
-  it('describes the mark of the session with its contract and its errors', async () => {
+  it('describes the marks of the session with their contracts and their errors', async () => {
     const document = await createOpenApiDocument(documentedApi());
 
-    const operation = document.paths['/recipes/{id}/marks']?.post;
-    expect(Object.keys(operation?.responses ?? {}).sort()).toEqual([
-      '201',
-      '401',
-      '403',
-      '404',
-      '409',
-      '429',
-      '503',
-    ]);
-    // The day comes from the clock of the API, never from the request.
-    expect(operation?.requestBody).toBeUndefined();
-    expect(operation?.responses['201']).toMatchObject({
-      content: {
-        'application/json': {
-          schema: markResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
-        },
-      },
-    });
+    for (const [method, path, right, response, statuses] of [
+      ['get', '/recipes/{id}/marks', '200', todaysMarkResponseSchema, []],
+      ['post', '/recipes/{id}/marks', '201', markResponseSchema, ['404', '409']],
+      ['delete', '/recipes/{id}/marks/{day}', '204', undefined, ['409']],
+    ] as const) {
+      const operation = document.paths[path]?.[method];
+      expect(Object.keys(operation?.responses ?? {}).sort(), `${method} ${path}`).toEqual(
+        [right, ...statuses, '401', '403', '429', '503'].sort(),
+      );
+      // The day comes from the clock of the API, never from the request.
+      expect(operation?.requestBody).toBeUndefined();
+      if (response !== undefined) {
+        expect(operation?.responses[right]).toMatchObject({
+          content: {
+            'application/json': {
+              schema: response['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+            },
+          },
+        });
+      }
+    }
   });
 
   it('describes the collections of the session with their contracts and their errors', async () => {
