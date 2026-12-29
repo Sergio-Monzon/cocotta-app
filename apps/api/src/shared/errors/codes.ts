@@ -106,6 +106,8 @@ const codes = {
   INVITATION_SPENT: 'INVITATION_SPENT',
   /** The invitation already signed someone up (D-INVITECODE). */
   INVITATION_USED: 'INVITATION_USED',
+  /** The account already made its 15 marks of the day, also counting the withdrawn ones (COM-3). */
+  MARKS_DAILY_FULL: 'MARKS_DAILY_FULL',
   /** The password holds «cocotta», the alias or the email (D-PASSWORDWORDS). */
   PASSWORD_CONTAINS_CONTEXT: 'PASSWORD_CONTAINS_CONTEXT',
   /** The password has more than 4,096 characters (ADR-0011). */
@@ -130,6 +132,8 @@ const codes = {
   PHOTOS_DAILY_FULL: 'PHOTOS_DAILY_FULL',
   /** Nobody with that alias has published anything, whether the alias exists or not (ADR-0018). */
   PROFILE_NOT_FOUND: 'PROFILE_NOT_FOUND',
+  /** The account already marked this recipe today (PO-22.1). */
+  RECIPE_ALREADY_MARKED: 'RECIPE_ALREADY_MARKED',
   /** The ingredients of the recipe are no longer the ones that its author reviewed (ADR-0018). */
   RECIPE_CHANGED: 'RECIPE_CHANGED',
   /** The recipe breaks a rule of the domain, such as having no title (D-RECIPELIMITS). */

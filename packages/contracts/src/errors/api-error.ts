@@ -35,12 +35,16 @@ export const API_ERROR_CODES = [
   'RECIPE_NOT_PUBLISHABLE',
   'ALLERGENS_NOT_REVIEWED',
   'RECIPE_CHANGED',
+  // 409: a mark (ADR-0021). The recipe already has the one of today.
+  'RECIPE_ALREADY_MARKED',
   // 429: too many at once, or in a day (D-RATELIMIT, ADR-0017). Waiting works: a minute for the first,
   // some hours for the others.
   'REQUESTS_TOO_FAST',
   'RECIPES_DAILY_FULL',
   'PHOTOS_DAILY_FULL',
   'COLLECTIONS_DAILY_FULL',
+  // 429 too: the 15 marks of the day of the account, whatever the hour (COM-3).
+  'MARKS_DAILY_FULL',
   // 415: a file for a route that takes none (ADR-0016).
   'CONTENT_TYPE_UNSUPPORTED',
   // The photo of a recipe (ADR-0016). 415: not a JPEG, a PNG or a WebP, such as a HEIC. 413: more
