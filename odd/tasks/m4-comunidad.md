@@ -270,7 +270,7 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   | S8 · Borrar la cuenta | Cumplido | «keeps the recipe of a deleted account, with its photo and with no alias» y «leaves the key of its alias in the table, retired» |
   | S9 · Seguridad | Cumplido | «never shows a private recipe, in any route» y «never shows a private one, in any route», la matriz, y la revisión de L93 |
   | S10 · Legal | Abierto, como estaba previsto | P-42 y P-45 a P-50 siguen sin respuesta, y nadie real entra en la demo |
-  | La demo `v0.5.0` | Pendiente | Espera al despliegue en verde (L96) |
+  | La demo `v0.5.0` | Desplegada; falta que el PO repase los siete pasos del PR #128 | L98 |
 
 - **L96** · 2026-12-28 · **La portada llega antes,** porque Lighthouse paró el final del despliegue de `v0.5.0`: 72, 82 y 82 en rendimiento, frente a 90. La API y la web sí se desplegaron. El umbral no se toca (OK del PO a los cuatro cambios y a instalar `subset-font`):
   - las listas de la portada se piden desde `theme.js`, antes que el JavaScript ([ADR-0007](../../docs/adr/0007-despliegue.md#lo-que-la-portada-pide-primero));
@@ -281,3 +281,11 @@ Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M4, 3,5-5 se
   **Medido en local:** sin recetas, de 86 a 94; con fotos, de 85 a 93. La CI dio 82 donde el banco da 86, así que con fotos el margen es corto. **Comprobado:** once mutaciones y las once fallan; con otra forma de pedir las listas, el navegador las pide dos veces y la e2e lo ve; a 320 px, con el texto al 200 % y con más espacio entre letras, ningún título largo de tarjeta o de pantalla se corta. En las tarjetas alguna palabra salta de línea, y ampliadas tienen el trazo algo más grueso, porque ahora llevan la forma suave de G1. **Las puertas:** e2e 319 de 319, catálogo 1.769 de 1.769 y 4.661 pruebas con un 99 % de sentencias. **La revisión de seguridad** no encuentra nada; de ella sale que un clic suelto, como el de un lector de pantalla, también acaba la espera. **Pendiente:** el PR a `develop`, otro a `main`, y el tag `v0.5.0` sobre el despliegue en verde.
 
 - **L97** · 2026-12-28 · **Un aviso de `node-fetch` paraba todos los PR** (D-NODEFETCH), también la ejecución semanal de `develop`: SNYK-JS-NODEFETCH-24785707, publicado hoy y sin corrección. El PO aprueba ignorar solo ese aviso, «con la diferencia de que se revise cada lunes de la semana hasta que suban la corrección». Está en [ADR-0005](../../docs/adr/0005-puertas-de-calidad.md#snyk). Además, una prueba de L96 leía los tokens compilados, que la CI no tiene al probar: ahora los lee de su fuente.
+
+- **L98** · 2026-12-28 · **La versión `v0.5.0`, y M4 cerrado.** El PO fusionó los PR #131 y #130 en `develop` y el #132 en `main` (`27e4589`), y creó el tag anotado `v0.5.0` sobre ese commit.
+  - **El despliegue** (ejecución 52369623182), en verde: `End-to-end`, 12 min 26 s; `Component catalog`, 11 min 14 s; `Quality gates`, 6 min 11 s; la API, 2 min 17 s; y la web, con Lighthouse, 1 min 53 s.
+  - **Lighthouse:** rendimiento 79, 92 y 92, con una mediana de 92; accesibilidad 100, buenas prácticas 100 y SEO 86, iguales en las tres. La demo no tenía recetas públicas: con fotos hay que volver a mirarlo.
+  - **La web desplegada,** con Sentry: el JavaScript de entrada, 501,93 kB, 153,07 kB con gzip (450,16 y 138,35 en M3), y el precache, 88 entradas y 1.006,60 KiB (64 y 957,05).
+  - **Lleva 13 actualizaciones de Dependabot** (#130), con NestJS 12.7.6 y Sentry 11.29.0.
+  - **Queda por comprobar en la demo:** los siete pasos del PR #128.
+  - **Para el primer PR de M5:** quitar de `pnpm-workspace.yaml` las versiones forzadas de `@fastify/middie` y de `fastify`. `@nestjs/platform-fastify` 12.7.6 ya pide 9.4.0 y 5.12.10, y la primera la baja hoy a 9.3.10.
