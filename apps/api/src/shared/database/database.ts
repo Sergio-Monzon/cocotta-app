@@ -160,6 +160,25 @@ export interface CollectionRecipesTable {
   added_at: Generated<Date>;
 }
 
+/** The recipes that each account cooked, and when (ADR-0021). */
+export interface RecipeMarksTable {
+  id: Generated<string>;
+  account_id: string;
+  /** It may name a recipe that is no longer there: whoever cooked it keeps it in their level. */
+  recipe_id: string;
+  /** `YYYY-MM-DD`, in the time zone that the account had when it made the mark. */
+  day: string;
+  created_at: Date;
+  /** A withdrawn mark only counts for the marks of the day and the first of the week. */
+  withdrawn_at: Date | null;
+}
+
+/** How many people cooked each recipe and deleted their account later. A trigger writes it. */
+export interface RecipeFormerCooksTable {
+  recipe_id: string;
+  people: number;
+}
+
 /** The view of what anyone can read of a recipe (ADR-0018). Nothing writes to it. */
 export interface PublicRecipesView {
   id: string;
@@ -236,7 +255,9 @@ export interface Database {
   public_profiles: PublicProfilesView;
   public_recipe_ingredients: PublicRecipeIngredientsView;
   public_recipes: PublicRecipesView;
+  recipe_former_cooks: RecipeFormerCooksTable;
   recipe_ingredients: RecipeIngredientsTable;
+  recipe_marks: RecipeMarksTable;
   recipes: RecipesTable;
 }
 
