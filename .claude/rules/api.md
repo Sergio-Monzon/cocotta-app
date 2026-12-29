@@ -83,6 +83,13 @@ paths:
 - **Un nombre de la lista no se quita:** una receta guardada apunta a su ingrediente. Para corregir la lista, una migración nueva.
 - **Una lista que puede crecer va por páginas de 20,** con las piezas de `shared/database/pages.ts` y `pageQuerySchema` del contrato: el cursor lleva el instante y el identificador de la última fila vista, y las dos columnas se ordenan de mayor a menor.
 
+## Marcas (ADR-0021)
+
+- **Las decide el dominio** (`decideMark` y `canWithdrawMark`), con lo que el adaptador cuenta después de bloquear la fila de la cuenta. Quien añada otro cambio de las marcas empieza también por `lock`.
+- **Una marca quitada no se borra:** `withdrawn_at` tiene fecha. Solo cuenta para las 15 del día y para la primera de la semana, así que cualquier otra consulta filtra `withdrawn_at is null`.
+- **Son de su cuenta:** ninguna ruta dice qué ha cocinado otra persona, ni en una lista ni en un número con nombre.
+- **El contador de una receta** son las personas distintas con una marca viva, sin su autor, más `recipe_former_cooks`, que solo escribe el disparador al borrar una cuenta.
+
 ## Migraciones y semillas
 
 - Migraciones en SQL plano, en `apps/api/migrations`. También la lista curada de ingredientes. Se crean con `pnpm --filter @cocotta/api exec node-pg-migrate create <nombre> -j sql`, y cada una lleva su bajada. Sin `-j sql`, la herramienta crea un archivo de JavaScript (comprobado en M2, T3).

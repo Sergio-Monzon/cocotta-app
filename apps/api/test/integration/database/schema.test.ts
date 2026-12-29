@@ -42,6 +42,8 @@ const COLUMNS = {
   ingredient_names: ['ingredient_id', 'key', 'name'],
   ingredients: ['contains', 'id', 'may_contain', 'name'],
   invitations: ['code_hash', 'created_at', 'expires_at', 'taken_email_attempts', 'used_at'],
+  recipe_former_cooks: ['people', 'recipe_id'],
+  recipe_marks: ['account_id', 'created_at', 'day', 'id', 'recipe_id', 'withdrawn_at'],
   recipe_ingredients: [
     'added_allergens',
     'ingredient_id',
