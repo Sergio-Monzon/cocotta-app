@@ -27,7 +27,7 @@ El orden es provisional hasta que el PO responda.
 - [ ] T2 — Los bocetos y los textos, con diseño, accesibilidad y la aprobación del PO (S2, S3 y S10). Ruta: directa.
 - [ ] T3 — El dominio de las marcas: el día, el tope, la celebración y los niveles (S6 a S9). Ruta: directa. Riesgo alto: es la regla que lleva `judgment-day`.
 - [ ] T4 — Marcar y quitar en la API, con su migración (S6 a S9 y S11). Ruta: directa. Riesgo alto: datos guardados, permisos y dos peticiones a la vez.
-- [ ] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa.
+- [x] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa. Commits: `feat(domain)` del lector, en dos partes, y de la cuenta, en `feat/m5-timers-reader`, `feat/m5-timers-reader-ranges` y `feat/m5-timers-count` (L5).
 - [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
 - [ ] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa.
 - [ ] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa.
@@ -52,3 +52,8 @@ El orden es provisional hasta que el PO responda.
   - **Antes de publicar:** un Android y un iPhone reales, con corrector, dictado y letra al 200 %; NVDA, VoiceOver y TalkBack; y recetas escritas por personas. Si se pierden toques al salir la línea, se vuelve al hueco fijo.
   - **Sin decidir:** un «Deshacer» al quitar un paso, porque la papelera lo borra sin preguntar.
   - **Bocetos:** `M5_temporizadores` (la opción C y los casos comunes) y `M5_temporizadores_hueco` (la G), en la bóveda.
+- **L5** · 2026-12-29 · **El dominio de los temporizadores (T5).** Pruebas primero en rojo: 79 de 119 del lector y todas las de la cuenta. Al terminar, 683 del dominio en verde, con cobertura del 100 %.
+  - **El lector** (`step-times.ts`) va palabra a palabra y da cada tiempo con su sitio, para la negrita de la ficha. Con los 154 pasos del estudio encuentra 147 tiempos, pierde 7 y da 5 que no tocaban; el del estudio, 146, 8 y 10. **No es una prueba a ciegas:** conocía esos pasos al escribirlo.
+  - **Se deja de leer a propósito** «otros 5», sin unidad: «añade otros 2» pueden ser huevos.
+  - **Al escribir letra a letra,** en 7 de los 154 pasos sale un tiempo y luego se va, casi siempre por «menos» o «antes de empezar», que llegan después.
+  - **La cuenta** (`timer.ts`) guarda la hora de fin. Un temporizador que ya suena no se puede pausar, solo parar, y al alargarlo cuenta desde ese momento.
