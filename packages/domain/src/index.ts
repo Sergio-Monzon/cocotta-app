@@ -72,6 +72,19 @@ export type {
 } from './recipe/recipe.js';
 export { LONGEST_TIMER_SECONDS, stepTimes, stepTimesWhileWriting } from './timers/step-times.js';
 export type { StepTime } from './timers/step-times.js';
+export {
+  changeTimerLength,
+  extendTimer,
+  isTimerOver,
+  pauseTimer,
+  resumeTimer,
+  ringingTimer,
+  secondsLeft,
+  SHORTEST_CHOSEN_TIMER_SECONDS,
+  startTimer,
+  timersByEnd,
+} from './timers/timer.js';
+export type { PausedTimer, RunningTimer, Timer } from './timers/timer.js';
 export { addDays, localDateOf } from './time-zone/local-date.js';
 export type { LocalDate } from './time-zone/local-date.js';
 export {
