@@ -2,6 +2,7 @@ import type { LocalDate, MarkFacts } from '@cocotta/domain';
 import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '../../../shared/database/database.js';
+import { UUID } from '../../../shared/database/uuid.js';
 import { canSee } from '../../../shared/database/visible-recipes.js';
 import type {
   CookingAccount,
@@ -10,9 +11,30 @@ import type {
   MarkTransaction,
 } from '../../application/ports/mark-store.js';
 
+/** The form of a day. It comes from the address, and Postgres fails with some texts. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+
 /** The port on the table `recipe_marks` (ADR-0021). */
 export class KyselyMarkStore implements MarkStore {
   constructor(private readonly db: Kysely<Database>) {}
+
+  async account(accountId: string): Promise<CookingAccount | undefined> {
+    return cookOf(await accountRow(this.db, accountId).executeTakeFirst());
+  }
+
+  async isMarked(key: MarkKey): Promise<boolean> {
+    // An id that is not one was never marked.
+    if (!UUID.test(key.recipeId)) return false;
+    const row = await this.db
+      .selectFrom('recipe_marks')
+      .select('id')
+      .where('account_id', '=', key.accountId)
+      .where('recipe_id', '=', key.recipeId)
+      .where('day', '=', key.day)
+      .where('withdrawn_at', 'is', null)
+      .executeTakeFirst();
+    return row !== undefined;
+  }
 
   inTransaction<T>(work: (transaction: MarkTransaction) => Promise<T>): Promise<T> {
     return this.db.transaction().execute((trx) => work(new KyselyMarkTransaction(trx)));
@@ -71,6 +93,19 @@ class KyselyMarkTransaction implements MarkTransaction {
     await this.db
       .insertInto('recipe_marks')
       .values({ account_id: accountId, recipe_id: recipeId, day, created_at: at })
+      .execute();
+  }
+
+  async withdraw({ accountId, recipeId, day }: MarkKey, at: Date): Promise<void> {
+    if (!UUID.test(recipeId) || !DAY.test(day)) return;
+    await this.db
+      .updateTable('recipe_marks')
+      .set({ withdrawn_at: at })
+      .where('account_id', '=', accountId)
+      .where('recipe_id', '=', recipeId)
+      // As text: Postgres fails with a date that is not one, such as the 31st of February.
+      .where(sql<string>`to_char(day, 'YYYY-MM-DD')`, '=', day)
+      .where('withdrawn_at', 'is', null)
       .execute();
   }
 }

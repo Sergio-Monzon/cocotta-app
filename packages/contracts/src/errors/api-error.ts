@@ -35,8 +35,10 @@ export const API_ERROR_CODES = [
   'RECIPE_NOT_PUBLISHABLE',
   'ALLERGENS_NOT_REVIEWED',
   'RECIPE_CHANGED',
-  // 409: a mark (ADR-0021). The recipe already has the one of today.
+  // 409: a mark (ADR-0021). The recipe already has the one of today; or the day of the mark is over, so
+  // it can no longer be withdrawn.
   'RECIPE_ALREADY_MARKED',
+  'MARK_DAY_OVER',
   // 429: too many at once, or in a day (D-RATELIMIT, ADR-0017). Waiting works: a minute for the first,
   // some hours for the others.
   'REQUESTS_TOO_FAST',

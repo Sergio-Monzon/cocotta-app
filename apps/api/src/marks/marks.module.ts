@@ -9,6 +9,8 @@ import { MarksController } from './adapters/http/marks.controller.js';
 import { KyselyMarkStore } from './adapters/persistence/kysely-mark-store.js';
 import { MARK_STORE, type MarkStore } from './application/ports/mark-store.js';
 import { MarkRecipe } from './application/use-cases/mark-recipe.js';
+import { ReadTodaysMark } from './application/use-cases/read-todays-mark.js';
+import { WithdrawMark } from './application/use-cases/withdraw-mark.js';
 
 /** The recipes that each account cooked (COM-3, ADR-0021). */
 @Module({
@@ -24,6 +26,16 @@ import { MarkRecipe } from './application/use-cases/mark-recipe.js';
     {
       provide: MarkRecipe,
       useFactory: (marks: MarkStore, clock: Clock) => new MarkRecipe(marks, clock),
+      inject: [MARK_STORE, CLOCK],
+    },
+    {
+      provide: WithdrawMark,
+      useFactory: (marks: MarkStore, clock: Clock) => new WithdrawMark(marks, clock),
+      inject: [MARK_STORE, CLOCK],
+    },
+    {
+      provide: ReadTodaysMark,
+      useFactory: (marks: MarkStore, clock: Clock) => new ReadTodaysMark(marks, clock),
       inject: [MARK_STORE, CLOCK],
     },
   ],

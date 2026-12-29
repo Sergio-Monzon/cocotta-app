@@ -26,10 +26,15 @@ export interface MarkTransaction {
   /** What the other marks of the account say, on `key.day`, whose week starts on `weekStart`. */
   facts(key: MarkKey, weekStart: LocalDate): Promise<Omit<MarkFacts, 'cooksDaily'>>;
   add(key: MarkKey, at: Date): Promise<void>;
+  /** Its row stays, because it still counts for the marks of the day. Without a mark, does nothing. */
+  withdraw(key: MarkKey, at: Date): Promise<void>;
 }
 
 /** The marks of each account (ADR-0021). Every method takes it, so nobody reaches those of another. */
 export interface MarkStore {
+  account(accountId: string): Promise<CookingAccount | undefined>;
+  /** Whether there is a mark that was not withdrawn. */
+  isMarked(key: MarkKey): Promise<boolean>;
   inTransaction<T>(work: (transaction: MarkTransaction) => Promise<T>): Promise<T>;
 }
 

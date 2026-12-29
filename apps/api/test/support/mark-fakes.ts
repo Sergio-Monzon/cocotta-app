@@ -35,6 +35,11 @@ export function fakeMarkStore({
   const rows = [...marks];
   const steps: string[] = [];
   const found = () => Promise.resolve(account ?? undefined);
+  const isLive = (row: FakeMark, key: MarkKey) =>
+    !row.withdrawn &&
+    row.accountId === key.accountId &&
+    row.recipeId === key.recipeId &&
+    row.day === key.day;
 
   const transaction: MarkTransaction = {
     lock: () => {
@@ -64,8 +69,16 @@ export function fakeMarkStore({
       rows.push({ ...key, withdrawn: false });
       return Promise.resolve();
     },
+    withdraw: (key) => {
+      steps.push('withdraw');
+      const index = rows.findIndex((row) => isLive(row, key));
+      if (index !== -1) rows[index] = { ...key, withdrawn: true };
+      return Promise.resolve();
+    },
   };
   const store: MarkStore = {
+    account: found,
+    isMarked: (key) => Promise.resolve(rows.some((row) => isLive(row, key))),
     inTransaction: (work) => work(transaction),
   };
   return { store, rows, steps };
