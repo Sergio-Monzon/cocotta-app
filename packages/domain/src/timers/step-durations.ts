@@ -23,10 +23,11 @@ export const words = (list: string): ReadonlySet<string> => new Set(list.split('
 /** The same, and the end of the text, which `wordAt` gives as an empty word. */
 const wordsOrEnd = (list: string): ReadonlySet<string> => new Set([...list.split(' '), '']);
 
-// The units also as many people write them, such as «ora» or «minutitos».
+// The units also as many people write them, such as «ora» or «minutitos». «Segundo» is not one of them:
+// nobody waits for one second, and it is also the second of a list, as in «un segundo plato».
 const HOURS = words('hora horas horita horitas ora oras orita oritas h hr hrs hs');
 const MINUTES = words('minuto minutos minutito minutitos minutillo minutillos min mins');
-const SECONDS = words('segundo segundos seg segs sg s');
+const SECONDS = words('segundos seg segs sg s');
 /** The only ones that say a time with no number before them, as in «hora y media». */
 const ALONE = words('hora horita ora orita minuto');
 const QUOTES = words("' ’ ′");

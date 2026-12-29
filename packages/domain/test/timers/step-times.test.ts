@@ -136,6 +136,35 @@ describe('the times of a step', () => {
     expect(read(text)).toEqual([]);
   });
 
+  // Found in recipes that people wrote (ADR-0020 § 2). Each one goes with its opposite, below.
+  it.each([
+    'Pasados los 20 minutos, saca la bandeja.',
+    'Después de los 5 minutos de reposo, escúrrelo.',
+    'Transcurrida esa media hora, destapa la olla.',
+    'Una vez pasen esos 10 minutos, cuélalo.',
+    'Cuando queden 2 minutos, echa el queso.',
+    'En un segundo plato, bate los huevos.',
+    'Precalienta el horno 30 minutos antes de la preparación.',
+    'Una hora antes de asar la carne, sácala de la nevera.',
+    'Saca el queso 1 hora antes de servir.',
+    'Saca el queso por lo menos 1 hora antes de servir.',
+  ])('offers nothing for %j, which nobody has to wait for', (text) => {
+    expect(read(text)).toEqual([]);
+  });
+
+  it.each([
+    ['Pasados 20 minutos, destapa la olla.', [20 * MINUTE]],
+    ['Después de unos 5 minutos, dale la vuelta.', [5 * MINUTE]],
+    ['Tritura 30 segundos.', [30]],
+    ['Deja reposar 5 minutos antes de servir.', [5 * MINUTE]],
+    ['Deja enfriar de 5 a 10 minutos antes de servir.', [[5 * MINUTE, 10 * MINUTE]]],
+    ['Refrigera al menos 2 horas antes de servir.', [2 * HOUR]],
+    ['Refrigera por lo menos 2 horas antes de servir.', [2 * HOUR]],
+    ['Mételo en la nevera durante una hora antes de empezar.', [HOUR]],
+  ])('offers what %j asks to wait', (text, times) => {
+    expect(read(text)).toEqual(times);
+  });
+
   it.each([
     'Precalienta el horno a 180 °C.',
     'Mezcla 250 g de harina con 2 huevos.',
