@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { addDays, localDateOf } from '../../src/time-zone/local-date.js';
+import { addDays, localDateOf, startOfWeek } from '../../src/time-zone/local-date.js';
 
 // Sources: `.claude/rules/api.md` («today» is that of the account's time zone, never the server's
 // nor UTC) and the migration of the accounts (a day is a `date`, read as `YYYY-MM-DD`).
@@ -116,5 +116,22 @@ describe('Adding days to a local day', () => {
         },
       ),
     );
+  });
+});
+
+// GRW-1: the week goes from Monday to Sunday.
+describe('startOfWeek', () => {
+  it.each([
+    ['2026-12-28', '2026-12-28'],
+    ['2026-12-29', '2026-12-28'],
+    ['2027-01-03', '2026-12-28'],
+    ['2027-01-04', '2027-01-04'],
+    ['2024-02-29', '2024-02-26'],
+  ])('gives the Monday of %s, %s', (date, monday) => {
+    expect(startOfWeek(date)).toBe(monday);
+  });
+
+  it('refuses a text that is not a day', () => {
+    expect(() => startOfWeek('2026-02-30')).toThrow(RangeError);
   });
 });

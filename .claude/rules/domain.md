@@ -49,6 +49,12 @@ type AllergenDeclaration =
 - **El tiempo de un paso sale solo de `stepTimes`** (ADR-0020), también en la web: el formulario, la ficha y «Cocinar ahora» leen lo mismo. La receta no lo guarda.
 - **Lo que no se entiende entero no da nada.** Un temporizador que falta se pone a mano; uno equivocado quema la comida. Una regla nueva del lector lleva también su caso contrario: «hora y media» y «1 hora y media taza».
 
+## Marcas
+
+- **Si se puede marcar, cómo se celebra y si se puede quitar** lo deciden `decideMark` y `canWithdrawMark`. La web no lo calcula.
+- **Una marca quitada no se borra:** solo cuenta para el tope de 15 al día y para la primera de la semana.
+- La semana empieza en `startOfWeek`, el lunes.
+
 ## Pruebas
 
 - Salen de la especificación y citan su regla en el nombre, por ejemplo `PO-22.1`. No repiten la implementación.
