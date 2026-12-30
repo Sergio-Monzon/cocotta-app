@@ -113,7 +113,9 @@ describe('migrations, on a real Postgres', () => {
       ingredients: list.length,
       invitations: 0,
       photo_uploads: 0,
+      recipe_former_cooks: 0,
       recipe_ingredients: 0,
+      recipe_marks: 0,
       recipes: 0,
     });
   });
