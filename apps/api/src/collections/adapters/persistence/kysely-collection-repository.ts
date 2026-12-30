@@ -1,10 +1,11 @@
 import type { CollectionFields } from '@cocotta/domain';
-import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 
 import type { Database } from '../../../shared/database/database.js';
 import { comesAfter, microsOf, PAGE_LIMIT, pageOf } from '../../../shared/database/pages.js';
 import { UUID } from '../../../shared/database/uuid.js';
+import { canSee, visibleTo } from '../../../shared/database/visible-recipes.js';
 import type {
   CollectedRecipe,
   CollectionChanges,
@@ -282,26 +283,6 @@ export class KyselyCollectionRepository implements CollectionRepository {
     }));
     return { recipes, next };
   }
-}
-
-type OnRecipe = ExpressionBuilder<{ recipe: Database['recipes'] }, 'recipe'>;
-
-/**
- * What an account can see: everything public, and its own. The one place that says it for the
- * collections, both to put a recipe in and to show it.
- */
-const visibleTo = (accountId: string) => (eb: OnRecipe) =>
-  eb.or([eb('recipe.published_at', 'is not', null), eb('recipe.account_id', '=', accountId)]);
-
-async function canSee(db: Kysely<Database>, accountId: string, recipeId: string): Promise<boolean> {
-  if (!UUID.test(recipeId)) return false;
-  const row = await db
-    .selectFrom('recipes as recipe')
-    .select('recipe.id')
-    .where('recipe.id', '=', recipeId)
-    .where(visibleTo(accountId))
-    .executeTakeFirst();
-  return row !== undefined;
 }
 
 /**
