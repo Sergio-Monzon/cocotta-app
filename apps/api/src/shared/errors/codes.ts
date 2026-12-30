@@ -106,6 +106,8 @@ const codes = {
   INVITATION_SPENT: 'INVITATION_SPENT',
   /** The invitation already signed someone up (D-INVITECODE). */
   INVITATION_USED: 'INVITATION_USED',
+  /** The day of the mark ended more than 30 minutes ago, so nobody withdraws it any more (PO-23.A). */
+  MARK_DAY_OVER: 'MARK_DAY_OVER',
   /** The account already made its 15 marks of the day, also counting the withdrawn ones (COM-3). */
   MARKS_DAILY_FULL: 'MARKS_DAILY_FULL',
   /** The password holds «cocotta», the alias or the email (D-PASSWORDWORDS). */

@@ -31,8 +31,9 @@ const STATUS = {
   [CODES.RECIPE_NOT_PUBLISHABLE]: 409,
   [CODES.ALLERGENS_NOT_REVIEWED]: 409,
   [CODES.RECIPE_CHANGED]: 409,
-  // A mark (ADR-0021): the recipe already has that of today.
+  // A mark (ADR-0021): the recipe already has that of today, or its day is over.
   [CODES.RECIPE_ALREADY_MARKED]: 409,
+  [CODES.MARK_DAY_OVER]: 409,
   // Too many, at once or in a day (D-RATELIMIT): the same request works later.
   [CODES.REQUESTS_TOO_FAST]: 429,
   [CODES.RECIPES_DAILY_FULL]: 429,

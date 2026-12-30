@@ -8,11 +8,15 @@ const daySchema = z.string();
  * API decides it, because it depends on every other mark of the account.
  */
 export const markResponseSchema = z.object({
-  /** The one that it was for the account. */
+  /** What `DELETE /recipes/{id}/marks/{day}` takes to withdraw it. */
   day: daySchema,
   celebration: z.enum(['complete', 'brief']),
   /** The level that the account reaches with this mark, or `null` if it reaches none (COM-2). */
   level: z.int().nullable(),
 });
 
+/** The answer of `GET /recipes/{id}/marks`: the day of the mark of today, or `null` without one. */
+export const todaysMarkResponseSchema = z.object({ day: daySchema.nullable() });
+
 export type MarkResponse = z.infer<typeof markResponseSchema>;
+export type TodaysMarkResponse = z.infer<typeof todaysMarkResponseSchema>;
