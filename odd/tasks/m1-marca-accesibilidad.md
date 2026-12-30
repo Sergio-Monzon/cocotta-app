@@ -1395,7 +1395,7 @@ Los avisos que no bloquean y los pendientes anotados de T1 a T8 que siguen abier
   - el campo de varias líneas de 14b, de 72 px (D-FIELDHEIGHT);
   - el icono que el tablero dibuja detrás de «Cancelar en App Store» en 15d, que ninguna decisión nombra y la historia `Stacked` del diálogo no lleva. 15d es de H4, con MON-5 (G2, tabla de las pantallas 15; tramo 10).
 - **Dependencias:**
-  - Los dos _overrides_ de `pnpm-workspace.yaml`: `@fastify/middie` 9.3.8, hasta que `@nestjs/platform-fastify` fije esa versión o una posterior, y `node-pg-migrate>glob` 14.0.3, hasta que `node-pg-migrate` pida `glob` 14.0.2 o posterior. Se miran en cada subida de Dependabot (#37 y #36).
+  - Los dos _overrides_ de `pnpm-workspace.yaml`: `@fastify/middie` 9.3.8, hasta que `@nestjs/platform-fastify` fije esa versión o una posterior, y `node-pg-migrate>glob` 14.0.3, hasta que `node-pg-migrate` pida `glob` 14.0.2 o posterior. Se miran en cada subida de Dependabot (#37 y #36). El de `glob` se quitó el 30/12/2026, porque `node-pg-migrate` 9.0.1 ya pide `glob` ~14.0.0.
   - `@typescript-eslint/no-unsafe-class-instance-assignment`, apagada para `apps/api`, hasta que NestJS declare sus opciones como una interfaz (`eslint.config.mjs`, líneas 105-116; #37).
   - Los dos avisos moderados que corrigió el #36, GHSA-3g3m-2fjr-6pw4 (`glob`) y GHSA-g3hv-75wg-m249 (`minimatch`), siguen en 5 caminos de desarrollo: Testcontainers (`archiver`), el plugin de documentación de Storybook, Style Dictionary y `workbox-build`. `pnpm audit --prod` no encuentra ninguno, y el #36 los dejó fuera a propósito.
 - **Herramientas y pruebas, de las revisiones de M1:**
