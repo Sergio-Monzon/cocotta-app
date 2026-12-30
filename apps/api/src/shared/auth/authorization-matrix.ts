@@ -78,4 +78,6 @@ export const AUTHORIZATION_MATRIX: readonly AuthorizationEntry[] = [
   // never added, and nothing says whether it exists.
   { method: 'GET', path: '/recipes/{id}/collections', access: 'verified' },
   { method: 'PATCH', path: '/recipes/{id}/collections', access: 'verified' },
+  // The marks of the session (ADR-0021): on a public recipe or its own, and only its own marks.
+  { method: 'POST', path: '/recipes/{id}/marks', access: 'verified' },
 ];

@@ -27,6 +27,7 @@ import {
   type PublicCollections,
 } from '../../src/collections/application/ports/public-collections.js';
 import { AppModule } from '../../src/app.module.js';
+import { MARK_STORE, type MarkStore } from '../../src/marks/application/ports/mark-store.js';
 import {
   DISCARDED_PHOTOS,
   type DiscardedPhotos,
@@ -59,6 +60,7 @@ import {
 import { fakeAccountSettingsStore } from './account-settings-fakes.js';
 import { fakeCollectionRepository, fakePublicCollections } from './collection-fakes.js';
 import { fakeAccounts, fakeIdentity } from './fakes.js';
+import { fakeMarkStore } from './mark-fakes.js';
 import { fakeDiscardedPhotos, fakeObjectStorage, fakePhotoUploads } from './photo-fakes.js';
 import { fakePublicRecipes } from './public-recipe-fakes.js';
 import { fakeRecipeRepository } from './recipe-fakes.js';
@@ -84,6 +86,7 @@ export function testingAppModule({
   publicRecipes = fakePublicRecipes(),
   collections = fakeCollectionRepository().repository,
   publicCollections = fakePublicCollections(),
+  marks = fakeMarkStore().store,
   storage = fakeObjectStorage().storage,
   discarded = fakeDiscardedPhotos().discarded,
   uploads = fakePhotoUploads().uploads,
@@ -99,6 +102,7 @@ export function testingAppModule({
   publicRecipes?: PublicRecipes;
   collections?: CollectionRepository;
   publicCollections?: PublicCollections;
+  marks?: MarkStore;
   storage?: ObjectStorage;
   discarded?: DiscardedPhotos;
   uploads?: PhotoUploads;
@@ -140,6 +144,8 @@ export function testingAppModule({
       .useValue(collections)
       .overrideProvider(PUBLIC_COLLECTIONS)
       .useValue(publicCollections)
+      .overrideProvider(MARK_STORE)
+      .useValue(marks)
       .overrideProvider(DISCARDED_PHOTOS)
       .useValue(discarded)
       .overrideProvider(PHOTO_UPLOADS)

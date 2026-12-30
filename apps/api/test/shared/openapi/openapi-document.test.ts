@@ -6,6 +6,7 @@ import {
   collectionRequestSchema,
   collectionResponseSchema,
   healthResponseSchema,
+  markResponseSchema,
   ingredientSearchResponseSchema,
   meResponseSchema,
   publicCollectionListResponseSchema,
@@ -359,6 +360,30 @@ describe('createOpenApiDocument', () => {
         content: { 'application/json': { schema: ERROR } },
       });
     }
+  });
+
+  it('describes the mark of the session with its contract and its errors', async () => {
+    const document = await createOpenApiDocument(documentedApi());
+
+    const operation = document.paths['/recipes/{id}/marks']?.post;
+    expect(Object.keys(operation?.responses ?? {}).sort()).toEqual([
+      '201',
+      '401',
+      '403',
+      '404',
+      '409',
+      '429',
+      '503',
+    ]);
+    // The day comes from the clock of the API, never from the request.
+    expect(operation?.requestBody).toBeUndefined();
+    expect(operation?.responses['201']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: markResponseSchema['~standard'].jsonSchema.output({ target: 'openapi-3.0' }),
+        },
+      },
+    });
   });
 
   it('describes the collections of the session with their contracts and their errors', async () => {
