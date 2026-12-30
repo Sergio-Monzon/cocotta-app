@@ -46,11 +46,20 @@ const OR = words('o u');
 const ARTICLES = words('los las unos unas');
 /** ADR-0020 § 2: after one of these, it is not something to wait for from now on. */
 const NOT_A_WAIT = words(
-  'aguanta aguantan cada conserva dura duran falta faltan falte falten hace primer primera primeras primero primeros ultima ultimas ultimo ultimos',
+  'aguanta aguantan cada conserva dura duran falta faltan falte falten hace primer primera primeras primero primeros queda quedan quede queden ultima ultimas ultimo ultimos',
 );
 /** What can stand between one of those and its time, as in «aguanta bien hasta 4 horas». */
 const FILLERS = words('aproximadamente bien como de el entre hasta la las los unas unos');
 const STARTS_AND_ENDS = words('acabar comer comenzar empezar que servir terminar usar');
+/** «Pasados los 20 minutos» repeats a time of before, but «pasados 20 minutos» is a new one. */
+const AFTER = words(
+  'cumplida cumplidas cumplido cumplidos despues pasada pasadas pasado pasados pase pasen tras transcurrida transcurridas transcurrido transcurridos',
+);
+const THE_SAME = words('el esa esas ese esos esta estas este estos la las los');
+/** After one of these, «5 minutos antes de servir» is how long to wait, and not when to do something. */
+const RESTS = words(
+  'atemperar descansa descansar descanse descansen durante enfria enfriar enfrie enfrien macera macerar macere maceren marina marinar marine marinen por refrigera refrigerar refrigere refrigeren reposa reposar repose reposen templar',
+);
 const IN_ADVANCE = words('adelanto antelacion antemano');
 const WEIGHTS = words('kg kilo medio');
 
@@ -115,11 +124,27 @@ function continuesNumber(tokens: readonly Token[], at: number): boolean {
   );
 }
 
+/** «Pasados los 20 minutos» or «después de esa media hora», which another timer already counted. */
+function repeatsTime(tokens: readonly Token[], at: number): boolean {
+  if (!THE_SAME.has(wordAt(tokens, at - 1))) return false;
+  return AFTER.has(wordAt(tokens, wordAt(tokens, at - 2) === 'de' ? at - 3 : at - 2));
+}
+
+/** «Deja reposar al menos 5 minutos», whatever comes next. */
+function asksToRest(tokens: readonly Token[], at: number): boolean {
+  let before = at - 1;
+  while (FILLERS.has(wordAt(tokens, before))) before -= 1;
+  if (wordAt(tokens, before) === 'menos') {
+    before -= wordAt(tokens, before - 1) === 'lo' ? 3 : 2;
+  }
+  return RESTS.has(wordAt(tokens, before));
+}
+
 /** ADR-0020 § 2: whether it is something to wait for from now on, by the words around it. */
 function isWait(tokens: readonly Token[], at: number, next: number): boolean {
   let before = at - 1;
   while (FILLERS.has(wordAt(tokens, before))) before -= 1;
-  if (NOT_A_WAIT.has(wordAt(tokens, before))) return false;
+  if (NOT_A_WAIT.has(wordAt(tokens, before)) || repeatsTime(tokens, at)) return false;
   // «En menos de 5 minutos», but not «al menos 5 minutos».
   if (wordAt(tokens, before) === 'menos' && wordAt(tokens, before + 1) === 'de') return false;
 
@@ -130,10 +155,14 @@ function isWait(tokens: readonly Token[], at: number, next: number): boolean {
     case 'menos':
       return false;
     case 'antes':
+      if (asksToRest(tokens, at)) return true;
       return !(
+        // «Una hora antes de asar, …».
+        PAUSES.has(wordAt(tokens, at - 1)) ||
         PAUSES.has(second) ||
         second === 'del' ||
-        (second === 'de' && STARTS_AND_ENDS.has(third))
+        (second === 'de' && STARTS_AND_ENDS.has(third)) ||
+        wordAt(tokens, next + 3) === 'preparacion'
       );
     case 'de':
       return !IN_ADVANCE.has(second);
@@ -170,7 +199,7 @@ export function stepTimes(text: string): StepTime[] {
 const LAST_WORD = /(?:[\p{L}\p{M}]+|[\d½¼¾]+)$/u;
 /** What comes next decides, as in «15 minutos antes de empezar» and «antes de cortar». */
 const UNDECIDED = /\bantes(?:\s+de)?\s*$/iu;
-const FINISHED = words('minuto minutos hora horas segundo segundos');
+const FINISHED = words('minuto minutos hora horas segundos');
 
 /**
  * The same while someone writes. The last word does not count until something follows it, or «4 huevos»
