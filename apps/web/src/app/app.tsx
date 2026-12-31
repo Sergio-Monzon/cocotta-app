@@ -30,7 +30,7 @@ import {
   EDIT_COLLECTION_PATH,
   NEW_COLLECTION_PATH,
 } from '../features/collections/collection-routes';
-import { COOK_PATH } from '../features/cooking/cook-routes';
+import { COOK_PATHS } from '../features/cooking/cook-routes';
 import { CardBack } from '../features/recipes/card-back';
 import { HomeContainer } from '../features/recipes/home-container';
 import {
@@ -264,7 +264,7 @@ interface PageProps {
 }
 
 function Page({ header, sheet, children }: PageProps) {
-  const [cooking] = useRoute(COOK_PATH);
+  const [cooking] = useRoute(COOK_PATHS);
   return (
     <div className={cooking ? styles.cooking : styles.page}>
       {cooking ? sheet : header}
@@ -541,11 +541,12 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             <RecipePage id={id} client={apiClient} reportError={reportError} />
                           )}
                         </Route>
-                        {/* «Cocinar ahora» (S3 of M5), for whoever can see the recipe. */}
-                        <Route path={COOK_PATH}>
-                          {({ id = '' }) => (
+                        {/* «Cocinar ahora» and its end (S3 and S8 of M5), for whoever can see the recipe. */}
+                        <Route path={COOK_PATHS}>
+                          {({ id = '', end }) => (
                             <CookPage
                               id={id}
+                              ended={end !== undefined}
                               client={apiClient}
                               reportError={reportError}
                               accessibilitySheet={accessibilitySheet}

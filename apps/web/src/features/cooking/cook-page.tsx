@@ -10,8 +10,17 @@ import type { AccessibilitySheetOpener } from '../accessibility-settings/accessi
 import { RecipeUnavailableView } from '../recipes/public-recipe-view';
 import { recipeHref } from '../recipes/recipe-routes';
 import { RecipeNoticeView } from '../recipes/recipe-view';
+import { CookEndView } from './cook-end-view';
 import { CookHeader } from './cook-header';
-import { cookHref, openedFromRecipe, stepFrom, stepState } from './cook-routes';
+import {
+  behindTheEnd,
+  cookDoneHref,
+  cookHref,
+  doneState,
+  openedFromRecipe,
+  stepFrom,
+  stepState,
+} from './cook-routes';
 import { CookStepView } from './cook-step-view';
 import styles from './cook.module.css';
 import { useCookRecipe } from './use-cook-recipe';
@@ -19,6 +28,8 @@ import { useCookRecipe } from './use-cook-recipe';
 interface CookPageProps {
   /** The id of the recipe, from the address. */
   id: string;
+  /** Whether the address is the one of the end. */
+  ended: boolean;
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
@@ -27,7 +38,7 @@ interface CookPageProps {
 }
 
 /**
- * «Cocinar ahora» at `/recipes/:id/cook` (S3 of M5), for whoever can see the recipe, with a
+ * «Cocinar ahora» at `/recipes/:id/cook` (S3 and S8 of M5), for whoever can see the recipe, with a
  * session or without it. Until the page knows the session it shows nothing, as `RecipePage`, and another
  * recipe or another person starts from nothing.
  */
@@ -42,10 +53,12 @@ export function CookPage(props: CookPageProps) {
 
 /**
  * The step on screen is in the entry of the history, so it stays when the page loads again, and all of
- * them are one entry: «Atrás» of the phone leaves to the recipe.
+ * them are one entry: «Atrás» of the phone leaves to the recipe. The end is an entry of its own, from
+ * which it comes back to the last step.
  */
 function Cook({
   id,
+  ended,
   client,
   reportError,
   accessibilitySheet,
@@ -78,6 +91,31 @@ function Cook({
   const { title, steps } = load.recipe;
   if (steps.length === 0) return <Redirect to={recipeHref(id)} replace />;
 
+  if (ended) {
+    const behind = behindTheEnd(state);
+    return (
+      <>
+        <CookEndView
+          title={title}
+          onBack={() => {
+            if (behind.steps) window.history.back();
+            else {
+              navigate(cookHref(id), {
+                replace: true,
+                state: stepState(undefined, steps.length - 1),
+              });
+            }
+          }}
+          onLeave={() => {
+            if (behind.recipe) window.history.go(-2);
+            else navigate(recipeHref(id), { replace: true });
+          }}
+        />
+        <ArrivalHeard key="end" arrived />
+      </>
+    );
+  }
+
   const step = stepFrom(state, steps.length);
   const goTo = (next: number) => {
     navigate(cookHref(id), { replace: true, state: stepState(state, next) });
@@ -89,11 +127,14 @@ function Cook({
         steps={steps}
         step={step}
         onStep={goTo}
-        onEnd={leave}
+        onEnd={() => {
+          navigate(cookDoneHref(id), { state: doneState(state) });
+        }}
         onLeave={leave}
         onAccessibility={accessibilitySheet.open}
       />
       <ArrivalHeard
+        key="steps"
         arrived
         says={intl.formatMessage(
           { id: 'cocinar.paso.a11y' },

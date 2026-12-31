@@ -4,7 +4,7 @@ import { signUpVerified } from '../support/accounts';
 import { WEB_URL } from '../support/environment';
 import { recipesOf } from '../support/recipes';
 
-// «Cocinar ahora» (S3 of M5), without a session, on a recipe that the API of Compose has. The rest of
+// «Cocinar ahora» (S3 and S8 of M5), without a session, on a recipe that the API of Compose has. The rest of
 // its rules are in the tests of the web; here, what only a browser has: its history, the size of the text
 // and what stays in sight.
 test.use({ serviceWorkers: 'block' });
@@ -45,6 +45,14 @@ test('goes through the steps with the keyboard, and leaves nothing of them behin
   await expect(title).toHaveText('Paso 2 de 2');
 
   await end.press('Enter');
+  await expect(title).toHaveText('Has terminado');
+  await expect(title).toBeFocused();
+  await expect(page).toHaveTitle('Has terminado: Croquetas paso a paso · Cocotta');
+  await page.goBack();
+  await expect(title).toHaveText('Paso 2 de 2');
+  await page.goForward();
+
+  await page.getByRole('button', { name: 'Volver a la receta' }).click();
   await expect(title).toHaveText('Croquetas paso a paso');
   await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
   await owner.unpublish(id);
@@ -82,6 +90,8 @@ test('fits in a narrow phone with the text at 200 %', async ({ page, request }) 
   });
   await next.click();
   await expect(page.getByText('Sirve.', { exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Has terminado');
   expect(await overflow()).toBeLessThanOrEqual(0);
   await owner.unpublish(id);
 });

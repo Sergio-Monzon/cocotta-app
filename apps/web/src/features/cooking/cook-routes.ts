@@ -1,17 +1,26 @@
 import { recipeHref } from '../recipes/recipe-routes';
 
-// The addresses of «Cocinar ahora» (S3 of M5), and what their entries of the history carry: which
+// The addresses of «Cocinar ahora» (S3 and S8 of M5), and what their entries of the history carry: which
 // step is on screen and whether the page of the recipe is behind. Never anything about the recipe.
 
-/** The steps of a recipe. */
-export const COOK_PATH = /^\/recipes\/(?<id>[^/]+)\/cook\/?$/iu;
+/**
+ * The steps of a recipe and the screen at their end. They are one route, so that going from one to the
+ * other, also with «Atrás», asks for nothing again.
+ */
+export const COOK_PATHS = /^\/recipes\/(?<id>[^/]+)\/cook(?:\/(?<end>done))?\/?$/iu;
 
 /** The address of the steps of a recipe. */
 export function cookHref(id: string): string {
   return `${recipeHref(id)}/cook`;
 }
 
+/** The address of the screen at the end. */
+export function cookDoneHref(id: string): string {
+  return `${cookHref(id)}/done`;
+}
+
 const FROM_RECIPE = 'cook-from-recipe';
+const FROM_STEPS = 'cook-done-from-steps';
 
 /** The state of the entry of the steps that «Cocinar ahora» opens: the page of the recipe is one back. */
 export const COOK_FROM_RECIPE_STATE = Object.freeze({ cocotta: FROM_RECIPE });
@@ -34,4 +43,18 @@ export function stepFrom(state: unknown, steps: number): number {
   if (typeof state !== 'object' || state === null || !('step' in state)) return 0;
   // Its author may have taken some out since.
   return Number.isInteger(state.step) ? Math.min(Math.max(state.step as number, 0), steps - 1) : 0;
+}
+
+/** The state of the entry of the end that «Terminar» opens: the steps are one back. */
+export function doneState(steps: unknown) {
+  return { cocotta: FROM_STEPS, recipe: openedFromRecipe(steps) };
+}
+
+/** How many entries of the history the end has behind it, up to the steps and up to the recipe. */
+export function behindTheEnd(state: unknown): {
+  readonly steps: boolean;
+  readonly recipe: boolean;
+} {
+  const steps = has(state, FROM_STEPS);
+  return { steps, recipe: steps && (state as { recipe?: unknown }).recipe === true };
 }

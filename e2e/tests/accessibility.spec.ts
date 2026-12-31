@@ -526,6 +526,13 @@ const STATES = [
     },
   },
   {
+    name: 'at the end of a recipe (u2 of M5)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}/cook/done`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Has terminado');
+    },
+  },
+  {
     name: 'in the form of a recipe, with what is missing (rc7 to rc9)',
     async reach(page: Page) {
       await reachRecipes(page, '/recipes/new');

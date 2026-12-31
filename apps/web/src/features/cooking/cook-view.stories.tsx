@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
+import { CookEndView } from './cook-end-view';
 import { CookStepView } from './cook-step-view';
 
-// «Cocinar ahora» (S3 of M5): a step alone on the screen. `pnpm test:stories` passes axe
+// «Cocinar ahora» (S3 and S8 of M5): a step alone on the screen, and the end. `pnpm test:stories` passes axe
 // over each one in the four themes.
 
 const STEPS = [
@@ -65,4 +66,11 @@ export const LargeText: Story = {
       delete document.documentElement.dataset.textScale;
     };
   },
+};
+
+/** u2, before marking the recipe as cooked. */
+export const End: Story = {
+  render: ({ title }) => (
+    <CookEndView title={title} onBack={() => undefined} onLeave={() => undefined} />
+  ),
 };
