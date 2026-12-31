@@ -45,6 +45,11 @@ export function stepFrom(state: unknown, steps: number): number {
   return Number.isInteger(state.step) ? Math.min(Math.max(state.step as number, 0), steps - 1) : 0;
 }
 
+/** Whether the person was already cooking in that entry, on a step or at the end, and did not just arrive. */
+export function hasBegun(state: unknown): boolean {
+  return (typeof state === 'object' && state !== null && 'step' in state) || has(state, FROM_STEPS);
+}
+
 /** The state of the entry of the end that «Terminar» opens: the steps are one back. */
 export function doneState(steps: unknown) {
   return { cocotta: FROM_STEPS, recipe: openedFromRecipe(steps) };

@@ -6,6 +6,7 @@ import { CODES } from '../../shared/errors/codes';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { forgetCopy } from '../cooking/cook-copy';
 import { forgetAllUnsaved } from '../recipes/unsaved-recipes';
 
 /** Where the person goes once signed out: an address of c1, and the state of the history for it. */
@@ -33,7 +34,8 @@ export interface SignOut {
  * still goes on to `to`, which only a screen that is still there could not reach otherwise.
  *
  * The recipes that the person did not save go from this browser with their session (D-FORMRECOVERY),
- * unless `comingBack`: when the session expired, what they were writing is what they come back for.
+ * unless `comingBack`: when the session expired, what they were writing is what they come back for. The
+ * copy of a recipe that they were cooking always goes (ADR-0020 § 4).
  */
 export function useSignOut(
   reportError?: ReportHandledError,
@@ -58,6 +60,7 @@ export function useSignOut(
       if (onScreen.current) setState({ leaving: false, failed: true });
       return;
     }
+    forgetCopy();
     if (!comingBack) forgetAllUnsaved(account);
     navigate(to.href, { replace: true, state: to.state });
   }

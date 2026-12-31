@@ -5,6 +5,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { emptyDraft } from '../../../src/features/recipes/recipe-draft';
+import { copyOf, keepCopy } from '../../../src/features/cooking/cook-copy';
 import {
   forgetAllUnsaved,
   keepUnsaved,
@@ -63,6 +64,7 @@ describe('useSignOut', () => {
   ] as const)('%s the recipes that were not saved', async (_, options, left) => {
     keepUnsaved(FAKE_UID, { key: 'a', recipeId: null, draft: emptyDraft() });
     const { hook } = await signOutHook(undefined, options);
+    keepCopy({ id: 'r', account: FAKE_UID, title: 'Tarta', steps: ['Bate.'] });
     expect(unsavedRecipes(FAKE_UID)).toHaveLength(1);
 
     await act(async () => {
@@ -71,6 +73,8 @@ describe('useSignOut', () => {
     });
 
     expect(unsavedRecipes(FAKE_UID)).toHaveLength(left);
+    // ADR-0020 § 4, whoever comes back.
+    expect(copyOf('r', FAKE_UID)).toBeUndefined();
     forgetAllUnsaved(FAKE_UID);
   });
 

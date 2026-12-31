@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { App } from '../../../src/app/app';
 import { createApiClient } from '../../../src/shared/api/client';
 import { createSession } from '../../../src/shared/session/session';
-import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
+import { FAKE_UID, fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
 // «Cocinar ahora» (S3 and S8 of M5): one step on each screen, and the screen at the end. It opens from
 // the page of a recipe, one's own or a public one, in the whole app, because it has its own header.
@@ -72,7 +72,9 @@ async function open(
       return answers[key]?.() ?? new Promise<Response>(() => undefined);
     }),
   );
-  window.history.pushState(state, '', path);
+  // The same address is the same page again, as when it loads once more.
+  if (window.location.pathname === path) window.history.replaceState(state, '', path);
+  else window.history.pushState(state, '', path);
   const identity = fakeIdentity();
   const session = createSession(() => Promise.resolve(identity.auth));
   render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
@@ -142,6 +144,7 @@ describe('«Cocinar ahora»', () => {
     vi.unstubAllGlobals();
     delete window.cocottaAccessibility;
     window.history.replaceState(null, '', '/');
+    sessionStorage.clear();
   });
 
   describe('on the page of the recipe', () => {
@@ -400,6 +403,111 @@ describe('«Cocinar ahora»', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Mi pollo' });
       expect(window.location.pathname).toBe(RECIPE);
+    });
+  });
+
+  // ADR-0020 § 4: a change of its author does not move the steps of whoever is cooking.
+  describe('with the copy of the steps', () => {
+    const CHANGED = { ...THEIRS, steps: ['Otra cosa.', 'Y otra.'] };
+    const KEY = 'cocotta.cooking';
+    /** Closes the page without saying goodbye, as the browser does: what the tab keeps, stays. */
+    const close = () => {
+      const kept = sessionStorage.getItem(KEY);
+      cleanup();
+      if (kept !== null) sessionStorage.setItem(KEY, kept);
+    };
+    const reload = async (answers?: Record<string, Answer>, who?: 'in' | 'out') => {
+      const { pathname } = window.location;
+      const state: unknown = window.history.state;
+      close();
+      return open(pathname, answers, who, state);
+    };
+
+    it.each([0, 1])('has the same steps when the page loads again on step %i', async (moves) => {
+      await start();
+      for (let move = 0; move < moves; move += 1) press('Siguiente');
+
+      const { requests } = await reload({ [PUBLIC]: json(CHANGED) });
+
+      expect((await title()).textContent).toBe(`Paso ${String(moves + 1)} de 3`);
+      expect(screen.getByText(STEPS[moves] ?? '')).toBeDefined();
+      expect(requests).not.toContain(PUBLIC);
+    });
+
+    it('has them at the end too, and goes back to them', async () => {
+      await start();
+      press('Siguiente');
+      press('Siguiente');
+      press('Terminar');
+      await screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+
+      await reload({ [PUBLIC]: json(CHANGED) });
+
+      press('Atrás, al último paso');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Paso 3 de 3' })).toBeDefined();
+    });
+
+    it('goes away with «Salir», and cooking again takes the steps that there are now', async () => {
+      await start();
+      press('Siguiente');
+      expect(sessionStorage).toHaveLength(1);
+
+      press('Salir');
+
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+      expect(sessionStorage).toHaveLength(0);
+    });
+
+    // Someone who wrote another address over this one never said goodbye.
+    it('is not used when cooking starts again, nor for another recipe', async () => {
+      await start();
+      press('Siguiente');
+      close();
+
+      await open(COOK, { [PUBLIC]: json(CHANGED) }, 'out', { cocotta: 'cook-from-recipe' });
+      expect((await title()).textContent).toBe('Paso 1 de 2');
+
+      const other = ID.replace('6f', '7a');
+      close();
+      await open(
+        `/recipes/${other}/cook`,
+        { [`GET /public/recipes/${other}`]: json({ ...CHANGED, id: other, steps: ['Una.'] }) },
+        'out',
+        { step: 0 },
+      );
+      expect(screen.getByText('Una.')).toBeDefined();
+    });
+
+    it('is not for another person in the same tab', async () => {
+      await start({ [OWN]: json(MINE) }, 'in');
+      expect(sessionStorage.getItem(KEY)).toContain(FAKE_UID);
+
+      const { requests } = await reload({ [PUBLIC]: missing }, 'out');
+
+      expect((await title()).textContent).toBe('Receta no disponible');
+      expect(requests).toContain(PUBLIC);
+    });
+
+    it.each(['{', '{"id":"x"}', JSON.stringify({ id: ID, account: null, title: 'a', steps: [] })])(
+      'asks for the recipe when the copy cannot be read: %s',
+      async (kept) => {
+        sessionStorage.setItem(KEY, kept);
+        await open(COOK, undefined, 'out', { step: 1 });
+
+        expect((await title()).textContent).toBe('Paso 2 de 3');
+      },
+    );
+
+    it('is only lost in a browser without storage', async () => {
+      const full = () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      };
+      vi.stubGlobal('sessionStorage', { getItem: full, setItem: full, removeItem: full });
+
+      await start();
+      press('Siguiente');
+
+      expect((await title()).textContent).toBe('Paso 2 de 3');
     });
   });
 
