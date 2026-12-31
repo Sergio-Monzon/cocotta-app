@@ -22,5 +22,17 @@ type Story = StoryObj<typeof meta>;
 
 export const AtRest: Story = {};
 
-/** At the end of «Cocinar ahora», after marking the recipe (u3). */
+/** At the end of «Cocinar ahora», after marking the recipe (u3). It moves once. */
 export const Celebrating: Story = { args: { celebrates: 'full' } };
+
+/** On the page of the recipe (f3), 72 px wide. */
+export const CelebratingBriefly: Story = {
+  args: { celebrates: 'brief' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 72 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};

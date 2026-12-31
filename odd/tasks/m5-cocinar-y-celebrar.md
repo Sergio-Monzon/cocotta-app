@@ -143,3 +143,4 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **Dónde:** `shared/ui/atoms/cocotte/`. Es el dibujo de la marca, con sus colores propios en todos los temas; una prueba lo compara con la copia del archivo original.
   - **Tamaños aprobados:** 150 px en vertical (u2), 120 px con el móvil tumbado y 80 px si mide hasta 376 px de alto. No sale con la letra desde el 150 %, ni en ventanas muy bajas, donde quitaría sitio a los botones (S10).
   - **Accesibilidad:** es decorativa y los lectores de pantalla no la nombran.
+  - **El movimiento:** solo CSS, una vez, en 900 ms la completa y 600 ms la breve, con los tokens de G1. Comparado en nueve momentos con la prueba de concepto aprobada, la mayor diferencia es de 0,1 px. Con «reducir movimiento» solo se ve la pose final. Las pantallas que celebran llegan con los PR 6 y 8 de L13.

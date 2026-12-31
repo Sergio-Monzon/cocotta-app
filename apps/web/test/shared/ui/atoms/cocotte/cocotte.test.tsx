@@ -35,6 +35,8 @@ describe('Cocotte', () => {
   ] as const)('is drawn exactly as the brand drew $file ($celebrates)', ({ celebrates, file }) => {
     const drawn = render(<Cocotte celebrates={celebrates} />).container.querySelector('svg');
     const pose = source(file);
+    // Its handles at rest, which only its movement shows.
+    for (const extra of drawn?.querySelectorAll('[data-only-moving]') ?? []) extra.remove();
 
     expect(drawn?.getAttribute('viewBox')).toBe(pose.getAttribute('viewBox'));
     expect([...(drawn?.children ?? [])].map(shape)).toEqual([...pose.children].map(shape));
