@@ -129,3 +129,13 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **La copia** se guarda al empezar y se borra al salir, al cerrar la sesión y al borrar la cuenta (ADR-0020 § 4). Dura lo que la pestaña. **Por revisar con los temporizadores (PR 10):** si su hora de fin necesita durar más que ella.
   - **Pruebas primero en rojo:** 8 de las 15 nuevas; las otras 7 comprueban lo que no debe cambiar. Con la máquina cargada salió un fallo real: un «Siguiente» muy rápido volvía al paso 1. Corregido.
   - **Sin probar:** un móvil real. En iPhone, la pantalla encendida con la aplicación instalada depende de la versión de iOS.
+- **L16** · 2026-12-31 · **«Cocinar ahora» con el móvil tumbado (T6, PR 3 de L13).**
+  - **El problema, medido:** con el móvil tumbado (844 × 390) y un paso largo o el texto al 200 %, «Siguiente» quedaba fuera de la pantalla.
+  - **Primer intento, rechazado:** las dos columnas de G2 § 12 (lámina s1d). El PO, al verlas: «Veo raro como queda en el movil doblado. Crea una sesion y delegalo en los agentes de diseño y accesibilidad».
+  - **El estudio:** cinco agentes de diseño y tres de accesibilidad puntuaron cinco opciones. Las dos columnas construidas, un 4,0; las tres franjas a todo el ancho, un 8,3. El PO rechazó el cierre a la izquierda («Me gustan las propuestas excepto la de terminar se de raro y mal todo a la izquierda»), que se rehízo centrado (8,4).
+  - **Aprobado por el PO:** «Apruebo la propuesta». Contradice la lámina s1d y las dos columnas de G2 § 12, que hay que corregir en la guía de marca.
+  - **Cuándo sale:** en ventanas más anchas que altas, de hasta 480 px de alto y desde 560 px de ancho. El vertical y el zoom del 400 %, donde nada queda fijo, no cambian.
+  - **Va en tres PR:** los pasos, la barra que dice cuánto queda por leer y el cierre. Lo dibujado para el temporizador, la cocotte y «Marcar como cocinada» llegará con ellos.
+  - **Pulido al construir, sin puntuar:** la flecha de «Atrás», cuando va sola, mide 24 px, y el fondo del pie se alarga 2 px para que no asome texto por debajo. El PO sabía lo de la flecha.
+  - **Sin llegar a AAA:** el contraste de «Siguiente» (5,5:1; 1.4.6 pide 7:1, y los temas de más contraste sí llegan) y el interlineado del paso (1.4.8).
+  - **Sin probar:** un móvil real y un lector de pantalla.
