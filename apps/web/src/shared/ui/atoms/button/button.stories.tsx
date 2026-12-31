@@ -57,6 +57,23 @@ export const Serious: Story = {
   ),
 };
 
+/** The compact mode of G2 § 12: «Atrás» of «Cocinar ahora» is its icon, and keeps its name. */
+export const CompactIcon: Story = {
+  args: {
+    variant: 'secondary',
+    size: 'cook',
+    labelId: 'cocinar.atras',
+    icon: 'atras',
+    compactIcon: true,
+  },
+  beforeEach: () => {
+    document.documentElement.dataset.textScale = 'compact';
+    return () => {
+      delete document.documentElement.dataset.textScale;
+    };
+  },
+};
+
 /** The three heights of G1: 44, 52 and 60 px, the last one for «Cocinar ahora». */
 export const Sizes: Story = {
   render: () => (

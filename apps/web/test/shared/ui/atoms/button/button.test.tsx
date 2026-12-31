@@ -123,6 +123,18 @@ describe('Button', () => {
     });
   });
 
+  // G2 § 12, as «Atrás» of «Cocinar ahora».
+  it('shows only its icon in the compact mode when asked, and keeps its name', () => {
+    const button = renderButton(<Button labelId="cocinar.atras" icon="atras" compactIcon />);
+
+    expect(screen.getByRole('button', { name: 'Atrás' })).toBe(button);
+    expect(button.querySelector(':scope > span')?.textContent).toBe('Atrás');
+    const hidden = declared('[data-text-scale="compact"] .compactIcon > span');
+    expect(hidden?.getPropertyValue('position')).toBe('absolute');
+    // Never `display: none`, which would take the name away.
+    expect(hidden?.getPropertyValue('display')).toBe('');
+  });
+
   it('is not marked inactive when it is active', () => {
     expect(renderButton(<Button labelId="comun.cancelar" />).hasAttribute('aria-disabled')).toBe(
       false,

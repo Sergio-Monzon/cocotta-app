@@ -14,6 +14,27 @@
   letter-spacing: var(--cc-typography-h1-letter-spacing);
 }
 
+.label {
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+.display {
+  font-family: var(--cc-typography-display-font-family);
+  font-size: var(--cc-typography-display-font-size-fluid);
+  font-weight: var(--cc-typography-display-font-weight);
+  line-height: var(--cc-typography-display-line-height);
+  letter-spacing: var(--cc-typography-display-letter-spacing);
+}
+
+/* At its own size, a long word would not fit in a narrow phone (u14 of M5). */
+[data-text-scale='compact'] .display {
+  font-size: var(--cc-typography-h1-font-size-fluid);
+}
+
 /*
  * The code brings the focus here after a change of screen (ADR-0012). Whoever moves with the
  * keyboard sees where it went: G1 § 3.5's ring, 3 px wide in the two 7:1 themes.

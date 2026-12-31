@@ -8,15 +8,20 @@ import styles from './arrival-heard.module.css';
  * screen reader would hear nothing more. When the title has taken the focus, that already says it.
  *
  * It stays on the page from before the title, because a live region only announces what changes in it.
+ *
+ * With `says`, it says that instead of the title, and again each time that it changes, as the steps of a
+ * recipe do under the same title.
  */
-export function ArrivalHeard({ arrived }: { arrived: boolean }) {
+export function ArrivalHeard({ arrived, says }: { arrived: boolean; says?: string }) {
   const [heard, setHeard] = useState('');
   useEffect(() => {
     if (!arrived) return;
     // The only `h1` of the page, which took the focus, if it had to, before this effect.
     const title = document.querySelector('h1');
-    if (title !== null && title !== document.activeElement) setHeard(title.textContent);
-  }, [arrived]);
+    if (title === null) return;
+    // Empty when the title says it, so that the same text can be said again later.
+    setHeard(title === document.activeElement ? '' : (says ?? title.textContent));
+  }, [arrived, says]);
   return (
     <p role="status" className={styles.heard}>
       {heard}

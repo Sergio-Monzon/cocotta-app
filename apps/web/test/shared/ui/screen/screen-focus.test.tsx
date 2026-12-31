@@ -110,6 +110,22 @@ describe('ScreenFocus and ScreenTitle', () => {
     expect(scrolled).not.toHaveBeenCalled();
   });
 
+  // As a step of a recipe, whose title is its number (ACC-4).
+  it('says after the title the text that describes it', () => {
+    render(
+      <AppIntlProvider>
+        <ScreenFocus>
+          <ScreenTitle look="label" describedBy="step">
+            Step 1
+          </ScreenTitle>
+          <p id="step">Stir.</p>
+        </ScreenFocus>
+      </AppIntlProvider>,
+    );
+
+    expect(title('Step 1').getAttribute('aria-describedby')).toBe('step');
+  });
+
   it('take the page to the top and the focus to the title of the new screen', () => {
     const location = renderScreens('/');
     screen.getByRole('button').focus();

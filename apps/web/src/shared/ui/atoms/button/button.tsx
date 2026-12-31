@@ -21,6 +21,8 @@ interface CommonProps {
   /** Decorative: the label already says what the button does. */
   icon?: IconName;
   iconPosition?: 'start' | 'end';
+  /** Only its icon shows in the compact mode of G2 § 12, and its label is still its name. */
+  compactIcon?: boolean;
   type?: 'button' | 'submit';
   /**
    * Looks inactive and says so, but keeps the focus (G2 § 0.2). Pressing it calls
@@ -53,6 +55,7 @@ export function Button({
   values,
   icon,
   iconPosition = 'start',
+  compactIcon = false,
   type = 'button',
   inactive = false,
   onClick,
@@ -68,9 +71,11 @@ export function Button({
     styles[variant],
     variant === 'serious' ? undefined : styles[size],
     inactive ? styles.inactive : undefined,
+    compactIcon ? styles.compactIcon : undefined,
   ]
     .filter(Boolean)
     .join(' ');
+  const label = intl.formatMessage({ id: labelId }, values);
   const drawing = icon === undefined ? null : <Icon name={icon} />;
 
   return (
@@ -84,7 +89,7 @@ export function Button({
       onClick={inactive ? onInactiveClick : onClick}
     >
       {iconPosition === 'start' && drawing}
-      {intl.formatMessage({ id: labelId }, values)}
+      {compactIcon ? <span>{label}</span> : label}
       {iconPosition === 'end' && drawing}
     </button>
   );
