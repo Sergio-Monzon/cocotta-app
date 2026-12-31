@@ -38,6 +38,8 @@
 - **Solo en el dispositivo:** la hora de fin de cada temporizador y una copia de los pasos, tomada al empezar a cocinar. Se borran al salir y al cerrar la sesión.
 - **Se guarda la hora de fin, no una cuenta atrás.** Un navegador en segundo plano deja de contar, y con la hora de fin el tiempo es correcto al volver.
 - **La copia de los pasos** hace que un cambio del autor no mueva los pasos de quien ya está cocinando.
+  - **Mientras se cocina, manda la copia:** al recargar no se vuelve a pedir la receta, así que también se sigue sin red. Es la excepción a «nunca una respuesta antigua» de [ADR-0002](0002-frontend-react-vite-pwa.md), y solo vale para seguir cocinando: al empezar otra vez se piden los pasos de ahora.
+  - **Dónde:** en `sessionStorage`, con el título y quién cocina, porque puede ser una receta privada. Es de esa pestaña y se va con ella, así que no queda en un ordenador compartido. Elección técnica de Claude (M5, L15).
 
 ## Alternativas
 

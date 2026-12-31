@@ -7,6 +7,7 @@ import { ConfirmDeletionContainer } from '../../../src/features/delete-account/c
 import { confirmationState } from '../../../src/features/delete-account/delete-account-route';
 import { ACCOUNT_DELETED_STATE } from '../../../src/features/sign-in/return-path';
 import { emptyDraft } from '../../../src/features/recipes/recipe-draft';
+import { copyOf, keepCopy } from '../../../src/features/cooking/cook-copy';
 import {
   forgetAllUnsaved,
   keepUnsaved,
@@ -156,6 +157,7 @@ describe('ConfirmDeletionContainer', () => {
 
   it('checks the password, deletes the account and opens c1 with the state of a deleted account', async () => {
     keepUnsaved(FAKE_UID, { key: 'a', recipeId: null, draft: emptyDraft() });
+    keepCopy({ id: 'r', account: FAKE_UID, title: 'Tarta', steps: ['Bate.'] });
     const { fetch, identity } = await openConfirmation();
     write(PASSWORD);
 
@@ -175,6 +177,7 @@ describe('ConfirmDeletionContainer', () => {
     expect(identity.auth.signOut).toHaveBeenCalledOnce();
     // D-FORMRECOVERY: nothing of the account stays in the browser.
     expect(unsavedRecipes(FAKE_UID)).toHaveLength(0);
+    expect(copyOf('r', FAKE_UID)).toBeUndefined();
     forgetAllUnsaved(FAKE_UID);
   });
 

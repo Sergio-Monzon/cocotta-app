@@ -95,3 +95,24 @@ test('fits in a narrow phone with the text at 200 %', async ({ page, request }) 
   expect(await overflow()).toBeLessThanOrEqual(0);
   await owner.unpublish(id);
 });
+
+// ADR-0020 § 4: whoever is cooking keeps their steps.
+test('goes on with its steps when its author hides the recipe', async ({ page, request }) => {
+  const owner = await recipesOf(request, await signUpVerified(request));
+  const id = await owner.create({ steps: ['Derrite.', 'Remueve.'] });
+  await owner.publish(id);
+  const title = page.getByRole('heading', { level: 1 });
+  await page.goto(`/recipes/${id}`);
+  await page.getByRole('link', { name: 'Cocinar ahora' }).click();
+  await expect(title).toHaveText('Paso 1 de 2');
+
+  await owner.unpublish(id);
+  await page.reload();
+
+  await expect(title).toHaveText('Paso 1 de 2');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('Remueve.', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(title).toHaveText('Receta no disponible');
+});

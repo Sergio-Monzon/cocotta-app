@@ -5,6 +5,7 @@ import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useSessionActions } from '../../shared/session/session-provider';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
+import { forgetCopy } from '../cooking/cook-copy';
 import { forgetAllUnsaved } from '../recipes/unsaved-recipes';
 import { ACCOUNT_DELETED_STATE, SIGN_IN_PATH } from '../sign-in/return-path';
 import { deleteAccount, type DeleteAccountFailure } from './delete-account';
@@ -49,6 +50,7 @@ export function useDeleteAccount(
     const outcome = await deleteAccount({ session, client, reportError }, password);
     if (outcome.kind === 'deleted') {
       forgetAllUnsaved(account);
+      forgetCopy();
       // The screen is leaving: it stays held, and deletes nothing more.
       navigate(SIGN_IN_PATH, { replace: true, state: ACCOUNT_DELETED_STATE });
       return;

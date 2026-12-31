@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
 import { Redirect, useLocation } from 'wouter';
 import { useHistoryState } from 'wouter/use-browser-location';
@@ -17,6 +18,7 @@ import {
   cookDoneHref,
   cookHref,
   doneState,
+  hasBegun,
   openedFromRecipe,
   stepFrom,
   stepState,
@@ -44,10 +46,15 @@ interface CookPageProps {
  */
 export function CookPage(props: CookPageProps) {
   const { status } = useSession();
-  const { accountId } = useSessionActions();
+  const account = useSessionActions().accountId() ?? null;
   if (status === 'unknown') return null;
   return (
-    <Cook key={`${props.id} ${accountId() ?? ''}`} {...props} signedOut={status === 'signed-out'} />
+    <Cook
+      key={`${props.id} ${account ?? ''}`}
+      {...props}
+      signedOut={status === 'signed-out'}
+      account={account}
+    />
   );
 }
 
@@ -63,11 +70,22 @@ function Cook({
   reportError,
   accessibilitySheet,
   signedOut,
-}: CookPageProps & { signedOut: boolean }) {
+  account,
+}: CookPageProps & { signedOut: boolean; account: string | null }) {
   const intl = useIntl();
   const [, navigate] = useLocation();
   const state = useHistoryState<unknown>();
-  const { load, retry } = useCookRecipe({ id, client, reportError, signedOut });
+  const begun = hasBegun(state);
+  const { load, retry } = useCookRecipe({ id, client, reportError, signedOut, account, begun });
+  const cooking = load.kind === 'loaded' && load.recipe.steps.length > 0;
+
+  // From here on, a page that loads again goes on cooking, also on the first step. Before the paint: a quick
+  // «Siguiente» would come before a later effect, which would take the person back.
+  useLayoutEffect(() => {
+    if (cooking && !ended && !begun) {
+      navigate(cookHref(id), { replace: true, state: stepState(state, 0) });
+    }
+  }, [cooking, ended, begun, id, navigate, state]);
 
   function leave() {
     if (openedFromRecipe(state)) window.history.back();
