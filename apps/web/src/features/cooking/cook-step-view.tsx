@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { Button } from '../../shared/ui/atoms/button/button';
@@ -6,6 +6,7 @@ import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import { CookHeader } from './cook-header';
 import { CookReadingBar } from './cook-reading-bar';
 import styles from './cook.module.css';
+import { useMoreBelow } from './use-more-below';
 
 /** With more steps than these, nobody can count their marks: the progress is one bar. */
 const MANY_STEPS = 20;
@@ -56,22 +57,7 @@ export function CookStepView({
     else if (document.activeElement === heading) next.current?.focus({ preventScroll: true });
   }, [step, first]);
 
-  const end = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    if (end.current === null) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setMore(entries.at(-1)?.isIntersecting === false);
-      },
-      // A window with a zoom can be left a fraction of a pixel above the end.
-      { rootMargin: '0px 0px 2px' },
-    );
-    observer.observe(end.current);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
+  const { end, more } = useMoreBelow();
 
   return (
     <div ref={screen} className={styles.screen}>

@@ -98,6 +98,41 @@ for (const screen of SCREENS) {
   }
 }
 
+for (const screen of SCREENS) {
+  for (const textScale of [1, 2]) {
+    test.describe(`at the end, on ${screen.name}, with the text at ${String(textScale * 100)} %`, () => {
+      test.use({ viewport: { width: screen.width, height: screen.height } });
+
+      test('has the title and its button together in the middle', async ({ page }) => {
+        await open(page, 'end', textScale);
+        const leave = page.getByRole('button', { name: 'Volver a la receta' });
+        await expect.poll(async () => (await box(leave)).height).toBe(60);
+        const [heading, button, previous] = await Promise.all([
+          box(title(page)),
+          box(leave),
+          box(page.getByRole('button', { name: 'Atrás, al último paso' })),
+        ]);
+        const middle = screen.width / 2;
+        expect(Math.abs(heading.x + heading.width / 2 - middle)).toBeLessThanOrEqual(1);
+        expect(Math.abs(button.x + button.width / 2 - middle)).toBeLessThanOrEqual(1);
+        expect(button.width).toBeGreaterThanOrEqual(250);
+        // Each measure is rounded.
+        const gap = button.y - (heading.y + heading.height);
+        expect(Math.abs(gap - (textScale === 1 ? 20 : 16))).toBeLessThanOrEqual(1);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+        // «Atrás» is where the steps have it, and a second tap on «Terminar» finds nothing.
+        expect(previous).toMatchObject({ x: 16, y: screen.height - 72, height: 60 });
+        const under = await page.evaluate(
+          ([x, y]) => document.elementFromPoint(x, y)?.closest('button') ?? null,
+          [screen.width - 122, screen.height - 42] as const,
+        );
+        expect(under).toBeNull();
+      });
+    });
+  }
+}
+
 // WCAG 1.4.10: a window at 400 % is no phone lying down, and nothing is fixed in it.
 test.describe('on a window at 400 %', () => {
   test.use({ viewport: { width: 320, height: 256 } });
