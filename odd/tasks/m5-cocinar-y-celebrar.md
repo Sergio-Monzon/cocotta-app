@@ -6,35 +6,60 @@
 
 Provisionales. Salen del Plan del TFM de la bóveda (§ 2 y la fila M5, 3,5-4,5 semanas), de las historias ACC-4, COM-2, COM-3 y BRD-1, y de G2 § 0.3, § 4, § 6, § 7, § 9 y § 12. **Lo marcado como «pendiente» lo decide el PO antes de construirlo.**
 
-- **S1 · Alcance** (Plan § 2). «"Cocinar ahora" paso a paso, con varios temporizadores (G2-N12), aviso visual y sonoro, _wake lock_ y el modo compacto al 200 %», marcar y quitar la marca, el contador, las insignias por nivel y la cocotte en web. Fuera: la voz (ACC-5), los comentarios (COM-4), la racha (GRW-1) y la mascota en móvil. Si aprieta el plazo, se quitan las insignias. «"Cocinar ahora" y la cocotte no se tocan».
-- **S2 · Láminas antes que código.** G2 dibuja la aplicación completa, con racha, comentarios y voz, que el TFM no tiene. Hay que volver a dibujar el final de «Cocinar ahora» y las dos celebraciones sin ellos, con sus textos. **Pendiente.**
+- **S1 · Alcance** (Plan § 2). «"Cocinar ahora" paso a paso, con varios temporizadores (G2-N12), aviso visual y sonoro, _wake lock_ y el modo compacto al 200 %», marcar y quitar la marca, el contador, las insignias por nivel y la cocotte en web. Fuera: la voz (ACC-5), los comentarios (COM-4), la racha (GRW-1) y la mascota en móvil. Si aprieta el plazo, se quitan en este orden: las insignias con su aviso de nivel, el saludo y el movimiento de las demás poses (L13). «"Cocinar ahora" y la cocotte no se tocan».
+- **S2 · Láminas antes que código.** G2 dibuja la aplicación completa, con racha, comentarios y voz, que el TFM no tiene. El final de «Cocinar ahora», las dos celebraciones, el contador, las insignias y el saludo siguen el boceto `M5_celebracion.html` de la bóveda, con sus textos (L13). Los códigos u1 a u19, f1 a f16 y x1 a x9 de este documento son sus pantallas.
 - **S3 · «Cocinar ahora»** (ACC-4). Un paso por pantalla. Al cambiar de paso, el lector de pantalla dice su número y su contenido. La pantalla no se apaga mientras está abierto. Hereda los ajustes de accesibilidad y, desde el 150 % de texto, usa el modo compacto (G2 § 12).
 - **S4 · Los temporizadores** (PO-22.1). Uno por paso y varios a la vez. Avanzar no para ninguno. Los de otros pasos se apilan en el pie, dos como mucho, y la lista enseña los demás. Suena uno cada vez, hasta «Parar aviso», y se puede alargar antes y después de que termine. Sus minutos **se leen del texto del paso y se enseñan a quien escribe** (L4 y [ADR-0020](../../docs/adr/0020-temporizadores.md)): la receta no guarda ningún dato nuevo. El temporizador sale preparado y nunca arranca solo.
 - **S5 · El límite de la web.** Un navegador no puede asegurar que suene un temporizador con la pantalla bloqueada o en otra aplicación. La hora de fin se guarda, así que al volver el tiempo es correcto y se avisa de lo que terminó. La interfaz no promete más que eso.
 - **S6 · Marcar como cocinada** (COM-3, PO-22.1). Hace falta sesión. Una marca por receta y día, con el día de la zona horaria de la cuenta, y 15 al día como máximo. La API decide, y rechaza lo demás.
 - **S7 · Quitar la marca** (PO-23.A). Sin plazo mientras sea el mismo día, y 30 minutos más tras la medianoche. La marca se retira y no se borra: sigue contando para el tope de 15, y para nada más.
-- **S8 · La celebración** (PO-8, PO-18 y PO-23.B). La API responde si es completa o breve, en este orden: volver a marcar ese día una receta cuya marca se quitó, breve; alcanzar un nivel, completa; «Cocino a diario», completa solo en la primera marca de la semana; y los demás, completa en la primera de la semana y en cada receta nueva. La semana va de lunes a domingo.
-- **S9 · Contador e insignias** (COM-2 y COM-3). «{n} personas la han cocinado» cuenta personas distintas, sin su autor. Las aportaciones son las recetas cocinadas, cada una una vez, y las propias que son públicas ahora (L8). Niveles con 5, 25 y 100. La marca de una cuenta nueva suma en el momento: la espera de 48 horas de COM-3 **se quita ahora y se vuelve a poner al final del todo** (L6, T12).
-- **S10 · La cocotte** (BRD-1). Las poses y el movimiento de la prueba de concepto, sin JavaScript de animación. Es decorativa, termina siempre en su pose fija y, con «reducir movimiento», solo se ve la pose. No sale en un paso con un alérgeno, ni donde falte sitio, ni en las pantallas serias. Trae también el saludo 17c, que M2 dejó para aquí.
+- **S8 · La celebración** (L13; retira PO-8, PO-18 y la parte de celebración de PO-23.B). **Decide el sitio:** marcar al terminar «Cocinar ahora» enseña siempre la completa, y marcar en la ficha, siempre la breve. No depende de si es la primera vez, de la semana ni de «Cocino a diario». La API solo dice el nivel que se alcanza.
+  - **Al terminar:** «Terminar» lleva a un cierre con la cocotte tranquila, «Has terminado», «Marcar como cocinada» y «Volver a la receta». Al marcar, la cocotte celebra en el mismo sitio, con «Deshacer» y un único botón, «Volver a la receta». Si la receta ya está marcada hoy, no se celebra: «Esta receta ya se ha marcado hoy como cocinada.».
+  - **En la ficha:** «Marcar como cocinada» va tras el último paso, como botón secundario, y la breve sale en su sitio, que ya está reservado. Al volver ese día: «Marcada hoy como cocinada» y «Quitar la marca de hoy».
+  - **El foco:** en el titular de la completa y del cierre, y en el mensaje entero de la breve. «Deshacer» y «Volver a la receta» no responden durante los primeros 500 ms, para que un doble toque no deshaga la marca.
+- **S9 · Contador e insignias** (COM-2 y COM-3). «{n} personas la han cocinado» cuenta personas distintas, sin su autor, y sale solo en la ficha: con 0 no sale nada, y en la propia dice «Otras {n} personas la han cocinado». Las insignias dicen el total y los tres niveles, sin fechas ni lo que falta, y solo las ve su dueño. Las aportaciones son las recetas cocinadas, cada una una vez, y las propias que son públicas ahora (L8). Niveles con 5, 25 y 100. La marca de una cuenta nueva suma en el momento: la espera de 48 horas de COM-3 **se quita ahora y se vuelve a poner al final del todo** (L6, T12).
+- **S10 · La cocotte** (BRD-1). Las poses y el movimiento de la prueba de concepto, sin JavaScript de animación. Es decorativa, se mueve una vez (900 ms la completa y 600 ms la breve), termina siempre en su pose fija y, con «reducir movimiento», solo se ve la pose. Con el texto al 200 % no sale. No sale en un paso con un alérgeno, ni donde falte sitio, ni en las pantallas serias. Trae también el saludo 17c, que M2 dejó para aquí.
 - **S11 · Seguridad y datos.** Las marcas de una persona son suyas: nadie ve qué ha cocinado otra. Una receta privada solo la marca su dueño. Cada endpoint va en la matriz, con su prueba con otra cuenta. Al borrar una cuenta se borran sus marcas, y el contador de cada receta conserva el número sin nadie detrás. Una receta borrada o privada deja de sumar en el nivel de su autor, la privada hasta que se publica otra vez, y quien la cocinó conserva lo suyo (L8 y [ADR-0021](../../docs/adr/0021-marcas-de-cocinada.md)). Lleva `judgment-day`, una ronda, en la regla de las marcas.
 - **S12 · Legal.** P-42 y P-45 a P-50 siguen abiertos, y nadie real entra en la demo.
 
 ## Tasks
 
-El orden es provisional hasta que el PO responda.
+El orden de los PR que faltan está en la tabla del final de esta sección, y lo aprobó el PO (L13).
 
 - [x] T1 — Las decisiones del PO y los ADR: los temporizadores (L4, ADR-0020) y las marcas (L8, ADR-0021), aceptados los dos (S4, S6 a S9 y S11; L9 y L10). Ruta: directa.
-- [ ] T2 — Los bocetos y los textos, con diseño, accesibilidad y la aprobación del PO (S2, S3 y S10). Ruta: directa.
+- [x] T2 — Los bocetos y los textos de la celebración y de lo que la rodea, con diseño, accesibilidad y la aprobación del PO (S2, S8 a S10; L13). Ruta: directa.
 - [x] T3 — El dominio de las marcas: el día, el tope, la celebración y los niveles (S6 a S9). Ruta: directa. Riesgo alto: es la regla que lleva `judgment-day`. Commit `feat(domain)` de las marcas, en `feat/m5-marks-rules` (L7).
 - [x] T4 — Marcar y quitar en la API, con su migración (S6 a S9 y S11). Ruta: directa. Riesgo alto: datos guardados, permisos y dos peticiones a la vez. Commits `feat(api)` de las marcas, en `feat/m5-marks-tables`, `feat/m5-marks-decide`, `feat/m5-marks-add` y `feat/m5-marks-withdraw` (L8 y L10).
 - [x] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa. Commits: `feat(domain)` del lector, en dos partes, y de la cuenta, en `feat/m5-timers-reader`, `feat/m5-timers-reader-ranges` y `feat/m5-timers-count` (L5). Los fallos con recetas reales, en `fix(domain)`, `feat/m5-timers-people-texts` (L11).
 - [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
+- [ ] T13 — Quitar de la API la regla de la completa y la breve (S8, L13): el dominio, el contrato, el OpenAPI, el cliente, ADR-0021 y las reglas. El nivel se queda. Ruta: directa. Riesgo alto: cambia un contrato.
 - [ ] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa.
 - [ ] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa.
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
+- [ ] T14 — Limpiar las marcas de la cuenta de demostración, que es compartida (L8 y L13). Ruta: directa.
 - [ ] T10 — El saludo 17c (S10). Ruta: directa.
 - [ ] T11 — El cierre: `judgment-day` de las marcas, medidas y la versión `v0.6.0`. Ruta: directa.
 - [ ] T12 — **Volver a poner la espera de 48 horas** en el contador público (S9), al final del todo y antes de abrir Cocotta al público. La marca se guarda igual desde el primer momento, y solo tarda en contar. Pendiente también en la bóveda (P-53). Ruta: directa.
+
+| PR  | Qué trae                                                                           | Tarea |
+| --- | ---------------------------------------------------------------------------------- | ----- |
+| 1   | La ficha: «Guardar» tras los alérgenos (f1)                                        | T6    |
+| 2   | «Cocinar ahora»: los pasos y el cierre, sin marcar                                 | T6    |
+| 3   | La pantalla encendida, la copia de los pasos y la letra grande                     | T6    |
+| 4   | La cocotte                                                                         | T7    |
+| 5   | Quitar de la API la regla de la completa y la breve                                | T13   |
+| 6   | Marcar en la ficha, con la breve, el estado del día y el texto de borrar la cuenta | T8    |
+| 7   | Quitar la marca, y los errores                                                     | T8    |
+| 8   | Marcar al terminar, con la completa                                                | T8    |
+| 9   | Limpiar las marcas de la cuenta de demostración                                    | T14   |
+| 10  | Un temporizador. Después, una versión intermedia para probar en un móvil           | T6    |
+| 11  | Varios temporizadores y su franja                                                  | T6    |
+| 12  | «Otro tiempo», volver tarde y «Salir»                                              | T6    |
+| 13  | Los tiempos en el formulario y en la ficha                                         | T6    |
+| 14  | El contador, con su API                                                            | T9    |
+| 15  | El saludo                                                                          | T10   |
+| 16  | Las insignias y el aviso de nivel (u4 y f4), con su API                            | T9    |
+| 17  | El cierre, `judgment-day` y `v0.6.0`                                               | T11   |
 
 ## Log
 
@@ -83,3 +108,11 @@ El orden es provisional hasta que el PO responda.
   - **Lo que hacen otras:** [Paprika](https://www.paprikaapp.com/help/v4/ios/viewingrecipes/), [AnyList](https://help.anylist.com/articles/recipe-cooking-view/) y [Crouton](https://apps.apple.com/app/crouton/id1461650987) leen el tiempo del texto, y su ayuda no dice que el autor pueda quitarlo. En las dos primeras lo cambia quien cocina, como aquí con «Otro tiempo». Que la ayuda no lo diga no prueba que no exista.
   - **Cuándo revisarlo:** al probar Cocotta con personas. Si alguien tiene que reescribir un paso por culpa del temporizador, se añade «Quitar» (P-54 de la bóveda).
   - **Las reglas propuestas, sin aprobar:** cada tiempo se quita por separado y se puede volver a poner; si cambia el tiempo escrito, se propone otra vez; y nunca se edita la duración. Las recetas que ya existan no cambian.
+- **L13** · 2026-12-31 · **La celebración sin racha ni comentarios, y el orden de lo que queda (T2).** El PO pidió otro estudio aparte: «necesito que crees 5 de diseño y 3 de accesibilidad, pero antes de crear la sesión evalua si hace falta añadir algun otro agente para planificar el rumbo a tomar. La ultima palabra de esa sesión la tengo yo». Se añadieron un planificador y un técnico, que no puntúan. El PO lo aprobó en esa conversación, donde lo he leído: «Apruebo la propuesta».
+  - **Decide el sitio** (S8). La regla anterior dependía de la semana, de si la receta era nueva y de «Cocino a diario», y nadie podría entender por qué una vez sale una cosa y otra vez otra. «Cocino a diario» se queda para la pantalla de inicio.
+  - **Notas de los ocho agentes:** siete 9 y un 10, sin nada que bloquee. El PO rechazó la primera pantalla de repetir la receta el mismo día (u8): «No me gusta u8 me es una vista satirada y con mucho ruido»; la nueva tiene un 8,9 de media. Su frase la pidió el PO, y no se ha vuelto a puntuar.
+  - **Lo que se pierde:** «Marcar» queda más abajo y puede usarse menos, y quien cocina leyendo la ficha no ve la completa.
+  - **Lo que recibió el PO sin comentarlo pieza a pieza:** el contador, las insignias, el saludo, los errores, la letra grande, el tema oscuro y las reglas de foco.
+  - **Por decidir, antes del PR 10:** qué pasa con un temporizador en marcha al pulsar «Volver a la receta». ADR-0020 los borra al salir, y lo que se decida vale también para «Salir».
+  - **Por probar antes de cerrar M5:** el foco y el nivel en NVDA, VoiceOver y TalkBack, y «atrás» en u8 con la aplicación instalada en un iPhone. Nada se ha probado aún con personas ni en móviles reales.
+  - **El PR 1** mueve «Guardar en una colección» tras los alérgenos, para que se lean antes de decidir nada. Dos pruebas, en rojo antes del cambio.
