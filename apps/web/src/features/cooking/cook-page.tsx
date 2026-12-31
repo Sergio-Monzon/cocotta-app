@@ -1,0 +1,105 @@
+import { useIntl } from 'react-intl';
+import { Redirect, useLocation } from 'wouter';
+import { useHistoryState } from 'wouter/use-browser-location';
+
+import type { ApiClient } from '../../shared/api/client';
+import type { ReportHandledError } from '../../shared/observability/report-errors';
+import { useSession, useSessionActions } from '../../shared/session/session-provider';
+import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
+import type { AccessibilitySheetOpener } from '../accessibility-settings/accessibility-sheet-opener';
+import { RecipeUnavailableView } from '../recipes/public-recipe-view';
+import { recipeHref } from '../recipes/recipe-routes';
+import { RecipeNoticeView } from '../recipes/recipe-view';
+import { CookHeader } from './cook-header';
+import { cookHref, openedFromRecipe, stepFrom, stepState } from './cook-routes';
+import { CookStepView } from './cook-step-view';
+import styles from './cook.module.css';
+import { useCookRecipe } from './use-cook-recipe';
+
+interface CookPageProps {
+  /** The id of the recipe, from the address. */
+  id: string;
+  client: ApiClient;
+  /** Where a bug goes, to Sentry. Absent in a build without it. */
+  reportError?: ReportHandledError | undefined;
+  /** What opens the one accessibility sheet of the page, for «Aa». */
+  accessibilitySheet: AccessibilitySheetOpener;
+}
+
+/**
+ * «Cocinar ahora» at `/recipes/:id/cook` (S3 of M5), for whoever can see the recipe, with a
+ * session or without it. Until the page knows the session it shows nothing, as `RecipePage`, and another
+ * recipe or another person starts from nothing.
+ */
+export function CookPage(props: CookPageProps) {
+  const { status } = useSession();
+  const { accountId } = useSessionActions();
+  if (status === 'unknown') return null;
+  return (
+    <Cook key={`${props.id} ${accountId() ?? ''}`} {...props} signedOut={status === 'signed-out'} />
+  );
+}
+
+/**
+ * The step on screen is in the entry of the history, so it stays when the page loads again, and all of
+ * them are one entry: «Atrás» of the phone leaves to the recipe.
+ */
+function Cook({
+  id,
+  client,
+  reportError,
+  accessibilitySheet,
+  signedOut,
+}: CookPageProps & { signedOut: boolean }) {
+  const intl = useIntl();
+  const [, navigate] = useLocation();
+  const state = useHistoryState<unknown>();
+  const { load, retry } = useCookRecipe({ id, client, reportError, signedOut });
+
+  function leave() {
+    if (openedFromRecipe(state)) window.history.back();
+    else navigate(recipeHref(id), { replace: true });
+  }
+
+  if (load.kind !== 'loaded') {
+    return (
+      <div className={styles.waiting}>
+        <CookHeader onLeave={leave} onAccessibility={accessibilitySheet.open} />
+        {load.kind === 'missing' ? (
+          <RecipeUnavailableView signInFor={signedOut ? cookHref(id) : undefined} />
+        ) : (
+          <RecipeNoticeView status={load.kind} onRetry={retry} />
+        )}
+        <ArrivalHeard arrived={load.kind === 'missing'} />
+      </div>
+    );
+  }
+
+  const { title, steps } = load.recipe;
+  if (steps.length === 0) return <Redirect to={recipeHref(id)} replace />;
+
+  const step = stepFrom(state, steps.length);
+  const goTo = (next: number) => {
+    navigate(cookHref(id), { replace: true, state: stepState(state, next) });
+  };
+  return (
+    <>
+      <CookStepView
+        title={title}
+        steps={steps}
+        step={step}
+        onStep={goTo}
+        onEnd={leave}
+        onLeave={leave}
+        onAccessibility={accessibilitySheet.open}
+      />
+      <ArrivalHeard
+        arrived
+        says={intl.formatMessage(
+          { id: 'cocinar.paso.a11y' },
+          { paso: step + 1, total: steps.length, texto: steps[step] },
+        )}
+      />
+    </>
+  );
+}

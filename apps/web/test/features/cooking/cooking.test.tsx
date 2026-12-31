@@ -1,0 +1,400 @@
+import type { PublicRecipeResponse, RecipeResponse } from '@cocotta/contracts';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { App } from '../../../src/app/app';
+import { createApiClient } from '../../../src/shared/api/client';
+import { createSession } from '../../../src/shared/session/session';
+import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
+
+// «Cocinar ahora» (S3 of M5): one step on each screen. It opens from
+// the page of a recipe, one's own or a public one, in the whole app, because it has its own header.
+
+const ID = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
+const RECIPE = `/recipes/${ID}`;
+const COOK = `${RECIPE}/cook`;
+const OWN = `GET ${RECIPE}`;
+const PUBLIC = `GET /public${RECIPE}`;
+
+const STEPS = ['Lava la quinoa.', 'Cuécela 15 minutos.', 'Sirve con el pollo.'];
+const SHARED = {
+  id: ID,
+  title: 'Pollo con quinoa',
+  steps: STEPS,
+  servings: 2,
+  activeMinutes: 15,
+  totalMinutes: 25,
+  difficulty: 'easy',
+  photoAlt: '',
+  photo: null,
+  ingredients: [
+    {
+      name: 'quinoa',
+      quantity: 200,
+      unit: 'g',
+      note: '',
+      linked: true,
+      contains: [],
+      mayContain: [],
+      addedAllergens: [],
+    },
+  ],
+  allergens: { status: 'declared', allergens: ['gluten'] },
+} satisfies Omit<PublicRecipeResponse, 'alias' | 'avatar'>;
+const THEIRS: PublicRecipeResponse = {
+  ...SHARED,
+  alias: 'dani_fogones',
+  avatar: { kind: 'initial' },
+};
+const MINE: RecipeResponse = { ...SHARED, title: 'Mi pollo', published: false };
+
+type Answer = () => Promise<Response>;
+const json =
+  (body: unknown, status = 200): Answer =>
+  () =>
+    Promise.resolve(Response.json(body, { status }));
+const missing = json({ statusCode: 404, code: 'RECIPE_NOT_FOUND' }, 404);
+
+/** The app at `path`, for someone signed `in` or `out`. What the test does not answer never arrives. */
+async function open(
+  path: string,
+  answers: Record<string, Answer> = { [PUBLIC]: json(THEIRS) },
+  who: 'in' | 'out' = 'out',
+  state: unknown = null,
+) {
+  const requests: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((request: Request) => {
+      const key = `${request.method} ${new URL(request.url).pathname}`;
+      requests.push(key);
+      return answers[key]?.() ?? new Promise<Response>(() => undefined);
+    }),
+  );
+  window.history.pushState(state, '', path);
+  const identity = fakeIdentity();
+  const session = createSession(() => Promise.resolve(identity.auth));
+  render(<App apiClient={createApiClient('http://api.test', session)} session={session} />);
+  await act(settle);
+  act(() => {
+    identity.emit(who === 'in' ? fakeUser({ emailVerified: true }) : null);
+  });
+  await act(settle);
+  return { requests };
+}
+
+const scrollTo = vi.fn();
+/** Says whether the end of the step is in sight, as a browser does and jsdom does not. */
+let endInSight: (inSight: boolean) => void = () => undefined;
+class FakeObserver {
+  constructor(say: (entries: { isIntersecting: boolean }[]) => void) {
+    endInSight = (isIntersecting) => {
+      say([{ isIntersecting }]);
+    };
+  }
+  observe() {}
+  disconnect() {}
+}
+const title = () => screen.findByRole('heading', { level: 1 });
+const press = (name: string) => {
+  const button = screen.getByRole('button', { name });
+  // As a browser does with a key or a finger, and `click` alone does not.
+  button.focus();
+  fireEvent.click(button);
+  return button;
+};
+
+/** From the page of the recipe to its first step, as a person does. */
+async function start(answers?: Record<string, Answer>, who?: 'in' | 'out') {
+  const opened = await open(RECIPE, answers, who);
+  fireEvent.click(await screen.findByRole('link', { name: 'Cocinar ahora' }));
+  await screen.findByRole('heading', { level: 1, name: 'Paso 1 de 3' });
+  return opened;
+}
+
+describe('«Cocinar ahora»', () => {
+  // The screens that load apart, so that no test waits for them.
+  beforeAll(async () => {
+    await Promise.all([
+      import('../../../src/features/recipes/recipe-page'),
+      import('../../../src/features/cooking/cook-page'),
+    ]);
+  });
+
+  beforeEach(() => {
+    window.cocottaAccessibility = {
+      read: () => ({ theme: 'system', contrast: 'system', motion: 'system', textScale: 1 }),
+      save: (choices) => choices,
+      subscribe: () => () => undefined,
+      pendingAccount: () => null,
+      markPending: () => undefined,
+      clearPending: () => undefined,
+    };
+    scrollTo.mockClear();
+    vi.stubGlobal('scrollTo', scrollTo);
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+  });
+
+  afterEach(() => {
+    // Before what it reads goes away.
+    cleanup();
+    vi.unstubAllGlobals();
+    delete window.cocottaAccessibility;
+    window.history.replaceState(null, '', '/');
+  });
+
+  describe('on the page of the recipe', () => {
+    it.each([
+      ['whoever did not write it', 'out', { [PUBLIC]: json(THEIRS) }],
+      ['its author', 'in', { [OWN]: json(MINE) }],
+    ] as const)(
+      'comes after the allergens and before keeping it, for %s',
+      async (_, who, answers) => {
+        await open(RECIPE, answers, who);
+
+        const cook = await screen.findByRole('link', { name: 'Cocinar ahora' });
+        expect(cook.getAttribute('href')).toBe(COOK);
+        const note = screen.getByText(/Cocotta no lo ha verificado/);
+        expect(note.compareDocumentPosition(cook)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        const keep = screen.getByRole(who === 'in' ? 'button' : 'link', {
+          name: 'Guardar en una colección',
+        });
+        expect(cook.compareDocumentPosition(keep)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      },
+    );
+
+    it('is not there while the recipe has no steps', async () => {
+      await open(RECIPE, { [OWN]: json({ ...MINE, steps: [] }) }, 'in');
+
+      await screen.findByRole('heading', { level: 1, name: 'Mi pollo' });
+      expect(screen.queryByRole('link', { name: 'Cocinar ahora' })).toBeNull();
+    });
+  });
+
+  describe('on a step', () => {
+    it('shows that step alone, and its title takes the focus and says it', async () => {
+      await start();
+
+      const heading = await title();
+      expect(document.activeElement).toBe(heading);
+      const described = heading.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(described)?.textContent).toBe('Lava la quinoa.');
+      expect(screen.queryByText('Cuécela 15 minutos.')).toBeNull();
+      expect(document.title).toBe('Paso 1 de 3: Pollo con quinoa · Cocotta');
+    });
+
+    it('has its own header, and no tab bar', async () => {
+      await start();
+
+      expect(screen.queryByRole('link', { name: 'Cocotta' })).toBeNull();
+      expect(screen.queryByRole('navigation', { name: 'Principal' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Salir' })).toBeDefined();
+    });
+
+    // ACC-4: moving to another step says its number and what it says, and the focus stays.
+    it('goes to the next one, says it, and leaves the focus where it was', async () => {
+      await start();
+      scrollTo.mockClear();
+
+      const next = press('Siguiente');
+
+      expect((await title()).textContent).toBe('Paso 2 de 3');
+      expect(document.activeElement).toBe(next);
+      expect(screen.getByRole('status').textContent).toBe('Paso 2 de 3. Cuécela 15 minutos.');
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
+    // Safari gives a button no focus when it is pressed, and the title would keep it.
+    it('says the next one also in a browser that gives no focus to what is pressed', async () => {
+      await start();
+      const next = screen.getByRole('button', { name: 'Siguiente' });
+
+      fireEvent.click(next);
+
+      expect(screen.getByRole('status').textContent).toBe('Paso 2 de 3. Cuécela 15 minutos.');
+      expect(document.activeElement).toBe(next);
+    });
+
+    it('has no «Atrás» on the first one, and going back to it gives the focus to its title', async () => {
+      await start();
+      expect(screen.queryByRole('button', { name: 'Atrás' })).toBeNull();
+      press('Siguiente');
+
+      press('Atrás');
+
+      const heading = await title();
+      expect(heading.textContent).toBe('Paso 1 de 3');
+      expect(document.activeElement).toBe(heading);
+      // The title already says it.
+      expect(screen.getByRole('status').textContent).toBe('');
+
+      // The same step again is said again.
+      press('Siguiente');
+      expect(screen.getByRole('status').textContent).toBe('Paso 2 de 3. Cuécela 15 minutos.');
+    });
+
+    it('says «Terminar» on the last one, in the place of «Siguiente»', async () => {
+      await start();
+      const next = press('Siguiente');
+      press('Siguiente');
+
+      expect(screen.getByRole('button', { name: 'Terminar' })).toBe(next);
+      expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull();
+    });
+
+    it('goes to the recipe with «Terminar»', async () => {
+      await start();
+      press('Siguiente');
+      press('Siguiente');
+
+      press('Terminar');
+
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+      expect(window.location.pathname).toBe(RECIPE);
+    });
+
+    it('is one entry of the history, whichever the step, so that «Salir» goes to the recipe', async () => {
+      await start();
+      const entries = window.history.length;
+      press('Siguiente');
+      expect(window.history.length).toBe(entries);
+
+      press('Salir');
+
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+      expect(window.location.pathname).toBe(RECIPE);
+    });
+
+    it('stays on its step when the page loads again', async () => {
+      await open(COOK, undefined, 'out', { cocotta: 'cook-from-recipe', step: 1 });
+
+      expect((await title()).textContent).toBe('Paso 2 de 3');
+      // The first load leaves the focus alone (ADR-0012), so the step is announced.
+      expect(screen.getByRole('status').textContent).toBe('Paso 2 de 3. Cuécela 15 minutos.');
+    });
+
+    it.each([
+      [99, 'Paso 3 de 3'],
+      [-1, 'Paso 1 de 3'],
+      [0.5, 'Paso 1 de 3'],
+      ['2', 'Paso 1 de 3'],
+    ])('with a step that is not one, %s, shows %s', async (step, shown) => {
+      await open(COOK, undefined, 'out', { cocotta: 'cook-from-recipe', step });
+
+      expect((await title()).textContent).toBe(shown);
+    });
+
+    it('opens the one sheet of accessibility from «Aa», and takes the focus back', async () => {
+      await start();
+
+      const button = press('Accesibilidad');
+      expect(button.textContent).toBe('Aa');
+      const sheet = screen.getByRole('dialog', { name: 'Accesibilidad' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Cerrar' }));
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(button);
+      });
+      expect((await title()).textContent).toBe('Paso 1 de 3');
+    });
+  });
+
+  describe('with many steps or a long one', () => {
+    const marks = () =>
+      document.querySelectorAll('main [aria-hidden="true"]:not(svg) > span').length;
+    const recipeOf = (steps: number) => ({
+      [PUBLIC]: json({ ...THEIRS, steps: Array.from({ length: steps }, () => 'Remueve.') }),
+    });
+
+    it('has a mark for each step up to 20, and one bar with more', async () => {
+      await open(COOK, recipeOf(20));
+      expect(marks()).toBe(20);
+      cleanup();
+
+      await open(COOK, recipeOf(21));
+      expect(marks()).toBe(2);
+      cleanup();
+
+      await open(COOK, recipeOf(21), 'out', { step: 20 });
+      expect(marks()).toBe(1);
+    });
+
+    it('says that there is more of the step under the buttons, until it is in sight', async () => {
+      await open(COOK);
+      const foot = screen.getByRole('button', { name: 'Siguiente' }).parentElement;
+
+      act(() => {
+        endInSight(false);
+      });
+      expect(foot?.dataset.more).toBe('true');
+      act(() => {
+        endInSight(true);
+      });
+      expect(foot?.dataset.more).toBe('false');
+    });
+  });
+
+  // Nothing of the app is behind it: whoever comes from a link never leaves Cocotta by surprise.
+  describe('opened from its address', () => {
+    it('«Salir» puts the recipe in its place', async () => {
+      const back = vi.spyOn(window.history, 'go');
+      await open(COOK);
+      await title();
+      const entries = window.history.length;
+
+      press('Salir');
+
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+      expect(window.location.pathname).toBe(RECIPE);
+      expect(window.history.length).toBe(entries);
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('shows its page when it has no steps', async () => {
+      await open(COOK, { [OWN]: json({ ...MINE, steps: [] }) }, 'in');
+
+      await screen.findByRole('heading', { level: 1, name: 'Mi pollo' });
+      expect(window.location.pathname).toBe(RECIPE);
+    });
+  });
+
+  describe('with the recipe', () => {
+    it('cooks one of its own, also a private one', async () => {
+      const { requests } = await open(COOK, { [OWN]: json(MINE) }, 'in');
+
+      expect((await title()).textContent).toBe('Paso 1 de 3');
+      expect(document.title).toBe('Paso 1 de 3: Mi pollo · Cocotta');
+      expect(requests).not.toContain(PUBLIC);
+    });
+
+    it('cooks a public one of someone else, with a session', async () => {
+      await open(COOK, { [OWN]: missing, [PUBLIC]: json(THEIRS) }, 'in');
+
+      expect((await title()).textContent).toBe('Paso 1 de 3');
+    });
+
+    it('says that it is not there when nobody can see it, and offers signing in', async () => {
+      await open(COOK, { [PUBLIC]: missing });
+
+      expect((await title()).textContent).toBe('Receta no disponible');
+      expect(screen.getByRole('status').textContent).toBe('Receta no disponible');
+      const signIn = screen.getByRole('link', { name: 'Iniciar sesión' });
+      expect(signIn.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(COOK)}`);
+    });
+
+    it('can be asked for again, or left, when it does not arrive', async () => {
+      let tries = 0;
+      const answer: Answer = () => {
+        tries += 1;
+        return tries === 1 ? Promise.reject(new TypeError('offline')) : json(THEIRS)();
+      };
+      await open(COOK, { [PUBLIC]: answer });
+      expect(await screen.findByRole('alert')).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Salir' })).toBeDefined();
+
+      press('Reintentar');
+
+      expect((await title()).textContent).toBe('Paso 1 de 3');
+    });
+  });
+});

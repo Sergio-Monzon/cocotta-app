@@ -1,0 +1,187 @@
+/* «Cocinar ahora» (G2 § 9, and u1 of M5). All of its values are G1 tokens, or made from them. */
+
+/* As tall as the window, with what moves it forward at its foot. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-lg);
+}
+
+/* 56 px, with the title in the middle whatever its sides measure. */
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--cc-space-stack-xs);
+  padding: var(--cc-space-stack-xs) var(--cc-space-stack-sm);
+}
+
+.header > h1 {
+  justify-self: center;
+}
+
+/*
+ * The compact mode of G2 § 12: «Salir» is its icon, so that the title fits in one line. Its label is out of
+ * sight and is still its name.
+ */
+[data-text-scale='compact'] .header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+[data-text-scale='compact'] .leave {
+  justify-content: center;
+  min-width: var(--cc-size-touch-min);
+}
+
+[data-text-scale='compact'] .letters {
+  min-width: var(--cc-size-touch-cook);
+  min-height: var(--cc-size-touch-cook);
+}
+
+[data-text-scale='compact'] .leave > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.leave,
+.letters {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cc-size-touch-min);
+  background: transparent;
+  color: var(--cc-color-text-primary);
+  cursor: pointer;
+}
+
+.leave {
+  gap: var(--cc-space-stack-xs);
+  justify-self: start;
+  padding: 0 var(--cc-space-stack-sm);
+  border: none;
+  border-radius: var(--cc-radius-control);
+  font-family: var(--cc-typography-label-font-family);
+  font-size: var(--cc-typography-label-font-size);
+  font-weight: var(--cc-typography-label-font-weight);
+  line-height: var(--cc-typography-label-line-height);
+  letter-spacing: var(--cc-typography-label-letter-spacing);
+}
+
+.letters {
+  grid-column: 3;
+  justify-content: center;
+  justify-self: end;
+  min-width: var(--cc-size-touch-min);
+  margin-inline-start: auto;
+  padding: 0;
+  border: var(--cc-border-width-control) solid var(--cc-color-border-strong);
+  border-radius: var(--cc-radius-chip);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-font-weight-bold);
+  line-height: var(--cc-typography-label-line-height);
+}
+
+/* G1 § 3.5, 3 px wide in the two 7:1 themes. */
+.leave:focus-visible,
+.letters:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .leave:focus-visible,
+[data-contrast='more'] .letters:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}
+
+/* As the header icon buttons (D-HEADERICONSTATE). */
+.leave:active,
+.letters:active {
+  transform: translateY(var(--cc-button-pressed-offset));
+}
+
+/* One mark for each step. The one on screen is taller and has a ring, so that it is not only a color. */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-xs);
+  min-height: var(--cc-progress-height);
+  padding: var(--cc-space-stack-xs) var(--cc-space-gutter);
+}
+
+.progress > span {
+  flex: 1;
+  height: calc(var(--cc-progress-height) / 2);
+  border-radius: var(--cc-progress-radius);
+  background: var(--cc-color-border-subtle);
+}
+
+.progress > .past {
+  background: var(--cc-color-text-primary);
+}
+
+.progress > .current {
+  height: var(--cc-progress-height);
+  background: var(--cc-color-brand-primary);
+  box-shadow:
+    0 0 0 var(--cc-border-width-control) var(--cc-color-surface-default),
+    0 0 0 calc(2 * var(--cc-border-width-control)) var(--cc-color-brand-primary-border);
+}
+
+/* The paragraphs of a step are the ones that its author wrote. */
+.step {
+  flex: 1;
+  margin: 0;
+  padding: var(--cc-space-stack-lg) var(--cc-space-gutter);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-cook-step-font-family);
+  font-size: var(--cc-typography-cook-step-font-size-fluid);
+  font-weight: var(--cc-typography-cook-step-font-weight);
+  line-height: var(--cc-typography-cook-step-line-height);
+  letter-spacing: var(--cc-typography-cook-step-letter-spacing);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Always in sight at the foot, also under a step longer than the window. */
+.navigation {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--cc-space-stack-md);
+  padding: var(--cc-space-stack-sm) var(--cc-space-gutter)
+    calc(var(--cc-space-stack-lg) + env(safe-area-inset-bottom));
+  background: var(--cc-color-surface-default);
+}
+
+/* «← | Siguiente» in one row (G2 § 12). */
+[data-text-scale='compact'] .navigation > button > svg:last-child {
+  display: none;
+}
+
+/* A shadow, which takes no place: nothing moves when it goes. */
+.navigation[data-more='true'] {
+  box-shadow: 0 calc(-1 * var(--cc-border-width-hairline)) 0 var(--cc-color-border-strong);
+}
+
+/* On a very low window, such as one at 400 %, nothing is fixed. */
+@media (max-height: 30rem) {
+  .navigation {
+    position: static;
+  }
+
+  .navigation[data-more='true'] {
+    box-shadow: none;
+  }
+}
