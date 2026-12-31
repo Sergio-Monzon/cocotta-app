@@ -27,9 +27,12 @@ export function PublicRecipeView({
 }) {
   return (
     <div className={screen.screen}>
-      <RecipeReading recipe={recipe} nothingDeclared={<AllergenTag kind="none" />}>
+      <RecipeReading
+        recipe={recipe}
+        nothingDeclared={<AllergenTag kind="none" />}
+        actions={collections}
+      >
         <Author alias={recipe.alias} avatar={recipe.avatar} />
-        {collections}
       </RecipeReading>
     </div>
   );

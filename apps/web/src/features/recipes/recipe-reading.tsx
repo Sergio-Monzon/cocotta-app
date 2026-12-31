@@ -19,6 +19,8 @@ interface RecipeReadingProps {
   nothingDeclared: ReactNode;
   /** What says that it lacks the steps, which only its author can find. */
   unfinished?: ReactNode;
+  /** What can be done with it, once its allergens have been read (f1 of M5). */
+  actions?: ReactNode;
 }
 
 /**
@@ -31,6 +33,7 @@ export function RecipeReading({
   children,
   nothingDeclared,
   unfinished,
+  actions,
 }: RecipeReadingProps) {
   const intl = useIntl();
   const id = useId();
@@ -98,6 +101,7 @@ export function RecipeReading({
             />
           </p>
         </div>
+        {actions}
       </div>
       <hr className={styles.rule} />
       <section className={styles.section}>

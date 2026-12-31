@@ -88,6 +88,7 @@ export function RecipeView({
             </Status>
           )
         }
+        actions={collections}
       >
         {/* Its live region is on the page before the message goes in, so that it is announced. */}
         <div className={notice === undefined ? styles.silent : undefined}>
@@ -106,7 +107,6 @@ export function RecipeView({
             </p>
           </div>
         </div>
-        {collections}
       </RecipeReading>
       <div className={styles.actions}>
         {published && (

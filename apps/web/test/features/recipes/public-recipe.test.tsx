@@ -156,6 +156,18 @@ describe('the page of a recipe for whoever did not write it', () => {
     expect(keep.getAttribute('href')).toBe(`/sign-in?next=%2Frecipes%2F${ID}`);
   });
 
+  it.each([
+    ['whoever did not write it', { [OWN]: missing, [PUBLIC]: json(POLLO) }],
+    ['its author', { [OWN]: json(MINE) }],
+  ] as const)('offers keeping it after its allergens, to %s', async (_who, answers) => {
+    await open('in', { ...answers, [COLLECTIONS]: json({ collections: [] }) });
+    const keep = await screen.findByRole('button', { name: 'Guardar en una colección' });
+    const note = screen.getByText(/Cocotta no lo ha verificado/);
+    const ingredients = screen.getByRole('heading', { name: 'Ingredientes' });
+    expect(note.compareDocumentPosition(keep)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(keep.compareDocumentPosition(ingredients)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('names a deleted account, without a way to a profile that is no longer there', async () => {
     await open('out', { [PUBLIC]: json({ ...POLLO, alias: null, avatar: null }) });
 
