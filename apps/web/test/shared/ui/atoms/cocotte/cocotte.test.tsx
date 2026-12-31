@@ -28,9 +28,13 @@ function source(pose: string) {
 }
 
 describe('Cocotte', () => {
-  it('is drawn exactly as the brand drew it', () => {
-    const drawn = render(<Cocotte />).container.querySelector('svg');
-    const pose = source('pose-neutral');
+  it.each([
+    { celebrates: undefined, file: 'pose-neutral' },
+    { celebrates: 'full', file: 'pose-celebrar' },
+    { celebrates: 'brief', file: 'pose-celebrar' },
+  ] as const)('is drawn exactly as the brand drew $file ($celebrates)', ({ celebrates, file }) => {
+    const drawn = render(<Cocotte celebrates={celebrates} />).container.querySelector('svg');
+    const pose = source(file);
 
     expect(drawn?.getAttribute('viewBox')).toBe(pose.getAttribute('viewBox'));
     expect([...(drawn?.children ?? [])].map(shape)).toEqual([...pose.children].map(shape));
