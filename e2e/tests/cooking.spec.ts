@@ -104,6 +104,8 @@ test('goes on with its steps when its author hides the recipe, with the screen o
   const owner = await recipesOf(request, await signUpVerified(request));
   const id = await owner.create({ steps: ['Derrite.', 'Remueve.'] });
   await owner.publish(id);
+  // A phone gives it without asking, and the headless Chromium of Playwright refuses it.
+  await page.context().grantPermissions(['screen-wake-lock']);
   await page.addInitScript(() => {
     const locks: WakeLockSentinel[] = [];
     const ask = navigator.wakeLock.request.bind(navigator.wakeLock);
