@@ -96,23 +96,41 @@ test('fits in a narrow phone with the text at 200 %', async ({ page, request }) 
   await owner.unpublish(id);
 });
 
-// ADR-0020 § 4: whoever is cooking keeps their steps.
-test('goes on with its steps when its author hides the recipe', async ({ page, request }) => {
+// ADR-0020 § 4 and S3 of M5: whoever is cooking keeps their steps, and the screen does not go off.
+test('goes on with its steps when its author hides the recipe, with the screen on', async ({
+  page,
+  request,
+}) => {
   const owner = await recipesOf(request, await signUpVerified(request));
   const id = await owner.create({ steps: ['Derrite.', 'Remueve.'] });
   await owner.publish(id);
+  await page.addInitScript(() => {
+    const locks: WakeLockSentinel[] = [];
+    const ask = navigator.wakeLock.request.bind(navigator.wakeLock);
+    navigator.wakeLock.request = async (type) => {
+      const lock = await ask(type);
+      locks.push(lock);
+      return lock;
+    };
+    Object.assign(window, { screenIsOn: () => locks.some(({ released }) => !released) });
+  });
+  const screenIsOn = () =>
+    page.evaluate(() => (window as unknown as { screenIsOn: () => boolean }).screenIsOn());
   const title = page.getByRole('heading', { level: 1 });
   await page.goto(`/recipes/${id}`);
   await page.getByRole('link', { name: 'Cocinar ahora' }).click();
   await expect(title).toHaveText('Paso 1 de 2');
+  await expect.poll(screenIsOn).toBe(true);
 
   await owner.unpublish(id);
   await page.reload();
 
   await expect(title).toHaveText('Paso 1 de 2');
+  await expect.poll(screenIsOn).toBe(true);
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await expect(page.getByText('Remueve.', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Salir' }).click();
   await expect(title).toHaveText('Receta no disponible');
+  await expect.poll(screenIsOn).toBe(false);
 });
