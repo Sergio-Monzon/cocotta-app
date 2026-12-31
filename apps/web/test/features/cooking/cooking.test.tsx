@@ -7,12 +7,13 @@ import { createApiClient } from '../../../src/shared/api/client';
 import { createSession } from '../../../src/shared/session/session';
 import { fakeIdentity, fakeUser, settle } from '../../shared/session/fake-identity';
 
-// «Cocinar ahora» (S3 of M5): one step on each screen. It opens from
+// «Cocinar ahora» (S3 and S8 of M5): one step on each screen, and the screen at the end. It opens from
 // the page of a recipe, one's own or a public one, in the whole app, because it has its own header.
 
 const ID = '6f1c1f0e-8a2b-4c1e-9d7a-0a5e3c1b2d4f';
 const RECIPE = `/recipes/${ID}`;
 const COOK = `${RECIPE}/cook`;
+const DONE = `${COOK}/done`;
 const OWN = `GET ${RECIPE}`;
 const PUBLIC = `GET /public${RECIPE}`;
 
@@ -242,17 +243,6 @@ describe('«Cocinar ahora»', () => {
       expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull();
     });
 
-    it('goes to the recipe with «Terminar»', async () => {
-      await start();
-      press('Siguiente');
-      press('Siguiente');
-
-      press('Terminar');
-
-      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
-      expect(window.location.pathname).toBe(RECIPE);
-    });
-
     it('is one entry of the history, whichever the step, so that «Salir» goes to the recipe', async () => {
       await start();
       const entries = window.history.length;
@@ -334,15 +324,60 @@ describe('«Cocinar ahora»', () => {
     });
   });
 
+  describe('at the end', () => {
+    async function finish() {
+      await start();
+      press('Siguiente');
+      press('Siguiente');
+      press('Terminar');
+      return screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+    }
+
+    it('says so at its own address, and its title takes the focus and says of what', async () => {
+      const heading = await finish();
+
+      expect(window.location.pathname).toBe(DONE);
+      expect(document.activeElement).toBe(heading);
+      const described = heading.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(described)?.textContent).toBe('Pollo con quinoa');
+      expect(document.title).toBe('Has terminado: Pollo con quinoa · Cocotta');
+      // Its place stays empty, so that a second tap does nothing.
+      expect(screen.queryByRole('button', { name: /Terminar|Siguiente/ })).toBeNull();
+    });
+
+    it('goes back to the last step', async () => {
+      await finish();
+
+      press('Atrás, al último paso');
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Paso 3 de 3' })).toBeDefined();
+      expect(window.location.pathname).toBe(COOK);
+    });
+
+    it('goes to the recipe, with nothing of the cooking left behind it', async () => {
+      await finish();
+
+      press('Volver a la receta');
+
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+      expect(window.location.pathname).toBe(RECIPE);
+      // Its own entry, as it was before cooking, and not another one in the place of the end.
+      expect(window.history.state).toBeNull();
+    });
+  });
+
   // Nothing of the app is behind it: whoever comes from a link never leaves Cocotta by surprise.
   describe('opened from its address', () => {
-    it('«Salir» puts the recipe in its place', async () => {
+    it.each([
+      [COOK, 'Salir'],
+      [DONE, 'Volver a la receta'],
+    ])('at %s, «%s» puts the recipe in its place', async (path, name) => {
       const back = vi.spyOn(window.history, 'go');
-      await open(COOK);
+      await open(path);
       await title();
       const entries = window.history.length;
 
-      press('Salir');
+      press(name);
 
       await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
       expect(window.location.pathname).toBe(RECIPE);
@@ -350,8 +385,18 @@ describe('«Cocinar ahora»', () => {
       expect(back).not.toHaveBeenCalled();
     });
 
-    it('shows its page when it has no steps', async () => {
-      await open(COOK, { [OWN]: json({ ...MINE, steps: [] }) }, 'in');
+    it('goes from the end to the last step', async () => {
+      await open(DONE);
+      await title();
+
+      press('Atrás, al último paso');
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Paso 3 de 3' })).toBeDefined();
+      expect(window.location.pathname).toBe(COOK);
+    });
+
+    it.each([COOK, DONE])('at %s, a recipe with no steps shows its page', async (path) => {
+      await open(path, { [OWN]: json({ ...MINE, steps: [] }) }, 'in');
 
       await screen.findByRole('heading', { level: 1, name: 'Mi pollo' });
       expect(window.location.pathname).toBe(RECIPE);
