@@ -344,6 +344,10 @@ describe('«Cocinar ahora»', () => {
       const described = heading.getAttribute('aria-describedby') ?? '';
       expect(document.getElementById(described)?.textContent).toBe('Pollo con quinoa');
       expect(document.title).toBe('Has terminado: Pollo con quinoa · Cocotta');
+      // The cocotte is there for the eye alone.
+      expect(
+        document.querySelector('svg[viewBox="0 0 200 200"]')?.getAttribute('aria-hidden'),
+      ).toBe('true');
       // Its place stays empty, so that a second tap does nothing.
       expect(screen.queryByRole('button', { name: /Terminar|Siguiente/ })).toBeNull();
     });

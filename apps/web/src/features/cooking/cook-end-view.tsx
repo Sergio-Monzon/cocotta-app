@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { Button } from '../../shared/ui/atoms/button/button';
+import { Cocotte } from '../../shared/ui/atoms/cocotte/cocotte';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import styles from './cook.module.css';
 import { useMoreBelow } from './use-more-below';
@@ -17,7 +18,7 @@ interface CookEndViewProps {
 
 /**
  * The end of «Cocinar ahora» (u2 of M5). Nothing takes the place of «Terminar», so that a second tap on it
- * does nothing. Marking the recipe as cooked and the cocotte come later.
+ * does nothing. Marking the recipe as cooked comes later.
  */
 export function CookEndView({ title, onBack, onLeave }: CookEndViewProps) {
   const intl = useIntl();
@@ -27,6 +28,9 @@ export function CookEndView({ title, onBack, onLeave }: CookEndViewProps) {
     <div className={styles.screen}>
       <div className={styles.group}>
         <div className={styles.end}>
+          <div className={styles.cocotte}>
+            <Cocotte />
+          </div>
           <ScreenTitle
             look="display"
             tabName={intl.formatMessage({ id: 'cocinar.fin.pestana' }, { titulo: title })}

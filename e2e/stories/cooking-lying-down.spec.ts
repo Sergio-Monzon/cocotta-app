@@ -43,6 +43,7 @@ const forward = (page: Page) => page.getByRole('button', { name: /^(Siguiente|Te
 const back = (page: Page) => page.getByRole('button', { name: 'Atrás' });
 const text = (page: Page) => page.locator('#storybook-root p').first();
 const bar = (page: Page) => page.locator('[data-reading]');
+const cocotte = (page: Page) => page.locator('#storybook-root svg[viewBox="0 0 200 200"]');
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
@@ -118,7 +119,21 @@ for (const screen of SCREENS) {
         expect(button.width).toBeGreaterThanOrEqual(250);
         // Each measure is rounded.
         const gap = button.y - (heading.y + heading.height);
-        expect(Math.abs(gap - (textScale === 1 ? 20 : 16))).toBeLessThanOrEqual(1);
+        const low = screen.height <= 376;
+        expect(Math.abs(gap - (textScale === 1 && !low ? 20 : 16))).toBeLessThanOrEqual(1);
+
+        // The cocotte, over the title, only while everything else fits (S10 of M5).
+        if (textScale === 1) {
+          const pot = await box(cocotte(page));
+          expect(pot).toMatchObject({ width: low ? 80 : 120, height: low ? 80 : 120 });
+          expect(Math.abs(pot.x + pot.width / 2 - middle)).toBeLessThanOrEqual(1);
+          expect(pot.y).toBeGreaterThanOrEqual(0);
+          expect(pot.y + pot.height).toBeLessThanOrEqual(heading.y);
+        } else await expect(cocotte(page)).toBeHidden();
+        const hidden = await page.evaluate(
+          () => document.documentElement.scrollHeight - window.innerHeight,
+        );
+        expect(hidden).toBeLessThanOrEqual(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
         // «Atrás» is where the steps have it, and a second tap on «Terminar» finds nothing.
@@ -154,3 +169,28 @@ test.describe('on a phone standing up', () => {
     expect((await box(forward(page))).width).toBeGreaterThan(212);
   });
 });
+
+// S10 of M5: at the end, 150 px standing up (u2), and none where it would take the place of what matters.
+for (const { name, width, height, textScale, size } of [
+  { name: 'a phone standing up', width: 375, height: 667, textScale: 1, size: 150 },
+  { name: 'the smallest phone standing up', width: 320, height: 568, textScale: 1, size: 150 },
+  { name: 'a phone with the text at 200 %', width: 375, height: 667, textScale: 2, size: 0 },
+  { name: 'a window at 400 %', width: 320, height: 256, textScale: 1, size: 0 },
+  { name: 'a very low phone lying down', width: 568, height: 300, textScale: 1, size: 0 },
+]) {
+  test.describe(`the cocotte at the end, on ${name}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test(size > 0 ? `measures ${String(size)} px` : 'is not there', async ({ page }) => {
+      await open(page, 'end', textScale);
+      if (size > 0) {
+        await expect
+          .poll(() => box(cocotte(page)))
+          .toMatchObject({ x: Math.round((width - size) / 2), width: size, height: size });
+        await expect(page.getByRole('button', { name: 'Volver a la receta' })).toBeInViewport({
+          ratio: 1,
+        });
+      } else await expect(cocotte(page)).toBeHidden();
+    });
+  });
+}
