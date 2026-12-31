@@ -3,9 +3,11 @@ import { allergenReasons } from '@cocotta/domain';
 import { useId, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { RecipePhoto } from '../../shared/ui/atoms/recipe-photo/recipe-photo';
 import { AllergenChips } from '../../shared/ui/molecules/allergen-chips/allergen-chips';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
+import { COOK_FROM_RECIPE_STATE, cookHref } from '../cooking/cook-routes';
 import { DoubtsSummary, IngredientNote } from './allergen-doubts';
 import { IngredientLine } from './ingredient-line';
 import { DifficultyFact, durationOf, Fact, Facts } from './recipe-facts';
@@ -19,7 +21,7 @@ interface RecipeReadingProps {
   nothingDeclared: ReactNode;
   /** What says that it lacks the steps, which only its author can find. */
   unfinished?: ReactNode;
-  /** What can be done with it, once its allergens have been read (f1 of M5). */
+  /** What else can be done with it, after «Cocinar ahora», once its allergens have been read (f1 of M5). */
   actions?: ReactNode;
 }
 
@@ -101,6 +103,14 @@ export function RecipeReading({
             />
           </p>
         </div>
+        {steps.length > 0 && (
+          <ButtonLink
+            href={cookHref(recipe.id)}
+            labelId="receta.cocinar"
+            size="detail"
+            state={COOK_FROM_RECIPE_STATE}
+          />
+        )}
         {actions}
       </div>
       <hr className={styles.rule} />

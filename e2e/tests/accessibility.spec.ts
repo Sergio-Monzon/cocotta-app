@@ -519,6 +519,13 @@ const STATES = [
     },
   },
   {
+    name: 'on a step of a recipe (u1 of M5)',
+    async reach(page: Page) {
+      await reachRecipes(page, `/recipes/${RECIPE.id}/cook`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Paso 1 de/);
+    },
+  },
+  {
     name: 'in the form of a recipe, with what is missing (rc7 to rc9)',
     async reach(page: Page) {
       await reachRecipes(page, '/recipes/new');

@@ -16,6 +16,13 @@
   padding-block: var(--cc-space-section);
 }
 
+/* The same column for «Cocinar ahora», which fills the window from its top to its foot (G2 § 9). */
+.cooking {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
 /*
  * The header of the page: «Cocotta», the way home, and the header icon button «Accesibilidad» at the
  * top right (D-ACCENTRY), with the place of the session at its left (c16), `space.stack-sm` apart,

@@ -1,6 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Redirect, Route, Router, Link as RouteLink, Switch, type AroundNavHandler } from 'wouter';
+import {
+  Redirect,
+  Route,
+  Router,
+  Link as RouteLink,
+  Switch,
+  useRoute,
+  type AroundNavHandler,
+} from 'wouter';
 
 import {
   AccessibilitySettingsContainer,
@@ -22,6 +30,7 @@ import {
   EDIT_COLLECTION_PATH,
   NEW_COLLECTION_PATH,
 } from '../features/collections/collection-routes';
+import { COOK_PATH } from '../features/cooking/cook-routes';
 import { CardBack } from '../features/recipes/card-back';
 import { HomeContainer } from '../features/recipes/home-container';
 import {
@@ -130,6 +139,11 @@ const EditCollectionContainer = lazy(() =>
 const RecipePage = lazy(() =>
   import('../features/recipes/recipe-page').then((module) => ({
     default: module.RecipePage,
+  })),
+);
+const CookPage = lazy(() =>
+  import('../features/cooking/cook-page').then((module) => ({
+    default: module.CookPage,
   })),
 );
 const QuickRecipesContainer = lazy(() =>
@@ -241,6 +255,24 @@ function AvatarBack({ onPhoto }: { onPhoto: boolean }) {
   return <CardBack fallback={onPhoto ? AVATAR_PATH : SETTINGS_PATH} />;
 }
 
+interface PageProps {
+  /** The header of every screen but «Cocinar ahora», which has its own and fills the window (G2 § 9). */
+  header: ReactNode;
+  /** What stays of it there: the accessibility sheet, which «Aa» opens. */
+  sheet: ReactNode;
+  children: ReactNode;
+}
+
+function Page({ header, sheet, children }: PageProps) {
+  const [cooking] = useRoute(COOK_PATH);
+  return (
+    <div className={cooking ? styles.cooking : styles.page}>
+      {cooking ? sheet : header}
+      {children}
+    </div>
+  );
+}
+
 export function App({ apiClient, session, reportError }: AppProps) {
   const [accessibilitySync] = useState(() =>
     createAccessibilitySync({ session, client: apiClient, reportError }),
@@ -253,56 +285,66 @@ export function App({ apiClient, session, reportError }: AppProps) {
       <SessionProvider session={session}>
         <Router aroundNav={replaceSamePage}>
           <ScreenFocus screenOf={screenOf}>
-            <div className={styles.page}>
-              {/* «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
-                  session and «Accesibilidad» (G2 § 15, c16). */}
-              <header className={styles.header}>
-                {/* «Volver», on what is under a tab: on the page of a recipe and on a new one, which
+            <Page
+              // «Cocotta», the way home (D-HEADERLINK), and at the top right the place of the
+              // session and «Accesibilidad» (G2 § 15, c16).
+              header={
+                <header className={styles.header}>
+                  {/* «Volver», on what is under a tab: on the page of a recipe and on a new one, which
                     goes to «Mis recetas» (G2 § 16, rc4 and rc7), and on the form that changes one,
                     which goes to its page. The review goes back to the screen that opened it. */}
-                <Route path={RECIPE_PATH}>
-                  <RecipeBack />
-                </Route>
-                {[PROFILE_PATH, EXPLORE_QUICK_PATH].map((path) => (
-                  <Route key={String(path)} path={path}>
-                    <CardBack fallback="/" />
+                  <Route path={RECIPE_PATH}>
+                    <RecipeBack />
                   </Route>
-                ))}
-                {/* What hangs from «Tu recetario» goes back to it, and the form that changes a
+                  {[PROFILE_PATH, EXPLORE_QUICK_PATH].map((path) => (
+                    <Route key={String(path)} path={path}>
+                      <CardBack fallback="/" />
+                    </Route>
+                  ))}
+                  {/* What hangs from «Tu recetario» goes back to it, and the form that changes a
                     collection, to its page. */}
-                {[RECIPES_PATH, NEW_COLLECTION_PATH].map((path) => (
-                  <Route key={path} path={path}>
-                    <CookbookBack />
+                  {[RECIPES_PATH, NEW_COLLECTION_PATH].map((path) => (
+                    <Route key={path} path={path}>
+                      <CookbookBack />
+                    </Route>
+                  ))}
+                  <Route path={COLLECTION_PATH}>
+                    {({ id }) => id !== 'new' && <CollectionBack />}
                   </Route>
-                ))}
-                <Route path={COLLECTION_PATH}>
-                  {({ id }) => id !== 'new' && <CollectionBack />}
-                </Route>
-                <Route path={EDIT_COLLECTION_PATH}>
-                  {({ id }) => (
-                    <IconLink href={collectionHref(id)} name="atras" labelId="comun.volver" />
-                  )}
-                </Route>
-                <Route path={EDIT_RECIPE_PATH}>
-                  {({ id }) => (
-                    <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
-                  )}
-                </Route>
-                <Route path={REVIEW_RECIPE_PATH}>{({ id }) => <ReviewBack id={id} />}</Route>
-                <Route path={AVATAR_PATHS}>
-                  {({ step }) => <AvatarBack onPhoto={step !== undefined} />}
-                </Route>
-                <RouteLink href="/" className={styles.home}>
-                  <FormattedMessage id="app.name" />
-                </RouteLink>
-                <div className={styles.actions}>
-                  <SessionSlotContainer />
-                  <HeaderAccessibility
-                    onApplied={accessibilitySync.changed}
-                    opener={accessibilitySheet}
-                  />
-                </div>
-              </header>
+                  <Route path={EDIT_COLLECTION_PATH}>
+                    {({ id }) => (
+                      <IconLink href={collectionHref(id)} name="atras" labelId="comun.volver" />
+                    )}
+                  </Route>
+                  <Route path={EDIT_RECIPE_PATH}>
+                    {({ id }) => (
+                      <IconLink href={recipeHref(id)} name="atras" labelId="comun.volver" />
+                    )}
+                  </Route>
+                  <Route path={REVIEW_RECIPE_PATH}>{({ id }) => <ReviewBack id={id} />}</Route>
+                  <Route path={AVATAR_PATHS}>
+                    {({ step }) => <AvatarBack onPhoto={step !== undefined} />}
+                  </Route>
+                  <RouteLink href="/" className={styles.home}>
+                    <FormattedMessage id="app.name" />
+                  </RouteLink>
+                  <div className={styles.actions}>
+                    <SessionSlotContainer />
+                    <HeaderAccessibility
+                      onApplied={accessibilitySync.changed}
+                      opener={accessibilitySheet}
+                    />
+                  </div>
+                </header>
+              }
+              sheet={
+                <HeaderAccessibility
+                  onApplied={accessibilitySync.changed}
+                  opener={accessibilitySheet}
+                  withButton={false}
+                />
+              }
+            >
               <main>
                 {/* Nothing shows while a screen that loads apart arrives: its title takes the focus
                     when it does (ADR-0012). c15 takes the place of any screen once the API refuses
@@ -499,6 +541,17 @@ export function App({ apiClient, session, reportError }: AppProps) {
                             <RecipePage id={id} client={apiClient} reportError={reportError} />
                           )}
                         </Route>
+                        {/* «Cocinar ahora» (S3 of M5), for whoever can see the recipe. */}
+                        <Route path={COOK_PATH}>
+                          {({ id = '' }) => (
+                            <CookPage
+                              id={id}
+                              client={apiClient}
+                              reportError={reportError}
+                              accessibilitySheet={accessibilitySheet}
+                            />
+                          )}
+                        </Route>
                         <Route path={EXPLORE_LATEST_PATH}>
                           <Redirect to="/" replace />
                         </Route>
@@ -548,7 +601,7 @@ export function App({ apiClient, session, reportError }: AppProps) {
                   </ExpiredSessionGate>
                 </Suspense>
               </main>
-            </div>
+            </Page>
             <AppTabs />
           </ScreenFocus>
         </Router>
