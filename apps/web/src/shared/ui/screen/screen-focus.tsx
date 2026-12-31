@@ -77,6 +77,13 @@ interface ScreenTitleProps {
   home?: boolean;
   /** What the tab of the browser says instead of the title, on a part of the screen with its own address. */
   tabName?: string | undefined;
+  /**
+   * How it is written: as the title of a screen, as the small one in the header of a step of a recipe, or
+   * as the large one of a screen with little else (G2 § 9).
+   */
+  look?: 'screen' | 'label' | 'display';
+  /** The id of the text that a screen reader says after it, when it takes the focus. */
+  describedBy?: string | undefined;
   children: ReactNode;
 }
 
@@ -90,7 +97,13 @@ interface ScreenTitleProps {
  * It also names the tab of the browser after the screen, with its own text, as
  * «{pantalla} · Cocotta» (`app.titulo_pestana`, WCAG 2.4.2), so that every screen gets it.
  */
-export function ScreenTitle({ home = false, tabName, children }: ScreenTitleProps) {
+export function ScreenTitle({
+  home = false,
+  tabName,
+  look = 'screen',
+  describedBy,
+  children,
+}: ScreenTitleProps) {
   const { count, firstScreen } = useScreenChanges();
   const inPlace = useContext(InPlaceContext);
   const intl = useIntl();
@@ -120,7 +133,12 @@ export function ScreenTitle({ home = false, tabName, children }: ScreenTitleProp
 
   // `tabIndex={-1}`: the code can give it the focus, and the tab key skips it, since it is no control.
   return (
-    <h1 ref={title} tabIndex={-1} className={styles.title}>
+    <h1
+      ref={title}
+      tabIndex={-1}
+      className={[styles.title, look !== 'screen' && styles[look]].filter(Boolean).join(' ')}
+      aria-describedby={describedBy}
+    >
       {children}
     </h1>
   );

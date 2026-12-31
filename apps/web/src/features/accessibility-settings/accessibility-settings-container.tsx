@@ -39,6 +39,8 @@ export interface AccessibilitySettingsContainerProps {
   opener?: AccessibilitySheetOpener | undefined;
   /** Whether a person is signed in, which changes the note of the sheet (D-ACCSYNC). */
   withAccount?: boolean | undefined;
+  /** Without it, only `opener` opens the sheet: «Cocinar ahora» has a button of its own, «Aa». */
+  withButton?: boolean | undefined;
 }
 
 /**
@@ -57,6 +59,7 @@ export function AccessibilitySettingsContainer({
   onApplied,
   opener,
   withAccount,
+  withButton = true,
 }: AccessibilitySettingsContainerProps) {
   /** The listener of the page, read when a choice applies, which may be after an interval. */
   const appliedListener = useRef(onApplied);
@@ -135,16 +138,18 @@ export function AccessibilitySettingsContainer({
 
   return (
     <>
-      <IconButton
-        ref={button}
-        name="accessibility"
-        labelId="accesibilidad.abrir"
-        onClick={() => {
-          refresh();
-          returnFocusTo.current = null;
-          setOpen(true);
-        }}
-      />
+      {withButton && (
+        <IconButton
+          ref={button}
+          name="accessibility"
+          labelId="accesibilidad.abrir"
+          onClick={() => {
+            refresh();
+            returnFocusTo.current = null;
+            setOpen(true);
+          }}
+        />
+      )}
       <AccessibilitySettingsView
         open={open}
         choices={choices}

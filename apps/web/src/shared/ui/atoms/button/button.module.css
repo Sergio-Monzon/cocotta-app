@@ -109,3 +109,18 @@
   color: var(--cc-color-text-secondary);
   cursor: not-allowed;
 }
+
+/* Out of sight, and still read: as wide as it is tall, with its icon alone (G2 § 12). */
+[data-text-scale='compact'] .compactIcon {
+  min-width: var(--cc-button-height-cook);
+  padding-inline: 0;
+}
+
+[data-text-scale='compact'] .compactIcon > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

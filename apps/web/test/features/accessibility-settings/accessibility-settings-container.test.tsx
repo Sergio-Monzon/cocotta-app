@@ -41,6 +41,7 @@ function renderSettings(
   onApplied?: (choices: AccessibilityChoices) => void,
   opener?: AccessibilitySheetOpener,
   withAccount?: boolean,
+  withButton?: boolean,
 ) {
   return render(
     <AppIntlProvider>
@@ -48,6 +49,7 @@ function renderSettings(
         onApplied={onApplied}
         opener={opener}
         withAccount={withAccount}
+        withButton={withButton}
       />
     </AppIntlProvider>,
   );
@@ -247,6 +249,20 @@ describe('AccessibilitySettingsContainer', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' }));
     expect(document.activeElement).toBe(openButton());
     asking.remove();
+  });
+
+  // «Cocinar ahora» has a header of its own, with a button of its own for the same sheet.
+  it('has no button of its own when the page brings one, and still opens from the opener', () => {
+    runScript();
+    const opener = createAccessibilitySheetOpener();
+    renderSettings(undefined, opener, undefined, false);
+    expect(screen.queryByRole('button')).toBeNull();
+
+    act(() => {
+      opener.open(document.body);
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Accesibilidad' })).toBeDefined();
   });
 
   it('opens from the opener with the choices of the device, and applies once', () => {
