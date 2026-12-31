@@ -14,7 +14,6 @@ export interface FakeMark extends MarkKey {
 
 export const COOK: CookingAccount = {
   timeZone: { timeZone: 'Europe/Madrid', pending: null },
-  cooksDaily: false,
 };
 
 /**
@@ -47,20 +46,14 @@ export function fakeMarkStore({
       return found();
     },
     canSee: (_accountId, recipeId) => Promise.resolve(visible.includes(recipeId)),
-    facts: ({ accountId, recipeId, day }, weekStart) => {
+    facts: ({ accountId, recipeId, day }) => {
       steps.push('facts');
       const own = rows.filter((row) => row.accountId === accountId);
       const live = own.filter((row) => !row.withdrawn);
-      const ofRecipe = own.filter((row) => row.recipeId === recipeId && row.day === day);
       return Promise.resolve({
         marksToday: own.filter((row) => row.day === day).length,
-        recipeToday: ofRecipe.some((row) => !row.withdrawn)
-          ? 'marked'
-          : ofRecipe.length > 0
-            ? 'withdrawn'
-            : 'none',
+        markedToday: live.some((row) => row.recipeId === recipeId && row.day === day),
         cookedBefore: live.some((row) => row.recipeId === recipeId),
-        markedThisWeek: own.some((row) => row.day >= weekStart),
         contributions: new Set(live.map((row) => row.recipeId)).size + published,
       });
     },

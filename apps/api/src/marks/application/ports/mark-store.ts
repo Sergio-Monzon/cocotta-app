@@ -3,8 +3,6 @@ import type { AccountTimeZone, LocalDate, MarkFacts } from '@cocotta/domain';
 /** What the marks need of an account. */
 export interface CookingAccount {
   readonly timeZone: AccountTimeZone;
-  /** Whether it answered «Cocino a diario» (PO-18). */
-  readonly cooksDaily: boolean;
 }
 
 /** Which mark, of which account: there is one that counts, at most (PO-22.1). */
@@ -23,8 +21,8 @@ export interface MarkTransaction {
   lock(accountId: string): Promise<CookingAccount | undefined>;
   /** Whether the recipe is public, or of the account. */
   canSee(accountId: string, recipeId: string): Promise<boolean>;
-  /** What the other marks of the account say, on `key.day`, whose week starts on `weekStart`. */
-  facts(key: MarkKey, weekStart: LocalDate): Promise<Omit<MarkFacts, 'cooksDaily'>>;
+  /** What the other marks of the account say, on `key.day`. */
+  facts(key: MarkKey): Promise<MarkFacts>;
   add(key: MarkKey, at: Date): Promise<void>;
   /** Its row stays, because it still counts for the marks of the day. Without a mark, does nothing. */
   withdraw(key: MarkKey, at: Date): Promise<void>;

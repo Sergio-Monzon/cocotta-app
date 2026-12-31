@@ -86,7 +86,7 @@ paths:
 ## Marcas (ADR-0021)
 
 - **Las decide el dominio** (`decideMark` y `canWithdrawMark`), con lo que el adaptador cuenta después de bloquear la fila de la cuenta. Quien añada otro cambio de las marcas empieza también por `lock`.
-- **Una marca quitada no se borra:** `withdrawn_at` tiene fecha. Solo cuenta para las 15 del día y para la primera de la semana, así que cualquier otra consulta filtra `withdrawn_at is null`.
+- **Una marca quitada no se borra:** `withdrawn_at` tiene fecha. Solo cuenta para las 15 del día, así que cualquier otra consulta filtra `withdrawn_at is null`.
 - **Son de su cuenta:** ninguna ruta dice qué ha cocinado otra persona, ni en una lista ni en un número con nombre.
 - **El contador de una receta** son las personas distintas con una marca viva, sin su autor, más `recipe_former_cooks`, que solo escribe el disparador al borrar una cuenta.
 

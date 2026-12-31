@@ -1,6 +1,6 @@
 # ADR-0021 · Las marcas: qué se guarda de lo que cada persona cocina
 
-**Estado:** aceptada el 2026-12-29 · **Fecha:** 2026-12-29 · **Decide:** Product Owner · **Registro:** M5 (T3 y T4), con COM-2, COM-3, PO-8, PO-18, PO-22.1 y PO-23, y las dos reglas de § 4 que el PO aprobó el 29/12/2026; las elecciones técnicas de § 1 a § 3 son de Claude, y el PO las aceptó ese mismo día · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md) y [ADR-0018](0018-recetas-publicas.md)
+**Estado:** aceptada el 2026-12-29; actualizada el 2027-01-01: la API ya no decide cómo se celebra (M5, T13) · **Fecha:** 2026-12-29 · **Decide:** Product Owner · **Registro:** M5 (T3 y T4), con COM-2, COM-3, PO-8, PO-18, PO-22.1 y PO-23, y las dos reglas de § 4 que el PO aprobó el 29/12/2026; las elecciones técnicas de § 1 a § 3 son de Claude, y el PO las aceptó ese mismo día · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md) y [ADR-0018](0018-recetas-publicas.md)
 
 ## Contexto
 
@@ -13,9 +13,9 @@
 ### 1. Una fila por marca
 
 - **La tabla `recipe_marks`** guarda la cuenta, la receta, el día y cuándo se hizo. El día es el de la zona horaria que tenía la cuenta al marcar, y no cambia si la persona viaja.
-- **Una marca quitada no se borra:** se apunta cuándo se quitó. Sigue contando para las 15 del día y para la primera de la semana, y para nada más (PO-23).
+- **Una marca quitada no se borra:** se apunta cuándo se quitó. Sigue contando para las 15 del día, y para nada más (PO-23).
 - **La base de datos impide dos marcas vivas** de la misma receta y el mismo día, con un índice único que no mira las quitadas.
-- **No se guarda qué celebración salió.** El dominio la calcula al marcar (`decideMark`).
+- **La API no dice cómo se celebra.** Lo decide el sitio donde se marca, y eso lo sabe la web: al terminar «Cocinar ahora», completa; en la ficha, breve. Lo aprobó el PO el 31/12/2026, y retira PO-8, PO-18 y esa parte de PO-23.
 
 ### 2. Las rutas
 
@@ -24,7 +24,7 @@ Las tres piden sesión con el correo verificado, y solo llegan a las marcas de e
 | Ruta | Qué hace | Estados propios |
 | --- | --- | --- |
 | `GET /recipes/{id}/marks` | El día de la marca de hoy, o `null` | 200 |
-| `POST /recipes/{id}/marks` | Marca la receta hoy. Responde el día, si la celebración es completa o breve, y el nivel que alcanza, si alcanza uno | 201, 404, 409, 429 |
+| `POST /recipes/{id}/marks` | Marca la receta hoy. Responde el día y el nivel que alcanza, si alcanza uno | 201, 404, 409, 429 |
 | `DELETE /recipes/{id}/marks/{day}` | Quita la marca de ese día | 204, 409 |
 
 - **El día lo pone el reloj de la API,** nunca la petición.
@@ -60,6 +60,7 @@ Las tres piden sesión con el correo verificado, y solo llegan a las marcas de e
 | Borrar las marcas con la cuenta, y que el contador baje | Era la primera propuesta de Claude. El PO la cambió: la receta se cocinó igual |
 | Dejar las filas sin cuenta | Conservaría cada día y cada receta de una persona. Juntos podrían decir quién era |
 | Un número en la receta que sube y baja con cada marca | Dos sitios que pueden decir cosas distintas. Contar filas no se equivoca |
+| Que la API elija la celebración según la semana, la receta y «Cocino a diario» | Era la regla anterior. Nadie entendería por qué unas veces sale una y otras veces otra |
 | Que una receta privada siga sumando a su autor | El nivel premia compartir, y bastaría publicarla un segundo |
 
 ## Consecuencias

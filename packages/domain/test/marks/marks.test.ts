@@ -12,25 +12,22 @@ import type { MarkFacts } from '../../src/marks/marks.js';
 
 const MADRID = 'Europe/Madrid';
 
-/** A recipe already cooked, in a week already celebrated, far from any level: the plainest mark. */
+/** A recipe already cooked, far from any level: the plainest mark. */
 const PLAIN: MarkFacts = {
   marksToday: 1,
-  recipeToday: 'none',
+  markedToday: false,
   cookedBefore: true,
-  markedThisWeek: true,
   contributions: 10,
-  cooksDaily: false,
 };
 
 const mark = (facts: Partial<MarkFacts>) => decideMark({ ...PLAIN, ...facts });
 
-const BRIEF = { ok: true, celebration: 'brief', level: undefined };
-const COMPLETE = { ok: true, celebration: 'complete', level: undefined };
+const NO_LEVEL = { ok: true, level: undefined };
 
 // PO-22.1: one mark for each recipe and day, and 15 a day.
 describe('whether a recipe can be marked as cooked', () => {
   it('refuses a second mark of the same recipe on the same day', () => {
-    expect(mark({ recipeToday: 'marked' })).toEqual({ ok: false, refusal: 'already_marked' });
+    expect(mark({ markedToday: true })).toEqual({ ok: false, refusal: 'already_marked' });
   });
 
   it('takes 15 marks a day and refuses the next one', () => {
@@ -40,64 +37,30 @@ describe('whether a recipe can be marked as cooked', () => {
   });
 
   it('says that the recipe is already marked before saying that the day is full', () => {
-    expect(mark({ recipeToday: 'marked', marksToday: 15 })).toEqual({
+    expect(mark({ markedToday: true, marksToday: 15 })).toEqual({
       ok: false,
       refusal: 'already_marked',
     });
   });
-
-  // `marksToday` also has the withdrawn ones, so marking and withdrawing does not go on forever.
-  it('refuses to mark again a recipe whose mark was withdrawn if the day is full', () => {
-    expect(mark({ recipeToday: 'withdrawn', marksToday: 15 })).toEqual({
-      ok: false,
-      refusal: 'day_full',
-    });
-  });
 });
 
-describe('how a mark is celebrated', () => {
-  // PO-8
-  it('is brief for a recipe already cooked in a week already celebrated', () => {
-    expect(mark({})).toEqual(BRIEF);
-  });
-
-  it('is complete for the first mark of the week, also of a recipe already cooked', () => {
-    expect(mark({ markedThisWeek: false })).toEqual(COMPLETE);
-  });
-
-  it('is complete for each recipe cooked for the first time', () => {
-    expect(mark({ cookedBefore: false })).toEqual(COMPLETE);
-  });
-
-  // PO-18
-  it('is complete only for the first mark of the week for who cooks every day', () => {
-    expect(mark({ cooksDaily: true, cookedBefore: false })).toEqual(BRIEF);
-    expect(mark({ cooksDaily: true, markedThisWeek: false })).toEqual(COMPLETE);
-  });
-
+describe('the level that a mark reaches', () => {
   // E10-3
   it.each([
     [4, 1],
     [24, 2],
     [99, 3],
-  ])('is complete, with the level, for the contribution after %i', (contributions, level) => {
-    const facts = { cookedBefore: false, contributions, cooksDaily: true };
-    expect(mark(facts)).toEqual({ ok: true, celebration: 'complete', level });
+  ])('says it for the contribution after %i', (contributions, level) => {
+    expect(mark({ cookedBefore: false, contributions })).toEqual({ ok: true, level });
+  });
+
+  it('says none for any other', () => {
+    expect(mark({ cookedBefore: false })).toEqual(NO_LEVEL);
   });
 
   // COM-3: the same recipe only contributes once.
-  it('reaches no level with a recipe already cooked', () => {
-    expect(mark({ contributions: 4 })).toEqual(BRIEF);
-  });
-
-  // PO-23.B
-  it('is brief when the mark of that recipe was withdrawn that day', () => {
-    expect(mark({ recipeToday: 'withdrawn', cookedBefore: false })).toEqual(BRIEF);
-  });
-
-  it('is brief then even if it reaches a level, which it says', () => {
-    const facts = { recipeToday: 'withdrawn', cookedBefore: false, contributions: 4 } as const;
-    expect(mark(facts)).toEqual({ ok: true, celebration: 'brief', level: 1 });
+  it('says none for a recipe already cooked', () => {
+    expect(mark({ contributions: 4 })).toEqual(NO_LEVEL);
   });
 
   it('follows the order of the rules whatever the facts are', async () => {
@@ -105,20 +68,14 @@ describe('how a mark is celebrated', () => {
       fc.property(
         fc.record<MarkFacts>({
           marksToday: fc.integer({ min: 0, max: 20 }),
-          recipeToday: fc.constantFrom('none', 'marked', 'withdrawn'),
+          markedToday: fc.boolean(),
           cookedBefore: fc.boolean(),
-          markedThisWeek: fc.boolean(),
           contributions: fc.integer({ min: 0, max: 120 }),
-          cooksDaily: fc.boolean(),
         }),
         (facts) => {
           const decision = decideMark(facts);
-          expect(decision.ok).toBe(facts.recipeToday !== 'marked' && facts.marksToday < 15);
+          expect(decision.ok).toBe(!facts.markedToday && facts.marksToday < 15);
           if (!decision.ok) return;
-          if (facts.recipeToday === 'withdrawn') expect(decision.celebration).toBe('brief');
-          else if (decision.level !== undefined || !facts.markedThisWeek) {
-            expect(decision.celebration).toBe('complete');
-          }
           if (facts.cookedBefore) expect(decision.level).toBeUndefined();
         },
       ),

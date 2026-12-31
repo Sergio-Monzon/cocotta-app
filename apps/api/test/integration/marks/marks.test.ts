@@ -109,7 +109,7 @@ describe('the marks, on a real Postgres', () => {
   it('saves the mark, finds it and withdraws it without deleting its row', async () => {
     const bread = await newRecipe();
 
-    expect(await mark(bread)).toEqual({ day: TODAY, celebration: 'complete', level: null });
+    expect(await mark(bread)).toEqual({ day: TODAY, level: null });
     expect(await today(bread)).toBe(TODAY);
     const row = { account_id: ANA, recipe_id: bread, day: TODAY, created_at: NOON };
     expect(await rows()).toEqual([{ ...row, withdrawn_at: null }]);
@@ -134,34 +134,18 @@ describe('the marks, on a real Postgres', () => {
   it('counts the withdrawn ones for the marks of the day, and for nothing else', async () => {
     const bread = await newRecipe();
     for (let time = 0; time < 15; time += 1) {
-      // The first one is the first of the week. The rest come after withdrawing it.
-      expect((await mark(bread)).celebration).toBe(time === 0 ? 'complete' : 'brief');
+      await mark(bread);
       await call('DELETE', `${bread}/marks/${TODAY}`);
     }
 
     const full = await call('POST', `${bread}/marks`);
     expect(full.json()).toEqual({ statusCode: 429, code: 'MARKS_DAILY_FULL' });
 
+    // Four published and none cooked, so this one is the fifth contribution.
+    for (let time = 0; time < 4; time += 1) await newRecipe({ of: ANA });
     now = new Date('2027-01-13T23:00:00Z');
-    expect(await mark(bread)).toMatchObject({ day: '2027-01-14', celebration: 'complete' });
+    expect(await mark(bread)).toEqual({ day: '2027-01-14', level: 1 });
   });
-
-  it.each([
-    ['gusto', 'complete'],
-    ['diario', 'brief'],
-  ] as const)(
-    'celebrates a new recipe of the same week as the answer %s asks',
-    async (onboarding_answer, celebration) => {
-      await started()
-        .db.updateTable('accounts')
-        .set({ onboarding_answer })
-        .where('id', '=', ANA)
-        .execute();
-      await mark(await newRecipe());
-
-      expect(await mark(await newRecipe())).toMatchObject({ celebration });
-    },
-  );
 
   it('takes the day from the zone that has come into force', async () => {
     const bread = await newRecipe();
@@ -219,7 +203,7 @@ describe('the marks, on a real Postgres', () => {
       expect((await call('DELETE', `${bread}/marks/${TODAY}`, 'bea')).statusCode).toBe(204);
       expect(await today(bread)).toBe(TODAY);
       // Nor do they count for the marks of the other one.
-      expect(await mark(bread, 'bea')).toMatchObject({ celebration: 'complete' });
+      expect(await mark(bread, 'bea')).toMatchObject({ day: TODAY });
     });
 
     it('withdraws a mark of a recipe that its author has made private since', async () => {
@@ -281,24 +265,16 @@ describe('the marks, on a real Postgres', () => {
 
     it('never goes over the marks of the day', async () => {
       const recipes = await Promise.all(Array.from({ length: 18 }, () => newRecipe()));
-      // So that only the first of the week and the one of the level are celebrated in full.
-      await started()
-        .db.updateTable('accounts')
-        .set({ onboarding_answer: 'diario' })
-        .where('id', '=', ANA)
-        .execute();
-
       const answers = await Promise.all(recipes.map((recipe) => call('POST', `${recipe}/marks`)));
 
       expect(answers.filter(({ statusCode }) => statusCode === 201)).toHaveLength(15);
       expect(answers.filter(({ statusCode }) => statusCode === 429)).toHaveLength(3);
       expect(await rows()).toHaveLength(15);
-      // Only one of them reaches the level, and only one is the first of the week.
-      const complete = answers
+      // Only one of them reaches the level.
+      const levels = answers
         .filter(({ statusCode }) => statusCode === 201)
-        .map((answer) => markResponseSchema.parse(answer.json()))
-        .filter(({ celebration }) => celebration === 'complete');
-      expect(complete.map(({ level }) => level).sort()).toEqual([1, null]);
+        .map((answer) => markResponseSchema.parse(answer.json()).level);
+      expect(levels.filter((level) => level !== null)).toEqual([1]);
     });
   });
 });

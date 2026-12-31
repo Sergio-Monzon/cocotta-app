@@ -6657,13 +6657,6 @@
                     "day": {
                       "type": "string"
                     },
-                    "celebration": {
-                      "type": "string",
-                      "enum": [
-                        "complete",
-                        "brief"
-                      ]
-                    },
                     "level": {
                       "nullable": true,
                       "type": "integer",
@@ -6673,7 +6666,6 @@
                   },
                   "required": [
                     "day",
-                    "celebration",
                     "level"
                   ],
                   "additionalProperties": false

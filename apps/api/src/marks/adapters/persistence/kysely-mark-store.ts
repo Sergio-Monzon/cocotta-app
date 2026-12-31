@@ -1,4 +1,4 @@
-import type { LocalDate, MarkFacts } from '@cocotta/domain';
+import type { MarkFacts } from '@cocotta/domain';
 import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '../../../shared/database/database.js';
@@ -52,10 +52,7 @@ class KyselyMarkTransaction implements MarkTransaction {
     return canSee(this.db, accountId, recipeId);
   }
 
-  async facts(
-    { accountId, recipeId, day }: MarkKey,
-    weekStart: LocalDate,
-  ): Promise<Omit<MarkFacts, 'cooksDaily'>> {
+  async facts({ accountId, recipeId, day }: MarkKey): Promise<MarkFacts> {
     const today = sql<boolean>`day = ${day}`;
     const here = sql<boolean>`recipe_id = ${recipeId}`;
     const live = sql<boolean>`withdrawn_at is null`;
@@ -63,10 +60,8 @@ class KyselyMarkTransaction implements MarkTransaction {
       .selectFrom('recipe_marks')
       .select([
         sql<number>`(count(*) filter (where ${today}))::int`.as('marks_today'),
-        sql<boolean>`coalesce(bool_or(${today} and ${here}), false)`.as('any_today'),
-        sql<boolean>`coalesce(bool_or(${today} and ${here} and ${live}), false)`.as('live_today'),
+        sql<boolean>`coalesce(bool_or(${today} and ${here} and ${live}), false)`.as('marked_today'),
         sql<boolean>`coalesce(bool_or(${here} and ${live}), false)`.as('cooked_before'),
-        sql<boolean>`coalesce(bool_or(day >= ${weekStart}), false)`.as('this_week'),
         sql<number>`(count(distinct recipe_id) filter (where ${live}))::int`.as('cooked'),
       ])
       // The recipes that are public now: a private one stops counting until it is published again.
@@ -82,9 +77,8 @@ class KyselyMarkTransaction implements MarkTransaction {
       .executeTakeFirstOrThrow();
     return {
       marksToday: row.marks_today,
-      recipeToday: row.live_today ? 'marked' : row.any_today ? 'withdrawn' : 'none',
+      markedToday: row.marked_today,
       cookedBefore: row.cooked_before,
-      markedThisWeek: row.this_week,
       contributions: row.cooked + (row.published ?? 0),
     };
   }
@@ -113,7 +107,7 @@ class KyselyMarkTransaction implements MarkTransaction {
 const accountRow = (db: Kysely<Database>, id: string) =>
   db
     .selectFrom('accounts')
-    .select(['time_zone', 'pending_time_zone', 'pending_time_zone_starts_on', 'onboarding_answer'])
+    .select(['time_zone', 'pending_time_zone', 'pending_time_zone_starts_on'])
     .where('id', '=', id);
 
 type AccountRow = Awaited<ReturnType<ReturnType<typeof accountRow>['executeTakeFirst']>>;
@@ -126,6 +120,5 @@ function cookOf(row: AccountRow): CookingAccount | undefined {
       timeZone: row.time_zone,
       pending: timeZone === null || startsOn === null ? null : { timeZone, startsOn },
     },
-    cooksDaily: row.onboarding_answer === 'diario',
   };
 }

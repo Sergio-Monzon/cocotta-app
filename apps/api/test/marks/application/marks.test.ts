@@ -24,10 +24,10 @@ describe('MarkRecipe', () => {
   const mark = (tables: ReturnType<typeof fakeMarkStore>, now = NOON) =>
     new MarkRecipe(tables.store, fixedClock(now)).execute(ANA, SOUP);
 
-  it('saves the mark on the day of the account, and says how to celebrate it', async () => {
+  it('saves the mark on the day of the account', async () => {
     const tables = fakeMarkStore({ visible: [SOUP] });
 
-    expect(await mark(tables)).toEqual({ day: TODAY, celebration: 'complete', level: null });
+    expect(await mark(tables)).toEqual({ day: TODAY, level: null });
 
     expect(tables.rows).toEqual([markOf(SOUP, TODAY)]);
     expect(tables.steps).toEqual(['lock', 'facts', 'add']);
@@ -61,24 +61,10 @@ describe('MarkRecipe', () => {
     expect(await mark(tables, new Date(now))).toMatchObject({ day });
   });
 
-  it('starts the week on Monday', async () => {
-    const after = (day: string) =>
-      mark(
-        fakeMarkStore({
-          visible: [SOUP],
-          marks: [markOf('stew', day)],
-          account: { ...COOK, cooksDaily: true },
-        }),
-      );
-
-    expect(await after('2027-01-11')).toMatchObject({ celebration: 'brief' });
-    expect(await after('2027-01-10')).toMatchObject({ celebration: 'complete' });
-  });
-
   it('says the level that the mark reaches', async () => {
     const tables = fakeMarkStore({ visible: [SOUP], published: 4 });
 
-    expect(await mark(tables)).toMatchObject({ celebration: 'complete', level: 1 });
+    expect(await mark(tables)).toMatchObject({ level: 1 });
   });
 
   it.each([

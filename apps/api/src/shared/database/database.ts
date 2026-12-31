@@ -169,7 +169,7 @@ export interface RecipeMarksTable {
   /** `YYYY-MM-DD`, in the time zone that the account had when it made the mark. */
   day: string;
   created_at: Date;
-  /** A withdrawn mark only counts for the marks of the day and the first of the week. */
+  /** A withdrawn mark only counts for the marks of the day. */
   withdrawn_at: Date | null;
 }
 

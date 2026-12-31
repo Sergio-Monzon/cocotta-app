@@ -55,7 +55,6 @@ describe('the marks of the session', () => {
     expect(marked.statusCode).toBe(201);
     expect(markResponseSchema.parse(marked.json())).toEqual({
       day: TODAY,
-      celebration: 'complete',
       level: null,
     });
     expect(await dayOf()).toBe(TODAY);

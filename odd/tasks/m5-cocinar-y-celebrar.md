@@ -32,7 +32,7 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
 - [x] T4 — Marcar y quitar en la API, con su migración (S6 a S9 y S11). Ruta: directa. Riesgo alto: datos guardados, permisos y dos peticiones a la vez. Commits `feat(api)` de las marcas, en `feat/m5-marks-tables`, `feat/m5-marks-decide`, `feat/m5-marks-add` y `feat/m5-marks-withdraw` (L8 y L10).
 - [x] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa. Commits: `feat(domain)` del lector, en dos partes, y de la cuenta, en `feat/m5-timers-reader`, `feat/m5-timers-reader-ranges` y `feat/m5-timers-count` (L5). Los fallos con recetas reales, en `fix(domain)`, `feat/m5-timers-people-texts` (L11).
 - [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
-- [ ] T13 — Quitar de la API la regla de la completa y la breve (S8, L13): el dominio, el contrato, el OpenAPI, el cliente, ADR-0021 y las reglas. El nivel se queda. Ruta: directa. Riesgo alto: cambia un contrato.
+- [x] T13 — Quitar de la API la regla de la completa y la breve (S8, L13): el dominio, el contrato, el OpenAPI, el cliente, ADR-0021 y las reglas. El nivel se queda. Ruta: directa. Commit `refactor(api)`, en `feat/m5-drop-celebration` (L18).
 - [ ] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa.
 - [ ] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa.
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
@@ -144,3 +144,6 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **Tamaños aprobados:** 150 px en vertical (u2), 120 px con el móvil tumbado y 80 px si mide hasta 376 px de alto. No sale con la letra desde el 150 %, ni en ventanas muy bajas, donde quitaría sitio a los botones (S10).
   - **Accesibilidad:** es decorativa y los lectores de pantalla no la nombran.
   - **El movimiento:** solo CSS, una vez, en 900 ms la completa y 600 ms la breve, con los tokens de G1. Comparado en nueve momentos con la prueba de concepto aprobada, la mayor diferencia es de 0,1 px. Con «reducir movimiento» solo se ve la pose final. Las pantallas que celebran llegan con los PR 6 y 8 de L13.
+- **L18** · 2027-01-01 · **La API ya no decide la celebración (T13, PR 5 de L13).** Ruta: directa. `POST /recipes/{id}/marks` responde el día y el nivel, y desaparecen la semana y «Cocino a diario» del dominio de las marcas.
+  - **Riesgo:** ninguno de la lista. Es un contrato, pero la web aún no lo usa y no está en ninguna versión publicada. No hay migración.
+  - **Lo que dejaba de probarse:** que una marca quitada no suma en el nivel se comprobaba de paso con la celebración. Ahora lo comprueba una prueba propia, en Postgres.
