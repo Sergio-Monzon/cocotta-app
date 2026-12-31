@@ -511,6 +511,39 @@ describe('«Cocinar ahora»', () => {
     });
   });
 
+  // L16 of M5. Where it goes and when the styles show it is in `e2e/stories/cooking-lying-down.spec.ts`.
+  describe('with a step longer than the window', () => {
+    const page = document.documentElement;
+    const measure = (scrollHeight: number, scrollTop: number) => {
+      vi.spyOn(page, 'clientHeight', 'get').mockReturnValue(400);
+      vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(scrollHeight);
+      vi.spyOn(page, 'scrollTop', 'get').mockReturnValue(scrollTop);
+      fireEvent.scroll(window);
+    };
+    const bar = () => document.querySelector<HTMLElement>('[data-reading]');
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('draws how much of it is left, and nothing when it fits', async () => {
+      await start();
+
+      measure(1600, 0);
+      expect(bar()?.hidden).toBe(false);
+      expect(bar()?.style.getPropertyValue('--shown')).toBe('0.25');
+      expect(bar()?.style.getPropertyValue('--read')).toBe('0');
+      measure(1600, 600);
+      expect(bar()?.style.getPropertyValue('--read')).toBe('0.5');
+      // Safari goes past the end, and comes back.
+      measure(1600, 1300);
+      expect(bar()?.style.getPropertyValue('--read')).toBe('1');
+
+      measure(401, 0);
+      expect(bar()?.hidden).toBe(true);
+    });
+  });
+
   // S3: the screen does not go off while it is open. A browser that cannot do it says nothing.
   describe('with the screen on', () => {
     const release = vi.fn(() => Promise.resolve());

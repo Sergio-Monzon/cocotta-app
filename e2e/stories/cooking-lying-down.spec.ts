@@ -42,6 +42,7 @@ const box = async (locator: Locator) => {
 const forward = (page: Page) => page.getByRole('button', { name: /^(Siguiente|Terminar)$/u });
 const back = (page: Page) => page.getByRole('button', { name: 'Atrás' });
 const text = (page: Page) => page.locator('#storybook-root p').first();
+const bar = (page: Page) => page.locator('[data-reading]');
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
@@ -78,6 +79,21 @@ for (const screen of SCREENS) {
         expect(heading.x + heading.width).toBeLessThan(letters.x);
         expect(step.y).toBeLessThanOrEqual(textScale === 1 ? 56 : 68);
       });
+
+      test('says how much of the step is left, only when it does not fit', async ({ page }) => {
+        await open(page, 'last-step', 1);
+        await expect(bar(page)).toBeHidden();
+
+        await open(page, 'long-recipe', textScale);
+        await expect(bar(page)).toBeVisible();
+        const from = await box(bar(page));
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        await expect.poll(async () => (await box(bar(page))).y).toBeGreaterThan(from.y);
+        const to = await box(bar(page));
+        expect(to.y + to.height).toBeLessThan((await box(forward(page))).y);
+      });
     });
   }
 }
@@ -89,6 +105,7 @@ test.describe('on a window at 400 %', () => {
   test('goes down with the page', async ({ page }) => {
     await open(page, 'long-recipe', 1);
     await expect(forward(page)).not.toBeInViewport();
+    await expect(bar(page)).toBeHidden();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 });
@@ -96,8 +113,9 @@ test.describe('on a window at 400 %', () => {
 test.describe('on a phone standing up', () => {
   test.use({ viewport: { width: 375, height: 667 } });
 
-  test('has «Siguiente» as wide as its row', async ({ page }) => {
+  test('has no bar, and «Siguiente» fills its row', async ({ page }) => {
     await open(page, 'long-recipe', 1);
+    await expect(bar(page)).toBeHidden();
     expect((await box(forward(page))).width).toBeGreaterThan(212);
   });
 });

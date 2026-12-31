@@ -153,6 +153,10 @@
   white-space: pre-line;
 }
 
+.reading {
+  display: none;
+}
+
 /* Always in sight at the foot, also under a step longer than the window. */
 .navigation {
   position: sticky;
@@ -293,6 +297,35 @@
     box-shadow:
       0 -2px 0 var(--cc-color-border-strong),
       0 2px 0 var(--cc-color-surface-default);
+  }
+
+  /* Between the header and the foot, 4 px from the edge. */
+  .reading {
+    position: fixed;
+    inset-block: 60px calc(68px + var(--under) + var(--cc-space-stack-sm));
+    inset-inline-end: calc(var(--end) - var(--cc-space-stack-md));
+    display: block;
+    width: 6px;
+    pointer-events: none;
+  }
+
+  [data-text-scale='compact'] .reading {
+    inset-block-start: 76px;
+  }
+
+  .reading > div {
+    --long: max(2rem, calc(var(--shown) * 100%));
+
+    position: absolute;
+    top: calc(var(--read) * (100% - var(--long)));
+    width: 100%;
+    height: var(--long);
+    border-radius: var(--cc-radius-chip);
+    background: var(--cc-color-border-strong);
+  }
+
+  .reading > div[hidden] {
+    display: none;
   }
 }
 
