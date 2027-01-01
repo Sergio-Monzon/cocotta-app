@@ -18,4 +18,9 @@ const meta = {
 
 export default meta;
 
-export const AtRest: StoryObj<typeof meta> = {};
+type Story = StoryObj<typeof meta>;
+
+export const AtRest: Story = {};
+
+/** At the end of «Cocinar ahora», after marking the recipe (u3). */
+export const Celebrating: Story = { args: { celebrates: 'full' } };
