@@ -23,6 +23,13 @@
   margin-inline: auto;
 }
 
+/* The text takes the width of a phone lying down (cook.module.css). */
+@media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
+  .cooking {
+    max-width: 60rem;
+  }
+}
+
 /*
  * The header of the page: «Cocotta», the way home, and the header icon button «Accesibilidad» at the
  * top right (D-ACCENTRY), with the place of the session at its left (c16), `space.stack-sm` apart,

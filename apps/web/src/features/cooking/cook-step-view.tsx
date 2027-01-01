@@ -74,30 +74,32 @@ export function CookStepView({
 
   return (
     <div ref={screen} className={styles.screen}>
-      <CookHeader onLeave={onLeave} onAccessibility={onAccessibility}>
-        <ScreenTitle
-          look="label"
-          tabName={intl.formatMessage({ id: 'cocinar.pestana' }, { ...position, titulo: title })}
-          describedBy={id}
-        >
-          <FormattedMessage id="cocinar.paso" values={position} />
-        </ScreenTitle>
-      </CookHeader>
-      {/* The title says the same with words. */}
-      <div aria-hidden="true" className={styles.progress}>
-        {steps.length > MANY_STEPS ? (
-          <>
-            <span className={styles.current} style={{ flexGrow: step + 1 }} />
-            {!last && <span style={{ flexGrow: steps.length - step - 1 }} />}
-          </>
-        ) : (
-          steps.map((_, index) => (
-            <span
-              key={index}
-              className={index === step ? styles.current : index < step ? styles.past : undefined}
-            />
-          ))
-        )}
+      <div className={styles.top}>
+        <CookHeader onLeave={onLeave} onAccessibility={onAccessibility}>
+          <ScreenTitle
+            look="label"
+            tabName={intl.formatMessage({ id: 'cocinar.pestana' }, { ...position, titulo: title })}
+            describedBy={id}
+          >
+            <FormattedMessage id="cocinar.paso" values={position} />
+          </ScreenTitle>
+        </CookHeader>
+        {/* The title says the same with words. */}
+        <div aria-hidden="true" className={styles.progress}>
+          {steps.length > MANY_STEPS ? (
+            <>
+              <span className={styles.current} style={{ flexGrow: step + 1 }} />
+              {!last && <span style={{ flexGrow: steps.length - step - 1 }} />}
+            </>
+          ) : (
+            steps.map((_, index) => (
+              <span
+                key={index}
+                className={index === step ? styles.current : index < step ? styles.past : undefined}
+              />
+            ))
+          )}
+        </div>
       </div>
       <p id={id} className={styles.step}>
         {steps[step]}
@@ -105,7 +107,7 @@ export function CookStepView({
       {/* With a line on top while there is more of the step under it, so that nobody skips the rest. */}
       <div className={styles.navigation} data-more={more}>
         {/* On the first step its place stays, so that «Siguiente» never moves. */}
-        <div style={first ? { visibility: 'hidden' } : undefined}>
+        <div className={styles.back} style={first ? { visibility: 'hidden' } : undefined}>
           <Button
             variant="secondary"
             size="cook"

@@ -175,8 +175,8 @@
   box-shadow: 0 calc(-1 * var(--cc-border-width-hairline)) 0 var(--cc-color-border-strong);
 }
 
-/* On a very low window, such as one at 400 %, nothing is fixed. */
-@media (max-height: 30rem) {
+/* On a very low window, such as one at 400 %, nothing is fixed. A phone lying down is wider: see the end. */
+@media (max-height: 30rem) and (width < 35rem) {
   .navigation {
     position: static;
   }
@@ -205,4 +205,115 @@
   display: grid;
   gap: var(--cc-space-stack-md);
   padding: var(--cc-space-stack-md) var(--cc-space-gutter) var(--cc-space-stack-2xs);
+}
+
+/*
+ * A phone lying down (L16 of M5): three bands as wide as the window. The header is one row, the step has all
+ * the width, and the foot stays in sight. The sides leave room for the notch.
+ */
+@media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
+  .screen {
+    --start: max(var(--cc-space-gutter), env(safe-area-inset-left));
+    --end: max(var(--cc-space-gutter), env(safe-area-inset-right));
+    --under: max(var(--cc-space-stack-md), env(safe-area-inset-bottom));
+  }
+
+  /* 52 px, and 68 in the compact mode: «Salir», the title, the progress and «Aa». */
+  .top {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .top > .header {
+    display: contents;
+  }
+
+  .top .header > h1 {
+    margin-inline: var(--cc-space-stack-md) var(--cc-space-stack-lg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .top .leave {
+    min-width: calc(var(--cc-size-touch-min) + var(--cc-space-stack-2xs));
+    min-height: calc(var(--cc-size-touch-min) + var(--cc-space-stack-2xs));
+    margin-inline-start: calc(var(--start) - var(--cc-space-stack-sm));
+  }
+
+  .top .letters {
+    grid-row: 1;
+    grid-column: 4;
+    margin: var(--cc-space-stack-2xs) var(--end) var(--cc-space-stack-2xs) var(--cc-space-stack-lg);
+  }
+
+  .top > .progress {
+    grid-row: 1;
+    grid-column: 3;
+    padding: 0;
+  }
+
+  .step {
+    padding: var(--cc-space-stack-2xs) var(--end) var(--cc-space-stack-2xs) var(--start);
+    text-wrap: pretty;
+  }
+
+  /* A line more of the step in sight with the largest text. */
+  [data-text-scale='compact'] .step {
+    padding-block-start: 0;
+    line-height: 1.25;
+  }
+
+  /* 80 px. «Siguiente» has always the same 212 px, at the right. */
+  .navigation {
+    grid-template-columns: auto minmax(0, 1fr) 212px;
+    padding: var(--cc-space-stack-sm) var(--end) var(--under) var(--start);
+  }
+
+  .navigation > .back + button {
+    grid-column: 3;
+  }
+
+  /* No line of text under its button, which would make the foot taller with the largest text. */
+  .navigation > .back {
+    display: grid;
+  }
+
+  /* So that they measure 60 px also with the largest text. */
+  .navigation button {
+    padding-block: var(--cc-space-stack-2xs);
+  }
+
+  /* The second shadow covers the fraction of a pixel that some windows leave under the foot. */
+  .navigation,
+  .navigation[data-more='false'] {
+    box-shadow: 0 2px 0 var(--cc-color-surface-default);
+  }
+
+  .navigation[data-more='true'] {
+    box-shadow:
+      0 -2px 0 var(--cc-color-border-strong),
+      0 2px 0 var(--cc-color-surface-default);
+  }
+}
+
+/* With less room, «Atrás» is its icon alone, larger, as in the compact mode. Its label is still its name. */
+@media (orientation: landscape) and (max-height: 30rem) and (35rem <= width < 40rem) {
+  .back > button {
+    min-width: var(--cc-size-touch-cook);
+    padding-inline: 0;
+  }
+
+  .back > button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :root:not([data-text-scale='compact']) .back svg {
+    width: var(--cc-icon-size-md);
+    height: var(--cc-icon-size-md);
+  }
 }
