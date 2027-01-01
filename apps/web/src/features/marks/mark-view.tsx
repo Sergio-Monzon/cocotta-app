@@ -9,6 +9,7 @@ import { Status } from '../../shared/ui/molecules/status/status';
 import { bringIntoSight } from '../../shared/ui/screen/bring-into-sight';
 import { ignoreHeldKey } from '../../shared/ui/screen/use-press-guard';
 import styles from './mark-view.module.css';
+import { MarkedCard, MarkedLine } from './marked-card';
 import type { MarkErrorId } from './marks';
 import type { Mark } from './use-recipe-mark';
 
@@ -106,7 +107,10 @@ export function MarkView({
  * The brief celebration (f3 of M5, S8), where the button was. Its message takes the focus, which says it
  * whole to whoever does not see it, and the page moves just enough to show the card over the tab bar.
  */
-function BriefCelebration({ sending, onWithdraw }: Pick<MarkViewProps, 'sending' | 'onWithdraw'>) {
+function BriefCelebration({
+  sending,
+  onWithdraw,
+}: Pick<MarkViewProps, 'onWithdraw'> & { sending: boolean }) {
   const id = useId();
   const card = useRef<HTMLDivElement>(null);
   const message = useRef<HTMLDivElement>(null);
@@ -115,39 +119,28 @@ function BriefCelebration({ sending, onWithdraw }: Pick<MarkViewProps, 'sending'
     bringIntoSight(card.current);
   }, []);
   return (
-    <div ref={card} className={styles.card}>
-      <div className={styles.cocotte}>
-        <Cocotte celebrates="brief" />
-      </div>
-      <div className={styles.content}>
-        <div
-          ref={message}
-          role="group"
-          tabIndex={-1}
-          aria-labelledby={`${id}-done ${id}-marked`}
-          className={styles.message}
-        >
-          <p id={`${id}-done`} className={styles.title}>
-            <FormattedMessage id="celebrar.hecho" />
-          </p>
-          <p className={styles.done}>
-            <Icon name="cocinada" />
-            <span id={`${id}-marked`}>
-              <FormattedMessage id="celebrar.marcada" />
-            </span>
-          </p>
+    <MarkedCard
+      ref={card}
+      picture={
+        <div className={styles.cocotte}>
+          <Cocotte celebrates="brief" />
         </div>
-        {onWithdraw && (
-          <div className={styles.withdraw}>
-            <LinkButton
-              labelId="receta.deshacer"
-              nameId="receta.deshacer.a11y"
-              inactive={sending}
-              onClick={onWithdraw}
-            />
-          </div>
-        )}
+      }
+      sending={sending}
+      onWithdraw={onWithdraw}
+    >
+      <div
+        ref={message}
+        role="group"
+        tabIndex={-1}
+        aria-labelledby={`${id}-done ${id}-marked`}
+        className={styles.message}
+      >
+        <p id={`${id}-done`} className={styles.title}>
+          <FormattedMessage id="celebrar.hecho" />
+        </p>
+        <MarkedLine id={`${id}-marked`} />
       </div>
-    </div>
+    </MarkedCard>
   );
 }
