@@ -86,6 +86,13 @@ async function open(
   return { requests };
 }
 
+/** The window, which jsdom does not measure. */
+let size = { lying: false, wide: false };
+const matchMedia = (query: string) => ({
+  matches: query.includes('landscape') ? size.lying : size.wide,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
 const scrollTo = vi.fn();
 /** Says whether the end of the step is in sight, as a browser does and jsdom does not. */
 let endInSight: (inSight: boolean) => void = () => undefined;
@@ -152,6 +159,8 @@ describe('«Cocinar ahora»', () => {
       clearPending: () => undefined,
     };
     scrollTo.mockClear();
+    size = { lying: false, wide: false };
+    vi.stubGlobal('matchMedia', matchMedia);
     vi.stubGlobal('scrollTo', scrollTo);
     Element.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal('IntersectionObserver', FakeObserver);
@@ -165,6 +174,7 @@ describe('«Cocinar ahora»', () => {
     delete window.cocottaAccessibility;
     window.history.replaceState(null, '', '/');
     sessionStorage.clear();
+    delete document.documentElement.dataset.textScale;
   });
 
   describe('on the page of the recipe', () => {
@@ -411,26 +421,42 @@ describe('«Cocinar ahora»', () => {
     it('offers it before going back to the recipe, and knows already whether it is marked', async () => {
       const { requests } = await finish(theirs, 'in');
 
-      // «Volver a la receta» is where «Terminar» was.
-      expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
-        'Marcar como cocinada',
-        'Atrás',
-        'Volver a la receta',
-      ]);
+      expect(button()).not.toBeNull();
+      expect(back()).not.toBeNull();
       // Asked when the cooking starts, so that the end does not change in front of the person.
       expect(requests.indexOf(MARKS)).toBeLessThan(requests.lastIndexOf(MARKS));
     });
 
-    it('says what happens over the buttons, and goes to the foot of the page', async () => {
+    it.each([
+      ['beside «Atrás», where «Terminar» was', {}, 1, 'beside'],
+      ['beside «Atrás» too with the largest text', {}, 2, 'beside'],
+      ['beside «Marcar» with the phone lying down', { lying: true }, 1, 'over'],
+      ['there too with the largest text, if it fits', { lying: true, wide: true }, 2, 'over'],
+      ['beside «Atrás» if it does not', { lying: true }, 2, 'beside'],
+    ])('has «Volver a la receta» %s, as the keyboard goes', async (_, window, scale, place) => {
+      size = { ...size, ...window };
+      if (scale === 2) document.documentElement.dataset.textScale = 'compact';
+      await finish(theirs, 'in');
+
+      expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(
+        place === 'beside'
+          ? ['Marcar como cocinada', 'Atrás', 'Volver a la receta']
+          : ['Marcar como cocinada', 'Volver a la receta', 'Atrás'],
+      );
+    });
+
+    it.each([
+      ['over the buttons', false, Node.DOCUMENT_POSITION_PRECEDING],
+      ['under them with the phone lying down', true, Node.DOCUMENT_POSITION_FOLLOWING],
+    ])('says what happens %s, and goes to the foot of the page', async (_, lying, position) => {
+      size = { lying, wide: true };
       const offline = () => Promise.reject(new TypeError('Failed to fetch'));
       await finish({ ...theirs, [MARK]: offline }, 'in');
       scrollTo.mockClear();
 
       await pressMark();
 
-      expect(button()?.compareDocumentPosition(screen.getByRole('alert'))).toBe(
-        Node.DOCUMENT_POSITION_PRECEDING,
-      );
+      expect(button()?.compareDocumentPosition(screen.getByRole('alert'))).toBe(position);
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
     });
 

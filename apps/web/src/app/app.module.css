@@ -24,7 +24,7 @@
 }
 
 /* The text takes the width of a phone lying down (cook.module.css). */
-@media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
+@media (orientation: landscape) and (max-height: 480px) and (width >= 560px) {
   .cooking {
     max-width: 60rem;
   }
