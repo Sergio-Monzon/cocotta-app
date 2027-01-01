@@ -8,7 +8,7 @@ import { recipesOf } from '../support/recipes';
 // each test. The rest of its rules are in the tests of the web and of the API.
 test.use({ serviceWorkers: 'block' });
 
-test('marks a recipe of someone else as cooked, after signing in for it', async ({
+test('marks a recipe of someone else as cooked, after signing in for it, and undoes it', async ({
   page,
   request,
 }) => {
@@ -20,7 +20,9 @@ test('marks a recipe of someone else as cooked, after signing in for it', async 
   await signInWith(page, await signUpOnboarded(request));
   await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
 
-  await page.getByRole('button', { name: 'Marcar como cocinada' }).click();
+  // The second tap of a double one does nothing.
+  const mark = page.getByRole('button', { name: 'Marcar como cocinada' });
+  await mark.dblclick();
   const message = page.getByRole('group', { name: '¡Hecho! Marcada como cocinada' });
   await expect(message).toBeFocused();
   // The whole card is over the tab bar (WCAG 2.4.11), and what was under its place has not moved.
@@ -28,12 +30,26 @@ test('marks a recipe of someone else as cooked, after signing in for it', async 
     one.evaluate((element) => element.getBoundingClientRect().bottom);
   const bar = page.getByRole('navigation', { name: 'Principal' });
   await expect
-    .poll(async () => (await bottom(message.locator('..'))) - ((await bar.boundingBox())?.y ?? NaN))
+    .poll(
+      async () => (await bottom(message.locator('../..'))) - ((await bar.boundingBox())?.y ?? NaN),
+    )
     .toBeLessThanOrEqual(0);
 
-  // It is still marked when the person comes back that day.
+  // «Deshacer» brings the button back. It answers once the card has settled.
+  const undo = page.getByRole('button', { name: 'Deshacer la marca de cocinada' });
+  await expect(async () => {
+    await undo.click();
+    await expect(mark).toBeFocused({ timeout: 1000 });
+  }).toPass();
+  await expect(page.getByText('hemos quitado la marca.')).toBeVisible();
+
+  // Marked again, it still is when the person comes back that day.
+  await expect(async () => {
+    await mark.click();
+    await expect(message).toBeFocused({ timeout: 1000 });
+  }).toPass();
   await page.reload();
   await expect(page.getByText('Marcada hoy como cocinada')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Marcar como cocinada' })).toHaveCount(0);
+  await expect(mark).toHaveCount(0);
   await author.unpublish(id);
 });

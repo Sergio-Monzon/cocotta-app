@@ -152,3 +152,7 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **Hasta saber si está marcada no sale nada,** para que el botón no cambie a la vista. Si no se puede saber, sale el botón y decide la API.
   - **Los errores de marcar van aquí y no en el PR 7:** sin ellos, el botón podría fallar sin decir nada. El 7 se queda con «Deshacer», «Quitar la marca de hoy» y sus errores.
   - **Borrar la cuenta** avisa de que también se borran las marcas.
+- **L20** · 2027-01-01 · **Quitar la marca en la ficha (T8, PR 7 de L13).** Ruta: directa. Va en dos PR: «Deshacer», con la protección del doble toque, y «Quitar la marca de hoy».
+  - **Se quita el día que respondió la API,** no el de hoy: cerca de medianoche pueden ser distintos.
+  - **El doble toque** (`shared/ui/screen/use-press-guard.ts`) vale para todo botón que aparece tras una acción, también para «Marcar como cocinada» cuando vuelve: con dos toques en «Deshacer» se volvería a marcar. Servirá para el final de «Cocinar ahora».
+  - **Si falla,** el aviso va debajo y el foco se queda donde estaba.
