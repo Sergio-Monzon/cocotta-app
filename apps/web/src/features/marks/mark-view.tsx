@@ -6,15 +6,11 @@ import { Cocotte } from '../../shared/ui/atoms/cocotte/cocotte';
 import { Icon } from '../../shared/ui/atoms/icon/icon';
 import { LinkButton } from '../../shared/ui/atoms/link-button/link-button';
 import { Status } from '../../shared/ui/molecules/status/status';
+import { bringIntoSight } from '../../shared/ui/screen/bring-into-sight';
 import { ignoreHeldKey } from '../../shared/ui/screen/use-press-guard';
 import styles from './mark-view.module.css';
 import type { MarkErrorId } from './marks';
-
-/**
- * Whether the recipe is marked today. `celebrated` if the person has just done it here, `already` if
- * they tried and it was, and `withdrawn` if they have just withdrawn it.
- */
-export type Mark = 'unknown' | 'unmarked' | 'marked' | 'already' | 'celebrated' | 'withdrawn';
+import type { Mark } from './use-recipe-mark';
 
 interface MarkViewProps {
   /** Of the recipe. */
@@ -27,12 +23,6 @@ interface MarkViewProps {
   onMark: () => void;
   /** Absent while the page does not know of which day the mark is. */
   onWithdraw?: (() => void) | undefined;
-}
-
-/** Moves the page just enough to show it over the tab bar. */
-function bringIntoSight(element: Element | null) {
-  const still = document.documentElement.dataset.motion === 'reduce';
-  element?.scrollIntoView({ block: 'nearest', behavior: still ? 'instant' : 'smooth' });
 }
 
 /**
