@@ -59,3 +59,58 @@ test('marks a recipe of someone else as cooked, after signing in for it, and und
   await expect(mark).toBeVisible();
   await author.unpublish(id);
 });
+
+// The complete celebration (S8 of M5), where the person ends the recipe.
+test('marks a recipe at the end of its steps, undoes it, and says it on its page', async ({
+  page,
+  request,
+}) => {
+  const author = await recipesOf(request, await signUpOnboarded(request));
+  const id = await author.create({ title: 'Croquetas hasta el final', steps: ['Fríe.'] });
+  await author.publish(id);
+  await page.goto(`/recipes/${id}/cook/done`);
+  await page.getByRole('link', { name: 'Marcar como cocinada' }).click();
+  await signInWith(page, await signUpOnboarded(request));
+  await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}/cook/done`);
+  const title = page.getByRole('heading', { level: 1 });
+  const mark = page.getByRole('button', { name: 'Marcar como cocinada' });
+  const leave = page.getByRole('button', { name: 'Volver a la receta' });
+  await expect(mark).toBeVisible();
+
+  // «Volver a la receta» is where «Terminar» was, and the second tap of a double one does nothing.
+  await page.getByRole('button', { name: 'Atrás, al último paso' }).click();
+  await page.getByRole('button', { name: 'Terminar' }).dblclick();
+  await expect(title).toHaveText('Has terminado');
+  const place = await title.evaluate((element) => element.getBoundingClientRect().y);
+
+  /** Once the buttons answer, which ignore the second tap of a double one. */
+  const press = (button: Locator, then: () => Promise<void>) =>
+    expect(async () => {
+      await button.click({ timeout: 1000 });
+      await then();
+    }).toPass();
+  const celebrated = async () => {
+    await expect(title).toHaveText('¡Hecho!', { timeout: 1000 });
+  };
+  await press(mark, celebrated);
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAccessibleDescription('Croquetas hasta el final Marcada como cocinada');
+  // Nothing moves under the cocotte.
+  expect(await title.evaluate((element) => element.getBoundingClientRect().y)).toBe(place);
+
+  await press(page.getByRole('button', { name: 'Deshacer la marca de cocinada' }), async () => {
+    await expect(mark).toBeFocused({ timeout: 1000 });
+  });
+  await expect(mark).toHaveAccessibleDescription('Info: hemos quitado la marca.');
+  await press(mark, celebrated);
+
+  // Ended again that day, it is not celebrated again.
+  await page.goBack();
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByText('Esta receta ya se ha marcado hoy como cocinada.')).toBeVisible();
+  await press(leave, async () => {
+    await expect(title).toHaveText('Croquetas hasta el final', { timeout: 1000 });
+  });
+  await expect(page.getByText('Marcada hoy como cocinada')).toBeVisible();
+  await author.unpublish(id);
+});

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
+import { CookDoneView } from './cook-done-view';
 import { CookEndView } from './cook-end-view';
 import { CookStepView } from './cook-step-view';
 
@@ -96,3 +97,15 @@ export const EndMarkedToday: Story = end({ mark: 'marked' });
 
 /** u9 */
 export const EndSignedOut: Story = end({ mark: 'unknown', signInHref: '#' });
+
+const done = (props: Partial<ComponentProps<typeof CookDoneView>> = {}): Story => ({
+  render: ({ title }) => (
+    <CookDoneView title={title} onWithdraw={() => undefined} onLeave={() => undefined} {...props} />
+  ),
+});
+
+/** u3 */
+export const Celebrated: Story = done();
+
+/** u11 */
+export const NotWithdrawn: Story = done({ errorId: 'receta.marca.sin_conexion' });

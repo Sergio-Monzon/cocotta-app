@@ -13,6 +13,7 @@ import { RecipeUnavailableView } from '../recipes/public-recipe-view';
 import { recipeHref } from '../recipes/recipe-routes';
 import { RecipeNoticeView } from '../recipes/recipe-view';
 import { signInHref } from '../sign-in/return-path';
+import { CookDoneView } from './cook-done-view';
 import { CookEndView, endNote } from './cook-end-view';
 import { CookHeader } from './cook-header';
 import {
@@ -129,24 +130,34 @@ function Cook({
     };
     return (
       <>
-        <CookEndView
-          title={title}
-          mark={marking.mark}
-          sending={marking.sending}
-          errorId={marking.errorId}
-          signInHref={signedOut ? signInHref(cookDoneHref(id)) : undefined}
-          onMark={marking.onMark}
-          onBack={() => {
-            if (behind.steps) window.history.back();
-            else {
-              navigate(cookHref(id), {
-                replace: true,
-                state: stepState(undefined, steps.length - 1),
-              });
-            }
-          }}
-          onLeave={toRecipe}
-        />
+        {marking.mark === 'celebrated' ? (
+          <CookDoneView
+            title={title}
+            sending={marking.sending}
+            errorId={marking.errorId}
+            onWithdraw={marking.onWithdraw}
+            onLeave={toRecipe}
+          />
+        ) : (
+          <CookEndView
+            title={title}
+            mark={marking.mark}
+            sending={marking.sending}
+            errorId={marking.errorId}
+            signInHref={signedOut ? signInHref(cookDoneHref(id)) : undefined}
+            onMark={marking.onMark}
+            onBack={() => {
+              if (behind.steps) window.history.back();
+              else {
+                navigate(cookHref(id), {
+                  replace: true,
+                  state: stepState(undefined, steps.length - 1),
+                });
+              }
+            }}
+            onLeave={toRecipe}
+          />
+        )}
         <ArrivalHeard
           key="end"
           arrived={signedOut || marking.mark !== 'unknown'}

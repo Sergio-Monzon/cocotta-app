@@ -506,14 +506,11 @@ describe('«Cocinar ahora»', () => {
       expect(heard()).toContain(`Has terminado. Pollo con quinoa. ${ALREADY}`);
     });
 
-    it.each([
-      ['it marks it', added],
-      [
-        'it was marked in another tab',
-        json({ statusCode: 409, code: 'RECIPE_ALREADY_MARKED' }, 409),
-      ],
-    ])('takes the focus to the title, which says so, when %s', async (_, answer) => {
-      await finish({ ...theirs, [MARK]: answer }, 'in');
+    it('takes the focus to the title when it was marked in another tab', async () => {
+      await finish(
+        { ...theirs, [MARK]: json({ statusCode: 409, code: 'RECIPE_ALREADY_MARKED' }, 409) },
+        'in',
+      );
 
       await pressMark();
 
@@ -560,6 +557,108 @@ describe('«Cocinar ahora»', () => {
         await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' }),
       ).toBeDefined();
     });
+  });
+
+  // u3 to u5 of M5: the complete celebration, in the place of the end.
+  describe('celebrating it', () => {
+    const WITHDRAW = `DELETE ${RECIPE}/marks/${TODAY}`;
+    const answers = {
+      [OWN]: missing,
+      [PUBLIC]: json(THEIRS),
+      [MARKS]: unmarked,
+      [MARK]: added,
+    };
+    const offline: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
+    const undo = () => screen.queryByRole('button', { name: 'Deshacer la marca de cocinada' });
+    const tap = async (name: string) => {
+      press(name);
+      await act(settle);
+    };
+    async function celebrate(more: Record<string, Answer> = {}) {
+      const opened = await finish({ ...answers, ...more }, 'in');
+      await tap('Marcar como cocinada');
+      return opened;
+    }
+
+    it('says so with the recipe, and its title takes the focus and says of what', async () => {
+      await celebrate();
+
+      const heading = await title();
+      expect(heading.textContent).toBe('¡Hecho!');
+      expect(document.activeElement).toBe(heading);
+      expect(described(heading)).toBe('Pollo con quinoa Marcada como cocinada');
+      expect(document.title).toBe('¡Hecho! Pollo con quinoa · Cocotta');
+      expect(window.location.pathname).toBe(DONE);
+      // One way on, and no «Atrás».
+      expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
+        'Deshacer',
+        'Volver a la receta',
+      ]);
+    });
+
+    it('ignores the second tap of a double one', async () => {
+      const { requests } = await celebrate({
+        [WITHDRAW]: () => Promise.resolve(new Response(null, { status: 204 })),
+      });
+
+      await tap('Deshacer la marca de cocinada');
+      await tap('Volver a la receta');
+
+      expect(requests).not.toContain(WITHDRAW);
+      expect(window.location.pathname).toBe(DONE);
+    });
+
+    // u5
+    it('goes back to the end when it is undone, with the focus on marking it again', async () => {
+      await celebrate({
+        [WITHDRAW]: () => Promise.resolve(new Response(null, { status: 204 })),
+      });
+      settled();
+
+      await tap('Deshacer la marca de cocinada');
+
+      expect((await title()).textContent).toBe('Has terminado');
+      const mark = screen.getByRole('button', { name: 'Marcar como cocinada' });
+      expect(document.activeElement).toBe(mark);
+      // Its description, because a live region that has just appeared is not announced.
+      expect(described(mark)).toBe('Info: hemos quitado la marca.');
+      expect(screen.getByRole('button', { name: 'Atrás, al último paso' })).toBeDefined();
+    });
+
+    // u11
+    it('says why it could not undo it, and leaves the focus where it was', async () => {
+      await celebrate({ [WITHDRAW]: offline });
+      settled();
+
+      await tap('Deshacer la marca de cocinada');
+
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Error: sin conexión. Vuelve a intentarlo cuando tengas conexión.',
+      );
+      expect(document.activeElement).toBe(undo());
+      expect((await title()).textContent).toBe('¡Hecho!');
+    });
+
+    it('does not celebrate it again when the person goes back and ends it again', async () => {
+      let done = false;
+      await celebrate({
+        [MARK]: () => {
+          done = true;
+          return added();
+        },
+        [MARKS]: () => (done ? marked() : unmarked()),
+      });
+      act(() => {
+        window.history.back();
+      });
+      await screen.findByRole('heading', { level: 1, name: 'Paso 3 de 3' });
+      press('Terminar');
+
+      await screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+      expect(screen.getByText('Esta receta ya se ha marcado hoy como cocinada.')).toBeDefined();
+    });
+
+    // u12
   });
 
   describe('opened from its address', () => {

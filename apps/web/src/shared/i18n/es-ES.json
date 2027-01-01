@@ -108,6 +108,7 @@
   "celebrar.comentar.enlace": "{autoria, select, alias {¿Le cuentas a {alias} cómo te ha salido?} propia {¿Quieres contar cómo te ha salido?} eliminada {¿Cuentas cómo te ha salido?} other {¿Le cuentas cómo te ha salido?}}",
   "celebrar.hecho": "¡Hecho!",
   "celebrar.marcada": "Marcada como cocinada",
+  "celebrar.pestana": "¡Hecho! {titulo}",
   "chef.plan.consumo": "Este plan generará {recetas, plural, one {# receta} other {# recetas}} y te {quedaran, plural, =0 {quedarán 0} one {quedará #} other {quedarán #}} este mes.",
   "chef.plan.generar": "Generar plan",
   "chef.plan.tandas": "Se genera por tandas: puedes detenerlo entre una y otra y te quedas con lo ya generado. Solo se descuentan las recetas que recibas.",
