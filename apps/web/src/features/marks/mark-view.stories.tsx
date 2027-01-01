@@ -8,7 +8,12 @@ import { MarkView } from './mark-view';
 const meta = {
   title: 'Features/Mark recipe',
   component: MarkView,
-  args: { mark: 'unmarked', onMark: () => undefined, onWithdraw: () => undefined },
+  args: {
+    title: 'Pollo al curry',
+    mark: 'unmarked',
+    onMark: () => undefined,
+    onWithdraw: () => undefined,
+  },
 } satisfies Meta<typeof MarkView>;
 
 export default meta;

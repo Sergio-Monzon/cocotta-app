@@ -71,7 +71,12 @@ export function PublicRecipeContainer({
                 size="detail"
               />
             ) : (
-              <MarkRecipe recipeId={id} client={client} reportError={reportError} />
+              <MarkRecipe
+                recipeId={id}
+                title={load.recipe.title}
+                client={client}
+                reportError={reportError}
+              />
             )
           }
         />

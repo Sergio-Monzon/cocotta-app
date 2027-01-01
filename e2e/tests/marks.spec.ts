@@ -51,5 +51,11 @@ test('marks a recipe of someone else as cooked, after signing in for it, and und
   await page.reload();
   await expect(page.getByText('Marcada hoy como cocinada')).toBeVisible();
   await expect(mark).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Quitar la marca de hoy de Croquetas que se cocinan' })
+    .click();
+  await expect(mark).toBeFocused();
+  await page.reload();
+  await expect(mark).toBeVisible();
   await author.unpublish(id);
 });
