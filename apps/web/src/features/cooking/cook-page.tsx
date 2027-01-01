@@ -26,6 +26,7 @@ import {
 import { CookStepView } from './cook-step-view';
 import styles from './cook.module.css';
 import { useCookRecipe } from './use-cook-recipe';
+import { useScreenOn } from './use-screen-on';
 
 interface CookPageProps {
   /** The id of the recipe, from the address. */
@@ -78,6 +79,7 @@ function Cook({
   const begun = hasBegun(state);
   const { load, retry } = useCookRecipe({ id, client, reportError, signedOut, account, begun });
   const cooking = load.kind === 'loaded' && load.recipe.steps.length > 0;
+  useScreenOn(cooking);
 
   // From here on, a page that loads again goes on cooking, also on the first step. Before the paint: a quick
   // «Siguiente» would come before a later effect, which would take the person back.

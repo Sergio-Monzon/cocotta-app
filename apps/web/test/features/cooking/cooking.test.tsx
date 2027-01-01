@@ -511,6 +511,91 @@ describe('«Cocinar ahora»', () => {
     });
   });
 
+  // S3: the screen does not go off while it is open. A browser that cannot do it says nothing.
+  describe('with the screen on', () => {
+    const release = vi.fn(() => Promise.resolve());
+    const request = vi.fn(() => Promise.resolve({ release }));
+    const show = (visibilityState: string) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(
+        visibilityState as DocumentVisibilityState,
+      );
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    beforeEach(() => {
+      release.mockClear();
+      request.mockReset();
+      request.mockResolvedValue({ release });
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    });
+
+    it('asks for it once from the first step to the end, and lets it go with the recipe', async () => {
+      await start();
+      press('Siguiente');
+      press('Siguiente');
+      press('Terminar');
+      await screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+      expect(request.mock.calls).toEqual([['screen']]);
+      expect(release).not.toHaveBeenCalled();
+
+      press('Volver a la receta');
+
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+      expect(release).toHaveBeenCalledOnce();
+    });
+
+    it('asks again when the person comes back, as the browser let it go', async () => {
+      await start();
+      show('hidden');
+      await act(settle);
+      expect(request).toHaveBeenCalledOnce();
+
+      show('visible');
+      await act(settle);
+
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets go one that arrives after leaving', async () => {
+      let arrive: (lock: { release: typeof release }) => void = () => undefined;
+      request.mockReturnValue(
+        new Promise((resolve) => {
+          arrive = resolve;
+        }),
+      );
+      await start();
+      press('Salir');
+      await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' });
+
+      arrive({ release });
+      await act(settle);
+
+      expect(release).toHaveBeenCalledOnce();
+    });
+
+    it('cooks the same when the phone says no, as with little battery', async () => {
+      request.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+      await start();
+      await act(settle);
+
+      press('Siguiente');
+
+      expect((await title()).textContent).toBe('Paso 2 de 3');
+    });
+
+    it('does not ask while there is nothing to cook', async () => {
+      await open(COOK, { [PUBLIC]: missing });
+      await title();
+
+      expect(request).not.toHaveBeenCalled();
+    });
+  });
+
   describe('with the recipe', () => {
     it('cooks one of its own, also a private one', async () => {
       const { requests } = await open(COOK, { [OWN]: json(MINE) }, 'in');
