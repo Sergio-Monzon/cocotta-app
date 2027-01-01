@@ -180,7 +180,7 @@
 }
 
 /* On a very low window, such as one at 400 %, nothing is fixed. A phone lying down is wider: see the end. */
-@media (max-height: 30rem) and (width < 35rem) {
+@media (max-height: 480px) and (width < 560px) {
   .navigation {
     position: static;
   }
@@ -215,7 +215,7 @@
   display: none;
 }
 
-@media (max-height: 18.75rem), (max-height: 30rem) and (width < 35rem) {
+@media (max-height: 300px), (max-height: 480px) and (width < 560px) {
   .cocotte {
     display: none;
   }
@@ -259,16 +259,25 @@
   display: grid;
 }
 
-/* All of the end is the same page, so nothing of it is over the rest. */
+/* «Atrás», and «Volver a la receta» beside it, which are as tall as each other. */
 .group + .navigation {
   position: static;
+}
+
+[data-text-scale='compact'] .group + .navigation > .back {
+  display: grid;
+}
+
+[data-text-scale='compact'] .group + .navigation > .back + button {
+  font-size: var(--cc-button-typography-font-size);
+  text-wrap: balance;
 }
 
 /*
  * A phone lying down (L16 of M5): three bands as wide as the window. The header is one row, the step has all
  * the width, and the foot stays in sight. The sides leave room for the notch.
  */
-@media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
+@media (orientation: landscape) and (max-height: 480px) and (width >= 560px) {
   .screen {
     --start: max(var(--cc-space-gutter), env(safe-area-inset-left));
     --end: max(var(--cc-space-gutter), env(safe-area-inset-right));
@@ -383,17 +392,23 @@
 }
 
 /*
- * The end, there: its title and its button are together in the middle, over the row of «Atrás».
+ * The end, there (L21 of M5). The cocotte, the title and the buttons stay where they are whatever the screen
+ * says, which goes under the buttons: `--above` is over the cocotte, and `--between`, from the title to them.
  */
-@media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
+@media (orientation: landscape) and (max-height: 480px) and (width >= 560px) {
   .group {
+    --above: max(var(--cc-space-stack-lg), calc((100dvh - 342px) / 2));
+    --between: calc(var(--cc-space-stack-lg) + var(--cc-space-stack-2xs));
+
     display: flex;
     flex: 1;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: calc(var(--cc-space-stack-lg) + var(--cc-space-stack-2xs));
-    padding: var(--cc-space-stack-lg) var(--end) var(--cc-space-stack-xl) var(--start);
+    padding: var(--above) var(--end) 0 var(--start);
+  }
+
+  .group:not(:has(+ .navigation)) {
+    padding-block-end: var(--under);
   }
 
   .group > .end {
@@ -403,13 +418,24 @@
     text-align: center;
   }
 
+  .group .cocotte {
+    width: 80px;
+    margin-block-end: 10px;
+  }
+
+  /* Side by side: 250 + 12 + 250. */
   .group > .actions,
   .group:not(:has(+ .navigation)) > .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cc-space-stack-md);
+    justify-content: center;
+    margin-block-start: var(--between);
     padding: 0;
   }
 
-  .group .cocotte {
-    width: 120px;
+  .group:has(.note) > .actions {
+    margin-block-start: calc(var(--between) + var(--cc-space-stack-md));
   }
 
   .mark > button,
@@ -421,18 +447,25 @@
     font-size: var(--cc-button-typography-cook-font-size);
   }
 
-  /* As wide as its text, which is longer than «Siguiente». */
-  .group + .navigation {
-    grid-template-columns: auto minmax(0, 1fr) minmax(212px, auto);
+  /* As wide as its text, in the middle. */
+  .said {
+    flex: 0 0 100%;
   }
 
-  [data-text-scale='compact'] .group + .navigation > .back + button {
-    font-size: var(--cc-button-typography-font-size);
+  .said p {
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 582px;
+    margin-inline: auto;
+  }
+
+  .group + .navigation {
+    box-shadow: none;
   }
 
   [data-text-scale='compact'] .group {
-    gap: var(--cc-space-stack-lg);
-    padding-block: var(--cc-space-stack-sm);
+    --above: calc(var(--cc-space-stack-lg) + var(--cc-space-stack-2xs));
+    --between: var(--cc-space-stack-lg);
   }
 
   [data-text-scale='compact'] .mark > button,
@@ -440,28 +473,64 @@
   [data-text-scale='compact'] .group > .actions > button {
     font-size: var(--cc-button-typography-font-size);
   }
-}
 
-/* The cocotte leaves less room. */
-@media (orientation: landscape) and (18.75rem < height <= 30rem) and (width >= 35rem) {
-  :root:not([data-text-scale='compact']) .group {
-    padding-block-start: var(--cc-space-stack-sm);
+  [data-text-scale='compact'] .said p {
+    padding-block: var(--cc-space-stack-sm);
   }
 }
 
-@media (orientation: landscape) and (max-height: 23.5rem) and (width >= 35rem) {
+@media (orientation: landscape) and (max-height: 376px) and (width >= 560px) {
   .group {
-    gap: var(--cc-space-stack-lg);
+    --between: var(--cc-space-stack-lg);
+  }
+}
+
+/* The cocotte goes beside the title. */
+@media (orientation: landscape) and (300px < height < 368px) and (width >= 560px) {
+  :root:not([data-text-scale='compact']) .group {
+    --above: max(var(--cc-space-stack-lg), calc((100dvh - 296px) / 2));
+  }
+
+  :root:not([data-text-scale='compact']) .group > .end {
+    flex-flow: row wrap;
+    column-gap: var(--cc-space-stack-lg);
+    justify-content: center;
   }
 
   .group .cocotte {
-    width: 80px;
-    margin-block-end: 10px;
+    margin-block-end: 0;
+  }
+
+  :root:not([data-text-scale='compact']) .end > :is(.note, .signIn) {
+    flex-basis: 100%;
+    margin-block-start: var(--cc-space-stack-2xs);
+  }
+}
+
+/* With the largest text, «Volver a la receta» goes to the row of «Atrás», under the middle of «Marcar». */
+@media (orientation: landscape) and (max-height: 480px) and (560px <= width < 736px) {
+  [data-text-scale='compact'] .group {
+    --above: var(--cc-space-stack-md);
+  }
+
+  [data-text-scale='compact'] .group + .navigation {
+    grid-template-columns: var(--cc-size-touch-cook) minmax(0, 1fr) var(--cc-size-touch-cook);
+  }
+
+  [data-text-scale='compact'] .group + .navigation > .back + button {
+    grid-column: 2;
+    justify-self: center;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 340px) and (560px <= width < 736px) {
+  [data-text-scale='compact'] .group {
+    --above: var(--cc-space-stack-sm);
   }
 }
 
 /* With less room, «Atrás» is its icon alone, larger, as in the compact mode. Its label is still its name. */
-@media (orientation: landscape) and (max-height: 30rem) and (35rem <= width < 40rem) {
+@media (orientation: landscape) and (max-height: 480px) and (560px <= width < 640px) {
   .back > button {
     min-width: var(--cc-size-touch-cook);
     padding-inline: 0;

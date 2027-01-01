@@ -11,6 +11,7 @@ import { ignoreHeldKey } from '../../shared/ui/screen/use-press-guard';
 import type { MarkErrorId } from '../marks/marks';
 import type { Mark } from '../marks/use-recipe-mark';
 import styles from './cook.module.css';
+import { useCookLayout } from './use-cook-layout';
 
 interface CookEndViewProps {
   /** The title of the recipe, which is only heard: the screen shows nothing of it. */
@@ -37,8 +38,8 @@ export function endNote(mark: Mark, signedOut: boolean) {
 
 /**
  * The end of «Cocinar ahora» (S8 of M5): marking the recipe (u2), or saying that it is already marked
- * today (u8). «Volver a la receta» is where «Terminar» was, so `onLeave` has to ignore the second tap of a
- * double one (`usePressGuard`).
+ * today (u8). «Volver a la receta» can be where «Terminar»
+ * was, so `onLeave` has to ignore the second tap of a double one (`usePressGuard`).
  */
 export function CookEndView({
   title,
@@ -52,6 +53,8 @@ export function CookEndView({
 }: CookEndViewProps) {
   const intl = useIntl();
   const id = useId();
+  const layout = useCookLayout();
+  const beside = layout !== 'lying';
   const note = endNote(mark, signInHref !== undefined);
   const marked = note === 'marcada';
   const withdrawn = mark === 'withdrawn';
@@ -72,6 +75,61 @@ export function CookEndView({
       <FormattedMessage id="cocinar.fin.titulo" />
     </ScreenTitle>
   );
+  // Its live regions are on the page before the message goes in, so that it is announced.
+  const notice = (
+    <div key="notice" className={styles.said}>
+      <Status
+        id={`${id}-withdrawn`}
+        tone={errorId === undefined ? 'info' : 'error'}
+        quiet={withdrawn}
+      >
+        {errorId !== undefined ? (
+          <FormattedMessage id={errorId} />
+        ) : sending ? (
+          <FormattedMessage id="receta.marcar.enviando" />
+        ) : (
+          withdrawn && <FormattedMessage id="receta.deshecha" />
+        )}
+      </Status>
+    </div>
+  );
+  const choice =
+    signInHref !== undefined ? (
+      <ButtonLink
+        key="mark"
+        href={signInHref}
+        labelId="receta.marcar"
+        icon="cocinada"
+        size="detail"
+      />
+    ) : marked ? null : (
+      // Until it knows, its place stays, so that nothing moves when it comes.
+      <div
+        key="mark"
+        className={styles.mark}
+        style={mark === 'unknown' ? { visibility: 'hidden' } : undefined}
+      >
+        <Button
+          ref={button}
+          aria-describedby={withdrawn ? `${id}-withdrawn` : undefined}
+          size="detail"
+          icon="cocinada"
+          labelId="receta.marcar"
+          inactive={sending}
+          onClick={onMark}
+        />
+      </div>
+    );
+  const leave =
+    marked || !beside ? (
+      <Button
+        key="leave"
+        variant={marked ? 'primary' : 'secondary'}
+        size="detail"
+        labelId="receta.volver"
+        onClick={onLeave}
+      />
+    ) : null;
   return (
     <div className={styles.screen} onKeyDown={ignoreHeldKey}>
       <div className={styles.group}>
@@ -95,44 +153,8 @@ export function CookEndView({
           )}
         </div>
         <div className={styles.actions}>
-          {/* Its live regions are on the page before the message goes in, so that it is announced. */}
-          <div className={styles.said}>
-            <Status
-              id={`${id}-withdrawn`}
-              tone={errorId === undefined ? 'info' : 'error'}
-              quiet={withdrawn}
-            >
-              {errorId !== undefined ? (
-                <FormattedMessage id={errorId} />
-              ) : sending ? (
-                <FormattedMessage id="receta.marcar.enviando" />
-              ) : (
-                withdrawn && <FormattedMessage id="receta.deshecha" />
-              )}
-            </Status>
-          </div>
-          {signInHref !== undefined ? (
-            <ButtonLink href={signInHref} labelId="receta.marcar" icon="cocinada" size="detail" />
-          ) : (
-            !marked && (
-              // Until it knows, its place stays, so that nothing moves when it comes.
-              <div
-                className={styles.mark}
-                style={mark === 'unknown' ? { visibility: 'hidden' } : undefined}
-              >
-                <Button
-                  ref={button}
-                  aria-describedby={withdrawn ? `${id}-withdrawn` : undefined}
-                  size="detail"
-                  icon="cocinada"
-                  labelId="receta.marcar"
-                  inactive={sending}
-                  onClick={onMark}
-                />
-              </div>
-            )
-          )}
-          {marked && <Button size="detail" labelId="receta.volver" onClick={onLeave} />}
+          {/* With its keys, a notice that changes place is still the same one. */}
+          {layout === 'upright' ? [notice, choice, leave] : [choice, leave, notice]}
         </div>
       </div>
       {!marked && (
@@ -148,7 +170,9 @@ export function CookEndView({
               onClick={onBack}
             />
           </div>
-          <Button variant="secondary" size="cook" labelId="receta.volver" onClick={onLeave} />
+          {beside && (
+            <Button variant="secondary" size="cook" labelId="receta.volver" onClick={onLeave} />
+          )}
         </div>
       )}
     </div>

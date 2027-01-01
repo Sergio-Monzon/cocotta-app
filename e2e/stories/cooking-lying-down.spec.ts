@@ -104,47 +104,66 @@ for (const screen of SCREENS) {
     test.describe(`at the end, on ${screen.name}, with the text at ${String(textScale * 100)} %`, () => {
       test.use({ viewport: { width: screen.width, height: screen.height } });
 
-      test('has the title and its button together in the middle', async ({ page }) => {
-        await open(page, 'end', textScale);
+      // L21 of M5, approved by the PO on 1/1/2027.
+      test('moves nothing when it says something, and everything fits', async ({ page }) => {
         const mark = page.getByRole('button', { name: 'Marcar como cocinada' });
-        await expect.poll(async () => (await box(mark)).height).toBe(60);
-        const [heading, button, previous] = await Promise.all([
-          box(title(page)),
-          box(mark),
-          box(page.getByRole('button', { name: 'Atrás, al último paso' })),
-        ]);
-        const middle = screen.width / 2;
-        expect(Math.abs(heading.x + heading.width / 2 - middle)).toBeLessThanOrEqual(1);
-        expect(Math.abs(button.x + button.width / 2 - middle)).toBeLessThanOrEqual(1);
-        expect(button.width).toBeGreaterThanOrEqual(250);
-        // Each measure is rounded.
-        const gap = button.y - (heading.y + heading.height);
-        const low = screen.height <= 376;
-        expect(Math.abs(gap - (textScale === 1 && !low ? 20 : 16))).toBeLessThanOrEqual(1);
-
-        // The cocotte, over the title, only while everything else fits (S10 of M5).
-        if (textScale === 1) {
-          const pot = await box(cocotte(page));
-          expect(pot).toMatchObject({ width: low ? 80 : 120, height: low ? 80 : 120 });
-          expect(Math.abs(pot.x + pot.width / 2 - middle)).toBeLessThanOrEqual(1);
-          expect(pot.y).toBeGreaterThanOrEqual(0);
-          expect(pot.y + pot.height).toBeLessThanOrEqual(heading.y);
-        } else await expect(cocotte(page)).toBeHidden();
-        const hidden = await page.evaluate(
-          () => document.documentElement.scrollHeight - window.innerHeight,
+        const leave = page.getByRole('button', { name: 'Volver a la receta' });
+        const notice = page.getByText(/^(Info|Error):/u).locator('..');
+        /** Where everything is, and where it was in the first state. */
+        const states = async (stories: string[], places: () => Promise<unknown>) => {
+          let first: unknown;
+          for (const story of stories) {
+            await open(page, story, textScale);
+            await expect.poll(async () => (await box(leave)).height, story).toBe(60);
+            first ??= await places();
+            expect(await places(), story).toEqual(first);
+            const hidden = await page.evaluate(() => {
+              const { scrollHeight, scrollWidth, clientHeight, clientWidth } =
+                document.documentElement;
+              return [scrollWidth - clientWidth, scrollHeight - clientHeight];
+            });
+            expect(hidden, story).toEqual([0, 0]);
+            if (await notice.isVisible()) {
+              expect((await box(notice)).y).toBeGreaterThanOrEqual((await box(title(page))).y);
+            }
+          }
+        };
+        const previous = page.locator('button', { hasText: 'Atrás' });
+        // With large text, an error does not fit on the page yet.
+        await states(['end', 'end-undone', ...(textScale === 1 ? ['end-offline'] : [])], () =>
+          Promise.all([title(page), cocotte(page), mark, leave, previous].map(box)),
         );
-        expect(hidden).toBeLessThanOrEqual(0);
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
-
-        // «Atrás» and «Volver a la receta» are where the steps have their two buttons.
-        expect(previous).toMatchObject({ x: 16, y: screen.height - 72, height: 60 });
-        const leave = await box(page.getByRole('button', { name: 'Volver a la receta' }));
-        expect(leave).toMatchObject({ y: previous.y, height: 60 });
-        expect(leave.x + leave.width).toBe(screen.width - 16);
+        // In the middle, and «Volver a la receta» goes to the row of «Atrás» only if it does not fit.
+        await open(page, 'end', textScale);
+        const [one, other, arrow] = await Promise.all([box(mark), box(leave), box(previous)]);
+        const row = textScale === 1 || screen.width >= 736;
+        expect(other.y).toBe(row ? one.y : arrow.y);
+        const from = one.x;
+        const to = row ? other.x + other.width : one.x + one.width;
+        expect(Math.abs((from + to) / 2 - screen.width / 2)).toBeLessThanOrEqual(1);
+        expect(arrow).toMatchObject({ x: 16, y: screen.height - 72, height: 60 });
       });
     });
   }
 }
+
+test.describe('at the end, on a phone standing up with the text at 200 %', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test('has «Atrás» and «Volver a la receta» in one row, as tall as each other', async ({
+    page,
+  }) => {
+    await open(page, 'end', 2);
+    const arrow = page.getByRole('button', { name: 'Atrás, al último paso' });
+    await expect.poll(() => box(arrow)).toEqual({ x: 16, y: 626, width: 60, height: 98 });
+    expect(await box(page.getByRole('button', { name: 'Volver a la receta' }))).toEqual({
+      x: 88,
+      y: 626,
+      width: 256,
+      height: 98,
+    });
+  });
+});
 
 // WCAG 1.4.10: a window at 400 % is no phone lying down, and nothing is fixed in it.
 test.describe('on a window at 400 %', () => {
