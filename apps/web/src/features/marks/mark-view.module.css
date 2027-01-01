@@ -80,12 +80,12 @@
 }
 
 /* On its first line, when the text takes two. */
-.message > .done {
+.content .done {
   align-items: start;
   min-height: 0;
 }
 
-.message > .done > svg {
+.content .done > svg {
   margin-block-start: 0.125em;
 }
 
