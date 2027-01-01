@@ -63,8 +63,8 @@ interface Failed {
 
 export type MarkOutcome =
   | ({ readonly kind: 'marked' } & MarkResponse)
-  /** It was already marked today, as in another tab. */
-  | { readonly kind: 'already' }
+  /** It was already marked today, as in another tab. Without a day if it could not know it. */
+  | { readonly kind: 'already'; readonly day: string | undefined }
   | Failed;
 
 /** Marks a recipe as cooked today, in the time zone of the account (COM-3). */
@@ -78,7 +78,11 @@ export async function markRecipe(
   if (reply === 'unanswered') return { kind: 'failed', errorId: 'receta.marca.sin_conexion' };
   if (reply !== 'unreadable' && !reply.response.ok) {
     const code = apiErrorCode(reply.error);
-    if (code === 'RECIPE_ALREADY_MARKED') return { kind: 'already' };
+    if (code === 'RECIPE_ALREADY_MARKED') {
+      // The refusal does not say the day, which withdrawing it needs.
+      const today = await loadTodaysMark({ client, reportError }, recipeId);
+      return { kind: 'already', day: today?.day ?? undefined };
+    }
     return { kind: 'failed', errorId: REFUSALS[code] ?? 'comun.error_servidor' };
   }
   const body = markResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);

@@ -17,6 +17,8 @@ import type { MarkErrorId } from './marks';
 export type Mark = 'unknown' | 'unmarked' | 'marked' | 'already' | 'celebrated' | 'withdrawn';
 
 interface MarkViewProps {
+  /** Of the recipe. */
+  title: string;
   mark: Mark;
   /** It is taking long enough to say so. */
   sending?: boolean;
@@ -37,7 +39,14 @@ function bringIntoSight(element: Element | null) {
  * «Marcar como cocinada», at the end of a recipe (f2, f5, f6 and f7 of M5). Its place is as high in each state,
  * so that nothing under it moves.
  */
-export function MarkView({ mark, sending = false, errorId, onMark, onWithdraw }: MarkViewProps) {
+export function MarkView({
+  title,
+  mark,
+  sending = false,
+  errorId,
+  onMark,
+  onWithdraw,
+}: MarkViewProps) {
   const done = useRef<HTMLParagraphElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const message = useRef<HTMLDivElement>(null);
@@ -65,12 +74,25 @@ export function MarkView({ mark, sending = false, errorId, onMark, onWithdraw }:
       )}
       {mark === 'celebrated' && <BriefCelebration sending={sending} onWithdraw={onWithdraw} />}
       {(mark === 'marked' || mark === 'already') && (
-        <p ref={done} tabIndex={-1} className={styles.done}>
-          <Icon name="cocinada" />
-          <span>
-            <FormattedMessage id="receta.marcada.hoy" />
-          </span>
-        </p>
+        <div>
+          <p ref={done} tabIndex={-1} className={styles.done}>
+            <Icon name="cocinada" />
+            <span>
+              <FormattedMessage id="receta.marcada.hoy" />
+            </span>
+          </p>
+          {onWithdraw && (
+            <div className={styles.withdraw}>
+              <LinkButton
+                labelId="receta.quitar_marca"
+                nameId="receta.quitar_marca.a11y"
+                values={{ titulo: title }}
+                inactive={sending}
+                onClick={onWithdraw}
+              />
+            </div>
+          )}
+        </div>
       )}
       {/* Its live regions are on the page before the message goes in, so that it is announced. */}
       <div ref={message}>

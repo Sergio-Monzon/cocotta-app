@@ -468,6 +468,8 @@
   "receta.publicar.error.ingredientes": "añade al menos un ingrediente para publicar la receta.",
   "receta.publicar.error.pasos": "añade al menos un paso para publicar la receta.",
   "receta.publicar.error.titulo": "escribe un título para publicar la receta.",
+  "receta.quitar_marca": "Quitar la marca de hoy",
+  "receta.quitar_marca.a11y": "Quitar la marca de hoy de {titulo}",
   "receta.quitar_marca.enviando": "quitando la marca…",
   "receta.raciones": "{n, plural, one {# ración} other {# raciones}}",
   "receta.recuperar": "tienes una receta sin guardar, «{titulo}».",

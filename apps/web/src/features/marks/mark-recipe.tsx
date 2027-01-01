@@ -22,13 +22,14 @@ const NEXT = { marked: 'celebrated', already: 'already', withdrawn: 'withdrawn' 
 
 interface MarkRecipeProps {
   recipeId: string;
+  title: string;
   client: ApiClient;
   /** Where a bug goes, to Sentry. Absent in a build without it. */
   reportError?: ReportHandledError | undefined;
 }
 
 /** Marking a recipe as cooked, for whoever is signed in, at the end of its page (S6 of M5). */
-export function MarkRecipe({ recipeId, client, reportError }: MarkRecipeProps) {
+export function MarkRecipe({ recipeId, title, client, reportError }: MarkRecipeProps) {
   const [mark, setMark] = useState<Mark>('unknown');
   /** The day of the mark that it knows of. Near midnight, it may not be today. */
   const [day, setDay] = useState<string>();
@@ -88,13 +89,14 @@ export function MarkRecipe({ recipeId, client, reportError }: MarkRecipeProps) {
       setErrorId(outcome.errorId);
       return;
     }
-    if (outcome.kind === 'marked') setDay(outcome.day);
+    if (outcome.kind !== 'withdrawn') setDay(outcome.day);
     guard.start();
     setMark(NEXT[outcome.kind]);
   }
 
   return (
     <MarkView
+      title={title}
       mark={mark}
       sending={sending}
       errorId={errorId}

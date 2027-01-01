@@ -164,7 +164,9 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
           reportError={reportError}
         />
       }
-      mark={<MarkRecipe recipeId={id} client={client} reportError={reportError} />}
+      mark={
+        <MarkRecipe recipeId={id} title={recipe.title} client={client} reportError={reportError} />
+      }
       notice={notice}
       {...asked}
       onAsk={(action) => {

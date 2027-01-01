@@ -24,7 +24,12 @@ async function open(answers: Record<string, Answer>) {
   const { client, ...rest } = api(answers);
   render(
     <AppIntlProvider>
-      <MarkRecipe recipeId="pollo" client={client} reportError={rest.reportError} />
+      <MarkRecipe
+        recipeId="pollo"
+        title="Pollo al curry"
+        client={client}
+        reportError={rest.reportError}
+      />
     </AppIntlProvider>,
   );
   await act(settle);
@@ -44,6 +49,8 @@ const markedToday = () => screen.queryByText('Marcada hoy como cocinada')?.close
 const celebration = () => screen.queryByRole('group', { name: '¡Hecho! Marcada como cocinada' });
 const card = () => celebration()?.parentElement?.parentElement;
 const undo = () => screen.queryByRole('button', { name: 'Deshacer la marca de cocinada' });
+const remove = () =>
+  screen.queryByRole('button', { name: 'Quitar la marca de hoy de Pollo al curry' });
 /** The person leaves the page and comes back to it, as on a phone. */
 const comeBack = async () => {
   document.dispatchEvent(new Event('visibilitychange'));
@@ -332,5 +339,70 @@ describe('withdrawing the mark that was just made', () => {
     act(() => void vi.advanceTimersByTime(1));
     expect(screen.getByRole('status').textContent).toBe('Info: quitando la marca…');
     expect(undo()?.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('removing the mark of today', () => {
+  const pressRemove = async () => {
+    const button = remove();
+    if (button === null) throw new Error('No «Quitar la marca de hoy»');
+    button.focus();
+    fireEvent.click(button);
+    await act(settle);
+  };
+
+  // f5
+  it('removes it when the person comes back that day, and offers marking it again', async () => {
+    const { sent } = await open({ [GET]: marked, [DELETE]: withdrawn });
+    await pressRemove();
+    expect(sent(DELETE)).toHaveLength(1);
+    expect(markedToday()).toBeNull();
+    expect(document.activeElement).toBe(button());
+    expect(screen.getByRole('status').textContent).toBe('Info: hemos quitado la marca.');
+  });
+
+  it('is offered only when it is marked', async () => {
+    await open({ [GET]: unmarked, [POST]: added });
+    expect(remove()).toBeNull();
+    await press();
+    expect(remove()).toBeNull();
+  });
+
+  it('says why it could not, and keeps the focus', async () => {
+    await open({ [GET]: marked, [DELETE]: refusal('MARK_DAY_OVER', 409) });
+    await pressRemove();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Error: esta marca es de otro día y ya no se puede quitar.',
+    );
+    expect(markedToday()).not.toBeNull();
+    expect(document.activeElement).toBe(remove());
+  });
+
+  it('removes a mark made in another tab, whose day it asks for, and not with a double tap', async () => {
+    const { answers, sent } = await open({
+      [GET]: unmarked,
+      [POST]: refusal('RECIPE_ALREADY_MARKED', 409),
+      [DELETE]: withdrawn,
+    });
+    answers[GET] = marked;
+    vi.useFakeTimers({ toFake: ['performance'] });
+    await press();
+    await pressRemove();
+    expect(sent(DELETE)).toHaveLength(0);
+    vi.advanceTimersByTime(500);
+    await pressRemove();
+    expect(sent(DELETE)).toHaveLength(1);
+    expect(button()).not.toBeNull();
+  });
+
+  it('does not offer it while it does not know of which day it is', async () => {
+    const { answers } = await open({
+      [GET]: unmarked,
+      [POST]: refusal('RECIPE_ALREADY_MARKED', 409),
+    });
+    answers[GET] = offline;
+    await press();
+    expect(markedToday()).not.toBeNull();
+    expect(remove()).toBeNull();
   });
 });
