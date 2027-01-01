@@ -1156,8 +1156,8 @@ packages:
   '@fastify/ajv-compiler@4.0.7':
     resolution: {integrity: sha512-VP0yIfwlc1ohj733keYDqyHm1VWeP9VQxYomunhr90jkC4aNNibbkrRiaNgPgqj1ORxUenILR4qzA/ppYBNAtQ==}
 
-  '@fastify/busboy@3.2.6':
-    resolution: {integrity: sha512-UPXdyAMbz/gNvjS8HONpJR2TDaHM3wQKMtSRPFkoh2LTeRRtnm+ICVYKgBYkTwlPOVzDNynOd34EH8qapwfelQ==}
+  '@fastify/busboy@3.2.7':
+    resolution: {integrity: sha512-IVR+ecpSAJX1VOn0VsDccT8dIqgekrpzxgDrZxdZoz+DCYh3OyYyaBS52zsz+qu6ruPeMrFo2fjZoMvp8SLYnQ==}
 
   '@fastify/cors@11.4.3':
     resolution: {integrity: sha512-6NNFNR1i9t1oG1WlQftwc2ugElFm4cG75ylYyGNiKKiyxlVGueneup9MQ9Nd3eI4lT6kVOJaxV1Jqa727/E4jg==}
@@ -6906,7 +6906,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       fast-uri: 4.2.3
 
-  '@fastify/busboy@3.2.6': {}
+  '@fastify/busboy@3.2.7': {}
 
   '@fastify/cors@11.4.3':
     dependencies:
@@ -9536,7 +9536,7 @@ snapshots:
 
   firebase-admin@14.7.0(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)(supports-color@10.2.2):
     dependencies:
-      '@fastify/busboy': 3.2.6
+      '@fastify/busboy': 3.2.7
       '@firebase/database-compat': 2.1.9(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)
       '@firebase/database-types': 1.0.23
       fast-deep-equal: 3.1.3
