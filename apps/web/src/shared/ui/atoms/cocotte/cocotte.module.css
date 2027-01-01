@@ -3,3 +3,193 @@
   width: 100%;
   aspect-ratio: 1;
 }
+
+/*
+ * The movement of the brand (G1 § 6): once, for the time of its token, and each part takes a share of it. The
+ * drawing is the pose where it ends, so a part only says where it comes from.
+ */
+.full {
+  --time: var(--cc-motion-duration-celebrate);
+  --ease: var(--cc-motion-easing-standard);
+  --turn: 80deg;
+  --rise: 14px;
+}
+
+.brief {
+  --time: var(--cc-motion-duration-celebrate-brief);
+  --ease: var(--cc-motion-easing-standard);
+  --turn: 50deg;
+  --rise: 10px;
+}
+
+/* The lid jumps, and falls back a little. */
+.full .lid {
+  animation: lid-full var(--time) var(--ease) both;
+}
+
+.brief .lid {
+  animation: lid-brief var(--time) var(--ease) both;
+}
+
+/* The fire grows from its foot. */
+.flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.full .flame {
+  animation: grow calc(0.45 * var(--time)) var(--ease) calc(0.1 * var(--time)) backwards;
+}
+
+.brief .flame {
+  animation: grow calc(0.55 * var(--time)) var(--ease) backwards;
+}
+
+/* The steam comes out, one thread after another. */
+.full .steamOne {
+  animation: rise calc(0.3 * var(--time)) var(--ease) calc(0.2 * var(--time)) backwards;
+}
+
+.full .steamTwo {
+  animation: rise calc(0.3 * var(--time)) var(--ease) calc(0.28 * var(--time)) backwards;
+}
+
+.full .steamThree {
+  animation: rise calc(0.3 * var(--time)) var(--ease) calc(0.36 * var(--time)) backwards;
+}
+
+.brief .steamOne {
+  animation: rise calc(0.4 * var(--time)) var(--ease) calc(0.15 * var(--time)) backwards;
+}
+
+.brief .steamTwo {
+  animation: rise calc(0.4 * var(--time)) var(--ease) calc(0.28 * var(--time)) backwards;
+}
+
+.brief .steamThree {
+  animation: rise calc(0.4 * var(--time)) var(--ease) calc(0.42 * var(--time)) backwards;
+}
+
+/* The handles at rest give their place to the raised ones. */
+.resting {
+  opacity: 0;
+}
+
+.full .resting {
+  animation: shown calc(0.2 * var(--time));
+}
+
+.brief .resting {
+  animation: shown calc(0.15 * var(--time));
+}
+
+.leftHandle {
+  --from: calc(-1 * var(--turn));
+  --past: 6deg;
+
+  transform-origin: 48.4px 108px;
+}
+
+.rightHandle {
+  --from: var(--turn);
+  --past: -6deg;
+
+  transform-origin: 151.5px 108px;
+}
+
+.full .leftHandle,
+.full .rightHandle {
+  animation:
+    not-yet calc(0.2 * var(--time)),
+    raise-full calc(0.52 * var(--time)) var(--ease) calc(0.2 * var(--time)) backwards;
+}
+
+.brief .leftHandle,
+.brief .rightHandle {
+  animation:
+    not-yet calc(0.15 * var(--time)),
+    raise-brief calc(0.45 * var(--time)) var(--ease) calc(0.15 * var(--time)) backwards;
+}
+
+/* The pose alone. */
+[data-motion='reduce'] .cocotte * {
+  animation: none;
+}
+
+/* The lid turns around its middle, as the `rotate()` of its drawing. */
+@keyframes lid-full {
+  0% {
+    transform-origin: 100px 85px;
+    transform: translateY(0) rotate(0deg);
+  }
+
+  42% {
+    transform-origin: 100px 85px;
+    transform: translateY(-32px) rotate(-9deg);
+  }
+
+  70% {
+    transform-origin: 100px 85px;
+    transform: translateY(-24px) rotate(-6deg);
+  }
+
+  100% {
+    transform-origin: 100px 85px;
+    transform: translateY(-26px) rotate(-7deg);
+  }
+}
+
+@keyframes lid-brief {
+  0% {
+    transform-origin: 100px 85px;
+    transform: translateY(0) rotate(0deg);
+  }
+
+  100% {
+    transform-origin: 100px 85px;
+    transform: translateY(-26px) rotate(-7deg);
+  }
+}
+
+@keyframes grow {
+  from {
+    scale: 0.86 0.68;
+  }
+}
+
+@keyframes rise {
+  from {
+    translate: 0 var(--rise);
+    opacity: 0;
+  }
+}
+
+@keyframes raise-full {
+  from {
+    rotate: var(--from);
+  }
+
+  58% {
+    rotate: var(--past);
+  }
+}
+
+@keyframes raise-brief {
+  from {
+    rotate: var(--from);
+  }
+}
+
+@keyframes shown {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes not-yet {
+  from,
+  to {
+    opacity: 0;
+  }
+}
