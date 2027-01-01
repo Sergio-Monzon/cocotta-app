@@ -12,6 +12,7 @@ import { api, json, offline, refusal, type Answer } from '../collections/collect
 
 const GET = 'GET /recipes/pollo/marks';
 const POST = 'POST /recipes/pollo/marks';
+const API = 'http://api.test';
 const TODAY = '2027-01-01';
 const unmarked = json({ day: null });
 const marked = json({ day: TODAY });
@@ -37,8 +38,16 @@ const press = async () => {
   await act(settle);
 };
 const markedToday = () => screen.queryByText('Marcada hoy como cocinada')?.closest('p') ?? null;
+/** The person leaves the page and comes back to it, as on a phone. */
+const comeBack = async () => {
+  document.dispatchEvent(new Event('visibilitychange'));
+  await act(settle);
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe('what the page knows of today', () => {
@@ -67,6 +76,27 @@ describe('what the page knows of today', () => {
     expect(button()).not.toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('');
   });
+
+  it('asks again when the person comes back to the page, where the day may be another', async () => {
+    const { answers } = await open({ [GET]: marked });
+    answers[GET] = unmarked;
+    await comeBack();
+    expect(button()).not.toBeNull();
+  });
+
+  it('asks nothing when the page is hidden', async () => {
+    const { sent } = await open({ [GET]: marked });
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await comeBack();
+    expect(sent(GET)).toHaveLength(1);
+  });
+
+  it('keeps what it knew when it cannot ask again', async () => {
+    const { answers } = await open({ [GET]: marked });
+    answers[GET] = offline;
+    await comeBack();
+    expect(markedToday()).not.toBeNull();
+  });
 });
 
 describe('marking', () => {
@@ -93,8 +123,48 @@ describe('marking', () => {
     expect(screen.getByRole('alert').textContent).toBe('');
   });
 
+  it('says that it is marking only when it takes long', async () => {
+    let answer: () => void = () => undefined;
+    await open({
+      [GET]: unmarked,
+      [POST]: () =>
+        new Promise((resolve) => (answer = () => void added(new Request(API)).then(resolve))),
+    });
+    vi.useFakeTimers();
+    fireEvent.click(button() as HTMLElement);
+    act(() => void vi.advanceTimersByTime(399));
+    expect(screen.queryByText(/marcando la receta…/)).toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.getByRole('status').textContent).toBe('Info: marcando la receta…');
+    expect(button()?.getAttribute('aria-disabled')).toBe('true');
+    vi.useRealTimers();
+    await act(settle);
+
+    answer();
+    await screen.findByText('Marcada hoy como cocinada');
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('is not undone by an answer that was asked for before', async () => {
+    let answer: () => void = () => undefined;
+    const { answers } = await open({ [GET]: unmarked, [POST]: added });
+    answers[GET] = () =>
+      new Promise((resolve) => (answer = () => void unmarked(new Request(API)).then(resolve)));
+    await comeBack();
+    await press();
+    answer();
+    await act(settle);
+    expect(markedToday()).not.toBeNull();
+  });
+
   it.each([
     ['sin conexión. Vuelve a intentarlo cuando tengas conexión.', offline],
+    [
+      'esta cuenta ya tiene 15 marcas hoy, el máximo al día, contando las quitadas. Mañana podrás marcar más.',
+      refusal('MARKS_DAILY_FULL', 429),
+    ],
+    ['esta receta ya no está disponible.', refusal('RECIPE_NOT_FOUND', 404)],
+    ['vas muy rápido. Espera un minuto y vuelve a intentarlo.', refusal('REQUESTS_TOO_FAST', 429)],
     [
       'algo ha fallado por nuestra parte. Vuelve a intentarlo en un rato.',
       refusal('INTERNAL_ERROR', 500),
@@ -110,6 +180,14 @@ describe('marking', () => {
     await press();
     expect(markedToday()).not.toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('forgets why it could not when the person comes back and the API answers', async () => {
+    await open({ [GET]: unmarked, [POST]: refusal('MARKS_DAILY_FULL', 429) });
+    await press();
+    await comeBack();
+    expect(screen.getByRole('alert').textContent).toBe('');
+    expect(button()).not.toBeNull();
   });
 
   it('reports an answer outside the contract, with its code alone', async () => {

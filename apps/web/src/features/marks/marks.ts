@@ -24,7 +24,20 @@ interface Dependencies {
 }
 
 /** Why a recipe was not marked. */
-export type MarkErrorId = Extract<MessageId, 'comun.error_servidor' | 'receta.marca.sin_conexion'>;
+export type MarkErrorId = Extract<
+  MessageId,
+  | 'comun.demasiado_rapido'
+  | 'comun.error_servidor'
+  | 'receta.marca.limite'
+  | 'receta.marca.no_disponible'
+  | 'receta.marca.sin_conexion'
+>;
+
+const REFUSALS: Partial<Record<string, MarkErrorId>> = {
+  MARKS_DAILY_FULL: 'receta.marca.limite',
+  RECIPE_NOT_FOUND: 'receta.marca.no_disponible',
+  REQUESTS_TOO_FAST: 'comun.demasiado_rapido',
+};
 
 /** Whether the recipe is marked today, or nothing if it could not know. */
 export async function loadTodaysMark(
@@ -59,7 +72,7 @@ export async function markRecipe(
   if (reply !== 'unreadable' && !reply.response.ok) {
     const code = apiErrorCode(reply.error);
     if (code === 'RECIPE_ALREADY_MARKED') return { kind: 'already' };
-    return { kind: 'failed', errorId: 'comun.error_servidor' };
+    return { kind: 'failed', errorId: REFUSALS[code] ?? 'comun.error_servidor' };
   }
   const body = markResponseSchema.safeParse(reply === 'unreadable' ? undefined : reply.data);
   if (body.success) return { kind: 'marked', ...body.data };
