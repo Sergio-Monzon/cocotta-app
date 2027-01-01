@@ -31,12 +31,63 @@
   flex: none;
 }
 
+/* As the card of a recipe. */
+.card {
+  display: flex;
+  align-items: start;
+  gap: var(--cc-space-inset-card);
+  padding: var(--cc-space-inset-card);
+  border: var(--cc-border-width-card) solid var(--cc-color-card-border);
+  border-radius: var(--cc-card-radius);
+  background: var(--cc-color-surface-raised);
+  box-shadow: var(--cc-elevation-card);
+}
+
+.cocotte {
+  flex: none;
+  width: 72px;
+}
+
+/* It never takes the place of what matters (S10 of M5). */
+[data-text-scale='compact'] .cocotte {
+  display: none;
+}
+
+.message {
+  display: grid;
+  gap: var(--cc-space-stack-2xs);
+  width: fit-content;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-h3-font-family);
+  font-size: var(--cc-typography-h3-font-size);
+  font-weight: var(--cc-typography-h3-font-weight);
+  line-height: var(--cc-typography-h3-line-height);
+  letter-spacing: var(--cc-typography-h3-letter-spacing);
+}
+
+/* On its first line, when the text takes two. */
+.message > .done {
+  align-items: start;
+  min-height: 0;
+}
+
+.message > .done > svg {
+  margin-block-start: 0.125em;
+}
+
 /* The code brings the focus here. Whoever moves with the keyboard sees where it went (G1 § 3.5). */
-.done:focus-visible {
+.done:focus-visible,
+.message:focus-visible {
   outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
   outline-offset: var(--cc-focus-offset);
 }
 
-[data-contrast='more'] .done:focus-visible {
+[data-contrast='more'] .done:focus-visible,
+[data-contrast='more'] .message:focus-visible {
   outline-width: var(--cc-focus-width-contrast-more);
 }

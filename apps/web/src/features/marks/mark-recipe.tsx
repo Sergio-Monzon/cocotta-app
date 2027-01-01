@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
-import { MarkView } from './mark-view';
+import { MarkView, type Mark } from './mark-view';
 import { loadTodaysMark, markRecipe, type MarkErrorId } from './marks';
 
 /** How long marking can take before the page says that it is at it. */
@@ -18,7 +18,7 @@ interface MarkRecipeProps {
 
 /** Marking a recipe as cooked, for whoever is signed in, at the end of its page (S6 of M5). */
 export function MarkRecipe({ recipeId, client, reportError }: MarkRecipeProps) {
-  const [mark, setMark] = useState<'unknown' | 'unmarked' | 'marked' | 'just-marked'>('unknown');
+  const [mark, setMark] = useState<Mark>('unknown');
   const [sending, setSending] = useState(false);
   const [errorId, setErrorId] = useState<MarkErrorId>();
   // Refs, and not the state, so that two presses before React renders again mark it once.
@@ -39,7 +39,7 @@ export function MarkRecipe({ recipeId, client, reportError }: MarkRecipeProps) {
         // Without an answer it is offered, and the API decides.
         if (today === undefined) return known === 'unknown' ? 'unmarked' : known;
         if (today.day === null) return 'unmarked';
-        return known === 'just-marked' ? known : 'marked';
+        return known === 'celebrated' ? known : 'marked';
       });
     }
     // The page can come back another day, or after marking it somewhere else.
@@ -66,7 +66,7 @@ export function MarkRecipe({ recipeId, client, reportError }: MarkRecipeProps) {
     if (!onScreen.current) return;
     setSending(false);
     if (outcome.kind === 'failed') setErrorId(outcome.errorId);
-    else setMark('just-marked');
+    else setMark(outcome.kind === 'marked' ? 'celebrated' : 'already');
   }
 
   return (

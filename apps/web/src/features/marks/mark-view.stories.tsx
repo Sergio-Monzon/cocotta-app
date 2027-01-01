@@ -18,6 +18,9 @@ type Story = StoryObj<typeof meta>;
 /** f2 */
 export const Unmarked: Story = {};
 
+/** f3 */
+export const Celebrated: Story = { args: { mark: 'celebrated' } };
+
 /** f5 */
 export const MarkedToday: Story = { args: { mark: 'marked' } };
 
