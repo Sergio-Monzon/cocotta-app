@@ -12,11 +12,13 @@ import { api, json, offline, refusal, type Answer } from '../collections/collect
 
 const GET = 'GET /recipes/pollo/marks';
 const POST = 'POST /recipes/pollo/marks';
+const DELETE = 'DELETE /recipes/pollo/marks/2027-01-01';
 const API = 'http://api.test';
 const TODAY = '2027-01-01';
 const unmarked = json({ day: null });
 const marked = json({ day: TODAY });
 const added = json({ day: TODAY, level: null }, 201);
+const withdrawn: Answer = () => Promise.resolve(new Response(null, { status: 204 }));
 
 async function open(answers: Record<string, Answer>) {
   const { client, ...rest } = api(answers);
@@ -40,6 +42,8 @@ const press = async () => {
 const markedToday = () => screen.queryByText('Marcada hoy como cocinada')?.closest('p') ?? null;
 /** The message of the celebration, which is not only its texts for the eye. */
 const celebration = () => screen.queryByRole('group', { name: '¡Hecho! Marcada como cocinada' });
+const card = () => celebration()?.parentElement?.parentElement;
+const undo = () => screen.queryByRole('button', { name: 'Deshacer la marca de cocinada' });
 /** The person leaves the page and comes back to it, as on a phone. */
 const comeBack = async () => {
   document.dispatchEvent(new Event('visibilitychange'));
@@ -121,7 +125,7 @@ describe('marking', () => {
     expect(markedToday()).toBeNull();
     // It takes the focus, and is not said twice.
     expect(screen.getByRole('status').textContent).toBe('');
-    expect(celebration()?.parentElement?.querySelector('[viewBox="0 0 200 200"]')).not.toBeNull();
+    expect(card()?.querySelector('[viewBox="0 0 200 200"]')).not.toBeNull();
   });
 
   it.each([
@@ -132,7 +136,7 @@ describe('marking', () => {
     await open({ [GET]: unmarked, [POST]: added });
     await press();
     expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', behavior });
-    expect(scrolled.mock.contexts[0]).toBe(celebration()?.parentElement);
+    expect(scrolled.mock.contexts[0]).toBe(card());
   });
 
   it('keeps celebrating when the person comes back the same day, and not another one', async () => {
@@ -237,5 +241,96 @@ describe('marking', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new CodedError(CODES.API_CONTRACT_MISMATCH),
     );
+  });
+});
+
+describe('withdrawing the mark that was just made', () => {
+  /** Marks it and waits until «Deshacer» answers. */
+  async function openCelebrated(answers: Record<string, Answer>) {
+    const opened = await open({ [GET]: unmarked, [POST]: added, ...answers });
+    // Only the clock, so that the answers arrive on their own.
+    vi.useFakeTimers({ toFake: ['performance'] });
+    await press();
+    vi.advanceTimersByTime(500);
+    return opened;
+  }
+  const pressUndo = async () => {
+    const button = undo();
+    if (button === null) throw new Error('No «Deshacer»');
+    button.focus();
+    fireEvent.click(button);
+    await act(settle);
+  };
+
+  // f6
+  it('offers the button again, with the focus, and says that the mark is gone', async () => {
+    const { sent } = await openCelebrated({ [DELETE]: withdrawn });
+    await pressUndo();
+    expect(sent(DELETE)).toHaveLength(1);
+    expect(celebration()).toBeNull();
+    expect(undo()).toBeNull();
+    expect(document.activeElement).toBe(button());
+    expect(screen.getByRole('status').textContent).toBe('Info: hemos quitado la marca.');
+    const shown = scrolled.mock.contexts.at(-1) as Element;
+    expect(shown.contains(screen.getByRole('status'))).toBe(true);
+  });
+
+  it('can be marked again, and celebrates it again', async () => {
+    const { sent } = await openCelebrated({ [DELETE]: withdrawn });
+    await pressUndo();
+    vi.advanceTimersByTime(500);
+    await press();
+    expect(sent(POST)).toHaveLength(2);
+    expect(celebration()).not.toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('ignores the second tap of a double one, when marking and when withdrawing', async () => {
+    const { sent } = await open({ [GET]: unmarked, [POST]: added, [DELETE]: withdrawn });
+    vi.useFakeTimers({ toFake: ['performance'] });
+    await press();
+    await pressUndo();
+    expect(sent(DELETE)).toHaveLength(0);
+    expect(celebration()).not.toBeNull();
+    // It is not shown as inactive.
+    expect(undo()?.getAttribute('aria-disabled')).toBeNull();
+
+    vi.advanceTimersByTime(500);
+    await pressUndo();
+    await press();
+    expect(sent(POST)).toHaveLength(1);
+    expect(button()).not.toBeNull();
+  });
+
+  // f15
+  it.each([
+    ['sin conexión. Vuelve a intentarlo cuando tengas conexión.', offline],
+    ['esta marca es de otro día y ya no se puede quitar.', refusal('MARK_DAY_OVER', 409)],
+    ['vas muy rápido. Espera un minuto y vuelve a intentarlo.', refusal('REQUESTS_TOO_FAST', 429)],
+    [
+      'algo ha fallado por nuestra parte. Vuelve a intentarlo en un rato.',
+      refusal('INTERNAL_ERROR', 500),
+    ],
+  ])('says why it could not, and leaves «Deshacer» with the focus: %s', async (text, failed) => {
+    await openCelebrated({ [DELETE]: failed });
+    await pressUndo();
+    expect(screen.getByRole('alert').textContent).toBe(`Error: ${text}`);
+    expect(celebration()).not.toBeNull();
+    expect(document.activeElement).toBe(undo());
+    // Under the card, it could be behind the tab bar.
+    const shown = scrolled.mock.contexts.at(-1) as Element;
+    expect(shown.contains(screen.getByRole('alert'))).toBe(true);
+  });
+
+  it('says that it is withdrawing only when it takes long', async () => {
+    await openCelebrated({ [DELETE]: () => new Promise(() => undefined) });
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(500);
+    fireEvent.click(undo() as HTMLElement);
+    act(() => void vi.advanceTimersByTime(399));
+    expect(screen.getByRole('status').textContent).toBe('');
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.getByRole('status').textContent).toBe('Info: quitando la marca…');
+    expect(undo()?.getAttribute('aria-disabled')).toBe('true');
   });
 });

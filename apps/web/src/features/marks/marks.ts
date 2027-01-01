@@ -23,17 +23,19 @@ interface Dependencies {
   readonly reportError?: ReportHandledError | undefined;
 }
 
-/** Why a recipe was not marked. */
+/** Why a recipe was not marked, or its mark not withdrawn. */
 export type MarkErrorId = Extract<
   MessageId,
   | 'comun.demasiado_rapido'
   | 'comun.error_servidor'
   | 'receta.marca.limite'
   | 'receta.marca.no_disponible'
+  | 'receta.marca.otro_dia'
   | 'receta.marca.sin_conexion'
 >;
 
 const REFUSALS: Partial<Record<string, MarkErrorId>> = {
+  MARK_DAY_OVER: 'receta.marca.otro_dia',
   MARKS_DAILY_FULL: 'receta.marca.limite',
   RECIPE_NOT_FOUND: 'receta.marca.no_disponible',
   REQUESTS_TOO_FAST: 'comun.demasiado_rapido',
@@ -54,11 +56,16 @@ export async function loadTodaysMark(
   return undefined;
 }
 
+interface Failed {
+  readonly kind: 'failed';
+  readonly errorId: MarkErrorId;
+}
+
 export type MarkOutcome =
   | ({ readonly kind: 'marked' } & MarkResponse)
   /** It was already marked today, as in another tab. */
   | { readonly kind: 'already' }
-  | { readonly kind: 'failed'; readonly errorId: MarkErrorId };
+  | Failed;
 
 /** Marks a recipe as cooked today, in the time zone of the account (COM-3). */
 export async function markRecipe(
@@ -78,4 +85,24 @@ export async function markRecipe(
   if (body.success) return { kind: 'marked', ...body.data };
   reportError?.(new CodedError(CODES.API_CONTRACT_MISMATCH));
   return { kind: 'failed', errorId: 'comun.error_servidor' };
+}
+
+export type WithdrawOutcome = { readonly kind: 'withdrawn' } | Failed;
+
+/** Withdraws the mark of a day. It is no error that it was already withdrawn: the API answers the same. */
+export async function withdrawMark(
+  client: ApiClient,
+  recipeId: string,
+  day: string,
+): Promise<WithdrawOutcome> {
+  const reply = await replyOf(
+    client.DELETE('/recipes/{id}/marks/{day}', { params: { path: { id: recipeId, day } } }),
+  );
+  if (reply === 'unanswered') return { kind: 'failed', errorId: 'receta.marca.sin_conexion' };
+  // It has no body, so there is none to check.
+  if (reply === 'unreadable' || reply.response.ok) return { kind: 'withdrawn' };
+  return {
+    kind: 'failed',
+    errorId: REFUSALS[apiErrorCode(reply.error)] ?? 'comun.error_servidor',
+  };
 }

@@ -53,6 +53,15 @@
   display: none;
 }
 
+.content {
+  min-width: 0;
+}
+
+/* Its text starts where the message does, and its touch area around it. */
+.withdraw {
+  margin-inline-start: calc(-1 * var(--cc-space-stack-sm));
+}
+
 .message {
   display: grid;
   gap: var(--cc-space-stack-2xs);

@@ -8,7 +8,7 @@ import { MarkView } from './mark-view';
 const meta = {
   title: 'Features/Mark recipe',
   component: MarkView,
-  args: { mark: 'unmarked', onMark: () => undefined },
+  args: { mark: 'unmarked', onMark: () => undefined, onWithdraw: () => undefined },
 } satisfies Meta<typeof MarkView>;
 
 export default meta;
@@ -20,6 +20,14 @@ export const Unmarked: Story = {};
 
 /** f3 */
 export const Celebrated: Story = { args: { mark: 'celebrated' } };
+
+/** f15 */
+export const NotWithdrawn: Story = {
+  args: { mark: 'celebrated', errorId: 'receta.marca.sin_conexion' },
+};
+
+/** f6 */
+export const Withdrawn: Story = { args: { mark: 'withdrawn' } };
 
 /** f5 */
 export const MarkedToday: Story = { args: { mark: 'marked' } };
