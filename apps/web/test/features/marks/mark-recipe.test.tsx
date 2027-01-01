@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkRecipe } from '../../../src/features/marks/mark-recipe';
 import { CodedError } from '../../../src/shared/errors/coded-error';
@@ -38,13 +38,23 @@ const press = async () => {
   await act(settle);
 };
 const markedToday = () => screen.queryByText('Marcada hoy como cocinada')?.closest('p') ?? null;
+/** The message of the celebration, which is not only its texts for the eye. */
+const celebration = () => screen.queryByRole('group', { name: '¡Hecho! Marcada como cocinada' });
 /** The person leaves the page and comes back to it, as on a phone. */
 const comeBack = async () => {
   document.dispatchEvent(new Event('visibilitychange'));
   await act(settle);
 };
 
+const scrolled = vi.fn<(options: ScrollIntoViewOptions) => void>();
+beforeEach(() => {
+  scrolled.mockClear();
+  // jsdom has no layout.
+  Element.prototype.scrollIntoView = scrolled;
+});
+
 afterEach(() => {
+  delete document.documentElement.dataset.motion;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -100,12 +110,41 @@ describe('what the page knows of today', () => {
 });
 
 describe('marking', () => {
-  it('marks it, and takes the focus to what it says', async () => {
+  // f3
+  it('celebrates it briefly, with the focus on what it says', async () => {
     const { sent } = await open({ [GET]: unmarked, [POST]: added });
     await press();
     expect(sent(POST)).toHaveLength(1);
     expect(button()).toBeNull();
-    expect(document.activeElement).toBe(markedToday());
+    expect(celebration()).not.toBeNull();
+    expect(document.activeElement).toBe(celebration());
+    expect(markedToday()).toBeNull();
+    // It takes the focus, and is not said twice.
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(celebration()?.parentElement?.querySelector('[viewBox="0 0 200 200"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['full', 'smooth'],
+    ['reduce', 'instant'],
+  ] as const)('brings the whole card into sight, with the motion %s', async (motion, behavior) => {
+    document.documentElement.dataset.motion = motion;
+    await open({ [GET]: unmarked, [POST]: added });
+    await press();
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', behavior });
+    expect(scrolled.mock.contexts[0]).toBe(celebration()?.parentElement);
+  });
+
+  it('keeps celebrating when the person comes back the same day, and not another one', async () => {
+    const { answers } = await open({ [GET]: unmarked, [POST]: added });
+    await press();
+    answers[GET] = marked;
+    await comeBack();
+    expect(celebration()).not.toBeNull();
+    answers[GET] = unmarked;
+    await comeBack();
+    expect(celebration()).toBeNull();
+    expect(button()).not.toBeNull();
   });
 
   it('marks it once when it is pressed twice', async () => {
@@ -120,6 +159,7 @@ describe('marking', () => {
     await open({ [GET]: unmarked, [POST]: refusal('RECIPE_ALREADY_MARKED', 409) });
     await press();
     expect(document.activeElement).toBe(markedToday());
+    expect(celebration()).toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('');
   });
 
@@ -141,7 +181,7 @@ describe('marking', () => {
     await act(settle);
 
     answer();
-    await screen.findByText('Marcada hoy como cocinada');
+    await screen.findByText('¡Hecho!');
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -154,7 +194,7 @@ describe('marking', () => {
     await press();
     answer();
     await act(settle);
-    expect(markedToday()).not.toBeNull();
+    expect(celebration()).not.toBeNull();
   });
 
   it.each([
@@ -178,7 +218,7 @@ describe('marking', () => {
 
     answers[POST] = added;
     await press();
-    expect(markedToday()).not.toBeNull();
+    expect(celebration()).not.toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('');
   });
 
