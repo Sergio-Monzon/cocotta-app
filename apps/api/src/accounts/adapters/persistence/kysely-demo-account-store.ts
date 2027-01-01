@@ -8,7 +8,7 @@ import type {
 } from '../../application/ports/demo-account-store.js';
 import { reserveAliasKey } from './alias-keys.js';
 
-/** The port of the demo accounts script on `accounts` and `alias_keys` of Postgres (T9). */
+/** The port of the demo accounts script on `accounts`, `alias_keys` and `recipe_marks` of Postgres (T9). */
 export class KyselyDemoAccountStore implements DemoAccountStore {
   constructor(private readonly db: Kysely<Database>) {}
 
@@ -47,18 +47,22 @@ export class KyselyDemoAccountStore implements DemoAccountStore {
     });
   }
 
-  async restore(id: string, timeZone: string): Promise<void> {
-    await this.db
-      .updateTable('accounts')
-      .set({
-        time_zone: timeZone,
-        pending_time_zone: null,
-        pending_time_zone_starts_on: null,
-        onboarding_answer: null,
-        accessibility_preferences: null,
-        deletion_protected: true,
-      })
-      .where('id', '=', id)
-      .execute();
+  restore(id: string, timeZone: string): Promise<void> {
+    return this.db.transaction().execute(async (transaction) => {
+      // The row first: a visitor who is marking a recipe holds it until their mark is there.
+      await transaction
+        .updateTable('accounts')
+        .set({
+          time_zone: timeZone,
+          pending_time_zone: null,
+          pending_time_zone_starts_on: null,
+          onboarding_answer: null,
+          accessibility_preferences: null,
+          deletion_protected: true,
+        })
+        .where('id', '=', id)
+        .execute();
+      await transaction.deleteFrom('recipe_marks').where('account_id', '=', id).execute();
+    });
   }
 }
