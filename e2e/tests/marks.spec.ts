@@ -114,3 +114,75 @@ test('marks a recipe at the end of its steps, undoes it, and says it on its page
   await expect(page.getByText('Marcada hoy como cocinada')).toBeVisible();
   await author.unpublish(id);
 });
+
+// L21 of M5: lying down with large text, the error goes in a window over the foot of the page.
+test('says why it could not mark a recipe in a window, and tries again from it', async ({
+  page,
+  request,
+}) => {
+  const author = await recipesOf(request, await signUpOnboarded(request));
+  const id = await author.create({ title: 'Croquetas sin conexión', steps: ['Fríe.'] });
+  await author.publish(id);
+  await page.goto(`/recipes/${id}/cook/done`);
+  await page.getByRole('link', { name: 'Marcar como cocinada' }).click();
+  await signInWith(page, await signUpOnboarded(request));
+  const mark = page.getByRole('button', { name: 'Marcar como cocinada' });
+  await expect(mark).toBeVisible();
+  // Where «Cerrar» is over «Volver a la receta».
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.evaluate(() => {
+    (
+      window as {
+        cocottaAccessibility?: { save(choices: Record<string, string | number>): unknown };
+      }
+    ).cocottaAccessibility?.save({
+      theme: 'system',
+      contrast: 'system',
+      motion: 'system',
+      textScale: 2,
+    });
+  });
+  let tries = 0;
+  await page.route(`**/recipes/${id}/marks`, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    tries += 1;
+    return tries <= 4 ? route.abort() : route.fallback();
+  });
+
+  const dialog = page.getByRole('alertdialog', {
+    name: 'Error: sin conexión. Vuelve a intentarlo cuando tengas conexión.',
+  });
+  const close = dialog.getByRole('button', { name: 'Cerrar' });
+  const again = dialog.getByRole('button', { name: 'Reintentar' });
+  const settled = () => page.waitForTimeout(600);
+  await settled();
+  await mark.click();
+  await expect(dialog).toBeVisible();
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(mark).toBeFocused();
+
+  // The second tap on «Cerrar» would leave, as «Volver a la receta» is under it.
+  await settled();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await settled();
+  await close.dblclick();
+  await expect(dialog).toBeHidden();
+  await settled();
+  await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}/cook/done`);
+
+  await mark.click();
+  await expect(dialog).toBeVisible();
+  await settled();
+  await again.click();
+  await expect.poll(() => tries).toBe(4);
+  await expect(dialog.getByRole('alert')).toContainText('sin conexión');
+  await expect(again).toBeFocused();
+  await again.click();
+  const title = page.getByRole('heading', { level: 1, name: '¡Hecho!' });
+  await expect(title).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await author.unpublish(id);
+});

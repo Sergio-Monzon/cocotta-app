@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 const LYING = '(orientation: landscape) and (max-height: 480px) and (min-width: 560px)';
 /** Where «Marcar» and «Volver a la receta» fit side by side with the largest text. */
 const WIDE = '(min-width: 736px)';
+/** From 125 %. The root measures 16 px when nobody has chosen a size. */
+const LARGE_PX = 20;
 
 const read = () => {
   if (!window.matchMedia(LYING).matches) return 'upright';
@@ -15,7 +17,7 @@ function subscribe(changed: () => void) {
   const queries = [LYING, WIDE].map((query) => window.matchMedia(query));
   const letters = new MutationObserver(changed);
   for (const query of queries) query.addEventListener('change', changed);
-  letters.observe(document.documentElement, { attributeFilter: ['data-text-scale'] });
+  letters.observe(document.documentElement, { attributeFilter: ['data-text-scale', 'style'] });
   return () => {
     for (const query of queries) query.removeEventListener('change', changed);
     letters.disconnect();
@@ -29,4 +31,13 @@ function subscribe(changed: () => void) {
  */
 export function useCookLayout() {
   return useSyncExternalStore(subscribe, read);
+}
+
+const readFloats = () =>
+  window.matchMedia(LYING).matches &&
+  parseFloat(getComputedStyle(document.documentElement).fontSize) >= LARGE_PX;
+
+/** Whether an error goes in a window of its own: lying down with large text, it has no place on the page. */
+export function useFloatingErrors() {
+  return useSyncExternalStore(subscribe, readFloats);
 }

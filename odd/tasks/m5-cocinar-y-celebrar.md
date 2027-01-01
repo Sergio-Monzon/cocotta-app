@@ -34,7 +34,7 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
 - [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
 - [x] T13 — Quitar de la API la regla de la completa y la breve (S8, L13): el dominio, el contrato, el OpenAPI, el cliente, ADR-0021 y las reglas. El nivel se queda. Ruta: directa. Commit `refactor(api)`, en `feat/m5-drop-celebration` (L18).
 - [x] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa. Commits `feat(web)` de la cocotte, en `feat/m5-cocotte`, `feat/m5-cocotte-celebrates` y `feat/m5-cocotte-moves` (L17).
-- [ ] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa.
+- [x] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa. Commits `feat(web)` de las marcas, en los PR 6, 7 y 8 de L13 (L19 a L21).
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
 - [ ] T14 — Limpiar las marcas de la cuenta de demostración, que es compartida (L8 y L13). Ruta: directa.
 - [ ] T10 — El saludo 17c (S10). Ruta: directa.
@@ -156,3 +156,13 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **Se quita el día que respondió la API,** no el de hoy: cerca de medianoche pueden ser distintos.
   - **El doble toque** (`shared/ui/screen/use-press-guard.ts`) vale para todo botón que aparece tras una acción, también para «Marcar como cocinada» cuando vuelve: con dos toques en «Deshacer» se volvería a marcar. Servirá para el final de «Cocinar ahora».
   - **Si falla,** el aviso va debajo y el foco se queda donde estaba.
+- **L21** · 2027-01-01 · **Marcar al terminar, con la celebración completa (T8, PR 8 de L13).** Ruta: directa. Va en siete PR: la parte compartida con la ficha, el cierre, el cierre con el móvil tumbado, la tarjeta compartida, la celebración, su foto y la ventana de error.
+  - **La ficha y el cierre usan lo mismo** (`use-recipe-mark.ts`). Se pregunta si está marcada desde el primer paso, para que el cierre ya lo sepa al llegar.
+  - **«Volver a la receta» baja junto a «Atrás»,** donde los pasos tienen «Terminar». Lo propuso el PO. Con dos toques en «Terminar» se saldría sin marcar, y por eso el segundo no cuenta (L20).
+  - **Con el móvil tumbado o la letra al 200 %,** el PO pidió un estudio aparte, con cinco agentes de diseño y tres de accesibilidad. Rechazó dos veces los errores al 200 % y propuso uno flotante. Lo aprobó entero: «La apruebo».
+  - **Lo que fija:** la cocotte, el título y los botones no se mueven cuando sale un aviso, que va debajo. Los límites de tamaño pasan de rem a píxeles, porque la letra del navegador los cambiaba.
+  - **La ventana de error** sale con el móvil tumbado y la letra desde el 125 %. No lleva título, sus botones van en fila y no ocupa todo el alto: lo contrario que el diálogo de la aplicación. Hay que anotarlo en la guía de marca.
+  - **Las pantallas de pie** las aprobó el PO el 01/01/2027, con la lámina a la vista.
+  - **Sin decidir en el estudio:** qué pasa al girar el móvil con la ventana abierta. Se ha construido así: de pie, el error pasa a la página, y al tumbarlo vuelve la ventana.
+  - **La foto de la celebración** tiene un enlace que caduca en una hora, y cocinar puede durar más. Si no carga, la receta se pide otra vez, una sola.
+  - **Sin probar:** un móvil real y un lector de pantalla.

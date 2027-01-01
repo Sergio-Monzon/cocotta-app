@@ -10,7 +10,8 @@ import { ignoreHeldKey } from '../../shared/ui/screen/use-press-guard';
 import { MarkedCard, MarkedLine } from '../marks/marked-card';
 import type { MarkErrorId } from '../marks/marks';
 import styles from './cook.module.css';
-import { useCookLayout } from './use-cook-layout';
+import { MarkErrorWindow } from './mark-error-window';
+import { useCookLayout, useFloatingErrors } from './use-cook-layout';
 
 interface CookDoneViewProps {
   title: string;
@@ -22,6 +23,11 @@ interface CookDoneViewProps {
   sending?: boolean;
   /** Why the mark was not withdrawn. */
   errorId?: MarkErrorId | undefined;
+  /** How many times in a row it has failed. */
+  errorTimes?: number;
+  /** For the window of an error, which has no place on a low page with large text. */
+  onRetry?: () => void;
+  onCloseError?: () => void;
   onWithdraw?: (() => void) | undefined;
   /** To the page of the recipe. */
   onLeave: () => void;
@@ -37,19 +43,23 @@ export function CookDoneView({
   onPhotoBroken,
   sending = false,
   errorId,
+  errorTimes = 1,
+  onRetry = () => undefined,
+  onCloseError = () => undefined,
   onWithdraw,
   onLeave,
 }: CookDoneViewProps) {
   const intl = useIntl();
   const id = useId();
   const layout = useCookLayout();
+  const floats = useFloatingErrors() && errorId !== undefined;
   useLayoutEffect(() => {
-    if (errorId !== undefined) goToTheFoot();
-  }, [errorId]);
+    if (errorId !== undefined && !floats) goToTheFoot();
+  }, [errorId, floats]);
   const notice = (
     <div key="notice" className={styles.said}>
-      <Status tone={errorId === undefined ? 'info' : 'error'}>
-        {errorId !== undefined ? (
+      <Status tone={errorId === undefined || floats ? 'info' : 'error'}>
+        {floats ? null : errorId !== undefined ? (
           <FormattedMessage id={errorId} />
         ) : (
           sending && <FormattedMessage id="receta.quitar_marca.enviando" />
@@ -101,6 +111,15 @@ export function CookDoneView({
         {/* As in the end: with its keys, the same notice wherever it goes. */}
         {layout === 'upright' ? [notice, leave] : [leave, notice]}
       </div>
+      {floats && (
+        <MarkErrorWindow
+          errorId={errorId}
+          times={errorTimes}
+          sending={sending}
+          onRetry={onRetry}
+          onClose={onCloseError}
+        />
+      )}
     </div>
   );
 }

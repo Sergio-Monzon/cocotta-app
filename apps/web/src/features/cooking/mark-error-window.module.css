@@ -1,0 +1,45 @@
+/* The window of an error with the phone lying down and large text (L21 of M5), at the foot as a sheet. All of
+   its values are G1 tokens, less its width: the 582 px of the notices of the end, and its padding. */
+.window {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 614px;
+  max-height: calc(100% - 2 * var(--cc-space-stack-md));
+  margin: auto auto 0;
+  padding: var(--cc-space-stack-lg);
+  padding-block-end: calc(var(--cc-space-stack-lg) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: var(--cc-overlay-border-width) solid var(--cc-color-overlay-border);
+  border-block-end: 0;
+  border-radius: var(--cc-radius-card) var(--cc-radius-card) 0 0;
+  background: var(--cc-color-surface-raised);
+  color: var(--cc-color-text-primary);
+}
+
+.window[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-stack-md);
+}
+
+.window::backdrop {
+  background: var(--cc-color-scrim-modal);
+}
+
+/* The notice of the page, without its box. */
+.window p {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cc-space-stack-md);
+  justify-content: center;
+}
+
+.buttons > button {
+  min-height: var(--cc-button-height-cook);
+}

@@ -175,6 +175,7 @@ describe('«Cocinar ahora»', () => {
     window.history.replaceState(null, '', '/');
     sessionStorage.clear();
     delete document.documentElement.dataset.textScale;
+    document.documentElement.removeAttribute('style');
   });
 
   describe('on the page of the recipe', () => {
@@ -709,6 +710,131 @@ describe('«Cocinar ahora»', () => {
   });
 
   // Nothing of the app is behind it: whoever comes from a link never leaves Cocotta by surprise.
+  // L21 of M5: lying down with large text, a notice has no place on the page.
+  describe('with an error in a window', () => {
+    const OFFLINE = 'Error: sin conexión. Vuelve a intentarlo cuando tengas conexión.';
+    const WITHDRAW = `DELETE ${RECIPE}/marks/${TODAY}`;
+    const offline: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
+    const theirs = { [OWN]: missing, [PUBLIC]: json(THEIRS), [MARKS]: unmarked };
+    const dialog = () => screen.queryByRole('alertdialog');
+    const inside = (name: string) =>
+      within(screen.getByRole('alertdialog')).getByRole('button', { name });
+    const tap = async (button: HTMLElement) => {
+      button.focus();
+      fireEvent.click(button);
+      await act(settle);
+    };
+    const mark = () => screen.getByRole('button', { name: 'Marcar como cocinada', hidden: true });
+
+    /** To the error, with the letters at `scale`. */
+    async function fail(answers: Record<string, Answer>, scale = 1.25, lying = true) {
+      size = { lying, wide: true };
+      document.documentElement.style.fontSize = `${String(16 * scale)}px`;
+      const opened = await finish({ ...theirs, [MARK]: offline, ...answers }, 'in');
+      await tap(mark());
+      return opened;
+    }
+
+    it('says why, by its name, and starts on «Cerrar»', async () => {
+      await fail({});
+
+      const name = dialog()?.getAttribute('aria-labelledby') ?? '';
+      expect(document.getElementById(name)?.textContent).toBe(OFFLINE);
+      expect(document.activeElement).toBe(inside('Cerrar'));
+      // Once: nothing else says it.
+      expect(screen.getAllByText(/sin conexión/)).toHaveLength(1);
+      for (const alert of screen.getAllByRole('alert', { hidden: true })) {
+        expect(alert.textContent).toBe('');
+      }
+    });
+
+    it.each([
+      ['with the text of always', 1, true],
+      ['with the phone upright', 2, false],
+    ])('says it on the page %s', async (_, scale, lying) => {
+      await fail({}, scale, lying);
+
+      expect(dialog()).toBeNull();
+      expect(screen.getByRole('alert').textContent).toBe(OFFLINE);
+    });
+
+    it.each(['Cerrar', 'Escape'])(
+      'goes away with %s, and ignores a second tap on what was under it',
+      async (way) => {
+        await fail({});
+        settled();
+
+        if (way === 'Escape') fireEvent(screen.getByRole('alertdialog'), new Event('cancel'));
+        else await tap(inside(way));
+
+        expect(dialog()).toBeNull();
+        expect(screen.queryByText(/sin conexión/)).toBeNull();
+        expect(document.activeElement).toBe(mark());
+        await tap(screen.getByRole('button', { name: 'Volver a la receta' }));
+        expect(window.location.pathname).toBe(DONE);
+      },
+    );
+
+    it('ignores the second tap of a double one', async () => {
+      const { requests } = await fail({});
+
+      await tap(inside('Cerrar'));
+      await tap(inside('Reintentar'));
+
+      expect(dialog()).not.toBeNull();
+      expect(requests.filter((one) => one === MARK)).toHaveLength(1);
+    });
+
+    it('stays while it tries again, and says it again if it fails again', async () => {
+      let answer: Answer = offline;
+      await fail({ [MARK]: () => answer() });
+      const before = dialog();
+      settled();
+
+      for (let times = 0; times < 2; times += 1) {
+        const last = within(screen.getByRole('alertdialog')).getByText(/sin conexión/);
+        let reject: () => void = () => undefined;
+        answer = () =>
+          new Promise((_, no) => {
+            reject = () => {
+              no(new TypeError('Failed to fetch'));
+            };
+          });
+        await tap(inside('Reintentar'));
+        expect(dialog()).toBe(before);
+        reject();
+        await act(settle);
+
+        expect(within(screen.getByRole('alertdialog')).getByRole('alert').textContent).toBe(
+          OFFLINE,
+        );
+        // Another text in the live region, so that it is announced each time.
+        expect(last.isConnected).toBe(false);
+      }
+
+      answer = added;
+      await tap(inside('Reintentar'));
+      expect(dialog()).toBeNull();
+      expect((await title()).textContent).toBe('¡Hecho!');
+      expect(document.activeElement).toBe(await title());
+    });
+
+    it('tries again to undo the mark, when that was what failed', async () => {
+      let answer: Answer = offline;
+      const { requests } = await fail({ [MARK]: added, [WITHDRAW]: () => answer() });
+      settled();
+      await tap(screen.getByRole('button', { name: 'Deshacer la marca de cocinada' }));
+      settled();
+      answer = () => Promise.resolve(new Response(null, { status: 204 }));
+
+      await tap(inside('Reintentar'));
+
+      expect(requests.filter((one) => one === WITHDRAW)).toHaveLength(2);
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(mark());
+    });
+  });
+
   describe('opened from its address', () => {
     it.each([
       [COOK, 'Salir'],

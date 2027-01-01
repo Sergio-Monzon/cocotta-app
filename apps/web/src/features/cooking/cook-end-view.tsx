@@ -11,7 +11,8 @@ import { ignoreHeldKey } from '../../shared/ui/screen/use-press-guard';
 import type { MarkErrorId } from '../marks/marks';
 import type { Mark } from '../marks/use-recipe-mark';
 import styles from './cook.module.css';
-import { useCookLayout } from './use-cook-layout';
+import { MarkErrorWindow } from './mark-error-window';
+import { useCookLayout, useFloatingErrors } from './use-cook-layout';
 
 interface CookEndViewProps {
   /** The title of the recipe, which is only heard: the screen shows nothing of it. */
@@ -21,6 +22,11 @@ interface CookEndViewProps {
   sending?: boolean;
   /** Why it was not marked. */
   errorId?: MarkErrorId | undefined;
+  /** How many times in a row it has failed. */
+  errorTimes?: number;
+  /** For the window of an error, which has no place on a low page with large text. */
+  onRetry?: () => void;
+  onCloseError?: () => void;
   /** Where whoever is signed out signs in and comes back. Absent with a session. */
   signInHref?: string | undefined;
   onMark: () => void;
@@ -46,6 +52,9 @@ export function CookEndView({
   mark,
   sending = false,
   errorId,
+  errorTimes = 1,
+  onRetry = () => undefined,
+  onCloseError = () => undefined,
   signInHref,
   onMark,
   onBack,
@@ -54,6 +63,7 @@ export function CookEndView({
   const intl = useIntl();
   const id = useId();
   const layout = useCookLayout();
+  const floats = useFloatingErrors() && errorId !== undefined;
   const beside = layout !== 'lying';
   const note = endNote(mark, signInHref !== undefined);
   const marked = note === 'marcada';
@@ -64,8 +74,8 @@ export function CookEndView({
     if (withdrawn) button.current?.focus();
   }, [withdrawn]);
   useLayoutEffect(() => {
-    if (errorId !== undefined || withdrawn) goToTheFoot();
-  }, [errorId, withdrawn]);
+    if ((errorId !== undefined && !floats) || withdrawn) goToTheFoot();
+  }, [errorId, floats, withdrawn]);
   const heading = (
     <ScreenTitle
       look="display"
@@ -80,10 +90,10 @@ export function CookEndView({
     <div key="notice" className={styles.said}>
       <Status
         id={`${id}-withdrawn`}
-        tone={errorId === undefined ? 'info' : 'error'}
+        tone={errorId === undefined || floats ? 'info' : 'error'}
         quiet={withdrawn}
       >
-        {errorId !== undefined ? (
+        {floats ? null : errorId !== undefined ? (
           <FormattedMessage id={errorId} />
         ) : sending ? (
           <FormattedMessage id="receta.marcar.enviando" />
@@ -170,6 +180,15 @@ export function CookEndView({
             <Button variant="secondary" size="cook" labelId="receta.volver" onClick={onLeave} />
           )}
         </div>
+      )}
+      {floats && (
+        <MarkErrorWindow
+          errorId={errorId}
+          times={errorTimes}
+          sending={sending}
+          onRetry={onRetry}
+          onClose={onCloseError}
+        />
       )}
     </div>
   );

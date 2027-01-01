@@ -52,7 +52,7 @@ export function useRecipeMark({ recipeId, client, reportError, asks = true, part
   /** The day of the mark that it knows of. Near midnight, it may not be today. */
   const [day, setDay] = useState<string>();
   const [sending, setSending] = useState(false);
-  const [errorId, setErrorId] = useState<MarkErrorId>();
+  const [error, setError] = useState<{ id: MarkErrorId; times: number }>();
   // Refs, and not the state, so that two presses before React renders again send it once.
   const busy = useRef(false);
   /** How many times it was sent, so that an answer asked for before does not undo it. */
@@ -64,7 +64,7 @@ export function useRecipeMark({ recipeId, client, reportError, asks = true, part
   if (lastPart !== part) {
     setLastPart(part);
     setMark(SETTLED[mark]);
-    setErrorId(undefined);
+    setError(undefined);
   }
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function useRecipeMark({ recipeId, client, reportError, asks = true, part
       const today = await loadTodaysMark({ client, reportError }, recipeId);
       if (left || busy.current || sent.current !== before) return;
       if (today !== undefined) {
-        setErrorId(undefined);
+        setError(undefined);
         setDay(today.day ?? undefined);
       }
       setMark((known) => {
@@ -96,10 +96,11 @@ export function useRecipeMark({ recipeId, client, reportError, asks = true, part
     };
   }, [client, reportError, recipeId, asks, part]);
 
-  async function send(request: () => Promise<MarkOutcome | WithdrawOutcome>) {
+  /** Trying `again` leaves the error where it is until the answer. */
+  async function send(request: () => Promise<MarkOutcome | WithdrawOutcome>, again = false) {
     if (busy.current || !guard.allows()) return;
     busy.current = true;
-    setErrorId(undefined);
+    if (!again) setError(undefined);
     // Its notice goes, and the button stays.
     setMark((known) => (known === 'withdrawn' ? 'unmarked' : known));
     const long = setTimeout(() => {
@@ -112,31 +113,50 @@ export function useRecipeMark({ recipeId, client, reportError, asks = true, part
     if (!onScreen.current) return;
     setSending(false);
     if (outcome.kind === 'failed') {
-      setErrorId(outcome.errorId);
+      const id = outcome.errorId;
+      setError((last) => ({ id, times: (last?.times ?? 0) + 1 }));
       return;
     }
+    setError(undefined);
     if (outcome.kind !== 'withdrawn') setDay(outcome.day);
     guard.start();
     setMark(NEXT[outcome.kind]);
   }
+
+  const putMark = (again?: boolean) =>
+    void send(() => markRecipe({ client, reportError }, recipeId), again);
+  const takeMark = (ofDay: string, again?: boolean) =>
+    void send(() => withdrawMark(client, recipeId, ofDay), again);
 
   return {
     mark,
     /** It is taking long enough to say so. */
     sending,
     /** Why it was not marked, or its mark not withdrawn. */
-    errorId,
+    errorId: error?.id,
+    /** How many times in a row it has failed. */
+    errorTimes: error?.times,
     /** Whether a press counts, and is not the second one of a double tap. */
     allows: guard.allows,
     onMark: () => {
-      void send(() => markRecipe({ client, reportError }, recipeId));
+      putMark();
     },
     /** Absent while the page does not know of which day the mark is. */
     onWithdraw:
       day === undefined
         ? undefined
         : () => {
-            void send(() => withdrawMark(client, recipeId, day));
+            takeMark(day);
           },
+    /** Does again what has just failed. */
+    onRetry: () => {
+      if (mark === 'celebrated' && day !== undefined) takeMark(day, true);
+      else putMark(true);
+    },
+    /** What was under the window of the error ignores the second tap of a double one. */
+    onCloseError: () => {
+      guard.start();
+      setError(undefined);
+    },
   };
 }
