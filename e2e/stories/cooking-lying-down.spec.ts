@@ -109,6 +109,7 @@ for (const screen of SCREENS) {
         const mark = page.getByRole('button', { name: 'Marcar como cocinada' });
         const leave = page.getByRole('button', { name: 'Volver a la receta' });
         const notice = page.getByText(/^(Info|Error):/u).locator('..');
+        const window = page.getByRole('alertdialog');
         /** Where everything is, and where it was in the first state. */
         const states = async (stories: string[], places: () => Promise<unknown>) => {
           let first: unknown;
@@ -123,14 +124,19 @@ for (const screen of SCREENS) {
               return [scrollWidth - clientWidth, scrollHeight - clientHeight];
             });
             expect(hidden, story).toEqual([0, 0]);
-            if (await notice.isVisible()) {
+            // An error has no place on the page with large text.
+            await expect(window).toBeVisible({ visible: textScale > 1 && /off|not/u.test(story) });
+            if (await window.isVisible()) {
+              const { y, height } = await box(window);
+              expect(y).toBeGreaterThan(0);
+              expect(y + height).toBe(screen.height);
+            } else if (await notice.isVisible()) {
               expect((await box(notice)).y).toBeGreaterThanOrEqual((await box(title(page))).y);
             }
           }
         };
         const previous = page.locator('button', { hasText: 'Atrás' });
-        // With large text, an error does not fit on the page yet.
-        await states(['end', 'end-undone', ...(textScale === 1 ? ['end-offline'] : [])], () =>
+        await states(['end', 'end-undone', 'end-offline'], () =>
           Promise.all([title(page), cocotte(page), mark, leave, previous].map(box)),
         );
         // In the middle, and «Volver a la receta» goes to the row of «Atrás» only if it does not fit.
@@ -143,7 +149,7 @@ for (const screen of SCREENS) {
         expect(Math.abs((from + to) / 2 - screen.width / 2)).toBeLessThanOrEqual(1);
         expect(arrow).toMatchObject({ x: 16, y: screen.height - 72, height: 60 });
 
-        await states(['celebrated', ...(textScale === 1 ? ['not-withdrawn'] : [])], () =>
+        await states(['celebrated', 'not-withdrawn'], () =>
           Promise.all([title(page), cocotte(page), leave].map(box)),
         );
       });

@@ -146,6 +146,9 @@ function Cook({
             onPhotoBroken={onPhotoBroken}
             sending={marking.sending}
             errorId={marking.errorId}
+            errorTimes={marking.errorTimes}
+            onRetry={marking.onRetry}
+            onCloseError={marking.onCloseError}
             onWithdraw={marking.onWithdraw}
             onLeave={toRecipe}
           />
@@ -155,6 +158,9 @@ function Cook({
             mark={marking.mark}
             sending={marking.sending}
             errorId={marking.errorId}
+            errorTimes={marking.errorTimes}
+            onRetry={marking.onRetry}
+            onCloseError={marking.onCloseError}
             signInHref={signedOut ? signInHref(cookDoneHref(id)) : undefined}
             onMark={marking.onMark}
             onBack={() => {

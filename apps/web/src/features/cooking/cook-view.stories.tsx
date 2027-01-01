@@ -5,6 +5,7 @@ import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { CookDoneView } from './cook-done-view';
 import { CookEndView } from './cook-end-view';
 import { CookStepView } from './cook-step-view';
+import { MarkErrorWindow } from './mark-error-window';
 
 // «Cocinar ahora» (S3 and S8 of M5): a step alone on the screen, and the end. `pnpm test:stories` passes axe
 // over each one in the four themes.
@@ -125,4 +126,17 @@ export const NotWithdrawn: Story = done({ errorId: 'receta.marca.sin_conexion' }
 export const CelebratedWithoutPhoto: Story = {
   ...done({ photo: null }),
   args: { title: 'Alcachofas gratinadas con crema de calabaza asada y romero' },
+};
+
+/** The same errors with the phone lying down and large text. */
+export const ErrorWindow: Story = {
+  render: () => (
+    <MarkErrorWindow
+      errorId="receta.marca.sin_conexion"
+      times={1}
+      sending={false}
+      onRetry={() => undefined}
+      onClose={() => undefined}
+    />
+  ),
 };
