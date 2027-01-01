@@ -21,5 +21,11 @@ export const Unmarked: Story = {};
 /** f5 */
 export const MarkedToday: Story = { args: { mark: 'marked' } };
 
+/** Only when it takes more than 400 ms. */
+export const Sending: Story = { args: { sending: true } };
+
 /** f7 */
 export const Offline: Story = { args: { errorId: 'receta.marca.sin_conexion' } };
+
+/** The longest of its errors. */
+export const DayFull: Story = { args: { errorId: 'receta.marca.limite' } };

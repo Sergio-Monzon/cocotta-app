@@ -10,6 +10,8 @@ import type { MarkErrorId } from './marks';
 interface MarkViewProps {
   /** Whether the recipe is marked today, and whether the person has just done it here. */
   mark: 'unknown' | 'unmarked' | 'marked' | 'just-marked';
+  /** It is taking long enough to say so. */
+  sending?: boolean;
   /** Why it was not marked. */
   errorId?: MarkErrorId | undefined;
   onMark: () => void;
@@ -19,7 +21,7 @@ interface MarkViewProps {
  * «Marcar como cocinada», at the end of a recipe (f2, f5 and f7 of M5). Its place is as high in each state,
  * so that nothing under it moves.
  */
-export function MarkView({ mark, errorId, onMark }: MarkViewProps) {
+export function MarkView({ mark, sending = false, errorId, onMark }: MarkViewProps) {
   const done = useRef<HTMLParagraphElement>(null);
   // The button that had the focus is gone. This also says it to whoever does not see it.
   useLayoutEffect(() => {
@@ -33,6 +35,7 @@ export function MarkView({ mark, errorId, onMark }: MarkViewProps) {
           size="detail"
           icon="cocinada"
           labelId="receta.marcar"
+          inactive={sending}
           onClick={onMark}
         />
       )}
@@ -45,7 +48,13 @@ export function MarkView({ mark, errorId, onMark }: MarkViewProps) {
         </p>
       )}
       {/* Its live regions are on the page before the message goes in, so that it is announced. */}
-      <Status tone="error">{errorId !== undefined && <FormattedMessage id={errorId} />}</Status>
+      <Status tone={errorId === undefined ? 'info' : 'error'}>
+        {errorId !== undefined ? (
+          <FormattedMessage id={errorId} />
+        ) : (
+          sending && <FormattedMessage id="receta.marcar.enviando" />
+        )}
+      </Status>
     </div>
   );
 }
