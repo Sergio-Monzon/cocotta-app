@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -219,6 +220,29 @@ describe('The demo accounts, on a real Postgres and the emulator (T9)', () => {
       deletion_protected: true,
     });
     expect(text).toContain('demo <demo@example.com>: restored');
+  });
+
+  it('deletes the marks of the README account, also the withdrawn ones, and nobody else’s (ADR-0021)', async () => {
+    await command();
+    const recipe = randomUUID();
+    const mark = (account: string, withdrawn: Date | null) => ({
+      account_id: account,
+      recipe_id: recipe,
+      day: '2027-01-01',
+      created_at: new Date(),
+      withdrawn_at: withdrawn,
+    });
+    await database()
+      .insertInto('recipe_marks')
+      .values([mark(README_ID, null), mark(README_ID, new Date()), mark(UNO_ID, null)])
+      .execute();
+
+    const text = await command();
+
+    expect(await database().selectFrom('recipe_marks').select('account_id').execute()).toEqual([
+      { account_id: UNO_ID },
+    ]);
+    expect(text).toContain('with no marks');
   });
 
   it('sets the local password back with --reset-password, on the emulator', async () => {

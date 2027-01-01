@@ -36,7 +36,7 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
 - [x] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa. Commits `feat(web)` de la cocotte, en `feat/m5-cocotte`, `feat/m5-cocotte-celebrates` y `feat/m5-cocotte-moves` (L17).
 - [x] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa. Commits `feat(web)` de las marcas, en los PR 6, 7 y 8 de L13 (L19 a L21).
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
-- [ ] T14 — Limpiar las marcas de la cuenta de demostración, que es compartida (L8 y L13). Ruta: directa.
+- [x] T14 — Limpiar las marcas de la cuenta de demostración, que es compartida (L8 y L13). Ruta: directa. Commit `feat(api)`, en `feat/m5-demo-marks` (L22).
 - [ ] T10 — El saludo 17c (S10). Ruta: directa.
 - [ ] T11 — El cierre: `judgment-day` de las marcas, medidas y la versión `v0.6.0`. Ruta: directa.
 - [ ] T12 — **Volver a poner la espera de 48 horas** en el contador público (S9), al final del todo y antes de abrir Cocotta al público. La marca se guarda igual desde el primer momento, y solo tarda en contar. Pendiente también en la bóveda (P-53). Ruta: directa.
@@ -166,3 +166,8 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **Sin decidir en el estudio:** qué pasa al girar el móvil con la ventana abierta. Se ha construido así: de pie, el error pasa a la página, y al tumbarlo vuelve la ventana.
   - **La foto de la celebración** tiene un enlace que caduca en una hora, y cocinar puede durar más. Si no carga, la receta se pide otra vez, una sola.
   - **Sin probar:** un móvil real y un lector de pantalla.
+- **L22** · 2027-01-01 · **La cuenta de demostración se queda sin marcas al restaurarla (T14, PR 9 de L13).** Ruta: directa.
+  - **Lo hace el script que ya restauraba esa cuenta** (`pnpm db:demo-accounts`), en la misma transacción que su fila. Compose lo ejecuta en cada arranque, y en la demo pública, el PO.
+  - **Se borran de verdad,** también las quitadas: si solo se quitaran, seguirían gastando las 15 del día.
+  - **Hasta que se ejecuta, las marcas siguen ahí.** La limpieza sola cada noche llega con la restauración nocturna de M6. Para la defensa conviene ejecutarlo justo antes, o usar otra cuenta.
+  - **Riesgo:** ninguno de la lista. Borra datos, pero solo de una cuenta compartida que se restaura entera a propósito. La prueba, primero en rojo, comprueba en Postgres que las marcas de otra cuenta se quedan.

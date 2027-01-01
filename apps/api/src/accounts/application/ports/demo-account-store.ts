@@ -30,8 +30,9 @@ export interface DemoAccountStore {
   insert(account: NewDemoAccount): Promise<boolean>;
   /**
    * Puts the row of the README account back as the script created it (D2): the zone, with no change
-   * waiting, no answer of 17a and no choices of ACC-1, and protected. The alias does not change: it
-   * cannot (D1), and the old one would be retired anyway.
+   * waiting, no answer of 17a and no choices of ACC-1, and protected. It deletes its marks, also the
+   * withdrawn ones, which use up the 15 of the day (ADR-0021). The alias does not change: it cannot
+   * (D1), and the old one would be retired anyway.
    */
   restore(id: string, timeZone: string): Promise<void>;
 }

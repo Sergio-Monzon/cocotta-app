@@ -788,7 +788,8 @@ Lleva `@RequireFreshSession()`, porque retira el alias anterior para siempre (D-
 
 - **La cuenta del README se restaura en cada ejecución** (D-READMERESTORE):
   - en Identity Platform, su correo y su contraseña, el correo verificado y la cuenta activada, y se terminan sus sesiones;
-  - en su fila, Europe/Madrid, sin cambio de zona pendiente, sin respuesta de 17a, sin preferencias de ACC-1 (que hasta T12 nadie escribe) y protegida.
+  - en su fila, Europe/Madrid, sin cambio de zona pendiente, sin respuesta de 17a, sin preferencias de ACC-1 (que hasta T12 nadie escribe) y protegida;
+  - en `recipe_marks`, sin ninguna marca, tampoco las quitadas (M5, T14, [ADR-0021](0021-marcas-de-cocinada.md)).
 - **El alias de la cuenta del README no cambia** (D-READMEALIAS). Cualquiera tiene su contraseña, y un cambio retiraría `demo` para siempre (ADR-0013 § 6): el siguiente visitante encontraría el alias que eligió otro, durante 30 días, y el README ya no diría la verdad.
   - **`PATCH /me/alias` responde 403 `ACCOUNT_PROTECTED`,** después de las reglas 1 a 4 del dominio y del bloqueo de la fila, y antes de todo lo demás (`PATCH /me/alias`, más arriba). `DELETE /me` responde el mismo código (D-DELETE, «Borrar la cuenta»).
   - **Por qué 403:** lo impide la cuenta, no la sesión ni la petición, y ni otra petición ni esperar lo arreglan. No es un 409, que en esta API se resuelve con otra petición o más tarde. Su código propio lo distingue del correo sin verificar.

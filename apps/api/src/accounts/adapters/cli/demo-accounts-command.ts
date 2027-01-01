@@ -58,7 +58,7 @@ function describe({ alias, email, ...outcome }: DemoAccountOutcome, readmeAlias:
     case 'restored':
       return (
         `${account}: restored as the README publishes it: its email and password, verified and ` +
-        'enabled, in its zone and with no answer of 17a. Its sessions have ended.'
+        'enabled, in its zone, with no answer of 17a and with no marks. Its sessions have ended.'
       );
     case 'kept':
       return `${account}: already there, and its password is unchanged (${RESET} ${alias} sets a new one).`;

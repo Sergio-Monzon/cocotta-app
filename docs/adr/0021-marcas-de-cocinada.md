@@ -1,6 +1,6 @@
 # ADR-0021 · Las marcas: qué se guarda de lo que cada persona cocina
 
-**Estado:** aceptada el 2026-12-29; actualizada el 2027-01-01: la API ya no decide cómo se celebra (M5, T13) · **Fecha:** 2026-12-29 · **Decide:** Product Owner · **Registro:** M5 (T3 y T4), con COM-2, COM-3, PO-8, PO-18, PO-22.1 y PO-23, y las dos reglas de § 4 que el PO aprobó el 29/12/2026; las elecciones técnicas de § 1 a § 3 son de Claude, y el PO las aceptó ese mismo día · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md) y [ADR-0018](0018-recetas-publicas.md)
+**Estado:** aceptada el 2026-12-29; actualizada el 2027-01-01: la API ya no decide cómo se celebra (M5, T13), y la cuenta del README se queda sin marcas al restaurarla (M5, T14) · **Fecha:** 2026-12-29 · **Decide:** Product Owner · **Registro:** M5 (T3 y T4), con COM-2, COM-3, PO-8, PO-18, PO-22.1 y PO-23, y las dos reglas de § 4 que el PO aprobó el 29/12/2026; las elecciones técnicas de § 1 a § 3 son de Claude, y el PO las aceptó ese mismo día · **Completa:** [ADR-0011](0011-identidad-y-sesiones.md) y [ADR-0018](0018-recetas-publicas.md)
 
 ## Contexto
 
@@ -66,7 +66,7 @@ Las tres piden sesión con el correo verificado, y solo llegan a las marcas de e
 ## Consecuencias
 
 - **Quitar la marca y borrar la cuenta no son lo mismo:** lo primero baja el contador, y lo segundo no. El texto de borrar la cuenta tiene que decirlo. **Pendiente** del PO (T8).
-- **La cuenta del README la usa cualquiera,** así que sus 15 marcas del día se reparten entre todos los que la prueben.
+- **La cuenta del README la usa cualquiera,** así que sus 15 marcas del día se reparten entre todos los que la prueben. El script que restaura esa cuenta borra todas sus marcas, también las quitadas ([ADR-0011](0011-identidad-y-sesiones.md#las-cuentas-de-demo-t9)): vuelve a tener las 15, las recetas que marcó salen sin marcar, y el contador de cada una baja. Aquí no se conserva el número, porque nadie ha cocinado nada. Las marcas de las demás cuentas no cambian.
 - **La espera de 48 horas** de las cuentas nuevas (COM-3) no está. Se vuelve a poner al final, al contar y no al marcar (T12).
 - **El contador todavía no se enseña:** llega con T9.
 - **Legal (P-42):** lo que una persona cocina puede dar pistas de su dieta. Por eso no sale nunca con su nombre, y falta revisarlo antes de abrir Cocotta al público.
