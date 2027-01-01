@@ -561,14 +561,20 @@ describe('«Cocinar ahora»', () => {
 
   // u3 to u5 of M5: the complete celebration, in the place of the end.
   describe('celebrating it', () => {
+    const PHOTO = 'http://photos.test/small.webp';
+    const withPhoto = {
+      ...THEIRS,
+      photo: { large: 'http://photos.test/large.webp', small: PHOTO },
+    };
     const WITHDRAW = `DELETE ${RECIPE}/marks/${TODAY}`;
     const answers = {
       [OWN]: missing,
-      [PUBLIC]: json(THEIRS),
+      [PUBLIC]: json(withPhoto),
       [MARKS]: unmarked,
       [MARK]: added,
     };
     const offline: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
+    const photo = () => document.querySelector('main img');
     const undo = () => screen.queryByRole('button', { name: 'Deshacer la marca de cocinada' });
     const tap = async (name: string) => {
       press(name);
@@ -589,6 +595,8 @@ describe('«Cocinar ahora»', () => {
       expect(described(heading)).toBe('Pollo con quinoa Marcada como cocinada');
       expect(document.title).toBe('¡Hecho! Pollo con quinoa · Cocotta');
       expect(window.location.pathname).toBe(DONE);
+      expect(photo()?.getAttribute('src')).toBe(PHOTO);
+      expect(photo()?.getAttribute('alt')).toBe('');
       // One way on, and no «Atrás».
       expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
         'Deshacer',
@@ -659,8 +667,48 @@ describe('«Cocinar ahora»', () => {
     });
 
     // u12
+    it('leaves no place for a photo that the recipe does not have', async () => {
+      await celebrate({ [PUBLIC]: json(THEIRS) });
+
+      expect(photo()).toBeNull();
+      expect(screen.getByText('Pollo con quinoa')).toBeDefined();
+    });
+
+    it('asks for the recipe again when the link of the photo has expired, and once', async () => {
+      const fresh = 'http://photos.test/fresh.webp';
+      let expired = false;
+      const { requests } = await celebrate({
+        [PUBLIC]: () =>
+          json(expired ? { ...withPhoto, photo: { large: fresh, small: fresh } } : withPhoto)(),
+      });
+      const before = requests.filter((one) => one === PUBLIC).length;
+      expired = true;
+
+      fireEvent.error(photo() as Element);
+      await act(settle);
+
+      expect(photo()?.getAttribute('src')).toBe(fresh);
+      fireEvent.error(photo() as Element);
+      await act(settle);
+      expect(photo()).toBeNull();
+      expect(requests.filter((one) => one === PUBLIC)).toHaveLength(before + 1);
+    });
+
+    it('has the photo also after loading the page again, which keeps only the steps', async () => {
+      await finish(answers, 'in');
+      const state: unknown = window.history.state;
+      cleanup();
+
+      await open(DONE, answers, 'in', state);
+      await title();
+      settled();
+      await tap('Marcar como cocinada');
+
+      expect(photo()?.getAttribute('src')).toBe(PHOTO);
+    });
   });
 
+  // Nothing of the app is behind it: whoever comes from a link never leaves Cocotta by surprise.
   describe('opened from its address', () => {
     it.each([
       [COOK, 'Salir'],

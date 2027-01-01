@@ -9,6 +9,8 @@ import { copyOf, forgetCopy, keepCopy } from './cook-copy';
 export interface CookRecipe {
   readonly title: string;
   readonly steps: readonly string[];
+  /** Absent in the copy of the tab: its links expire (ADR-0016). `null` without one. */
+  readonly photo?: { readonly small: string } | null;
 }
 
 export type CookLoad =
@@ -26,9 +28,22 @@ interface Options {
   readonly begun: boolean;
 }
 
+/** The recipe with that id for whoever is here: their own or, if they have no such recipe, the public one. */
+export async function askRecipe(
+  dependencies: Pick<Options, 'client' | 'reportError'>,
+  id: string,
+  signedOut: boolean,
+): Promise<CookLoad> {
+  if (!signedOut) {
+    const own = await loadRecipe(dependencies, id);
+    if (own.kind !== 'missing') return own;
+  }
+  return loadPublicRecipe(dependencies, id);
+}
+
 /**
- * The recipe with that id for whoever is here: their own or, if they have no such recipe, the public one.
- * Its copy stays in the tab until this screen goes away, and is not asked for again (ADR-0020 § 4).
+ * The recipe that somebody is cooking. Its copy stays in the tab until this screen goes away, and is not
+ * asked for again (ADR-0020 § 4).
  */
 export function useCookRecipe({ id, client, reportError, signedOut, account, begun }: Options) {
   const [copy] = useState(() => (begun ? copyOf(id, account) : undefined));
@@ -39,14 +54,7 @@ export function useCookRecipe({ id, client, reportError, signedOut, account, beg
   useEffect(() => {
     if (copy !== undefined) return;
     let current = true;
-    async function ask(): Promise<CookLoad> {
-      if (!signedOut) {
-        const own = await loadRecipe({ client, reportError }, id);
-        if (own.kind !== 'missing') return own;
-      }
-      return loadPublicRecipe({ client, reportError }, id);
-    }
-    void ask().then((outcome) => {
+    void askRecipe({ client, reportError }, id, signedOut).then((outcome) => {
       if (current) setLoad(outcome);
     });
     return () => {
