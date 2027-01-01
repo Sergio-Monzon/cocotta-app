@@ -5,6 +5,7 @@ import type { ReportHandledError } from '../../shared/observability/report-error
 import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
 import { SaveInCollection } from '../collections/save-in-collection';
+import { MarkRecipe } from '../marks/mark-recipe';
 import { signInHref } from '../sign-in/return-path';
 import { PublicRecipeView, RecipeUnavailableView } from './public-recipe-view';
 import { recipeHref } from './recipe-routes';
@@ -58,6 +59,19 @@ export function PublicRecipeContainer({
               />
             ) : (
               <SaveInCollection recipeId={id} client={client} reportError={reportError} />
+            )
+          }
+          mark={
+            signedOut ? (
+              <ButtonLink
+                href={signInHref(recipeHref(id))}
+                labelId="receta.marcar"
+                icon="cocinada"
+                variant="secondary"
+                size="detail"
+              />
+            ) : (
+              <MarkRecipe recipeId={id} client={client} reportError={reportError} />
             )
           }
         />

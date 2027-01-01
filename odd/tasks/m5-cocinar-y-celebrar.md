@@ -33,7 +33,7 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
 - [x] T5 — El dominio de los temporizadores: leer el tiempo del paso y llevar la cuenta de cada uno (S4 y S5). Ruta: directa. Commits: `feat(domain)` del lector, en dos partes, y de la cuenta, en `feat/m5-timers-reader`, `feat/m5-timers-reader-ranges` y `feat/m5-timers-count` (L5). Los fallos con recetas reales, en `fix(domain)`, `feat/m5-timers-people-texts` (L11).
 - [ ] T6 — Los tiempos en el formulario y en la ficha, y «Cocinar ahora» en la web (S3 a S5). Ruta: directa.
 - [x] T13 — Quitar de la API la regla de la completa y la breve (S8, L13): el dominio, el contrato, el OpenAPI, el cliente, ADR-0021 y las reglas. El nivel se queda. Ruta: directa. Commit `refactor(api)`, en `feat/m5-drop-celebration` (L18).
-- [ ] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa.
+- [x] T7 — La cocotte: las poses, el movimiento y sus pruebas (S10). Ruta: directa. Commits `feat(web)` de la cocotte, en `feat/m5-cocotte`, `feat/m5-cocotte-celebrates` y `feat/m5-cocotte-moves` (L17).
 - [ ] T8 — Marcar, celebrar y quitar la marca en la web (S6 a S8). Ruta: directa.
 - [ ] T9 — El contador y las insignias, en la API y en la web (S9). Ruta: directa.
 - [ ] T14 — Limpiar las marcas de la cuenta de demostración, que es compartida (L8 y L13). Ruta: directa.
@@ -147,3 +147,8 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
 - **L18** · 2027-01-01 · **La API ya no decide la celebración (T13, PR 5 de L13).** Ruta: directa. `POST /recipes/{id}/marks` responde el día y el nivel, y desaparecen la semana y «Cocino a diario» del dominio de las marcas.
   - **Riesgo:** ninguno de la lista. Es un contrato, pero la web aún no lo usa y no está en ninguna versión publicada. No hay migración.
   - **Lo que dejaba de probarse:** que una marca quitada no suma en el nivel se comprobaba de paso con la celebración. Ahora lo comprueba una prueba propia, en Postgres.
+- **L19** · 2027-01-01 · **Marcar en la ficha (T8, PR 6 de L13).** Ruta: directa. Va en tres PR: marcar y ver el estado del día; los errores, la espera y volver otro día; y la celebración breve.
+  - **Dónde:** `features/marks/`. El botón va tras el último paso, o tras los ingredientes si no hay pasos. Sin sesión lleva a iniciar sesión y vuelve. El sitio mide siempre lo mismo (8,5rem), menos con la letra desde el 150 %.
+  - **Hasta saber si está marcada no sale nada,** para que el botón no cambie a la vista. Si no se puede saber, sale el botón y decide la API.
+  - **Los errores de marcar van aquí y no en el PR 7:** sin ellos, el botón podría fallar sin decir nada. El 7 se queda con «Deshacer», «Quitar la marca de hoy» y sus errores.
+  - **Borrar la cuenta** avisa de que también se borran las marcas.

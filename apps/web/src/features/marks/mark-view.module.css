@@ -1,0 +1,42 @@
+/* Marking a recipe at the end of its page (f2 to f7 of M5). All of its values are G1 tokens, less the
+   height of the place. */
+.place {
+  display: grid;
+  gap: var(--cc-space-stack-sm);
+  align-content: start;
+  min-height: 8.5rem;
+}
+
+/* With large text, it would be a hole as high as the window. */
+[data-text-scale='compact'] .place {
+  min-height: 0;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-stack-xs);
+  width: fit-content;
+  min-height: 2rem;
+  margin: 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+}
+
+.done > svg {
+  flex: none;
+}
+
+/* The code brings the focus here. Whoever moves with the keyboard sees where it went (G1 § 3.5). */
+.done:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-color-focus-ring);
+  outline-offset: var(--cc-focus-offset);
+}
+
+[data-contrast='more'] .done:focus-visible {
+  outline-width: var(--cc-focus-width-contrast-more);
+}

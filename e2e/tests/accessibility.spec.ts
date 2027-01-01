@@ -668,6 +668,7 @@ async function reachRecipes(page: Page, path: string): Promise<void> {
     },
     [`/recipes/${id}`]: RECIPE,
     [`/recipes/${id}/collections`]: { collections: [{ ...dinners, hasRecipe: true }] },
+    [`/recipes/${id}/marks`]: { day: null },
     '/collections': { collections: [dinners] },
     '/collections/dinners': {
       ...dinners,
@@ -728,7 +729,7 @@ async function reachDeletion(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(`${WEB_URL}/sign-in`);
   await page.getByRole('link', { name: 'Perfil', exact: true }).click();
   await page.getByRole('main').getByRole('link', { name: 'Borrar la cuenta' }).click();
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(6);
 }
 
 /** The account that `GET /me` gives here to a user of the emulator: its email is not verified. */

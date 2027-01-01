@@ -6,6 +6,7 @@ import type { ApiClient } from '../../shared/api/client';
 import type { ReportHandledError } from '../../shared/observability/report-errors';
 import { useOnScreen } from '../../shared/ui/screen/use-on-screen';
 import { SaveInCollection } from '../collections/save-in-collection';
+import { MarkRecipe } from '../marks/mark-recipe';
 import {
   clearRecipeNotice,
   handOverDeletedRecipe,
@@ -163,6 +164,7 @@ export function RecipeContainer({ id, client, reportError, accountId }: RecipeCo
           reportError={reportError}
         />
       }
+      mark={<MarkRecipe recipeId={id} client={client} reportError={reportError} />}
       notice={notice}
       {...asked}
       onAsk={(action) => {

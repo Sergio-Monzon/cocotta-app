@@ -98,7 +98,7 @@ describe('DeleteAccountContainer', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('shows the title, the lead, the five effects with the alias, the notice and the two buttons', async () => {
+  it('shows the title, the lead, the six effects with the alias, the notice and the two buttons', async () => {
     await openDeletion();
 
     const effects = await screen.findByRole('list');
@@ -111,6 +111,7 @@ describe('DeleteAccountContainer', () => {
     ).toEqual([
       'Borramos tu cuenta y lo que guardaste en ella: tu correo y tus ajustes.',
       'Borramos también tus recetas privadas, con sus fotos.',
+      'Borramos también tus marcas de cocinada.',
       'Tus recetas públicas se quedan en Cocotta, con su foto, a nombre de «Usuario eliminado». Si no quieres que se queden, bórralas o hazlas privadas antes de seguir.',
       'Tu alias, @maria, queda retirado para siempre: nadie podrá usarlo, tampoco tú.',
       'Lo que elegiste en Accesibilidad se queda en este dispositivo.',
