@@ -33,12 +33,12 @@ interface CookEndViewProps {
 /** What the end says of the mark, if anything. */
 export function endNote(mark: Mark, signedOut: boolean) {
   if (signedOut) return 'sin_sesion';
-  return mark === 'marked' || mark === 'already' || mark === 'celebrated' ? 'marcada' : 'nada';
+  return mark === 'marked' || mark === 'already' ? 'marcada' : 'nada';
 }
 
 /**
  * The end of «Cocinar ahora» (S8 of M5): marking the recipe (u2), or saying that it is already marked
- * today (u8). «Volver a la receta» can be where «Terminar»
+ * today (u8). `CookDoneView` is what comes after marking it. «Volver a la receta» can be where «Terminar»
  * was, so `onLeave` has to ignore the second tap of a double one (`usePressGuard`).
  */
 export function CookEndView({
@@ -138,11 +138,7 @@ export function CookEndView({
             <Cocotte />
           </div>
           {/* The button that had the focus is gone, and the title says why. */}
-          {mark === 'already' || mark === 'celebrated' ? (
-            <ScreenInPlace>{heading}</ScreenInPlace>
-          ) : (
-            heading
-          )}
+          {mark === 'already' ? <ScreenInPlace>{heading}</ScreenInPlace> : heading}
           <p id={id} hidden>
             {title}
           </p>

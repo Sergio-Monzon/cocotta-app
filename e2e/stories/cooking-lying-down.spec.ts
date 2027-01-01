@@ -142,6 +142,10 @@ for (const screen of SCREENS) {
         const to = row ? other.x + other.width : one.x + one.width;
         expect(Math.abs((from + to) / 2 - screen.width / 2)).toBeLessThanOrEqual(1);
         expect(arrow).toMatchObject({ x: 16, y: screen.height - 72, height: 60 });
+
+        await states(['celebrated', ...(textScale === 1 ? ['not-withdrawn'] : [])], () =>
+          Promise.all([title(page), cocotte(page), leave].map(box)),
+        );
       });
     });
   }

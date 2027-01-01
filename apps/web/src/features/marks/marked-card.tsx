@@ -6,6 +6,8 @@ import { LinkButton } from '../../shared/ui/atoms/link-button/link-button';
 import styles from './mark-view.module.css';
 
 interface MarkedCardProps {
+  /** In the complete celebration, where it can be as wide as the screen. */
+  complete?: boolean;
   /** What it shows beside its text, which never says anything that the text does not. */
   picture?: ReactNode;
   /** What it says, over «Deshacer». */
@@ -18,9 +20,16 @@ interface MarkedCardProps {
 }
 
 /** The card of a recipe that has just been marked, in the two celebrations (f3 and u3 of M5). */
-export function MarkedCard({ picture, children, sending, onWithdraw, ref }: MarkedCardProps) {
+export function MarkedCard({
+  complete = false,
+  picture,
+  children,
+  sending,
+  onWithdraw,
+  ref,
+}: MarkedCardProps) {
   return (
-    <div ref={ref} className={styles.card}>
+    <div ref={ref} className={styles.card} data-complete={complete}>
       {picture}
       <div className={styles.content}>
         {children}

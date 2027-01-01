@@ -239,6 +239,35 @@
   text-wrap: balance;
 }
 
+/* u3: what was done comes right after the title, and its one button stays at the foot. */
+.group[data-done] > .end {
+  flex: none;
+  padding-block-end: 0;
+}
+
+.result {
+  padding: var(--cc-space-stack-lg) var(--cc-space-gutter) 0;
+}
+
+.group[data-done] > .said:has(p) {
+  padding: var(--cc-space-stack-md) var(--cc-space-gutter) 0;
+}
+
+.group[data-done] > .actions {
+  margin-block-start: auto;
+}
+
+.recipe {
+  margin: 0 0 var(--cc-space-stack-2xs);
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-card-title-font-family);
+  font-size: var(--cc-typography-card-title-font-size);
+  font-weight: var(--cc-typography-card-title-font-weight);
+  line-height: var(--cc-typography-card-title-line-height);
+  letter-spacing: var(--cc-typography-card-title-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
 .actions {
   display: grid;
   gap: var(--cc-space-stack-md);
@@ -459,6 +488,28 @@
     margin-inline: auto;
   }
 
+  /* The card and its button, side by side: 320 + 12 + 250. */
+  .group[data-done] {
+    flex-flow: row wrap;
+    column-gap: var(--cc-space-stack-md);
+    align-content: start;
+    justify-content: center;
+  }
+
+  .group[data-done] > .end {
+    flex-basis: 100%;
+  }
+
+  .group > .result {
+    flex: 0 1 320px;
+    margin-block-start: var(--between);
+    padding: 0;
+  }
+
+  .group[data-done] > .said:has(p) {
+    padding: var(--cc-space-stack-md) 0 0;
+  }
+
   .group + .navigation {
     box-shadow: none;
   }
@@ -466,6 +517,15 @@
   [data-text-scale='compact'] .group {
     --above: calc(var(--cc-space-stack-lg) + var(--cc-space-stack-2xs));
     --between: var(--cc-space-stack-lg);
+  }
+
+  [data-text-scale='compact'] .group[data-done] {
+    --between: var(--cc-space-stack-sm);
+  }
+
+  [data-text-scale='compact'] .group > .result {
+    flex: 0 1 auto;
+    max-width: 420px;
   }
 
   [data-text-scale='compact'] .mark > button,
@@ -507,7 +567,35 @@
   }
 }
 
-/* With the largest text, «Volver a la receta» goes to the row of «Atrás», under the middle of «Marcar». */
+/* 312 + 12 + 212 */
+@media (orientation: landscape) and (max-height: 480px) and (560px <= width < 640px) {
+  :root:not([data-text-scale='compact']) .group > .result {
+    flex: 1 1 0;
+  }
+
+  :root:not([data-text-scale='compact']) .group[data-done] > .actions > button {
+    min-width: 212px;
+  }
+}
+
+/* With the largest text, the button goes under the card. */
+@media (orientation: landscape) and (max-height: 480px) and (560px <= width < 784px) {
+  [data-text-scale='compact'] .group > .result {
+    flex: 0 0 100%;
+    max-width: 582px;
+  }
+
+  [data-text-scale='compact'] .group .recipe {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  [data-text-scale='compact'] .group[data-done] > .actions {
+    margin-block-start: var(--cc-space-stack-md);
+  }
+}
+
+/* And «Volver a la receta», in the row of «Atrás», under the middle of «Marcar». */
 @media (orientation: landscape) and (max-height: 480px) and (560px <= width < 736px) {
   [data-text-scale='compact'] .group {
     --above: var(--cc-space-stack-md);
@@ -526,6 +614,12 @@
 @media (orientation: landscape) and (max-height: 340px) and (560px <= width < 736px) {
   [data-text-scale='compact'] .group {
     --above: var(--cc-space-stack-sm);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) and (560px <= width < 640px) {
+  [data-text-scale='compact'] .group[data-done] > .actions {
+    margin-block-start: var(--cc-space-stack-sm);
   }
 }
 
