@@ -204,6 +204,23 @@
   text-align: center;
 }
 
+/* u2: the box of the cocotte, with its fire and its steam. */
+.cocotte {
+  width: 150px;
+  margin-block-end: var(--cc-space-stack-md);
+}
+
+/* It never takes the place of what matters (S10 of M5): not with the largest text, nor in a very low window. */
+[data-text-scale='compact'] .cocotte {
+  display: none;
+}
+
+@media (max-height: 18.75rem), (max-height: 30rem) and (width < 35rem) {
+  .cocotte {
+    display: none;
+  }
+}
+
 /* u14 */
 [data-text-scale='compact'] .end {
   align-items: stretch;
@@ -360,6 +377,10 @@
     padding: 0;
   }
 
+  .group .cocotte {
+    width: 120px;
+  }
+
   /* With the keyboard, never under the foot (WCAG 2.4.11). */
   .group > .actions > button {
     min-width: 250px;
@@ -376,6 +397,24 @@
 
   [data-text-scale='compact'] .group > .actions > button {
     font-size: var(--cc-button-typography-font-size);
+  }
+}
+
+/* The cocotte leaves less room. */
+@media (orientation: landscape) and (18.75rem < height <= 30rem) and (width >= 35rem) {
+  :root:not([data-text-scale='compact']) .group {
+    padding-block-start: var(--cc-space-stack-sm);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 23.5rem) and (width >= 35rem) {
+  .group {
+    gap: var(--cc-space-stack-lg);
+  }
+
+  .group .cocotte {
+    width: 80px;
+    margin-block-end: 10px;
   }
 }
 

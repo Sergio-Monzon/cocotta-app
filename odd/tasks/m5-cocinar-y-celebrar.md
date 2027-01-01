@@ -139,3 +139,7 @@ El orden de los PR que faltan está en la tabla del final de esta sección, y lo
   - **Pulido al construir, sin puntuar:** la flecha de «Atrás», cuando va sola, mide 24 px, y el fondo del pie se alarga 2 px para que no asome texto por debajo. El PO sabía lo de la flecha.
   - **Sin llegar a AAA:** el contraste de «Siguiente» (5,5:1; 1.4.6 pide 7:1, y los temas de más contraste sí llegan) y el interlineado del paso (1.4.8).
   - **Sin probar:** un móvil real y un lector de pantalla.
+- **L17** · 2026-12-31 · **La cocotte (T7, PR 4 de L13).** Ruta: directa. Va en tres PR: la cocotte tranquila en el cierre, el dibujo de la que celebra y su movimiento.
+  - **Dónde:** `shared/ui/atoms/cocotte/`. Es el dibujo de la marca, con sus colores propios en todos los temas; una prueba lo compara con la copia del archivo original.
+  - **Tamaños aprobados:** 150 px en vertical (u2), 120 px con el móvil tumbado y 80 px si mide hasta 376 px de alto. No sale con la letra desde el 150 %, ni en ventanas muy bajas, donde quitaría sitio a los botones (S10).
+  - **Accesibilidad:** es decorativa y los lectores de pantalla no la nombran.
