@@ -175,7 +175,7 @@
 }
 
 /* A shadow, which takes no place: nothing moves when it goes. */
-.navigation[data-more='true'] {
+.step ~ .navigation[data-more='true'] {
   box-shadow: 0 calc(-1 * var(--cc-border-width-hairline)) 0 var(--cc-color-border-strong);
 }
 
@@ -185,9 +185,14 @@
     position: static;
   }
 
-  .navigation[data-more='true'] {
+  .step ~ .navigation[data-more='true'] {
     box-shadow: none;
   }
+}
+
+/* Two parts of the screen, one at its top and one over its foot, and only one with the phone lying down. */
+.group {
+  display: contents;
 }
 
 .end {
@@ -293,7 +298,7 @@
     box-shadow: 0 2px 0 var(--cc-color-surface-default);
   }
 
-  .navigation[data-more='true'] {
+  .screen > .navigation[data-more='true'] {
     box-shadow:
       0 -2px 0 var(--cc-color-border-strong),
       0 2px 0 var(--cc-color-surface-default);
@@ -326,6 +331,51 @@
 
   .reading > div[hidden] {
     display: none;
+  }
+}
+
+/*
+ * The end, there: its title and its button are together in the middle, and the place of «Terminar» stays
+ * empty, so that a second tap on it does nothing.
+ */
+@media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
+  .group {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--cc-space-stack-lg) + var(--cc-space-stack-2xs));
+    padding: var(--cc-space-stack-lg) var(--end) var(--cc-space-stack-xl) var(--start);
+  }
+
+  .group > .end {
+    flex: none;
+    align-items: center;
+    padding: 0;
+    text-align: center;
+  }
+
+  .group > .actions {
+    padding: 0;
+  }
+
+  /* With the keyboard, never under the foot (WCAG 2.4.11). */
+  .group > .actions > button {
+    min-width: 250px;
+    min-height: var(--cc-button-height-cook);
+    padding-block: var(--cc-space-stack-2xs);
+    font-size: var(--cc-button-typography-cook-font-size);
+    scroll-margin-block-end: calc(80px + var(--under));
+  }
+
+  [data-text-scale='compact'] .group {
+    gap: var(--cc-space-stack-lg);
+    padding-block: var(--cc-space-stack-sm);
+  }
+
+  [data-text-scale='compact'] .group > .actions > button {
+    font-size: var(--cc-button-typography-font-size);
   }
 }
 

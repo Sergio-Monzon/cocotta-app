@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import styles from './cook.module.css';
+import { useMoreBelow } from './use-more-below';
 
 interface CookEndViewProps {
   /** The title of the recipe, which is only heard: the screen shows nothing of it. */
@@ -21,34 +22,40 @@ interface CookEndViewProps {
 export function CookEndView({ title, onBack, onLeave }: CookEndViewProps) {
   const intl = useIntl();
   const id = useId();
+  const { end, more } = useMoreBelow();
   return (
     <div className={styles.screen}>
-      <div className={styles.end}>
-        <ScreenTitle
-          look="display"
-          tabName={intl.formatMessage({ id: 'cocinar.fin.pestana' }, { titulo: title })}
-          describedBy={id}
-        >
-          <FormattedMessage id="cocinar.fin.titulo" />
-        </ScreenTitle>
-        <p id={id} hidden>
-          {title}
-        </p>
+      <div className={styles.group}>
+        <div className={styles.end}>
+          <ScreenTitle
+            look="display"
+            tabName={intl.formatMessage({ id: 'cocinar.fin.pestana' }, { titulo: title })}
+            describedBy={id}
+          >
+            <FormattedMessage id="cocinar.fin.titulo" />
+          </ScreenTitle>
+          <p id={id} hidden>
+            {title}
+          </p>
+        </div>
+        <div className={styles.actions}>
+          <Button size="detail" labelId="receta.volver" onClick={onLeave} />
+        </div>
       </div>
-      <div className={styles.actions}>
-        <Button size="detail" labelId="receta.volver" onClick={onLeave} />
+      <div className={styles.navigation} data-more={more}>
+        <div className={styles.back}>
+          <Button
+            variant="secondary"
+            size="cook"
+            icon="atras"
+            compactIcon
+            labelId="cocinar.atras"
+            nameId="cocinar.fin.atras.a11y"
+            onClick={onBack}
+          />
+        </div>
       </div>
-      <div className={styles.navigation}>
-        <Button
-          variant="secondary"
-          size="cook"
-          icon="atras"
-          compactIcon
-          labelId="cocinar.atras"
-          nameId="cocinar.fin.atras.a11y"
-          onClick={onBack}
-        />
-      </div>
+      <div ref={end} />
     </div>
   );
 }
