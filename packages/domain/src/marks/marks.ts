@@ -1,9 +1,9 @@
 /**
- * Marking a recipe as cooked: whether it can be done, how it is celebrated and whether it can still be
- * withdrawn (COM-3, COM-2, PO-8, PO-18, PO-22.1 and PO-23).
+ * Marking a recipe as cooked: whether it can be done, the level that it reaches and whether it can
+ * still be withdrawn (COM-3, COM-2, PO-22.1 and PO-23).
  *
  * The day of a mark is that of the time zone of the account when it was made, and it stays with it. A
- * withdrawn mark is not deleted: it only counts for the marks of the day and for the first of the week.
+ * withdrawn mark is not deleted: it only counts for the marks of the day.
  */
 import { localDateOf } from '../time-zone/local-date.js';
 import type { LocalDate } from '../time-zone/local-date.js';
@@ -21,29 +21,19 @@ const WITHDRAWAL_MARGIN_MS = 30 * 60 * 1000;
 export interface MarkFacts {
   /** The marks of today, also the withdrawn ones. */
   readonly marksToday: number;
-  /** What happened today with this recipe. `withdrawn` if it has no other mark that counts. */
-  readonly recipeToday: 'none' | 'marked' | 'withdrawn';
+  /** Whether this recipe has a mark of today that was not withdrawn. */
+  readonly markedToday: boolean;
   /** Whether this recipe has any mark that was not withdrawn, of any day. */
   readonly cookedBefore: boolean;
-  /**
-   * Whether there is any mark since Monday, also withdrawn. The first of the week is always celebrated
-   * as such, and withdrawing it does not bring that back (PO-23.B).
-   */
-  readonly markedThisWeek: boolean;
   /** The recipes cooked, each one once, and those published. */
   readonly contributions: number;
-  /** «Cocino a diario», the answer of the account now. */
-  readonly cooksDaily: boolean;
 }
 
 export type MarkRefusal = 'already_marked' | 'day_full';
 
-export type Celebration = 'complete' | 'brief';
-
 export type MarkDecision =
   | {
       readonly ok: true;
-      readonly celebration: Celebration;
       /** The level that this mark reaches, if it reaches one. */
       readonly level: number | undefined;
     }
@@ -54,21 +44,14 @@ export function contributionLevel(contributions: number): number {
   return CONTRIBUTION_LEVELS.filter((needed) => contributions >= needed).length;
 }
 
-function celebrationOf(facts: MarkFacts, reachesLevel: boolean): Celebration {
-  // The order is that of the rules: PO-23.B, the levels, PO-18 and PO-8.
-  if (facts.recipeToday === 'withdrawn') return 'brief';
-  if (reachesLevel || !facts.markedThisWeek) return 'complete';
-  return facts.cooksDaily || facts.cookedBefore ? 'brief' : 'complete';
-}
-
 export function decideMark(facts: MarkFacts): MarkDecision {
-  if (facts.recipeToday === 'marked') return { ok: false, refusal: 'already_marked' };
+  if (facts.markedToday) return { ok: false, refusal: 'already_marked' };
   if (facts.marksToday >= MAX_MARKS_PER_DAY) return { ok: false, refusal: 'day_full' };
 
   // Only the first time that a recipe is cooked contributes.
   const after = contributionLevel(facts.contributions + (facts.cookedBefore ? 0 : 1));
   const level = after > contributionLevel(facts.contributions) ? after : undefined;
-  return { ok: true, celebration: celebrationOf(facts, level !== undefined), level };
+  return { ok: true, level };
 }
 
 /**

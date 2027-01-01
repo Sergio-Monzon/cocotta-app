@@ -3182,8 +3182,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         day: string;
-                        /** @enum {string} */
-                        celebration: "complete" | "brief";
                         level: number | null;
                     };
                 };

@@ -1,11 +1,4 @@
-import {
-  decideMark,
-  effectiveTimeZone,
-  localDateOf,
-  startOfWeek,
-  type Celebration,
-  type LocalDate,
-} from '@cocotta/domain';
+import { decideMark, effectiveTimeZone, localDateOf, type LocalDate } from '@cocotta/domain';
 
 import type { SignedInAccount } from '../../../shared/auth/signed-in-account.js';
 import type { Clock } from '../../../shared/clock/clock.js';
@@ -15,7 +8,6 @@ import type { MarkStore } from '../ports/mark-store.js';
 
 export interface SavedMark {
   readonly day: LocalDate;
-  readonly celebration: Celebration;
   /** The level that the account reaches with it, or `null`. */
   readonly level: number | null;
 }
@@ -39,8 +31,7 @@ export class MarkRecipe {
       const now = this.clock.now();
       const day = localDateOf(now, effectiveTimeZone(cook.timeZone, now));
       const key = { accountId: account.id, recipeId, day };
-      const facts = await transaction.facts(key, startOfWeek(day));
-      const decision = decideMark({ ...facts, cooksDaily: cook.cooksDaily });
+      const decision = decideMark(await transaction.facts(key));
       if (!decision.ok) {
         throw decision.refusal === 'already_marked'
           ? new CodedError(CODES.RECIPE_ALREADY_MARKED)
@@ -48,7 +39,7 @@ export class MarkRecipe {
       }
 
       await transaction.add(key, now);
-      return { day, celebration: decision.celebration, level: decision.level ?? null };
+      return { day, level: decision.level ?? null };
     });
   }
 }

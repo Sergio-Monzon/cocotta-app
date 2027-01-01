@@ -4,13 +4,12 @@ import { z } from 'zod';
 const daySchema = z.string();
 
 /**
- * The answer of `POST /recipes/{id}/marks` (COM-3, PO-8): the mark, and how the web celebrates it. The
- * API decides it, because it depends on every other mark of the account.
+ * The answer of `POST /recipes/{id}/marks` (COM-3). How the web celebrates the mark depends only on the
+ * screen where it was made (ADR-0021).
  */
 export const markResponseSchema = z.object({
   /** What `DELETE /recipes/{id}/marks/{day}` takes to withdraw it. */
   day: daySchema,
-  celebration: z.enum(['complete', 'brief']),
   /** The level that the account reaches with this mark, or `null` if it reaches none (COM-2). */
   level: z.int().nullable(),
 });

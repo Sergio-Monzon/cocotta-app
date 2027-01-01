@@ -57,10 +57,3 @@ export function addDays(date: LocalDate, days: number): LocalDate {
   instant.setUTCDate(instant.getUTCDate() + days);
   return utcDateOf(instant);
 }
-
-/** The Monday of the week of `date`, which goes on until Sunday. */
-export function startOfWeek(date: LocalDate): LocalDate {
-  // `addDays` also refuses what is not a day.
-  const sundayFirst = new Date(`${addDays(date, 0)}T00:00:00Z`).getUTCDay();
-  return addDays(date, -((sundayFirst + 6) % 7));
-}

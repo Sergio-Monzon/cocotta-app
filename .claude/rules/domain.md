@@ -51,9 +51,8 @@ type AllergenDeclaration =
 
 ## Marcas
 
-- **Si se puede marcar, cómo se celebra y si se puede quitar** lo deciden `decideMark` y `canWithdrawMark`. La web no lo calcula.
-- **Una marca quitada no se borra:** solo cuenta para el tope de 15 al día y para la primera de la semana.
-- La semana empieza en `startOfWeek`, el lunes.
+- **Si se puede marcar, qué nivel se alcanza y si se puede quitar** lo deciden `decideMark` y `canWithdrawMark`. La web no lo calcula. Cómo se celebra no es una regla del dominio: lo decide la pantalla donde se marca (ADR-0021).
+- **Una marca quitada no se borra:** solo cuenta para el tope de 15 al día.
 
 ## Pruebas
 
