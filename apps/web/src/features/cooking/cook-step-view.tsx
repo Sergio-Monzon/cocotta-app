@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Button } from '../../shared/ui/atoms/button/button';
 import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
 import { CookHeader } from './cook-header';
+import { CookReadingBar } from './cook-reading-bar';
 import styles from './cook.module.css';
 
 /** With more steps than these, nobody can count their marks: the progress is one bar. */
@@ -132,6 +133,7 @@ export function CookStepView({
         />
       </div>
       <div ref={end} />
+      <CookReadingBar />
     </div>
   );
 }
