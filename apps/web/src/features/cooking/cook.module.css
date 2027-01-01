@@ -227,10 +227,41 @@
   text-align: start;
 }
 
+.note,
+.signIn {
+  margin: var(--cc-space-stack-md) 0 0;
+  color: var(--cc-color-text-primary);
+  font-family: var(--cc-typography-body-font-family);
+  font-size: var(--cc-typography-body-font-size);
+  font-weight: var(--cc-typography-body-font-weight);
+  line-height: var(--cc-typography-body-line-height);
+  letter-spacing: var(--cc-typography-body-letter-spacing);
+  text-wrap: balance;
+}
+
 .actions {
   display: grid;
   gap: var(--cc-space-stack-md);
   padding: var(--cc-space-stack-md) var(--cc-space-gutter) var(--cc-space-stack-2xs);
+}
+
+/* At the foot of the window, when there is no «Atrás» under it (u8). */
+.group:not(:has(+ .navigation)) > .actions {
+  padding-block-end: calc(var(--cc-space-stack-lg) + env(safe-area-inset-bottom));
+}
+
+/* Without a message, it takes no place. */
+.said:not(:has(p)) {
+  position: absolute;
+}
+
+.mark {
+  display: grid;
+}
+
+/* All of the end is the same page, so nothing of it is over the rest. */
+.group + .navigation {
+  position: static;
 }
 
 /*
@@ -352,8 +383,7 @@
 }
 
 /*
- * The end, there: its title and its button are together in the middle, and the place of «Terminar» stays
- * empty, so that a second tap on it does nothing.
+ * The end, there: its title and its button are together in the middle, over the row of «Atrás».
  */
 @media (orientation: landscape) and (max-height: 30rem) and (width >= 35rem) {
   .group {
@@ -373,7 +403,8 @@
     text-align: center;
   }
 
-  .group > .actions {
+  .group > .actions,
+  .group:not(:has(+ .navigation)) > .actions {
     padding: 0;
   }
 
@@ -381,13 +412,22 @@
     width: 120px;
   }
 
-  /* With the keyboard, never under the foot (WCAG 2.4.11). */
+  .mark > button,
+  .group > .actions > a,
   .group > .actions > button {
     min-width: 250px;
     min-height: var(--cc-button-height-cook);
     padding-block: var(--cc-space-stack-2xs);
     font-size: var(--cc-button-typography-cook-font-size);
-    scroll-margin-block-end: calc(80px + var(--under));
+  }
+
+  /* As wide as its text, which is longer than «Siguiente». */
+  .group + .navigation {
+    grid-template-columns: auto minmax(0, 1fr) minmax(212px, auto);
+  }
+
+  [data-text-scale='compact'] .group + .navigation > .back + button {
+    font-size: var(--cc-button-typography-font-size);
   }
 
   [data-text-scale='compact'] .group {
@@ -395,6 +435,8 @@
     padding-block: var(--cc-space-stack-sm);
   }
 
+  [data-text-scale='compact'] .mark > button,
+  [data-text-scale='compact'] .group > .actions > a,
   [data-text-scale='compact'] .group > .actions > button {
     font-size: var(--cc-button-typography-font-size);
   }

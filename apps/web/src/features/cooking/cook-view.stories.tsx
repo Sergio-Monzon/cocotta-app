@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ComponentProps } from 'react';
 
 import { ScreenFocus } from '../../shared/ui/screen/screen-focus';
 import { CookEndView } from './cook-end-view';
@@ -68,9 +69,30 @@ export const LargeText: Story = {
   },
 };
 
-/** u2, before marking the recipe as cooked. */
-export const End: Story = {
+const end = (props: Partial<ComponentProps<typeof CookEndView>>): Story => ({
   render: ({ title }) => (
-    <CookEndView title={title} onBack={() => undefined} onLeave={() => undefined} />
+    <CookEndView
+      title={title}
+      mark="unmarked"
+      onMark={() => undefined}
+      onBack={() => undefined}
+      onLeave={() => undefined}
+      {...props}
+    />
   ),
-};
+});
+
+/** u2 */
+export const End: Story = end({});
+
+/** u5 */
+export const EndUndone: Story = end({ mark: 'withdrawn' });
+
+/** u6 */
+export const EndOffline: Story = end({ errorId: 'receta.marca.sin_conexion' });
+
+/** u8 */
+export const EndMarkedToday: Story = end({ mark: 'marked' });
+
+/** u9 */
+export const EndSignedOut: Story = end({ mark: 'unknown', signInHref: '#' });

@@ -8,10 +8,12 @@ import type { ReportHandledError } from '../../shared/observability/report-error
 import { useSession, useSessionActions } from '../../shared/session/session-provider';
 import { ArrivalHeard } from '../../shared/ui/screen/arrival-heard';
 import type { AccessibilitySheetOpener } from '../accessibility-settings/accessibility-sheet-opener';
+import { useRecipeMark } from '../marks/use-recipe-mark';
 import { RecipeUnavailableView } from '../recipes/public-recipe-view';
 import { recipeHref } from '../recipes/recipe-routes';
 import { RecipeNoticeView } from '../recipes/recipe-view';
-import { CookEndView } from './cook-end-view';
+import { signInHref } from '../sign-in/return-path';
+import { CookEndView, endNote } from './cook-end-view';
 import { CookHeader } from './cook-header';
 import {
   behindTheEnd,
@@ -80,7 +82,14 @@ function Cook({
   const { load, retry } = useCookRecipe({ id, client, reportError, signedOut, account, begun });
   const cooking = load.kind === 'loaded' && load.recipe.steps.length > 0;
   useScreenOn(cooking);
-
+  // From the first step, so that the end already knows whether it is marked.
+  const { allows, ...marking } = useRecipeMark({
+    recipeId: id,
+    client,
+    reportError,
+    asks: cooking && !signedOut,
+    part: ended ? 'end' : 'steps',
+  });
   // From here on, a page that loads again goes on cooking, also on the first step. Before the paint: a quick
   // «Siguiente» would come before a later effect, which would take the person back.
   useLayoutEffect(() => {
@@ -113,10 +122,20 @@ function Cook({
 
   if (ended) {
     const behind = behindTheEnd(state);
+    const toRecipe = () => {
+      if (!allows()) return;
+      if (behind.recipe) window.history.go(-2);
+      else navigate(recipeHref(id), { replace: true });
+    };
     return (
       <>
         <CookEndView
           title={title}
+          mark={marking.mark}
+          sending={marking.sending}
+          errorId={marking.errorId}
+          signInHref={signedOut ? signInHref(cookDoneHref(id)) : undefined}
+          onMark={marking.onMark}
           onBack={() => {
             if (behind.steps) window.history.back();
             else {
@@ -126,12 +145,16 @@ function Cook({
               });
             }
           }}
-          onLeave={() => {
-            if (behind.recipe) window.history.go(-2);
-            else navigate(recipeHref(id), { replace: true });
-          }}
+          onLeave={toRecipe}
         />
-        <ArrivalHeard key="end" arrived />
+        <ArrivalHeard
+          key="end"
+          arrived={signedOut || marking.mark !== 'unknown'}
+          says={intl.formatMessage(
+            { id: 'cocinar.fin.a11y' },
+            { titulo: title, estado: endNote(marking.mark, signedOut) },
+          )}
+        />
       </>
     );
   }

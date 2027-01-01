@@ -107,6 +107,24 @@ const press = (name: string) => {
   return button;
 };
 
+const MARKS = `GET ${RECIPE}/marks`;
+const MARK = `POST ${RECIPE}/marks`;
+const TODAY = '2027-01-01';
+const unmarked = json({ day: null });
+const marked = json({ day: TODAY });
+const added = json({ day: TODAY, level: null }, 201);
+
+/** What the title says after itself to whoever does not see the screen. */
+const described = (heading: HTMLElement) =>
+  (heading.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ');
+/** Only the clock, so that the answers arrive on their own. */
+const stopClock = () => vi.useFakeTimers({ toFake: ['performance'] });
+/** Until the buttons of the end answer: they ignore the second tap of a double one. */
+const settled = () => vi.advanceTimersByTime(500);
+
 /** From the page of the recipe to its first step, as a person does. */
 async function start(answers?: Record<string, Answer>, who?: 'in' | 'out') {
   const opened = await open(RECIPE, answers, who);
@@ -135,12 +153,14 @@ describe('«Cocinar ahora»', () => {
     };
     scrollTo.mockClear();
     vi.stubGlobal('scrollTo', scrollTo);
+    Element.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal('IntersectionObserver', FakeObserver);
   });
 
   afterEach(() => {
     // Before what it reads goes away.
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     delete window.cocottaAccessibility;
     window.history.replaceState(null, '', '/');
@@ -327,28 +347,31 @@ describe('«Cocinar ahora»', () => {
     });
   });
 
-  describe('at the end', () => {
-    async function finish() {
-      await start();
-      press('Siguiente');
-      press('Siguiente');
-      press('Terminar');
-      return screen.findByRole('heading', { level: 1, name: 'Has terminado' });
-    }
+  /** To the end, as a person does, and until its buttons answer. */
+  async function finish(answers?: Record<string, Answer>, who?: 'in' | 'out') {
+    const opened = await start(answers, who);
+    stopClock();
+    press('Siguiente');
+    press('Siguiente');
+    press('Terminar');
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+    await act(settle);
+    settled();
+    return { ...opened, heading };
+  }
 
+  describe('at the end', () => {
     it('says so at its own address, and its title takes the focus and says of what', async () => {
-      const heading = await finish();
+      const { heading } = await finish();
 
       expect(window.location.pathname).toBe(DONE);
       expect(document.activeElement).toBe(heading);
-      const described = heading.getAttribute('aria-describedby') ?? '';
-      expect(document.getElementById(described)?.textContent).toBe('Pollo con quinoa');
+      expect(described(heading)).toMatch(/^Pollo con quinoa/);
       expect(document.title).toBe('Has terminado: Pollo con quinoa · Cocotta');
       // The cocotte is there for the eye alone.
       expect(
         document.querySelector('svg[viewBox="0 0 200 200"]')?.getAttribute('aria-hidden'),
       ).toBe('true');
-      // Its place stays empty, so that a second tap does nothing.
       expect(screen.queryByRole('button', { name: /Terminar|Siguiente/ })).toBeNull();
     });
 
@@ -373,15 +396,156 @@ describe('«Cocinar ahora»', () => {
     });
   });
 
-  // Nothing of the app is behind it: whoever comes from a link never leaves Cocotta by surprise.
+  // S8 of M5: whoever is signed in marks the recipe where they end it.
+  describe('marking it at the end', () => {
+    const button = () => screen.queryByRole('button', { name: 'Marcar como cocinada' });
+    const back = () => screen.queryByRole('button', { name: 'Atrás, al último paso' });
+    const ALREADY = 'Esta receta ya se ha marcado hoy como cocinada.';
+    const theirs = { [OWN]: missing, [PUBLIC]: json(THEIRS), [MARKS]: unmarked };
+    const pressMark = async () => {
+      press('Marcar como cocinada');
+      await act(settle);
+    };
+
+    // u2
+    it('offers it before going back to the recipe, and knows already whether it is marked', async () => {
+      const { requests } = await finish(theirs, 'in');
+
+      // «Volver a la receta» is where «Terminar» was.
+      expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
+        'Marcar como cocinada',
+        'Atrás',
+        'Volver a la receta',
+      ]);
+      // Asked when the cooking starts, so that the end does not change in front of the person.
+      expect(requests.indexOf(MARKS)).toBeLessThan(requests.lastIndexOf(MARKS));
+    });
+
+    it('says what happens over the buttons, and goes to the foot of the page', async () => {
+      const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+      await finish({ ...theirs, [MARK]: offline }, 'in');
+      scrollTo.mockClear();
+
+      await pressMark();
+
+      expect(button()?.compareDocumentPosition(screen.getByRole('alert'))).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    });
+
+    // u9
+    it('asks whoever is signed out to sign in, and brings them back to the end', async () => {
+      const { requests, heading } = await finish();
+
+      const link = screen.getByRole('link', { name: 'Marcar como cocinada' });
+      expect(link.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(DONE)}`);
+      expect(described(heading)).toBe('Pollo con quinoa Para marcar la receta, inicia sesión.');
+      expect(requests).not.toContain(MARKS);
+    });
+
+    // u8
+    it('says that it is already marked today, and only offers going back to the recipe', async () => {
+      const { heading } = await finish({ ...theirs, [MARKS]: marked }, 'in');
+
+      expect(screen.getByText(ALREADY)).toBeDefined();
+      expect(described(heading)).toBe(`Pollo con quinoa ${ALREADY}`);
+      expect(button()).toBeNull();
+      expect(back()).toBeNull();
+      // The one of the phone still goes to the last step.
+      act(() => {
+        window.history.back();
+      });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Paso 3 de 3' })).toBeDefined();
+    });
+
+    it('keeps its place empty until it knows, and then says what there is', async () => {
+      let answer: () => void = () => undefined;
+      await open(
+        DONE,
+        {
+          ...theirs,
+          [MARKS]: () => new Promise((resolve) => (answer = () => void marked().then(resolve))),
+        },
+        'in',
+      );
+      await title();
+      expect(button()).toBeNull();
+      const heard = () => screen.getAllByRole('status').map((one) => one.textContent);
+      expect(heard().join('')).toBe('');
+
+      answer();
+      await act(settle);
+
+      expect(heard()).toContain(`Has terminado. Pollo con quinoa. ${ALREADY}`);
+    });
+
+    it.each([
+      ['it marks it', added],
+      [
+        'it was marked in another tab',
+        json({ statusCode: 409, code: 'RECIPE_ALREADY_MARKED' }, 409),
+      ],
+    ])('takes the focus to the title, which says so, when %s', async (_, answer) => {
+      await finish({ ...theirs, [MARK]: answer }, 'in');
+
+      await pressMark();
+
+      const heading = await title();
+      expect(heading.textContent).toBe('Has terminado');
+      expect(document.activeElement).toBe(heading);
+      expect(described(heading)).toBe(`Pollo con quinoa ${ALREADY}`);
+    });
+
+    // u6
+    it('says why it could not, until the person goes back to the steps', async () => {
+      await finish(
+        { ...theirs, [MARK]: () => Promise.reject(new TypeError('Failed to fetch')) },
+        'in',
+      );
+
+      await pressMark();
+
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Error: sin conexión. Vuelve a intentarlo cuando tengas conexión.',
+      );
+      expect(document.activeElement).toBe(button());
+      press('Atrás, al último paso');
+      await screen.findByRole('heading', { level: 1, name: 'Paso 3 de 3' });
+      press('Terminar');
+      await screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+      expect(screen.getByRole('alert').textContent).toBe('');
+    });
+
+    it('does not leave with the second tap of «Terminar»', async () => {
+      await start({ ...theirs, [MARKS]: marked }, 'in');
+      stopClock();
+      press('Siguiente');
+      press('Siguiente');
+      press('Terminar');
+      await screen.findByText(ALREADY);
+
+      press('Volver a la receta');
+
+      expect(window.location.pathname).toBe(DONE);
+      settled();
+      press('Volver a la receta');
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Pollo con quinoa' }),
+      ).toBeDefined();
+    });
+  });
+
   describe('opened from its address', () => {
     it.each([
       [COOK, 'Salir'],
       [DONE, 'Volver a la receta'],
     ])('at %s, «%s» puts the recipe in its place', async (path, name) => {
       const back = vi.spyOn(window.history, 'go');
+      stopClock();
       await open(path);
       await title();
+      settled();
       const entries = window.history.length;
 
       press(name);
@@ -572,11 +736,7 @@ describe('«Cocinar ahora»', () => {
     });
 
     it('asks for it once from the first step to the end, and lets it go with the recipe', async () => {
-      await start();
-      press('Siguiente');
-      press('Siguiente');
-      press('Terminar');
-      await screen.findByRole('heading', { level: 1, name: 'Has terminado' });
+      await finish();
       expect(request.mock.calls).toEqual([['screen']]);
       expect(release).not.toHaveBeenCalled();
 

@@ -52,8 +52,11 @@ test('goes through the steps with the keyboard, and leaves nothing of them behin
   await expect(title).toHaveText('Paso 2 de 2');
   await page.goForward();
 
-  await page.getByRole('button', { name: 'Volver a la receta' }).click();
-  await expect(title).toHaveText('Croquetas paso a paso');
+  // It answers once the second tap of a double one is over.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Volver a la receta' }).click();
+    await expect(title).toHaveText('Croquetas paso a paso', { timeout: 1000 });
+  }).toPass();
   await expect(page).toHaveURL(`${WEB_URL}/recipes/${id}`);
   await owner.unpublish(id);
 });

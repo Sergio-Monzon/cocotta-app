@@ -106,11 +106,11 @@ for (const screen of SCREENS) {
 
       test('has the title and its button together in the middle', async ({ page }) => {
         await open(page, 'end', textScale);
-        const leave = page.getByRole('button', { name: 'Volver a la receta' });
-        await expect.poll(async () => (await box(leave)).height).toBe(60);
+        const mark = page.getByRole('button', { name: 'Marcar como cocinada' });
+        await expect.poll(async () => (await box(mark)).height).toBe(60);
         const [heading, button, previous] = await Promise.all([
           box(title(page)),
-          box(leave),
+          box(mark),
           box(page.getByRole('button', { name: 'Atrás, al último paso' })),
         ]);
         const middle = screen.width / 2;
@@ -136,13 +136,11 @@ for (const screen of SCREENS) {
         expect(hidden).toBeLessThanOrEqual(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-        // «Atrás» is where the steps have it, and a second tap on «Terminar» finds nothing.
+        // «Atrás» and «Volver a la receta» are where the steps have their two buttons.
         expect(previous).toMatchObject({ x: 16, y: screen.height - 72, height: 60 });
-        const under = await page.evaluate(
-          ([x, y]) => document.elementFromPoint(x, y)?.closest('button') ?? null,
-          [screen.width - 122, screen.height - 42] as const,
-        );
-        expect(under).toBeNull();
+        const leave = await box(page.getByRole('button', { name: 'Volver a la receta' }));
+        expect(leave).toMatchObject({ y: previous.y, height: 60 });
+        expect(leave.x + leave.width).toBe(screen.width - 16);
       });
     });
   }
