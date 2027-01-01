@@ -257,6 +257,27 @@
   margin-block-start: auto;
 }
 
+/* 72 × 90 px, as the approved sketch. */
+.photo {
+  flex: none;
+  width: 72px;
+  height: 90px;
+  overflow: hidden;
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-color-photo-placeholder);
+}
+
+.photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-text-scale='compact'] .photo {
+  display: none;
+}
+
 .recipe {
   margin: 0 0 var(--cc-space-stack-2xs);
   color: var(--cc-color-text-primary);

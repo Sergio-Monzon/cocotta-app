@@ -98,9 +98,20 @@ export const EndMarkedToday: Story = end({ mark: 'marked' });
 /** u9 */
 export const EndSignedOut: Story = end({ mark: 'unknown', signInHref: '#' });
 
+// Any drawing of the app, for a story that asks for nothing.
+const PHOTO = new URL('../../shared/ui/atoms/recipe-photo/drawings/plate-oval.svg', import.meta.url)
+  .href;
+
 const done = (props: Partial<ComponentProps<typeof CookDoneView>> = {}): Story => ({
   render: ({ title }) => (
-    <CookDoneView title={title} onWithdraw={() => undefined} onLeave={() => undefined} {...props} />
+    <CookDoneView
+      title={title}
+      photo={PHOTO}
+      onPhotoBroken={() => undefined}
+      onWithdraw={() => undefined}
+      onLeave={() => undefined}
+      {...props}
+    />
   ),
 });
 
@@ -109,3 +120,9 @@ export const Celebrated: Story = done();
 
 /** u11 */
 export const NotWithdrawn: Story = done({ errorId: 'receta.marca.sin_conexion' });
+
+/** u12 */
+export const CelebratedWithoutPhoto: Story = {
+  ...done({ photo: null }),
+  args: { title: 'Alcachofas gratinadas con crema de calabaza asada y romero' },
+};

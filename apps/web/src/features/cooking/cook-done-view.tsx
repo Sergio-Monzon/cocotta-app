@@ -14,6 +14,10 @@ import { useCookLayout } from './use-cook-layout';
 
 interface CookDoneViewProps {
   title: string;
+  /** The address of its photo. `null` without one, and absent while it is not known. */
+  photo: string | null | undefined;
+  /** It could not be shown. */
+  onPhotoBroken: () => void;
   /** It is taking long enough to say so. */
   sending?: boolean;
   /** Why the mark was not withdrawn. */
@@ -29,6 +33,8 @@ interface CookDoneViewProps {
  */
 export function CookDoneView({
   title,
+  photo,
+  onPhotoBroken,
   sending = false,
   errorId,
   onWithdraw,
@@ -74,7 +80,18 @@ export function CookDoneView({
           </ScreenInPlace>
         </div>
         <div className={styles.result}>
-          <MarkedCard complete sending={sending} onWithdraw={onWithdraw}>
+          <MarkedCard
+            complete
+            picture={
+              photo !== null && (
+                <span className={styles.photo}>
+                  {photo !== undefined && <img src={photo} alt="" onError={onPhotoBroken} />}
+                </span>
+              )
+            }
+            sending={sending}
+            onWithdraw={onWithdraw}
+          >
             <p id={`${id}-title`} className={styles.recipe}>
               {title}
             </p>

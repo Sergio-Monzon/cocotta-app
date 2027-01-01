@@ -28,6 +28,7 @@ import {
 } from './cook-routes';
 import { CookStepView } from './cook-step-view';
 import styles from './cook.module.css';
+import { useCookPhoto } from './use-cook-photo';
 import { useCookRecipe } from './use-cook-recipe';
 import { useScreenOn } from './use-screen-on';
 
@@ -91,6 +92,14 @@ function Cook({
     asks: cooking && !signedOut,
     part: ended ? 'end' : 'steps',
   });
+  const { photo, onPhotoBroken } = useCookPhoto({
+    id,
+    client,
+    reportError,
+    load,
+    asks: cooking && ended && !signedOut,
+  });
+
   // From here on, a page that loads again goes on cooking, also on the first step. Before the paint: a quick
   // «Siguiente» would come before a later effect, which would take the person back.
   useLayoutEffect(() => {
@@ -133,6 +142,8 @@ function Cook({
         {marking.mark === 'celebrated' ? (
           <CookDoneView
             title={title}
+            photo={photo}
+            onPhotoBroken={onPhotoBroken}
             sending={marking.sending}
             errorId={marking.errorId}
             onWithdraw={marking.onWithdraw}
