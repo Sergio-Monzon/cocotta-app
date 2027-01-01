@@ -542,7 +542,7 @@ describe('deleting a recipe (rc6)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conservarla' }));
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(requests).toEqual([read, `${read}/collections`]);
+    expect(requests).toEqual([read, `${read}/collections`, `${read}/marks`]);
   });
 
   it('does not speak of a photo that the recipe does not have', async () => {

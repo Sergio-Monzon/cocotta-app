@@ -23,6 +23,8 @@ interface RecipeReadingProps {
   unfinished?: ReactNode;
   /** What else can be done with it, after «Cocinar ahora», once its allergens have been read (f1 of M5). */
   actions?: ReactNode;
+  /** Marking it as cooked, once it has been read (f2 of M5). */
+  mark?: ReactNode;
 }
 
 /**
@@ -36,6 +38,7 @@ export function RecipeReading({
   nothingDeclared,
   unfinished,
   actions,
+  mark,
 }: RecipeReadingProps) {
   const intl = useIntl();
   const id = useId();
@@ -146,6 +149,7 @@ export function RecipeReading({
           </ol>
         </section>
       )}
+      {mark}
     </>
   );
 }

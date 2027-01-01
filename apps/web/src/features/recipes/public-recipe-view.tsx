@@ -20,10 +20,13 @@ import screen from './recipe-view.module.css';
 export function PublicRecipeView({
   recipe,
   collections,
+  mark,
 }: {
   recipe: PublicRecipeResponse;
   /** Keeping it in the collections of whoever reads it, or the way to sign in for it. */
   collections?: ReactNode;
+  /** Marking it as cooked, or the way to sign in for it. */
+  mark?: ReactNode;
 }) {
   return (
     <div className={screen.screen}>
@@ -31,6 +34,7 @@ export function PublicRecipeView({
         recipe={recipe}
         nothingDeclared={<AllergenTag kind="none" />}
         actions={collections}
+        mark={mark}
       >
         <Author alias={recipe.alias} avatar={recipe.avatar} />
       </RecipeReading>

@@ -97,8 +97,8 @@ test.describe('Borrar la cuenta', () => {
       page.getByRole('main').getByText('Antes de seguir, esto es lo que pasará:'),
     ).toBeVisible();
     const effects = page.getByRole('main').getByRole('listitem');
-    await expect(effects).toHaveCount(5);
-    await expect(effects.nth(3)).toHaveText(
+    await expect(effects).toHaveCount(6);
+    await expect(effects.nth(4)).toHaveText(
       `Tu alias, @${account.alias}, queda retirado para siempre: nadie podrá usarlo, tampoco tú.`,
     );
     await expect(

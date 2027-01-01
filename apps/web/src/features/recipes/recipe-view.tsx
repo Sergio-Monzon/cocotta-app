@@ -28,6 +28,8 @@ interface RecipeViewProps {
   recipe: RecipeResponse;
   /** Keeping it in the collections of its author. */
   collections?: ReactNode;
+  /** Marking it as cooked. */
+  mark?: ReactNode;
   /** What was just done with it, to say so once, under the title. */
   notice?: RecipeNotice | 'unpublished' | undefined;
   /** What the open dialog asks about. */
@@ -57,6 +59,7 @@ const NOTICES = {
 export function RecipeView({
   recipe,
   collections,
+  mark,
   notice,
   confirming,
   working,
@@ -89,6 +92,7 @@ export function RecipeView({
           )
         }
         actions={collections}
+        mark={mark}
       >
         {/* Its live region is on the page before the message goes in, so that it is announced. */}
         <div className={notice === undefined ? styles.silent : undefined}>
@@ -108,6 +112,7 @@ export function RecipeView({
           </div>
         </div>
       </RecipeReading>
+      <hr className={styles.rule} />
       <div className={styles.actions}>
         {published && (
           <Button
