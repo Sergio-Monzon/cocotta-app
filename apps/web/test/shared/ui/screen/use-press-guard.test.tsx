@@ -1,4 +1,4 @@
-import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ignoreHeldKey, usePressGuard } from '../../../../src/shared/ui/screen/use-press-guard';
@@ -7,8 +7,8 @@ import { ignoreHeldKey, usePressGuard } from '../../../../src/shared/ui/screen/u
 
 const acted = vi.fn<() => void>();
 
-function Probe() {
-  const guard = usePressGuard();
+function Probe({ arrival }: { arrival?: string }) {
+  const guard = usePressGuard(arrival);
   return (
     <>
       <button type="button" onClick={guard.start}>
@@ -50,6 +50,18 @@ describe('usePressGuard', () => {
   it('ignores a press in the 500 ms after a change, and not later', () => {
     press('Change');
     wait(499);
+    press('Act');
+    expect(acted).not.toHaveBeenCalled();
+    wait(500);
+    press('Act');
+    expect(acted).toHaveBeenCalledOnce();
+  });
+
+  it('starts on its own each time that the person arrives somewhere', () => {
+    cleanup();
+    const { rerender } = render(<Probe arrival="steps" />);
+    wait(500);
+    rerender(<Probe arrival="end" />);
     press('Act');
     expect(acted).not.toHaveBeenCalled();
     wait(500);
