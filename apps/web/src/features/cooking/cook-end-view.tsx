@@ -1,65 +1,156 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { Button } from '../../shared/ui/atoms/button/button';
+import { ButtonLink } from '../../shared/ui/atoms/button-link/button-link';
 import { Cocotte } from '../../shared/ui/atoms/cocotte/cocotte';
-import { ScreenTitle } from '../../shared/ui/screen/screen-focus';
+import { Status } from '../../shared/ui/molecules/status/status';
+import { goToTheFoot } from '../../shared/ui/screen/bring-into-sight';
+import { ScreenInPlace, ScreenTitle } from '../../shared/ui/screen/screen-focus';
+import { ignoreHeldKey } from '../../shared/ui/screen/use-press-guard';
+import type { MarkErrorId } from '../marks/marks';
+import type { Mark } from '../marks/use-recipe-mark';
 import styles from './cook.module.css';
-import { useMoreBelow } from './use-more-below';
 
 interface CookEndViewProps {
   /** The title of the recipe, which is only heard: the screen shows nothing of it. */
   title: string;
+  mark: Mark;
+  /** It is taking long enough to say so. */
+  sending?: boolean;
+  /** Why it was not marked. */
+  errorId?: MarkErrorId | undefined;
+  /** Where whoever is signed out signs in and comes back. Absent with a session. */
+  signInHref?: string | undefined;
+  onMark: () => void;
   /** To the last step. */
   onBack: () => void;
   /** To the page of the recipe. */
   onLeave: () => void;
 }
 
+/** What the end says of the mark, if anything. */
+export function endNote(mark: Mark, signedOut: boolean) {
+  if (signedOut) return 'sin_sesion';
+  return mark === 'marked' || mark === 'already' || mark === 'celebrated' ? 'marcada' : 'nada';
+}
+
 /**
- * The end of «Cocinar ahora» (u2 of M5). Nothing takes the place of «Terminar», so that a second tap on it
- * does nothing. Marking the recipe as cooked comes later.
+ * The end of «Cocinar ahora» (S8 of M5): marking the recipe (u2), or saying that it is already marked
+ * today (u8). «Volver a la receta» is where «Terminar» was, so `onLeave` has to ignore the second tap of a
+ * double one (`usePressGuard`).
  */
-export function CookEndView({ title, onBack, onLeave }: CookEndViewProps) {
+export function CookEndView({
+  title,
+  mark,
+  sending = false,
+  errorId,
+  signInHref,
+  onMark,
+  onBack,
+  onLeave,
+}: CookEndViewProps) {
   const intl = useIntl();
   const id = useId();
-  const { end, more } = useMoreBelow();
+  const note = endNote(mark, signInHref !== undefined);
+  const marked = note === 'marcada';
+  const withdrawn = mark === 'withdrawn';
+  const button = useRef<HTMLButtonElement>(null);
+  // «Deshacer», which had the focus, is gone. What the button says after its name tells why.
+  useLayoutEffect(() => {
+    if (withdrawn) button.current?.focus();
+  }, [withdrawn]);
+  useLayoutEffect(() => {
+    if (errorId !== undefined || withdrawn) goToTheFoot();
+  }, [errorId, withdrawn]);
+  const heading = (
+    <ScreenTitle
+      look="display"
+      tabName={intl.formatMessage({ id: 'cocinar.fin.pestana' }, { titulo: title })}
+      describedBy={note === 'nada' ? id : `${id} ${id}-note`}
+    >
+      <FormattedMessage id="cocinar.fin.titulo" />
+    </ScreenTitle>
+  );
   return (
-    <div className={styles.screen}>
+    <div className={styles.screen} onKeyDown={ignoreHeldKey}>
       <div className={styles.group}>
         <div className={styles.end}>
           <div className={styles.cocotte}>
             <Cocotte />
           </div>
-          <ScreenTitle
-            look="display"
-            tabName={intl.formatMessage({ id: 'cocinar.fin.pestana' }, { titulo: title })}
-            describedBy={id}
-          >
-            <FormattedMessage id="cocinar.fin.titulo" />
-          </ScreenTitle>
+          {/* The button that had the focus is gone, and the title says why. */}
+          {mark === 'already' || mark === 'celebrated' ? (
+            <ScreenInPlace>{heading}</ScreenInPlace>
+          ) : (
+            heading
+          )}
           <p id={id} hidden>
             {title}
           </p>
+          {note !== 'nada' && (
+            <p id={`${id}-note`} className={marked ? styles.note : styles.signIn}>
+              <FormattedMessage id={marked ? 'cocinar.fin.marcada' : 'cocinar.fin.sin_sesion'} />
+            </p>
+          )}
         </div>
         <div className={styles.actions}>
-          <Button size="detail" labelId="receta.volver" onClick={onLeave} />
+          {/* Its live regions are on the page before the message goes in, so that it is announced. */}
+          <div className={styles.said}>
+            <Status
+              id={`${id}-withdrawn`}
+              tone={errorId === undefined ? 'info' : 'error'}
+              quiet={withdrawn}
+            >
+              {errorId !== undefined ? (
+                <FormattedMessage id={errorId} />
+              ) : sending ? (
+                <FormattedMessage id="receta.marcar.enviando" />
+              ) : (
+                withdrawn && <FormattedMessage id="receta.deshecha" />
+              )}
+            </Status>
+          </div>
+          {signInHref !== undefined ? (
+            <ButtonLink href={signInHref} labelId="receta.marcar" icon="cocinada" size="detail" />
+          ) : (
+            !marked && (
+              // Until it knows, its place stays, so that nothing moves when it comes.
+              <div
+                className={styles.mark}
+                style={mark === 'unknown' ? { visibility: 'hidden' } : undefined}
+              >
+                <Button
+                  ref={button}
+                  aria-describedby={withdrawn ? `${id}-withdrawn` : undefined}
+                  size="detail"
+                  icon="cocinada"
+                  labelId="receta.marcar"
+                  inactive={sending}
+                  onClick={onMark}
+                />
+              </div>
+            )
+          )}
+          {marked && <Button size="detail" labelId="receta.volver" onClick={onLeave} />}
         </div>
       </div>
-      <div className={styles.navigation} data-more={more}>
-        <div className={styles.back}>
-          <Button
-            variant="secondary"
-            size="cook"
-            icon="atras"
-            compactIcon
-            labelId="cocinar.atras"
-            nameId="cocinar.fin.atras.a11y"
-            onClick={onBack}
-          />
+      {!marked && (
+        <div className={styles.navigation}>
+          <div className={styles.back}>
+            <Button
+              variant="secondary"
+              size="cook"
+              icon="atras"
+              compactIcon
+              labelId="cocinar.atras"
+              nameId="cocinar.fin.atras.a11y"
+              onClick={onBack}
+            />
+          </div>
+          <Button variant="secondary" size="cook" labelId="receta.volver" onClick={onLeave} />
         </div>
-      </div>
-      <div ref={end} />
+      )}
     </div>
   );
 }
